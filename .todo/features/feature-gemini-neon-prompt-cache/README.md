@@ -156,6 +156,39 @@ What it shows:
   and 779. That's two samples each, so it's only a hint: roughly twice as
   much at the default.
 
+### 2a. Flex latency check (2026-11-28, a Saturday; 6 requests, $0.18)
+
+Okey asked whether flex is available and how slow it is.
+
+- **Setup:** streamed requests with the same ~18K-token prompt and question
+  and `reasoning.effort: low`. Each tier had its own prefix and `session_id`,
+  with three calls 30 s apart.
+- **Standard:** `provider.only: ['google-ai-studio']`.
+- **Flex:** only `service_tier: 'flex'`, with no provider field. OpenRouter
+  routed it to AI Studio flex, and the stream reported `service_tier: "flex"`.
+
+| Call | Tier | First chunk | First visible text | Total | Reasoning / completion tokens | Cached | Cost |
+|---|---|---|---|---|---|---|---|
+| 1 | standard | 3.6 s | 10.0 s | 11.1 s | 778 / 951 | 0 | $0.069 |
+| 2 | standard | 3.2 s | 9.0 s | 10.1 s | 723 / 878 | 16,319 | $0.022 |
+| 3 | standard | 4.9 s | 12.2 s | 13.5 s | 973 / 1,156 | 16,319 | $0.026 |
+| 1 | flex | 4.1 s | 15.0 s | 16.0 s | 1,326 / 1,499 | 0 | $0.039 |
+| 2 | flex | 3.7 s | 10.7 s | 11.7 s | 773 / 945 | 16,319 | $0.011 |
+| 3 | flex | 3.5 s | 14.9 s | 15.9 s | 1,369 / 1,539 | 16,319 | $0.016 |
+
+- **No queueing seen.** The first chunk came in 3.5–4.1 s on flex and
+  3.2–4.9 s on standard. Throughput was the same (81–97 tokens/s against
+  85–87).
+- **Total time follows reasoning length, not the tier.** Flex call 2
+  reasoned as much as standard and finished as fast. Calls 1 and 3 reasoned
+  ~1,350 tokens and took ~16 s.
+- **Flex caches, and costs half:** a warm call was $0.011 on flex against
+  $0.022 on standard.
+- **The limit of this check:** one quiet weekend hour. Flex is a
+  lower-priority tier, so busy hours may queue or refuse it. That's
+  untested, and so is what OpenRouter does when flex is full (its docs say
+  flex fallback is price-bounded).
+
 ### 3. What our requests do to the cache
 
 I traced the path: `WorkshopRoomHandler` → `AssistantToolService.continueConversation`
@@ -294,8 +327,9 @@ is untested. Revisit only with a live test.
 1. **Show a cache clock for Neon from a guideline (180 s) rather than a
    provider-stated TTL?** Lean: yes, disclosed as an estimate the way Muse's
    is, started only by an observed read.
-2. **Offer flex for Neon?** Lean: yes, opt-in and off by default, after a
-   short live test of latency in a real room.
+2. **Offer flex for Neon?** Lean: yes, opt-in. The 2026-11-28 check found
+   no added latency off-peak (section 2a). Before making it a default, use
+   it in real rooms on weekdays and watch for slow or refused turns.
 3. **Where does the reasoning level live: a Workshop setting, or the model
    pin (#42)?** Lean: the pin, defaulting to `low` for always-reasoning
    models.
