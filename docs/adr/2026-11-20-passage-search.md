@@ -833,6 +833,11 @@ Okey's ask after using the panel: set Passage Search up as Category Search
 is. Presentation only: the route, the engine and the persona path are
 unchanged.
 
+**Decided (Okey, 2026-11-28), amending P4 and D3a for the sidebar only:**
+the sidebar takes one scope at a time. The engine and a persona's request
+keep several scopes at once, every context group and narrowing; a search
+across several groups is the persona's to propose.
+
 | Id | Amends | Rule | Why |
 | --- | --- | --- | --- |
 | S54 | D15 | **The sidebar draws the shared `ScopeBox`, then a `ModelSelector`, then the question.** One scope at a time: Active File, Manuscripts, Chapters, Selection, with a Path / Pattern field. D15's checkboxes and "several at once" are gone from the sidebar; a persona's request keeps every scope, group and narrowing. Other context groups are reached by typing their path or pattern. | The panel read unlike its neighbour, and had no model selector. |
