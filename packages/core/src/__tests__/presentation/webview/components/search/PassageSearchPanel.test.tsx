@@ -1,8 +1,9 @@
 /** @jest-environment jsdom */
 
 /**
- * The Passage Search panel (ADR 2026-11-20 D15): the scope controls, the
- * estimate line's variants, Run and Stop, the result's sections and endings,
+ * The Passage Search panel (ADR 2026-11-20 D15): Category Search's layout
+ * (the shared scope box, the model, then the question), the payload each
+ * scope choice sends, the estimate line's variants, Run and Stop, the result's sections and endings,
  * and controls that stay focusable and say why they cannot act.
  */
 
@@ -21,6 +22,18 @@ jest.mock('@hooks/useVSCodeApi');
 
 const QUESTION = 'Find every time the White Rabbit checks his watch.';
 const checked = (element: HTMLElement): boolean => (element as HTMLInputElement).checked;
+const NONE = { activeFile: false, selection: false, groups: [], pattern: '' };
+
+/** The shared models hook, as far as the panel reads it: Passage Search follows Category Search's model. */
+const modelsStub = () => ({
+  modelOptions: [{ id: 'test/reader', label: 'Test Reader' }, { id: 'test/other', label: 'Other Reader' }],
+  categoryModelOptions: [{ id: 'test/category', label: 'Category Reader' }],
+  modelSelections: { category: 'test/category', passageSearch: 'test/category' },
+  followingModelScopes: ['passageSearch'],
+  setModelSelection: jest.fn(),
+  followModelSelection: jest.fn(),
+  requestModelData: jest.fn()
+});
 /** The text a control is described by, as assistive technology reads it. */
 const described = (element: HTMLElement): string | undefined =>
   document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
@@ -28,12 +41,23 @@ const described = (element: HTMLElement): string | undefined =>
 describe('PassageSearchPanel', () => {
   let vscode: ReturnType<typeof createMockVSCode>;
   let hook: UsePassageSearchReturn;
+  let models: ReturnType<typeof modelsStub>;
 
   // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
   function Harness() {
     hook = usePassageSearch();
-    return <PassageSearchPanel passageSearch={hook} />;
+    return <PassageSearchPanel passageSearch={hook} modelsSettings={models as never} />;
   }
+  const scopeTab = (name: string) => screen.getByRole('tab', { name });
+  const pathField = () => screen.getByLabelText('Path / Pattern') as HTMLInputElement;
+  const fill = (type: MessageType, payload: unknown) => {
+    act(() => { hook.takeScopeSource({ type, source: 'extension.sources', payload, timestamp: 1 } as never); });
+  };
+  const plannedScopes = () => {
+    ask();
+    fireEvent.click(button('Estimate'));
+    return sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].scopes;
+  };
 
   const sent = (type: MessageType): Array<Record<string, any>> =>
     vscode.postMessage.mock.calls.map(([message]) => message).filter((message) => message.type === type).map((message) => message.payload);
@@ -60,34 +84,94 @@ describe('PassageSearchPanel', () => {
   beforeEach(() => {
     vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+    models = modelsStub();
     render(<Harness />);
   });
 
-  describe('scopes and the question', () => {
-    it('offers the active file, the selection, a checkbox per context group and a pattern field', () => {
-      expect(checked(screen.getByRole('checkbox', { name: 'Active file' }))).toBe(true);
-      expect(checked(screen.getByRole('checkbox', { name: 'Selection' }))).toBe(false);
-      const groups = within(screen.getByRole('group', { name: /Context groups/ })).getAllByRole('checkbox');
-      expect(groups.map((box) => box.parentElement?.textContent)).toEqual([
-        'Characters', 'Locations & Settings', 'Themes', 'Things / Props',
-        'Draft Chapters & Outlines', 'Manuscript Chapters', 'Project Brief Materials', 'General References'
+  describe('the layout, as Category Search has it', () => {
+    it('draws the scope box, the model, then the question, in that order', () => {
+      const tabs = within(screen.getByRole('tablist', { name: 'Passage search scope' })).getAllByRole('tab');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Active File', 'Manuscripts', 'Chapters', 'Selection']);
+      expect(scopeTab('Search active file').getAttribute('aria-selected')).toBe('true');
+      expect(pathField().value).toBe('');
+      expect(screen.queryAllByRole('checkbox').map((box) => box.parentElement?.textContent)).toEqual([
+        'Organize the results (one more call that reads what was found)'
       ]);
-      expect((screen.getByLabelText('Paths or patterns') as HTMLTextAreaElement).value).toBe('');
       expect(checked(screen.getByRole('checkbox', { name: /Organize the results/ }))).toBe(true);
+
+      const inOrder = [tabs[0], pathField(), button(/^Browse passage search model options/), screen.getByLabelText('Question'), button('Estimate')];
+      inOrder.slice(1).forEach((later, index) => {
+        expect(inOrder[index].compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
     });
 
-    it('sends several scopes at once with the question', () => {
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Selection' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Manuscript Chapters' }));
-      fireEvent.change(screen.getByLabelText('Paths or patterns'), { target: { value: 'drafts/*.md' } });
+    it('shows Passage Search\'s own model scope, following Category Search\'s until picked', () => {
+      const trigger = button(/^Browse passage search model options/);
+      expect(trigger.textContent).toContain('Same as Category Search (Category Reader)');
+      fireEvent.click(trigger);
+      expect(models.requestModelData).toHaveBeenCalledWith(true);
+      expect(screen.getByRole('dialog', { name: 'Passage Search Model browser' })).toBeTruthy();
+    });
+
+    it('a new model drops the shown estimate, and is set on the passageSearch scope only', () => {
+      estimate();
+      expect(hook.plan.status).toBe('planned');
+      fireEvent.click(button(/^Browse passage search model options/));
+      fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button').find((item) => item.textContent?.includes('Other Reader'))!);
+      expect(models.setModelSelection).toHaveBeenCalledWith('passageSearch', 'test/other');
+      expect(hook.plan).toEqual({ status: 'none' });
+    });
+  });
+
+  describe('each scope choice, and the payload it sends', () => {
+    it('Active File asks the host for the file, shows it, and sends the active file', () => {
+      fireEvent.click(scopeTab('Search active file'));
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(1);
+      fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/down-the-rabbit-hole.md' });
+      expect(pathField().value).toBe('chapters/down-the-rabbit-hole.md');
+      expect(plannedScopes()).toEqual({ ...NONE, activeFile: true });
+    });
+
+    it('Manuscripts asks for the group\'s patterns, shows them, and sends the manuscript group', () => {
+      fireEvent.click(scopeTab('Search manuscripts'));
+      expect(sent(MessageType.REQUEST_MANUSCRIPT_GLOBS)).toHaveLength(1);
+      fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' });
+      expect(pathField().value).toBe('manuscript/**/*.md');
+      expect(plannedScopes()).toEqual({ ...NONE, groups: ['manuscript'] });
+    });
+
+    it('Chapters asks for the group\'s patterns, shows them, and sends the chapters group', () => {
+      fireEvent.click(scopeTab('Search chapters'));
+      expect(sent(MessageType.REQUEST_CHAPTER_GLOBS)).toHaveLength(1);
+      fill(MessageType.CHAPTER_GLOBS, { globs: 'drafts/**/*.md' });
+      expect(pathField().value).toBe('drafts/**/*.md');
+      expect(plannedScopes()).toEqual({ ...NONE, groups: ['chapters'] });
+    });
+
+    it('Selection sends the selection', () => {
+      fireEvent.click(scopeTab('Search selection'));
+      expect(pathField().value).toBe('[selected text]');
+      expect(plannedScopes()).toEqual({ ...NONE, selection: true });
+    });
+
+    it('a path or pattern the writer types is sent as typed, with the question', () => {
+      fireEvent.click(scopeTab('Search manuscripts'));
+      fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' });
+      fireEvent.change(pathField(), { target: { value: 'characters/*.md, themes/time.md' } });
       ask();
       fireEvent.click(button('Estimate'));
       expect(sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST)).toEqual([{
         requestId: expect.any(String),
         question: QUESTION,
-        scopes: { activeFile: true, selection: true, groups: ['manuscript'], pattern: 'drafts/*.md' },
+        scopes: { ...NONE, pattern: 'characters/*.md, themes/time.md' },
         organize: true
       }]);
+    });
+
+    it('holds the scope box still while a search runs', () => {
+      run();
+      expect((scopeTab('Search chapters') as HTMLButtonElement).disabled).toBe(true);
+      expect(pathField().disabled).toBe(true);
     });
   });
 
@@ -105,18 +189,12 @@ describe('PassageSearchPanel', () => {
       expect(vscode.postMessage).not.toHaveBeenCalled();
     });
 
-    it('name the missing scope once a question is asked', () => {
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Active file' }));
-      ask();
-      expect(described(button('Estimate'))).toBe('Choose something to search first.');
-    });
-
     it('give their reasons as pure rules', () => {
-      const base: Pick<PassageSearchState, 'question' | 'scopes' | 'plan' | 'run'> = {
-        question: QUESTION, scopes: { activeFile: true, selection: false, groups: [], pattern: '' }, plan: { status: 'none' }, run: { status: 'idle' }
+      const base: Pick<PassageSearchState, 'question' | 'plan' | 'run'> = {
+        question: QUESTION, plan: { status: 'none' }, run: { status: 'idle' }
       };
       expect(passageSearchEstimateBlocked(base)).toBeUndefined();
-      expect(passageSearchEstimateBlocked({ ...base, scopes: { ...base.scopes, activeFile: false, pattern: '  ' } })).toBe('Choose something to search first.');
+      expect(passageSearchEstimateBlocked({ ...base, question: '  ' })).toBe('Ask a question to search for first.');
       expect(passageSearchEstimateBlocked({ ...base, run: { status: 'running', kind: 'search', stopping: false } })).toContain('A search is running.');
       expect(passageSearchRunBlocked(base)).toContain('Estimate the search first.');
       expect(passageSearchRunBlocked({ ...base, plan: { status: 'planned', planId: 'plan-1', estimate: ESTIMATE } })).toBeUndefined();
@@ -365,7 +443,7 @@ describe('PassageSearchPanel', () => {
   it('writes no announcement before anything is asked', () => {
     expect(screen.getByRole('status').textContent).toBe('');
     expect(passageSearchAnnouncement({
-      question: '', scopes: { activeFile: true, selection: false, groups: [], pattern: '' },
+      question: '',
       plan: { status: 'none' }, run: { status: 'idle' }, organizeOffer: { status: 'none' }
     })).toBe('');
   });
@@ -390,7 +468,7 @@ describe('SearchTab', () => {
           search={search as never}
           metrics={metrics as never}
           wordSearchSettings={wordSearchSettings as never}
-          modelsSettings={{} as never}
+          modelsSettings={modelsStub() as never}
           passageSearch={passageSearch}
         />
       );

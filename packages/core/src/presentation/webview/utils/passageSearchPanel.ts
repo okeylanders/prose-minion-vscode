@@ -6,26 +6,18 @@
  * announcement is the one line the panel's live region carries.
  */
 
-import type { PassageSearchScopeChoices } from '@messages';
 import type { PassageSearchReportOutcome, PassageSearchState } from '@hooks/domain/usePassageSearch';
 import { passageSearchProgressLine, passageSearchSummary } from '@shared/utils/passageSearchWords';
 
-type PanelState = Pick<PassageSearchState, 'question' | 'scopes' | 'plan' | 'run' | 'result' | 'runRefusal' | 'organizeOffer'>;
+type PanelState = Pick<PassageSearchState, 'question' | 'plan' | 'run' | 'result' | 'runRefusal' | 'organizeOffer'>;
 
-export function passageSearchHasScope(scopes: PassageSearchScopeChoices): boolean {
-  return scopes.activeFile || scopes.selection || scopes.groups.length > 0 || scopes.pattern.trim().length > 0;
-}
-
-/** Why Estimate cannot be pressed now; undefined when it can. */
-export function passageSearchEstimateBlocked(state: Pick<PanelState, 'question' | 'scopes' | 'plan' | 'run'>): string | undefined {
+/** Why Estimate cannot be pressed now; undefined when it can. The scope box always names a scope, so none is asked for. */
+export function passageSearchEstimateBlocked(state: Pick<PanelState, 'question' | 'plan' | 'run'>): string | undefined {
   if (state.run.status === 'running') {
     return 'A search is running. Stop it, or wait for it to finish.';
   }
   if (state.question.trim().length === 0) {
     return 'Ask a question to search for first.';
-  }
-  if (!passageSearchHasScope(state.scopes)) {
-    return 'Choose something to search first.';
   }
   if (state.plan.status === 'estimating') {
     return 'Estimating…';

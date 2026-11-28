@@ -76,7 +76,7 @@ export const SearchTab = React.memo<SearchTabProps>(({
       )}
 
       {activeSubtool === 'passage' && (
-        <PassageSearchPanel passageSearch={passageSearch} />
+        <PassageSearchPanel passageSearch={passageSearch} modelsSettings={modelsSettings} />
       )}
     </div>
   );

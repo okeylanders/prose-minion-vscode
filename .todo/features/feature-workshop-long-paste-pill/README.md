@@ -70,6 +70,10 @@ work (binary assets, multipart messages) keeps its own path.
    textarea.
    - It goes through the composer's restore rule: never replacing newer
      typing (`workshopComposerDraftAfterSeed`).
+   - **Drawn as an icon button inside the pill** (2026-11-28, Okey's ask):
+     the pill reads "Pasted text · 458 words" like the other attachment
+     pills, its label opens the sheet, and "rides the next message only"
+     is each pill's tooltip and description, not a loose line.
    - The host releases the staged text in the same step, so nothing is
      staged twice.
 

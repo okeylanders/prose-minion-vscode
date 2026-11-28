@@ -1,10 +1,14 @@
 /**
  * PassageSearchPanel - the Search tab's third subtab (ADR 2026-11-20 D15):
- * a search that reads. The writer chooses what to read and asks a question;
- * Estimate shows the calls and the approximate price; Run sends exactly
- * that; Stop keeps what was found.
+ * a search that reads. Laid out as Category Search is: the shared scope box
+ * (one scope at a time, with a Path / Pattern field), the model, then the
+ * question. Estimate shows the calls and the approximate price; Run sends
+ * exactly that; Stop keeps what was found.
  *
- * The panel owns no transport: everything is `usePassageSearch`. Copy and
+ * The panel owns no transport: everything is `usePassageSearch`, the scope
+ * box's requests included (`scopeTransport`); the model is the shared
+ * `useModelsSettings`' `passageSearch` scope, which follows Category Search's
+ * until picked. A new model drops the shown estimate. Copy and
  * Save name the result by id, and the host writes the report (PR #294).
  * The result box says the question it was searched for, since the question
  * field stays free to edit.
@@ -12,9 +16,13 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
-import { PassageSearchScopeControls } from '@components/search/passage/PassageSearchScopeControls';
+import { ModelSelector } from '@components/shared/ModelSelector';
+import { MODEL_FOLLOW_COPY, modelFollowLabel } from '@components/shared/modelFollowing';
+import { ScopeBox } from '@components/shared';
 import { PassageSearchResult } from '@components/search/passage/PassageSearchResult';
 import { UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
+import { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
+import { MODEL_SCOPE_FOLLOWS, type ModelScope } from '@shared/types';
 import {
   passageSearchEstimateDetails,
   passageSearchEstimateLine,
@@ -31,10 +39,11 @@ import {
 
 interface PassageSearchPanelProps {
   passageSearch: UsePassageSearchReturn;
+  modelsSettings: UseModelsSettingsReturn;
 }
 
-export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageSearch }) => {
-  const { question, scopes, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
+export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageSearch, modelsSettings }) => {
+  const { question, scope, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
   const running = run.status === 'running';
   const estimateBlocked = passageSearchEstimateBlocked(passageSearch);
   const runBlocked = passageSearchRunBlocked(passageSearch);
@@ -52,15 +61,54 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
     }
   }, [runBlocked, passageSearch.runSearch]);
 
+  // An estimate names its model, so a new model drops it.
+  const pickModel = React.useCallback((modelScope: ModelScope, modelId: string) => {
+    passageSearch.dropEstimate();
+    modelsSettings.setModelSelection(modelScope, modelId);
+  }, [modelsSettings.setModelSelection, passageSearch.dropEstimate]);
+
+  const followModel = React.useCallback(() => {
+    passageSearch.dropEstimate();
+    modelsSettings.followModelSelection('passageSearch');
+  }, [modelsSettings.followModelSelection, passageSearch.dropEstimate]);
+
   return (
     <>
-      <PassageSearchScopeControls
-        scopes={scopes}
-        onActiveFile={passageSearch.setActiveFileScope}
-        onSelection={passageSearch.setSelectionScope}
-        onGroup={passageSearch.setGroupScope}
-        onPattern={passageSearch.setPatternScope}
+      {/* Scope + Path/Pattern well, as Category Search draws it */}
+      <ScopeBox
+        mode={scope.mode}
+        pathText={scope.pathText}
+        onModeChange={passageSearch.setScopeMode}
+        onPathTextChange={passageSearch.setScopePathText}
+        vscode={passageSearch.scopeTransport}
+        source="webview.search.passage"
+        disabled={running}
+        pathInputId="pm-passage-search-path-input"
+        scopeAriaLabel="Passage search scope"
       />
+
+      {/* The model, standalone above the question well, as Category Search places its own */}
+      <div style={{ margin: '16px 0' }}>
+        <ModelSelector
+          scope="passageSearch"
+          options={modelsSettings.modelOptions}
+          value={modelsSettings.modelSelections.passageSearch}
+          onChange={pickModel}
+          onOpenBrowser={() => modelsSettings.requestModelData(true)}
+          label="Passage Search Model"
+          disabled={running}
+          follow={{
+            label: modelFollowLabel(
+              'passageSearch',
+              modelsSettings.modelSelections[MODEL_SCOPE_FOLLOWS.passageSearch],
+              [...modelsSettings.categoryModelOptions, ...modelsSettings.modelOptions]
+            ),
+            description: MODEL_FOLLOW_COPY.passageSearch.description,
+            following: modelsSettings.followingModelScopes.includes('passageSearch'),
+            onFollow: followModel
+          }}
+        />
+      </div>
 
       <div className="input-container">
         <label className="block text-sm font-medium mb-2" htmlFor="pm-ps-question">Question</label>
@@ -187,7 +235,7 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
 
       {!result && !running && plan.status === 'none' && !runRefusal && (
         <div className="placeholder-content text-gray-500">
-          No results yet. Choose what to read, ask a question, then Estimate and Run.
+          No results yet. Choose a scope, ask a question, then Estimate and Run.
         </div>
       )}
     </>

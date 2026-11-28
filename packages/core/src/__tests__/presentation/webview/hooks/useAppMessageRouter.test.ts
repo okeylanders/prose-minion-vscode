@@ -89,6 +89,7 @@ const makeDeps = () => {
     passageSearch: {
       handlePlan: jest.fn(), handleProgress: jest.fn(), handleResult: jest.fn(),
       handleOrganizePlan: jest.fn(), handleOpenInstanceResult: jest.fn(), handleReportResult: jest.fn(),
+      takeScopeSource: jest.fn(() => false),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
     selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn() },
@@ -231,6 +232,24 @@ describe('buildAppMessageRoutes', () => {
     buildAppMessageRoutes(deps)[type]!(message as never);
 
     expect(deps.passageSearch[handler]).toHaveBeenCalledWith(message);
+  });
+
+  it.each([
+    [MessageType.ACTIVE_FILE, 'handleActiveFile'],
+    [MessageType.MANUSCRIPT_GLOBS, 'handleManuscriptGlobs'],
+    [MessageType.CHAPTER_GLOBS, 'handleChapterGlobs']
+  ] as const)('%s fills Passage Search\'s scope box when it asked, and the shared Metrics field otherwise', (type, handler) => {
+    const deps = makeDeps();
+    const message = { type, payload: {} };
+
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.passageSearch.takeScopeSource).toHaveBeenCalledWith(message);
+    expect(deps.metrics[handler]).toHaveBeenCalledWith(message);
+
+    // Passage Search's own scope box asked: the Metrics tab's scope does not move.
+    (deps.passageSearch.takeScopeSource as jest.Mock).mockReturnValueOnce(true);
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(1);
   });
 
   it.each([

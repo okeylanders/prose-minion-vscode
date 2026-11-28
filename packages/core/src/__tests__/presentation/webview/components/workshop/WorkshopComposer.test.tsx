@@ -158,8 +158,11 @@ describe('WorkshopComposer', () => {
     expect(pills[0].textContent).toContain('ch-04.md');
     expect(pills[0].textContent).toContain('2,140 words');
     expect(pills[1].textContent).toContain('head slice');
-    expect(document.querySelector('.pm-ws-comp-attachment-hint')?.textContent)
-      .toContain('rides the next message only');
+    // One-shot: said in each pill's tooltip and its control's description, not as a loose line.
+    expect(document.querySelector('.pm-ws-comp-attachment-hint')).toBeNull();
+    expect(pills[0].getAttribute('title')).toBe('chapters/ch-04.md\nRides the next message only.');
+    const removeFirst = screen.getByRole('button', { name: 'Remove ch-04.md from this message' });
+    expect(document.getElementById(removeFirst.getAttribute('aria-describedby')!)?.textContent).toBe('Rides the next message only.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove ch-04.md from this message' }));
     expect(onRemoveMessageAttachment).toHaveBeenCalledWith('ta-1');

@@ -1,7 +1,12 @@
 /**
  * The pills above the Workshop composer: what rides the next message. Staged
  * attachments (host truth) each with a remove button, then the live Selected
- * Text pill when the toggle is on (ADR 2026-11-14 D14). Pasted text can also be edited or moved into the draft.
+ * Text pill when the toggle is on (ADR 2026-11-14 D14).
+ *
+ * Every staged pill draws alike: icon, label, muted size, then its controls.
+ * A Pasted text pill's label opens its sheet, and an icon button moves its
+ * text into the draft (ADR 2026-11-27). That a staged attachment rides the
+ * next message only is each pill's tooltip and its control's description.
  */
 
 import * as React from 'react';
@@ -25,6 +30,11 @@ interface WorkshopComposerAttachmentsProps {
   focusDraft?: () => void;
 }
 
+const INSERT_INTO_MESSAGE = 'Insert into message';
+/** A staged attachment is one-shot: said in each pill's tooltip and description, never as a loose line. */
+const RIDES_NEXT_MESSAGE = 'Rides the next message only.';
+const RIDES_ID = 'workshop-attachments-ride';
+
 export const WorkshopComposerAttachments: React.FC<WorkshopComposerAttachmentsProps> = ({
   attachments,
   livePill,
@@ -35,59 +45,88 @@ export const WorkshopComposerAttachments: React.FC<WorkshopComposerAttachmentsPr
   }
   return (
     <div className="pm-ws-comp-attachments" aria-label="Attachments for this message">
-      {attachments.map((attachment, index) => (
-        <span
-          key={attachment.id}
-          role={attachment.pastedText ? 'group' : undefined}
-          aria-label={attachment.pastedText ? `Attachment ${index + 1}: ${attachment.label}` : undefined}
-          className={`pm-ws-comp-attachment${attachment.pastedText ? ' pm-ws-comp-attachment-paste' : ''}${attachment.lightboxTile ? ' pm-ws-comp-attachment-lightbox' : ''}${attachment.selectedText ? ' pm-ws-comp-attachment-selected' : ''}`}
-          title={workshopAttachmentTitle(attachment)}
-        >
-          {attachment.pastedText && pastedText ? (
-            <button type="button" className="pm-ws-comp-paste-action" onClick={() => pastedText.inspect(attachment.id)}
-              aria-label={`Inspect or edit ${attachment.label}`} aria-describedby={`workshop-paste-size-${attachment.id}`} disabled={pastedText.isBusy(attachment.id)}>
-              <Icon name="doc" size={11} /> {attachment.label}{' '}
-              <span className="pm-ws-comp-attachment-size" id={`workshop-paste-size-${attachment.id}`}>{workshopAttachmentSize(attachment, 'composer')}</span>
-            </button>
-          ) : (
-            <>
-              <Icon name={attachment.lightboxTile ? 'pin' : 'doc'} size={11} />
-              <span className="pm-ws-comp-attachment-label">{attachment.label}</span>
-              <span className="pm-ws-comp-attachment-size">{workshopAttachmentSize(attachment, 'composer')}</span>
-            </>
-          )}
-          {attachment.pastedText && pastedText && (
-            <button type="button" className="pm-ws-comp-paste-action" disabled={locked || pastedText.isBusy(attachment.id) || pastedText.inserting()}
-              onClick={() => onInsert?.(attachment.id)}>Insert into message</button>
-          )}
-          <button
-            type="button"
-            disabled={attachment.pastedText && (locked || pastedText?.isBusy(attachment.id))}
-            className="pm-ws-comp-attachment-remove"
-            title={`Remove ${attachment.label} from this message`}
-            aria-label={`Remove ${attachment.label} from this message`}
-            onClick={(event) => {
-              if (!attachment.pastedText || !pastedText) {
-                onRemove(attachment.id);
-                return;
-              }
-              const button = event.currentTarget;
-              pastedText.remove(attachment.id, () => {
-                if (document.activeElement === button || document.activeElement === document.body) {
-                  focusDraft?.();
-                }
-              });
-            }}
+      {attachments.map((attachment, index) => {
+        const paste = attachment.pastedText ? pastedText : undefined;
+        const size = workshopAttachmentSize(attachment, 'composer');
+        return (
+          <span
+            key={attachment.id}
+            role={attachment.pastedText ? 'group' : undefined}
+            aria-label={attachment.pastedText ? `Attachment ${index + 1}: ${attachment.label}` : undefined}
+            className={`pm-ws-comp-attachment${attachment.pastedText ? ' pm-ws-comp-attachment-paste' : ''}${attachment.lightboxTile ? ' pm-ws-comp-attachment-lightbox' : ''}${attachment.selectedText ? ' pm-ws-comp-attachment-selected' : ''}`}
+            title={`${workshopAttachmentTitle(attachment)}\n${RIDES_NEXT_MESSAGE}`}
           >
-            <Icon name="x" size={10} />
-          </button>
+            {paste ? (
+              <button
+                type="button"
+                className="pm-ws-comp-attachment-open"
+                onClick={() => paste.inspect(attachment.id)}
+                title={`${attachment.label} · ${size}\nInspect or edit. ${RIDES_NEXT_MESSAGE}`}
+                aria-label={`Inspect or edit ${attachment.label}`}
+                aria-describedby={`workshop-paste-size-${attachment.id} ${RIDES_ID}`}
+                disabled={paste.isBusy(attachment.id)}
+              >
+                <Icon name="doc" size={11} />
+                <span className="pm-ws-comp-attachment-label">{attachment.label}</span>
+                <span className="pm-ws-comp-attachment-size" aria-hidden="true">·</span>
+                <span className="pm-ws-comp-attachment-size" id={`workshop-paste-size-${attachment.id}`}>{size}</span>
+              </button>
+            ) : (
+              <>
+                <Icon name={attachment.lightboxTile ? 'pin' : 'doc'} size={11} />
+                <span className="pm-ws-comp-attachment-label">{attachment.label}</span>
+                <span className="pm-ws-comp-attachment-size">{size}</span>
+              </>
+            )}
+            {paste && (
+              <button
+                type="button"
+                className="pm-ws-comp-attachment-action"
+                title={INSERT_INTO_MESSAGE}
+                aria-label={INSERT_INTO_MESSAGE}
+                disabled={locked || paste.isBusy(attachment.id) || paste.inserting()}
+                onClick={() => onInsert?.(attachment.id)}
+              >
+                {/* The sidebar's paste icon: the text goes into the draft as if pasted there. */}
+                <Icon name="clipboard" size={11} />
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={attachment.pastedText && (locked || pastedText?.isBusy(attachment.id))}
+              className="pm-ws-comp-attachment-remove"
+              title={`Remove ${attachment.label} from this message`}
+              aria-label={`Remove ${attachment.label} from this message`}
+              aria-describedby={paste ? undefined : RIDES_ID}
+              onClick={(event) => {
+                if (!paste) {
+                  onRemove(attachment.id);
+                  return;
+                }
+                const button = event.currentTarget;
+                paste.remove(attachment.id, () => {
+                  if (document.activeElement === button || document.activeElement === document.body) {
+                    focusDraft?.();
+                  }
+                });
+              }}
+            >
+              <Icon name="x" size={10} />
+            </button>
+          </span>
+        );
+      })}
+      {pastedText?.pendingStages.map((id) => (
+        <span key={id} className="pm-ws-comp-attachment pm-ws-comp-attachment-pending" role="status">
+          <Icon name="doc" size={11} />
+          <span className="pm-ws-comp-attachment-label">Staging pasted text…</span>
         </span>
       ))}
-      {pastedText?.pendingStages.map((id) => (
-        <span key={id} className="pm-ws-comp-attachment" role="status">Staging pasted text…</span>
-      ))}
-      {pastedText?.error && <span className="pm-ws-comp-attachment-hint" role="alert">{pastedText.error}</span>}
-      {attachments.length > 0 && <span className="pm-ws-comp-attachment-hint">rides the next message only</span>}
+      {pastedText?.error && (
+        <span className="pm-ws-comp-attachment pm-ws-comp-attachment-refused" role="alert">{pastedText.error}</span>
+      )}
+      {/* What every staged pill's tooltip says, for assistive technology: each pill's control is described by it. */}
+      {attachments.length > 0 && <span className="pm-ws-visually-hidden" id={RIDES_ID}>{RIDES_NEXT_MESSAGE}</span>}
       {livePill && <WorkshopLiveSelectedTextPill live={livePill} />}
     </div>
   );

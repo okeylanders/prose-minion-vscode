@@ -165,9 +165,22 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       context.handleContextResult(msg);
       setError(''); // Clear error on success
     },
-    [MessageType.ACTIVE_FILE]: metrics.handleActiveFile,
-    [MessageType.MANUSCRIPT_GLOBS]: metrics.handleManuscriptGlobs,
-    [MessageType.CHAPTER_GLOBS]: metrics.handleChapterGlobs,
+    // A fill Passage Search's own scope box asked for is its own; every other is the Metrics tab's shared field.
+    [MessageType.ACTIVE_FILE]: (msg) => {
+      if (!passageSearch.takeScopeSource(msg)) {
+        metrics.handleActiveFile(msg);
+      }
+    },
+    [MessageType.MANUSCRIPT_GLOBS]: (msg) => {
+      if (!passageSearch.takeScopeSource(msg)) {
+        metrics.handleManuscriptGlobs(msg);
+      }
+    },
+    [MessageType.CHAPTER_GLOBS]: (msg) => {
+      if (!passageSearch.takeScopeSource(msg)) {
+        metrics.handleChapterGlobs(msg);
+      }
+    },
     [MessageType.STATUS]: (msg) => {
       // Route status messages based on source
       if (msg.source === 'extension.dictionary') {

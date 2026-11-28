@@ -91,8 +91,46 @@ describe('pasted text in the Workshop composer', () => {
     r.state([{ ...pill, words: keptWords, pastedText: { truncated: true,
       truncation: { keptWords, totalWords, keptCharacters: 500, totalCharacters: 800 } } }]);
     const inspect = screen.getByRole('button', { name: 'Inspect or edit Pasted text' });
-    expect(document.getElementById(inspect.getAttribute('aria-describedby')!)?.textContent).toBe(size);
+    const [sizeId, ridesId] = inspect.getAttribute('aria-describedby')!.split(' ');
+    expect(document.getElementById(sizeId)?.textContent).toBe(size);
+    expect(document.getElementById(ridesId)?.textContent).toBe('Rides the next message only.');
     expect(send().disabled).toBe(false);
+  });
+
+  it('draws a tidy pill: label and count, an icon button to insert, the remove control, and no loose line', () => {
+    const r = mount();
+    r.state([{ ...pill, words: 458, pastedText: { truncated: false } }]);
+    const group = screen.getByRole('group', { name: 'Attachment 1: Pasted text' });
+    expect(group.className).toContain('pm-ws-comp-attachment');
+    expect(group.textContent).toBe('Pasted text·458 words');
+    expect(group.getAttribute('title')).toContain('Rides the next message only.');
+
+    const [open, insert, remove] = within(group).getAllByRole('button');
+    expect(open.getAttribute('aria-label')).toBe('Inspect or edit Pasted text');
+    expect(open.className).toBe('pm-ws-comp-attachment-open');
+    // Insert is an icon: its name and tooltip say what it does, and it is a real button in the tab order.
+    expect(insert.getAttribute('aria-label')).toBe('Insert into message');
+    expect(insert.getAttribute('title')).toBe('Insert into message');
+    expect(insert.textContent).toBe('');
+    expect(insert.querySelector('svg')).toBeTruthy();
+    expect(insert.tabIndex).toBe(0);
+    expect(remove.getAttribute('aria-label')).toBe('Remove Pasted text from this message');
+
+    expect(document.querySelector('.pm-ws-comp-attachment-hint')).toBeNull();
+    expect(document.querySelector('.pm-ws-comp-attachments')?.textContent).toBe('Pasted text·458 wordsRides the next message only.');
+    r.unmount();
+  });
+
+  it('gives the pending and refused states the pill treatment', () => {
+    const r = mount();
+    paste('x'.repeat(500));
+    const pending = document.querySelector('.pm-ws-comp-attachments .pm-ws-comp-attachment-pending')!;
+    expect(pending.getAttribute('role')).toBe('status');
+    expect(pending.className).toBe('pm-ws-comp-attachment pm-ws-comp-attachment-pending');
+    expect(pending.textContent).toBe('Staging pasted text…');
+    r.refuse('The tray is full.');
+    expect(screen.getByRole('alert').className).toBe('pm-ws-comp-attachment pm-ws-comp-attachment-refused');
+    r.unmount();
   });
 
   it('reads on demand, keeps refused edits open, retries with the same ID, and sends an attachment-only message', () => {

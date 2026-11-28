@@ -1,29 +1,11 @@
 /* Passage Search, the Search tab's third subtab (ADR 2026-11-20 D15).
    Plain CSS on the sidebar's tokens; nothing above the Chromium 114 floor. */
-.pm-ps-scopes {
-  min-width: 0;
-}
-
-.pm-ps-scopes legend {
-  padding: 0 4px;
-}
-
-.pm-ps-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
-
 .pm-ps-check {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 0.9em;
   cursor: pointer;
-}
-
-.pm-ps-group-title {
-  margin: 10px 0 4px;
 }
 
 .pm-ps-actions {

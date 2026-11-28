@@ -6,18 +6,19 @@
  * usePassageSearch (ADR 2026-11-20 D15): the tripartite contract, the
  * two-step press by request id, only the pending answer taken, a plan
  * dropped on any edit, and a persisted shape that holds preferences only.
+ * The scope is the shared scope box's one choice: each choice's payload is
+ * pinned here, and its host fills are this hook's own.
  */
 
 import { act, renderHook } from '@testing-library/react';
 import { MessageType, PassageSearchPlanPayload, PassageSearchResultPayload } from '@messages';
 import {
-  PASSAGE_SEARCH_DEFAULT_SCOPES,
   PassageSearchActions,
   PassageSearchPersistence,
   PassageSearchState,
-  passageSearchScopesFrom,
   usePassageSearch
 } from '@hooks/domain/usePassageSearch';
+import { PASSAGE_SEARCH_DEFAULT_SCOPE, passageSearchScopeFrom } from '@utils/passageSearchScope';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
 
@@ -74,18 +75,18 @@ describe('usePassageSearch', () => {
     expect(state.run).toEqual({ status: 'idle' });
     expect(state.organizeOffer).toEqual({ status: 'none' });
     expect(state.organize).toBe(true);
-    expect(state.scopes).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPES);
+    expect(state.scope).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPE);
+    expect(state.scopes).toEqual({ activeFile: true, selection: false, groups: [], pattern: '' });
     expect(typeof actions.requestEstimate).toBe('function');
-    expect(Object.keys(persistence).sort()).toEqual(['passageSearchOrganize', 'passageSearchScopes']);
+    expect(Object.keys(persistence).sort()).toEqual(['passageSearchOrganize', 'passageSearchScope']);
   });
 
   describe('persistence', () => {
-    it('holds the scope choices and the organize toggle, and nothing of the question, plan or result', () => {
+    it('holds the scope choice and the organize toggle, and nothing of the question, plan or result', () => {
       const hook = mounted();
       act(() => {
-        hook.result.current.setGroupScope('manuscript', true);
-        hook.result.current.setGroupScope('characters', true);
-        hook.result.current.setPatternScope('drafts/*.md');
+        hook.result.current.setScopeMode('manuscript');
+        hook.result.current.setScopePathText('drafts/*.md');
         hook.result.current.setOrganize(false);
       });
       const runId = running(hook);
@@ -93,7 +94,7 @@ describe('usePassageSearch', () => {
 
       expect(hook.result.current.result).toBe(RESULT);
       expect(hook.result.current.persistedState).toEqual({
-        passageSearchScopes: { activeFile: true, selection: false, groups: ['characters', 'manuscript'], pattern: 'drafts/*.md' },
+        passageSearchScope: { mode: 'manuscript', pathText: 'drafts/*.md', typed: true },
         passageSearchOrganize: false
       });
       const persisted = JSON.stringify(hook.result.current.persistedState);
@@ -102,28 +103,152 @@ describe('usePassageSearch', () => {
       expect(persisted).not.toContain('plan-1');
     });
 
-    it('restores the choices, reading a damaged shape field by field', () => {
+    it('restores the choice, and reads anything else as the default', () => {
       (usePersistedState as jest.Mock).mockReturnValue({
-        passageSearchScopes: { activeFile: false, selection: 'yes', groups: ['manuscript', 'tea-party', 7], pattern: 12 },
+        passageSearchScope: { mode: 'chapters', pathText: 'drafts/part-2/*.md', typed: true },
         passageSearchOrganize: false
       });
       const { result } = renderHook(() => usePassageSearch());
-      expect(result.current.scopes).toEqual({ activeFile: false, selection: false, groups: ['manuscript'], pattern: '' });
+      expect(result.current.scope).toEqual({ mode: 'chapters', pathText: 'drafts/part-2/*.md', typed: true });
       expect(result.current.organize).toBe(false);
-      expect(passageSearchScopesFrom(null)).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPES);
+      expect(passageSearchScopeFrom(null)).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPE);
+      expect(passageSearchScopeFrom({ mode: 'tea-party', pathText: 'x', typed: true })).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPE);
+      expect(passageSearchScopeFrom({ mode: 'manuscript', pathText: 12, typed: 'yes' })).toEqual({ mode: 'manuscript', pathText: '', typed: false });
+      // The shape from before the scope box (several scopes at once) names no mode.
+      expect(passageSearchScopeFrom({ activeFile: false, selection: true, groups: ['manuscript'], pattern: '' })).toEqual(PASSAGE_SEARCH_DEFAULT_SCOPE);
+    });
+  });
+
+  describe('the scope box\'s one choice, as the route is sent it', () => {
+    const fill = (type: MessageType, payload: unknown) => ({ type, source: 'extension.sources', payload, timestamp: 1 }) as never;
+    const planned = (hook: ReturnType<typeof mounted>) => {
+      act(() => hook.result.current.requestEstimate());
+      return sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].scopes;
+    };
+    /** Choose a mode as `ScopeBox` does: the mode, then its request through the hook's transport. */
+    const choose = (hook: ReturnType<typeof mounted>, mode: 'activeFile' | 'manuscript' | 'chapters', request: MessageType) => {
+      act(() => {
+        hook.result.current.setScopeMode(mode);
+        hook.result.current.scopeTransport.postMessage({ type: request, source: 'webview.search.passage', payload: {}, timestamp: 1 });
+      });
+    };
+
+    it('Active File, as the host filled it: the active file', () => {
+      const hook = mounted();
+      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/down-the-rabbit-hole.md' })); });
+      expect(hook.result.current.scope).toEqual({ mode: 'activeFile', pathText: 'chapters/down-the-rabbit-hole.md', typed: false });
+      expect(planned(hook)).toEqual({ activeFile: true, selection: false, groups: [], pattern: '' });
+    });
+
+    it('Manuscripts, as the host filled it: the manuscript group', () => {
+      const hook = mounted();
+      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
+      expect(hook.result.current.scope.pathText).toBe('manuscript/**/*.md');
+      expect(planned(hook)).toEqual({ activeFile: false, selection: false, groups: ['manuscript'], pattern: '' });
+    });
+
+    it('Chapters, as the host filled it: the chapters group', () => {
+      const hook = mounted();
+      choose(hook, 'chapters', MessageType.REQUEST_CHAPTER_GLOBS);
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.CHAPTER_GLOBS, { globs: 'drafts/**/*.md, outlines/*.md' })); });
+      expect(planned(hook)).toEqual({ activeFile: false, selection: false, groups: ['chapters'], pattern: '' });
+    });
+
+    it('Selection: the selection, whatever the field says', () => {
+      const hook = mounted();
+      act(() => hook.result.current.setScopeMode('selection'));
+      expect(hook.result.current.scope).toEqual({ mode: 'selection', pathText: '[selected text]', typed: false });
+      act(() => hook.result.current.setScopePathText('drafts/*.md'));
+      expect(hook.result.current.scope.pathText).toBe('[selected text]');
+      expect(planned(hook)).toEqual({ activeFile: false, selection: true, groups: [], pattern: '' });
+    });
+
+    it.each(['activeFile', 'manuscript', 'chapters'] as const)('%s with a path the writer typed: the field, as a pattern', (mode) => {
+      const hook = mounted();
+      act(() => hook.result.current.setScopeMode(mode));
+      act(() => hook.result.current.setScopePathText('characters/*.md, themes/time.md'));
+      expect(planned(hook)).toEqual({ activeFile: false, selection: false, groups: [], pattern: 'characters/*.md, themes/time.md' });
+    });
+
+    it.each([
+      ['activeFile', { activeFile: true, selection: false, groups: [], pattern: '' }],
+      ['manuscript', { activeFile: false, selection: false, groups: ['manuscript'], pattern: '' }],
+      ['chapters', { activeFile: false, selection: false, groups: ['chapters'], pattern: '' }]
+    ] as const)('%s with the field emptied falls back to the mode\'s own scope', (mode, choices) => {
+      const hook = mounted();
+      act(() => hook.result.current.setScopeMode(mode));
+      act(() => hook.result.current.setScopePathText('drafts/*.md'));
+      act(() => hook.result.current.setScopePathText('  '));
+      expect(planned(hook)).toEqual(choices);
+    });
+
+    it('takes only the fill its own scope box asked for, once', () => {
+      const hook = mounted();
+      const message = fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' });
+      // Another tab's scope box asked: not this hook's to take.
+      let taken = true;
+      act(() => { taken = hook.result.current.takeScopeSource(message); });
+      expect(taken).toBe(false);
+      expect(hook.result.current.scope.pathText).toBe('');
+
+      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
+      expect(vscode.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: MessageType.REQUEST_ACTIVE_FILE, source: 'webview.search.passage' }));
+      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/*.md' })); });
+      expect(taken).toBe(false);
+      act(() => { taken = hook.result.current.takeScopeSource(message); });
+      expect(taken).toBe(true);
+      expect(hook.result.current.scope.pathText).toBe('chapters/pool-of-tears.md');
+      act(() => { taken = hook.result.current.takeScopeSource(message); });
+      expect(taken).toBe(false);
+    });
+
+    it('a fill never replaces what the writer typed, nor one a newer mode no longer wants', () => {
+      const hook = mounted();
+      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
+      act(() => hook.result.current.setScopePathText('drafts/*.md'));
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
+      expect(hook.result.current.scope).toEqual({ mode: 'manuscript', pathText: 'drafts/*.md', typed: true });
+
+      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
+      act(() => hook.result.current.setScopeMode('selection'));
+      let taken = true;
+      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
+      expect(taken).toBe(false);
+      expect(hook.result.current.scope.pathText).toBe('[selected text]');
+    });
+
+    it('Estimate asks for the field again, and the fill keeps the estimate', () => {
+      const hook = mounted();
+      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
+      estimated(hook);
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
+      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/a-mad-tea-party.md' })); });
+      expect(hook.result.current.scope.pathText).toBe('chapters/a-mad-tea-party.md');
+      expect(hook.result.current.plan.status).toBe('planned');
+
+      // A typed path is what is searched: nothing is asked of the host for it.
+      act(() => hook.result.current.setScopePathText('drafts/*.md'));
+      act(() => hook.result.current.requestEstimate());
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
+      act(() => hook.result.current.setScopeMode('selection'));
+      act(() => hook.result.current.requestEstimate());
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
     });
   });
 
   describe('the estimate', () => {
     it('sends the question, the scope choices and the toggle under a minted id', () => {
       const hook = mounted();
-      act(() => hook.result.current.setSelectionScope(true));
+      act(() => hook.result.current.setScopeMode('selection'));
       act(() => hook.result.current.requestEstimate());
       const [request] = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST);
       expect(request).toEqual({
         requestId: expect.stringMatching(/^ps-[a-z0-9]+:1$/),
         question: QUESTION,
-        scopes: { activeFile: true, selection: true, groups: [], pattern: '' },
+        scopes: { activeFile: false, selection: true, groups: [], pattern: '' },
         organize: true
       });
       expect(hook.result.current.plan).toEqual({ status: 'estimating' });
@@ -157,10 +282,9 @@ describe('usePassageSearch', () => {
 
     it.each<[string, (actions: PassageSearchActions) => void]>([
       ['the question', (actions) => actions.setQuestion('Where does the Cheshire Cat grin?')],
-      ['the active file', (actions) => actions.setActiveFileScope(false)],
-      ['the selection', (actions) => actions.setSelectionScope(true)],
-      ['a group', (actions) => actions.setGroupScope('chapters', true)],
-      ['the pattern', (actions) => actions.setPatternScope('drafts/*.md')],
+      ['the scope', (actions) => actions.setScopeMode('chapters')],
+      ['the path or pattern', (actions) => actions.setScopePathText('drafts/*.md')],
+      ['the model', (actions) => actions.dropEstimate()],
       ['the organize toggle', (actions) => actions.setOrganize(false)]
     ])('drops the shown plan when %s changes', (_name, change) => {
       const hook = mounted();

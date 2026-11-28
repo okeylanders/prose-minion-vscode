@@ -11,13 +11,25 @@
  * - **Text never leaves the webview** but the question, the path or pattern
  *   field and the scope choices. An instance is opened by its number, and a
  *   report is copied or saved by the result's id: the host writes it.
- * - **Only UI preferences persist:** the scope choices and the "Organize the
+ * - **One scope at a time, in the shared `ScopeBox`** (Category Search's
+ *   layout). The choice is this hook's own, never the Metrics tab's. What is
+ *   sent is still `PassageSearchScopeChoices`: `passageSearchScopeChoicesOf`
+ *   holds the mapping.
+ * - **The scope box's fills are taken here.** `ScopeBox` asks the host for
+ *   the active file or a group's patterns through `scopeTransport`, which
+ *   notes the reply awaited; `takeScopeSource` takes that one reply, so it
+ *   never moves the Metrics tab's field. A reply never replaces what the
+ *   writer typed, so it never changes what an estimate was for.
+ * - **Only UI preferences persist:** the scope choice and the "Organize the
  *   results" toggle. The question, the plan and the result are never put in
  *   `setState`.
  */
 
 import * as React from 'react';
 import {
+  ActiveFileMessage,
+  ChapterGlobsMessage,
+  ManuscriptGlobsMessage,
   MessageType,
   PassageSearchEstimateView,
   PassageSearchOpenInstanceResultMessage,
@@ -32,9 +44,17 @@ import {
   PassageSearchResultView,
   PassageSearchScopeChoices
 } from '@messages';
-import { CONTEXT_PATH_GROUPS, isContextPathGroup, type ContextPathGroup } from '@shared/types/context';
+import type { TextSourceMode } from '@shared/types';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { usePersistedState } from '@hooks/usePersistence';
+import {
+  passageSearchScopeChoicesOf,
+  passageSearchScopeFollowsHost,
+  passageSearchScopeForMode,
+  passageSearchScopeFrom,
+  type PassageSearchScopeChoice
+} from '@utils/passageSearchScope';
+import type { VSCodeAPI } from '../../types/vscode';
 
 const SOURCE = 'webview.search.passage';
 
@@ -73,7 +93,12 @@ const reportOutcomeOf = (payload: PassageSearchReportResultPayload): PassageSear
 
 export interface PassageSearchState {
   question: string;
+  /** The scope box's one choice. */
+  scope: PassageSearchScopeChoice;
+  /** What that choice sends: the route's own shape. */
   scopes: PassageSearchScopeChoices;
+  /** `ScopeBox`'s transport: posts as the webview's does, and notes the fill it asked for. */
+  scopeTransport: VSCodeAPI;
   /** "Organize the results". */
   organize: boolean;
   plan: PassageSearchPlanState;
@@ -92,10 +117,13 @@ export interface PassageSearchState {
 
 export interface PassageSearchActions {
   setQuestion: (question: string) => void;
-  setActiveFileScope: (on: boolean) => void;
-  setSelectionScope: (on: boolean) => void;
-  setGroupScope: (group: ContextPathGroup, on: boolean) => void;
-  setPatternScope: (pattern: string) => void;
+  setScopeMode: (mode: TextSourceMode) => void;
+  /** The writer edited the Path / Pattern field. */
+  setScopePathText: (text: string) => void;
+  /** Take the host's fill this hook's scope box asked for; false when the reply is another tab's. */
+  takeScopeSource: (message: PassageSearchScopeSourceMessage) => boolean;
+  /** Drop the shown estimate: something it was for (the model) changed outside this hook. */
+  dropEstimate: () => void;
   setOrganize: (on: boolean) => void;
   requestEstimate: () => void;
   runSearch: () => void;
@@ -117,36 +145,40 @@ export interface PassageSearchActions {
 
 /** UI preferences only: never the question, a plan or a result. */
 export interface PassageSearchPersistence {
-  passageSearchScopes: PassageSearchScopeChoices;
+  passageSearchScope: PassageSearchScopeChoice;
   passageSearchOrganize: boolean;
 }
 
-export type UsePassageSearchReturn = PassageSearchState & PassageSearchActions & { persistedState: PassageSearchPersistence };
+export type PassageSearchScopeSourceMessage = ActiveFileMessage | ManuscriptGlobsMessage | ChapterGlobsMessage;
 
-export const PASSAGE_SEARCH_DEFAULT_SCOPES: PassageSearchScopeChoices = { activeFile: true, selection: false, groups: [], pattern: '' };
+/** The request `ScopeBox` posts for each mode, and the reply that fills its field. */
+const SCOPE_SOURCE: Partial<Record<TextSourceMode, { request: MessageType; reply: MessageType }>> = {
+  activeFile: { request: MessageType.REQUEST_ACTIVE_FILE, reply: MessageType.ACTIVE_FILE },
+  manuscript: { request: MessageType.REQUEST_MANUSCRIPT_GLOBS, reply: MessageType.MANUSCRIPT_GLOBS },
+  chapters: { request: MessageType.REQUEST_CHAPTER_GLOBS, reply: MessageType.CHAPTER_GLOBS }
+};
+
+const scopeSourceText = (message: PassageSearchScopeSourceMessage): string =>
+  (message.type === MessageType.ACTIVE_FILE ? message.payload?.relativePath : message.payload?.globs) ?? '';
+
+export type UsePassageSearchReturn = PassageSearchState & PassageSearchActions & { persistedState: PassageSearchPersistence };
 
 const NO_PLAN: PassageSearchPlanState = { status: 'none' };
 const IDLE: PassageSearchRunState = { status: 'idle' };
 const NO_OFFER: PassageSearchOrganizeOffer = { status: 'none' };
-
-/** Persisted scope choices, read defensively: an older or damaged shape falls back field by field. */
-export function passageSearchScopesFrom(persisted: unknown): PassageSearchScopeChoices {
-  const value = (typeof persisted === 'object' && persisted !== null ? persisted : {}) as Partial<Record<keyof PassageSearchScopeChoices, unknown>>;
-  const groups = Array.isArray(value.groups) ? value.groups.filter((group): group is ContextPathGroup => typeof group === 'string' && isContextPathGroup(group)) : [];
-  return {
-    activeFile: typeof value.activeFile === 'boolean' ? value.activeFile : PASSAGE_SEARCH_DEFAULT_SCOPES.activeFile,
-    selection: typeof value.selection === 'boolean' ? value.selection : PASSAGE_SEARCH_DEFAULT_SCOPES.selection,
-    groups: CONTEXT_PATH_GROUPS.filter((group) => groups.includes(group)),
-    pattern: typeof value.pattern === 'string' ? value.pattern : PASSAGE_SEARCH_DEFAULT_SCOPES.pattern
-  };
-}
 
 export const usePassageSearch = (): UsePassageSearchReturn => {
   const vscode = useVSCodeApi();
   const persisted = usePersistedState<Partial<PassageSearchPersistence>>();
 
   const [question, setQuestionState] = React.useState('');
-  const [scopes, setScopes] = React.useState<PassageSearchScopeChoices>(() => passageSearchScopesFrom(persisted?.passageSearchScopes));
+  const [scope, setScope] = React.useState<PassageSearchScopeChoice>(() => passageSearchScopeFrom(persisted?.passageSearchScope));
+  const scopes = React.useMemo(() => passageSearchScopeChoicesOf(scope), [scope]);
+  // The scope as of now, for a host fill that lands between renders.
+  const scopeNow = React.useRef(scope);
+  scopeNow.current = scope;
+  // The one fill this hook's scope box still waits for.
+  const pendingScopeSource = React.useRef<MessageType | undefined>(undefined);
   const [organize, setOrganizeState] = React.useState<boolean>(() => persisted?.passageSearchOrganize !== false);
   const [plan, setPlan] = React.useState<PassageSearchPlanState>(NO_PLAN);
   const [run, setRun] = React.useState<PassageSearchRunState>(IDLE);
@@ -185,18 +217,45 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     setQuestionState(next);
   }, [dropPlan]);
 
-  const changeScopes = React.useCallback((change: (current: PassageSearchScopeChoices) => PassageSearchScopeChoices) => {
+  const setScopeMode = React.useCallback((mode: TextSourceMode) => {
     dropPlan();
-    setScopes(change);
+    // A fill asked for by the mode before is no longer wanted; `ScopeBox` asks for this mode's next.
+    pendingScopeSource.current = undefined;
+    setScope(passageSearchScopeForMode(mode));
   }, [dropPlan]);
 
-  const setActiveFileScope = React.useCallback((on: boolean) => changeScopes((current) => ({ ...current, activeFile: on })), [changeScopes]);
-  const setSelectionScope = React.useCallback((on: boolean) => changeScopes((current) => ({ ...current, selection: on })), [changeScopes]);
-  const setPatternScope = React.useCallback((pattern: string) => changeScopes((current) => ({ ...current, pattern })), [changeScopes]);
-  const setGroupScope = React.useCallback((group: ContextPathGroup, on: boolean) => changeScopes((current) => ({
-    ...current,
-    groups: CONTEXT_PATH_GROUPS.filter((known) => (known === group ? on : current.groups.includes(known)))
-  })), [changeScopes]);
+  const setScopePathText = React.useCallback((text: string) => {
+    dropPlan();
+    setScope((current) => (current.mode === 'selection' ? current : { ...current, pathText: text, typed: true }));
+  }, [dropPlan]);
+
+  /** Ask the host for the mode's fill, noting the reply awaited. */
+  const postScopeSourceRequest = React.useCallback((message: Parameters<VSCodeAPI['postMessage']>[0]) => {
+    const awaited = Object.values(SCOPE_SOURCE).find((source) => source.request === message.type);
+    if (awaited) {
+      pendingScopeSource.current = awaited.reply;
+    }
+    vscode.postMessage(message);
+  }, [vscode]);
+
+  const scopeTransport = React.useMemo<VSCodeAPI>(() => ({
+    postMessage: postScopeSourceRequest,
+    getState: () => vscode.getState(),
+    setState: (state) => vscode.setState(state)
+  }), [postScopeSourceRequest, vscode]);
+
+  const takeScopeSource = React.useCallback((message: PassageSearchScopeSourceMessage): boolean => {
+    if (pendingScopeSource.current === undefined || message.type !== pendingScopeSource.current) {
+      return false;
+    }
+    pendingScopeSource.current = undefined;
+    const current = scopeNow.current;
+    // What the writer typed since stands, so a fill never changes what is sent, and no estimate is dropped for it.
+    if (SCOPE_SOURCE[current.mode]?.reply === message.type && passageSearchScopeFollowsHost(current)) {
+      setScope({ mode: current.mode, pathText: scopeSourceText(message), typed: false });
+    }
+    return true;
+  }, []);
 
   const setOrganize = React.useCallback((on: boolean) => {
     dropPlan();
@@ -211,8 +270,14 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     pendingPlan.current = requestId;
     setPlan({ status: 'estimating' });
     setRunRefusal(undefined);
+    // The field shows what will be read: the active file or the group's patterns as they are at this press.
+    const source = passageSearchScopeFollowsHost(scope) ? SCOPE_SOURCE[scope.mode] : undefined;
+    if (source) {
+      pendingScopeSource.current = source.reply;
+      post(source.request, {});
+    }
     post(MessageType.PASSAGE_SEARCH_PLAN_REQUEST, { requestId, question, scopes, organize });
-  }, [mint, organize, post, question, scopes]);
+  }, [mint, organize, post, question, scope, scopes]);
 
   const handlePlan = React.useCallback((message: PassageSearchPlanMessage) => {
     const payload = message.payload;
@@ -359,14 +424,16 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
   }, []);
 
   const persistedState = React.useMemo<PassageSearchPersistence>(
-    () => ({ passageSearchScopes: scopes, passageSearchOrganize: organize }),
-    [organize, scopes]
+    () => ({ passageSearchScope: scope, passageSearchOrganize: organize }),
+    [organize, scope]
   );
 
   return {
     // State
     question,
+    scope,
     scopes,
+    scopeTransport,
     organize,
     plan,
     run,
@@ -378,10 +445,10 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
 
     // Actions
     setQuestion,
-    setActiveFileScope,
-    setSelectionScope,
-    setGroupScope,
-    setPatternScope,
+    setScopeMode,
+    setScopePathText,
+    takeScopeSource,
+    dropEstimate: dropPlan,
     setOrganize,
     requestEstimate,
     runSearch,
