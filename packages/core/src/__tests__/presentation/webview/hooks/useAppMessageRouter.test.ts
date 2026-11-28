@@ -8,6 +8,7 @@
  */
 
 import { buildAppMessageRoutes, AppMessageRouterDeps } from '@hooks/useAppMessageRouter';
+import { noteScopeSourceRequest, resetScopeSourceRequests } from '@utils/scopeSourceRequests';
 import { MessageType } from '@shared/types';
 
 // The exact routes App wires. Update this list ONLY when intentionally adding
@@ -235,21 +236,27 @@ describe('buildAppMessageRoutes', () => {
   });
 
   it.each([
-    [MessageType.ACTIVE_FILE, 'handleActiveFile'],
-    [MessageType.MANUSCRIPT_GLOBS, 'handleManuscriptGlobs'],
-    [MessageType.CHAPTER_GLOBS, 'handleChapterGlobs']
-  ] as const)('%s fills Passage Search\'s scope box when it asked, and the shared Metrics field otherwise', (type, handler) => {
+    [MessageType.ACTIVE_FILE, 'handleActiveFile', 'activeFile'],
+    [MessageType.MANUSCRIPT_GLOBS, 'handleManuscriptGlobs', 'manuscript'],
+    [MessageType.CHAPTER_GLOBS, 'handleChapterGlobs', 'chapters']
+  ] as const)('%s goes to the scope box that asked: Passage Search\'s by ticket, any other to the shared Metrics field', (type, handler, kind) => {
+    resetScopeSourceRequests();
     const deps = makeDeps();
     const message = { type, payload: {} };
 
-    buildAppMessageRoutes(deps)[type]!(message as never);
-    expect(deps.passageSearch.takeScopeSource).toHaveBeenCalledWith(message);
-    expect(deps.metrics[handler]).toHaveBeenCalledWith(message);
-
-    // Passage Search's own scope box asked: the Metrics tab's scope does not move.
-    (deps.passageSearch.takeScopeSource as jest.Mock).mockReturnValueOnce(true);
+    // No request noted: where it went before the ledger.
     buildAppMessageRoutes(deps)[type]!(message as never);
     expect(deps.metrics[handler]).toHaveBeenCalledTimes(1);
+
+    noteScopeSourceRequest(kind, 'webview.search.category');
+    const ticket = noteScopeSourceRequest(kind, 'webview.search.passage');
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(2);
+    expect(deps.passageSearch.takeScopeSource).not.toHaveBeenCalled();
+
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.passageSearch.takeScopeSource).toHaveBeenCalledWith(message, ticket);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -299,13 +306,23 @@ describe('buildAppMessageRoutes', () => {
     expect(deps.passageSearch.abandonScopeSource).not.toHaveBeenCalled();
   });
 
-  it.each(['sources.active_file', 'sources.manuscript_globs', 'sources.chapter_globs'])(
-    'ERROR from %s ends Passage Search\'s wait for a scope fill',
-    (source) => {
-      const deps = makeDeps();
-      buildAppMessageRoutes(deps)[MessageType.ERROR]!({ payload: { source, message: 'Failed to get active file' } } as never);
-      expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledTimes(1);
-      expect(deps.setError).toHaveBeenCalledWith('Failed to get active file');
-    }
-  );
+  it.each([
+    ['sources.active_file', 'activeFile'],
+    ['sources.manuscript_globs', 'manuscript'],
+    ['sources.chapter_globs', 'chapters']
+  ] as const)('ERROR from %s settles the fill request it answers, and tells Passage Search only of its own', (source, kind) => {
+    resetScopeSourceRequests();
+    const deps = makeDeps();
+    const fail = () => buildAppMessageRoutes(deps)[MessageType.ERROR]!({ payload: { source, message: 'Failed to get active file' } } as never);
+
+    noteScopeSourceRequest(kind, 'webview.metrics.tab');
+    const ticket = noteScopeSourceRequest(kind, 'webview.search.passage');
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).not.toHaveBeenCalled();
+    expect(deps.setError).toHaveBeenCalledWith('Failed to get active file');
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledWith(ticket);
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledTimes(1);
+  });
 });

@@ -14,7 +14,8 @@ import { SearchTab } from '@components/tabs/SearchTab';
 import { PassageSearchState, usePassageSearch, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { MessageType, PassageSearchEstimateView, PassageSearchResultView } from '@messages';
-import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchRunBlocked } from '@utils/passageSearchPanel';
+import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchEstimateOutdated, passageSearchRunBlocked } from '@utils/passageSearchPanel';
+import { resetScopeSourceRequests, scopeSourceKindOfReply, settleScopeSourceRequest } from '@utils/scopeSourceRequests';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
 
@@ -27,8 +28,9 @@ const NONE = { activeFile: false, selection: false, groups: [], pattern: '' };
 /** The shared models hook, as far as the panel reads it: Passage Search follows Category Search's model. */
 const modelsStub = () => ({
   modelOptions: [{ id: 'test/reader', label: 'Test Reader' }, { id: 'test/other', label: 'Other Reader' }],
-  categoryModelOptions: [{ id: 'test/category', label: 'Category Reader' }],
-  modelSelections: { category: 'test/category', passageSearch: 'test/category' },
+  categoryModelOptions: [{ id: 'test/reader', label: 'Category Reader' }],
+  // The model the fixtures' estimate names: Passage Search follows Category Search's.
+  modelSelections: { category: 'test/reader', passageSearch: 'test/reader' } as Record<string, string>,
   followingModelScopes: ['passageSearch'],
   setModelSelection: jest.fn(),
   followModelSelection: jest.fn(),
@@ -46,12 +48,16 @@ describe('PassageSearchPanel', () => {
   // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
   function Harness() {
     hook = usePassageSearch();
-    return <PassageSearchPanel passageSearch={hook} modelsSettings={models as never} />;
+    return <PassageSearchPanel vscode={vscode as never} passageSearch={hook} modelsSettings={models as never} />;
   }
+  let view: ReturnType<typeof render>;
   const scopeTab = (name: string) => screen.getByRole('tab', { name });
   const pathField = () => screen.getByLabelText('Path / Pattern') as HTMLInputElement;
+  /** The host's answer to the oldest fill request of its kind, as the app router settles it. */
   const fill = (type: MessageType, payload: unknown) => {
-    act(() => { hook.takeScopeSource({ type, source: 'extension.sources', payload, timestamp: 1 } as never); });
+    const request = settleScopeSourceRequest(scopeSourceKindOfReply(type)!)!;
+    expect(request.owner).toBe('webview.search.passage');
+    act(() => hook.takeScopeSource({ type, source: 'extension.sources', payload, timestamp: 1 } as never, request.ticket));
   };
   const plannedScopes = () => {
     ask();
@@ -85,7 +91,8 @@ describe('PassageSearchPanel', () => {
     vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
     models = modelsStub();
-    render(<Harness />);
+    resetScopeSourceRequests();
+    view = render(<Harness />);
   });
 
   describe('the layout, as Category Search has it', () => {
@@ -120,6 +127,50 @@ describe('PassageSearchPanel', () => {
       fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button').find((item) => item.textContent?.includes('Other Reader'))!);
       expect(models.setModelSelection).toHaveBeenCalledWith('passageSearch', 'test/other');
       expect(hook.plan).toEqual({ status: 'none' });
+    });
+  });
+
+  describe('an estimate for a model the scope no longer runs on (PR #323 P3)', () => {
+    const modelMoves = (modelId: string) => {
+      models.modelSelections = { ...models.modelSelections, passageSearch: modelId };
+      view.rerender(<Harness />);
+    };
+
+    it('is dropped when the model changes outside the panel: Settings, or the Category model it follows', () => {
+      estimate();
+      expect(hook.plan.status).toBe('planned');
+      modelMoves('test/other');
+      expect(hook.plan).toEqual({ status: 'none' });
+      expect(button('Run').getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button('Run'));
+      expect(sent(MessageType.PASSAGE_SEARCH_RUN)).toEqual([]);
+    });
+
+    it('is dropped when it was planned before the host took a model just picked', () => {
+      // The pick shows at once; the host has not saved it when Estimate is pressed.
+      modelMoves('test/other');
+      ask();
+      fireEvent.click(button('Estimate'));
+      const requestId = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].requestId;
+      act(() => hook.handlePlan(answer(MessageType.PASSAGE_SEARCH_PLAN, { requestId, status: 'planned', planId: 'plan-early', estimate: ESTIMATE })));
+      expect(ESTIMATE.model).toBe('test/reader');
+      expect(hook.plan).toEqual({ status: 'none' });
+
+      // Asked again once the host runs on the picked model: that estimate stands.
+      fireEvent.click(button('Estimate'));
+      const next = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].requestId;
+      act(() => hook.handlePlan(answer(MessageType.PASSAGE_SEARCH_PLAN, { requestId: next, status: 'planned', planId: 'plan-2', estimate: { ...ESTIMATE, model: 'test/other' } })));
+      expect(hook.plan.status).toBe('planned');
+    });
+
+    it('stands while the model is the one it names, and before the host has said which model runs', () => {
+      estimate();
+      view.rerender(<Harness />);
+      expect(hook.plan.status).toBe('planned');
+      expect(passageSearchEstimateOutdated(hook.plan, undefined)).toBe(false);
+      expect(passageSearchEstimateOutdated(hook.plan, 'test/reader')).toBe(false);
+      expect(passageSearchEstimateOutdated(hook.plan, 'test/other')).toBe(true);
+      expect(passageSearchEstimateOutdated({ status: 'estimating' }, 'test/other')).toBe(false);
     });
   });
 

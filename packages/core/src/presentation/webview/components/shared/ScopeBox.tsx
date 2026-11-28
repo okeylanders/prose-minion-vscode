@@ -1,7 +1,8 @@
 import React from 'react';
-import { TextSourceMode, MessageType, MessageSource } from '../../../../shared/types';
+import { TextSourceMode, MessageSource } from '../../../../shared/types';
 import { VSCodeAPI } from '../../types/vscode';
 import { TabBar, Tab } from './TabBar';
+import { noteScopeSourceRequest, scopeSourceRequestType, type ScopeSourceKind } from '@utils/scopeSourceRequests';
 
 /**
  * Props for the ScopeBox component.
@@ -26,6 +27,13 @@ export interface ScopeBoxProps {
   // Message posting (component handles internally)
   vscode: VSCodeAPI;
   source: MessageSource; // e.g., 'webview.search.tab' or 'webview.metrics.tab'
+
+  /**
+   * Told the ticket of each fill request as it is posted, for an owner that
+   * keeps its own field and takes only the answer it still waits for
+   * (Passage Search). The shared field's owners need none.
+   */
+  onSourceRequested?: (ticket: number) => void;
 
   // UI customization
   disabled?: boolean;
@@ -74,6 +82,7 @@ export const ScopeBox: React.FC<ScopeBoxProps> = ({
   onPathTextChange,
   vscode,
   source,
+  onSourceRequested,
   disabled = false,
   pathInputId = 'pm-scope-path-input',
   pathPlaceholder,
@@ -101,37 +110,19 @@ export const ScopeBox: React.FC<ScopeBoxProps> = ({
   const handleModeClick = (newMode: TextSourceMode) => {
     onModeChange(newMode);
 
-    // Post appropriate message based on mode
-    switch (newMode) {
-      case 'activeFile':
-        vscode.postMessage({
-          type: MessageType.REQUEST_ACTIVE_FILE,
-          source,
-          payload: {},
-          timestamp: Date.now()
-        });
-        break;
-      case 'manuscript':
-        vscode.postMessage({
-          type: MessageType.REQUEST_MANUSCRIPT_GLOBS,
-          source,
-          payload: {},
-          timestamp: Date.now()
-        });
-        break;
-      case 'chapters':
-        vscode.postMessage({
-          type: MessageType.REQUEST_CHAPTER_GLOBS,
-          source,
-          payload: {},
-          timestamp: Date.now()
-        });
-        break;
-      case 'selection':
-        // Selection mode doesn't post a message
-        // Parent handles setting pathText via onModeChange
-        break;
+    // Selection has no fill: the parent sets its path text in onModeChange.
+    if (newMode === 'selection') {
+      return;
     }
+    // Each request is noted with its owner as it is posted, so its answer reaches this scope box's owner alone.
+    const kind: ScopeSourceKind = newMode;
+    onSourceRequested?.(noteScopeSourceRequest(kind, source));
+    vscode.postMessage({
+      type: scopeSourceRequestType(kind),
+      source,
+      payload: {},
+      timestamp: Date.now()
+    });
   };
 
   return (

@@ -19,6 +19,7 @@ import {
   usePassageSearch
 } from '@hooks/domain/usePassageSearch';
 import { PASSAGE_SEARCH_DEFAULT_SCOPE, passageSearchScopeFrom } from '@utils/passageSearchScope';
+import { noteScopeSourceRequest, resetScopeSourceRequests, settleScopeSourceRequest } from '@utils/scopeSourceRequests';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
 
@@ -43,6 +44,7 @@ describe('usePassageSearch', () => {
     vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
     (usePersistedState as jest.Mock).mockReturnValue(undefined);
+    resetScopeSourceRequests();
   });
 
   const mounted = () => {
@@ -125,34 +127,36 @@ describe('usePassageSearch', () => {
       act(() => hook.result.current.requestEstimate());
       return sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].scopes;
     };
-    /** Choose a mode as `ScopeBox` does: the mode, then its request through the hook's transport. */
-    const choose = (hook: ReturnType<typeof mounted>, mode: 'activeFile' | 'manuscript' | 'chapters', request: MessageType) => {
+    /** Choose a mode as `ScopeBox` does: the mode, then the ticket of the fill request it posted. */
+    const choose = (hook: ReturnType<typeof mounted>, mode: 'activeFile' | 'manuscript' | 'chapters'): number => {
+      const ticket = noteScopeSourceRequest(mode, 'webview.search.passage');
       act(() => {
         hook.result.current.setScopeMode(mode);
-        hook.result.current.scopeTransport.postMessage({ type: request, source: 'webview.search.passage', payload: {}, timestamp: 1 });
+        hook.result.current.expectScopeSource(ticket);
       });
+      return ticket;
     };
 
     it('Active File, as the host filled it: the active file', () => {
       const hook = mounted();
-      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/down-the-rabbit-hole.md' })); });
+      const ticket = choose(hook, 'activeFile');
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/down-the-rabbit-hole.md' }), ticket));
       expect(hook.result.current.scope).toEqual({ mode: 'activeFile', pathText: 'chapters/down-the-rabbit-hole.md', typed: false });
       expect(planned(hook)).toEqual({ activeFile: true, selection: false, groups: [], pattern: '' });
     });
 
     it('Manuscripts, as the host filled it: the manuscript group', () => {
       const hook = mounted();
-      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
+      const ticket = choose(hook, 'manuscript');
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' }), ticket));
       expect(hook.result.current.scope.pathText).toBe('manuscript/**/*.md');
       expect(planned(hook)).toEqual({ activeFile: false, selection: false, groups: ['manuscript'], pattern: '' });
     });
 
     it('Chapters, as the host filled it: the chapters group', () => {
       const hook = mounted();
-      choose(hook, 'chapters', MessageType.REQUEST_CHAPTER_GLOBS);
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.CHAPTER_GLOBS, { globs: 'drafts/**/*.md, outlines/*.md' })); });
+      const ticket = choose(hook, 'chapters');
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.CHAPTER_GLOBS, { globs: 'drafts/**/*.md, outlines/*.md' }), ticket));
       expect(planned(hook)).toEqual({ activeFile: false, selection: false, groups: ['chapters'], pattern: '' });
     });
 
@@ -184,73 +188,70 @@ describe('usePassageSearch', () => {
       expect(planned(hook)).toEqual(choices);
     });
 
-    it('takes only the fill its own scope box asked for, once', () => {
+    it('applies only the answer whose ticket it still waits for, once', () => {
       const hook = mounted();
       const message = fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' });
-      // Another tab's scope box asked: not this hook's to take.
-      let taken = true;
-      act(() => { taken = hook.result.current.takeScopeSource(message); });
-      expect(taken).toBe(false);
+      const first = choose(hook, 'activeFile');
+      const second = choose(hook, 'activeFile');
+      // The first press's answer: a newer request stands, so it changes nothing.
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/earlier.md' }), first));
       expect(hook.result.current.scope.pathText).toBe('');
-
-      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
-      expect(vscode.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: MessageType.REQUEST_ACTIVE_FILE, source: 'webview.search.passage' }));
-      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/*.md' })); });
-      expect(taken).toBe(false);
-      act(() => { taken = hook.result.current.takeScopeSource(message); });
-      expect(taken).toBe(true);
+      act(() => hook.result.current.takeScopeSource(message, second));
       expect(hook.result.current.scope.pathText).toBe('chapters/pool-of-tears.md');
-      act(() => { taken = hook.result.current.takeScopeSource(message); });
-      expect(taken).toBe(false);
+      // Repeated after it was taken: nothing.
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/later.md' }), second));
+      expect(hook.result.current.scope.pathText).toBe('chapters/pool-of-tears.md');
     });
 
-    it('a failed fill ends the wait, so the next reply of that kind is another tab\'s', () => {
+    it('a failed fill ends only its own wait', () => {
       const hook = mounted();
-      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
-      act(() => hook.result.current.abandonScopeSource());
-      let taken = true;
-      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
-      expect(taken).toBe(false);
+      const earlier = choose(hook, 'activeFile');
+      const ticket = choose(hook, 'activeFile');
+      // An earlier request's failure leaves the newer one waited for.
+      act(() => hook.result.current.abandonScopeSource(earlier));
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' }), ticket));
+      expect(hook.result.current.scope.pathText).toBe('chapters/pool-of-tears.md');
+
+      const failed = choose(hook, 'activeFile');
+      act(() => hook.result.current.abandonScopeSource(failed));
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/never.md' }), failed));
       expect(hook.result.current.scope.pathText).toBe('');
-
-      // Asking again waits again.
-      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
-      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
-      expect(taken).toBe(true);
     });
 
-    it('a fill never replaces what the writer typed, nor one a newer mode no longer wants', () => {
+    it('a fill never replaces what the writer typed, nor fills a mode since left', () => {
       const hook = mounted();
-      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
+      const typedOver = choose(hook, 'manuscript');
       act(() => hook.result.current.setScopePathText('drafts/*.md'));
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' }), typedOver));
       expect(hook.result.current.scope).toEqual({ mode: 'manuscript', pathText: 'drafts/*.md', typed: true });
 
-      choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
+      const left = choose(hook, 'manuscript');
       act(() => hook.result.current.setScopeMode('selection'));
-      let taken = true;
-      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' })); });
-      expect(taken).toBe(false);
-      expect(hook.result.current.scope.pathText).toBe('[selected text]');
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' }), left));
+      expect(hook.result.current.scope).toEqual({ mode: 'selection', pathText: '[selected text]', typed: false });
     });
 
-    it('Estimate asks for the field again, and the fill keeps the estimate', () => {
+    it('Estimate asks for the field again under its own ticket, and the fill keeps the estimate', () => {
       const hook = mounted();
-      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
+      const ticket = choose(hook, 'activeFile');
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' }), ticket));
       estimated(hook);
-      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
-      act(() => { hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/a-mad-tea-party.md' })); });
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(1);
+      // The press noted its own request: the ledger names this hook as its owner.
+      const request = settleScopeSourceRequest('activeFile');
+      expect(settleScopeSourceRequest('activeFile')).toEqual({ ticket: expect.any(Number), owner: 'webview.search.passage' });
+      expect(request?.ticket).toBe(ticket);
+      const refresh = ticket + 1;
+      act(() => hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/a-mad-tea-party.md' }), refresh));
       expect(hook.result.current.scope.pathText).toBe('chapters/a-mad-tea-party.md');
       expect(hook.result.current.plan.status).toBe('planned');
 
-      // A typed path is what is searched: nothing is asked of the host for it.
+      // A typed path is what is searched: nothing is asked of the host for it. Nor for a selection.
       act(() => hook.result.current.setScopePathText('drafts/*.md'));
       act(() => hook.result.current.requestEstimate());
-      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
       act(() => hook.result.current.setScopeMode('selection'));
       act(() => hook.result.current.requestEstimate());
-      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(2);
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(1);
     });
   });
 

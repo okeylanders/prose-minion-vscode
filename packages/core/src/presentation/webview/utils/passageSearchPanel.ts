@@ -25,6 +25,19 @@ export function passageSearchEstimateBlocked(state: Pick<PanelState, 'question' 
   return undefined;
 }
 
+/**
+ * Whether the shown estimate is for a model Passage Search no longer runs on
+ * (PR #323 P3): the model was changed elsewhere (Settings, or the Category
+ * Search model it follows), or an estimate asked for just after a pick was
+ * planned before the host took the new model. An estimate names its model
+ * and Run sends exactly that plan, so such an estimate is dropped, never run
+ * beside a selector that names another model. Unknown until the host has
+ * said which model the scope runs on.
+ */
+export function passageSearchEstimateOutdated(plan: PassageSearchState['plan'], effectiveModel: string | undefined): boolean {
+  return plan.status === 'planned' && !!effectiveModel && plan.estimate.model !== effectiveModel;
+}
+
 /** Why Run cannot be pressed now; undefined when it can. */
 export function passageSearchRunBlocked(state: Pick<PanelState, 'plan' | 'run'>): string | undefined {
   if (state.run.status === 'running') {

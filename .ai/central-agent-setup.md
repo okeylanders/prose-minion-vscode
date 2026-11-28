@@ -3611,9 +3611,17 @@ A persona's request for a search is **Workshop Passage Search Requests**.
     `passageSearchScopeChoicesOf` (`utils/passageSearchScope.ts`) maps the
     one choice onto `PassageSearchScopeChoices`, and a test pins each
     choice's payload. The scope is the hook's own, never the Metrics
-    tab's: `ScopeBox` posts through `scopeTransport`, and the app router
-    offers each `ACTIVE_FILE` / `*_GLOBS` reply to `takeScopeSource`
-    before the Metrics hook.
+    tab's.
+  - **A scope fill goes to the scope box that asked** (S58–S61, PR #323).
+    The fills and their `sources.*` errors carry no id, so every
+    `ScopeBox` notes each request with its owner and a ticket
+    (`utils/scopeSourceRequests.ts`), and the app router settles each
+    answer to the oldest request of its kind. Passage Search applies only
+    the ticket it still waits for; a late answer changes nothing in any
+    tab. A new scope box needs nothing more; a new way to post one of
+    those requests notes it there first.
+  - **An estimate for a model the scope no longer runs on is dropped**
+    (`passageSearchEstimateOutdated`), wherever the model changed.
 - **One report, one set of words.** `shared/utils/passageSearchReport.ts`
   and `passageSearchWords.ts` say every count, gap and drop for the
   sidebar, the Workshop card and the persona's directive alike. Never

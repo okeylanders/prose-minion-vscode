@@ -5,10 +5,12 @@
  * question. Estimate shows the calls and the approximate price; Run sends
  * exactly that; Stop keeps what was found.
  *
- * The panel owns no transport: everything is `usePassageSearch`, the scope
- * box's requests included (`scopeTransport`); the model is the shared
- * `useModelsSettings`' `passageSearch` scope, which follows Category Search's
- * until picked. A new model drops the shown estimate. Copy and
+ * The panel posts nothing of its own: everything is `usePassageSearch`. The
+ * scope box posts its fill requests as it does in every panel, and tells the
+ * hook each one's ticket, so only the answer still waited for fills the
+ * field. The model is the shared `useModelsSettings`' `passageSearch` scope,
+ * which follows Category Search's until picked. An estimate for a model the
+ * scope no longer runs on is dropped, wherever the model was changed. Copy and
  * Save name the result by id, and the host writes the report (PR #294).
  * The result box says the question it was searched for, since the question
  * field stays free to edit.
@@ -20,8 +22,9 @@ import { ModelSelector } from '@components/shared/ModelSelector';
 import { MODEL_FOLLOW_COPY, modelFollowLabel } from '@components/shared/modelFollowing';
 import { ScopeBox } from '@components/shared';
 import { PassageSearchResult } from '@components/search/passage/PassageSearchResult';
-import { UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
+import { PASSAGE_SEARCH_SOURCE, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
 import { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
+import type { VSCodeAPI } from '../../types/vscode';
 import { MODEL_SCOPE_FOLLOWS, type ModelScope } from '@shared/types';
 import {
   passageSearchEstimateDetails,
@@ -33,16 +36,18 @@ import {
 import {
   passageSearchAnnouncement,
   passageSearchEstimateBlocked,
+  passageSearchEstimateOutdated,
   passageSearchReportNotice,
   passageSearchRunBlocked
 } from '@utils/passageSearchPanel';
 
 interface PassageSearchPanelProps {
+  vscode: VSCodeAPI;
   passageSearch: UsePassageSearchReturn;
   modelsSettings: UseModelsSettingsReturn;
 }
 
-export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageSearch, modelsSettings }) => {
+export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, passageSearch, modelsSettings }) => {
   const { question, scope, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
   const running = run.status === 'running';
   const estimateBlocked = passageSearchEstimateBlocked(passageSearch);
@@ -72,6 +77,18 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
     modelsSettings.followModelSelection('passageSearch');
   }, [modelsSettings.followModelSelection, passageSearch.dropEstimate]);
 
+  // The model as the host last said it (or as just picked here): Settings and the followed Category model move it too.
+  const effectiveModel = modelsSettings.modelSelections.passageSearch;
+  const dropEstimateWhenModelMoved = React.useCallback(() => {
+    if (passageSearchEstimateOutdated(plan, effectiveModel)) {
+      passageSearch.dropEstimate();
+    }
+  }, [effectiveModel, passageSearch.dropEstimate, plan]);
+
+  React.useEffect(() => {
+    dropEstimateWhenModelMoved();
+  }, [dropEstimateWhenModelMoved]);
+
   return (
     <>
       {/* Scope + Path/Pattern well, as Category Search draws it */}
@@ -80,8 +97,9 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
         pathText={scope.pathText}
         onModeChange={passageSearch.setScopeMode}
         onPathTextChange={passageSearch.setScopePathText}
-        vscode={passageSearch.scopeTransport}
-        source="webview.search.passage"
+        vscode={vscode}
+        source={PASSAGE_SEARCH_SOURCE}
+        onSourceRequested={passageSearch.expectScopeSource}
         disabled={running}
         pathInputId="pm-passage-search-path-input"
         scopeAriaLabel="Passage search scope"
