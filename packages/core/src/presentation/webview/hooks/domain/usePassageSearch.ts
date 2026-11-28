@@ -19,7 +19,9 @@
  *   the active file or a group's patterns through `scopeTransport`, which
  *   notes the reply awaited; `takeScopeSource` takes that one reply, so it
  *   never moves the Metrics tab's field. A reply never replaces what the
- *   writer typed, so it never changes what an estimate was for.
+ *   writer typed, so it never changes what an estimate was for. A sources
+ *   error ends the wait (`abandonScopeSource`), so a failed fill never
+ *   leaves this hook to take another tab's reply.
  * - **Only UI preferences persist:** the scope choice and the "Organize the
  *   results" toggle. The question, the plan and the result are never put in
  *   `setState`.
@@ -122,6 +124,8 @@ export interface PassageSearchActions {
   setScopePathText: (text: string) => void;
   /** Take the host's fill this hook's scope box asked for; false when the reply is another tab's. */
   takeScopeSource: (message: PassageSearchScopeSourceMessage) => boolean;
+  /** The host failed a fill request: stop waiting, so the next fill of that kind is not taken as this hook's. */
+  abandonScopeSource: () => void;
   /** Drop the shown estimate: something it was for (the model) changed outside this hook. */
   dropEstimate: () => void;
   setOrganize: (on: boolean) => void;
@@ -255,6 +259,11 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
       setScope({ mode: current.mode, pathText: scopeSourceText(message), typed: false });
     }
     return true;
+  }, []);
+
+  // The fills carry no id, so a failed one cannot be told from another tab's: any sources error ends the wait.
+  const abandonScopeSource = React.useCallback(() => {
+    pendingScopeSource.current = undefined;
   }, []);
 
   const setOrganize = React.useCallback((on: boolean) => {
@@ -448,6 +457,7 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     setScopeMode,
     setScopePathText,
     takeScopeSource,
+    abandonScopeSource,
     dropEstimate: dropPlan,
     setOrganize,
     requestEstimate,

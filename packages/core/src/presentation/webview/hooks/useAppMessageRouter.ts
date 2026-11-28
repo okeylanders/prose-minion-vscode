@@ -230,6 +230,11 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       // This prevents cross-tab error interference (e.g., analysis still running when search errors)
       const errorSource = source || 'unknown';
 
+      // A failed scope fill has no reply coming: Passage Search stops waiting for one.
+      if (errorSource.startsWith('sources.')) {
+        passageSearch.abandonScopeSource();
+      }
+
       if (errorSource.startsWith('metrics.')) {
         // Any metrics subtool error clears metrics loading
         (['prose_stats', 'style_flags', 'word_frequency'] as const).forEach(tool => metrics.setLoadingForTool(tool, false));

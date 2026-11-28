@@ -89,7 +89,7 @@ const makeDeps = () => {
     passageSearch: {
       handlePlan: jest.fn(), handleProgress: jest.fn(), handleResult: jest.fn(),
       handleOrganizePlan: jest.fn(), handleOpenInstanceResult: jest.fn(), handleReportResult: jest.fn(),
-      takeScopeSource: jest.fn(() => false),
+      takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
     selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn() },
@@ -296,5 +296,16 @@ describe('buildAppMessageRoutes', () => {
     expect(deps.dictionary.setLoading).toHaveBeenCalledWith(false);
     expect(deps.dictionary.setFastGenerating).toHaveBeenCalledWith(false);
     expect(deps.analysis.setLoading).not.toHaveBeenCalled();
+    expect(deps.passageSearch.abandonScopeSource).not.toHaveBeenCalled();
   });
+
+  it.each(['sources.active_file', 'sources.manuscript_globs', 'sources.chapter_globs'])(
+    'ERROR from %s ends Passage Search\'s wait for a scope fill',
+    (source) => {
+      const deps = makeDeps();
+      buildAppMessageRoutes(deps)[MessageType.ERROR]!({ payload: { source, message: 'Failed to get active file' } } as never);
+      expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledTimes(1);
+      expect(deps.setError).toHaveBeenCalledWith('Failed to get active file');
+    }
+  );
 });

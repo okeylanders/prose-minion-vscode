@@ -204,6 +204,21 @@ describe('usePassageSearch', () => {
       expect(taken).toBe(false);
     });
 
+    it('a failed fill ends the wait, so the next reply of that kind is another tab\'s', () => {
+      const hook = mounted();
+      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
+      act(() => hook.result.current.abandonScopeSource());
+      let taken = true;
+      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
+      expect(taken).toBe(false);
+      expect(hook.result.current.scope.pathText).toBe('');
+
+      // Asking again waits again.
+      choose(hook, 'activeFile', MessageType.REQUEST_ACTIVE_FILE);
+      act(() => { taken = hook.result.current.takeScopeSource(fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/pool-of-tears.md' })); });
+      expect(taken).toBe(true);
+    });
+
     it('a fill never replaces what the writer typed, nor one a newer mode no longer wants', () => {
       const hook = mounted();
       choose(hook, 'manuscript', MessageType.REQUEST_MANUSCRIPT_GLOBS);
