@@ -1,7 +1,7 @@
 # Feature: Pin a Model to a Workshop Session
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and waits for Okey's review ([design.md](design.md), 2026-11-28). Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
+**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and waits for Okey's review ([design.md](design.md), 2026-11-28; the header and footer layout in [layout.md](layout.md), 2026-11-29). Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
@@ -76,6 +76,25 @@ Every state, dark and light, at 1280, 880 and 520px, is one run of
 `node .todo/features/feature-workshop-pin-model-to-session/assets/render.js`
 away. Those full-page sheets are not committed (about 3 MB each). The light
 sheets use a provisional palette: the Workshop is warm-dark only today. The mockups' source is [`assets/pin-model.html`](assets/pin-model.html).
+
+### Header and composer footer layout
+
+[layout.md](layout.md) (2026-11-29) reworks the header the pin lives in,
+from Okey's marked-up screenshot. It proposes no product code.
+
+- **The header keeps four things:** participant, session, Saved, and the
+  model with its pin.
+- **The line under the composer carries the rest:** the cache clock at its
+  left; the token count and the OpenRouter balance at its right.
+- **"Window tokens" becomes "Tokens Processed",** with a tooltip that says
+  what it counts.
+- **"Include selected text" moves beside the + button.**
+
+![Before](assets/layout-1-before-1280.png)
+
+![After](assets/layout-2-after-1280.png)
+
+The layout mockups' source is [`assets/layout.html`](assets/layout.html).
 
 ## Completion Criteria
 
