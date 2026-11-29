@@ -1358,6 +1358,20 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
   }
 ];
 
+/** OpenRouter can report a genuinely free endpoint; absent or blank numbers provide no tariff. */
+export function parseOpenRouterTokenPrice(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) {
+    return undefined;
+  }
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : undefined;
+}
+
+/** These suffixes change provider routing. Catalog variants such as :free keep their own id. */
+export function withoutOpenRouterRoutingSuffix(modelId: string): string {
+  return modelId.replace(/:(?:floor|nitro|exacto)$/i, '');
+}
+
 export class OpenRouterModels {
   private static readonly API_URL = 'https://openrouter.ai/api/v1/models';
   private static cachedModels: OpenRouterModel[] | null = null;
@@ -1404,9 +1418,9 @@ export class OpenRouterModels {
     if (!live || live.isFallback) {
       return undefined;
     }
-    const prompt = Number(live.pricing?.prompt);
-    const completion = Number(live.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion) && prompt >= 0 && completion >= 0
+    const prompt = parseOpenRouterTokenPrice(live.pricing?.prompt);
+    const completion = parseOpenRouterTokenPrice(live.pricing?.completion);
+    return prompt !== undefined && completion !== undefined
       ? { promptUsdPerToken: prompt, completionUsdPerToken: completion }
       : undefined;
   }
@@ -1456,7 +1470,7 @@ export class OpenRouterModels {
     const normalized = requested.replace(/^~/, '');
     // Prefer exact and base alias catalog entries before normalized ids;
     // their context windows can differ from the underlying model.
-    const candidates = [requested, requested.split(':')[0], normalized, normalized.split(':')[0]];
+    const candidates = [requested, withoutOpenRouterRoutingSuffix(requested), normalized, withoutOpenRouterRoutingSuffix(normalized)];
     return candidates
       .map(id => this.cachedModels?.find(candidate => candidate.id === id))
       .find(candidate => candidate !== undefined);
