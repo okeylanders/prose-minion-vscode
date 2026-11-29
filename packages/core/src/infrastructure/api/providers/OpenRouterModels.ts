@@ -1404,6 +1404,11 @@ export class OpenRouterModels {
 
   /** Live input price alone, for an estimate that excludes output. */
   static getCachedInputPrice(model: string): number | undefined {
+    // These routes admit multiple service tiers. A catalog price cannot establish
+    // the input rate of the endpoint that will serve the next request.
+    if (/:(?:nitro|floor)(?=:|$)/.test(model.trim())) {
+      return undefined;
+    }
     const live = this.findCachedModel(model);
     const raw: unknown = live?.pricing?.prompt;
     if (!live || live.isFallback || (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim()))) {
