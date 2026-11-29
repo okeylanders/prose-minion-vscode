@@ -20,6 +20,8 @@
  */
 
 import * as React from 'react';
+import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
+import { passageSearchCallsShare } from '@utils/passageSearchPanel';
 import type {
   WorkshopPassageSearchAction,
   WorkshopPassageSearchProgress,
@@ -43,6 +45,8 @@ export interface WorkshopPassageSearchControls {
   busy: ReadonlyMap<string, WorkshopPassageSearchAction>;
   progress: ReadonlyMap<string, WorkshopPassageSearchProgress>;
   feedback: ReadonlyMap<string, string>;
+  /** The cards whose Stop was pressed and not yet settled. Absent: none. A card is `busy` with `run` for its whole search, so this is kept apart. */
+  stopping?: ReadonlySet<string>;
   /** True while the room's mutation lock is held. */
   locked: boolean;
   onEstimate: (turnId: string, again?: boolean) => void;
@@ -93,6 +97,8 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
   const waiting = controls.busy.get(turn.id);
   const disabled = controls.locked || waiting !== undefined;
   const note = controls.feedback.get(turn.id);
+  const progress = controls.progress.get(turn.id) ?? (view.status === 'running' ? view.progress : undefined);
+  const stopPressed = controls.stopping?.has(turn.id) === true;
   const button = (label: string, onClick: () => void, off = disabled) => (
     <button type="button" className="settings-button" onClick={onClick} aria-disabled={off || undefined} disabled={off}>{label}</button>
   );
@@ -103,7 +109,11 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
       case 'running':
         return (
           <>
-            <div className="pm-cps-applied">{workshopPassageSearchProgressWords(controls.progress.get(turn.id) ?? view.progress)}</div>
+            {/* The sidebar's drawing: the line centered over a bar of calls read. Once Stop is pressed the bar only moves. */}
+            <PassageSearchProgressBar
+              line={stopPressed ? 'Stopping…' : workshopPassageSearchProgressWords(progress)}
+              share={stopPressed ? undefined : passageSearchCallsShare(progress)}
+            />
             <div className="pm-cps-actions">{button('Stop', () => controls.onStop(turn.id), false)}</div>
           </>
         );

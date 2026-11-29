@@ -8,6 +8,7 @@
  */
 
 import { buildAppMessageRoutes, AppMessageRouterDeps } from '@hooks/useAppMessageRouter';
+import { noteScopeSourceRequest, resetScopeSourceRequests } from '@utils/scopeSourceRequests';
 import { MessageType } from '@shared/types';
 
 // The exact routes App wires. Update this list ONLY when intentionally adding
@@ -89,6 +90,7 @@ const makeDeps = () => {
     passageSearch: {
       handlePlan: jest.fn(), handleProgress: jest.fn(), handleResult: jest.fn(),
       handleOrganizePlan: jest.fn(), handleOpenInstanceResult: jest.fn(), handleReportResult: jest.fn(),
+      takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
     selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn() },
@@ -234,6 +236,30 @@ describe('buildAppMessageRoutes', () => {
   });
 
   it.each([
+    [MessageType.ACTIVE_FILE, 'handleActiveFile', 'activeFile'],
+    [MessageType.MANUSCRIPT_GLOBS, 'handleManuscriptGlobs', 'manuscript'],
+    [MessageType.CHAPTER_GLOBS, 'handleChapterGlobs', 'chapters']
+  ] as const)('%s goes to the scope box that asked: Passage Search\'s by ticket, any other to the shared Metrics field', (type, handler, kind) => {
+    resetScopeSourceRequests();
+    const deps = makeDeps();
+    const message = { type, payload: {} };
+
+    // No request noted: where it went before the ledger.
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(1);
+
+    noteScopeSourceRequest(kind, 'webview.search.category');
+    const ticket = noteScopeSourceRequest(kind, 'webview.search.passage');
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(2);
+    expect(deps.passageSearch.takeScopeSource).not.toHaveBeenCalled();
+
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.passageSearch.takeScopeSource).toHaveBeenCalledWith(message, ticket);
+    expect(deps.metrics[handler]).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
     [MessageType.DICTIONARY_RESULT, 'handleDictionaryResult'],
     [MessageType.FAST_GENERATE_DICTIONARY_RESULT, 'handleFastGenerateResult']
   ] as const)('%s shows the result and follows the entry it was recorded as', (type, handler) => {
@@ -277,5 +303,26 @@ describe('buildAppMessageRoutes', () => {
     expect(deps.dictionary.setLoading).toHaveBeenCalledWith(false);
     expect(deps.dictionary.setFastGenerating).toHaveBeenCalledWith(false);
     expect(deps.analysis.setLoading).not.toHaveBeenCalled();
+    expect(deps.passageSearch.abandonScopeSource).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sources.active_file', 'activeFile'],
+    ['sources.manuscript_globs', 'manuscript'],
+    ['sources.chapter_globs', 'chapters']
+  ] as const)('ERROR from %s settles the fill request it answers, and tells Passage Search only of its own', (source, kind) => {
+    resetScopeSourceRequests();
+    const deps = makeDeps();
+    const fail = () => buildAppMessageRoutes(deps)[MessageType.ERROR]!({ payload: { source, message: 'Failed to get active file' } } as never);
+
+    noteScopeSourceRequest(kind, 'webview.metrics.tab');
+    const ticket = noteScopeSourceRequest(kind, 'webview.search.passage');
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).not.toHaveBeenCalled();
+    expect(deps.setError).toHaveBeenCalledWith('Failed to get active file');
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledWith(ticket);
+    fail();
+    expect(deps.passageSearch.abandonScopeSource).toHaveBeenCalledTimes(1);
   });
 });

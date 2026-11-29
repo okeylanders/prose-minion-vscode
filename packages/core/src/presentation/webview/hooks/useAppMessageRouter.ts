@@ -22,7 +22,8 @@ import { UseDictionaryReturn } from './domain/useDictionary';
 import { UseDictionaryHistoryReturn } from './domain/useDictionaryHistory';
 import { UseContextReturn } from './domain/useContext';
 import { UseSearchReturn } from './domain/useSearch';
-import { UsePassageSearchReturn } from './domain/usePassageSearch';
+import { PASSAGE_SEARCH_SOURCE, UsePassageSearchReturn } from './domain/usePassageSearch';
+import { scopeSourceKindOfError, settleScopeSourceRequest } from '@utils/scopeSourceRequests';
 import { UseSettingsReturn } from './domain/useSettings';
 import { UseSelectionReturn } from './domain/useSelection';
 import { UsePublishingSettingsReturn } from './domain/usePublishingSettings';
@@ -165,9 +166,32 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       context.handleContextResult(msg);
       setError(''); // Clear error on success
     },
-    [MessageType.ACTIVE_FILE]: metrics.handleActiveFile,
-    [MessageType.MANUSCRIPT_GLOBS]: metrics.handleManuscriptGlobs,
-    [MessageType.CHAPTER_GLOBS]: metrics.handleChapterGlobs,
+    // Each scope fill goes to the scope box that asked for it (`scopeSourceRequests`): Passage Search's own
+    // to its hook, by ticket; every other, and one no request was noted for, to the shared Metrics field.
+    [MessageType.ACTIVE_FILE]: (msg) => {
+      const request = settleScopeSourceRequest('activeFile');
+      if (request?.owner === PASSAGE_SEARCH_SOURCE) {
+        passageSearch.takeScopeSource(msg, request.ticket);
+      } else {
+        metrics.handleActiveFile(msg);
+      }
+    },
+    [MessageType.MANUSCRIPT_GLOBS]: (msg) => {
+      const request = settleScopeSourceRequest('manuscript');
+      if (request?.owner === PASSAGE_SEARCH_SOURCE) {
+        passageSearch.takeScopeSource(msg, request.ticket);
+      } else {
+        metrics.handleManuscriptGlobs(msg);
+      }
+    },
+    [MessageType.CHAPTER_GLOBS]: (msg) => {
+      const request = settleScopeSourceRequest('chapters');
+      if (request?.owner === PASSAGE_SEARCH_SOURCE) {
+        passageSearch.takeScopeSource(msg, request.ticket);
+      } else {
+        metrics.handleChapterGlobs(msg);
+      }
+    },
     [MessageType.STATUS]: (msg) => {
       // Route status messages based on source
       if (msg.source === 'extension.dictionary') {
@@ -216,6 +240,13 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       // Clear loading state only for the domain that errored
       // This prevents cross-tab error interference (e.g., analysis still running when search errors)
       const errorSource = source || 'unknown';
+
+      // A failed scope fill settles the request it answers, and no other: one still pending keeps its answer.
+      const failedFill = scopeSourceKindOfError(errorSource);
+      const failedRequest = failedFill && settleScopeSourceRequest(failedFill);
+      if (failedRequest?.owner === PASSAGE_SEARCH_SOURCE) {
+        passageSearch.abandonScopeSource(failedRequest.ticket);
+      }
 
       if (errorSource.startsWith('metrics.')) {
         // Any metrics subtool error clears metrics loading

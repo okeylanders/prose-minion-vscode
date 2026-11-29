@@ -1,8 +1,9 @@
 /** @jest-environment jsdom */
 
 /**
- * The Passage Search panel (ADR 2026-11-20 D15): the scope controls, the
- * estimate line's variants, Run and Stop, the result's sections and endings,
+ * The Passage Search panel (ADR 2026-11-20 D15): Category Search's layout
+ * (the shared scope box, the model, then the question), the payload each
+ * scope choice sends, the estimate line's variants, Run and Stop, the result's sections and endings,
  * and controls that stay focusable and say why they cannot act.
  */
 
@@ -13,7 +14,8 @@ import { SearchTab } from '@components/tabs/SearchTab';
 import { PassageSearchState, usePassageSearch, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { MessageType, PassageSearchEstimateView, PassageSearchResultView } from '@messages';
-import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchRunBlocked } from '@utils/passageSearchPanel';
+import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchEstimateOutdated, passageSearchProgressShare, passageSearchRunBlocked } from '@utils/passageSearchPanel';
+import { resetScopeSourceRequests, scopeSourceKindOfReply, settleScopeSourceRequest } from '@utils/scopeSourceRequests';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
 
@@ -21,6 +23,19 @@ jest.mock('@hooks/useVSCodeApi');
 
 const QUESTION = 'Find every time the White Rabbit checks his watch.';
 const checked = (element: HTMLElement): boolean => (element as HTMLInputElement).checked;
+const NONE = { activeFile: false, selection: false, groups: [], pattern: '' };
+
+/** The shared models hook, as far as the panel reads it: Passage Search follows Category Search's model. */
+const modelsStub = () => ({
+  modelOptions: [{ id: 'test/reader', label: 'Test Reader' }, { id: 'test/other', label: 'Other Reader' }],
+  categoryModelOptions: [{ id: 'test/reader', label: 'Category Reader' }],
+  // The model the fixtures' estimate names: Passage Search follows Category Search's.
+  modelSelections: { category: 'test/reader', passageSearch: 'test/reader' } as Record<string, string>,
+  followingModelScopes: ['passageSearch'],
+  setModelSelection: jest.fn(),
+  followModelSelection: jest.fn(),
+  requestModelData: jest.fn()
+});
 /** The text a control is described by, as assistive technology reads it. */
 const described = (element: HTMLElement): string | undefined =>
   document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent ?? undefined;
@@ -28,12 +43,27 @@ const described = (element: HTMLElement): string | undefined =>
 describe('PassageSearchPanel', () => {
   let vscode: ReturnType<typeof createMockVSCode>;
   let hook: UsePassageSearchReturn;
+  let models: ReturnType<typeof modelsStub>;
 
   // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
   function Harness() {
     hook = usePassageSearch();
-    return <PassageSearchPanel passageSearch={hook} />;
+    return <PassageSearchPanel vscode={vscode as never} passageSearch={hook} modelsSettings={models as never} />;
   }
+  let view: ReturnType<typeof render>;
+  const scopeTab = (name: string) => screen.getByRole('tab', { name });
+  const pathField = () => screen.getByLabelText('Path / Pattern') as HTMLInputElement;
+  /** The host's answer to the oldest fill request of its kind, as the app router settles it. */
+  const fill = (type: MessageType, payload: unknown) => {
+    const request = settleScopeSourceRequest(scopeSourceKindOfReply(type)!)!;
+    expect(request.owner).toBe('webview.search.passage');
+    act(() => hook.takeScopeSource({ type, source: 'extension.sources', payload, timestamp: 1 } as never, request.ticket));
+  };
+  const plannedScopes = () => {
+    ask();
+    fireEvent.click(button('Estimate'));
+    return sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].scopes;
+  };
 
   const sent = (type: MessageType): Array<Record<string, any>> =>
     vscode.postMessage.mock.calls.map(([message]) => message).filter((message) => message.type === type).map((message) => message.payload);
@@ -60,34 +90,139 @@ describe('PassageSearchPanel', () => {
   beforeEach(() => {
     vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
-    render(<Harness />);
+    models = modelsStub();
+    resetScopeSourceRequests();
+    view = render(<Harness />);
   });
 
-  describe('scopes and the question', () => {
-    it('offers the active file, the selection, a checkbox per context group and a pattern field', () => {
-      expect(checked(screen.getByRole('checkbox', { name: 'Active file' }))).toBe(true);
-      expect(checked(screen.getByRole('checkbox', { name: 'Selection' }))).toBe(false);
-      const groups = within(screen.getByRole('group', { name: /Context groups/ })).getAllByRole('checkbox');
-      expect(groups.map((box) => box.parentElement?.textContent)).toEqual([
-        'Characters', 'Locations & Settings', 'Themes', 'Things / Props',
-        'Draft Chapters & Outlines', 'Manuscript Chapters', 'Project Brief Materials', 'General References'
+  describe('the layout, as Category Search has it', () => {
+    it('draws the scope box, the model, then the question, in that order', () => {
+      const tabs = within(screen.getByRole('tablist', { name: 'Passage search scope' })).getAllByRole('tab');
+      expect(tabs.map((tab) => tab.textContent)).toEqual(['Active File', 'Manuscripts', 'Chapters', 'Selection']);
+      expect(scopeTab('Search active file').getAttribute('aria-selected')).toBe('true');
+      expect(pathField().value).toBe('');
+      expect(screen.queryAllByRole('checkbox').map((box) => box.parentElement?.textContent)).toEqual([
+        'Organize the results (one more call that reads what was found)'
       ]);
-      expect((screen.getByLabelText('Paths or patterns') as HTMLTextAreaElement).value).toBe('');
       expect(checked(screen.getByRole('checkbox', { name: /Organize the results/ }))).toBe(true);
+
+      const inOrder = [tabs[0], pathField(), button(/^Browse passage search model options/), screen.getByLabelText('Question'), button('Estimate')];
+      inOrder.slice(1).forEach((later, index) => {
+        expect(inOrder[index].compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
     });
 
-    it('sends several scopes at once with the question', () => {
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Selection' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Manuscript Chapters' }));
-      fireEvent.change(screen.getByLabelText('Paths or patterns'), { target: { value: 'drafts/*.md' } });
+    it('shows Passage Search\'s own model scope, following Category Search\'s until picked', () => {
+      const trigger = button(/^Browse passage search model options/);
+      expect(trigger.textContent).toContain('Same as Category Search (Category Reader)');
+      fireEvent.click(trigger);
+      expect(models.requestModelData).toHaveBeenCalledWith(true);
+      expect(screen.getByRole('dialog', { name: 'Passage Search Model browser' })).toBeTruthy();
+    });
+
+    it('a new model drops the shown estimate, and is set on the passageSearch scope only', () => {
+      estimate();
+      expect(hook.plan.status).toBe('planned');
+      fireEvent.click(button(/^Browse passage search model options/));
+      fireEvent.click(within(screen.getByRole('dialog')).getAllByRole('button').find((item) => item.textContent?.includes('Other Reader'))!);
+      expect(models.setModelSelection).toHaveBeenCalledWith('passageSearch', 'test/other');
+      expect(hook.plan).toEqual({ status: 'none' });
+    });
+  });
+
+  describe('an estimate for a model the scope no longer runs on (PR #323 P3)', () => {
+    const modelMoves = (modelId: string) => {
+      models.modelSelections = { ...models.modelSelections, passageSearch: modelId };
+      view.rerender(<Harness />);
+    };
+
+    it('is dropped when the model changes outside the panel: Settings, or the Category model it follows', () => {
+      estimate();
+      expect(hook.plan.status).toBe('planned');
+      modelMoves('test/other');
+      expect(hook.plan).toEqual({ status: 'none' });
+      expect(button('Run').getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(button('Run'));
+      expect(sent(MessageType.PASSAGE_SEARCH_RUN)).toEqual([]);
+    });
+
+    it('is dropped when it was planned before the host took a model just picked', () => {
+      // The pick shows at once; the host has not saved it when Estimate is pressed.
+      modelMoves('test/other');
+      ask();
+      fireEvent.click(button('Estimate'));
+      const requestId = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].requestId;
+      act(() => hook.handlePlan(answer(MessageType.PASSAGE_SEARCH_PLAN, { requestId, status: 'planned', planId: 'plan-early', estimate: ESTIMATE })));
+      expect(ESTIMATE.model).toBe('test/reader');
+      expect(hook.plan).toEqual({ status: 'none' });
+
+      // Asked again once the host runs on the picked model: that estimate stands.
+      fireEvent.click(button('Estimate'));
+      const next = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0].requestId;
+      act(() => hook.handlePlan(answer(MessageType.PASSAGE_SEARCH_PLAN, { requestId: next, status: 'planned', planId: 'plan-2', estimate: { ...ESTIMATE, model: 'test/other' } })));
+      expect(hook.plan.status).toBe('planned');
+    });
+
+    it('stands while the model is the one it names, and before the host has said which model runs', () => {
+      estimate();
+      view.rerender(<Harness />);
+      expect(hook.plan.status).toBe('planned');
+      expect(passageSearchEstimateOutdated(hook.plan, undefined)).toBe(false);
+      expect(passageSearchEstimateOutdated(hook.plan, 'test/reader')).toBe(false);
+      expect(passageSearchEstimateOutdated(hook.plan, 'test/other')).toBe(true);
+      expect(passageSearchEstimateOutdated({ status: 'estimating' }, 'test/other')).toBe(false);
+    });
+  });
+
+  describe('each scope choice, and the payload it sends', () => {
+    it('Active File asks the host for the file, shows it, and sends the active file', () => {
+      fireEvent.click(scopeTab('Search active file'));
+      expect(sent(MessageType.REQUEST_ACTIVE_FILE)).toHaveLength(1);
+      fill(MessageType.ACTIVE_FILE, { relativePath: 'chapters/down-the-rabbit-hole.md' });
+      expect(pathField().value).toBe('chapters/down-the-rabbit-hole.md');
+      expect(plannedScopes()).toEqual({ ...NONE, activeFile: true });
+    });
+
+    it('Manuscripts asks for the group\'s patterns, shows them, and sends the manuscript group', () => {
+      fireEvent.click(scopeTab('Search manuscripts'));
+      expect(sent(MessageType.REQUEST_MANUSCRIPT_GLOBS)).toHaveLength(1);
+      fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' });
+      expect(pathField().value).toBe('manuscript/**/*.md');
+      expect(plannedScopes()).toEqual({ ...NONE, groups: ['manuscript'] });
+    });
+
+    it('Chapters asks for the group\'s patterns, shows them, and sends the chapters group', () => {
+      fireEvent.click(scopeTab('Search chapters'));
+      expect(sent(MessageType.REQUEST_CHAPTER_GLOBS)).toHaveLength(1);
+      fill(MessageType.CHAPTER_GLOBS, { globs: 'drafts/**/*.md' });
+      expect(pathField().value).toBe('drafts/**/*.md');
+      expect(plannedScopes()).toEqual({ ...NONE, groups: ['chapters'] });
+    });
+
+    it('Selection sends the selection', () => {
+      fireEvent.click(scopeTab('Search selection'));
+      expect(pathField().value).toBe('[selected text]');
+      expect(plannedScopes()).toEqual({ ...NONE, selection: true });
+    });
+
+    it('a path or pattern the writer types is sent as typed, with the question', () => {
+      fireEvent.click(scopeTab('Search manuscripts'));
+      fill(MessageType.MANUSCRIPT_GLOBS, { globs: 'manuscript/**/*.md' });
+      fireEvent.change(pathField(), { target: { value: 'characters/*.md, themes/time.md' } });
       ask();
       fireEvent.click(button('Estimate'));
       expect(sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST)).toEqual([{
         requestId: expect.any(String),
         question: QUESTION,
-        scopes: { activeFile: true, selection: true, groups: ['manuscript'], pattern: 'drafts/*.md' },
+        scopes: { ...NONE, pattern: 'characters/*.md, themes/time.md' },
         organize: true
       }]);
+    });
+
+    it('holds the scope box still while a search runs', () => {
+      run();
+      expect((scopeTab('Search chapters') as HTMLButtonElement).disabled).toBe(true);
+      expect(pathField().disabled).toBe(true);
     });
   });
 
@@ -105,18 +240,12 @@ describe('PassageSearchPanel', () => {
       expect(vscode.postMessage).not.toHaveBeenCalled();
     });
 
-    it('name the missing scope once a question is asked', () => {
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Active file' }));
-      ask();
-      expect(described(button('Estimate'))).toBe('Choose something to search first.');
-    });
-
     it('give their reasons as pure rules', () => {
-      const base: Pick<PassageSearchState, 'question' | 'scopes' | 'plan' | 'run'> = {
-        question: QUESTION, scopes: { activeFile: true, selection: false, groups: [], pattern: '' }, plan: { status: 'none' }, run: { status: 'idle' }
+      const base: Pick<PassageSearchState, 'question' | 'plan' | 'run'> = {
+        question: QUESTION, plan: { status: 'none' }, run: { status: 'idle' }
       };
       expect(passageSearchEstimateBlocked(base)).toBeUndefined();
-      expect(passageSearchEstimateBlocked({ ...base, scopes: { ...base.scopes, activeFile: false, pattern: '  ' } })).toBe('Choose something to search first.');
+      expect(passageSearchEstimateBlocked({ ...base, question: '  ' })).toBe('Ask a question to search for first.');
       expect(passageSearchEstimateBlocked({ ...base, run: { status: 'running', kind: 'search', stopping: false } })).toContain('A search is running.');
       expect(passageSearchRunBlocked(base)).toContain('Estimate the search first.');
       expect(passageSearchRunBlocked({ ...base, plan: { status: 'planned', planId: 'plan-1', estimate: ESTIMATE } })).toBeUndefined();
@@ -172,6 +301,41 @@ describe('PassageSearchPanel', () => {
       expect(sent(MessageType.PASSAGE_SEARCH_STOP)).toEqual([{ requestId }]);
       expect(screen.getByRole('status').textContent).toContain('Stopping…');
       expect(described(button('Estimate'))).toBe('A search is running. Stop it, or wait for it to finish.');
+    });
+
+    it('draws the progress as a bar under its centered line: calls read of calls planned', () => {
+      const requestId = run();
+      const bar = screen.getByRole('progressbar', { name: 'Passage search progress' });
+      const fill = bar.querySelector<HTMLElement>('.pm-ps-bar-fill')!;
+      // No count yet: the bar only moves.
+      expect(bar.className).toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBeNull();
+      expect(document.querySelector('.pm-ps-progress-line')?.textContent).toBe('Starting the search…');
+
+      act(() => hook.handleProgress(answer(MessageType.PASSAGE_SEARCH_PROGRESS, { requestId, calls: { planned: 5, done: 1 }, found: 7 })));
+      expect(bar.className).not.toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBe('20');
+      expect(fill.style.width).toBe('20%');
+      // The line is drawn for the eye; the live region above says it once.
+      const line = document.querySelector('.pm-ps-progress-line')!;
+      expect(line.textContent).toBe('Reading 1 of 5 · 7 found');
+      expect(line.getAttribute('aria-hidden')).toBe('true');
+
+      fireEvent.click(button('Stop'));
+      expect(bar.className).toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBeNull();
+    });
+
+    it('gives the share as a pure rule', () => {
+      const reading = (done: number, planned: number) =>
+        passageSearchProgressShare({ status: 'running', kind: 'search', stopping: false, progress: { calls: { planned, done }, found: 0 } });
+      expect(reading(0, 5)).toBe(0);
+      expect(reading(5, 5)).toBe(1);
+      expect(reading(9, 5)).toBe(1);
+      expect(reading(0, 0)).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'idle' })).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'running', kind: 'search', stopping: false })).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'running', kind: 'organize', stopping: false, progress: { calls: { planned: 1, done: 0 }, found: 0 } })).toBeUndefined();
     });
 
     it('announces the outcome, with how the run ended', () => {
@@ -365,7 +529,7 @@ describe('PassageSearchPanel', () => {
   it('writes no announcement before anything is asked', () => {
     expect(screen.getByRole('status').textContent).toBe('');
     expect(passageSearchAnnouncement({
-      question: '', scopes: { activeFile: true, selection: false, groups: [], pattern: '' },
+      question: '',
       plan: { status: 'none' }, run: { status: 'idle' }, organizeOffer: { status: 'none' }
     })).toBe('');
   });
@@ -390,7 +554,7 @@ describe('SearchTab', () => {
           search={search as never}
           metrics={metrics as never}
           wordSearchSettings={wordSearchSettings as never}
-          modelsSettings={{} as never}
+          modelsSettings={modelsStub() as never}
           passageSearch={passageSearch}
         />
       );
