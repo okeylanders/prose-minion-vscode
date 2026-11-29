@@ -10,7 +10,7 @@ In a single-folder workspace, boards save automatically to `prose-minion/boards/
 
 ## Readings
 
-Choose lenses on the Lenses rail. Run AI analyses reads the chapter with the chosen lenses. The estimate shows the calls and approximate cost. Readings use `proseMinion.lightboxModel`, which follows the assistant model until you pick a Lightbox model. You can run one call, re-analyze a tile, stop a run, or use Finish for the remaining calls. A previous reading stays visible until a usable replacement arrives.
+Choose lenses on the Lenses rail. Run AI analyses reads the chapter with the chosen lenses. The estimate shows the calls and, when a live rate is available for the chosen tier, their approximate cost. Changing the Lightbox model, tier or reasoning level refreshes the estimate. All lenses in a reading, including Opinion, use the choice you approved when starting it. Readings use `proseMinion.lightboxModel`, which follows the assistant model until you pick a Lightbox model. You can run one call, re-analyze a tile, stop a run, or use Finish for the remaining calls. A previous reading stays visible until a usable replacement arrives.
 
 The lenses cover the headline, theme and motif, tension arc, lexical gravity, palette, characters, voice, subtext, genre neighborhood, lineage, sparks, stock and signature phrasing, rhythm and handoffs, the numbers, template and freshness, pressure, artifacts, summary and movements, and craft steering. Opinion weighs the readings already on the board. Claims with chapter quotes are checked against the source.
 

@@ -81,6 +81,44 @@ describe('Workshop session model pin', () => {
     });
   });
 
+  it.each(['pin', 'unpin'] as const)('rereads the displayed tuple after async preparation for %s', async (action) => {
+    const { coordinator, session } = setupCoordinator();
+    await coordinator.initialize();
+    if (action === 'unpin') session.setPinnedModel({ modelId, serviceTier: 'fast', reasoningEffort: 'high' });
+    let setting: { serviceTier: 'economy' | 'standard'; reasoningEffort: 'low' | 'medium' } = {
+      serviceTier: 'economy', reasoningEffort: 'low'
+    };
+    const read = jest.fn(() => {
+      const pin = session.getPinnedModel();
+      return {
+        ...projected(session)(),
+        serviceTier: pin?.serviceTier ?? setting.serviceTier,
+        reasoningEffort: pin?.reasoningEffort ?? setting.reasoningEffort,
+        settingServiceTier: setting.serviceTier,
+        settingReasoningEffort: setting.reasoningEffort
+      };
+    });
+    const shown = read();
+    read.mockClear();
+    let enter!: () => void;
+    let release!: () => void;
+    const entered = new Promise<void>(resolve => { enter = resolve; });
+    const released = new Promise<void>(resolve => { release = resolve; });
+    const gesture = { ...shown, pinned: action === 'pin', roomRevision: session.readRoomRevision() };
+    const pending = coordinator.setModelPin(gesture, read, idle, async () => {
+      enter();
+      await released;
+    });
+    await entered;
+    expect(read).not.toHaveBeenCalled();
+    setting = { serviceTier: 'standard', reasoningEffort: 'medium' };
+    release();
+    expect(await pending).toBe('model-changed');
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(session.getPinnedModel()?.serviceTier).toBe(action === 'pin' ? undefined : 'fast');
+    expect(session.readRoomRevision()).toBe(gesture.roomRevision);
+  });
+
   it.each([null, modelId, {}, { modelId: '' }, { modelId: '   ' }, { modelId: ' padded ' },
     { modelId, serviceTier: 'flex' }, { modelId, reasoningEffort: 'extra' },
     { modelId, serviceTier: null }, { modelId, reasoningEffort: [] }, { modelId, surprise: true }])('rejects malformed pins on save and restore', (pinnedModel) => {

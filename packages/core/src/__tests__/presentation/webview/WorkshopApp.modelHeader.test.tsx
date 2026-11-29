@@ -442,6 +442,27 @@ describe('the Workshop session model pin', () => {
     expect(dialog.queryByText(/starts a new provider cache/)).toBeNull();
   });
 
+  it('asks again when the other tab changes the tier and reasoning during Unpin confirmation', () => {
+    const shown: WorkshopEffectiveModel = {
+      ...pinned, serviceTier: 'economy', reasoningEffort: 'low',
+      settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    };
+    sendState(shown);
+    fireEvent.click(pin());
+    expect(within(screen.getByRole('dialog')).getByText(/Standard at Medium reasoning/)).toBeTruthy();
+    sendState({ ...shown, settingServiceTier: 'fast', settingReasoningEffort: 'high' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Fast at High reasoning/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toMatchObject({
+      pinned: false, modelId: A, settingModelId: A, settingServiceTier: 'fast', settingReasoningEffort: 'high'
+    });
+  });
+
   it('keeps the matching cache estimate visible when the Workshop setting changes', () => {
     const contextBudget = {
       label: 'Jill', cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 120_000, cacheRequestModelId: A }

@@ -43,7 +43,9 @@ function createService(replies: Reply[], options: { engine?: boolean; prices?: C
   const engine = { runInitial, getModel: jest.fn(() => options.model ?? 'placeholder/craft-model') };
   const manager = {
     ensureInitialized: jest.fn(async () => undefined),
-    getEngine: jest.fn(() => (options.engine === false ? undefined : engine))
+    getEngine: jest.fn(() => (options.engine === false ? undefined : engine)),
+    captureRunPreferences: jest.fn<Promise<Pick<import('@orchestration/AgentRunContracts').AgentRunOptions, 'serviceTier' | 'requestedServiceTier'>>, []>()
+      .mockResolvedValue({})
   };
   const promptLoader = { loadPrompts: jest.fn(async (files: string[]) => `SYSTEM ${files.join(' + ')}`) };
   const prices = options.prices ?? { pricing: jest.fn(async () => ({ promptUsdPerToken: 0.000003, completionUsdPerToken: 0.000015 })) };
@@ -286,7 +288,24 @@ describe('CraftFlagsService.estimate', () => {
     const estimate = await service.estimate(request);
 
     expect(estimate.model).toBe('placeholder/craft-model');
-    expect(prices.pricing).toHaveBeenCalledWith('placeholder/craft-model');
+    expect(prices.pricing).toHaveBeenCalledWith('placeholder/craft-model', undefined);
+  });
+
+  it('prices the captured speed and dispatches it after the settings change', async () => {
+    const price = { promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000004 };
+    const prices = { pricing: jest.fn(async () => price) };
+    const { service, manager, runInitial } = createService([{ content: replyOf() }], { prices });
+    manager.captureRunPreferences.mockResolvedValueOnce({ serviceTier: 'economy' });
+    const approved = await service.estimate(request);
+    expect(approved.serviceTier).toBe('economy');
+    expect(prices.pricing).toHaveBeenCalledWith(approved.model, 'economy');
+    expect(approved.usd).toBe(approved.inputTokens * price.promptUsdPerToken + approved.outputTokens * price.completionUsdPerToken);
+    manager.captureRunPreferences.mockResolvedValue({ serviceTier: 'fast' });
+    await service.flag({ ...request, ...approved, model: approved.model! });
+    expect(manager.captureRunPreferences.mock.calls).toEqual([['craft', approved.model, true]]);
+    expect(runInitial).toHaveBeenCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ model: approved.model, serviceTier: 'economy' })
+    }));
   });
 
   it('leaves the price out when the catalog has none, or cannot be read, and names no model without an engine', async () => {
@@ -313,7 +332,7 @@ describe('Craft Flags model reasoning support', () => {
     expect(catalog.supportsReasoning.mock.calls).toEqual([[APPROVED]]);
     const [call] = runInitial.mock.calls[0] as unknown as [{ options: Record<string, unknown> }];
     expect(call.options).toMatchObject({ model: APPROVED, maxTokens: PROMPT_BUDGETS.craftFlags.outputTokens });
-    expect(call.options).not.toHaveProperty('reasoning');
+    expect(call.options.reasoning).toBeUndefined();
   });
 
   it('omits thinking from the price when the live model lacks reasoning', async () => {

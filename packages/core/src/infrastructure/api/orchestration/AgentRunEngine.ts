@@ -388,14 +388,15 @@ export class AgentRunEngine {
     const reasoning = options.reasoning ? { ...options.reasoning } : undefined;
     const captured = { ...options, ...(model && { model }), ...(reasoning && { reasoning }) };
     const explicitReasoning = Object.prototype.hasOwnProperty.call(options, 'reasoning');
-    if (!model || !this.readRunPreferences || (captured.serviceTier !== undefined && explicitReasoning)) {
+    const explicitTier = Object.prototype.hasOwnProperty.call(options, 'serviceTier');
+    if (!model || !this.readRunPreferences || (explicitTier && explicitReasoning)) {
       return captured;
     }
     const preferences = await this.readRunPreferences(model, explicitReasoning);
     return {
       ...captured,
-      serviceTier: captured.serviceTier ?? preferences.serviceTier,
-      requestedServiceTier: captured.serviceTier === undefined ? preferences.requestedServiceTier : captured.requestedServiceTier,
+      serviceTier: explicitTier ? captured.serviceTier : preferences.serviceTier,
+      requestedServiceTier: explicitTier ? captured.requestedServiceTier : preferences.requestedServiceTier,
       reasoning: explicitReasoning ? captured.reasoning : preferences.reasoning
     };
   }
@@ -434,13 +435,15 @@ export class AgentRunEngine {
     // selection change during the run must not relabel it (D7; PR #144 F-03).
     const requestedModelId = this.requestModel(runOptions, provider);
     const servedModelIds: string[] = [];
-    const selectedServiceTier = runOptions.serviceTier ?? 'standard';
+    const selectedServiceTier = runOptions.serviceTier;
     const requestedServiceTier = runOptions.requestedServiceTier ?? selectedServiceTier;
     const servedServiceTiers = new Set<ModelServiceTier>();
+    let serviceTierUnreported = false;
     let standardFallback: InferenceServiceTiers['standardFallback'] = selectedServiceTier === 'standard'
-      && requestedServiceTier !== selectedServiceTier ? 'unsupported' : undefined;
+      && requestedServiceTier !== undefined && requestedServiceTier !== selectedServiceTier ? 'unsupported' : undefined;
     const nonRenewingCacheWindowMs = routingKey ? getNonRenewingPromptCacheWindowMs(requestedModelId) : undefined;
     let cacheServiceTier: ModelServiceTier | undefined;
+    let measuredTier = false;
     let firstCacheHit: ConversationCacheEstimate | undefined;
 
     // Only a model the provider named counts as served (Astra F-01): the
@@ -453,16 +456,20 @@ export class AgentRunEngine {
     };
     const recordObservation = (turn: TurnResult): void => {
       const observation = turn.observation;
-      const calledServiceTier = turn.calledServiceTier ?? selectedServiceTier;
-      const actualServiceTier = turn.servedServiceTier ?? calledServiceTier;
-      if (actualServiceTier !== cacheServiceTier) {
-        firstCacheHit = cacheServiceTier === undefined && nonRenewingCacheWindowMs !== undefined
+      const actualServiceTier = turn.servedServiceTier;
+      if (!measuredTier || actualServiceTier !== cacheServiceTier) {
+        firstCacheHit = !measuredTier && actualServiceTier !== undefined && nonRenewingCacheWindowMs !== undefined
           ? this.getConversationCacheEstimate(conversationId, requestedModelId, actualServiceTier)
           : undefined;
         cacheServiceTier = actualServiceTier;
+        measuredTier = true;
       }
       if (!turn.cancelled && turn.finishReason !== AGENT_RUN_INTERRUPTED_FINISH_REASON) {
-        servedServiceTiers.add(actualServiceTier);
+        if (actualServiceTier === undefined) {
+          serviceTierUnreported = true;
+        } else {
+          servedServiceTiers.add(actualServiceTier);
+        }
         standardFallback ??= turn.standardFallback;
       }
       finalCallMeasured = observation !== undefined;
@@ -471,6 +478,11 @@ export class AgentRunEngine {
         if (latestObservation) {
           latestObservation = { ...latestObservation, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined, cacheRequestServiceTier: undefined };
         }
+        return;
+      }
+      if (actualServiceTier === undefined) {
+        latestObservation = { ...observation, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined, cacheRequestServiceTier: undefined };
+        peakPromptTokens = Math.max(peakPromptTokens, observation.promptTokens);
         return;
       }
       const cacheTier = actualServiceTier !== 'standard' ? actualServiceTier : undefined;
@@ -774,8 +786,14 @@ export class AgentRunEngine {
         providerResponseId: last.providerResponseId,
         modelId: latestObservation?.modelId,
         ...(requestedModelId ? { models: { requestedModelId, servedModelIds: [...servedModelIds] } } : {}),
-        ...(servedServiceTiers.size > 0 && (requestedServiceTier !== 'standard' || standardFallback || !servedServiceTiers.has('standard') || servedServiceTiers.size > 1)
-          ? { serviceTiers: { requested: requestedServiceTier, served: [...servedServiceTiers], ...(standardFallback && { standardFallback }) } } : {}),
+        ...((standardFallback || requestedServiceTier === 'economy' || requestedServiceTier === 'fast'
+          || [...servedServiceTiers].some(tier => tier !== 'standard'))
+          ? { serviceTiers: {
+            ...(requestedServiceTier && { requested: requestedServiceTier }),
+            served: [...servedServiceTiers],
+            ...(serviceTierUnreported ? { unreported: true as const } : {}),
+            ...(standardFallback && { standardFallback })
+          } } : {}),
         // Who wrote the final reply (Astra F-02): only a provider reply may
         // carry a model stamp, decided here rather than from its text.
         replySource: last.hostFallback ? 'host-fallback' : 'provider',

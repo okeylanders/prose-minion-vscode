@@ -11,6 +11,7 @@
  * `planOrganize` and `organize`. An organizer never decides that itself.
  */
 
+import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import type { TokenUsage } from '@messages';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import type {
@@ -21,6 +22,7 @@ import type {
 
 /** A pass over an existing result, priced exactly: its instances exist (D12a). */
 export interface PassageSearchOrganizePlan {
+  readonly completion?: PassageSearchCompletion;
   /** A digest of what was shown and what would be sent, as a search plan's is. */
   readonly planKey: string;
   readonly model: string;
@@ -92,6 +94,7 @@ export interface PassageSearchOrganizer {
     options: {
       readonly plan?: PassageSearchOrganizePlan;
       readonly outputTokens?: number;
+      readonly completion?: PassageSearchCompletion;
       readonly engine?: PassageSearchPassEngine;
       readonly signal?: AbortSignal;
     }

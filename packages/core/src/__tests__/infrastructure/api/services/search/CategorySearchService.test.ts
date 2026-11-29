@@ -24,7 +24,9 @@ describe('CategorySearchService', () => {
       )
     };
 
+    engine.getModel = jest.fn().mockReturnValue('example/category:nitro');
     const aiResourceManager = {
+      captureRunPreferences: jest.fn().mockResolvedValue({ serviceTier: undefined, reasoning: undefined }),
       getEngine: jest.fn().mockReturnValue(engine)
     } as any;
 
@@ -103,6 +105,9 @@ describe('CategorySearchService', () => {
 
     // 900 unique words with batch size 400 => 3 calls
     expect(engine.runInitial).toHaveBeenCalledTimes(3);
+    for (const [request] of engine.runInitial.mock.calls) {
+      expect(request.options).toMatchObject({ model: 'example/category:nitro', serviceTier: undefined, reasoning: undefined });
+    }
     expect(result.tokensUsed?.total).toBe(45); // aggregated across batches
     expect(statusEmitter).toHaveBeenCalledWith(expect.stringContaining('Total unique words: 900'), undefined, undefined);
     expect(statusEmitter).toHaveBeenCalledWith(expect.stringContaining('Batch 1/3'), { current: 1, total: 3 }, undefined);
