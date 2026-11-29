@@ -4,6 +4,14 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+## Pin a model to a session
+
+Choose **Pin** beside the model name in the Workshop header to keep this session on the model shown. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
+
+Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. If the setting changes, its name appears under the pinned chip. Choose **Pinned** to follow the setting again. When that would switch models, review the new model in the confirmation. Finish the current reply before changing the pin.
+
+If the pinned model is no longer available, choose **Unpin** in the notice to use the Workshop setting. Your draft stays in the composer so you can send it when ready.
+
 ## Multiple Workshop tabs
 
 Click **Workshop** in the sidebar or run **Open Workshop** to open your primary room or bring its tab to the front. **+** and **New Workshop Tab** also open the primary room if no Workshop tabs are open. Once any Workshop tab is open, **+** opens a fresh room so you can discuss two chapters side by side. Each tab has its own excerpt, conversation history and reply in progress. You can send a message or stop a reply in one room while the other keeps working.

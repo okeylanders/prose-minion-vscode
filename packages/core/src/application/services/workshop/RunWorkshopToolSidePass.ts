@@ -54,6 +54,8 @@ let sidePassRequestCounter = 0;
 const createRequestId = (type: string) => `${type}-${Date.now()}-${++sidePassRequestCounter}`;
 
 export interface WorkshopToolSidePassEvents {
+  /** Capture the room model when the host synthesis is ready to begin. */
+  admitSynthesis: () => string | undefined;
   activatePhase: (
     requestId: string,
     label: string,
@@ -188,6 +190,11 @@ export class RunWorkshopToolSidePass {
       reportAdopted = true;
       events.sessionChanged();
 
+      const model = events.admitSynthesis();
+      if (model === undefined) {
+        return;
+      }
+
       const writerProfile = this.writerProfileService.getProfile();
       const pendingRoomDelivery = this.roomDelivery.prepare(
         { kind: 'host' },
@@ -274,6 +281,7 @@ export class RunWorkshopToolSidePass {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
+            model,
             webResearch: this.webResearchEnabled()
           })
         : await this.assistantToolService.startWorkshopPersonaConversation({
@@ -293,6 +301,7 @@ export class RunWorkshopToolSidePass {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
+            model,
             webResearch: this.webResearchEnabled()
           });
       // A reply's memory proposal is settled at completion (ADR 2026-11-04 D6);

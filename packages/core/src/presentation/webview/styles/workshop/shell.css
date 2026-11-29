@@ -3209,6 +3209,158 @@
   color: var(--pm-muted);
 }
 
+/* The model chip and its pin, joined into one control group. */
+[data-pm-surface="workshop"] .pm-ws-model-pin-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin-row {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector {
+  flex-shrink: 1;
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger > svg {
+  flex-shrink: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger {
+  border-radius: var(--pm-r-input) 0 0 var(--pm-r-input);
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-left: -1px;
+  padding: 0 11px;
+  border: 1px solid var(--pm-border);
+  border-radius: 0 var(--pm-r-input) var(--pm-r-input) 0;
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+  font: 500 12.5px var(--pm-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin:not([aria-disabled="true"]):hover {
+  border-color: var(--pm-border-2);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* Pinned: the accent the Sessions menu and persona trigger use when active. */
+[data-pm-surface="workshop"] .pm-ws-model-pinned .model-selector-trigger {
+  border-color: var(--pm-accent-lo);
+}
+[data-pm-surface="workshop"] .pm-ws-model-pinned .pm-ws-model-pin {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-model-pinned .pm-ws-model-pin svg {
+  color: var(--pm-accent-hi);
+  fill: currentColor;
+}
+/* The note under the group: the Sessions menu's save-state treatment. Out of
+   flow on a wide header, so the row's other chips never move. */
+[data-pm-surface="workshop"] .pm-ws-model-pin-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  max-width: min(100%, 310px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pin-note b {
+  color: var(--pm-muted);
+  font-weight: 400;
+}
+/* Pinned model unavailable. */
+[data-pm-surface="workshop"] .pm-ws-model-gone .model-selector-trigger,
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin {
+  border-color: color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border));
+}
+[data-pm-surface="workshop"] .pm-ws-model-gone .model-selector-trigger > svg:first-child {
+  color: var(--pm-amber);
+  flex-shrink: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin {
+  background: color-mix(in srgb, var(--pm-amber) 10%, var(--pm-surface-2));
+}
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin svg {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin-note {
+  color: var(--pm-amber);
+}
+/* The unavailable banner's action: the provider-paused banner's button. */
+[data-pm-surface="workshop"] .pm-ws-pin-unavailable {
+  align-items: center;
+}
+[data-pm-surface="workshop"] .pm-ws-pin-unavailable > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-pin-unavailable strong {
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-pin-unavailable code {
+  font: 11px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-pin-unavailable button {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border));
+  border-radius: var(--pm-r-pill);
+  background: color-mix(in srgb, var(--pm-amber) 13%, var(--pm-surface-2));
+  color: var(--pm-text);
+  font: 600 11px var(--pm-sans);
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  /* The header's actions wrap here; the note takes its own line in flow. */
+  [data-pm-surface="workshop"] .pm-ws-model-pin-note {
+    position: static;
+  }
+}
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-model-pin-group {
+    align-items: flex-start;
+  }
+  [data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger {
+    max-width: 190px;
+  }
+  [data-pm-surface="workshop"] .pm-ws-pin-unavailable {
+    flex-wrap: wrap;
+  }
+  [data-pm-surface="workshop"] .pm-ws-pin-unavailable > span {
+    flex-basis: calc(100% - 24px);
+  }
+  [data-pm-surface="workshop"] .pm-ws-pin-unavailable button {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+[data-pm-surface="workshop"] .pm-ws-model-pin:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger:focus-visible {
+  z-index: 1;
+}
+
 /* The banner wrapper exists only to carry `inert` while a text sheet is
    open (PR #186 N-03); it adds no box, so the banners lay out as before. */
 [data-pm-surface="workshop"] .pm-ws-banners {

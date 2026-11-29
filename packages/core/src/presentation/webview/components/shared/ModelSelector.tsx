@@ -18,6 +18,9 @@ interface ModelSelectorProps {
   label: string;
   helperText?: string;
   disabled?: boolean;
+  /** A chip can describe the model it displays independently of the checked browser choice. */
+  trigger?: { modelLabel: string; detail?: string; leadingIcon?: React.ReactNode };
+  browserNotice?: string;
   /**
    * A following scope's way back to no model of its own (Lightbox Slice 4L).
    * While it follows, the trigger names the choice ("Same as Workshop (…)")
@@ -36,6 +39,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   label,
   helperText,
   disabled = false,
+  trigger,
+  browserNotice,
   follow
 }) => {
   const [browserOpen, setBrowserOpen] = React.useState(false);
@@ -43,6 +48,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   const selectedValue = value ?? (options.length > 0 ? options[0].id : '');
   const selectedOption = options.find(option => option.id === selectedValue);
   const selectedLabel = follow?.following ? follow.label : selectedOption?.label ?? selectedValue ?? 'Choose a model';
+  const triggerLabel = trigger?.modelLabel ?? selectedLabel;
+  const accessibleLabel = `Browse ${label.toLowerCase()} options. Current model: ${triggerLabel}${trigger?.detail ?? ''}`;
 
   const openBrowser = () => {
     onOpenBrowser?.();
@@ -65,11 +72,12 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         className="model-selector-trigger"
         onClick={openBrowser}
         disabled={disabled || options.length === 0}
-        aria-label={`Browse ${label.toLowerCase()} options. Current model: ${selectedLabel}`}
+        aria-label={accessibleLabel}
         // Whole on hover: a header chip truncates a long choice ("Same as Workshop (…)").
-        title={`Browse ${label.toLowerCase()} options. Current model: ${selectedLabel}`}
+        title={accessibleLabel}
       >
-        <span className="model-selector-current">{selectedLabel}</span>
+        {trigger?.leadingIcon}
+        <span className="model-selector-current">{triggerLabel}</span>
         <Icon name="chevDown" size={15} />
       </button>
       {helperText && (
@@ -84,6 +92,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         onClose={closeBrowser}
         onSelect={onChange}
         follow={follow}
+        notice={browserNotice}
       />
     </div>
   );

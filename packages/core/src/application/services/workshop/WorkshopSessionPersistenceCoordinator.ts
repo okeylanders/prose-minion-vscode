@@ -60,6 +60,7 @@ import { ConversationArchiveEntryV1 } from '@orchestration/ConversationManager';
 import {
   WorkshopConversationDegradation,
   WorkshopPersonaId,
+  WorkshopSetModelPinMessage,
   WorkshopSessionSaveStatusMessage,
   WorkshopSessionRecoveryNoticeMessage,
   WorkshopSessionSummary,
@@ -647,6 +648,30 @@ export class WorkshopSessionPersistenceCoordinator {
       this.outputChannel.appendLine(`[WorkshopSessionPersistence] Rolling mirror pending: ${detail}`);
       this.emitSessionSaveStatus({ sessionId: checkpoint.sessionId, status: 'error', error: detail });
     }
+  }
+
+  /** Bind a header gesture to the room and model choices that were displayed. */
+  setModelPin(
+    request: WorkshopSetModelPinMessage['payload'],
+    readSettingModel: () => string,
+    runActive: () => boolean
+  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed'> {
+    if (runActive()) return Promise.resolve('run-active');
+    return this.serializeSessionOperation(async () => {
+      if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
+      if (runActive()) return 'run-active';
+      const setting = readSettingModel();
+      const pinned = this.session.getPinnedModel();
+      if (typeof request.pinned !== 'boolean' || request.settingModelId !== setting ||
+        request.modelId !== (pinned?.modelId ?? setting)) {
+        return 'model-changed';
+      }
+      if (request.pinned && (!setting.trim() || setting.trim() !== setting)) return 'model-changed';
+      if (request.pinned === Boolean(pinned)) return 'unchanged';
+      this.session.setPinnedModel(request.pinned ? { modelId: setting } : undefined);
+      this.markDirty('model-pin');
+      return 'updated';
+    });
   }
 
   /** Mark one fully committed mutation for ordered rolling autosave. */

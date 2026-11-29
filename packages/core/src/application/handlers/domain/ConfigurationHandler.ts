@@ -496,11 +496,14 @@ export class ConfigurationHandler {
 
   private getEffectiveModelSelections(): Partial<Record<ModelScope, string>> {
     const selections = resolveModelScopeSelections(this.settings);
+    selections.assistant = selections.assistant.trim();
 
     // SPRINT 05: Get resolved model selections from AIResourceManager
     try {
       const resolved = this.aiResourceManager.getResolvedModelSelections();
-      return { ...selections, ...resolved };
+      // The assistant picker changes the scope setting. Every room now sends its
+      // own captured model, including while a resource hot-swap is pending.
+      return { ...selections, ...resolved, assistant: selections.assistant };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.outputChannel.appendLine(

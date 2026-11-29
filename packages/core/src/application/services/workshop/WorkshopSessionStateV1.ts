@@ -14,6 +14,7 @@ import {
   WorkshopExcerpt,
   WorkshopPersonaId,
   WorkshopSessionScope,
+  WorkshopPinnedModel,
   WorkshopStandingDirectiveSnapshot,
   WorkshopToolId,
   WorkshopTurn,
@@ -82,6 +83,7 @@ export interface WorkshopRetainedHistoryMarkV1 {
 }
 
 export interface WorkshopSessionStateV1 {
+  pinnedModel?: WorkshopPinnedModel;
   excerpt?: WorkshopExcerpt;
   /**
    * Explicit session scope (Sprint 13A). OPTIONAL in the persisted grammar:

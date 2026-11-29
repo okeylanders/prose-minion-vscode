@@ -58,6 +58,11 @@ export function followingModelScopes(settings: ModelSettingsReader): FollowingMo
   return FOLLOWING_SCOPES.filter((scope) => ownFollowingModel(settings, scope) === undefined);
 }
 
+/** An independent scope's configured model or its declared default. */
+export function resolveOwnModelSelection(settings: ModelSettingsReader, scope: OwnModelScope): string {
+  return settings.get<string>('proseMinion', MODEL_SCOPE_SETTING_KEYS[scope]) ?? DEFAULT_MODEL_SELECTIONS[scope];
+}
+
 /** Every following scope's model, from the own scopes' models already resolved. */
 function resolveFollowingModels(
   settings: ModelSettingsReader,
@@ -73,7 +78,7 @@ function resolveFollowingModels(
 export function resolveModelScopeSelections(settings: ModelSettingsReader): Record<ModelScope, string> {
   const own = Object.fromEntries(OWN_SCOPES.map((scope) => [
     scope,
-    settings.get<string>('proseMinion', MODEL_SCOPE_SETTING_KEYS[scope]) ?? DEFAULT_MODEL_SELECTIONS[scope]
+    resolveOwnModelSelection(settings, scope)
   ])) as Record<OwnModelScope, string>;
   return { ...own, ...resolveFollowingModels(settings, own) };
 }

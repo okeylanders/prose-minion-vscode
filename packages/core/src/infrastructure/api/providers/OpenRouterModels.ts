@@ -1362,6 +1362,23 @@ export class OpenRouterModels {
   private static readonly API_URL = 'https://openrouter.ai/api/v1/models';
   private static cachedModels: OpenRouterModel[] | null = null;
 
+  private static live = false;
+  private static generation = 0;
+  private static loading?: Promise<OpenRouterModel[]>;
+  private static readonly listeners = new Set<() => void>();
+
+  static onCatalogChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Only a complete live response can establish that a model is gone. */
+  static getCachedAvailability(model: string): boolean | undefined {
+    if (!this.live) return undefined;
+    const row = this.findCachedModel(model);
+    return row?.isFallback ? undefined : row !== undefined;
+  }
+
   /** Live catalog evidence only: the offline fallback's 200K value is not a provider limit. */
   static getCachedContextLength(model: string): number | undefined {
     const live = this.findCachedModel(model);
@@ -1433,6 +1450,22 @@ export class OpenRouterModels {
       return this.cachedModels;
     }
 
+    if (!this.loading) {
+      const generation = this.generation;
+      this.loading = this.readCatalog(logSink).then(({ models, live }) => {
+        // An explicit refresh supersedes older requests in every open surface.
+        if (generation !== this.generation) return this.fetchModels(logSink);
+        this.cachedModels = models;
+        this.live = live;
+        this.loading = undefined;
+        this.listeners.forEach(listener => listener());
+        return models;
+      });
+    }
+    return this.loading;
+  }
+
+  private static async readCatalog(logSink?: LogSink): Promise<{ models: OpenRouterModel[]; live: boolean }> {
     try {
       const response = await fetch(this.API_URL, {
         headers: {
@@ -1445,15 +1478,14 @@ export class OpenRouterModels {
       }
 
       const data = (await response.json()) as OpenRouterModelsResponse;
-      this.cachedModels = data.data;
-      return data.data;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      console.error('Error fetching OpenRouter models:', error);
-      // Surface the cause where a user can actually see it — the Output channel the
-      // debug command reveals — not only the host dev-console.
+      if (!Array.isArray(data.data) || !data.data.every(model => typeof model?.id === 'string' && model.id.trim())) {
+        throw new Error('invalid-catalog');
+      }
+      return { models: data.data, live: true };
+    } catch {
+      // The Output channel reports the closed outcome without forwarding upstream text.
       logSink?.appendLine(
-        `[OpenRouterModels] Live model catalog fetch failed (${reason}); using offline fallback — pricing/context unavailable until the next refresh.`
+        '[OpenRouterModels] Live model catalog fetch failed; using offline fallback — pricing/context unavailable until the next refresh.'
       );
       // Cache the fallback so repeated reads don't re-hit a known-bad network on every
       // call. Reopening the model browser (clearCache + refetch) is the explicit retry path.
@@ -1466,8 +1498,7 @@ export class OpenRouterModels {
         pricing: { prompt: '0', completion: '0' },
         context_length: 200000
       }));
-      this.cachedModels = fallback;
-      return fallback;
+      return { models: fallback, live: false };
     }
   }
 
@@ -1492,6 +1523,11 @@ export class OpenRouterModels {
    * Clear cached models
    */
   static clearCache() {
+    const hadCatalog = this.cachedModels !== null;
+    this.generation++;
+    this.loading = undefined;
     this.cachedModels = null;
+    this.live = false;
+    if (hadCatalog) this.listeners.forEach(listener => listener());
   }
 }

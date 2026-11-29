@@ -27,6 +27,7 @@ interface FullTabModelChipProps {
   >;
   /** The Workshop's assistant model unless named. */
   modelScope?: FullTabModelScope;
+  selectorOverrides?: Pick<React.ComponentProps<typeof ModelSelector>, 'value' | 'trigger' | 'browserNotice'>;
 }
 
 export interface FullTabHeaderStatusProps extends FullTabModelChipProps {
@@ -57,7 +58,7 @@ export function fullTabBalanceTitle(
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, modelScope = 'assistant' }) => {
+export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, modelScope = 'assistant', selectorOverrides }) => {
   const follow = modelScope === 'lightbox'
     ? {
         label: modelFollowLabel('lightbox', models.modelSelections[MODEL_SCOPE_FOLLOWS.lightbox], models.modelOptions),
@@ -76,6 +77,7 @@ export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, mode
       onOpenBrowser={() => models.requestModelData(true)}
       label={CHIP_LABELS[modelScope]}
       follow={follow}
+      {...selectorOverrides}
     />
   );
 };

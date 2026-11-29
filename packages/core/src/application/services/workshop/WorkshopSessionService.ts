@@ -30,6 +30,7 @@ import {
   WorkshopSelectableSessionScope,
   WorkshopSessionScope,
   WorkshopSessionSnapshot,
+  WorkshopPinnedModel,
   WorkshopStandingDirectiveFamily,
   WorkshopStandingDirectiveSummary,
   WorkshopToolId,
@@ -352,6 +353,7 @@ export class WorkshopSessionService {
   private readonly reactionLedger: WorkshopReactionLedger;
   /** Where each retained history stood at each commit (ADR 2026-09-30 §3). */
   private readonly retainedHistory: WorkshopRetainedHistoryLedger;
+  private pinnedModel?: WorkshopPinnedModel;
   private behavior: WorkshopConversationBehavior;
   /** System-prompt behavior that governed the latest committed persona reply. */
   private lastCommittedPersonaBehavior?: Pick<
@@ -382,6 +384,14 @@ export class WorkshopSessionService {
 
   getConversationBehavior(): WorkshopConversationBehavior {
     return { ...this.behavior };
+  }
+
+  getPinnedModel(): WorkshopPinnedModel | undefined {
+    return this.pinnedModel && { ...this.pinnedModel };
+  }
+
+  setPinnedModel(pin: WorkshopPinnedModel | undefined): void {
+    this.pinnedModel = pin && { ...pin };
   }
 
   /**
@@ -2414,6 +2424,7 @@ export class WorkshopSessionService {
       this.contextRevision = 0;
       this.attachmentCounter = 0;
     }
+    this.pinnedModel = undefined;
     this.passageScope.reset(options);
     this.turnLedger.reset();
     this.activeRun = undefined;
@@ -2457,6 +2468,7 @@ export class WorkshopSessionService {
     const retainedHistoryState = this.retainedHistory.exportState();
 
     const state: WorkshopSessionStateV1 = {
+      ...(this.pinnedModel && { pinnedModel: this.getPinnedModel() }),
       excerpt: passageState.excerpt,
       scope: passageState.scope,
       shelvedExcerpt: passageState.shelvedExcerpt,
@@ -2726,6 +2738,7 @@ export class WorkshopSessionService {
     // this shared barrier: degradation may reconcile them above it, but no
     // throwing work may cross below it. Everything after here is synchronous,
     // assignment-only installation of the fully reconciled room.
+    this.setPinnedModel(normalized.pinnedModel);
     this.contextAttachments = contextAttachments;
     this.contextRevision = normalized.revisions.context;
     this.roomRevision = mintRoomRevision();
@@ -2926,6 +2939,7 @@ export class WorkshopSessionService {
       this.standingDirectiveLedger.list().map((directive) => directive.widgetConfigId)
     );
     return {
+      ...(this.pinnedModel && { pinnedModel: this.getPinnedModel() }),
       excerpt: passageState.excerpt ? excerptSnapshot(passageState.excerpt) : undefined,
       scope: passageState.scope,
       participantSubjectReady: this.getParticipantSubjectStatus().ready,

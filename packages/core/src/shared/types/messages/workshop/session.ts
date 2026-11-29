@@ -625,7 +625,22 @@ export type WorkshopTurnRewindability =
  * increments are never dropped — the window only bites on reload of a
  * marathon thread.
  */
+export interface WorkshopPinnedModel {
+  modelId: string;
+}
+
+export interface WorkshopSetModelPinMessage extends MessageEnvelope<{
+  roomRevision: number;
+  pinned: boolean;
+  /** The model on the chip and the setting shown when the writer acted. */
+  modelId: string;
+  settingModelId: string;
+}> {
+  type: MessageType.WORKSHOP_SET_MODEL_PIN;
+}
+
 export interface WorkshopSessionSnapshot {
+  pinnedModel?: WorkshopPinnedModel;
   excerpt?: WorkshopExcerptSnapshot;
   /**
    * Explicit session scope (Sprint 13A). Center view, header meta, composer,
@@ -1051,7 +1066,19 @@ export interface WorkshopEarlierTurnsMessage extends MessageEnvelope<WorkshopEar
   type: MessageType.WORKSHOP_EARLIER_TURNS;
 }
 
+/** Host projection of the model used by the next persona run in this room. */
+export interface WorkshopEffectiveModel {
+  modelId: string;
+  label: string;
+  pinned: boolean;
+  settingModelId: string;
+  settingLabel: string;
+  /** Undefined until a live catalog establishes availability. */
+  available?: boolean;
+}
+
 export interface WorkshopSessionStatePayload {
+  effectiveModel?: WorkshopEffectiveModel;
   /** Pane-local question replayed on readiness. Never part of the saved room snapshot. */
   highlightPrompt?: WorkshopHighlightPrompt;
   session: WorkshopSessionSnapshot;

@@ -450,7 +450,8 @@ export class WorkshopSliceComposition {
     );
     this.sessionMessageHandler.registerRoutes(
       router,
-      this.createMutationRegistrar(router, 'WorkshopSessionMessageHandler')
+      this.createMutationRegistrar(router, 'WorkshopSessionMessageHandler'),
+      this.host.readSettingModel
     );
     this.sessionExportHandler.registerRoutes(router);
     this.highlightHandler.registerRoutes(router);

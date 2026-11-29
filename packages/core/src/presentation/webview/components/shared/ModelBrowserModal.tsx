@@ -28,6 +28,7 @@ interface ModelBrowserModalProps {
   onClose: () => void;
   onSelect: (scope: ModelScope, modelId: string) => void;
   follow?: ModelBrowserFollow;
+  notice?: string;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -181,6 +182,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   onClose,
   onSelect,
   follow,
+  notice,
 }) => {
   const [query, setQuery] = React.useState('');
   const [pivot, setPivot] = React.useState<ModelBrowserPivot>('provider');
@@ -244,6 +246,8 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
             <Icon name="x" size={16} />
           </button>
         </div>
+
+        {notice && <p className="tm-subtitle mb-room-notice">{notice}</p>}
 
         <label className="mb-search" aria-label="Search models">
           <Icon name="search" size={15} />

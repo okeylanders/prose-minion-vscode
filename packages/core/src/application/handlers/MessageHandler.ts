@@ -5,6 +5,8 @@
  */
 
 import { LogSink, Platform } from '@/platform';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { resolveOwnModelSelection } from '@orchestration/ModelScopeSelections';
 import type { LightboxSourceTicket } from '@/infrastructure/lightbox/LightboxService';
 import {
   WebviewToExtensionMessage,
@@ -95,6 +97,7 @@ export class MessageHandler {
   private readonly disposeProcessedUsageResetListener: () => void;
   private readonly disposeDictionaryStatusListener: () => void;
   private readonly disposeSearchStatusListener: () => void;
+  private readonly disposeCatalogListener?: () => void;
   private readonly disposeBalanceListener: () => void;
   private readonly disposeSecretListener: () => void;
 
@@ -375,8 +378,10 @@ export class MessageHandler {
         workshopPassageSearch,
         this.uiActions.revealWorkshopRoom,
         this.uiActions.openWorkshopBranch,
-        room.workshopHighlights
+        room.workshopHighlights,
+        () => resolveOwnModelSelection(this.platform.settings, 'assistant').trim()
       );
+      this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
     // Lightbox editor tab (ADR 2026-10-19 D10) — the 13th domain, composed
     // like the others. The shell owns the file picker; the service owns boards.
@@ -706,6 +711,7 @@ export class MessageHandler {
     if (this.MODEL_KEYS.some(key => affects(key))) {
       this.outputChannel.appendLine('[ConfigWatcher] Model config changed, hot-swapping selection');
       void this.refreshModelSelections();
+      if (affects('proseMinion.assistantModel')) this.workshopHandler?.refreshModelState();
 
       // Send MODEL_DATA if this change came from external source (VS Code Settings UI)
       // handleSetModelSelection will send it for webview changes (with echo prevention)
@@ -941,6 +947,7 @@ export class MessageHandler {
     // surviving surface. Service lifecycle belongs to the composition root
     // (extension.ts); the config-change watcher is owned by the shell.
     try {
+      this.disposeCatalogListener?.();
       this.disposeTokenUsageListener();
       this.disposeProcessedUsageResetListener();
       this.disposeDictionaryStatusListener();
