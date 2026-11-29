@@ -279,6 +279,7 @@ export class WorkshopRoomHandler {
     toolId?: WorkshopToolId;
     guestPersonaId?: WorkshopPersonaId;
     controller: AbortController;
+    personaReply?: StreamStartedMessage['payload']['personaReply'];
     /** A host-directed run: its writer turn leaves with it when it is preempted (ADR 2026-11-10 D3). */
     directed?: boolean;
     /** Its writer turn leaves with every outcome that is not an adopted reply, disposal too (ADR 2026-11-20 D19a). */
@@ -528,7 +529,7 @@ export class WorkshopRoomHandler {
           controller: activeController
         };
       },
-      streamStarted: (requestId) => this.sendStreamStarted(requestId),
+      streamStarted: (requestId, personaReply) => this.sendStreamStarted(requestId, personaReply),
       streamChunk: (requestId, token) => this.sendStreamChunk(requestId, token),
       streamCompleted: (requestId, content, cancelled, usage, truncated) =>
         this.sendStreamComplete(requestId, content, cancelled, usage, truncated),
@@ -865,7 +866,7 @@ export class WorkshopRoomHandler {
 
       this.postTurn(joinStart.turn);
       this.postSessionState();
-      this.sendStreamStarted(requestId);
+      this.sendStreamStarted(requestId, { label: workshopPersonaLabel(personaId), modelId: model.model });
       this.sendStatus(`Inviting ${workshopPersonaLabel(personaId)} into the room…`);
 
       // Sprint 13D_2 / ADR 2026-07-26: the joining guest owns the same bounded
@@ -1481,7 +1482,7 @@ export class WorkshopRoomHandler {
     executeOptions?.onRoomAccepted?.(userTurn.id);
     this.postTurn(userTurn);
     this.postSessionState();
-    this.sendStreamStarted(requestId);
+    this.sendStreamStarted(requestId, roomReader && !directedRun?.complete ? { label, modelId: model?.model } : undefined);
     executeOptions?.onComposerAccepted?.();
     this.sendStatus(statusMessage);
 
@@ -1952,7 +1953,9 @@ export class WorkshopRoomHandler {
     const snapshot = this.session.getSnapshot();
     // A file-edit card's `documentUri` is host-only (ADR 2026-11-05 D4.3); an offer's status is derived here (ADR 2026-11-10 D3).
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
-    const session = { ...snapshot, turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
+    const activePersonaReply = snapshot.activeRequestId === this.activeRun?.requestId ? this.activeRun?.personaReply : undefined;
+    const session = { ...snapshot, ...(activePersonaReply && { activePersonaReply }),
+      turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
     const effectiveModel = this.readEffectiveRoomModel();
     // Warm the displayed models when the window catalog is ready. A cold-start
     // send joins the same in-flight read before admitting its immutable choice.
@@ -1992,11 +1995,14 @@ export class WorkshopRoomHandler {
     return workshopChatTargetConversation(this.session);
   }
 
-  private sendStreamStarted(requestId: string): void {
+  private sendStreamStarted(requestId: string, personaReply?: StreamStartedMessage['payload']['personaReply']): void {
+    if (this.activeRun?.requestId === requestId) {
+      this.activeRun.personaReply = personaReply;
+    }
     const message: StreamStartedMessage = {
       type: MessageType.STREAM_STARTED,
       source: 'extension.workshop',
-      payload: { requestId, domain: 'workshop' },
+      payload: { requestId, domain: 'workshop', ...(personaReply && { personaReply }) },
       timestamp: Date.now()
     };
     void this.postMessage(message);

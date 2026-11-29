@@ -1,3 +1,4 @@
+import { isWorkshopReplyPartStarts, parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 /**
  * Exact structural grammar for WorkshopSessionStateV1.
  *
@@ -618,6 +619,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'usage',
       'serviceTiers',
       'inferenceCalls',
+      'replyPartStarts',
       'citations',
       'truncated',
       // Model stamps (ADR 2026-11-03 D7; additive, D9).
@@ -698,6 +700,14 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       `${path}.messageAttachments`,
       assertMessageAttachmentSnapshot
     );
+  }
+  if (turn.replyPartStarts !== undefined && (turn.role !== 'assistant'
+    || (turn.participant !== 'host' && turn.participant !== 'guest')
+    || (turn.artifact !== 'persona_message' && turn.artifact !== 'persona_synthesis')
+    || turn.reactionOnly === true || turn.noMessage === true || turn.editOfferAnswer !== undefined
+    || typeof turn.content !== 'string' || !isWorkshopReplyPartStarts(turn.content, turn.replyPartStarts)
+    || parseWorkshopReplyParts(turn.content).content !== turn.content)) {
+    shapeError(`${path}.replyPartStarts`, 'bounded part starts on a persona reply');
   }
   if (turn.inferenceCalls !== undefined) {
     const key = `${path}.inferenceCalls`;

@@ -9,6 +9,11 @@
   align-items: center;
   gap: 6px;
 }
+[data-pm-surface="workshop"] .pm-ws-reaction-whole-label {
+  margin-inline-end: 4px;
+  color: var(--pm-muted);
+  font: 10px var(--pm-mono);
+}
 [data-pm-surface="workshop"] .pm-ws-reaction-corner:empty {
   display: none;
 }

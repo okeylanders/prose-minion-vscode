@@ -854,7 +854,8 @@ export class AssistantToolService {
         onCapabilityStatus: this.reportCapabilityStatus,
         onToken: streamingOptions?.onToken,
         tools: webTools,
-        retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
+        retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained
+          ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
         deferRetention: streamingOptions?.finalReply?.deferRetention,
         contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot())

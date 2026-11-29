@@ -19,8 +19,7 @@ import {
 import {
   createResourceReadXmlInstruction,
   ResourceReadInspection,
-  ResourceReadRequest,
-  summarizeResourceReadRequest
+  ResourceReadRequest
 } from '../ResourceReadXmlCodec';
 import { ResourceRequestGate } from './ResourceRequestGate';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -176,10 +175,10 @@ export class WorkshopToolContextCapability implements AgentCapability<
           sizeChars: content.length
         });
         sections.push([`### Guide: ${guide.path}`, '', content].join('\n'));
-      } catch (error) {
+      } catch {
         unavailable.push(key);
         this.outputChannel?.appendLine(
-          `[WorkshopToolContextCapability] Failed to load guide ${guide.path}: ${String(error)}`
+          '[WorkshopToolContextCapability] Guide read failed.'
         );
       }
     }
@@ -216,7 +215,11 @@ export class WorkshopToolContextCapability implements AgentCapability<
   }
 
   requestLogSummary(request: ResourceReadRequest): string {
-    return summarizeResourceReadRequest(request);
+    return `paths=${request.paths.length}`;
+  }
+
+  privateRejectionLogSummary(rejection: Extract<ResourceReadInspection, { kind: 'invalid' }>): string {
+    return `reason=${rejection.reason} paths=${rejection.pathCount ?? 0}`;
   }
 
   invalidRequestInstruction(rejection: Extract<ResourceReadInspection, { kind: 'invalid' }>): string {
@@ -237,7 +240,7 @@ export class WorkshopToolContextCapability implements AgentCapability<
         );
         if (sourceIndex === -1) {
           this.outputChannel?.appendLine(
-            `[WorkshopToolContextCapability] Stamped source [${this.input.source.group}] ${this.input.source.path} is no longer in the configured catalog; offering guides only.`
+            `[WorkshopToolContextCapability] Stamped source of group ${this.input.source.group} is no longer in the configured catalog; offering guides only.`
           );
         } else {
           const source = summaries[sourceIndex];
@@ -246,9 +249,9 @@ export class WorkshopToolContextCapability implements AgentCapability<
             this.projectEntries.set(`${PROJECT_KEY_PREFIX}${neighbor.path}`, { summary: neighbor, role: 'neighbor' });
           }
         }
-      } catch (error) {
+      } catch {
         this.outputChannel?.appendLine(
-          `[WorkshopToolContextCapability] Configured catalog unavailable: ${error instanceof Error ? error.message : String(error)}`
+          '[WorkshopToolContextCapability] Configured catalog unavailable.'
         );
       }
     }
@@ -258,9 +261,9 @@ export class WorkshopToolContextCapability implements AgentCapability<
         for (const guide of await this.guideRegistry.listAvailableGuides()) {
           this.guideEntries.set(`${GUIDE_KEY_PREFIX}${guide.path}`, guide);
         }
-      } catch (error) {
+      } catch {
         this.outputChannel?.appendLine(
-          `[WorkshopToolContextCapability] Guide catalog unavailable: ${error instanceof Error ? error.message : String(error)}`
+          '[WorkshopToolContextCapability] Guide catalog unavailable.'
         );
       }
     }
@@ -326,9 +329,9 @@ export class WorkshopToolContextCapability implements AgentCapability<
       const loaded = (await this.provider.loadResources([summary.path]))
         .find(item => item.group === summary.group && item.path === summary.path);
       return loaded?.content;
-    } catch (error) {
+    } catch {
       this.outputChannel?.appendLine(
-        `[WorkshopToolContextCapability] Failed to read ${summary.path}: ${error instanceof Error ? error.message : String(error)}`
+        '[WorkshopToolContextCapability] Configured resource read failed.'
       );
       return undefined;
     }

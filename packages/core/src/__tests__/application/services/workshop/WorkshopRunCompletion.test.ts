@@ -9,6 +9,7 @@ import { WorkshopRoomDeliveryService } from '@/application/services/workshop/Wor
 import { AnalysisResult } from '@/domain/models/AnalysisResult';
 import { API_KEY_NOT_CONFIGURED_HEADING } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
 
 /**
  * The one shared four-branch completion machine (PR #72 review #7). These
@@ -160,6 +161,24 @@ describe('completeWorkshopRun', () => {
     );
     expect(events.turnCompleted).toHaveBeenCalledWith(expect.objectContaining({ content: 'reply' }));
     expect(session.getHostConversationId()).toBe('host-conv');
+  });
+
+  it('settles prose on both sides as one committed reply after stripping trailers', () => {
+    const first = 'The first idea deserves a patient reading.';
+    const second = 'The second idea needs a steadier rhythm.';
+    const content = `${first}\n\n${second}`;
+    session.beginPersonaMessage('split', 'Two questions.');
+    const turn = settle({ requestId: 'split', result: result([
+      first, WORKSHOP_REPLY_SPLIT_MARKER, second,
+      '<prose-minion-memory-proposal>', WORKSHOP_REPLY_SPLIT_MARKER, '</prose-minion-memory-proposal>'
+    ].join('\n'), { conversationId: 'host-conv' }) });
+
+    expect(turn).toMatchObject({ content, replyPartStarts: [first.length + 2] });
+    expect(events.turnCompleted).toHaveBeenCalledTimes(1);
+    expect(events.streamCompleted).toHaveBeenCalledWith('split', content, false, expect.anything(), false);
+    expect(session.exportCommittedState().turns.filter(row => row.role === 'assistant')).toHaveLength(1);
+    turn?.replyPartStarts?.push(999);
+    expect(session.exportCommittedState().turns.find(row => row.id === turn?.id)?.replyPartStarts).toEqual([first.length + 2]);
   });
 
   it('attaches strict prioritized proposals to a completed host turn', () => {
@@ -658,7 +677,7 @@ describe('completeWorkshopRun', () => {
     );
   });
 
-  it('bounds rejected control diagnostics while preserving the response edges', () => {
+  it('logs only counts for a rejected control, including when it carries long prose', () => {
     session.beginPersonaMessage('req-1', 'Prepare Gesture Playground again.');
     const oversized = [
       '### Try a widget',
@@ -677,11 +696,8 @@ describe('completeWorkshopRun', () => {
     const diagnostic = log.mock.calls
       .map(([line]) => line as string)
       .find((line) => line.startsWith('Rejected widget recommendation response'))!;
-    expect(diagnostic).toContain('START-EDGE');
-    expect(diagnostic).toContain('END-EDGE');
-    expect(diagnostic).toContain('characters omitted');
-    expect(diagnostic).not.toContain('MIDDLE-PRIVATE-PROSE');
-    expect(diagnostic.length).toBeLessThan(9_000);
+    expect(diagnostic).toContain(`${oversized.length} characters`);
+    expect(log.mock.calls.flat().join(' ')).not.toMatch(/START-EDGE|END-EDGE|MIDDLE-PRIVATE-PROSE/);
   });
 
   it('attaches proposals to a guest turn and promotes them with guest provenance', () => {

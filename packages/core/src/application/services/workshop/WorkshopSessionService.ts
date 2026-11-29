@@ -1901,7 +1901,8 @@ export class WorkshopSessionService {
     passageSearch?: passageSearchRecords.WorkshopPassageSearchReplyCommit,
     highlights?: WorkshopTurn['highlights'],
     serviceTiers?: WorkshopTurn['serviceTiers'],
-    inferenceCalls?: WorkshopTurn['inferenceCalls']
+    inferenceCalls?: WorkshopTurn['inferenceCalls'],
+    replyPartStarts?: readonly number[]
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -1935,6 +1936,7 @@ export class WorkshopSessionService {
           : undefined,
       reportTurnId: active.reportTurnId ?? toolReportTurnId,
       content,
+      ...((isHost || isGuest) && replyPartStarts?.length && { replyPartStarts: [...replyPartStarts] }),
       timestamp: this.now(),
       usage: usage ? { ...usage } : undefined,
       citations: citations?.map((citation) => ({ ...citation })),
@@ -2090,6 +2092,11 @@ export class WorkshopSessionService {
    * Undefined for a tool run, its synthesis, or a sidecar: those answer no
    * writer message, so their trailer is `no-target`.
    */
+  isPersonaReplyRun(requestId: string): boolean {
+    const run = this.activeRun;
+    return run?.requestId === requestId && (run.target === 'host' || run.target === 'personaGuest');
+  }
+
   personaReplyReactionTarget(requestId: string): WorkshopTurn | undefined {
     const active = this.activeRun;
     if (active?.requestId !== requestId || (active.target !== 'host' && active.target !== 'personaGuest')
@@ -2286,15 +2293,15 @@ export class WorkshopSessionService {
   }
 
   /** Add (`true`) or remove (`false`) one of the writer's reactions on a turn (ADR 2026-11-07 D2). */
-  setWriterReaction(turnId: string, reaction: WorkshopReactionId, reacted: boolean): WorkshopReactionChange {
-    return reacted
-      ? this.reactionLedger.add({ turnId, reaction, author: { kind: 'writer' } }, this.turnLedger.find(turnId))
-      : this.reactionLedger.remove({ turnId, reaction, author: { kind: 'writer' } });
+  setWriterReaction(turnId: string, reaction: WorkshopReactionId, reacted: boolean, part?: number): WorkshopReactionChange {
+    const identity = { turnId, part, reaction, author: { kind: 'writer' as const } };
+    const turn = this.turnLedger.find(turnId);
+    return reacted ? this.reactionLedger.add(identity, turn) : this.reactionLedger.remove(identity, turn);
   }
 
   /** Remove one reaction by its identity: the writer's own, or Hide on a persona's (Q6). */
   removeReaction(identity: WorkshopReactionIdentity): WorkshopReactionChange {
-    return this.reactionLedger.remove(identity);
+    return this.reactionLedger.remove(identity, this.turnLedger.find(identity.turnId));
   }
 
   /** The stored reactions, defensively copied. */

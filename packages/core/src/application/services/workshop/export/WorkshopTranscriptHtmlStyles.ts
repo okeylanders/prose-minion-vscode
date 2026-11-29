@@ -377,6 +377,15 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   border-color: color-mix(in srgb, var(--pm-accent-lo) 52%, var(--pm-border-soft));
   background: color-mix(in srgb, var(--pm-accent-soft) 24%, var(--pm-surface));
 }
+[data-pm-surface="workshop"] .pm-ws-turn-reply-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 860px;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-reply-part {
+  min-width: 0;
+}
 [data-pm-surface="workshop"] .pm-ws-turn-head {
   display: flex;
   align-items: center;
@@ -546,6 +555,11 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-whole-label {
+  margin-inline-end: 4px;
+  color: var(--pm-muted);
+  font: 10px var(--pm-mono);
 }
 [data-pm-surface="workshop"] .pm-ws-reaction-corner:empty {
   display: none;

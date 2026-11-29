@@ -19,7 +19,7 @@ import {
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { describeWorkshopTranscript } from './WorkshopTranscriptDescription';
 import { workshopTranscriptEntryModel } from './WorkshopTranscriptModelHeader';
-import type { WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
+import { workshopTranscriptReactions, workshopTranscriptReplyParts, type WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 
 export function renderWorkshopTranscriptMarkdown(
   transcript: WorkshopTranscript,
@@ -62,7 +62,8 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
       if (entry.content.trim()) {
         lines.push(entry.content);
       }
-      return renderMessage(lines, entry, options);
+      appendReactionLine(lines, options, entry.turnId);
+      return lines.join('\n\n');
     }
     case 'reply': {
       // The reply's model follows its speaker, as in the thread's header (D10).
@@ -74,11 +75,22 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           entry.privateWith ? ' · private' : ''
         }${bookmarkSuffix(entry)}`
       ];
-      if (entry.tierNotice) lines.push(escapeInline(entry.tierNotice));
+      if (entry.tierNotice) {
+        lines.push(escapeInline(entry.tierNotice));
+      }
       if (entry.truncated) {
         lines.push('_Response hit the max-token limit and was truncated._');
       }
-      lines.push(entry.content);
+      const parts = workshopTranscriptReplyParts(entry, options);
+      parts.forEach((text, index) => {
+        if (parts.length > 1) {
+          lines.push(`_Part ${index + 1} of ${parts.length}_`);
+        }
+        lines.push(text);
+        if (parts.length > 1) {
+          appendReactionLine(lines, options, entry.turnId, index);
+        }
+      });
       if (entry.sources.length > 0) {
         lines.push([
           '**Sources**',
@@ -97,21 +109,23 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           )
         ].join('\n'));
       }
-      return renderMessage(lines, entry, options);
+      appendReactionLine(lines, options, entry.turnId, undefined, parts.length > 1 ? 'Reactions to the whole reply' : 'Reactions');
+      return lines.join('\n\n');
     }
   }
 }
 
-function renderMessage(
+function appendReactionLine(
   lines: string[],
-  entry: WorkshopTranscriptEntry,
-  options: WorkshopTranscriptRenderOptions
-): string {
-  const reactions = options.reactionsByTurn?.get(entry.turnId);
-  if (reactions?.length) {
-    lines.push(`Reactions: ${reactions.map((item) => `${item.glyph} ${escapeName(item.author)}`).join(', ')}`);
+  options: WorkshopTranscriptRenderOptions,
+  turnId: string,
+  part?: number,
+  label = 'Reactions'
+): void {
+  const reactions = workshopTranscriptReactions(options, turnId, part);
+  if (reactions.length) {
+    lines.push(`${label}: ${reactions.map((item) => `${item.glyph} ${escapeName(item.author)}`).join(', ')}`);
   }
-  return lines.join('\n\n');
 }
 
 /** A bookmarked turn's heading ends with the mark (ADR 2026-11-03 D10). */

@@ -864,8 +864,9 @@ describe('WorkshopPersonaCapability', () => {
       })
     ]);
     expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining(
-      'resourceMetrics=group=characters;path="characters/raven.md"'
+      'resourceMetrics=group=characters;lines='
     ));
+    expect(log.appendLine).not.toHaveBeenCalledWith(expect.stringContaining('characters/raven.md'));
   });
 
   it('records a direct configured read without requiring prior discovery', async () => {

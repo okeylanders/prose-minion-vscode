@@ -1,3 +1,4 @@
+import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 /**
  * The one owner of a Workshop reply's tail (ADR 2026-11-04 D6; PR #192
  * F-01). Pure. It runs first on every persona or tool reply, before any other
@@ -495,9 +496,15 @@ function judgeFrame(
  * first (the tail's owner), then the widget control on what is left (D6;
  * `AssistantToolService` hands this to the engine).
  */
-export function sanitizeWorkshopReplyForRetention(reply: string): string {
+export function sanitizeWorkshopReplyForRetention(reply: string, split = true): string {
   const withoutTrailers = retainedWithoutTrailers(reply);
-  return withoutTrailers.hostLine
-    ? withoutTrailers.text
-    : sanitizeWorkshopWidgetRecommendationForRetention(withoutTrailers.text);
+  if (withoutTrailers.hostLine) {
+    return withoutTrailers.text;
+  }
+  const prose = sanitizeWorkshopWidgetRecommendationForRetention(withoutTrailers.text);
+  if (!split) {
+    return prose;
+  }
+  const { content } = parseWorkshopReplyParts(prose);
+  return !content && prose ? workshopTrailersOnlyReplyLine({ memory: false, fileEdits: false }) : content;
 }

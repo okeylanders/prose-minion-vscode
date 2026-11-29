@@ -13,6 +13,7 @@ import { AIResourceManager, MessageHandler, MessageType, WorkshopSessionPersiste
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { deferred } from '@/__tests__/application/handlers/domain/lightboxHandlerHarness';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
+import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 /* eslint-enable no-restricted-imports */
 
@@ -1026,6 +1027,61 @@ describe.each([
   });
 
   if (shape === 'single folder') {
+    it('retains one split turn and delivers a second-part reaction to OpenRouter', async () => {
+      const panel = await open('newWorkshopTab', `Two herons crossed the flooded field.\n${WORKSHOP_REPLY_SPLIT_MARKER}\nThey vanished.`);
+      const first = 'The first sentence establishes the flooded field clearly.';
+      const second = 'The herons give the reader a useful sense of distance.';
+      const split = [first, WORKSHOP_REPLY_SPLIT_MARKER, second].join('\n');
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const logStart = mockOutputLine.mock.calls.length;
+      const requests: Array<Array<{ role: string; content: string }>> = [];
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          requests.push((JSON.parse(String(init?.body)) as { messages: typeof requests[number] }).messages);
+          const reply = requests.length === 1 ? split : 'Keep that sense of distance in the revision.';
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: reply }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, {
+          text: `Read both sentences.\n${WORKSHOP_REPLY_SPLIT_MARKER}\nThis line is writer text.`
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        const replies = panel.snapshot().turns.filter(turn => turn.content.includes(first));
+        expect(replies).toHaveLength(1);
+        const turn = replies[0];
+        expect(turn.content).toContain(second);
+        expect(turn.content).not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        expect(turn.replyPartStarts).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SET_TURN_REACTION, { turnId: turn.id, part: 1, reaction: 'heart', reacted: true });
+        expect(requests).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Split reply witness' });
+        const file = [...mockFiles.files.keys()].find(file =>
+          file.endsWith('.json') && !file.endsWith('.summary.json')
+          && (mockFiles.json(file) as { title?: string }).title === 'Split reply witness')!;
+        const saved = mockFiles.json(file) as {
+          workshop: { retainedHistoryMarks: Array<{ turnId: string }> };
+          conversations: Array<{ key: string; messages: Array<{ role: string; content: string }> }>;
+        };
+        const retained = saved.conversations.find(conversation => conversation.key === 'host')!.messages;
+        expect(retained.map(message => message.role)).toEqual(['user', 'assistant']);
+        expect(retained[1].content).toContain(second);
+        expect(retained[1].content).not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        expect(saved.workshop.retainedHistoryMarks.filter(mark => mark.turnId === turn.id)).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'How can I strengthen that?' });
+        expect(requests).toHaveLength(2);
+        expect(requests[1].filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .toContain('your second message');
+        expect(JSON.stringify(mockOutputLine.mock.calls.slice(logStart))).not.toContain(second);
+      } finally {
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+
     it('delivers a disabled profile’s current name without writing the room or sharing it with OpenRouter', async () => {
       const firstName = 'Private display name Alder';
       const secondName = 'Private display name Elm';

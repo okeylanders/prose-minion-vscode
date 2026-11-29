@@ -37,11 +37,18 @@ export interface StreamChunkPayload {
  * Payload for STREAM_STARTED messages
  * Sent immediately when a streaming request begins so the UI can enable cancel
  */
+export interface WorkshopPersonaStreamPresentation {
+  label: string;
+  modelId?: string;
+}
+
 export interface StreamStartedPayload {
   /** Unique identifier for this request */
   requestId: string;
   /** Domain originating the stream */
   domain: StreamingDomain;
+  /** Workshop persona prose can display grouped parts as it streams. */
+  personaReply?: WorkshopPersonaStreamPresentation;
 }
 
 /**

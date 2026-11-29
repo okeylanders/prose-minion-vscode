@@ -228,11 +228,11 @@ describe('completeWorkshopRun with a project-memory trailer', () => {
       expect(logged()).not.toContain(SENTINEL);
     });
 
-    it('the widget-rejection dump reads the redacted copy', () => {
+    it('widget-rejection diagnostics carry neither the reply nor the memory proposal', () => {
       const badWidget = WIDGET.replace('gesture-playground', 'no-such-widget');
       settle(`Good.\n\n${badWidget}\n\n${sentinelFrame()}`, OPEN);
       expect(logged()).toContain('Rejected widget recommendation response');
-      expect(logged()).toContain('[project memory proposal removed]');
+      expect(logged()).not.toContain('Good.');
       expect(logged()).not.toContain(SENTINEL);
     });
 

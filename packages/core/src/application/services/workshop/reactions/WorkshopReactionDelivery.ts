@@ -35,6 +35,7 @@ import {
   renderWorkshopReactionsFrame,
   type WorkshopReactionFrameEntry
 } from '@/application/services/workshop/WorkshopReactionFrameRenderer';
+import { workshopReplyParts } from '@/utils/workshopReplyParts';
 import { workshopReactionKey } from '@/application/services/workshop/session/WorkshopReactionRecords';
 import { workshopReactionDeliveredView } from '@/application/services/workshop/reactions/WorkshopReactionDeliveredView';
 
@@ -71,19 +72,27 @@ const authorName = (author: WorkshopTurnReactionAuthor, hostPersonaId: WorkshopP
     ? 'The writer'
     : workshopPersonaLabel(author.kind === 'host' ? hostPersonaId : author.personaId);
 
+const PART_ORDINALS = ['first', 'second', 'third', 'fourth'];
+
 /** Whose message: the reader's own reply, another persona's, or the writer's. */
-function targetName(turn: WorkshopTurn, reader: WorkshopCapabilityPrincipal, hostPersonaId: WorkshopPersonaId): string {
+function targetName(turn: WorkshopTurn, reader: WorkshopCapabilityPrincipal, hostPersonaId: WorkshopPersonaId, part?: number): string {
   if (turn.participant === 'writer') {
     return 'the writer\'s message';
   }
   const own = reader.kind === 'host'
     ? turn.participant === 'host'
     : turn.participant === 'guest' && turn.personaId === reader.personaId;
-  return own ? 'your reply' : `${personaName(turn, hostPersonaId)}'s reply`;
+  const speaker = own ? 'your' : `${personaName(turn, hostPersonaId)}'s`;
+  if (part === undefined) {
+    return `${speaker} reply`;
+  }
+  const ordinal = PART_ORDINALS[part];
+  return ordinal ? `${speaker} ${ordinal} message` : `${speaker} message ${part + 1}`;
 }
 
-const delivered = ({ turnId, author, reaction }: WorkshopTurnReaction): WorkshopDeliveredReaction => ({
+const delivered = ({ turnId, part, author, reaction }: WorkshopTurnReaction): WorkshopDeliveredReaction => ({
   turnId,
+  ...(part !== undefined && { part }),
   author: author.kind === 'personaGuest' ? { kind: 'personaGuest', personaId: author.personaId } : { kind: author.kind },
   reaction
 });
@@ -111,8 +120,8 @@ export function planWorkshopReactionDelivery(input: WorkshopReactionDeliveryInpu
     .map(({ reaction, turn }) => ({
       authorName: authorName(reaction.author, hostPersonaId),
       reaction: reaction.reaction,
-      targetName: targetName(turn, reader, hostPersonaId),
-      targetText: turn.content
+      targetName: targetName(turn, reader, hostPersonaId, reaction.part),
+      targetText: reaction.part === undefined ? turn.content : workshopReplyParts(turn.content, turn.replyPartStarts)[reaction.part]
     }));
   const counted = sent.length - entries.length;
   const participant = reader.kind === 'host'

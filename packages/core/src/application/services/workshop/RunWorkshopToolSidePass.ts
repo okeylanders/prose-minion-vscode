@@ -45,6 +45,7 @@ import { workshopWriterPreferredAddress } from '@/utils/workshopWriterProfile';
 import { workshopTrailerOutcomeFrames } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesFrame';
 import {
   isApiKeyNotConfiguredWarning,
+  type StreamStartedPayload,
   TokenUsage,
   WorkshopExcerpt,
   WorkshopToolId,
@@ -63,7 +64,7 @@ export interface WorkshopToolSidePassEvents {
     toolId: WorkshopToolId,
     controller: AbortController
   ) => void;
-  streamStarted: (requestId: string) => void;
+  streamStarted: (requestId: string, personaReply?: StreamStartedPayload['personaReply']) => void;
   streamChunk: (requestId: string, token: string) => void;
   streamCompleted: (
     requestId: string,
@@ -216,7 +217,7 @@ export class RunWorkshopToolSidePass {
       currentRequestId = synthesisRequestId;
       events.activatePhase(synthesisRequestId, personaLabel, toolId, controller);
       this.session.beginPersonaSynthesis(synthesisRequestId, completion.turn.id);
-      events.streamStarted(synthesisRequestId);
+      events.streamStarted(synthesisRequestId, { label: personaLabel, modelId: model.model });
       events.status(`Waiting for ${personaLabel} to synthesize ${toolLabel}…`);
 
       const synthesisRequest =

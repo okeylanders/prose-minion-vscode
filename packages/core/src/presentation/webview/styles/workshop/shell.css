@@ -1096,6 +1096,15 @@
   border-color: color-mix(in srgb, var(--pm-accent-lo) 52%, var(--pm-border-soft));
   background: color-mix(in srgb, var(--pm-accent-soft) 24%, var(--pm-surface));
 }
+[data-pm-surface="workshop"] .pm-ws-turn-reply-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 860px;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-reply-part {
+  min-width: 0;
+}
 [data-pm-surface="workshop"] .pm-ws-turn-head {
   display: flex;
   align-items: center;

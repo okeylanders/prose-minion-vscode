@@ -1,3 +1,4 @@
+import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
 
 import type { WorkshopMemoryProposal, WorkshopProjectMemoryReceipt } from './projectMemory';
@@ -441,6 +442,8 @@ export interface WorkshopTurn {
   /** Webview-only. This writer turn's attachment bodies await a successful room reply. */
   sentAttachmentsPending?: true;
   content: string;
+  /** UTF-16 offsets of later persona reply parts in the marker-free content. */
+  replyPartStarts?: number[];
   /** Epoch ms when the turn was appended (host-stamped). */
   timestamp: number;
   /** Usage for assistant turns, when the provider reported it. */
@@ -756,6 +759,8 @@ export interface WorkshopSessionSnapshot {
   activeToolId?: WorkshopToolId;
   /** Streaming requestId of the in-flight run, if any (stream reattach after reload). */
   activeRequestId?: string;
+  /** Presentation captured by the host for the current persona stream, if any. */
+  activePersonaReply?: WorkshopPersonaStreamPresentation;
 }
 
 export interface WorkshopSetExcerptPayload {

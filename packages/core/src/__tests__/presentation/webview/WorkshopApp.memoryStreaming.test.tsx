@@ -144,6 +144,58 @@ describe('WorkshopApp streaming a memory proposal (PR #200 F-02)', () => {
     expect(threadText()).toContain(PROSE);
   };
 
+  it('hides a partial split marker, then draws persona parts with one streaming header', () => {
+    render(<WorkshopApp />);
+    deliver(session({ turns: [writerTurn], totalTurns: 1 }));
+    const second = 'The second point belongs in a separate prose bubble.';
+    stream(MessageType.STREAM_STARTED, { personaReply: { label: 'Jill', modelId: 'provider/model' } });
+    stream(MessageType.STREAM_CHUNK, { token: `${PROSE}\n\n<prose-minion-sp` });
+    act(() => { jest.advanceTimersByTime(5000); });
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(threadText()).toContain(PROSE);
+    expect(threadText()).not.toContain('prose-minion-sp');
+    expect(screen.queryByRole('group', { name: 'Jill reply in 2 parts' })).toBeNull();
+
+    stream(MessageType.STREAM_CHUNK, { token: `lit/>\n\n${second}` });
+    act(() => { jest.advanceTimersByTime(1000); });
+    const group = screen.getByRole('group', { name: 'Jill reply in 2 parts' });
+    const [firstPart, secondPart] = Array.from(group.children);
+    expect(firstPart.textContent).toContain(PROSE);
+    expect(firstPart.textContent).toContain('provider/model');
+    expect(firstPart.querySelectorAll('.streaming-header')).toHaveLength(1);
+    expect(secondPart.textContent?.trim()).toBe(second);
+    expect(secondPart.querySelector('.pm-ws-turn-head')).toBeNull();
+    expect(group.textContent).not.toContain('prose-minion');
+
+    stream(MessageType.STREAM_COMPLETE, { content: `${PROSE}\n<prose-minion-split/>\n${second}` });
+    expect(screen.getByRole('group', { name: 'Jill reply in 2 parts' })).toBeTruthy();
+    deliver(session({ turns: [writerTurn, { ...hostTurn, content: `${PROSE}\n\n${second}`, replyPartStarts: [PROSE.length + 2] }], totalTurns: 2 }));
+    expect(screen.getAllByRole('group', { name: 'Jill reply in 2 parts' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Add reaction to part 2' })).toBeTruthy();
+  });
+
+  it('uses captured persona and model metadata after the panel reloads during a live run', () => {
+    render(<WorkshopApp />);
+    deliver(session({ activeRequestId: 'req-mem', activePersonaReply: { label: 'Margot', modelId: 'provider/live-model' },
+      turns: [writerTurn], totalTurns: 1 }));
+    stream(MessageType.STREAM_CHUNK, { token: `${PROSE}\n<prose-minion-split/>\nA follow-up long enough for its own bubble.` });
+    act(() => { jest.advanceTimersByTime(5000); });
+    act(() => { jest.advanceTimersByTime(1000); });
+    const group = screen.getByRole('group', { name: 'Margot reply in 2 parts' });
+    expect(group.querySelector('[data-pm-reply-part="0"] .pm-ws-turn-head')?.textContent).toContain('provider/live-model');
+  });
+
+  it('keeps a stream without a persona hint in one ordinary live bubble', () => {
+    render(<WorkshopApp />);
+    deliver(session({ turns: [writerTurn], totalTurns: 1 }));
+    stream(MessageType.STREAM_STARTED, {});
+    stream(MessageType.STREAM_CHUNK, { token: `${PROSE}\n<prose-minion-split/>\nA follow-up long enough for its own bubble.` });
+    act(() => { jest.advanceTimersByTime(5000); });
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(threadText()).toContain(PROSE);
+    expect(document.querySelector('.pm-ws-turn-reply-group')).toBeNull();
+  });
+
   it('never shows the frame while it streams, nor once the reply completes and lands', () => {
     streamReply();
     stream(MessageType.STREAM_COMPLETE, { content: REPLY, cancelled: false });

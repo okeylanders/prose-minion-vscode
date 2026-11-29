@@ -23,7 +23,8 @@ import * as React from 'react';
 import { Icon, IconName } from './components/shared/Icon';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { TabErrorFallback } from './components/shared/TabErrorFallback';
-import { StreamingContent } from './components/shared/StreamingContent';
+import { WorkshopStreamingReply } from '@components/workshop/WorkshopStreamingReply';
+import { modelOptionLabel } from '@utils/modelOptionLabel';
 import { ContextSourceEntry, MessageType } from '@shared/types';
 import {
   CopyResultSuccessMessage,
@@ -103,6 +104,7 @@ import {
   stripWorkshopWidgetRecommendationControl
 } from '@/utils/workshopWidgetRecommendationProtocol';
 import { stripWorkshopReplyTrailersForStreaming } from '@/utils/workshopReplyControls';
+import { parseWorkshopReplyParts, workshopReplyParts } from '@/utils/workshopReplyParts';
 import { WorkshopNoticeModal } from './components/workshop/WorkshopNoticeModal';
 import { useStartupNotice } from './hooks/domain/useStartupNotice';
 import { WorkshopChooseHostModal } from './components/workshop/WorkshopChooseHostModal';
@@ -589,15 +591,20 @@ export const WorkshopApp: React.FC = () => {
   // array would yank the writer back to the bottom after every bubble action.
   const threadRef = React.useRef<HTMLDivElement>(null);
   const latestTurnId = workshop.turns.at(-1)?.id;
-  const visibleStreamingContent = React.useMemo(
+  const personaStream = workshop.streamingPersonaReply !== undefined;
+  const visibleStreamingReply = React.useMemo(() => {
     // A memory proposal never shows while it streams (PR #200 F-02).
-    () => stripWorkshopWidgetRecommendationControl(stripWorkshopReplyTrailersForStreaming(workshop.streamingContent)),
-    [workshop.streamingContent]
+    const content = stripWorkshopWidgetRecommendationControl(stripWorkshopReplyTrailersForStreaming(workshop.streamingContent));
+    return personaStream ? parseWorkshopReplyParts(content, true) : { content };
+  }, [personaStream, workshop.streamingContent]);
+  const visibleStreamingParts = React.useMemo(
+    () => workshopReplyParts(visibleStreamingReply.content, visibleStreamingReply.replyPartStarts),
+    [visibleStreamingReply]
   );
   useWorkshopThreadAutoscroll({
     threadRef,
     latestTurnId,
-    streamingContent: visibleStreamingContent,
+    streamingContent: visibleStreamingReply.content,
     isRunning: workshop.isRunning,
     errorMessage: workshop.errorMessage
   });
@@ -1524,17 +1531,18 @@ export const WorkshopApp: React.FC = () => {
                 </span>
               </div>
             ) : (
-              <div className="pm-ws-turn pm-ws-turn-assistant pm-ws-turn-live">
-                <StreamingContent
-                  content={visibleStreamingContent}
-                  isStreaming={workshop.isStreaming}
-                  isBuffering={workshop.isBuffering}
-                  chunkCount={workshop.streamingChunkCount}
-                  elapsedMs={workshop.streamingElapsedMs}
-                  initialLatencyMs={workshop.streamingInitialLatencyMs}
-                  chunksPerSecond={workshop.streamingChunksPerSecond}
-                />
-              </div>
+              <WorkshopStreamingReply
+                parts={visibleStreamingParts}
+                speaker={workshop.streamingPersonaReply?.label}
+                modelLabel={workshop.streamingPersonaReply?.modelId
+                  ? modelOptionLabel(modelsSettings.modelOptions, workshop.streamingPersonaReply.modelId) : undefined}
+                isStreaming={workshop.isStreaming}
+                isBuffering={workshop.isBuffering}
+                chunkCount={workshop.streamingChunkCount}
+                elapsedMs={workshop.streamingElapsedMs}
+                initialLatencyMs={workshop.streamingInitialLatencyMs}
+                chunksPerSecond={workshop.streamingChunksPerSecond}
+              />
             )
           )}
 

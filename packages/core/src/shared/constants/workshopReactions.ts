@@ -133,3 +133,11 @@ export function isSameWorkshopReactionAuthor(
   }
   return left.kind !== 'personaGuest' || left.personaId === (right as typeof left).personaId;
 }
+
+/** An explicit part must belong to a split reply, and only the writer reacts to one. */
+export function isWorkshopReactionPartTarget(
+  part: number, turn: Pick<WorkshopTurn, 'replyPartStarts'> | undefined, author: WorkshopTurnReactionAuthor
+): boolean {
+  return author.kind === 'writer' && Number.isSafeInteger(part) && part >= 0
+    && !!turn?.replyPartStarts?.length && part <= turn.replyPartStarts.length;
+}

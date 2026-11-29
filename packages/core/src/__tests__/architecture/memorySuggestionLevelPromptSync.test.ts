@@ -49,6 +49,7 @@ import {
   WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH,
   WORKSHOP_TODO_STATUS_PROMPT_PATH,
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
+  WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
   workshopPersonaSystemPromptPaths
 } from '@shared/constants/workshopPersonas';
 
@@ -213,7 +214,8 @@ describe('the default\'s assembled prompt, through the production loader', () =>
     WORKSHOP_INTERACTION_MODE_PROMPT_PATHS.conversational,
     WORKSHOP_RELATIONAL_CONTRACT_PROMPT_PATH,
     WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS.reserved,
-    WORKSHOP_REACTIONS_PROMPT_PATH
+    WORKSHOP_REACTIONS_PROMPT_PATH,
+    WORKSHOP_REPLY_SPLIT_PROMPT_PATH
   ];
 
   it.each([WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH])('%s: unset and Sparingly are byte for byte the prompt before the setting', async (base) => {
