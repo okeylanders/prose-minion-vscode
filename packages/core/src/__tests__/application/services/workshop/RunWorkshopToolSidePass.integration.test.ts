@@ -65,6 +65,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
         requestedResources: [],
         artifacts: [],
         usage: { promptTokens: 5, completionTokens: 7, totalTokens: 12 },
+        inferenceCalls: [{ purpose: 'reply', requestedModelId: toolName === 'prose-assistant' ? 'example/tool' : 'example/workshop-pin',
+          calledServiceTier: 'standard', billedCostUsd: toolName === 'prose-assistant' ? 0.00021 : 0.00025 }],
         finishReason: 'stop',
         conversationId: toolName === 'prose-assistant' ? 'engine-tool-conv' : 'engine-host-conv'
         };
@@ -247,6 +249,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
       timestamp: 2
     });
 
+    const completed = session.readRoomLedger().filter(turn => turn.role === 'assistant');
+    expect(completed.map(turn => turn.inferenceCalls?.map(call => call.billedCostUsd))).toEqual([[0.00021], [0.00025]]);
     expect(engine.runInitial).toHaveBeenCalledTimes(2);
     expect(engine.runInitial.mock.calls[0][0]).toMatchObject({
       toolName: 'prose-assistant',

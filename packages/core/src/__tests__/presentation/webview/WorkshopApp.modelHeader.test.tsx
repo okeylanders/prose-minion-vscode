@@ -252,7 +252,9 @@ describe('the model in the bubble header', () => {
     expect(labelText('a-1')).toBe('Prose Assistant · Model B via Auto router');
     const head = label('a-1').parentElement!;
     expect(head.querySelector('.pm-ws-private-thread-label')?.textContent).toContain('Prose Assistant');
-    expect(head.querySelector('.pm-ws-turn-usage')?.textContent).toBe('1,200 processed');
+    const usage = within(head).getByRole('button', { name: 'Usage details. 2 calls.' });
+    fireEvent.focus(usage);
+    expect(within(head).getByRole('tooltip').textContent).toContain('Reported tokens processed: 1,200.');
     expect(bubble('a-1').querySelector('.pm-ws-turn-truncated')?.textContent)
       .toBe('Response hit the max-token limit and was truncated.');
     expect(bubble('a-1').textContent!.split('Model B via Auto router')).toHaveLength(2);

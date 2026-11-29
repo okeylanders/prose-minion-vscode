@@ -217,7 +217,7 @@ export function completeWorkshopEditOfferRun(input: WorkshopRunCompletionInput, 
       memory: { cards: 0, drops: read.dropped.memory > 0 ? closedMemoryDrops(result.content) : [] },
       fileEdits: { proposals: cards, drops: fileEditDrops }
     }),
-    undefined, undefined, undefined, undefined, result.serviceTiers
+    undefined, undefined, undefined, undefined, result.serviceTiers, result.inferenceCalls
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

@@ -1130,32 +1130,34 @@
   font-size: 10px;
   letter-spacing: 0.02em;
 }
-[data-pm-surface="workshop"] .pm-ws-turn-usage {
-  font-family: var(--pm-mono);
-  font-size: 10.5px;
-  color: var(--pm-dim);
-  white-space: nowrap;
-}
-[data-pm-surface="workshop"] .pm-ws-turn-usage-group {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 4px 9px;
+[data-pm-surface="workshop"] .pm-ws-turn-usage-item {
+  min-width: 0;
   margin-left: auto;
+  text-align: right;
 }
-[data-pm-surface="workshop"] .pm-ws-turn-cache {
-  border: 1px solid var(--pm-border-soft);
-  border-radius: var(--pm-r-pill);
-  padding: 2px 6px;
-  color: var(--pm-dim);
-  font-family: var(--pm-mono);
-  font-size: 10.5px;
-  white-space: nowrap;
+[data-pm-surface="workshop"] .pm-ws-foot-stat.pm-ws-turn-usage-line {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  font: 10.5px/1.5 var(--pm-mono);
 }
-[data-pm-surface="workshop"] .pm-ws-turn-cache-hit {
-  border-color: color-mix(in srgb, var(--pm-ok, #6fc98a) 40%, var(--pm-border-soft));
-  color: var(--pm-ok, #6fc98a);
+[data-pm-surface="workshop"] .pm-ws-usage-economy,
+[data-pm-surface="workshop"] .pm-ws-usage-cache-hit {
+  color: var(--pm-green);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-fast {
+  color: var(--pm-blue);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-fallback,
+[data-pm-surface="workshop"] .pm-ws-turn-fallback {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-fallback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 11.5px;
 }
 [data-pm-surface="workshop"] .pm-ws-turn-truncated {
   font-size: 11.5px;
@@ -1686,6 +1688,50 @@
 [data-pm-surface="workshop"] .pm-ws-foot-left .pm-ws-foot-tip {
   right: auto;
   left: 0;
+}
+
+[data-pm-surface="workshop"] .pm-ws-foot-tip.pm-ws-usage-tip {
+  position: fixed;
+  inset: auto;
+  max-width: min(450px, calc(100vw - 16px));
+  overflow: auto;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip::after {
+  content: none;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 11px/1.6 var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th,
+[data-pm-surface="workshop"] .pm-ws-usage-tip td {
+  padding: 1px 0 1px 10px;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th,
+[data-pm-surface="workshop"] .pm-ws-usage-tip p {
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip tfoot {
+  border-top: 1px solid var(--pm-border-2);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip p {
+  margin: 6px 0 0;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip p:first-child {
+  margin: 0 0 5px;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-table-scroll {
+  overflow-x: auto;
 }
 
 @container pm-ws-composer (max-width: 1100px) {

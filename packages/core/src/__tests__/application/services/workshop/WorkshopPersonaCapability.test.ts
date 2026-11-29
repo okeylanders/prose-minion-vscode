@@ -202,7 +202,8 @@ describe('WorkshopPersonaCapability', () => {
     const call = '<prose-minion-tool-call name="dictionary.full-entry"><word>liminal</word><context>Threshold scene.</context><purpose>Check tone.</purpose></prose-minion-tool-call>';
     const secret = 'UNDISPATCHED_DICTIONARY_BODY';
     dictionary.generateParallelDictionary.mockResolvedValueOnce({
-      word: 'liminal', result: secret.repeat(30_000), modelIds: [], metadata: { totalDuration: 0, blockDurations: {}, partialFailures: [], successCount: 1, totalBlocks: 1 }, usage
+      word: 'liminal', result: secret.repeat(30_000), modelIds: [], metadata: { totalDuration: 0, blockDurations: {}, partialFailures: [], successCount: 1, totalBlocks: 1 }, usage,
+      inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.001 }]
     });
     const window = jest.spyOn(OpenRouterModels, 'getCachedContextLength').mockReturnValue(100_000);
     const client = { createChatCompletion: jest.fn().mockResolvedValueOnce({ content: call }).mockResolvedValueOnce({ content: 'My reply.' }) };
@@ -213,6 +214,9 @@ describe('WorkshopPersonaCapability', () => {
         policy: AGENT_RUN_POLICIES.workshopHost, capability: capability() });
       expect(result.content).toBe('My reply.');
       expect(result.artifacts).toEqual([]);
+      expect(result.inferenceCalls?.map(row => [row.purpose, row.billedCostUsd])).toEqual([
+        ['reply', undefined], ['capability', 0.001], ['capability-follow-up', undefined]
+      ]);
       expect(result.usage).toMatchObject(usage);
       const card = events.turnCompleted.mock.calls[0][0];
       expect(events.turnCompleted).toHaveBeenCalledTimes(1);
@@ -252,11 +256,19 @@ describe('WorkshopPersonaCapability', () => {
   it('corrects a bundle of calls before executing the model’s single retry', async () => {
     const call = '<prose-minion-tool-call name="dictionary.lookup"><word>liminal</word><context>Threshold scene.</context><purpose>Check tone.</purpose></prose-minion-tool-call>';
     const bundle = `${call} stray text\n${call}\n${call}\n${call}`;
+    dictionary.lookupWordStreaming.mockResolvedValueOnce({
+      toolName: 'dictionary_lookup', content: '# liminal', outcome: 'entry', timestamp: new Date(0),
+      usage: { ...usage, requestCount: 2 },
+      inferenceCalls: [
+        { purpose: 'reply', servedModelId: 'dictionary/one', calledServiceTier: 'economy', billedCostUsd: 0 },
+        { purpose: 'correction', servedModelId: 'dictionary/two', calledServiceTier: 'standard', promptTokens: 240 }
+      ]
+    });
     const client = {
       createChatCompletion: jest.fn()
-        .mockResolvedValueOnce({ content: bundle })
-        .mockResolvedValueOnce({ content: call })
-        .mockResolvedValueOnce({ content: 'A threshold word.' })
+        .mockResolvedValueOnce({ content: bundle, inferenceUsage: { billedCostUsd: 0.01 } })
+        .mockResolvedValueOnce({ content: call, inferenceUsage: { billedCostUsd: 0.02 } })
+        .mockResolvedValueOnce({ content: 'A threshold word.', inferenceUsage: { billedCostUsd: 0.03 } })
     };
     const engine = new AgentRunEngine(client as never, new ConversationManager(), undefined, log);
     try {
@@ -272,6 +284,11 @@ describe('WorkshopPersonaCapability', () => {
       expect(dictionary.lookupWordStreaming).toHaveBeenCalledTimes(1);
       expect(client.createChatCompletion).toHaveBeenCalledTimes(3);
       expect(result.content).toBe('A threshold word.');
+      expect(result.inferenceCalls?.map(row => [row.purpose, row.billedCostUsd])).toEqual([
+        ['reply', 0.01], ['correction', 0.02], ['capability', 0], ['capability', undefined], ['capability-follow-up', 0.03]
+      ]);
+      expect(result.inferenceCalls?.[3]).toMatchObject({ servedModelId: 'dictionary/two', calledServiceTier: 'standard', promptTokens: 240 });
+      expect(JSON.stringify(client.createChatCompletion.mock.calls.at(-1))).not.toContain('dictionary/two');
       expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('reason=mixed-content callMarkers=4'));
     } finally {
       engine.dispose();

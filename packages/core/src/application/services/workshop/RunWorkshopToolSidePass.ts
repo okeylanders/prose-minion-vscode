@@ -171,6 +171,8 @@ export class RunWorkshopToolSidePass {
         content: result.content,
         conversationId: result.conversationId,
         usage: result.usage,
+        inferenceCalls: result.inferenceCalls,
+        serviceTiers: result.serviceTiers,
         truncated,
         toolId,
         inputProvenance: result.inputProvenance,

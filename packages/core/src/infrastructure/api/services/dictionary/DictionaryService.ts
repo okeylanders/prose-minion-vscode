@@ -21,6 +21,7 @@ import { ListenerSet } from '@/utils/ListenerSet';
 import {
   API_KEY_NOT_CONFIGURED_HEADING,
   DictionaryEntryOptions,
+  InferenceCallEvidence,
   ResolvedDictionaryEntryOptions,
   resolveDictionaryEntryOptions
 } from '@messages';
@@ -30,7 +31,9 @@ import { DictionaryUtility } from '@/tools/utility/dictionaryUtility';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import {
   AgentRunEngine,
-  AgentRunUnavailableError
+  AgentRunUnavailableError,
+  inferenceCallsFromError,
+  recordInferenceCallsOnError
 } from '@orchestration/AgentRunEngine';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { ResourceLoaderService } from '@orchestration/ResourceLoaderService';
@@ -44,6 +47,7 @@ import {
   DictionaryBlockResult,
   FastGenerateDictionaryResultPayload
 } from '@messages/dictionary';
+import { sumTokenUsage } from '@/utils/tokenUsage';
 import { TokenUsage } from '@messages/tokenUsage';
 import { StatusEmitter } from '@messages/status';
 import { ExecutionResult, StreamingTokenCallback } from '@orchestration/AgentRunContracts';
@@ -155,16 +159,17 @@ type DictionaryRunBlockResult = DictionaryBlockResult
   & Pick<ExecutionResult, 'models' | 'replySource'>
   & { readonly dispatchOrder?: number };
 
-/** One full entry's request numbering, shared by its blocks. */
-interface DictionaryDispatchCounter {
-  next: number;
+/** One block attempt, held in dispatch order across concurrent blocks and their retries. */
+interface DictionaryBlockReceipt {
+  inferenceCalls: readonly InferenceCallEvidence[];
+  usage?: TokenUsage;
 }
 
 /**
  * A full entry, with the stamp-only reading of its runs (`DictionaryRunModel`).
  * The handler sends the webview only the payload's own fields.
  */
-export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels;
+export type ParallelDictionaryResult = FastGenerateDictionaryResultPayload & DictionaryRunModels & Pick<ExecutionResult, 'inferenceCalls'>;
 
 export class DictionaryService {
   private dictionaryUtility?: DictionaryUtility;
@@ -265,13 +270,14 @@ export class DictionaryService {
         executionResult.content,
         {
           usage: executionResult.usage,
+          inferenceCalls: executionResult.inferenceCalls,
           finishReason: executionResult.finishReason,
           ...dictionaryRunModel(executionResult)
         },
         executionResult.modelId
       );
     } catch (error) {
-      return this.lookupResult('failed', this.formatLookupFailure(error));
+      return this.lookupResult('failed', this.formatLookupFailure(error), { inferenceCalls: inferenceCallsFromError(error)?.slice() });
     }
   }
 
@@ -319,6 +325,7 @@ export class DictionaryService {
         executionResult.content,
         {
           usage: executionResult.usage,
+          inferenceCalls: executionResult.inferenceCalls,
           finishReason: executionResult.finishReason,
           ...dictionaryRunModel(executionResult)
         },
@@ -326,7 +333,7 @@ export class DictionaryService {
       );
     } catch (error) {
       // AbortError is now caught in the orchestrator, so this is only for other errors
-      return this.lookupResult('failed', this.formatLookupFailure(error));
+      return this.lookupResult('failed', this.formatLookupFailure(error), { inferenceCalls: inferenceCallsFromError(error)?.slice() });
     }
   }
 
@@ -382,8 +389,8 @@ export class DictionaryService {
       ? error.providerDetails?.trim()
       : undefined;
 
-    const diagnostic = providerDetails ? `${message} | ${providerDetails}` : message;
-    this.outputChannel?.appendLine(`[DictionaryService] Lookup failed: ${diagnostic}`);
+    const outcome = error instanceof AgentRunUnavailableError ? error.reason : 'failed';
+    this.outputChannel?.appendLine(`[DictionaryService] Lookup outcome=${outcome}`);
 
     return providerDetails
       ? `Error: ${message}\n\nProvider details: ${providerDetails}`
@@ -430,7 +437,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     const startTime = Date.now();
     const entry = resolveDictionaryEntryOptions(options);
     this.outputChannel?.appendLine(
-      `\n[DictionaryService] Starting parallel dictionary generation for "${word}" ${describeEntrySelection(entry)}`
+      `\n[DictionaryService] Starting parallel dictionary generation: ${describeEntrySelection(entry)}`
     );
 
     const engine = this.aiResourceManager.getEngine('dictionary');
@@ -459,7 +466,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     const limit = pLimit(this.CONCURRENCY_LIMIT);
     // Numbers each block's request as it is sent, so the entry's stamp reads
     // its runs in the order they were requested (D7; Astra N-02).
-    const dispatch: DictionaryDispatchCounter = { next: 0 };
+    const receipts: DictionaryBlockReceipt[] = [];
 
     // Create block generation promises
     const blockPromises = selectedBlocks.map(blockName =>
@@ -472,7 +479,7 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
           word,
           context,
           options.signal,
-          dispatch
+          receipts
         );
 
         // Update progress
@@ -497,11 +504,20 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       })
     );
 
-    // Execute all blocks with concurrency limit
-    const blockResults = await Promise.all(blockPromises);
+    // A cancellation can arrive while other blocks are still reporting billed work.
+    const settled = await Promise.allSettled(blockPromises);
+    const blockResults: DictionaryRunBlockResult[] = [];
+    for (const outcome of settled) {
+      if (outcome.status === 'rejected') {
+        const failure = outcome.reason instanceof Error ? outcome.reason : new Error('Dictionary generation failed');
+        recordInferenceCallsOnError(failure, receipts.flatMap(receipt => receipt.inferenceCalls));
+        throw failure;
+      }
+      blockResults.push(outcome.value);
+    }
 
     // Assemble and return result
-    return this.assembleParallelResult(word, selectedBlocks, blockResults, startTime);
+    return this.assembleParallelResult(word, selectedBlocks, blockResults, startTime, receipts);
   }
 
   /**
@@ -515,10 +531,9 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     word: string,
     context: string | undefined,
     signal: AbortSignal | undefined,
-    dispatch: DictionaryDispatchCounter
+    receipts: DictionaryBlockReceipt[]
   ): Promise<DictionaryRunBlockResult> {
     const startTime = Date.now();
-    let dispatchOrder = -1;
     const paddedNumber = String(blockNumber).padStart(2, '0');
     const isTopicLexicon = blockName === 'topic-related-lexicon';
     // Developed topic explanations, vocabulary, and reading suggestions need
@@ -530,101 +545,52 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       signal
     };
 
-    try {
-      // Load block-specific prompt
+    const runBlock = async (retry: boolean): Promise<DictionaryRunBlockResult> => {
+      if (signal?.aborted) throw this.abortError(signal);
       const blockPrompt = await this.loadBlockPrompt(`${paddedNumber}-${blockName}-block`);
-
-      // Build system message
       const systemMessage = `${baseInstructions}\n\n---\n\n${blockPrompt}`;
-
-      // Build user message
       const userMessage = this.buildBlockUserMessage(blockName, word, context);
+      this.outputChannel?.appendLine(`[DictionaryService] ${retry ? 'Retrying' : 'Generating'} block: ${blockName}`);
 
-      this.outputChannel?.appendLine(`[DictionaryService] Generating block: ${blockName}`);
-
-      // The dictionary route explicitly has no resource catalog.
-      dispatchOrder = dispatch.next++;
-      const result = await engine.runInitial({
-        toolName: `dictionary-fast-${blockName}`,
-        systemMessage,
-        userMessage,
-        policy: AGENT_RUN_POLICIES.dictionary,
-        options: blockOptions
-      });
-      if (result.cancelled || signal?.aborted) {
-        throw this.abortError(signal);
+      // Reserve the position before dispatch so concurrency and retries cannot reorder receipts.
+      const receipt: DictionaryBlockReceipt = { inferenceCalls: [] };
+      const dispatchOrder = receipts.push(receipt) - 1;
+      let result: ExecutionResult;
+      try {
+        result = await engine.runInitial({
+          toolName: `dictionary-fast-${blockName}${retry ? '-retry' : ''}`,
+          systemMessage, userMessage, policy: AGENT_RUN_POLICIES.dictionary, options: blockOptions
+        });
+      } catch (error) {
+        receipt.inferenceCalls = inferenceCallsFromError(error) ?? [];
+        throw error;
       }
-
+      receipt.usage = result.usage;
+      receipt.inferenceCalls = result.inferenceCalls ?? Array.from(
+        { length: result.usage?.requestCount ?? 1 }, () => ({ purpose: 'capability' as const })
+      );
+      if (result.cancelled || signal?.aborted) throw this.abortError(signal);
       const duration = Date.now() - startTime;
       this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" completed in ${duration}ms`);
-
       return {
-        blockName,
-        content: result.content,
-        duration,
-        usage: result.usage,
-        modelId: result.modelId,
-        models: result.models,
-        replySource: result.replySource,
-        dispatchOrder
+        blockName, content: result.content, duration, usage: result.usage, modelId: result.modelId,
+        models: result.models, replySource: result.replySource, dispatchOrder
       };
+    };
+
+    try {
+      return await runBlock(false);
     } catch (error) {
-      if (this.isAbortError(error) || signal?.aborted) {
-        throw this.abortError(signal);
-      }
-      const duration = Date.now() - startTime;
-      const errorMessage = error instanceof Error ? error.message : String(error);
-
-      this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" failed: ${errorMessage}`);
-
-      // Retry once
-      try {
-        this.outputChannel?.appendLine(`[DictionaryService] Retrying block "${blockName}"...`);
-        const blockPrompt = await this.loadBlockPrompt(`${paddedNumber}-${blockName}-block`);
-        const systemMessage = `${baseInstructions}\n\n---\n\n${blockPrompt}`;
-        const userMessage = this.buildBlockUserMessage(blockName, word, context);
-
-        dispatchOrder = dispatch.next++;
-      const result = await engine.runInitial({
-          toolName: `dictionary-fast-${blockName}-retry`,
-          systemMessage,
-          userMessage,
-          policy: AGENT_RUN_POLICIES.dictionary,
-          options: blockOptions
-        });
-        if (result.cancelled || signal?.aborted) {
-          throw this.abortError(signal);
-        }
-
-        const retryDuration = Date.now() - startTime;
-        this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" retry succeeded in ${retryDuration}ms`);
-
-        return {
-          blockName,
-          content: result.content,
-          duration: retryDuration,
-          usage: result.usage,
-          modelId: result.modelId,
-          models: result.models,
-          replySource: result.replySource,
-          dispatchOrder
-        };
-      } catch (retryError) {
-        if (this.isAbortError(retryError) || signal?.aborted) {
-          throw this.abortError(signal);
-        }
-        const retryDuration = Date.now() - startTime;
-        const retryErrorMessage = retryError instanceof Error ? retryError.message : String(retryError);
-
-        this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" retry failed: ${retryErrorMessage}`);
-
-        return {
-          blockName,
-          content: '',
-          duration: retryDuration,
-          error: retryErrorMessage
-        };
-      }
+      if (this.isAbortError(error) || signal?.aborted) throw this.abortError(signal);
+      this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" failed`);
+    }
+    try {
+      return await runBlock(true);
+    } catch (error) {
+      if (this.isAbortError(error) || signal?.aborted) throw this.abortError(signal);
+      const message = error instanceof Error ? error.message : String(error);
+      this.outputChannel?.appendLine(`[DictionaryService] Block "${blockName}" retry failed`);
+      return { blockName, content: '', duration: Date.now() - startTime, error: message };
     }
   }
 
@@ -647,8 +613,8 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     const promptLoader = this.resourceLoader.getPromptLoader();
     try {
       return await promptLoader.loadPrompts([`dictionary-fast/${promptName}.md`]);
-    } catch (error) {
-      this.outputChannel?.appendLine(`[DictionaryService] Failed to load prompt ${promptName}: ${error}`);
+    } catch {
+      this.outputChannel?.appendLine(`[DictionaryService] Failed to load prompt id=${promptName}`);
       return '';
     }
   }
@@ -689,7 +655,8 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     word: string,
     selectedBlocks: readonly DictionaryBlockName[],
     blockResults: DictionaryRunBlockResult[],
-    startTime: number
+    startTime: number,
+    receipts: readonly DictionaryBlockReceipt[]
   ): ParallelDictionaryResult {
     const totalDuration = Date.now() - startTime;
 
@@ -697,15 +664,6 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
     const blockDurations: Record<string, number> = {};
     const partialFailures: string[] = [];
     let successCount = 0;
-
-    // Aggregate token usage across all blocks
-    let totalPromptTokens = 0;
-    let totalCompletionTokens = 0;
-    let totalTokens = 0;
-    let totalCostUsd = 0;
-    let totalCachedTokens: number | undefined = 0;
-    let totalCacheWriteTokens: number | undefined = 0;
-    let hasUsageData = false;
 
     // Sort blocks to maintain order and build result
     const orderedContent: string[] = [];
@@ -716,24 +674,8 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
 
     for (const blockName of selectedBlocks) {
       const result = blockResults.find(r => r.blockName === blockName);
-      // An unreported block makes the aggregate cache count unknown, not zero.
-      totalCachedTokens = totalCachedTokens !== undefined && result?.usage?.cachedTokens !== undefined
-        ? totalCachedTokens + result.usage.cachedTokens
-        : undefined;
-      totalCacheWriteTokens = totalCacheWriteTokens !== undefined && result?.usage?.cacheWriteTokens !== undefined
-        ? totalCacheWriteTokens + result.usage.cacheWriteTokens
-        : undefined;
       if (result) {
         blockDurations[blockName] = result.duration;
-
-        // Aggregate usage
-        if (result.usage) {
-          hasUsageData = true;
-          totalPromptTokens += result.usage.promptTokens || 0;
-          totalCompletionTokens += result.usage.completionTokens || 0;
-          totalTokens += result.usage.totalTokens || 0;
-          totalCostUsd += result.usage.costUsd || 0;
-        }
 
         if (result.error) {
           partialFailures.push(blockName);
@@ -782,14 +724,10 @@ The measurement tools (Prose Statistics, Style Flags, Word Frequency) work witho
       },
       modelIds,
       ...dictionaryEntryRunModel(includedBlocks),
-      usage: hasUsageData ? {
-        promptTokens: totalPromptTokens,
-        completionTokens: totalCompletionTokens,
-        totalTokens,
-        costUsd: totalCostUsd,
-        cachedTokens: totalCachedTokens,
-        cacheWriteTokens: totalCacheWriteTokens
-      } : undefined
+      inferenceCalls: receipts.flatMap(receipt => receipt.inferenceCalls),
+      usage: sumTokenUsage(receipts.flatMap(receipt =>
+        receipt.usage ? [receipt.usage] : receipt.inferenceCalls.map(() => undefined)
+      ))
     };
   }
 

@@ -3,7 +3,7 @@
  */
 
 import * as React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 jest.mock('marked', () => {
   const marked = Object.assign(jest.fn((content: string) => content), {
@@ -720,18 +720,10 @@ describe('WorkshopTurnBubble variation cards', () => {
     });
   });
 
-  it('labels logical-turn traffic as processed across provider calls', () => {
-    render(
+  describe('per-reply usage', () => {
+    const renderUsage = (fields: Partial<WorkshopTurn>) => render(
       <WorkshopTurnBubble
-        turn={{
-          ...assistantTurn('A measured reply.'),
-          usage: {
-            promptTokens: 160_000,
-            completionTokens: 12_000,
-            totalTokens: 172_000,
-            requestCount: 5
-          }
-        }}
+        turn={{ ...assistantTurn('A measured reply.'), ...fields }}
         quickActionToolId={null}
         onQuickAction={jest.fn()}
         onTalkDirectly={jest.fn()}
@@ -739,57 +731,88 @@ describe('WorkshopTurnBubble variation cards', () => {
         onSave={jest.fn()}
       />
     );
+    const trigger = () => document.querySelector<HTMLButtonElement>('.pm-ws-turn-usage-line')!;
+    const details = () => within(screen.getByRole('tooltip'));
+    const totalRow = () => within(details().getByRole('row', { name: /^Total/ })).getAllByRole('cell').map(cell => cell.textContent);
 
-    expect(screen.getByText('172,000 processed').getAttribute('title'))
-      .toBe('172,000 tokens processed across 5 calls');
-    expect(document.body.textContent).not.toContain('172,000 tokens');
-  });
+    it('summarizes mixed tiers and opens the accessible call table on focus', () => {
+      renderUsage({
+        serviceTiers: { requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' },
+        inferenceCalls: [
+          { purpose: 'capability', calledServiceTier: 'economy', billedCostUsd: 0.012, promptTokens: 1000, cachedPromptTokens: 900, outputTokens: 300, reasoningTokens: 200 },
+          { purpose: 'reply', calledServiceTier: 'standard', standardFallback: 'capacity', billedCostUsd: 0.078, promptTokens: 1500, cachedPromptTokens: 1200, outputTokens: 400, reasoningTokens: 100 }
+        ]
+      });
 
-  it.each([
-    [2_400, '2,400 cached', '2,400 of 8,000 prompt tokens read from provider cache; 0 tokens written to cache.'],
-    [0, '0 cached', '0 of 8,000 prompt tokens read from provider cache; 0 tokens written to cache.']
-  ])('shows a reported cache read of %s on the response header', (cachedTokens, label, detail) => {
-    render(
-      <WorkshopTurnBubble
-        turn={{
-          ...assistantTurn('A measured reply.'),
-          usage: {
-            promptTokens: 8_000, completionTokens: 500, totalTokens: 8_500,
-            cachedTokens, cacheWriteTokens: 0
-          }
-        }}
-        quickActionToolId={null}
-        onQuickAction={jest.fn()}
-        onTalkDirectly={jest.fn()}
-        onCopy={jest.fn()}
-        onSave={jest.fn()}
-      />
-    );
+      const line = screen.getByRole('button', {
+        name: 'Economy + Standard. Cost $0.090. 2 calls. 400 fresh prompt tokens, 2,100 read from cache.'
+      });
+      expect(line.textContent).not.toMatch(/processed/);
+      expect(line.querySelector('.pm-ws-usage-fallback')?.textContent).toBe('Standard');
+      expect(screen.getByText('Economy was busy; sent at the standard price.')).toBeTruthy();
+      expect(screen.queryByRole('tooltip')).toBeNull();
 
-    const badge = screen.getByText(label);
-    const cache = badge.closest('.pm-ws-turn-cache');
-    expect(cache?.getAttribute('title')).toBe(detail);
-    expect(badge.getAttribute('aria-hidden')).toBe('true');
-    expect(cache?.querySelector('.pm-ws-visually-hidden')?.textContent?.trim()).toBe(detail);
-    expect(badge.closest('.pm-ws-turn-head')).toBeTruthy();
-  });
+      fireEvent.focus(line);
+      expect(line.getAttribute('aria-describedby')).toBe(screen.getByRole('tooltip').id);
+      expect(details().getByRole('table', { name: 'Usage by call' })).toBeTruthy();
+      expect(details().getByRole('rowheader', { name: '1. Capability call' })).toBeTruthy();
+      expect(details().getByRole('rowheader', { name: '2. Reply' })).toBeTruthy();
+      expect(totalRow()).toEqual(['400', '2,100', '700', '$0.090']);
+      expect(details().getByText('3,200 tokens processed')).toBeTruthy();
+      expect(details().getByText(/Out includes 300 reasoning tokens/)).toBeTruthy();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
 
-  it('omits cache status when the provider did not report a cache read', () => {
-    render(
-      <WorkshopTurnBubble
-        turn={{
-          ...assistantTurn('A measured reply.'),
-          usage: { promptTokens: 8_000, completionTokens: 500, totalTokens: 8_500 }
-        }}
-        quickActionToolId={null}
-        onQuickAction={jest.fn()}
-        onTalkDirectly={jest.fn()}
-        onCopy={jest.fn()}
-        onSave={jest.fn()}
-      />
-    );
+    it('shows measured zero and leaves plain Standard implicit', () => {
+      renderUsage({
+        inferenceCalls: [{ purpose: 'reply', calledServiceTier: 'standard', billedCostUsd: 0,
+          promptTokens: 90, cachedPromptTokens: 0, outputTokens: 10, reasoningTokens: 0 }]
+      });
+      expect(trigger().getAttribute('aria-label')).toBe('Cost $0.000. 90 fresh prompt tokens, 0 read from cache.');
+      expect(trigger().textContent).toContain('0 cached');
+      expect(trigger().textContent).not.toMatch(/Standard|call/);
+      fireEvent.click(trigger());
+      expect(totalRow()).toEqual(['90', '0', '10', '$0.000']);
+      expect(details().getByText(/Out includes 0 reasoning tokens/)).toBeTruthy();
+      fireEvent.click(trigger());
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
 
-    expect(screen.queryByText(/cached$/)).toBeNull();
+    it('keeps unavailable measurements out of whole-turn totals without filling gaps from legacy usage', () => {
+      renderUsage({
+        usage: { promptTokens: 100, completionTokens: 50, totalTokens: 150, cachedTokens: 50, costUsd: 0.015, requestCount: 1 },
+        inferenceCalls: [
+          { purpose: 'reply', calledServiceTier: 'economy', reportedServiceTier: 'standard', billedCostUsd: 0.015,
+            promptTokens: 100, cachedPromptTokens: 50, outputTokens: 50, reasoningTokens: 14 },
+          { purpose: 'capability', promptTokens: 30, cachedPromptTokens: 40, outputTokens: 15, reasoningTokens: 25 }
+        ]
+      });
+      expect(trigger().getAttribute('aria-label')).toBe('2 calls. Fresh prompt tokens unavailable.');
+      fireEvent.mouseEnter(trigger().parentElement!);
+      expect(details().getByText('195 tokens processed')).toBeTruthy();
+      expect(totalRow()).toEqual(['—Not reported', '—Not reported', '65', '—Not reported']);
+      expect(details().getByText('14 reasoning')).toBeTruthy();
+      expect(details().queryByText(/25 reasoning/)).toBeNull();
+    });
+
+    it.each([2_400, 0])('preserves the recorded processed and cached numbers in a legacy tooltip (%s cached)', cachedTokens => {
+      renderUsage({
+        usage: { promptTokens: 8_000, completionTokens: 500, totalTokens: 8_500,
+          requestCount: 2, cachedTokens, cacheWriteTokens: 0, costUsd: 0.123 }
+      });
+      expect(trigger().textContent).toBe('2 calls');
+      fireEvent.focus(trigger());
+      expect(details().getByText('Reported tokens processed: 8,500.')).toBeTruthy();
+      expect(details().getByText(`Reported cache reads: ${cachedTokens.toLocaleString()} tokens. Reported cache writes: 0 tokens.`)).toBeTruthy();
+      expect(details().queryByRole('table')).toBeNull();
+      expect(screen.getByRole('tooltip').textContent).not.toContain('$0.123');
+    });
+
+    it('leaves replies with no usage evidence without a usage stop', () => {
+      renderUsage({});
+      expect(trigger()).toBeNull();
+    });
   });
 
   it('renders excerpt revisions as participant-neutral thread dividers', () => {

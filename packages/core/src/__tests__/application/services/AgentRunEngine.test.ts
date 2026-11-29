@@ -1,5 +1,6 @@
 import {
   AgentRunEngine,
+  inferenceCallsFromError,
   AgentRunUnavailableError
 } from '@orchestration/AgentRunEngine';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
@@ -134,6 +135,53 @@ describe('AgentRunEngine', () => {
     expect(client.createChatCompletion).not.toHaveBeenCalled();
     expect(client.createStreamingChatCompletion).not.toHaveBeenCalled();
     expect(onRequestUsage).not.toHaveBeenCalled();
+  });
+
+  it('preserves nested and correction evidence once in execution order alongside the legacy aggregate', async () => {
+    const model = 'placeholder/model';
+    const dictionary = { purpose: 'reply', requestedModelId: 'placeholder/dictionary', calledServiceTier: 'fast',
+      billedCostUsd: 0.002, promptTokens: 12, outputTokens: 3 };
+    const lookup = personaCapability(jest.fn(async () => ({
+      evidence: 'Dictionary evidence', deliveredItems: ['dictionary.lookup:success'], artifacts: [],
+      usage: { promptTokens: 17, completionTokens: 6, totalTokens: 23, costUsd: 0.002, requestCount: 2 },
+      inferenceCalls: [dictionary]
+    })));
+    const legacyUsage = { promptTokens: 20, completionTokens: 5, totalTokens: 25, costUsd: 0.001 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: PERSONA_REQUEST, usage: legacyUsage,
+        inferenceUsage: { billedCostUsd: 0, promptTokens: 20, outputTokens: 5, reasoningTokens: 2 } })
+      .mockResolvedValueOnce({ content: 'Answer that needs correction', usage: legacyUsage, inferenceUsage: { promptTokens: 24 } })
+      .mockResolvedValueOnce({ content: 'Final', usage: legacyUsage, inferenceUsage: { billedCostUsd: 0.003, cachedPromptTokens: 0 } });
+    const result = await engine.runInitial({
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopHost, capability: lookup,
+      options: { model, finalReplyCheck: content => content === 'Final' ? undefined : 'Correct the reply' }
+    });
+    expect(result.usage?.requestCount).toBe(5);
+    expect(result.inferenceCalls).toEqual([
+      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0,
+        promptTokens: 20, outputTokens: 5, reasoningTokens: 2 },
+      { ...dictionary, purpose: 'capability' },
+      { purpose: 'capability' },
+      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', promptTokens: 24 },
+      { purpose: 'correction', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.003, cachedPromptTokens: 0 }
+    ]);
+  });
+
+  it('retains earlier paid evidence and marks an ambiguously failed request with unknown cost', async () => {
+    const model = 'placeholder/model';
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, inferenceUsage: { billedCostUsd: 0.002 } })
+      .mockRejectedValueOnce(new OpenRouterApiError('Connection failed', undefined, 'network'));
+    await expect(engine.runInitial({
+      toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: AGENT_RUN_POLICIES.assistant, capability: capability(), options: { model }
+    }).catch(error => {
+      expect(inferenceCallsFromError(error)).toEqual([
+        { purpose: 'reply', calledServiceTier: 'standard', requestedModelId: model, billedCostUsd: 0.002 },
+        { purpose: 'capability-follow-up', calledServiceTier: 'standard', requestedModelId: model }
+      ]);
+      throw error;
+    })).rejects.toMatchObject({ reason: 'provider-unavailable' });
   });
 
   it('reports a completed non-streaming request even when its price and usage are unknown', async () => {
@@ -482,6 +530,10 @@ describe('AgentRunEngine', () => {
     expect(calls[2][0]).toEqual(calls[1][0]);
     expect(calls[2][1].routingKey).toBe(calls[1][1].routingKey);
     expect(result.serviceTiers).toEqual({ requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' });
+    expect(result.inferenceCalls).toEqual([
+      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy' },
+      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', standardFallback: 'capacity' }
+    ]);
     expect(engine.getConversationContextBudget(result.conversationId, model, 'economy')?.estimatedCacheExpiresAt).toBeUndefined();
     expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
     expect(engine.getConversationCacheEstimate(result.conversationId, model)?.estimatedCacheExpiresAt).toBe(190_000);

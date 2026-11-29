@@ -57,6 +57,7 @@ import {
   WorkshopTurnReaction,
   WorkshopTurnReactionAuthor
 } from '@messages';
+import { workshopTurnBilling } from './session/WorkshopInferenceCallRecords';
 import type { WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
 import { withWorkshopProjectMemoryDelivery } from '@/application/services/workshop/session/WorkshopProjectMemoryDeliveryRecords';
 import { cloneWorkshopReactionDelivery } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
@@ -1599,7 +1600,9 @@ export class WorkshopSessionService {
       excerpt: WorkshopAnalysisInputProvenance;
       context: WorkshopAnalysisInputProvenance;
     },
-    model?: WorkshopTurnModel
+    model?: WorkshopTurnModel,
+    serviceTiers?: WorkshopTurn['serviceTiers'],
+    inferenceCalls?: WorkshopTurn['inferenceCalls']
   ): WorkshopToolReportCompletion | undefined {
     const active = this.activeRun;
     if (
@@ -1627,6 +1630,7 @@ export class WorkshopSessionService {
       usage: usage ? { ...usage } : undefined,
       truncated: truncated || undefined,
       model: model ? cloneTurnModel(model) : undefined,
+      ...workshopTurnBilling(serviceTiers, inferenceCalls),
       analysisInputs: analysisInputs ? cloneAnalysisInputs(analysisInputs) : undefined,
       excerptVersion: active.excerptVersion,
       actionableFindings: actionableFindings.length > 0
@@ -1895,7 +1899,8 @@ export class WorkshopSessionService {
     locationsProposal?: WorkshopLocationsProposalCard,
     passageSearch?: passageSearchRecords.WorkshopPassageSearchReplyCommit,
     highlights?: WorkshopTurn['highlights'],
-    serviceTiers?: WorkshopTurn['serviceTiers']
+    serviceTiers?: WorkshopTurn['serviceTiers'],
+    inferenceCalls?: WorkshopTurn['inferenceCalls']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -1934,7 +1939,7 @@ export class WorkshopSessionService {
       citations: citations?.map((citation) => ({ ...citation })),
       truncated: truncated || undefined,
       model: model ? cloneTurnModel(model) : undefined,
-      ...(serviceTiers && { serviceTiers: { ...serviceTiers, served: [...serviceTiers.served] } }),
+      ...workshopTurnBilling(serviceTiers, inferenceCalls),
       excerptVersion: active.excerptVersion,
       actionableFindings: (isHost || isGuest) && actionableFindings.length > 0
         ? cloneFindings(actionableFindings)

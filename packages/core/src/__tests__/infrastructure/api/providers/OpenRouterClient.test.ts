@@ -106,6 +106,43 @@ describe('OpenRouter service tiers', () => {
   });
 });
 
+describe('exact inference usage evidence', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => { global.fetch = originalFetch; });
+
+  it.each([false, true])('preserves zero and omits unreported or malformed facts (streaming=%s)', async streaming => {
+    const client = new OpenRouterClient('key', 'placeholder/model');
+    const usage = {
+      cost: 0, prompt_tokens: 18, completion_tokens: 9, total_tokens: 27,
+      prompt_tokens_details: { cached_tokens: 0 },
+      completion_tokens_details: { reasoning_tokens: 4 }
+    };
+    const invalid = { cost: '0.2', costUsd: 0.3, prompt_tokens: '18', completion_tokens: -1,
+      prompt_tokens_details: { cached_tokens: null }, completion_tokens_details: { reasoning_tokens: 1.25 } };
+    for (const raw of [usage, invalid, undefined]) {
+      global.fetch = jest.fn(async () => streaming
+        ? streamingResponse({ choices: [{ delta: { content: 'Reply' } }], usage: raw },
+          { choices: [{ delta: {}, finish_reason: 'stop' }], usage: raw }, '[DONE]')
+        : { ok: true, json: async () => ({
+          choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }], usage: raw
+        }) } as Response) as typeof fetch;
+      const observations = [];
+      if (streaming) {
+        for await (const chunk of client.createStreamingChatCompletion([])) {
+          if (chunk.inferenceUsage !== undefined) {
+            observations.push(chunk.inferenceUsage);
+          }
+        }
+      } else {
+        observations.push((await client.createChatCompletion([])).inferenceUsage);
+      }
+      expect(observations).toEqual([raw === usage ? {
+        billedCostUsd: 0, promptTokens: 18, outputTokens: 9, cachedPromptTokens: 0, reasoningTokens: 4
+      } : {}]);
+    }
+  });
+});
+
 describe('estimated cache window', () => {
   const originalFetch = global.fetch;
   afterEach(() => { global.fetch = originalFetch; jest.restoreAllMocks(); });

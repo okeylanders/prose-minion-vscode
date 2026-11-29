@@ -77,6 +77,19 @@ describe('completeWorkshopRun model stamp', () => {
     expect(turn?.usage).toBeUndefined();
   });
 
+  it('commits billed evidence even when the host writes the visible reply', () => {
+    const calls: NonNullable<AnalysisResult['inferenceCalls']> = [
+      { purpose: 'correction', requestedModelId: MODEL.requestedModelId, calledServiceTier: 'fast',
+        reportedServiceTier: 'fast', billedCostUsd: 0.00018 },
+      { purpose: 'reply', requestedModelId: MODEL.requestedModelId, calledServiceTier: 'fast' }
+    ];
+    const turn = settle(gestureFrame(), { inferenceCalls: calls });
+    expect(turn?.model).toBeUndefined();
+    expect(turn?.inferenceCalls).toEqual(calls);
+    calls[0].billedCostUsd = 20;
+    expect(session.readRoomLedger().at(-1)?.inferenceCalls?.[0].billedCostUsd).toBe(0.00018);
+  });
+
   it('stamps an ordinary provider reply', () => {
     expect(settle('It lands late.')?.model).toEqual(MODEL);
   });

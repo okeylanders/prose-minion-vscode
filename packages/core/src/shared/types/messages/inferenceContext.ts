@@ -113,6 +113,25 @@ export interface InferenceRunModels {
   servedModelIds: string[];
 }
 
+/** An inference's role within the retained reply. */
+export const INFERENCE_CALL_PURPOSES = ['reply', 'capability-follow-up', 'correction', 'capability'] as const;
+export type InferenceCallPurpose = typeof INFERENCE_CALL_PURPOSES[number];
+
+/** One inference. Missing fields were not established by its report. */
+export interface InferenceCallEvidence {
+  purpose: InferenceCallPurpose;
+  requestedModelId?: string;
+  servedModelId?: string;
+  calledServiceTier?: ModelServiceTier;
+  reportedServiceTier?: ModelServiceTier;
+  standardFallback?: 'capacity' | 'unsupported';
+  billedCostUsd?: number;
+  promptTokens?: number;
+  cachedPromptTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+}
+
 export interface InferenceServiceTiers {
   requested: ModelServiceTier;
   served: ModelServiceTier[];
