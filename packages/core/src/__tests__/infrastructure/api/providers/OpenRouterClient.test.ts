@@ -12,6 +12,10 @@ const streamingResponse = (...events: unknown[]): Response => {
   const encoded = events.map(event => new TextEncoder().encode(
     event === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(event)}\n\n`
   ));
+  return streamingBytes(...encoded);
+};
+
+const streamingBytes = (...encoded: Uint8Array[]): Response => {
   let index = 0;
   return {
     ok: true,
@@ -143,6 +147,76 @@ describe('OpenRouter service tiers', () => {
         estimatedCacheExpiresAt: expect.any(Number), cacheRequestModelId: model
       });
       expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  const tierRefusal = { error: { code: 503, message: 'Capacity', metadata: { error_type: 'provider_overloaded' } } };
+  const dataLine = (value: unknown): string => `data: ${JSON.stringify(value)}\n\n`;
+  const runEconomyStream = async (before: Array<string | Uint8Array>) => {
+    const bytes = before.map(piece => typeof piece === 'string' ? new TextEncoder().encode(piece) : piece);
+    const refusal = new TextEncoder().encode(dataLine(tierRefusal));
+    const fetch = jest.fn()
+      .mockResolvedValueOnce(streamingBytes(...bytes, refusal))
+      .mockResolvedValueOnce(streamingResponse({ choices: [{ delta: { content: 'Retried reply' }, finish_reason: 'stop' }] }, '[DONE]'));
+    global.fetch = fetch;
+    const model = '~google/gemini-4-neon:floor';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    try {
+      await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken: jest.fn() }
+      }).catch(() => undefined);
+      return fetch.mock.calls.map(([, init]) => JSON.parse(init.body).service_tier);
+    } finally {
+      engine.dispose();
+    }
+  };
+
+  it.each([
+    ['no-space data field', ['data:{"choices":[{"delta":{"content":"Work already emitted"}}]}\n\n']],
+    ['multiline event split over byte chunks', [
+      'data: {"choices":[\r', '\ndata: {"delta":{"annotations":[{"type":"url_citation"}]}}]}\r', '\n\r', '\n'
+    ]],
+    ['annotation-only event', [dataLine({ choices: [{ delta: { annotations: [{ type: 'url_citation' }] } }] })]],
+    ['substantive second choice', [dataLine({ choices: [{ delta: { role: 'assistant' } }, { delta: { content: 'Used output' } }] })]],
+    ['refusal delta', [dataLine({ choices: [{ delta: { refusal: 'Cannot comply' } }] })]],
+    ['reasoning delta', [dataLine({ choices: [{ delta: { reasoning: 'Thinking' } }] })]],
+    ['unknown delta', [dataLine({ choices: [{ delta: { new_generation_field: 'unknown' } }] })]],
+    ['usage-only event', [dataLine({ usage: { prompt_tokens: 0 } })]],
+    ['unreadable JSON', ['data: {"choices": [\n\n']],
+    ['invalid UTF-8', [new Uint8Array([0xC3, 0x28])]]
+  ] as const)('never dispatches Standard after %s', async (_kind, before) => {
+    expect(await runEconomyStream([...before])).toEqual(['flex']);
+  });
+
+  it('can retry after heartbeat and role-only events without generation', async () => {
+    expect(await runEconomyStream([
+      ': OpenRouter processing\r\r',
+      'data: {"id":"prelude","choices":[\n',
+      'data: {"index":0,"delta":{"role":"assistant","content":null,"annotations":[]},"finish_reason":null}]}\n\n'
+    ])).toEqual(['flex', 'default']);
+  });
+
+  it.each([503, 200])('does not authorize retry when an error response contains work or unreadable facts (status=%s)', async status => {
+    const engine = new AgentRunEngine(new OpenRouterClient('key', 'example/model'), new ConversationManager());
+    try {
+      for (const extra of [
+        { choices: [{ message: { annotations: [{ type: 'url_citation' }] } }] },
+        { choices: { delta: null } },
+        { usage: { prompt_tokens: 0 } },
+        { new_generation_field: 'unrecognized' }
+      ]) {
+        const fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ ...tierRefusal, ...extra }), { status }));
+        global.fetch = fetch;
+        await expect(engine.runInitial({
+          toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+          policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { serviceTier: 'economy' }
+        })).rejects.toBeDefined();
+        expect(fetch).toHaveBeenCalledTimes(1);
+      }
     } finally {
       engine.dispose();
     }

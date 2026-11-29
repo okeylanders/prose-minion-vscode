@@ -1,3 +1,4 @@
+import { openRouterEventData } from '@providers/OpenRouterEventStream';
 /**
  * OpenRouter API Client
  * Handles communication with OpenRouter API for AI-powered analysis
@@ -181,6 +182,65 @@ function standardFallback(
   return undefined;
 }
 
+const PRE_GENERATION_FIELDS = new Set([
+  'id', 'model', 'object', 'created', 'provider', 'service_tier', 'system_fingerprint',
+  'openrouter_metadata', 'choices', 'usage', 'error'
+]);
+const PRE_GENERATION_CHOICE_FIELDS = new Set(['index', 'delta', 'finish_reason', 'native_finish_reason', 'logprobs']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isEmptyDelta(delta: unknown): boolean {
+  if (!isRecord(delta)) {
+    return false;
+  }
+  return Object.entries(delta).every(([field, value]) => {
+    switch (field) {
+      case 'role':
+        return value === 'assistant';
+      case 'content':
+      case 'refusal':
+      case 'reasoning':
+      case 'reasoning_content':
+        return value === null || value === '';
+      case 'annotations':
+      case 'tool_calls':
+      case 'reasoning_details':
+        return value === null || (Array.isArray(value) && value.length === 0);
+      default:
+        return false;
+    }
+  });
+}
+
+/** Only a well-shaped metadata/role event can prove that it contains no generation. */
+function isPreGenerationEnvelope(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).some(field => !PRE_GENERATION_FIELDS.has(field)) || value.usage != null) {
+    return false;
+  }
+  for (const key of ['id', 'model', 'object', 'provider', 'service_tier', 'system_fingerprint']) {
+    if (value[key] != null && typeof value[key] !== 'string') {
+      return false;
+    }
+  }
+  if ((value.created != null && typeof value.created !== 'number')
+    || (value.error != null && !isRecord(value.error))
+    || (value.openrouter_metadata != null && !isRecord(value.openrouter_metadata))) {
+    return false;
+  }
+  if (value.choices === undefined) {
+    return true;
+  }
+  return Array.isArray(value.choices) && value.choices.every(choice =>
+    isRecord(choice) && Object.keys(choice).every(field => PRE_GENERATION_CHOICE_FIELDS.has(field))
+    && (choice.index === undefined || (typeof choice.index === 'number' && Number.isSafeInteger(choice.index) && choice.index >= 0))
+    && choice.finish_reason == null && choice.native_finish_reason == null && choice.logprobs == null
+    && isEmptyDelta(choice.delta)
+  );
+}
+
 /** Normalize only the material context-compression fact; discard all raw router metadata. */
 export const normalizeContextCompression = (metadata: unknown): ContextCompressionState => {
   if (metadata === undefined || metadata === null) return 'unknown';
@@ -271,7 +331,7 @@ export class OpenRouterClient {
     const data = (await response.json()) as OpenRouterResponse & { error?: OpenRouterErrorPayload };
 
     if (data.error) {
-      throw this.toApiError(data.error, undefined, undefined, !data.usage && !data.choices?.length);
+      throw this.toApiError(data.error, undefined, undefined, isPreGenerationEnvelope(data));
     }
 
     if (!data.choices || data.choices.length === 0) {
@@ -373,8 +433,6 @@ export class OpenRouterClient {
     }
 
     const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
 
     try {
       let finishReason: string | undefined;
@@ -421,83 +479,66 @@ export class OpenRouterClient {
           citations
         };
       };
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      for await (const data of openRouterEventData(reader)) {
+        if (data === '[DONE]') {
+          terminalEmitted = true;
+          yield terminal();
+          return;
+        }
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmedLine = line.trim();
-          if (!trimmedLine || !trimmedLine.startsWith('data: ')) {
-            continue;
+        try {
+          const parsed = JSON.parse(data);
+          inferenceStarted ||= !isPreGenerationEnvelope(parsed);
+          if (parsed.error) {
+            throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted);
+          }
+          if (typeof parsed.id === 'string' && parsed.id) {
+            responseId = parsed.id;
+          }
+          const delta = parsed.choices?.[0]?.delta;
+          const token = delta?.content || '';
+          const finish = parsed.choices?.[0]?.finish_reason;
+          const chunkUsage = this.toTokenUsage(parsed.usage);
+          if (parsed.service_tier !== undefined) {
+            rawServiceTier = parsed.service_tier;
+            servedServiceTier = reportedServiceTier(rawServiceTier);
           }
 
-          const data = trimmedLine.slice(6);
-          if (data === '[DONE]') {
-            terminalEmitted = true;
-            yield terminal();
-            return;
+          if (finish) {
+            finishReason = finish;
           }
-
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.error) {
-              throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted && !parsed.usage && !parsed.choices?.length);
-            }
-            if (typeof parsed.id === 'string' && parsed.id) {
-              responseId = parsed.id;
-            }
-            const delta = parsed.choices?.[0]?.delta;
-            const token = delta?.content || '';
-            const finish = parsed.choices?.[0]?.finish_reason;
-            const chunkUsage = this.toTokenUsage(parsed.usage);
-            inferenceStarted ||= Boolean(token || delta?.tool_calls?.length || delta?.reasoning || delta?.reasoning_content || delta?.reasoning_details?.length || finish || parsed.usage);
-            if (parsed.service_tier !== undefined) {
-              rawServiceTier = parsed.service_tier;
-              servedServiceTier = reportedServiceTier(rawServiceTier);
-            }
-
-            if (finish) {
-              finishReason = finish;
-            }
-            if (chunkUsage) usage = chunkUsage;
-            reasoningTokens = toReasoningTokens(parsed.usage) ?? reasoningTokens;
-            const chunkModel = reportedModelId(parsed.model);
-            const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
-            if (chunkModel) {
-              responseModel = chunkModel;
-              servedModelId = chunkModel;
-            }
-            if (parsed.openrouter_metadata !== undefined) routerMetadata = parsed.openrouter_metadata;
-            const chunkCitations = this.toUrlCitations(
-              delta?.annotations ?? parsed.choices?.[0]?.message?.annotations
-            );
-            if (chunkCitations?.length) citations = this.mergeUrlCitations(citations, chunkCitations);
-            toolCallAssembler.add(delta?.tool_calls);
-
-            if (token) {
-              // The model rides with the content too, so a stream the provider
-              // breaks off after content still says who wrote it (D7).
-              yield { token, done: false, ...(servedModelId ? { servedModelId } : {}) };
-            } else if (namesNewModel) {
-              // A frame that only names the model still reaches the caller at
-              // once: a stream that ends or errors before its terminal chunk
-              // must not lose it (Astra F-03).
-              yield { token: '', done: false, servedModelId };
-            }
-
-          } catch (error) {
-            if (error instanceof OpenRouterApiError) {
-              throw error;
-            }
-            // Log for debugging but don't fail the stream
-            this.outputChannel?.appendLine(
-              `[OpenRouterClient] Skipped malformed JSON chunk: ${error instanceof Error ? error.message : String(error)}`
-            );
+          if (chunkUsage) usage = chunkUsage;
+          reasoningTokens = toReasoningTokens(parsed.usage) ?? reasoningTokens;
+          const chunkModel = reportedModelId(parsed.model);
+          const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
+          if (chunkModel) {
+            responseModel = chunkModel;
+            servedModelId = chunkModel;
           }
+          if (parsed.openrouter_metadata !== undefined) routerMetadata = parsed.openrouter_metadata;
+          const chunkCitations = this.toUrlCitations(
+            delta?.annotations ?? parsed.choices?.[0]?.message?.annotations
+          );
+          if (chunkCitations?.length) citations = this.mergeUrlCitations(citations, chunkCitations);
+          toolCallAssembler.add(delta?.tool_calls);
+
+          if (token) {
+            // The model rides with the content too, so a stream the provider
+            // breaks off after content still says who wrote it (D7).
+            yield { token, done: false, ...(servedModelId ? { servedModelId } : {}) };
+          } else if (namesNewModel) {
+            // A frame that only names the model still reaches the caller at
+            // once: a stream that ends or errors before its terminal chunk
+            // must not lose it (Astra F-03).
+            yield { token: '', done: false, servedModelId };
+          }
+        } catch (error) {
+          if (error instanceof OpenRouterApiError) {
+            throw error;
+          }
+          // Unreadable data cannot establish that the provider did no work.
+          inferenceStarted = true;
+          this.outputChannel?.appendLine('[OpenRouterClient] Skipped unreadable event-stream data');
         }
       }
       if (!terminalEmitted && (finishReason || usage)) yield terminal();
@@ -552,7 +593,7 @@ export class OpenRouterClient {
     try {
       const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload; choices?: unknown[]; usage?: unknown };
       payload = parsed.error;
-      preGeneration = payload !== undefined && !parsed.choices?.length && !parsed.usage;
+      preGeneration = isRecord(payload) && isPreGenerationEnvelope(parsed);
     } catch {
       // Plain-text/HTML gateway bodies are third-party diagnostics. Keep a
       // bounded, one-line excerpt so they cannot flood the Output channel or
