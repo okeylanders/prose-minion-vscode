@@ -45,6 +45,7 @@ import { useContextPathsSettings } from './hooks/domain/useContextPathsSettings'
 import { useContextPathsSuggestion } from './hooks/domain/useContextPathsSuggestion';
 import { useModelsSettings } from './hooks/domain/useModelsSettings';
 import { AccountBalancePill, AccountBalanceStrip } from './components/balances';
+import { WINDOW_TOKEN_USAGE_LABEL, windowTokenUsageDescription } from '@components/shared/windowTokenUsage';
 import { Icon } from './components/shared/Icon';
 import { VSCodeAPI } from './types/vscode';
 
@@ -230,12 +231,20 @@ export const App: React.FC = () => {
             <p className="pm-subtitle">AI-powered writing assistance</p>
           </div>
         </div>
-        <AccountBalancePill
-          balance={accountBalance}
-          lastRequestCostUsd={tokenTracking.lastRequestCostUsd}
-          expanded={balancesExpanded}
-          onToggle={() => setBalancesExpanded((v) => !v)}
-        />
+        <div className="pm-header-usage">
+          <AccountBalancePill
+            balance={accountBalance}
+            lastRequestCostUsd={tokenTracking.lastRequestCostUsd}
+            expanded={balancesExpanded}
+            onToggle={() => setBalancesExpanded((v) => !v)}
+          />
+          {tokensSettings.settings.showTokenWidget && (
+            <div className="pm-header-tokens" title={windowTokenUsageDescription(tokenTracking.usage).join('\n\n')}>
+              <span>{WINDOW_TOKEN_USAGE_LABEL}</span>
+              <strong>{tokenTracking.usage.totalTokens.toLocaleString()}</strong>
+            </div>
+          )}
+        </div>
       </header>
       {balancesExpanded && <AccountBalanceStrip balance={accountBalance} />}
 

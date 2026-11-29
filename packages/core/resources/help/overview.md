@@ -26,7 +26,7 @@ Temperature controls variation in generation. Max tokens limits response length.
 
 ## Sidebar appearance and diagnostics
 
-Use the sidebar header to switch its palette, or set Sidebar Theme to follow VS Code. Show Token Widget controls the header’s usage display. Its cumulative token count and last-request cost cover all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
+Use the sidebar header to switch its palette, or set Sidebar Theme to follow VS Code. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
 
 ## Project files and context paths
 

@@ -51,6 +51,7 @@ function renderComposer(overrides: Partial<ComposerProps> = {}) {
     roomHasMemory: false,
     onAddExcerpt: jest.fn(),
     hasConversation: true,
+    windowStats: { usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 }, openrouter: null },
     recipientLabel: 'Jill',
     isRunning: false,
     sessionReady: true,

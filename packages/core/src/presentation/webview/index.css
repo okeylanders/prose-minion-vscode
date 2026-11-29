@@ -485,6 +485,25 @@ body {
   margin-top: 3px;
 }
 
+.pm-header-usage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.pm-header-tokens {
+  display: flex;
+  gap: 7px;
+  padding: 0 6px 0 8px;
+  color: var(--pm-dim);
+  font-size: 11px;
+}
+.pm-header-tokens strong {
+  color: var(--pm-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ============================================================
    OpenRouter account-balance (Pass 2, Wave 3 — FM design language).
    A collapsed PILL in the header discloses a full in-flow STRIP

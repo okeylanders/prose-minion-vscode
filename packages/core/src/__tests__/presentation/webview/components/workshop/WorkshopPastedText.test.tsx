@@ -25,7 +25,7 @@ function mount() {
   function Fixture({ attachments }: { attachments: WorkshopMessageAttachmentSnapshot[] }) {
     owner = useWorkshopPastedText();
     return <>
-      <WorkshopComposer recipientLabel="Jill" scope="open" canMessage hasExcerpt={false} roomHasMemory={false}
+      <WorkshopComposer windowStats={{ usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 }, openrouter: null }} recipientLabel="Jill" scope="open" canMessage hasExcerpt={false} roomHasMemory={false}
         hasConversation isRunning={false} sessionReady writerProfileShared={false} onSend={onSend}
         conversationBehavior={DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR} messageAttachments={attachments}
         pastedText={owner.composer} onAddExcerpt={jest.fn()} onCancel={jest.fn()} onOpenContext={jest.fn()}

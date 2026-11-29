@@ -12,6 +12,19 @@
 
 /* ---------- Header actions (Workshop-owned; the header frame and its status
    chips live in styles/fulltab/shell.css) ---------- */
+[data-pm-surface="workshop"] .pm-ws-header .pm-ws-sessions-trigger-label {
+  max-width: 320px;
+}
+@media (max-width: 1100px) {
+  [data-pm-surface="workshop"] .pm-ws-header .pm-ws-sessions-trigger-label {
+    max-width: 240px;
+  }
+}
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-header .pm-ws-sessions-trigger-label {
+    max-width: 150px;
+  }
+}
 [data-pm-surface="workshop"] .pm-ws-persona-trigger {
   display: inline-flex;
   align-items: center;
@@ -1327,6 +1340,7 @@
   flex-shrink: 0;
   padding: 12px 32px 14px;
   background: var(--pm-bg);
+  container: pm-ws-composer / inline-size;
 }
 /* Sprint 13C: stacked composer — full-width text entry on top, the controls
    row docked beneath it (approved workshop comp `.wk-crow`). Chips no longer
@@ -1347,32 +1361,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-[data-pm-surface="workshop"] .pm-ws-comp-cache-group {
-  flex: 1 1 180px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  font-size: 11px;
-  line-height: 1.5;
-}
-[data-pm-surface="workshop"] .pm-ws-comp-cache {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  color: var(--pm-accent-hi);
-}
-[data-pm-surface="workshop"] .pm-ws-comp-cache-note {
-  color: var(--pm-muted);
-}
-[data-pm-surface="workshop"] .pm-ws-comp-cache svg {
-  flex-shrink: 0;
-}
-[data-pm-surface="workshop"] .pm-ws-comp-cache-expired {
-  opacity: 0.65;
 }
 [data-pm-surface="workshop"] .pm-ws-comp-add {
   width: 36px;
@@ -1415,11 +1403,27 @@
   max-width: 100%;
   margin-left: auto;
 }
-/* Centered in the quiet zone below the input (composer-messaging v2):
-   learn-once chrome — the accent lands on the one token writers need to
-   learn; the rest stays muted so the accent is the point. */
-[data-pm-surface="workshop"] .pm-ws-composer-hint {
+/* Status follows the width left by the rail, independent of the tab width. */
+[data-pm-surface="workshop"] .pm-ws-composer-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
   margin: 8px 2px 0;
+  font-size: 11px;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-left,
+[data-pm-surface="workshop"] .pm-ws-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-right {
+  justify-content: flex-end;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-hint {
+  margin: 0;
   color: var(--pm-faint);
   font-size: 11px;
   text-align: center;
@@ -1427,6 +1431,123 @@
 [data-pm-surface="workshop"] .pm-ws-hint-key {
   color: var(--pm-accent-hi);
   font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-item {
+  position: relative;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pm-dim);
+  font: 11px/1.5 var(--pm-sans);
+  white-space: nowrap;
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat b {
+  color: var(--pm-text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat:hover,
+[data-pm-surface="workshop"] .pm-ws-foot-stat:focus-visible {
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cache {
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cache.is-elapsed {
+  opacity: 0.65;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-note {
+  color: var(--pm-dim);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat .pm-ws-balance-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+}
+
+[data-pm-surface="workshop"] .pm-ws-foot-tip {
+  --pm-ws-foot-tip-gap: 4px;
+  position: absolute;
+  bottom: calc(100% + var(--pm-ws-foot-tip-gap));
+  right: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100cqw - 4px));
+  padding: 9px 11px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  color: var(--pm-text-2);
+  font: 12px/1.5 var(--pm-sans);
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+/* Extend the tooltip hit area across the gap so it stays open on hover. */
+[data-pm-surface="workshop"] .pm-ws-foot-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: calc(var(--pm-ws-foot-tip-gap) + 1px);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-tip small {
+  display: block;
+  margin-top: 5px;
+  color: var(--pm-muted);
+  font: 10.5px/1.5 var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-left .pm-ws-foot-tip {
+  right: auto;
+  left: 0;
+}
+
+@container pm-ws-composer (max-width: 1100px) {
+  [data-pm-surface="workshop"] .pm-ws-foot-note {
+    display: none;
+  }
+}
+@container pm-ws-composer (max-width: 820px) {
+  [data-pm-surface="workshop"] .pm-ws-composer-foot {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* The hint remains available as the textarea's description. */
+  [data-pm-surface="workshop"] .pm-ws-composer-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container pm-ws-composer (width < 480px) {
+  [data-pm-surface="workshop"] .pm-ws-composer-foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-pm-surface="workshop"] .pm-ws-foot-right {
+    position: relative;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  /* Anchor both right-group tips at the start of the wrapped footer. */
+  [data-pm-surface="workshop"] .pm-ws-foot-right .pm-ws-foot-item {
+    position: static;
+  }
+  [data-pm-surface="workshop"] .pm-ws-foot-right .pm-ws-foot-tip {
+    right: auto;
+    left: 0;
+  }
 }
 [data-pm-surface="workshop"] .pm-ws-comp-pill {
   display: inline-flex;

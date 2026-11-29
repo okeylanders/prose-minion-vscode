@@ -3,6 +3,9 @@ import * as React from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { WorkshopCacheIndicator } from '@components/workshop/WorkshopCacheIndicator';
 
+const descriptionOf = (node: HTMLElement): string =>
+  document.getElementById(node.getAttribute('aria-describedby')!)?.textContent ?? '';
+
 describe('Workshop cache estimate', () => {
   beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(0); });
   afterEach(() => { cleanup(); jest.useRealTimers(); });
@@ -16,13 +19,13 @@ describe('Workshop cache estimate', () => {
     expect(screen.getByText('Est. Cache Time Remaining: <1 min')).toBeTruthy();
     act(() => { jest.advanceTimersByTime(59_000); });
     const elapsed = screen.getByText('Est. Cache Time Remaining: window elapsed');
-    expect(elapsed.title).toContain('OpenRouter does not report an expiry');
+    expect(descriptionOf(elapsed)).toContain('OpenRouter does not report an expiry');
   });
 
   it('uses the newly selected participant window and removes unknown estimates', () => {
     const { rerender } = render(<WorkshopCacheIndicator recipientLabel="Jill" estimatedExpiresAt={300_000} />);
     rerender(<WorkshopCacheIndicator recipientLabel="Marcus" estimatedExpiresAt={3_600_000} />);
-    expect(screen.getByText('Est. Cache Time Remaining: 60 min').title).toContain('Marcus');
+    expect(descriptionOf(screen.getByText('Est. Cache Time Remaining: 60 min'))).toContain('Marcus');
     rerender(<WorkshopCacheIndicator recipientLabel="Muse" />);
     expect(screen.queryByText(/Est. Cache Time Remaining/)).toBeNull();
     expect(jest.getTimerCount()).toBe(0);
@@ -36,10 +39,10 @@ describe('Workshop cache estimate', () => {
       estimatedExpiresAt={300_000} />);
     const countdown = screen.getByText('Est. Cache Time Remaining: 5 min');
     const disclaimer = screen.getByText('Meta does not guarantee the cache window.');
-    expect(countdown.nextElementSibling).toBe(disclaimer);
-    expect(countdown.title).toContain('Meta may evict cached content earlier');
-    expect(countdown.title).toContain('assumes the prompt was cached');
-    expect(countdown.title).not.toContain('confirmed cache activity');
+    expect(countdown.parentElement?.nextElementSibling).toBe(disclaimer);
+    expect(descriptionOf(countdown)).toContain('Meta may evict cached content earlier');
+    expect(descriptionOf(countdown)).toContain('assumes the prompt was cached');
+    expect(descriptionOf(countdown)).not.toContain('confirmed cache activity');
     act(() => { jest.advanceTimersByTime(300_000); });
     expect(screen.getByText('Est. Cache Time Remaining: window elapsed')).toBeTruthy();
     expect(disclaimer.textContent).toBe('Meta does not guarantee the cache window.');

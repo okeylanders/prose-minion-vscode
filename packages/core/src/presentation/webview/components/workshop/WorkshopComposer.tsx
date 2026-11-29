@@ -13,7 +13,7 @@
  * above the input and ride the next send only.
  *
  * Everyday Conveniences (ADR 2026-11-14 D9, D14): an "Include selected text"
- * toggle sits in the controls row, after the cache estimate. While it is on, the editor's current
+ * toggle sits in the controls row, beside the add button. While it is on, the editor's current
  * selection is drawn after the staged pills as a live "Selected Text" pill,
  * from props (`WorkshopSelectedTextControls`); the composer posts nothing.
  *
@@ -39,7 +39,7 @@ export { workshopComposerDraftAfterSeed };
 import { workshopComposerPasteHandlers } from './workshopComposerPasteHandlers';
 import type { WorkshopComposerPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopComposerAttachments } from '@components/workshop/WorkshopComposerAttachments';
-import { WorkshopCacheIndicator } from '@components/workshop/WorkshopCacheIndicator';
+import { WorkshopComposerFooter, type WorkshopWindowStats } from './WorkshopComposerFooter';
 import { WorkshopComposerMentionList, workshopMentionOptionId } from '@components/workshop/WorkshopComposerMentionList';
 import {
   WorkshopSelectedTextToggle,
@@ -71,6 +71,7 @@ const NO_MENTION_EFFECT = () => undefined;
 export const WORKSHOP_TOOLS_GATED_REASON = 'Add an excerpt to run analysis tools directly.';
 
 interface WorkshopComposerProps {
+  windowStats: WorkshopWindowStats;
   /** The session has a subject (excerpt or open scope) and no run is in flight. */
   canMessage: boolean;
   /** Explicit session scope — placeholder, tool gating, and copy all key off it. */
@@ -147,6 +148,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   onAddExcerpt,
   hasConversation,
   recipientLabel,
+  windowStats,
   estimatedCacheExpiresAt,
   cacheRequestModelId,
   isRunning,
@@ -169,6 +171,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   const [addMenuOpen, setAddMenuOpen] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const addMenuRef = React.useRef<HTMLDivElement>(null);
+  const hintId = React.useId();
   const mentionListId = React.useId();
   const composerCaretRef = React.useRef<number | null>(null);
   const mention = useWorkshopComposerMentions({
@@ -329,6 +332,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           onBlur={mention.close}
           onCompositionStart={() => mention.setComposing(true)}
           onCompositionEnd={() => mention.setComposing(false)}
+          aria-describedby={hintId}
           aria-autocomplete={mentions ? 'list' : undefined}
           aria-controls={mention.open ? mentionListId : undefined}
           aria-activedescendant={
@@ -379,11 +383,6 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
             </div>
           )}
         </div>
-        <WorkshopCacheIndicator
-          estimatedExpiresAt={estimatedCacheExpiresAt}
-          cacheRequestModelId={cacheRequestModelId}
-          recipientLabel={recipientLabel}
-        />
         {selectedText && (
           <WorkshopSelectedTextToggle
             on={selectedText.includeSelectedText}
@@ -479,12 +478,13 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
         </div>
         </div>
       </form>
-      {/* Learn-once chrome, centered in the quiet zone below the input: the
-          accent on Shift+Enter does the noticing work, so the hint doesn't
-          need the prime band above the composer (composer-messaging v2). */}
-      <p className="pm-ws-composer-hint">
-        Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> for a new line
-      </p>
+      <WorkshopComposerFooter
+        {...windowStats}
+        hintId={hintId}
+        estimatedExpiresAt={estimatedCacheExpiresAt}
+        cacheRequestModelId={cacheRequestModelId}
+        recipientLabel={recipientLabel}
+      />
     </div>
   );
 };
