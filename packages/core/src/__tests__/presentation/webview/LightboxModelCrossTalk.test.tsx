@@ -98,6 +98,10 @@ function warmWorkshopSession(cacheModel: keyof typeof LABELS): WorkshopSessionSt
     type: MessageType.WORKSHOP_SESSION_STATE,
     source: 'extension.workshop',
     payload: {
+      effectiveModel: {
+        modelId: cacheModel, label: LABELS[cacheModel], pinned: false,
+        settingModelId: cacheModel, settingLabel: LABELS[cacheModel]
+      },
       session: {
         scope: 'open',
         participantSubjectReady: true,
