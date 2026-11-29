@@ -1408,8 +1408,11 @@
 [data-pm-surface="workshop"] .pm-ws-comp-right {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
   margin-left: auto;
 }
 /* Centered in the quiet zone below the input (composer-messaging v2):
