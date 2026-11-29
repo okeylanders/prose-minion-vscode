@@ -48,6 +48,16 @@ const many = (count: number) => Array.from({ length: count }, (_unused, index) =
   instanceOf(index + 1, { quote: `The Rabbit looked at its watch a ${index + 1}th time, and hurried on down the long passage.` }));
 
 describe('PassageSearchModelOrganizer.plan', () => {
+  it('binds a separately priced organizing pass to its tier and effort', async () => {
+    const completion = { serviceTier: 'economy', reasoning: { effort: 'low' } } as const;
+    const { organizer, runInitial, state } = createHost([ok(ANALYSIS_REPLY)], { facts: { completion, pricing: PRICING } });
+    const plan = await planOf(organizer);
+    state.facts = { completion: { serviceTier: 'standard', reasoning: { effort: 'high' } }, pricing: PRICING };
+    expect((await planOf(organizer)).planKey).not.toBe(plan.planKey);
+    await organizer.organize(RESULT, { plan });
+    expect(runInitial).toHaveBeenCalledWith(expect.objectContaining({ options: expect.objectContaining(completion) }));
+  });
+
   it('sends nothing to a model, and prices the exact request it would send', async () => {
     const { organizer, runInitial, promptLoader, prices } = createHost();
     const plan = await planOf(organizer);

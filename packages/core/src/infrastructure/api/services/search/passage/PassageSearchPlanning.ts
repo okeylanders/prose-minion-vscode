@@ -100,6 +100,7 @@ export function buildPassageSearchPlan(input: PassageSearchPlanInput, bounds: Pa
     plan: {
       planKey: planKeyOf(input, calls, files, leftOut, estimate, ceilings),
       model: input.model,
+      completion: input.facts.completion,
       question: input.question,
       organize: input.organize,
       systemMessage: input.systemMessage,
@@ -191,7 +192,8 @@ function planKeyOf(
 ): string {
   const pricing = input.facts.pricing;
   return sha256(JSON.stringify({
-    version: 1,
+    version: 2,
+    completion: input.facts.completion,
     model: input.model,
     question: input.question,
     organize: input.organize,

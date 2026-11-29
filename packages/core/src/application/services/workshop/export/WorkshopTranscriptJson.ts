@@ -50,6 +50,7 @@ export type WorkshopTranscriptJsonEntry =
       content: string;
       privateWith?: string;
       truncated: boolean;
+      tierNotice?: string;
       sources: Array<{ url: string; label: string }>;
       bookmarked?: true;
       model?: WorkshopTurnModel;
@@ -107,6 +108,7 @@ function toJsonEntry(entry: WorkshopTranscriptEntry): WorkshopTranscriptJsonEntr
         content: entry.content,
         ...(entry.privateWith ? { privateWith: entry.privateWith } : {}),
         truncated: entry.truncated,
+        ...(entry.tierNotice && { tierNotice: entry.tierNotice }),
         sources: entry.sources.map((source) => ({ ...source })),
         ...bookmarked(entry),
         ...model(entry),

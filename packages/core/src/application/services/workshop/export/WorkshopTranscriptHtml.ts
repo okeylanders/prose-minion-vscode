@@ -186,6 +186,7 @@ function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTrans
     (entry.privateWith ? privateLabel(entry.privateWith) : '') +
     bookmarkMark(entry) +
     '</div>';
+  const tierNotice = entry.tierNotice ? `<p>${escapeHtml(entry.tierNotice)}</p>` : '';
   const truncated = entry.truncated
     ? '<p class="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>'
     : '';
@@ -194,7 +195,7 @@ function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTrans
   }</div>`;
   return `<article class="pm-ws-turn pm-ws-turn-assistant${
     entry.privateWith ? ' pm-ws-turn-private' : ''
-  }" aria-label="${escapeHtml(entry.speaker)}">${head}${truncated}${body}${renderSources(entry)}${renderFileEdits(entry)}</article>`;
+  }" aria-label="${escapeHtml(entry.speaker)}">${head}${tierNotice}${truncated}${body}${renderSources(entry)}${renderFileEdits(entry)}</article>`;
 }
 
 /** A reply's file-edit cards: file, state and why, never the edit's text (ADR 2026-11-05 D8). */

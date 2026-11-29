@@ -124,8 +124,8 @@ export async function runCraftFlags(host: CraftFlagsCommandHost, runner: CraftFl
     if (!(await host.confirm(describeCraftFlagsPlan(plan, editor.label), RUN))) {
       return { kind: 'declined' };
     }
-    const { model, reasoningBudgeted } = plan.estimate;
-    const approval: CraftFlagsApproval = { model, reasoningBudgeted };
+    const { model, reasoningBudgeted, serviceTier, requestedServiceTier } = plan.estimate;
+    const approval: CraftFlagsApproval = { model, reasoningBudgeted, serviceTier, requestedServiceTier };
     const outcome = await host.withProgress(
       `Craft Flags: reading ${editor.label}${editor.selection ? ' (selection)' : ''}…`,
       (signal) => runner.run(gesture, approval, signal)

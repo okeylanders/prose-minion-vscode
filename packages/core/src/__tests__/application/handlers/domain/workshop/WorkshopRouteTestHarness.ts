@@ -155,6 +155,8 @@ export interface WorkshopRouteTestHarnessOptions {
   /** The aggregate the routes run over, when a test shares it with a real coordinator; a fresh one by default. */
   session?: WorkshopSessionService;
   readSettingModel?: () => string;
+  readModelPreferences?: (id: string) => import('@messages').ModelRunPreferences;
+  prepareModel?: (id: string) => Promise<void> | undefined;
   /** Persona file edits' staging port (ADR 2026-11-05 D4); absent by default, as before Slice 4 binds it. */
   fileEditStaging?: FileEditStaging;
   fileEditApply?: FileEditApplyPort;
@@ -415,7 +417,9 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     undefined,
     openWorkshopBranch,
     options.workshopHighlights,
-    options.readSettingModel
+    options.readSettingModel,
+    options.readModelPreferences,
+    options.prepareModel
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);

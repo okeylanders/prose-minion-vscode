@@ -402,11 +402,12 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     if (!effectiveModel || effectiveModel.pinned === pinned) {
       return;
     }
-    const { modelId, settingModelId } = effectiveModel;
+    const { modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort } = effectiveModel;
     modelPinIntent.current = { pinned, effectiveModelId: pinned ? modelId : settingModelId };
     setModelPinAnnouncement('');
     const payload: WorkshopSetModelPinMessage['payload'] = {
-      roomRevision, pinned, modelId, settingModelId, ...(!pinned && unpinMode && { unpinMode })
+      roomRevision, pinned, modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort,
+      ...(!pinned && unpinMode && { unpinMode })
     };
     post(MessageType.WORKSHOP_SET_MODEL_PIN, payload);
   }, [effectiveModel, post, roomRevision]);

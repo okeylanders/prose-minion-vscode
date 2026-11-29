@@ -3,6 +3,8 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   WorkshopGesturePlaygroundModal
@@ -17,6 +19,9 @@ import {
   WorkshopWidgetConfigSnapshot
 } from '@messages';
 import { ModelOption } from '@shared/types';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const menu = [
   { heading: 'The eyes', options: ['Her gaze snagged a half-second too long'] },
@@ -574,6 +579,8 @@ describe('WorkshopGesturePlaygroundModal', () => {
     fireEvent.click(modelTrigger);
     fireEvent.click(screen.getByRole('button', { name: /GPT-5.4/ }));
     expect(props.onWidgetModelChange).toHaveBeenCalledWith('openai/gpt-5.4');
+    expect(screen.getByRole('group', { name: 'Options for GPT-5.4' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Widget Model browser' })).toBeNull();
     expect(view.container.querySelector('.pm-ws-gesture-menu')).toBeNull();
     expect(view.container.querySelector('.pm-ws-gesture-dictionary')).toBeNull();

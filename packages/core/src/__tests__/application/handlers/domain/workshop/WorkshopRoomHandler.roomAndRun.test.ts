@@ -1,3 +1,4 @@
+import * as modelCapabilities from '@providers/ModelRunCapabilities';
 import { isWorkshopHostReturnShortcut } from '@/application/handlers/domain/workshop/WorkshopRoomHandler';
 import {
   WorkshopRoomDeliveryService
@@ -114,6 +115,50 @@ describe('WorkshopRoomHandler routing — room and run owner', () => {
     const [conversationId, , options] = left.service.continueConversation.mock.calls.at(-1)!;
     expect(conversationId).toBe(left.session.getToolSidecarConversationId('prose'));
     expect(options?.model).toBeUndefined();
+  });
+
+  it('captures scope preferences before awaiting an endpoint, then sends the full pin on every participant path', async () => {
+    const modelId = 'example/room';
+    const capabilities = jest.spyOn(modelCapabilities, 'getCachedModelRunCapabilities').mockReturnValue({
+      tiers: ['standard', 'economy', 'fast'], reasoningEfforts: ['low', 'high'], mandatoryReasoning: true,
+      reducedPrecisionEconomy: false, percentChange: {}
+    });
+    const saved = jest.fn<import('@messages').ModelRunPreferences, [string]>()
+      .mockReturnValue({ serviceTier: 'economy', reasoningEffort: 'low' });
+    let release!: () => void;
+    const loading = new Promise<void>(resolve => { release = resolve; });
+    const prepare = jest.fn<Promise<void> | undefined, [string]>();
+    const room = createWorkshopRouteTestHarness({
+      readSettingModel: () => modelId, readModelPreferences: saved, prepareModel: prepare
+    });
+    try {
+      await room.pin();
+      const send = { type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope, payload: { text: 'Open the room.' } } as const;
+      let markCaptured!: () => void;
+      const admitted = new Promise<void>(resolve => { markCaptured = resolve; });
+      prepare.mockImplementationOnce(() => { markCaptured(); return loading; });
+      const running = room.router.route(send);
+      await admitted;
+      saved.mockReturnValue({ serviceTier: 'standard', reasoningEffort: 'high' });
+      release();
+      await running;
+      expect(room.service.startWorkshopPersonaConversation.mock.calls[0][1]).toMatchObject({
+        model: modelId, serviceTier: 'economy', reasoning: { effort: 'low' }
+      });
+
+      room.session.setPinnedModel({ modelId, serviceTier: 'fast', reasoningEffort: 'high' });
+      const captured = { model: modelId, serviceTier: 'fast', reasoning: { effort: 'high' } };
+      await room.router.route(send);
+      expect(room.service.continueConversation.mock.calls.at(-1)![2]).toMatchObject(captured);
+      await room.router.route({ type: MessageType.WORKSHOP_INVITE_GUEST, ...requestEnvelope,
+        payload: { personaId: 'margot', openingMessage: 'Join us.' } });
+      expect(room.service.startWorkshopGuestConversation.mock.calls[0][1]).toMatchObject(captured);
+      await room.runProse();
+      expect(room.service.continueConversation.mock.calls.at(-1)![2]).toMatchObject(captured);
+    } finally {
+      release();
+      capabilities.mockRestore();
+    }
   });
 
   it('restores drafts and refuses guest admission when the catalog confirms the pin is unavailable', async () => {

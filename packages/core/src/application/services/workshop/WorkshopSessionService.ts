@@ -1378,6 +1378,10 @@ export class WorkshopSessionService {
     return this.participantRoster.hasHostConversation();
   }
 
+  hasPersonaConversation(): boolean {
+    return this.participantRoster.hasPersonaConversation();
+  }
+
   getHostConversationId(): string | undefined {
     return this.participantRoster.getHostConversationId();
   }
@@ -1890,7 +1894,8 @@ export class WorkshopSessionService {
     todoStatus?: todoRows.WorkshopReplyTodoStatusCommit,
     locationsProposal?: WorkshopLocationsProposalCard,
     passageSearch?: passageSearchRecords.WorkshopPassageSearchReplyCommit,
-    highlights?: WorkshopTurn['highlights']
+    highlights?: WorkshopTurn['highlights'],
+    serviceTiers?: WorkshopTurn['serviceTiers']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -1929,6 +1934,7 @@ export class WorkshopSessionService {
       citations: citations?.map((citation) => ({ ...citation })),
       truncated: truncated || undefined,
       model: model ? cloneTurnModel(model) : undefined,
+      ...(serviceTiers && { serviceTiers: { ...serviceTiers, served: [...serviceTiers.served] } }),
       excerptVersion: active.excerptVersion,
       actionableFindings: (isHost || isGuest) && actionableFindings.length > 0
         ? cloneFindings(actionableFindings)

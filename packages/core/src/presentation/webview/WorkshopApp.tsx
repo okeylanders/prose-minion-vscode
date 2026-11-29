@@ -616,8 +616,11 @@ export const WorkshopApp: React.FC = () => {
       ? 'Wait for the session to be ready.'
       : undefined;
   const cacheEstimate = workshop.contextBudget?.cacheEstimate;
-  // Tool clocks are already checked by the host against the tool's own scope.
-  const effectiveCacheEstimate = workshop.chatTarget.kind === 'tool' || cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+  // The host checks tool clocks against the tool's own scope.
+  const effectiveCacheEstimate = workshop.chatTarget.kind === 'tool' || (
+    cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+    && (cacheEstimate?.cacheRequestServiceTier ?? 'standard') === (workshop.effectiveModel?.serviceTier ?? 'standard')
+  )
     ? cacheEstimate : undefined;
   const unpinUnavailableModel = () => {
     workshop.setModelPinned(false, 'unavailable');

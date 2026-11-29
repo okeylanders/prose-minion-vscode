@@ -1,5 +1,6 @@
 import type { ContextPathGroup } from '../context';
 import type { ContextBreakdown } from './contextBreakdown';
+import type { ModelServiceTier } from './modelRunPreferences';
 
 /** Provider-neutral disclosure of whether context compression materially ran. */
 export type ContextCompressionState = 'applied' | 'not-applied' | 'unknown';
@@ -81,6 +82,8 @@ export interface InferenceRequestObservation {
   estimatedCacheExpiresAt?: number;
   /** Requested routing/model id that this estimate belongs to, including aliases. */
   cacheRequestModelId?: string;
+  /** The tier which served the hit. */
+  cacheRequestServiceTier?: ModelServiceTier;
   modelId: string;
   promptTokens: number;
   completionTokens: number;
@@ -110,11 +113,21 @@ export interface InferenceRunModels {
   servedModelIds: string[];
 }
 
+export interface InferenceServiceTiers {
+  /** Absent for an automatic request without a named tier. */
+  requested?: ModelServiceTier;
+  /** Tiers reported by OpenRouter. */
+  served: ModelServiceTier[];
+  unreported?: true;
+  standardFallback?: 'capacity' | 'unsupported';
+}
+
 /** Backward-looking context and processed-traffic telemetry for one logical turn. */
 export interface ContextBudgetSnapshot {
   /** Latest request's cache-window estimate, ephemeral with the context reading. */
   estimatedCacheExpiresAt?: number;
   cacheRequestModelId?: string;
+  cacheRequestServiceTier?: ModelServiceTier;
   modelId: string;
   /** Provider-measured retained context after the latest committed reply. */
   contextTokens: number;
@@ -128,11 +141,12 @@ export interface ContextBudgetSnapshot {
   measuredAt: number;
 }
 
-/** Approximate price for reading the held context once at the model's Standard input rate. */
+/** Approximate price for reading the held context once at the selected tier's input rate. */
 export interface WorkshopColdReadEstimate {
   usd: number;
   contextTokens: number;
   modelLabel: string;
+  serviceTier: ModelServiceTier;
 }
 
 /** Safe Workshop projection. Private conversation keys never enter this contract. */
@@ -143,6 +157,7 @@ export interface LabeledContextBudgetSnapshot {
   cacheEstimate?: {
     estimatedCacheExpiresAt: number;
     cacheRequestModelId: string;
+    cacheRequestServiceTier?: ModelServiceTier;
     coldRead?: WorkshopColdReadEstimate;
   };
   /**

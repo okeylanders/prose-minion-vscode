@@ -11,11 +11,16 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ModelSelector } from '@components/shared/ModelSelector';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
 import { __resetOverlayFocusStateForTests, isAnyOverlayOpen } from '@hooks/useOverlayDismiss';
 import type { ModelOption } from '@shared/types';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const OPTIONS: ModelOption[] = [
   { id: 'provider/reader-model', label: 'Reader model (stub)', provider: 'provider' },
@@ -57,6 +62,9 @@ describe('Model Browser in the overlay stack', () => {
     fireEvent.click(screen.getByRole('button', { name: /Second model \(stub\)/ }));
     await settleFocus();
     expect(onChange).toHaveBeenCalledWith('assistant', 'provider/second-model');
+    expect(browser()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await settleFocus();
     expect(browser()).toBeNull();
     expect(isAnyOverlayOpen()).toBe(false);
     expect(document.activeElement).toBe(trigger);
@@ -89,6 +97,8 @@ describe('Model Browser in the overlay stack', () => {
     fireEvent.click(screen.getByRole('button', { name: /Second model \(stub\)/ }));
     await settleFocus();
     expect(onChange).toHaveBeenCalledWith('widget', 'provider/second-model');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await settleFocus();
     expect(document.activeElement).toBe(trigger);
 
     escape();

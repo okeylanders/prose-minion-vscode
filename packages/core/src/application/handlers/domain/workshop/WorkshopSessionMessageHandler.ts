@@ -6,6 +6,7 @@
  * response envelopes, and cancellation of superseded browser searches.
  */
 
+import type { WorkshopEffectiveModel } from '@messages';
 import { WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 import { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport, WorkshopBranchDraftMessage, WorkshopUiActions } from '@handlers/MessageHandlerContracts';
@@ -74,7 +75,6 @@ export interface WorkshopSessionMessageHandlerOptions {
   reportError: (message: string, details?: string) => void;
   /** Human label for a run currently blocking state replacement. */
   activeRunLabel: () => 'Context wizard' | 'response' | undefined;
-  readPinnedModelAvailability?: () => boolean | undefined;
   /** The cut a thread bubble offers (ADR 2026-09-30 §1), if any. */
   rewindCutForBubble: (turnId: string) => WorkshopRewindCut | undefined;
 }
@@ -96,11 +96,12 @@ export class WorkshopSessionMessageHandler {
   registerRoutes(
     router: MessageRouter,
     registerMutation: WorkshopMutationRouteRegistrar,
-    readSettingModel: () => string
+    readEffectiveModel: () => WorkshopEffectiveModel,
+    prepareEffectiveModel?: () => Promise<void>
   ): void {
     registerMutation(MessageType.WORKSHOP_REFRESH_CONTEXT_FILES, this.handleRefreshContextFiles.bind(this));
     registerMutation(MessageType.WORKSHOP_SET_MODEL_PIN, (message: WorkshopSetModelPinMessage) =>
-      this.handleSetModelPin(message, readSettingModel));
+      this.handleSetModelPin(message, readEffectiveModel, prepareEffectiveModel));
     registerMutation(MessageType.WORKSHOP_RESET_SESSION, this.handleResetSession.bind(this), 'new');
     registerMutation(MessageType.WORKSHOP_REWIND_SESSION, this.handleRewindSession.bind(this), 'rewind');
     registerMutation(MessageType.WORKSHOP_BRANCH_SESSION, this.handleBranchSession.bind(this), 'branch');
@@ -130,10 +131,14 @@ export class WorkshopSessionMessageHandler {
     void this.postMessage(result);
   }
 
-  private async handleSetModelPin(message: WorkshopSetModelPinMessage, readSettingModel: () => string): Promise<void> {
+  private async handleSetModelPin(
+    message: WorkshopSetModelPinMessage,
+    readEffectiveModel: () => WorkshopEffectiveModel,
+    prepareEffectiveModel?: () => Promise<void>
+  ): Promise<void> {
     try {
       const outcome = await this.persistence.setModelPin(
-        message.payload, readSettingModel, () => !!this.options.activeRunLabel(), this.options.readPinnedModelAvailability
+        message.payload, readEffectiveModel, () => !!this.options.activeRunLabel(), prepareEffectiveModel
       );
       if (outcome === 'run-active') {
         this.options.reportError('Wait for the reply to finish before changing the model pin.');

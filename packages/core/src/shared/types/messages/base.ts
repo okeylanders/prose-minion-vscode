@@ -81,6 +81,9 @@ export enum MessageType {
   // Configuration messages
   REQUEST_MODEL_DATA = 'request_model_data',
   MODEL_DATA = 'model_data',
+  REQUEST_MODEL_RUN_PREFERENCES = 'request_model_run_preferences',
+  SET_MODEL_RUN_PREFERENCES = 'set_model_run_preferences',
+  MODEL_RUN_PREFERENCES = 'model_run_preferences',
   SET_MODEL_SELECTION = 'set_model_selection',
 
   // Guide actions

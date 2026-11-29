@@ -554,7 +554,7 @@ describe.each([
         const request = JSON.parse(String(init?.body)) as WireRequest;
         requests.push(request);
         /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter SSE wire fields. */
-        const event = { model: request.model, choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
+        const event = { model: request.model, service_tier: 'default', choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
           usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105, prompt_tokens_details: { cached_tokens: 50 } } };
         /* eslint-enable @typescript-eslint/naming-convention */
         return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
@@ -953,8 +953,9 @@ describe.each([
         const effective = () => a.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
           .at(-1)?.payload.effectiveModel;
         const choice = (pinned: boolean) => {
-          const { modelId, settingModelId } = effective()!;
-          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId };
+          const { modelId, settingModelId, serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort } = effective()!;
+          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId,
+            serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort };
         };
         const select = (modelId: string) => b.send(MessageType.SET_MODEL_SELECTION, { scope: 'assistant', modelId });
         const stalePin = choice(true);
@@ -971,7 +972,7 @@ describe.each([
         }));
 
         await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
-        expect(a.snapshot().pinnedModel).toEqual({ modelId: second });
+        expect(a.snapshot().pinnedModel).toEqual({ modelId: second, serviceTier: 'standard' });
         await select(first);
         await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
         const staleUnpin = { ...choice(false), unpinMode: 'confirmed' };

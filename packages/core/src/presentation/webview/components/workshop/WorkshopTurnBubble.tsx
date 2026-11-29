@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
@@ -556,6 +557,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
     );
   }
 
+  const tierNotice = modelTierFallbackNotice(turn.serviceTiers);
   if (turn.role === 'user') {
     if (turn.editOfferRequest) {
       return <WorkshopEditOfferRequestLine turn={turn} request={turn.editOfferRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
@@ -678,6 +680,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
             </span>
           )}
         </div>
+        {tierNotice && <p className="pm-ws-turn-truncated">{tierNotice}</p>}
         {turn.truncated && (
           <p className="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>
         )}

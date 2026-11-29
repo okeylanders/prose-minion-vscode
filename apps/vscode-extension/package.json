@@ -324,6 +324,22 @@
     "configuration": {
       "title": "Prose Minion",
       "properties": {
+        "proseMinion.modelRunPreferences": {
+          "type": "object",
+          "default": {},
+          "description": "Speed tier and reasoning effort chosen in the model picker, saved separately for each scope and model.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "serviceTier": { "type": "string", "enum": ["economy", "standard", "fast"] },
+                "reasoningEffort": { "type": "string", "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
+              }
+            }
+          }
+        },
         "proseMinion.assistantModel": {
           "type": "string",
           "default": "anthropic/claude-sonnet-5.5",

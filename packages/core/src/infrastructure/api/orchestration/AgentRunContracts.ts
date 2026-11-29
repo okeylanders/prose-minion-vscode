@@ -3,7 +3,7 @@ import type {
   OpenRouterReasoningOptions,
   OpenRouterWebSearchTool
 } from '@providers/OpenRouterClient';
-import type { InferenceReplySource, InferenceRunModels, UrlCitation } from '@messages';
+import type { InferenceReplySource, InferenceRunModels, InferenceServiceTiers, ModelServiceTier, UrlCitation } from '@messages';
 
 /** The caller-selected capability surface available to one agent turn. */
 export type CapabilityCatalog =
@@ -241,6 +241,10 @@ export interface AgentRunOptions {
   readonly tools?: OpenRouterWebSearchTool[];
   /** Optional provider-normalized reasoning budget for a bounded operation. */
   readonly reasoning?: OpenRouterReasoningOptions;
+  /** Immutable for the run. An own undefined freezes Automatic routing; absence reads the scope setting. */
+  readonly serviceTier?: ModelServiceTier;
+  /** Original preference when capability resolution already selected Standard. */
+  readonly requestedServiceTier?: ModelServiceTier;
   /**
    * Deterministic final-response cleanup applied only to the assistant message
    * committed into retained provider history. The returned `rawContent` and
@@ -322,6 +326,7 @@ export interface ContinuationRunRequest {
 export type AgentRunReplySource = InferenceReplySource;
 
 export interface ExecutionResult {
+  readonly serviceTiers?: InferenceServiceTiers;
   /**
    * Provider content before presentation cleanup or the human truncation
    * footer. Structured-output consumers parse this; visible surfaces use

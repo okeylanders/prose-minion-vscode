@@ -15,6 +15,7 @@ import { ConversationManager } from '@orchestration/ConversationManager';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import * as modelRunCapabilities from '@providers/ModelRunCapabilities';
 import { decodeWorkshopPersistedSessionCheckpoint, parseWorkshopPersistedSession } from '@/application/services/workshop/WorkshopPersistedSession';
 import { CONTEXT_BREAKDOWN_PARTS, ContextSourceEntry } from '@shared/types';
 
@@ -213,7 +214,7 @@ describe('the panel projection is display-safe (D8, D9)', () => {
       getConversationContextBudget: () => undefined,
       getConversationCacheEstimate
     } as never);
-    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', undefined);
+    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', undefined, undefined);
     expect(view.snapshot).toBeUndefined();
     expect(view.cacheEstimate).toEqual(clock);
     expect(JSON.stringify(view)).not.toContain(SECRET);
@@ -242,13 +243,51 @@ describe('the panel projection is display-safe (D8, D9)', () => {
       expect(view.cacheEstimate?.coldRead).toEqual({
         contextTokens: 150_000,
         usd: expect.closeTo(0.45),
-        modelLabel: 'Gemini 4 Neon'
+        modelLabel: 'Gemini 4 Neon',
+        serviceTier: 'standard'
       });
       expect(estimateConversationInputTokens).not.toHaveBeenCalled();
       expect(OpenRouterModels.getCachedInputPrice('test/empty-price')).toBeUndefined();
       expect(OpenRouterModels.getCachedInputPrice('test/free')).toBe(0);
     } finally {
       fetchModels.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
+  it('prices only the observed common input rate for the chosen route and retains an unpriced clock on disagreement', async () => {
+    const modelId = 'reader/workshop';
+    const alias = modelId + ':nitro';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: alias, cacheRequestServiceTier: 'standard' as const };
+    const facade = {
+      ...assistant,
+      getConversationCacheEstimate: jest.fn(() => clock),
+      getConversationContextBudget: jest.fn(() => ({ contextTokens: 150_000 }))
+    };
+    const catalog = [{ id: modelId, name: 'Reader', pricing: { prompt: '0.000003', completion: '0.00001' } }];
+    const endpoint = (service_tier: string, prompt: string) => ({ service_tier, pricing: { prompt } });
+    const endpoints = { endpoints: [
+      endpoint('default', '0.000003'), endpoint('default', '0.000002'), endpoint('flex', '0.0000015')
+    ] };
+    const source = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+      ok: true, json: async () => ({ data: String(url).endsWith('/endpoints') ? endpoints : catalog })
+    }) as Response);
+    OpenRouterModels.clearCache();
+    try {
+      await OpenRouterModels.fetchModels();
+      expect(projectWorkshopContextBudget(session('host'), facade as never, alias, 'standard').cacheEstimate).toEqual(clock);
+      await modelRunCapabilities.ensureModelRunCapabilities(modelId);
+      for (const requested of [modelId, alias]) {
+        const captured = { ...clock, cacheRequestModelId: requested };
+        facade.getConversationCacheEstimate.mockReturnValue(captured);
+        expect(projectWorkshopContextBudget(session('host'), facade as never, requested, 'standard').cacheEstimate).toEqual(captured);
+      }
+      const economy = { ...facade, getConversationCacheEstimate: () => ({ ...clock, cacheRequestServiceTier: 'economy' }) };
+      expect(projectWorkshopContextBudget(session('host'), economy as never, alias, 'economy').cacheEstimate?.coldRead)
+        .toMatchObject({ usd: expect.closeTo(0.225), serviceTier: 'economy' });
+      expect(facade.getConversationContextBudget).toHaveBeenLastCalledWith('conversation-host-secret-id', alias, 'economy');
+    } finally {
+      source.mockRestore();
       OpenRouterModels.clearCache();
     }
   });

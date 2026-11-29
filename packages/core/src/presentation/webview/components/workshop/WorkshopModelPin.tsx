@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { WorkshopEffectiveModel, WorkshopUnpinMode } from '@messages';
 import { FullTabModelChip, type FullTabModelChipProps } from '@components/fulltab/FullTabHeaderStatus';
 import { Icon } from '@components/shared/Icon';
+import { MODEL_SERVICE_TIER_LABEL, modelReasoningLabel } from '@components/shared/modelRunCopy';
 import { WorkshopConfirmDialog } from './WorkshopConfirmDialog';
 
 interface WorkshopModelPinProps {
@@ -14,40 +15,71 @@ interface WorkshopModelPinProps {
   onSetPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
 }
 
-interface UnpinConfirmation {
-  roomRevision: number;
-  modelId: string;
-  settingModelId: string;
+function unpinChoice(model: WorkshopEffectiveModel) {
+  const tier = model.serviceTier ?? 'standard';
+  const settingTier = model.settingServiceTier ?? 'standard';
+  const tierLabel = MODEL_SERVICE_TIER_LABEL[tier];
+  const settingTierLabel = MODEL_SERVICE_TIER_LABEL[settingTier];
+  const reasoning = model.reasoningEffort ? `${modelReasoningLabel(model.reasoningEffort)} reasoning` : undefined;
+  const settingReasoning = model.settingReasoningEffort
+    ? `${modelReasoningLabel(model.settingReasoningEffort)} reasoning` : undefined;
+  const modelChanged = model.modelId !== model.settingModelId;
+  const tierChanged = tier !== settingTier;
+  const reasoningChanged = reasoning !== settingReasoning;
+  const settingChanges = [
+    tierChanged ? settingTierLabel : undefined,
+    reasoningChanged ? settingReasoning ?? 'Default reasoning' : undefined
+  ].filter(Boolean);
+  const settingChoice = [settingTierLabel, settingReasoning].filter(Boolean).join(' at ');
+  const currentChoice = [tierLabel, reasoning].filter(Boolean).join(' at ');
+  const next = modelChanged ? model.settingLabel : settingChoice;
+  const previous = modelChanged ? model.label : currentChoice;
+  const cacheChange = modelChanged ? ' A new model starts a new provider cache.'
+    : tierChanged ? ' A new speed starts a new provider cache.' : '';
+  return {
+    tier,
+    tierLabel,
+    reasoning,
+    changed: modelChanged || tierChanged || reasoningChanged,
+    settingNote: modelChanged ? model.settingLabel : settingChanges.join(' · '),
+    settingDescription: modelChanged ? model.settingLabel : settingChanges.join(', '),
+    confirmation: `The next reply will use ${next}, the Workshop model setting, instead of ${previous}.${cacheChange}`
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
   models, model, roomRevision, disabledReason, announcement, pinRef, onSetPinned
 }) => {
-  const [confirmation, setConfirmation] = React.useState<UnpinConfirmation>();
+  const [confirmation, setConfirmation] = React.useState<string>();
   const reasonId = React.useId();
+  const choice = model && unpinChoice(model);
   const unavailable = model?.pinned === true && model.available === false;
-  const settingDiffers = model?.pinned === true && model.modelId !== model.settingModelId;
-  const canConfirm = confirmation !== undefined && model?.pinned === true && !unavailable && !disabledReason
-    && confirmation.roomRevision === roomRevision && confirmation.modelId === model.modelId
-    && confirmation.settingModelId === model.settingModelId;
+  const settingDiffers = model?.pinned === true && choice?.changed;
+  const confirmationKey = model && JSON.stringify([
+    roomRevision, model.modelId, model.settingModelId,
+    choice?.tier, model.reasoningEffort, model.settingServiceTier ?? 'standard', model.settingReasoningEffort
+  ]);
+  const canConfirm = confirmation !== undefined && confirmation === confirmationKey
+    && settingDiffers === true && !unavailable && !disabledReason;
   React.useEffect(() => {
     if (confirmation && !canConfirm) {
       setConfirmation(undefined);
     }
   }, [canConfirm, confirmation]);
 
-  let chipDetail = '';
+  const effectiveOptions = choice ? [choice.tierLabel, choice.reasoning].filter(Boolean).join(', ') : undefined;
+  let chipDetail = effectiveOptions ? `, ${effectiveOptions}` : '';
   if (model?.pinned) {
-    chipDetail = ', pinned to this session';
+    chipDetail += ', pinned to this session';
     if (unavailable) {
       chipDetail += ', no longer available';
     } else if (settingDiffers) {
-      chipDetail += `. Workshop setting: ${model.settingLabel}`;
+      chipDetail += `. Workshop setting: ${choice?.settingDescription}`;
     }
   }
 
-  const targetName = model?.label ?? 'the current Workshop model';
+  const targetName = model ? `${model.label}, ${effectiveOptions}` : 'the current Workshop model';
   const pinLabel = model?.pinned ? `Pinned to ${targetName}. Unpin this session` : `Pin this session to ${targetName}`;
   const pinTitle = model?.pinned
     ? `This session stays on ${targetName}. Press to unpin and follow the Workshop model setting.`
@@ -57,7 +89,7 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
       return;
     }
     if (settingDiffers && !unavailable) {
-      setConfirmation({ roomRevision, modelId: model.modelId, settingModelId: model.settingModelId });
+      setConfirmation(confirmationKey);
     } else {
       onSetPinned(!model.pinned, unavailable ? 'unavailable' : undefined);
     }
@@ -78,7 +110,10 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
           trigger: {
             modelLabel: model.label,
             detail: chipDetail,
-            leadingIcon: unavailable ? <Icon name="alert" size={14} /> : undefined
+            leadingIcon: unavailable ? <Icon name="alert" size={14} /> : undefined,
+            badge: choice && choice.tier !== 'standard' ? (
+              <span aria-hidden="true" className={`pm-ws-model-tier pm-ws-model-tier-${choice.tier}`}>{choice.tierLabel}</span>
+            ) : undefined
           },
           browserNotice: model.pinned
             ? `This session is pinned to ${model.label}. A choice here changes the Workshop model setting; this session keeps its pin.`
@@ -100,13 +135,13 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
       </div>
       {unavailable
         ? <span className="pm-ws-model-pin-note">Not available</span>
-        : settingDiffers && <span className="pm-ws-model-pin-note">Workshop setting: <b>{model.settingLabel}</b></span>}
+        : settingDiffers && <span className="pm-ws-model-pin-note">Workshop setting: <b>{choice?.settingNote}</b></span>}
       {disabledReason && <span className="pm-ws-visually-hidden" id={reasonId}>{disabledReason}</span>}
       <span className="pm-ws-visually-hidden" role="status">{announcement}</span>
       <WorkshopConfirmDialog
         open={canConfirm}
         title="Unpin this session?"
-        body={model ? `The next reply will use ${model.settingLabel}, the Workshop model setting, instead of ${model.label}. A new model starts a new provider cache.` : ''}
+        body={choice?.confirmation ?? ''}
         confirmLabel="Unpin"
         cancelLabel="Keep pinned"
         onConfirm={acceptConfirmation}

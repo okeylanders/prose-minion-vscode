@@ -40,14 +40,19 @@ import {
   SecretsPort
 } from '@handlers/MessageHandlerContracts';
 import { MessageRouter } from '../MessageRouter';
+import { ModelRunPreferencesRoute } from './ModelRunPreferencesRoute';
+import { serializeModelSettingWrite } from '@orchestration/ModelRunPreferences';
 import { ContextPathsSuggestionRoute } from './ContextPathsSuggestionRoute';
 import type { ContextPathSuggestions } from '@/application/services/contextPaths/ContextPathSuggestionService';
 import {
   CATEGORY_MODELS,
   CuratedOpenRouterModel,
   OpenRouterModel,
-  OpenRouterModels
+  OpenRouterModels,
+  parseOpenRouterTokenPrice,
+  withoutOpenRouterRoutingSuffix
 } from '@providers/OpenRouterModels';
+import { getCachedModelRunCapabilities, getCachedTierPricing } from '@providers/ModelRunCapabilities';
 import { getModelParameterMetadata } from '@providers/ModelParameterMetadata';
 import { WORD_SEARCH_DEFAULTS } from '@shared/constants/wordSearchDefaults';
 import {
@@ -62,6 +67,7 @@ import {
 export class ConfigurationHandler {
   // Track webview-originated config updates to prevent echo-back
   private webviewOriginatedUpdates = new Set<string>();
+  private modelBrowserRequested = false;
 
   constructor(
     private readonly aiResourceManager: AIResourceManager,
@@ -75,13 +81,15 @@ export class ConfigurationHandler {
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
     /** "Suggest from my folders" (ADR 2026-11-19 D21): its route is registered here when given. */
-    private readonly contextPathSuggestions?: ContextPathSuggestions
+    private readonly contextPathSuggestions?: ContextPathSuggestions,
+    private readonly hasWorkshopConversation?: () => boolean
   ) {}
 
   /**
    * Register message routes for configuration domain
    */
   registerRoutes(router: MessageRouter): void {
+    new ModelRunPreferencesRoute(this.settings, this.postMessage, this.hasWorkshopConversation).registerRoutes(router);
     router.register(MessageType.REQUEST_MODEL_DATA, this.handleRequestModelData.bind(this));
     router.register(MessageType.SET_MODEL_SELECTION, this.handleSetModelSelection.bind(this));
     router.register(MessageType.REQUEST_SETTINGS_DATA, this.handleRequestSettingsData.bind(this));
@@ -307,7 +315,7 @@ export class ConfigurationHandler {
       this.markWebviewOriginatedUpdate(`proseMinion.${configKey}`);
 
 
-      await this.settings.update('proseMinion', configKey, modelId ?? undefined);
+      await serializeModelSettingWrite(this.settings, () => this.settings.update('proseMinion', configKey, modelId ?? undefined));
       this.outputChannel.appendLine(
         `[ConfigurationHandler] Config saved: ${configKey} = ${modelId ?? '(follows)'}`
       );
@@ -342,9 +350,17 @@ export class ConfigurationHandler {
     }
   }
 
+  /** Replace catalog quotes in an open browser when an endpoint lookup supplies firmer evidence. */
+  refreshModelBrowserPrices(): Promise<void> | undefined {
+    if (this.modelBrowserRequested) {
+      return this.sendModelData();
+    }
+  }
+
   async sendModelData(options: { refreshCatalog?: boolean } = {}): Promise<void> {
     try {
       if (options.refreshCatalog) {
+        this.modelBrowserRequested = true;
         OpenRouterModels.clearCache();
       }
 
@@ -428,13 +444,11 @@ export class ConfigurationHandler {
 
     // OpenRouter's dynamic routing suffixes alter provider selection rather
     // than model identity, so their catalog metadata lives under the base ID.
-    const baseModelId = modelId.replace(/:(?:nitro|floor|exacto)$/, '');
+    const baseModelId = withoutOpenRouterRoutingSuffix(modelId);
     return baseModelId === modelId ? undefined : liveModelsById.get(baseModelId);
   }
 
   private buildModelOption(curated: CuratedOpenRouterModel, live?: OpenRouterModel): ModelOption {
-    const pricingAvailable = this.hasLivePricing(live);
-
     return {
       id: curated.id,
       label: curated.name,
@@ -446,15 +460,12 @@ export class ConfigurationHandler {
       expirationDate: live?.expiration_date,
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(curated.id),
-      pricing: pricingAvailable ? live?.pricing : undefined,
-      pricingAvailable,
+      ...this.modelPrice(curated.id, live),
       liveDataAvailable: Boolean(live && !live.isFallback)
     };
   }
 
   private buildCustomModelOption(modelId: string, live?: OpenRouterModel): ModelOption {
-    const pricingAvailable = this.hasLivePricing(live);
-
     return {
       id: modelId,
       label: live?.name ?? modelId,
@@ -466,20 +477,25 @@ export class ConfigurationHandler {
       expirationDate: live?.expiration_date,
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(modelId),
-      pricing: pricingAvailable ? live?.pricing : undefined,
-      pricingAvailable,
+      ...this.modelPrice(modelId, live),
       liveDataAvailable: Boolean(live && !live.isFallback)
     };
   }
 
-  private hasLivePricing(live?: OpenRouterModel): boolean {
-    if (!live || live.isFallback) {
-      return false;
+  private modelPrice(id: string, live?: OpenRouterModel): Pick<ModelOption, 'pricing' | 'pricingAvailable' | 'pricingBasis'> {
+    // Rows compare a shared reference rate across scopes. A selected tier's relative price belongs to the options bar.
+    if (getCachedModelRunCapabilities(id)) {
+      const rate = getCachedTierPricing(id, 'standard');
+      return rate ? {
+        pricingAvailable: true, pricingBasis: 'standard',
+        pricing: { prompt: String(rate.promptUsdPerToken), completion: String(rate.completionUsdPerToken) }
+      } : { pricingAvailable: false };
     }
-
-    const prompt = Number(live.pricing?.prompt);
-    const completion = Number(live.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion);
+    if (!live || live.isFallback || live.id !== id || withoutOpenRouterRoutingSuffix(id) !== id ||
+        parseOpenRouterTokenPrice(live.pricing?.prompt) === undefined || parseOpenRouterTokenPrice(live.pricing?.completion) === undefined) {
+      return { pricingAvailable: false };
+    }
+    return { pricingAvailable: true, pricingBasis: 'catalog', pricing: live.pricing };
   }
 
   private getReleaseDate(live?: OpenRouterModel): string | undefined {

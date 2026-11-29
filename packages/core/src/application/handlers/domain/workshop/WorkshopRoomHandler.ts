@@ -107,7 +107,8 @@ import type {
 import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContextTally';
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
-import { resolveWorkshopEffectiveModel } from '@/application/services/workshop/WorkshopEffectiveModel';
+import type { ModelRunPreferences } from '@messages';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -359,7 +360,9 @@ export class WorkshopRoomHandler {
     revealWorkshopRoom?: (roomId: string) => boolean,
     openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'],
     private readonly workshopHighlights?: WorkshopHighlightEditor,
-    private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant
+    private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
+    private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
+    private readonly prepareModel?: (id: string) => Promise<void> | undefined
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -412,8 +415,12 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
-        readSettingModel: () => this.readSettingModel(),
-        readPinnedModelAvailability: () => this.readEffectiveRoomModel().available,
+        prepareEffectiveModel: async () => {
+          const setting = this.readSettingModel();
+          const pin = this.session.getPinnedModel();
+          await Promise.all([this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId)]);
+        },
+        readEffectiveModel: () => this.readEffectiveRoomModel(),
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
         isRoomRunActive: () => this.activeRun !== undefined,
@@ -883,6 +890,8 @@ export class WorkshopRoomHandler {
       });
 
       try {
+        const choice = model.options instanceof Promise ? await model.options : model.options;
+        assertWorkshopDispatchAvailable(model, controller.signal);
         const result = await this.assistantToolService.startWorkshopGuestConversation({
           personaId,
           message: join.message,
@@ -895,7 +904,7 @@ export class WorkshopRoomHandler {
           capability: guestCapability,
           webResearch: this.conversationSettingsService.getWebResearch().enabled,
           contextTally: joinTally,
-          model
+          ...choice
         });
         const pendingMemory = this.replyMemory(result.content, controller.signal);
         const replyMemory = pendingMemory && await pendingMemory;
@@ -1359,7 +1368,7 @@ export class WorkshopRoomHandler {
     // A results delivery (ADR 2026-11-20 D18, D21): its frame is fitted to the room this message has left.
     const delivery = directedRun?.resultsDelivery;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
-      [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model));
+      [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model?.model));
     if (delivery && resultsFrame === undefined) {
       // Not even its summary fits: nothing is recorded or sent, and the results stay with their card (PR #296 F4).
       return { committed: false, refusalReason: 'results-do-not-fit' };
@@ -1479,6 +1488,8 @@ export class WorkshopRoomHandler {
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
     const onToken = directedRun && !delivery ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
+      const choice = model?.options instanceof Promise ? await model.options : model?.options;
+      assertWorkshopDispatchAvailable(model, controller.signal);
       const result = conversationId
         ? await this.assistantToolService.continueConversation(conversationId, modelMessage, {
             signal: controller.signal,
@@ -1487,7 +1498,7 @@ export class WorkshopRoomHandler {
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
             contextTally,
-            ...(model && { model })
+            ...choice
           })
         : await this.assistantToolService.startWorkshopPersonaConversation({
             personaId,
@@ -1511,7 +1522,7 @@ export class WorkshopRoomHandler {
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
             contextTally,
-            ...(model && { model })
+            ...choice
           });
 
       const pendingMemory = this.replyMemory(result.content, controller.signal);
@@ -1916,11 +1927,15 @@ export class WorkshopRoomHandler {
   }
 
   private readEffectiveRoomModel() {
-    return resolveWorkshopEffectiveModel(this.session.getPinnedModel(), this.readSettingModel());
+    const id = this.readSettingModel();
+    return resolveWorkshopEffectiveModel(this.session.getPinnedModel(), id, this.readModelPreferences(id));
   }
 
-  private admitPersonaModel(source: ErrorSource, composerSend = false): string | undefined {
-    const effective = this.readEffectiveRoomModel();
+  private admitPersonaModel(source: ErrorSource, composerSend = false): WorkshopPersonaAdmission | undefined {
+    const pin = this.session.getPinnedModel();
+    const setting = this.readSettingModel();
+    const saved = this.readModelPreferences(setting);
+    const effective = resolveWorkshopEffectiveModel(pin, setting, saved);
     if (effective.pinned && effective.available === false) {
       this.refreshModelState();
       const reason = `This session's pinned model, ${effective.label}, is no longer available. Unpin above to continue.`;
@@ -1932,7 +1947,7 @@ export class WorkshopRoomHandler {
       this.sendError(source, 'Choose a Workshop model before sending.');
       return undefined;
     }
-    return modelId;
+    return workshopPersonaAdmission(modelId, pin !== undefined, pin ?? saved, this.prepareModel?.(modelId));
   }
 
   private postSessionState(): void {
@@ -1941,7 +1956,13 @@ export class WorkshopRoomHandler {
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
     const session = { ...snapshot, turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
     const effectiveModel = this.readEffectiveRoomModel();
-    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService, effectiveModel.modelId);
+    // Warm the displayed models when the window catalog is ready. A cold-start
+    // send joins the same in-flight read before admitting its immutable choice.
+    if (effectiveModel.available === true) {
+      void this.prepareModel?.(effectiveModel.modelId);
+      if (effectiveModel.settingModelId !== effectiveModel.modelId) void this.prepareModel?.(effectiveModel.settingModelId);
+    }
+    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService, effectiveModel.modelId, effectiveModel.serviceTier);
     const availability = this.sessionPersistence.availability();
     const message: WorkshopSessionStateMessage = {
       type: MessageType.WORKSHOP_SESSION_STATE,

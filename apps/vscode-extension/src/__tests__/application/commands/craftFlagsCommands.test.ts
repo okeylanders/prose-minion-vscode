@@ -206,6 +206,17 @@ describe('Craft Flags', () => {
     );
   });
 
+  it('names Economy and passes the confirmed tier to the runner', async () => {
+    const plan = { ...READY, estimate: { ...READY.estimate, serviceTier: 'economy' as const } };
+    const { host, runner, gesture } = setup({ active: editor(), plan, confirm: true });
+    await runCraftFlags(host, runner);
+
+    expect(host.confirm).toHaveBeenCalledWith(expect.stringContaining('on Economy'), 'Run Craft Flags');
+    expect(runner.run).toHaveBeenCalledWith(
+      gesture, { model: plan.estimate.model, reasoningBudgeted: true, serviceTier: 'economy' }, expect.any(AbortSignal)
+    );
+  });
+
   it('offers Open Settings with no key, and Show Problems when flags were shown', async () => {
     const unconfigured = setup({ active: editor(), plan: { kind: 'unconfigured' }, choice: 'Open Settings' });
     await runCraftFlags(unconfigured.host, unconfigured.runner);

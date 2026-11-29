@@ -327,7 +327,7 @@ describe('the Workshop session model pin', () => {
     expect(requests()).toHaveLength(0);
 
     sendState(following);
-    expect(screen.getByRole('button', { name: 'Browse assistant model options. Current model: Model A' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Browse assistant model options. Current model: Model A, Standard' })).toBeTruthy();
     pin().focus();
     fireEvent.click(pin());
     expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: A, roomRevision: 1, pinned: true });
@@ -349,7 +349,7 @@ describe('the Workshop session model pin', () => {
     expect(screen.getByText('Workshop setting:')).toBeTruthy();
     expect(announcement()).toBe('');
     const chip = screen.getByRole('button', {
-      name: 'Browse assistant model options. Current model: Model A, pinned to this session. Workshop setting: Model B'
+      name: 'Browse assistant model options. Current model: Model A, Standard, pinned to this session. Workshop setting: Model B'
     });
     fireEvent.click(chip);
     const browser = within(screen.getByRole('dialog', { name: 'Assistant Model browser' }));
@@ -417,7 +417,7 @@ describe('the Workshop session model pin', () => {
     expect(screen.queryByText('Not available')).toBeNull();
     sendState({ ...pinnedAndDifferent, available: false });
     expect(screen.getByRole('button', {
-      name: 'Browse assistant model options. Current model: Model A, pinned to this session, no longer available'
+      name: 'Browse assistant model options. Current model: Model A, Standard, pinned to this session, no longer available'
     })).toBeTruthy();
     expect(screen.getByText('Not available')).toBeTruthy();
     const unpin = screen.getByRole('button', { name: 'Unpin and use Model B' });
@@ -428,12 +428,65 @@ describe('the Workshop session model pin', () => {
     expect(document.activeElement).toBe(pin());
   });
 
+  it('names a tier tag and reasoning in the pin, and confirms same-model option changes', () => {
+    const paid: WorkshopEffectiveModel = {
+      ...pinned, serviceTier: 'economy', reasoningEffort: 'low', settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    };
+    sendState(paid);
+    const chip = screen.getByRole('button', {
+      name: 'Browse assistant model options. Current model: Model A, Economy, Low reasoning, pinned to this session. Workshop setting: Standard, Medium reasoning'
+    });
+    expect(within(chip).getByText('Economy')).toBeTruthy();
+    expect(pin().getAttribute('aria-label')).toBe('Pinned to Model A, Economy, Low reasoning. Unpin this session');
+    expect(screen.getByText('Standard · Medium reasoning')).toBeTruthy();
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog', { name: 'Unpin this session?' }));
+    expect(dialog.getByText(/Standard at Medium reasoning.*instead of Economy at Low reasoning.*new speed starts a new provider cache/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toMatchObject({
+      pinned: false, modelId: A, settingModelId: A, serviceTier: 'economy', reasoningEffort: 'low',
+      settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    });
+  });
+
+  it('confirms reasoning-only changes without a cache warning', () => {
+    sendState({ ...pinned, reasoningEffort: 'low', settingReasoningEffort: 'medium' });
+    expect(screen.getByText('Medium reasoning')).toBeTruthy();
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog', { name: 'Unpin this session?' }));
+    expect(dialog.getByText(/Standard at Medium reasoning.*Standard at Low reasoning/)).toBeTruthy();
+    expect(dialog.queryByText(/starts a new provider cache/)).toBeNull();
+  });
+
+  it('asks again when the other tab changes the tier and reasoning during Unpin confirmation', () => {
+    const shown: WorkshopEffectiveModel = {
+      ...pinned, serviceTier: 'economy', reasoningEffort: 'low',
+      settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    };
+    sendState(shown);
+    fireEvent.click(pin());
+    expect(within(screen.getByRole('dialog')).getByText(/Standard at Medium reasoning/)).toBeTruthy();
+    sendState({ ...shown, settingServiceTier: 'fast', settingReasoningEffort: 'high' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Fast at High reasoning/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toMatchObject({
+      pinned: false, modelId: A, settingModelId: A, settingServiceTier: 'fast', settingReasoningEffort: 'high'
+    });
+  });
+
   it('keeps the matching cache estimate visible when the Workshop setting changes', () => {
     const contextBudget = {
       label: 'Jill', cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 120_000, cacheRequestModelId: A }
     };
     sendState(pinnedAndDifferent, { contextBudget });
     expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
+    sendState({ ...pinnedAndDifferent, serviceTier: 'economy' }, { contextBudget });
+    expect(screen.queryByText(/Est. Cache Time Remaining/)).toBeNull();
     sendState({
       modelId: B, label: 'Model B', pinned: false, settingModelId: B, settingLabel: 'Model B', available: true
     }, { contextBudget });
@@ -456,6 +509,6 @@ describe('the Workshop session model pin', () => {
       }
     });
     expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Pinned to Model A. Unpin this session' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pinned to Model A, Standard. Unpin this session' })).toBeTruthy();
   });
 });

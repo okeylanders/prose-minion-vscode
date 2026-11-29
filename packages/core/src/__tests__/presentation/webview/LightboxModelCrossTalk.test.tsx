@@ -98,10 +98,6 @@ function warmWorkshopSession(cacheModel: keyof typeof LABELS): WorkshopSessionSt
     type: MessageType.WORKSHOP_SESSION_STATE,
     source: 'extension.workshop',
     payload: {
-      effectiveModel: {
-        modelId: cacheModel, label: LABELS[cacheModel], pinned: false,
-        settingModelId: cacheModel, settingLabel: LABELS[cacheModel]
-      },
       session: {
         scope: 'open',
         participantSubjectReady: true,
@@ -137,6 +133,10 @@ function warmWorkshopSession(cacheModel: keyof typeof LABELS): WorkshopSessionSt
           },
           sources: []
         }
+      },
+      effectiveModel: {
+        modelId: cacheModel, label: LABELS[cacheModel], serviceTier: 'standard', pinned: false,
+        settingModelId: cacheModel, settingLabel: LABELS[cacheModel], settingServiceTier: 'standard'
       },
       writerProfile: { ...DEFAULT_WORKSHOP_WRITER_PROFILE },
       webResearch: { enabled: false },
@@ -218,7 +218,7 @@ describe('the Lightbox model never moves the Workshopâ€™s (Slice 4L, the writerâ
     // The symptom: the expiry stays, because the Workshop's model did not move (on cf7f260 it is gone here).
     expect(cacheIndicator()).not.toBeNull();
     expect(cacheIndicator()?.textContent).toMatch(/Est\. Cache Time Remaining: \d+ min/);
-    expect(screen.getByRole('button', { name: /^Browse assistant model options\. Current model: Workshop placeholder$/ })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Browse assistant model options\. Current model: Workshop placeholder, Standard$/ })).not.toBeNull();
     expect(host.values.assistantModel).toBe(WORKSHOP);
     expect(host.values.lightboxModel).toBe(LIGHTBOX);
     // The Workshop did hear the change (the watcher's broadcast), and it named its own model unchanged.

@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 2,
+  "sessionId": "before-pin-preferences",
+  "title": "Scripted room",
+  "createdAt": "2026-09-30T12:00:00.000Z",
+  "updatedAt": "2026-09-30T12:00:00.000Z",
+  "savedAt": "2026-09-30T12:00:00.000Z",
+  "rollingCleanHash": "6277521bc8960fff1f25b5824f26532833d7cdfda5f78a6679687ac0e2a4d58f",
+  "temporal": {
+    "schemaVersion": 1,
+    "startedAt": "2026-09-30T12:00:00.000Z",
+    "timezone": "America/Chicago",
+    "lastActivityAt": "2026-09-30T12:00:00.000Z",
+    "personaNotices": []
+  },
+  "summary": {
+    "hostPersonaId": "jill",
+    "participantPersonaIds": [
+      "jill"
+    ],
+    "turnCount": 3,
+    "excerptWordCount": 7,
+    "scope": "excerpt",
+    "excerptLabel": "Pasted excerpt",
+    "excerptIdentity": "0041a5052d01b0013617aa9edeee4504eb118ddb891dd2b9e2a2f89747aa6cb2",
+    "preview": "Host reply to \"Check the drafting room.\"."
+  },
+  "workshop": {
+    "pinnedModel": {
+      "modelId": "google/gemini-4-neon"
+    },
+    "excerpt": {
+      "text": "The first cup waits on the sill.",
+      "version": 1,
+      "source": {
+        "kind": "manual"
+      },
+      "pinnedAt": 1003
+    },
+    "scope": "excerpt",
+    "contextAttachments": [],
+    "hostContextDelivery": {
+      "revision": 0,
+      "attachments": []
+    },
+    "pendingMessageAttachments": [],
+    "threadArtifacts": [],
+    "revisions": {
+      "excerpt": 1,
+      "replacementCount": 0,
+      "context": 0
+    },
+    "counters": {
+      "attachment": 0,
+      "threadArtifact": 0,
+      "turn": 3,
+      "todo": 0,
+      "widgetConfig": 0,
+      "standingDirective": 0
+    },
+    "widgetConfigs": [],
+    "standingDirectives": [],
+    "writerSources": {
+      "host": [
+        {
+          "kind": "pin",
+          "origin": "writer",
+          "label": "Pasted excerpt",
+          "sizeChars": 32,
+          "isEstimate": true,
+          "excerptVersion": 1,
+          "deliveredAt": 1003
+        }
+      ],
+      "tools": {},
+      "guests": []
+    },
+    "turns": [
+      {
+        "id": "turn-1-system-1001",
+        "role": "system",
+        "kind": "divider",
+        "participant": "session",
+        "artifact": "session_start",
+        "excerptVersion": 0,
+        "content": "Session started.",
+        "timestamp": 1002
+      },
+      {
+        "id": "turn-2-user-1004",
+        "role": "user",
+        "kind": "message",
+        "participant": "writer",
+        "artifact": "persona_message",
+        "content": "Check the drafting room.",
+        "timestamp": 1005,
+        "excerptVersion": 1,
+        "behavior": {
+          "interactionMode": "balanced",
+          "expressionLevel": "full",
+          "relationalDepth": "attuned",
+          "carryCuesThroughSession": true,
+          "proactiveAssistance": true
+        }
+      },
+      {
+        "id": "turn-3-assistant-1006",
+        "role": "assistant",
+        "kind": "message",
+        "participant": "host",
+        "artifact": "persona_message",
+        "personaId": "jill",
+        "personaLabel": "Jill",
+        "content": "Host reply to \"Check the drafting room.\".",
+        "timestamp": 1007,
+        "excerptVersion": 1,
+        "behavior": {
+          "interactionMode": "balanced",
+          "expressionLevel": "full",
+          "relationalDepth": "attuned",
+          "carryCuesThroughSession": true,
+          "proactiveAssistance": true
+        }
+      }
+    ],
+    "participants": {
+      "host": {
+        "personaId": "jill",
+        "conversationKey": "host",
+        "lastSeenRoomTurnId": "turn-1-system-1001"
+      },
+      "toolSidecars": [],
+      "personaGuests": [],
+      "chatTarget": {
+        "kind": "host"
+      }
+    },
+    "todos": [],
+    "retainedHistoryMarks": [
+      {
+        "turnId": "turn-3-assistant-1006",
+        "conversationKey": "host",
+        "messageCount": 2,
+        "contextSourceCount": 0,
+        "writerSourceCount": 1,
+        "lastSeenRoomTurnId": "turn-1-system-1001",
+        "contextRevision": 0,
+        "origin": "commit"
+      }
+    ],
+    "lastCommittedPersonaBehavior": {
+      "interactionMode": "balanced",
+      "expressionLevel": "full",
+      "relationalDepth": "attuned"
+    }
+  },
+  "conversations": [
+    {
+      "key": "host",
+      "routingKey": "7b4633eb-ac82-4ade-8fe1-e06607ec5fb2",
+      "toolName": "workshop_persona_jill",
+      "messages": [
+        {
+          "role": "user",
+          "content": "[host] Check the drafting room."
+        },
+        {
+          "role": "assistant",
+          "content": "Host reply to \"Check the drafting room.\"."
+        }
+      ],
+      "lastActivity": 1795921184013,
+      "contextSources": [],
+      "nextArtifactNumber": 0
+    }
+  ]
+}

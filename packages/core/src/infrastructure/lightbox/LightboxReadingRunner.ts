@@ -77,11 +77,13 @@ import {
 import {
   failedLightboxGroup,
   OPENROUTER_LIGHTBOX_CATALOG,
+  readLightboxModelFacts,
   sumUsage,
   type LightboxGroupOutcome,
   type LightboxModelCatalog,
   type LightboxPricedSnapshot,
   type LightboxReadingEngines,
+  type LightboxReadingRunnerOptions,
   type LightboxRunListener,
   type LightboxRunOptions,
   type LightboxRunReservation,
@@ -90,12 +92,7 @@ import {
   type LightboxRunStart
 } from '@/infrastructure/lightbox/LightboxReadingRunContracts';
 
-export interface LightboxReadingRunnerOptions {
-  catalog?: LightboxModelCatalog;
-  mintToken?: () => string;
-  timeoutMilliseconds?: number;
-  concurrency?: number;
-}
+export type { LightboxReadingRunnerOptions } from '@/infrastructure/lightbox/LightboxReadingRunContracts';
 
 /** Long enough for a book-sized chapter to be read and answered. */
 const DEFAULT_GROUP_TIMEOUT_MILLISECONDS = 300_000;
@@ -107,6 +104,7 @@ const READING_TEMPERATURE = 0.4;
 interface ActiveRunState {
   run: LightboxActiveRun;
   controller: AbortController;
+  facts?: LightboxModelFacts;
   /** False while the press is reserved and its calls are being prepared. */
   started: boolean;
   outputCharacters: number;
@@ -157,19 +155,15 @@ export class LightboxReadingRunner {
     }));
   }
 
-  /** The Lightbox model as the estimate sees it: its id, live window and live prices. */
-  modelFacts(): LightboxModelFacts {
+  /** Resolve any pending tier/effort metadata before taking the estimate's synchronous snapshot. */
+  prepareModelFacts(): Promise<unknown> | undefined {
     const model = this.engines.getResolvedModel('lightbox');
-    if (!model) {
-      return {};
-    }
-    const contextLength = this.catalog.contextLength(model);
-    const pricing = this.catalog.pricing(model);
-    return {
-      model,
-      ...(contextLength !== undefined ? { contextLength } : {}),
-      ...(pricing ? { pricing } : {})
-    };
+    return model ? this.engines.captureRunPreferences?.('lightbox', model) : undefined;
+  }
+
+  /** The Lightbox model, options and rate the estimate and press both read. */
+  modelFacts(): LightboxModelFacts {
+    return readLightboxModelFacts(this.engines, this.catalog);
   }
 
   /**
@@ -295,6 +289,7 @@ export class LightboxReadingRunner {
       const message = calls.length === 0 ? NOTHING_TO_READ : !reservedCalls ? 'The prepared calls are not the ones this press reserved.' : NO_API_KEY;
       return { started: false, message };
     }
+    state.facts = options.facts ?? this.modelFacts();
     state.started = true;
     const { run } = state;
     this.outputChannel.appendLine(
@@ -456,6 +451,8 @@ export class LightboxReadingRunner {
         userMessage: call.userMessage,
         policy: AGENT_RUN_POLICIES.assistantWithoutResources,
         options: {
+          model: state.facts?.model,
+          ...state.facts?.completion,
           temperature: READING_TEMPERATURE,
           maxTokens: PROMPT_BUDGETS.lightbox.groupOutputTokens,
           timeoutMs: this.timeoutMilliseconds,

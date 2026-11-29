@@ -12,7 +12,8 @@ describe('live model context windows', () => {
       { id: 'fake/invalid', context_length: 0 }
     ] }) }) as never;
     await OpenRouterModels.fetchModels();
-    expect(OpenRouterModels.getCachedContextLength(' ~anthropic/claude-sonnet-5:extended ')).toBe(1_000_000);
+    expect(OpenRouterModels.getCachedContextLength(' ~anthropic/claude-sonnet-5:floor ')).toBe(1_000_000);
+    expect(OpenRouterModels.getCachedContextLength('~anthropic/claude-sonnet-5:extended')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/fallback')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/invalid')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/unknown')).toBeUndefined();

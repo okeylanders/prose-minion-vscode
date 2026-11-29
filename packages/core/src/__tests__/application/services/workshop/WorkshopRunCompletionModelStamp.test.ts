@@ -67,6 +67,16 @@ describe('completeWorkshopRun model stamp', () => {
     }
   });
 
+  it('records a Standard retry even when the provider omitted its usage', () => {
+    const serviceTiers: NonNullable<AnalysisResult['serviceTiers']> = {
+      requested: 'economy', served: ['standard'], standardFallback: 'capacity'
+    };
+    const turn = settle('It lands late.', { serviceTiers });
+    expect(turn?.serviceTiers).toEqual(serviceTiers);
+    expect(turn?.serviceTiers?.served).not.toBe(serviceTiers.served);
+    expect(turn?.usage).toBeUndefined();
+  });
+
   it('stamps an ordinary provider reply', () => {
     expect(settle('It lands late.')?.model).toEqual(MODEL);
   });

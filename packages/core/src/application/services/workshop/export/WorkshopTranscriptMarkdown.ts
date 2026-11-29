@@ -76,6 +76,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           entry.privateWith ? ' · private' : ''
         }${bookmarkSuffix(entry)}`
       ];
+      if (entry.tierNotice) lines.push(escapeInline(entry.tierNotice));
       if (entry.truncated) {
         lines.push('_Response hit the max-token limit and was truncated._');
       }

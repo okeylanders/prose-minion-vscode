@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { LabeledContextBudgetSnapshot } from '@messages';
 import { WorkshopFooterStat } from './WorkshopFooterStat';
 import { Icon } from '@components/shared/Icon';
+import { MODEL_SERVICE_TIER_LABEL } from '@components/shared/modelRunCopy';
 import { formatCompactTokens } from '@utils/contextBudget';
 import {
   GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
@@ -56,7 +57,7 @@ export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
     ? `≈ $${cold.usd > 0 && cold.usd < 0.005 ? cold.usd.toPrecision(2) : cold.usd.toFixed(2)}`
     : undefined;
   const estimateBasis = cold && price
-    ? `Estimated from this room's context, about ${formatCompactTokens(cold.contextTokens)} tokens, at ${cold.modelLabel}'s Standard input price. `
+    ? `Estimated from this room's context, about ${formatCompactTokens(cold.contextTokens)} tokens, at ${cold.modelLabel}'s ${MODEL_SERVICE_TIER_LABEL[cold.serviceTier ?? 'standard']} input price. `
     : '';
   const lead = 'The cache has likely expired; this turn reads the room at full price';
   const remaining = remainingMs < 60_000 ? '<1 min' : `${Math.ceil(remainingMs / 60_000)} min`;

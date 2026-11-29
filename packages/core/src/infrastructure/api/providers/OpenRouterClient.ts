@@ -1,3 +1,4 @@
+import { openRouterEventData } from '@providers/OpenRouterEventStream';
 /**
  * OpenRouter API Client
  * Handles communication with OpenRouter API for AI-powered analysis
@@ -10,7 +11,7 @@ import {
   InferenceRequestObservation,
   TokenUsage
 } from '@shared/types';
-import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl } from '@messages';
+import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type ModelServiceTier } from '@messages';
 import type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRouterChatContracts';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
@@ -28,6 +29,7 @@ export interface OpenRouterRequest extends OpenRouterPreparedMessages {
   model: string;
   temperature?: number;
   max_tokens?: number;
+  service_tier?: 'default' | 'flex' | 'priority';
   reasoning?: OpenRouterReasoningOptions;
   usage?: { include: boolean };
 }
@@ -47,6 +49,7 @@ export interface OpenRouterCompletionOptions {
    * PR #177 F-01). Absent, the client's own model.
    */
   model?: string;
+  serviceTier?: ModelServiceTier;
 }
 
 /**
@@ -96,6 +99,7 @@ export interface OpenRouterResponse {
     };
   };
   openrouter_metadata?: unknown;
+  service_tier?: unknown;
 }
 
 interface OpenRouterErrorPayload {
@@ -103,6 +107,7 @@ interface OpenRouterErrorPayload {
   message?: unknown;
   metadata?: {
     error_type?: unknown;
+    provider_code?: unknown;
   };
 }
 
@@ -127,11 +132,113 @@ export class OpenRouterApiError extends Error {
     message: string,
     readonly status?: number,
     readonly errorType?: string,
-    readonly retryAfterSeconds?: number
+    readonly retryAfterSeconds?: number,
+    readonly standardFallback?: StandardFallback
   ) {
     super(message);
     this.name = 'OpenRouterApiError';
   }
+}
+
+type StandardFallback = 'capacity' | 'unsupported';
+
+const SERVICE_TIER_REFUSAL_TYPES = new Set(['unsupported_service_tier', 'service_tier_not_supported']);
+const SERVICE_TIER_CAPACITY_TYPES = new Set(['service_tier_capacity_exceeded', 'flex_capacity_exceeded', 'insufficient_capacity']);
+
+function requestServiceTier(tier: ModelServiceTier | undefined): Pick<OpenRouterRequest, 'service_tier'> {
+  if (tier === 'economy') {
+    return { service_tier: 'flex' };
+  }
+  if (tier === 'fast') {
+    return { service_tier: 'priority' };
+  }
+  return tier === 'standard' ? { service_tier: 'default' } : {};
+}
+
+function reportedServiceTier(value: unknown): ModelServiceTier | undefined {
+  switch (value) {
+    case 'default':
+    case 'standard': return 'standard';
+    case 'flex': return 'economy';
+    case 'priority':
+    case 'fast': return 'fast';
+    default: return undefined;
+  }
+}
+
+/** Only a structured, pre-generation tier refusal can authorize a replay. */
+function standardFallback(
+  status: number | undefined, errorType: string | undefined, providerCode: unknown
+): StandardFallback | undefined {
+  const matches = (codes: ReadonlySet<string>) =>
+    (errorType !== undefined && codes.has(errorType)) || (typeof providerCode === 'string' && codes.has(providerCode));
+  if ((status === 400 || status === 422) && matches(SERVICE_TIER_REFUSAL_TYPES)) {
+    return 'unsupported';
+  }
+  if ((status === 503 && errorType === 'provider_overloaded')
+    || ((status === 429 || status === 503) && matches(SERVICE_TIER_CAPACITY_TYPES))) {
+    return 'capacity';
+  }
+  return undefined;
+}
+
+const PRE_GENERATION_FIELDS = new Set([
+  'id', 'model', 'object', 'created', 'provider', 'service_tier', 'system_fingerprint',
+  'openrouter_metadata', 'choices', 'usage', 'error'
+]);
+const PRE_GENERATION_CHOICE_FIELDS = new Set(['index', 'delta', 'finish_reason', 'native_finish_reason', 'logprobs']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isEmptyDelta(delta: unknown): boolean {
+  if (!isRecord(delta)) {
+    return false;
+  }
+  return Object.entries(delta).every(([field, value]) => {
+    switch (field) {
+      case 'role':
+        return value === 'assistant';
+      case 'content':
+      case 'refusal':
+      case 'reasoning':
+      case 'reasoning_content':
+        return value === null || value === '';
+      case 'annotations':
+      case 'tool_calls':
+      case 'reasoning_details':
+        return value === null || (Array.isArray(value) && value.length === 0);
+      default:
+        return false;
+    }
+  });
+}
+
+/** Only a well-shaped metadata/role event can prove that it contains no generation. */
+function isPreGenerationEnvelope(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).some(field => !PRE_GENERATION_FIELDS.has(field)) || value.usage != null) {
+    return false;
+  }
+  for (const key of ['id', 'model', 'object', 'provider', 'service_tier', 'system_fingerprint']) {
+    if (value[key] != null && typeof value[key] !== 'string') {
+      return false;
+    }
+  }
+  if ((value.created != null && typeof value.created !== 'number')
+    || (value.error != null && !isRecord(value.error))
+    || (value.openrouter_metadata != null && !isRecord(value.openrouter_metadata))) {
+    return false;
+  }
+  if (value.choices === undefined) {
+    return true;
+  }
+  return Array.isArray(value.choices) && value.choices.every(choice =>
+    isRecord(choice) && Object.keys(choice).every(field => PRE_GENERATION_CHOICE_FIELDS.has(field))
+    && (choice.index === undefined || (typeof choice.index === 'number' && Number.isSafeInteger(choice.index) && choice.index >= 0))
+    && choice.finish_reason == null && choice.native_finish_reason == null && choice.logprobs == null
+    && isEmptyDelta(choice.delta)
+  );
 }
 
 /** Normalize only the material context-compression fact; discard all raw router metadata. */
@@ -191,6 +298,9 @@ export class OpenRouterClient {
      * for context telemetry, and a model stamp must not (ADR 2026-11-03 D7).
      */
     servedModelId?: string;
+    servedServiceTier?: ModelServiceTier;
+    /** Explicit Standard routing with an absent response tier. Cache identity only. */
+    standardCacheRoute?: true;
     id?: string;
     citations?: UrlCitation[];
     /**
@@ -206,6 +316,7 @@ export class OpenRouterClient {
     const response = await this.fetchCompletion({
       model: requestedModel,
       ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
+      ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,
       max_tokens: requestedMaxOutputTokens,
       usage: { include: true },
@@ -220,7 +331,7 @@ export class OpenRouterClient {
     const data = (await response.json()) as OpenRouterResponse & { error?: OpenRouterErrorPayload };
 
     if (data.error) {
-      throw this.toApiError(data.error);
+      throw this.toApiError(data.error, undefined, undefined, isPreGenerationEnvelope(data));
     }
 
     if (!data.choices || data.choices.length === 0) {
@@ -230,9 +341,13 @@ export class OpenRouterClient {
     const usage = this.toTokenUsage(data.usage);
     const reasoningTokens = toReasoningTokens(data.usage);
     const servedModelId = reportedModelId(data.model);
+    const servedServiceTier = reportedServiceTier(data.service_tier);
+    const standardCacheRoute = options?.serviceTier === 'standard' && data.service_tier === undefined;
     const toolCalls = readOpenRouterToolCalls(data.choices[0].message.tool_calls);
     return {
       id: data.id,
+      ...(servedServiceTier && { servedServiceTier }),
+      ...(standardCacheRoute && { standardCacheRoute: true as const }),
       ...(servedModelId ? { servedModelId } : {}),
       ...(toolCalls ? { toolCalls } : {}),
       content: this.toAssistantContent(data.choices[0].message.content, toolCalls?.length ?? 0),
@@ -247,7 +362,8 @@ export class OpenRouterClient {
         data.choices[0]?.finish_reason,
         data.openrouter_metadata,
         this.estimateCacheExpiry(requestedModel, data.model || requestedModel, options, usage, requestStartedAt),
-        requestedModel
+        requestedModel,
+        servedServiceTier ?? (standardCacheRoute ? 'standard' : undefined)
       ) : undefined
     };
   }
@@ -286,6 +402,9 @@ export class OpenRouterClient {
     observation?: InferenceRequestObservation;
     /** As for `createChatCompletion`: on content and terminal chunks, once a frame named it. */
     servedModelId?: string;
+    servedServiceTier?: ModelServiceTier;
+    /** Explicit Standard routing with an absent response tier. Cache identity only. */
+    standardCacheRoute?: true;
     citations?: UrlCitation[];
     /** On the terminal chunk only: the stream's function calls, stitched whole. */
     toolCalls?: OpenRouterToolCall[];
@@ -297,6 +416,7 @@ export class OpenRouterClient {
       model: requestedModel,
       ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
       stream: true,
+      ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,
       max_tokens: requestedMaxOutputTokens,
       stream_options: { include_usage: true },
@@ -313,12 +433,13 @@ export class OpenRouterClient {
     }
 
     const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
 
     try {
       let finishReason: string | undefined;
       let usage: TokenUsage | undefined;
+      let rawServiceTier: unknown;
+      let servedServiceTier: ModelServiceTier | undefined;
+      let inferenceStarted = false;
       let reasoningTokens: number | undefined;
       let responseModel = requestedModel;
       let servedModelId: string | undefined;
@@ -333,97 +454,91 @@ export class OpenRouterClient {
         const toolCalls = toolCallAssembler.finish();
         return { ...terminalFacts(), ...(toolCalls ? { toolCalls } : {}) };
       };
-      const terminalFacts = () => ({
-        token: '',
-        done: true,
-        id: responseId,
-        usage,
-        ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
-        finishReason,
-        ...(servedModelId ? { servedModelId } : {}),
-        observation: usage ? this.toObservation(
-          responseModel,
-          requestedMaxOutputTokens,
+      const terminalFacts = () => {
+        const standardCacheRoute = options?.serviceTier === 'standard' && rawServiceTier === undefined;
+        return {
+          token: '',
+          done: true,
+          id: responseId,
           usage,
+          ...(servedServiceTier && { servedServiceTier }),
+          ...(standardCacheRoute && { standardCacheRoute: true as const }),
+          ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
           finishReason,
-          routerMetadata,
-          this.estimateCacheExpiry(requestedModel, responseModel, options, usage, requestStartedAt),
-          requestedModel
-        ) : undefined,
-        citations
-      });
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+          ...(servedModelId ? { servedModelId } : {}),
+          observation: usage ? this.toObservation(
+            responseModel,
+            requestedMaxOutputTokens,
+            usage,
+            finishReason,
+            routerMetadata,
+            this.estimateCacheExpiry(requestedModel, responseModel, options, usage, requestStartedAt),
+            requestedModel,
+            servedServiceTier ?? (standardCacheRoute ? 'standard' : undefined)
+          ) : undefined,
+          citations
+        };
+      };
+      for await (const data of openRouterEventData(reader)) {
+        if (data === '[DONE]') {
+          terminalEmitted = true;
+          yield terminal();
+          return;
+        }
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmedLine = line.trim();
-          if (!trimmedLine || !trimmedLine.startsWith('data: ')) {
-            continue;
+        try {
+          const parsed = JSON.parse(data);
+          inferenceStarted ||= !isPreGenerationEnvelope(parsed);
+          if (parsed.error) {
+            throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted);
+          }
+          if (typeof parsed.id === 'string' && parsed.id) {
+            responseId = parsed.id;
+          }
+          const delta = parsed.choices?.[0]?.delta;
+          const token = delta?.content || '';
+          const finish = parsed.choices?.[0]?.finish_reason;
+          const chunkUsage = this.toTokenUsage(parsed.usage);
+          if (parsed.service_tier !== undefined) {
+            rawServiceTier = parsed.service_tier;
+            servedServiceTier = reportedServiceTier(rawServiceTier);
           }
 
-          const data = trimmedLine.slice(6);
-          if (data === '[DONE]') {
-            terminalEmitted = true;
-            yield terminal();
-            return;
+          if (finish) {
+            finishReason = finish;
           }
-
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.error) {
-              throw this.toApiError(parsed.error);
-            }
-            if (typeof parsed.id === 'string' && parsed.id) {
-              responseId = parsed.id;
-            }
-            const delta = parsed.choices?.[0]?.delta;
-            const token = delta?.content || '';
-            const finish = parsed.choices?.[0]?.finish_reason;
-            const chunkUsage = this.toTokenUsage(parsed.usage);
-
-            if (finish) {
-              finishReason = finish;
-            }
-            if (chunkUsage) usage = chunkUsage;
-            reasoningTokens = toReasoningTokens(parsed.usage) ?? reasoningTokens;
-            const chunkModel = reportedModelId(parsed.model);
-            const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
-            if (chunkModel) {
-              responseModel = chunkModel;
-              servedModelId = chunkModel;
-            }
-            if (parsed.openrouter_metadata !== undefined) routerMetadata = parsed.openrouter_metadata;
-            const chunkCitations = this.toUrlCitations(
-              delta?.annotations ?? parsed.choices?.[0]?.message?.annotations
-            );
-            if (chunkCitations?.length) citations = this.mergeUrlCitations(citations, chunkCitations);
-            toolCallAssembler.add(delta?.tool_calls);
-
-            if (token) {
-              // The model rides with the content too, so a stream the provider
-              // breaks off after content still says who wrote it (D7).
-              yield { token, done: false, ...(servedModelId ? { servedModelId } : {}) };
-            } else if (namesNewModel) {
-              // A frame that only names the model still reaches the caller at
-              // once: a stream that ends or errors before its terminal chunk
-              // must not lose it (Astra F-03).
-              yield { token: '', done: false, servedModelId };
-            }
-
-          } catch (error) {
-            if (error instanceof OpenRouterApiError) {
-              throw error;
-            }
-            // Log for debugging but don't fail the stream
-            this.outputChannel?.appendLine(
-              `[OpenRouterClient] Skipped malformed JSON chunk: ${error instanceof Error ? error.message : String(error)}`
-            );
+          if (chunkUsage) usage = chunkUsage;
+          reasoningTokens = toReasoningTokens(parsed.usage) ?? reasoningTokens;
+          const chunkModel = reportedModelId(parsed.model);
+          const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
+          if (chunkModel) {
+            responseModel = chunkModel;
+            servedModelId = chunkModel;
           }
+          if (parsed.openrouter_metadata !== undefined) routerMetadata = parsed.openrouter_metadata;
+          const chunkCitations = this.toUrlCitations(
+            delta?.annotations ?? parsed.choices?.[0]?.message?.annotations
+          );
+          if (chunkCitations?.length) citations = this.mergeUrlCitations(citations, chunkCitations);
+          toolCallAssembler.add(delta?.tool_calls);
+
+          if (token) {
+            // The model rides with the content too, so a stream the provider
+            // breaks off after content still says who wrote it (D7).
+            yield { token, done: false, ...(servedModelId ? { servedModelId } : {}) };
+          } else if (namesNewModel) {
+            // A frame that only names the model still reaches the caller at
+            // once: a stream that ends or errors before its terminal chunk
+            // must not lose it (Astra F-03).
+            yield { token: '', done: false, servedModelId };
+          }
+        } catch (error) {
+          if (error instanceof OpenRouterApiError) {
+            throw error;
+          }
+          // Unreadable data cannot establish that the provider did no work.
+          inferenceStarted = true;
+          this.outputChannel?.appendLine('[OpenRouterClient] Skipped unreadable event-stream data');
         }
       }
       if (!terminalEmitted && (finishReason || usage)) yield terminal();
@@ -474,9 +589,11 @@ export class OpenRouterClient {
   private async readApiError(response: Response): Promise<OpenRouterApiError> {
     const body = await response.text();
     let payload: OpenRouterErrorPayload | undefined;
+    let preGeneration = false;
     try {
-      const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload };
+      const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload; choices?: unknown[]; usage?: unknown };
       payload = parsed.error;
+      preGeneration = isRecord(payload) && isPreGenerationEnvelope(parsed);
     } catch {
       // Plain-text/HTML gateway bodies are third-party diagnostics. Keep a
       // bounded, one-line excerpt so they cannot flood the Output channel or
@@ -486,7 +603,8 @@ export class OpenRouterClient {
     return this.toApiError(
       payload ?? { message: this.unstructuredErrorBody(body) },
       response.status,
-      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+      preGeneration
     );
   }
 
@@ -503,7 +621,8 @@ export class OpenRouterClient {
   private toApiError(
     payload: OpenRouterErrorPayload,
     fallbackStatus?: number,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    preGeneration = false
   ): OpenRouterApiError {
     const payloadStatus = typeof payload.code === 'number' ? payload.code : undefined;
     const status = fallbackStatus && fallbackStatus !== 200 ? fallbackStatus : payloadStatus;
@@ -517,7 +636,8 @@ export class OpenRouterClient {
       `OpenRouter API error${status ? ` ${status}` : ''}: ${message}`,
       status,
       errorType,
-      retryAfterSeconds
+      retryAfterSeconds,
+      preGeneration ? standardFallback(status, errorType, payload.metadata?.provider_code) : undefined
     );
   }
 
@@ -624,7 +744,8 @@ export class OpenRouterClient {
     finishReason: string | undefined,
     routerMetadata: unknown,
     estimatedCacheExpiresAt?: number,
-    cacheRequestModelId?: string
+    cacheRequestModelId?: string,
+    cacheServiceTier?: ModelServiceTier
   ): InferenceRequestObservation {
     const contextCompression = normalizeContextCompression(routerMetadata);
     if (routerMetadata !== undefined && contextCompression === 'unknown') {
@@ -641,8 +762,8 @@ export class OpenRouterClient {
       requestedMaxOutputTokens,
       finishReason,
       contextCompression,
-      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined
-        ? { estimatedCacheExpiresAt, cacheRequestModelId } : {}),
+      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined && cacheServiceTier !== undefined
+        ? { estimatedCacheExpiresAt, cacheRequestModelId, ...(cacheServiceTier !== 'standard' && { cacheRequestServiceTier: cacheServiceTier }) } : {}),
       measuredAt: Date.now()
     };
   }

@@ -265,17 +265,19 @@ function decodeWorkshopPersistedSessionEnvelope(
 /** The archive also contains opaque provider routing and cache timing, neither of which is writer content. */
 export function workshopArchiveContent(entry: unknown): unknown {
   if (!isRecord(entry)) { return entry; }
-  const { routingKey, estimatedCacheExpiresAt, cacheRequestModelId, ...content } = entry;
+  const { routingKey, estimatedCacheExpiresAt, cacheRequestModelId, cacheRequestServiceTier, ...content } = entry;
   return content;
 }
 
 function archiveCacheMetadata(entry: unknown, strict: boolean): unknown {
   if (!isRecord(entry)) { return entry; } // Participant history is validated independently at import.
   const key = entry.routingKey;
-  const clockPresent = entry.estimatedCacheExpiresAt !== undefined || entry.cacheRequestModelId !== undefined;
+  const clockPresent = entry.estimatedCacheExpiresAt !== undefined
+    || entry.cacheRequestModelId !== undefined || entry.cacheRequestServiceTier !== undefined;
   const validKey = conversationRoutingKey(key);
   const invalidKey = key !== undefined && !validKey;
-  const invalidClock = clockPresent && (!validKey || !conversationCacheEstimate(entry.estimatedCacheExpiresAt, entry.cacheRequestModelId));
+  const invalidClock = clockPresent && (!validKey ||
+    !conversationCacheEstimate(entry.estimatedCacheExpiresAt, entry.cacheRequestModelId, entry.cacheRequestServiceTier));
   if (!invalidKey && !invalidClock) { return entry; }
   if (strict) { throw new Error('Invalid conversation cache metadata in Workshop checkpoint.'); }
   // A malformed hint in a writer-owned file cannot invalidate an otherwise usable history.
@@ -284,6 +286,7 @@ function archiveCacheMetadata(entry: unknown, strict: boolean): unknown {
   if (invalidClock) {
     delete entry.estimatedCacheExpiresAt;
     delete entry.cacheRequestModelId;
+    delete entry.cacheRequestServiceTier;
   }
   return entry;
 }

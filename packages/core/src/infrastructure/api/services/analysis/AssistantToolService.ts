@@ -42,6 +42,7 @@ import {
   AgentRunUnavailableError
 } from '@orchestration/AgentRunEngine';
 import {
+  AgentRunOptions,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
   AnyAgentCapability,
@@ -51,6 +52,7 @@ import {
 import { AGENT_RUN_POLICIES, resolveWorkshopParticipantPolicy } from '@orchestration/AgentRunPolicies';
 import type {
   ConfiguredResourceRef,
+  ModelServiceTier,
   WorkshopConversationBehavior,
   WorkshopExcerpt,
   WorkshopPersonaId,
@@ -90,7 +92,7 @@ import type { OpenRouterWebSearchTool } from '@providers/OpenRouterClient';
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions {
+export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
   /** Model captured by the caller for this persona run. */
   model?: string;
   /** AbortSignal for cancellation support */
@@ -675,7 +677,12 @@ export class AssistantToolService {
       policy: AGENT_RUN_POLICIES.workshopHost,
       capability: streamingOptions.capability,
       options: {
-        ...(streamingOptions?.model && { model: streamingOptions.model }),
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
@@ -698,6 +705,7 @@ export class AssistantToolService {
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -749,7 +757,12 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(streamingOptions.capability),
       ...(streamingOptions.capability ? { capability: streamingOptions.capability } : {}),
       options: {
-        ...(streamingOptions?.model && { model: streamingOptions.model }),
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions.signal,
@@ -770,6 +783,7 @@ export class AssistantToolService {
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -816,7 +830,12 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(capability),
       capability,
       options: {
-        ...(streamingOptions?.model && { model: streamingOptions.model }),
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
@@ -839,6 +858,7 @@ export class AssistantToolService {
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -1052,13 +1072,13 @@ export class AssistantToolService {
     this.currentAssistantEngine()?.discardConversation(conversationId);
   }
 
-  getConversationContextBudget(conversationId: string | undefined, model?: string): ContextBudgetSnapshot | undefined {
-    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId, model);
+  getConversationContextBudget(conversationId: string | undefined, model?: string, serviceTier?: ModelServiceTier): ContextBudgetSnapshot | undefined {
+    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId, model, serviceTier);
   }
 
   /** Agent-fetched manifest rows for a retained conversation (Phase 7). */
-  getConversationCacheEstimate(conversationId: string | undefined, model?: string): ConversationCacheEstimate | undefined {
-    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId, model);
+  getConversationCacheEstimate(conversationId: string | undefined, model?: string, serviceTier?: ModelServiceTier): ConversationCacheEstimate | undefined {
+    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId, model, serviceTier);
   }
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {

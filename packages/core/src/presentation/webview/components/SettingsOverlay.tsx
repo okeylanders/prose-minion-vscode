@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ModelScope, ModelOption, MessageType, FollowingModelScope, MODEL_SCOPE_FOLLOWS, isFollowingModelScope } from '@shared/types';
-import { modelFollowLabel } from '@components/shared/modelFollowing';
+import { MODEL_FOLLOW_COPY, modelFollowLabel } from '@components/shared/modelFollowing';
+import { ModelSelector } from '@components/shared/ModelSelector';
 import { UnsavedWorkshopSessionsSettings } from './settings/UnsavedWorkshopSessionsSettings';
 import type { UnsavedWorkshopSessions } from '../hooks/domain/useWorkshopSessions';
 import { SettingsSupport } from '@components/SettingsSupport';
@@ -13,7 +14,7 @@ import type { UseContextPathsSuggestionReturn } from '@hooks/domain/useContextPa
 import { ContextPathsSuggestionSheet } from '@components/settings/ContextPathsSuggestionSheet';
 import { UseWordFrequencySettingsReturn } from '../hooks/domain/useWordFrequencySettings';
 import { UseWordSearchSettingsReturn } from '../hooks/domain/useWordSearchSettings';
-import { RECOMMENDED_MODELS, CATEGORY_MODELS } from '@providers/OpenRouterModels';
+import { CATEGORY_MODELS } from '@providers/OpenRouterModels';
 import { VSCodeAPI } from '../types/vscode';
 
 type SettingsOverlayProps = {
@@ -90,45 +91,36 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
   const getContextPathsSetting = <K extends keyof typeof contextPathsSettings.settings>(key: K) => contextPathsSettings.settings[key];
 
   const renderModelSelect = (scope: ModelScope, label: string, help?: string, note?: string) => {
-    // Use CATEGORY_MODELS for category scope, modelOptions for others
-    const isCategory = scope === 'category';
-    const availableModels = isCategory
-      ? CATEGORY_MODELS.map(m => ({ id: m.id, label: m.name }))
+    const availableModels = scope === 'category'
+      ? CATEGORY_MODELS.map(model => modelOptions.find(option => option.id === model.id) ?? { id: model.id, label: model.name })
       : modelOptions;
-
-    // A following scope with no model of its own shows its "Same as Workshop (…)" choice, value ''.
     const follows = isFollowingModelScope(scope) ? scope : undefined;
-    const currentModel = follows && followingModelScopes.includes(follows) ? '' : modelSelections[scope] || '';
-    const modelList = isCategory ? CATEGORY_MODELS : RECOMMENDED_MODELS;
-    const isCustomModel = currentModel && !modelList.find(m => m.id === currentModel);
-    const choose = (modelId: string) => (follows && modelId === '' ? onFollowModel(follows) : onModelChange(scope, modelId));
+    const following = follows !== undefined && followingModelScopes.includes(follows);
+    const currentModel = follows && following ? modelSelections[MODEL_SCOPE_FOLLOWS[follows]] : modelSelections[scope];
+    const options = currentModel && !availableModels.some(option => option.id === currentModel)
+      ? [{ id: currentModel, label: `${currentModel} (Custom)` }, ...availableModels]
+      : availableModels;
+    const follow = follows ? {
+      label: modelFollowLabel(follows, modelSelections[MODEL_SCOPE_FOLLOWS[follows]], modelOptions),
+      description: MODEL_FOLLOW_COPY[follows].description,
+      following,
+      onFollow: () => onFollowModel(follows)
+    } : undefined;
 
     return (
-      <label className="settings-label">
-        <div className="settings-label-title">{label}</div>
-        <select
+      <div className="settings-label">
+        <ModelSelector
+          scope={scope}
+          label={label}
+          options={options}
           value={currentModel}
-          onChange={(e) => choose(e.target.value)}
-          className="settings-input"
-        >
-          {follows && (
-            <option value="">{modelFollowLabel(follows, modelSelections[MODEL_SCOPE_FOLLOWS[follows]], modelOptions)}</option>
-          )}
-          {/* Show current custom model if exists */}
-          {isCustomModel && (
-            <option value={currentModel}>
-              {currentModel} (Custom)
-            </option>
-          )}
-
-          {/* Available models */}
-          {availableModels.map(opt => (
-            <option key={opt.id} value={opt.id}>{opt.label}</option>
-          ))}
-        </select>
+          follow={follow}
+          onChange={onModelChange}
+          onOpenBrowser={() => modelsSettings.requestModelData(true)}
+        />
         {help && <div className="settings-description">{help}</div>}
         {note && <div className="settings-description">{note}</div>}
-      </label>
+      </div>
     );
   };
 

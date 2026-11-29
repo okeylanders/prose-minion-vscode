@@ -74,6 +74,15 @@ export class WorkshopParticipantRoster {
     return this.host.conversationId !== undefined;
   }
 
+  /** Only persona conversations use the Workshop model scope. */
+  hasPersonaConversation(): boolean {
+    if (this.hasHostConversation()) return true;
+    for (const guest of this.personaGuests.values()) {
+      if (guest.liveness === 'live' && guest.conversationId !== undefined) return true;
+    }
+    return false;
+  }
+
   getHostConversationId(): string | undefined {
     return this.host.conversationId;
   }

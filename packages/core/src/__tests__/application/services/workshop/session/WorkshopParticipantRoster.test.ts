@@ -9,6 +9,20 @@ import {
 } from '@/application/services/workshop/session/WorkshopParticipantRoster';
 
 describe('WorkshopParticipantRoster', () => {
+  it('counts live host and guest conversations for Workshop speed changes', () => {
+    const roster = new WorkshopParticipantRoster();
+    roster.adoptToolSidecar('prose', 'tool-conversation', 'turn-report');
+    expect(roster.hasPersonaConversation()).toBe(false);
+
+    roster.adoptPersonaGuest('margot', 'guest-conversation', 'turn-head');
+    expect(roster.hasPersonaConversation()).toBe(true);
+    roster.dismissPersonaGuest('margot');
+    expect(roster.hasPersonaConversation()).toBe(false);
+
+    roster.setHostConversationId('host-conversation');
+    expect(roster.hasPersonaConversation()).toBe(true);
+  });
+
   it('distinguishes scope-lock tombstones from persona-selection locks', () => {
     const roster = new WorkshopParticipantRoster();
 

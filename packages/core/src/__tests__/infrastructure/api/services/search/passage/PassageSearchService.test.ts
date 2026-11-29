@@ -29,7 +29,9 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { PassageSearchPlan, PassageSearchProgress, PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import { PASSAGE_SEARCH_PROMPTS, buildPassageSearchMessage } from '@services/search/passage/PassageSearchMessages';
 import type { PassageSearchOrganizer } from '@services/search/passage/PassageSearchOrganizer';
-import type { PassageSearchModelFacts } from '@services/search/passage/PassageSearchPrices';
+import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { liveCatalogFacts, type PassageSearchModelFacts } from '@services/search/passage/PassageSearchPrices';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import {
   PASSAGE_MODEL,
@@ -132,6 +134,28 @@ describe('PassageSearchService.plan', () => {
     expect(plan.estimate.usd).toBeGreaterThan(0);
   });
 
+  it('plans without a dollar estimate when the Standard endpoint pool disagrees with itself despite a catalog price', async () => {
+    const { manager, promptLoader, log, runInitial } = createService();
+    const catalog = [{ id: PASSAGE_MODEL, pricing: { prompt: '0.00001', completion: '0.00002' } }];
+    const endpoints = { endpoints: ['0.00001', '0.00003'].map(prompt => ({
+      service_tier: 'default', pricing: { prompt, completion: '0.00002' }
+    })) };
+    const source = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+      ok: true, json: async () => ({ data: String(url).endsWith('/endpoints') ? endpoints : catalog })
+    }) as Response);
+    OpenRouterModels.clearCache();
+    try {
+      await ensureModelRunCapabilities(PASSAGE_MODEL);
+      const prices = liveCatalogFacts(log as never, async () => ({ serviceTier: 'standard' }));
+      const service = new PassageSearchService(manager as never, promptLoader as never, prices, log as never);
+      expect((await planOf(service)).estimate).not.toHaveProperty('usd');
+      expect(runInitial).not.toHaveBeenCalled();
+    } finally {
+      source.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
   it('still plans, without a price, when the catalog cannot be read', async () => {
     const { service } = createService([], { facts: new Error('offline: /secret/path') });
     const plan = await planOf(service);
@@ -186,7 +210,7 @@ describe('PassageSearchService.run', () => {
         policy: AGENT_RUN_POLICIES.passageSearch,
         options: { model: PASSAGE_MODEL, temperature: 0, maxTokens: plan.ceilings.readOutputTokens }
       });
-      expect(request.options).not.toHaveProperty('reasoning');
+      expect(request.options.reasoning).toBeUndefined();
       expect(request).not.toHaveProperty('capability');
     });
     const sent = requests.reduce((total, request) => total + estimateRequestTokens([
@@ -194,6 +218,22 @@ describe('PassageSearchService.run', () => {
       { role: 'user', content: request.userMessage }
     ]), 0);
     expect(sent).toBe(plan.estimate.reads.inputTokens);
+  });
+
+  it('holds the priced tier and effort across all reads and the inline organizing pass', async () => {
+    const initial = { serviceTier: 'economy', reasoning: { effort: 'low' } } as const;
+    const organizer = organizerOf();
+    const options: HostOptions = { facts: { completion: initial }, organizer };
+    const { service, runInitial } = createService([TOOK, NONE, GLANCED], options);
+    const original = await planOf(service, { organize: true });
+    options.facts = { completion: { serviceTier: 'fast', reasoning: { effort: 'high' } } };
+    expect((await planOf(service, { organize: true })).planKey).not.toBe(original.planKey);
+    await service.run(original);
+    expect(runInitial).toHaveBeenCalledTimes(3);
+    for (const [request] of runInitial.mock.calls) expect(request.options).toMatchObject(initial);
+    expect(organizer.organize).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      completion: initial
+    }));
   });
 
   it('returns checked instances in reading order, with the host\'s counts and summed usage', async () => {
