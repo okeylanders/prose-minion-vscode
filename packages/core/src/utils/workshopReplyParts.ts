@@ -25,7 +25,7 @@ export function parseWorkshopReplyParts(text: string, streaming = false): Worksh
   for (const [index, line] of lines.entries()) {
     const candidate = /^ {0,3}(<.*)$/.exec(line)?.[1].trimEnd();
     if (!fence && candidate === WORKSHOP_REPLY_SPLIT_MARKER) {
-      chunks.push(pending.join('\n').trim());
+      chunks.push(pending.join('\n'));
       pending = [];
       consumed = true;
       continue;
@@ -41,22 +41,26 @@ export function parseWorkshopReplyParts(text: string, streaming = false): Worksh
   if (!consumed) {
     return { content: text };
   }
-  chunks.push(pending.join('\n').trim());
+  chunks.push(pending.join('\n'));
 
   const parts: string[] = [];
   let part = '';
-  for (const chunk of chunks) {
-    if (!chunk) {
+  for (const [index, raw] of chunks.entries()) {
+    // Only blank lines adjacent to a consumed marker are structural. Keep
+    // indentation and trailing spaces on every content line (Markdown can
+    // assign meaning to both), as well as the outer edges of the reply.
+    const chunk = stripMarkerAdjacentBlanks(raw, index > 0, index < chunks.length - 1);
+    if (!chunk.trim()) {
       continue;
     }
     part = part ? part + PART_SEPARATOR + chunk : chunk;
-    if (part.length >= minPartCharacters && parts.length < maxParts - 1) {
+    if (part.trim().length >= minPartCharacters && parts.length < maxParts - 1) {
       parts.push(part);
       part = '';
     }
   }
   if (part) {
-    if (part.length < minPartCharacters && parts.length) {
+    if (part.trim().length < minPartCharacters && parts.length) {
       parts[parts.length - 1] += PART_SEPARATOR + part;
     } else {
       parts.push(part);
@@ -71,6 +75,21 @@ export function parseWorkshopReplyParts(text: string, streaming = false): Worksh
     content += next;
   }
   return { content, ...(replyPartStarts.length && { replyPartStarts }) };
+}
+
+function stripMarkerAdjacentBlanks(text: string, atStart: boolean, atEnd: boolean): string {
+  const lines = text.split('\n');
+  if (atStart) {
+    while (lines.length && /^[ \t]*$/.test(lines[0])) {
+      lines.shift();
+    }
+  }
+  if (atEnd) {
+    while (lines.length && /^[ \t]*$/.test(lines[lines.length - 1])) {
+      lines.pop();
+    }
+  }
+  return lines.join('\n');
 }
 
 /** Persisted boundaries are additive and can only slice canonical Markdown parts. */
@@ -91,7 +110,7 @@ export function isWorkshopReplyPartStarts(content: string, value: unknown): valu
 }
 
 function isReplyPart(text: string): boolean {
-  return text.length >= WORKSHOP_REPLY_SPLIT_SHAPE.minPartCharacters && text === text.trim();
+  return text.trim().length >= WORKSHOP_REPLY_SPLIT_SHAPE.minPartCharacters;
 }
 
 export function workshopReplyParts(content: string, starts?: readonly number[]): string[] {
