@@ -1,5 +1,6 @@
 import { LogSink, SettingsStore } from '@/platform';
 import {
+  openRouterFailureFacts,
   OpenRouterApiError,
   OpenRouterClient,
   type OpenRouterInferenceUsage,
@@ -1107,7 +1108,7 @@ export class AgentRunEngine {
         if (providerCallCouldHaveRun(error)) {
           onFailedRequest({
             calledServiceTier: options.serviceTier,
-            ...(error instanceof OpenRouterApiError ? error.inferenceFacts : undefined)
+            ...openRouterFailureFacts(error)
           });
         }
         throw error;
@@ -1120,7 +1121,7 @@ export class AgentRunEngine {
           onFailedRequest({
             calledServiceTier: 'standard',
             standardFallback: retry,
-            ...(retryError instanceof OpenRouterApiError ? retryError.inferenceFacts : undefined)
+            ...openRouterFailureFacts(retryError)
           });
         }
         throw retryError;
@@ -1258,6 +1259,13 @@ export class AgentRunEngine {
         if (classification === 'text') options.onToken(chunk.token);
       }
     } catch (error) {
+      const facts = openRouterFailureFacts(error);
+      if (facts) {
+        inferenceUsage = facts.inferenceUsage;
+        reasoningTokens = inferenceUsage.reasoningTokens;
+        servedModelId = facts.servedModelId ?? servedModelId;
+        servedServiceTier = facts.servedServiceTier;
+      }
       if (this.isAbortError(error)) {
         cancelled = true;
       } else if (
@@ -1265,13 +1273,6 @@ export class AgentRunEngine {
         && this.hasVisibleStreamedContent(content, classification, visibilityGuard)
       ) {
         finishReason = AGENT_RUN_INTERRUPTED_FINISH_REASON;
-        const facts = error.inferenceFacts;
-        if (facts) {
-          inferenceUsage = facts.inferenceUsage;
-          reasoningTokens = inferenceUsage.reasoningTokens;
-          servedModelId = facts.servedModelId ?? servedModelId;
-          servedServiceTier = facts.servedServiceTier;
-        }
         this.outputChannel?.appendLine(
           `[AgentRunEngine] Provider interrupted a stream after visible content `
           + `(status=${error.status ?? 'unknown'}, type=${error.errorType ?? 'unknown'}); `

@@ -371,6 +371,58 @@ describe('exact inference usage evidence', () => {
     }
   });
 
+  it.each([
+    [false, false], [false, true], [true, false], [true, true]
+  ])('records one interrupted call (abort=%s, usage reported=%s)', async (abort, reported) => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    const controller = new AbortController();
+    const frames = reported ? [
+      { usage: { cost: 0, prompt_tokens: 42, prompt_tokens_details: { cached_tokens: 0 } } },
+      { usage: { cost: null, completion_tokens_details: { reasoning_tokens: 3 } } }
+    ] : [];
+    const body = new ReadableStream<Uint8Array>({
+      pull(stream) {
+        const frame = frames.shift();
+        if (frame) {
+          stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+        } else if (abort) {
+          controller.abort();
+          stream.error(controller.signal.reason);
+        } else {
+          stream.error(new TypeError('Stream disconnected'));
+        }
+      }
+    }, { highWaterMark: 0 });
+    global.fetch = jest.fn(async () => new Response(body));
+    const onToken = jest.fn();
+    const evidence = [{
+      purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy',
+      ...(reported && { billedCostUsd: 0, promptTokens: 42, cachedPromptTokens: 0, reasoningTokens: 3 })
+    }];
+    try {
+      const run = engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken, signal: controller.signal }
+      });
+      if (abort) {
+        const result = await run;
+        expect(result.cancelled).toBe(true);
+        expect(result.inferenceCalls).toEqual(evidence);
+      } else {
+        await expect(run.catch(error => {
+          expect(inferenceCallsFromError(error)).toEqual(evidence);
+          throw error;
+        })).rejects.toThrow('Stream disconnected');
+      }
+      expect(onToken).not.toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it('retains a single receipt when a visible stream ends with an accounting error frame', async () => {
     const model = 'placeholder/model';
     const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
