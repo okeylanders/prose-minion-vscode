@@ -24,7 +24,7 @@ function splitRoom() {
 describe('part-level reactions across Workshop session operations', () => {
   it('keeps indented Markdown and a literal indented marker through streaming, settlement, save, reopen and exports', async () => {
     const first = '    const left = 1;\n    <prose-minion-split/>\n    const right = 2;';
-    const second = '    const next = 3;\nA deliberate hard break  \ncontinues here.';
+    const second = '    <prose-minion-split/>\n    const next = 3;\nA deliberate hard break  \ncontinues here.';
     const raw = `${first}\n\n<prose-minion-split/>\n\n${second}`;
     const expected = `${first}\n\n${second}`;
     const streamed = parseWorkshopReplyParts(raw, true);

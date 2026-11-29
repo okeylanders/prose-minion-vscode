@@ -40,7 +40,7 @@ describe('Workshop persona reply parts', () => {
 
   it('preserves indented Markdown and hard-break spaces while removing only marker-adjacent blank lines', () => {
     const first = '    const left = 1;\n    <prose-minion-split/>\n    const right = 2;';
-    const second = '    const next = 3;\nA line with a hard break  \ncontinues here.';
+    const second = '    <prose-minion-split/>\n    const next = 3;\nA line with a hard break  \ncontinues here.';
     const source = `${first}\n  \n${marker}\n\n${second}`;
     const expected = `${first}\n\n${second}`;
     for (const streaming of [true, false]) {
