@@ -22,6 +22,26 @@ describe('live model context windows', () => {
     expect(OpenRouterModels.getCachedContextLength('anthropic/claude-sonnet-5')).toBeUndefined();
   });
 
+  it('requires exact availability for variants while retaining genuine routing aliases', async () => {
+    const paid = 'inclusionai/ling-3.2-flash';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ data: [{ id: paid }, { id: '~custom/prose' }] })
+    }) as never;
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBeUndefined();
+    await OpenRouterModels.fetchModels();
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBe(false);
+    for (const suffix of [':nitro', ':floor', ':exacto']) {
+      expect(OpenRouterModels.getCachedAvailability('~' + paid + suffix)).toBe(true);
+    }
+    expect(OpenRouterModels.getCachedAvailability('~custom/prose:nitro')).toBe(true);
+    OpenRouterModels.clearCache();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ data: [{ id: paid + ':free' }] })
+    }) as never;
+    await OpenRouterModels.fetchModels();
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBe(true);
+  });
+
   it('prefers literal alias and variant ids over conflicting normalized catalog entries', async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [
       { id: 'anthropic/claude-sonnet-5', context_length: 1_000_000 },

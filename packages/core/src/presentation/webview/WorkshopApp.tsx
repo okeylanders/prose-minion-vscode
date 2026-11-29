@@ -616,10 +616,11 @@ export const WorkshopApp: React.FC = () => {
       ? 'Wait for the session to be ready.'
       : undefined;
   const cacheEstimate = workshop.contextBudget?.cacheEstimate;
-  const effectiveCacheEstimate = cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+  // Tool clocks are already checked by the host against the tool's own scope.
+  const effectiveCacheEstimate = workshop.chatTarget.kind === 'tool' || cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
     ? cacheEstimate : undefined;
   const unpinUnavailableModel = () => {
-    workshop.setModelPinned(false);
+    workshop.setModelPinned(false, 'unavailable');
     modelPinRef.current?.focus();
   };
   // Sprint 13A §9: the empty thread's quick starts run against the excerpt,

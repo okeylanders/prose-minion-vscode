@@ -654,8 +654,9 @@ export class WorkshopSessionPersistenceCoordinator {
   setModelPin(
     request: WorkshopSetModelPinMessage['payload'],
     readSettingModel: () => string,
-    runActive: () => boolean
-  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed'> {
+    runActive: () => boolean,
+    readPinnedModelAvailability?: () => boolean | undefined
+  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
@@ -668,6 +669,10 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       if (request.pinned && (!setting.trim() || setting.trim() !== setting)) return 'model-changed';
       if (request.pinned === Boolean(pinned)) return 'unchanged';
+      if (!request.pinned && pinned && pinned.modelId !== setting && request.unpinMode !== 'confirmed'
+        && (request.unpinMode !== 'unavailable' || readPinnedModelAvailability?.() !== false)) {
+        return 'unpin-confirmation-required';
+      }
       this.session.setPinnedModel(request.pinned ? { modelId: setting } : undefined);
       this.markDirty('model-pin');
       return 'updated';
