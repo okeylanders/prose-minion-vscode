@@ -1,7 +1,7 @@
 /**
- * A persona's passage-search request (ADR 2026-11-20 D19–D21), rendered by
- * `WorkshopTurnBubble` under the reply beside its other cards. The card's
- * state is the host's (`passageSearchRequest.view`); this draws it.
+ * A persona's paid-search request (ADR 2026-11-20 D19–D21), rendered by
+ * `WorkshopTurnBubble` under the reply beside its other cards. Category
+ * Search and Passage Search share the actions; the host projects their views.
  *
  * - **Pending:** the question, where it would look, and the price: the
  *   count of calls first, then the estimate, then the model, ending with
@@ -23,11 +23,14 @@ import * as React from 'react';
 import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
 import { passageSearchCallsShare } from '@utils/passageSearchPanel';
 import type {
+  WorkshopCategorySearchCounts,
+  WorkshopPassageSearchCounts,
   WorkshopPassageSearchAction,
   WorkshopPassageSearchProgress,
   WorkshopPassageSearchScope,
   WorkshopTurn
 } from '@messages';
+import { workshopCategorySearchCountsWords } from '@shared/constants/workshopCategorySearchWords';
 import { workshopPassageSearchPlaceWords } from '@shared/utils/workshopPassageSearchPlaces';
 import {
   WORKSHOP_PASSAGE_SEARCH_CANCELLED,
@@ -77,8 +80,9 @@ export function workshopPassageSearchProgressWords(progress: WorkshopPassageSear
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls: WorkshopPassageSearchControls }> = ({ turn, controls }) => {
-  const card = turn.passageSearchRequest;
+export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: WorkshopPassageSearchControls }> = ({ turn, controls }) => {
+  const category = turn.categorySearchRequest;
+  const card = category ?? turn.passageSearchRequest;
   const view = card?.view ?? { status: 'pending' as const };
   const pending = card !== undefined && view.status === 'pending';
   const { onEstimate } = controls;
@@ -93,10 +97,18 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
     return null;
   }
   const persona = turn.personaLabel ?? 'the persona';
+  const searchLabel = category ? 'Category search' : 'Passage search';
+  const summarize = (counts: WorkshopCategorySearchCounts | WorkshopPassageSearchCounts) =>
+    'words' in counts ? workshopCategorySearchCountsWords(counts) : workshopPassageSearchCountsWords(counts);
+  const completedWords = view.status === 'ready' || view.status === 'delivered' ? summarize(view.counts) : undefined;
   const estimate = controls.estimates.get(turn.id);
   const waiting = controls.busy.get(turn.id);
   const disabled = controls.locked || waiting !== undefined;
   const note = controls.feedback.get(turn.id);
+  // Category completions repeat the summary in their live feedback. Keep it
+  // announced once while leaving only any distinct outcome visible.
+  const displayedNote = category && completedWords && note?.startsWith(completedWords)
+    ? note.slice(completedWords.length).trim() : note;
   const progress = controls.progress.get(turn.id) ?? (view.status === 'running' ? view.progress : undefined);
   const stopPressed = controls.stopping?.has(turn.id) === true;
   const button = (label: string, onClick: () => void, off = disabled) => (
@@ -111,7 +123,9 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
           <>
             {/* The sidebar's drawing: the line centered over a bar of calls read. Once Stop is pressed the bar only moves. */}
             <PassageSearchProgressBar
-              line={stopPressed ? 'Stopping…' : workshopPassageSearchProgressWords(progress)}
+              line={stopPressed ? 'Stopping…' : category
+                ? progress ? `Checking ${progress.done} of ${progress.planned} · ${progress.found} found` : 'Starting the search…'
+                : workshopPassageSearchProgressWords(progress)}
               share={stopPressed ? undefined : passageSearchCallsShare(progress)}
             />
             <div className="pm-cps-actions">{button('Stop', () => controls.onStop(turn.id), false)}</div>
@@ -120,7 +134,7 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
       case 'ready':
         return (
           <>
-            <div className="pm-cps-applied">{workshopPassageSearchCountsWords(view.counts)}</div>
+            <div className="pm-cps-applied">{completedWords}</div>
             {view.sending
               ? <div className="pm-cps-applied">Sending the results to {persona}…</div>
               : (
@@ -134,13 +148,14 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
               )}
           </>
         );
-      case 'delivered':
+      case 'delivered': {
+        const found = 'words' in view.counts ? view.counts.words : view.counts.instances;
         return (
           <>
             <div className="pm-cps-applied">
-              {workshopPassageSearchCountsWords(view.counts)}{' '}
-              {view.shown < view.counts.instances
-                ? `${persona} was sent ${view.shown} of ${view.counts.instances} instances; the report has them all.`
+              {completedWords}{' '}
+              {view.shown < found
+                ? `${persona} was sent ${view.shown} of ${found} ${category ? 'matching terms' : 'instances'}; the report has them all.`
                 : `Sent to ${persona}.`}
             </div>
             <div className="pm-cps-actions">
@@ -150,6 +165,7 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
             </div>
           </>
         );
+      }
       default:
         return (
           <>
@@ -177,11 +193,17 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
     }
   })();
   return (
-    <section className="pm-cps-sheet pm-ws-passage-search-card" aria-label={`Passage search ${persona} asked for`}>
-      <div className="pm-cps-applies">Passage search: {card.question}</div>
+    <section className={`pm-cps-sheet pm-ws-paid-search-card${category ? '' : ' pm-ws-passage-search-card'}`}
+      aria-label={`${searchLabel} ${persona} asked for`}>
+      <div className="pm-cps-applies">{searchLabel}: {'category' in card ? card.category : card.question}</div>
       <div className="pm-cps-applied">Where: {workshopPassageSearchScopeWords(card.scopes)}</div>
+      {category && <div className="pm-cps-applied">
+        <span>Options: {category.relevance} · {category.ngramMode} · {category.wordLimit.toLocaleString()} terms at most</span>
+      </div>}
       {body}
-      {note && <div className="pm-cps-status" role="status">{note}</div>}
+      {note && <div className={displayedNote ? 'pm-cps-status' : 'pm-ws-visually-hidden'} role="status">{displayedNote || note}</div>}
     </section>
   );
 };
+
+export { WorkshopPaidSearchCard as WorkshopPassageSearchCard };

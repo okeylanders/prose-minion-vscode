@@ -18,7 +18,7 @@ import {
   NGramMode,
   MinOccurrences
 } from '@messages';
-import { CategoryRelevance, CategoryWordLimit } from '@shared/types';
+import { CATEGORY_SEARCH_DEFAULTS, CategoryRelevance, CategoryWordLimit } from '@shared/types';
 
 type SearchSubtool = 'word' | 'category';
 
@@ -150,13 +150,13 @@ export const useSearch = (): UseSearchReturn => {
   const [categorySearchLoading, setCategorySearchLoading] = React.useState<boolean>(false);
   const [categorySearchError, setCategorySearchError] = React.useState<string | null>(null);
   const [categorySearchRelevance, setCategorySearchRelevance] = React.useState<CategoryRelevance>(
-    persisted?.categorySearchRelevance ?? 'focused'
+    persisted?.categorySearchRelevance ?? CATEGORY_SEARCH_DEFAULTS.relevance
   );
   const [categorySearchWordLimit, setCategorySearchWordLimit] = React.useState<CategoryWordLimit>(
-    persisted?.categorySearchWordLimit ?? 50
+    persisted?.categorySearchWordLimit ?? CATEGORY_SEARCH_DEFAULTS.wordLimit
   );
   const [categorySearchNgramMode, setCategorySearchNgramMode] = React.useState<NGramMode>(
-    persisted?.categorySearchNgramMode ?? 'words'
+    persisted?.categorySearchNgramMode ?? CATEGORY_SEARCH_DEFAULTS.ngramMode
   );
   const [categorySearchMinOccurrences, setCategorySearchMinOccurrences] = React.useState<MinOccurrences>(
     persisted?.categorySearchMinOccurrences ?? 2

@@ -3213,6 +3213,7 @@ describe('architectural boundaries', () => {
     expect(messageModules).toEqual([
       'bookmarkBrowser.ts',
       'bookmarks.ts',
+      'categorySearch.ts',
       'context.ts',
       'creativeVariations.ts',
       'editOffers.ts',

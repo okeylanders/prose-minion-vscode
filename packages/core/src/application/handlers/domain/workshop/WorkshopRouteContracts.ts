@@ -97,9 +97,10 @@ export type WorkshopDirectedRun = WorkshopEditOfferDirectedRun | WorkshopResults
  */
 export interface WorkshopResultsDeliveryRun {
   readonly resultsDelivery: {
+    readonly kind?: 'passage' | 'category';
     readonly frame: (window: CapabilityContextWindow | undefined) => string | undefined;
     readonly markRequestTurn: (turnId: string) => WorkshopTurn | undefined;
-    readonly completion: () => Pick<WorkshopRunCompletionInput, 'notAdopted' | 'passageSearchDelivery'>;
+    readonly completion: () => Pick<WorkshopRunCompletionInput, 'notAdopted' | 'passageSearchDelivery' | 'categorySearchDelivery'>;
   };
   readonly displayText: string;
   readonly message: string;

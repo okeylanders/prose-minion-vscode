@@ -1196,6 +1196,14 @@
   color: var(--pm-amber);
   margin: 2px 0 0;
 }
+[data-pm-surface="workshop"] .pm-ws-paid-search-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-paid-search-card .pm-cps-actions button {
+  max-width: 100%;
+  white-space: normal;
+}
 [data-pm-surface="workshop"] .pm-ws-turn-body {
   font-size: 13.5px;
   line-height: 1.65;

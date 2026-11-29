@@ -27,8 +27,16 @@ export function workshopPassageSearchEngineRequest(
   card: Pick<WorkshopPassageSearchRequest, 'question' | 'scopes'>,
   excerptText: string | undefined
 ): PassageSearchRequest | 'no-excerpt' {
+  const scopes = workshopPaidSearchScopes(card.scopes, excerptText);
+  return scopes === 'no-excerpt' ? scopes : { question: card.question, scopes, organize: true };
+}
+
+/** Translate only authorized card scopes. The host resolves each catalog identity when pricing. */
+export function workshopPaidSearchScopes(
+  stored: WorkshopPassageSearchRequest['scopes'], excerptText: string | undefined
+): PassageSearchScope[] | 'no-excerpt' {
   const scopes: PassageSearchScope[] = [];
-  for (const scope of card.scopes) {
+  for (const scope of stored) {
     if (scope.kind === 'group') {
       // A narrowed group stays a group (S43): the engine reads only its files the patterns find.
       scopes.push({ kind: 'group', group: scope.group, ...(scope.match ? { match: [...scope.match] } : {}) });
@@ -40,7 +48,7 @@ export function workshopPassageSearchEngineRequest(
       return 'no-excerpt';
     }
   }
-  return { question: card.question, scopes, organize: true };
+  return scopes;
 }
 
 /** A plan as the card shows it: the key, the counts, the price when one is known, and the model. */

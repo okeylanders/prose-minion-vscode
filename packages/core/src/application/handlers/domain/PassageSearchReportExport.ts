@@ -14,8 +14,10 @@
  */
 
 import * as path from 'path';
-import type { PassageSearchResultView } from '@messages';
+import { randomUUID } from 'node:crypto';
+import type { CategorySearchResult, PassageSearchResultView } from '@messages';
 import type { FileSystem, LogSink, ShellService, Workspace } from '@/platform';
+import { formatCategorySearchAsMarkdown } from '@shared/utils/categorySearchReport';
 import { formatPassageSearchReport } from '@shared/utils/passageSearchReport';
 
 const LOG = '[PassageSearchReport]';
@@ -64,17 +66,28 @@ export class PassageSearchReportExport {
   }
 
   async save(result: PassageSearchResultView): Promise<PassageSearchReportOutcome> {
+    const name = passageSearchReportFileName((this.ports.now ?? (() => new Date()))());
+    return this.saveReport(name, () => formatPassageSearchReport(result), `${result.instances.length} instance(s)`);
+  }
+
+  /** Open the same report the sidebar shows, from the room's checked and held result. */
+  async openCategory(result: CategorySearchResult): Promise<boolean> {
+    const outcome = await this.saveReport(`category-search-${randomUUID()}.md`,
+      () => formatCategorySearchAsMarkdown(result), `${result.matchedWords.length} word(s)`);
+    return outcome.status === 'saved' && outcome.opened;
+  }
+
+  private async saveReport(fileName: string, render: () => string, count: string): Promise<PassageSearchReportOutcome> {
     const root = this.ports.workspace.workspaceFolders()[0];
     if (!root) {
       this.log.appendLine(`${LOG} Save refused (no-workspace).`);
       return { status: 'failed', reason: 'no-workspace' };
     }
-    const fileName = passageSearchReportFileName((this.ports.now ?? (() => new Date()))());
     const directory = path.join(root.path, ...REPORTS);
     const absolutePath = path.join(directory, fileName);
     try {
       await this.ports.fileSystem.createDirectory(directory);
-      await this.ports.fileSystem.writeFile(absolutePath, new TextEncoder().encode(formatPassageSearchReport(result)));
+      await this.ports.fileSystem.writeFile(absolutePath, new TextEncoder().encode(render()));
     } catch (error) {
       this.log.appendLine(`${LOG} Save failed (${faultKindOf(error)}).`);
       return { status: 'failed', reason: 'save-failed' };
@@ -87,7 +100,7 @@ export class PassageSearchReportExport {
       opened = false;
       this.log.appendLine(`${LOG} Saved, but the report could not be opened (${faultKindOf(error)}).`);
     }
-    this.log.appendLine(`${LOG} Saved: ${result.instances.length} instance(s), opened ${opened ? 'yes' : 'no'}.`);
+    this.log.appendLine(`${LOG} Saved: ${count}, opened ${opened ? 'yes' : 'no'}.`);
     return { status: 'saved', filePath: [...REPORTS, fileName].join('/'), opened };
   }
 }

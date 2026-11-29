@@ -68,6 +68,7 @@ import {
   cloneWorkshopLocationsProposal
 } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
 import type { WorkshopLocationsGroupAnswer, WorkshopLocationsProposalCard } from '@messages';
+import * as categorySearchRecords from './categorySearch/WorkshopCategorySearchRecords';
 import * as passageSearchRecords from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import * as todoRows from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
 import { isContextPathGroup, TokenUsage } from '@shared/types';
@@ -1902,7 +1903,8 @@ export class WorkshopSessionService {
     highlights?: WorkshopTurn['highlights'],
     serviceTiers?: WorkshopTurn['serviceTiers'],
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
-    replyPartStarts?: readonly number[]
+    replyPartStarts?: readonly number[],
+    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2030,6 +2032,7 @@ export class WorkshopSessionService {
       turn.locationsProposal = cloneWorkshopLocationsProposal(locationsProposal);
     }
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
+    categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
     todoRows.commitWorkshopReplyTodoStatusOnReply(isHost || isGuest, todoStatus, turn, (id, status, closedBy) => this.setTodoStatus(id, status, closedBy));
@@ -2188,7 +2191,12 @@ export class WorkshopSessionService {
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
 
-  /** A passage search (ADR 2026-11-20 D18, D20): the writer's Cancel on its card, and the mark on a delivery's request turn. */
+  /** A paid search: the writer's cancellation and the mark on a delivery's request turn (ADR 2026-11-20 D18, D20). */
+  cancelCategorySearch = (turnId: string): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, categorySearchRecords.cancelWorkshopCategorySearchOnTurn);
+  markCategorySearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, turn => categorySearchRecords.markWorkshopCategorySearchResultsTurn(turn, cardTurnId));
+
   cancelPassageSearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, passageSearchRecords.cancelWorkshopPassageSearchOnTurn);
   markPassageSearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>

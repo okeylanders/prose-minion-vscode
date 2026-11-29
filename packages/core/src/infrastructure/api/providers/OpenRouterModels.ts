@@ -1440,12 +1440,7 @@ export class OpenRouterModels {
       return undefined;
     }
     const live = this.findCachedModel(model);
-    const raw: unknown = live?.pricing?.prompt;
-    if (!live || live.isFallback || (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim()))) {
-      return undefined;
-    }
-    const price = Number(raw);
-    return Number.isFinite(price) && price >= 0 ? price : undefined;
+    return live && !live.isFallback ? parseOpenRouterTokenPrice(live.pricing?.prompt) : undefined;
   }
 
   /**

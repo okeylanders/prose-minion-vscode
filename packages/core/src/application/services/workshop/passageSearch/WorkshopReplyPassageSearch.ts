@@ -110,17 +110,17 @@ export async function resolveWorkshopReplyPassageSearch(
   if (!request) {
     return { reply, check: { kind: 'none' } };
   }
-  const checked = await checkRequest(request, room);
-  return { reply, check: typeof checked === 'string' ? { kind: 'dropped', code: checked } : { kind: 'card', card: checked } };
+  const checked = await checkWorkshopSearchScopes(request.scopes, room);
+  return { reply, check: typeof checked === 'string' ? { kind: 'dropped', code: checked } : { kind: 'card', card: { question: request.question, scopes: checked } } };
 }
 
-async function checkRequest(
-  request: WorkshopPassageSearchDraft,
+export async function checkWorkshopSearchScopes(
+  draft: WorkshopPassageSearchDraft['scopes'],
   room: WorkshopReplyPassageSearchRoom
-): Promise<WorkshopPassageSearchRequest | WorkshopPassageSearchDropCode> {
+): Promise<WorkshopPassageSearchScope[] | WorkshopPassageSearchDropCode> {
   const groups: ContextPathGroup[] = [];
   const narrowings: ContextGroupMatchRequest[] = [];
-  for (const scope of request.scopes) {
+  for (const scope of draft) {
     if (scope.kind === 'excerpt') {
       if (!room.hasExcerpt) {
         return 'no-excerpt';
@@ -162,7 +162,7 @@ async function checkRequest(
     }
   }
   const scopes: WorkshopPassageSearchScope[] = [];
-  for (const scope of request.scopes) {
+  for (const scope of draft) {
     if (scope.kind === 'excerpt') {
       scopes.push({ kind: 'excerpt' });
     } else if (scope.kind === 'group') {
@@ -191,7 +191,7 @@ async function checkRequest(
       scopes.push({ kind: 'file', group: file.group, path: file.relativePath });
     }
   }
-  return { question: request.question, scopes };
+  return scopes;
 }
 
 /** The one file `{ group, path }` names in the listing: the exact path, else the one path equal to it but for letter case. */

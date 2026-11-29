@@ -39,7 +39,7 @@ import { WorkshopMemoryReceiptLine, WorkshopTurnMemoryCards, workshopSaveToMemor
 import { WorkshopTurnFileEdits } from './fileEdits/WorkshopTurnFileEdits';
 import { WorkshopTodoReceipt, type WorkshopTodoReceiptControls } from './todos/WorkshopTodoReceipt';
 import { WorkshopLocationsProposalCard, type WorkshopLocationsProposalControls } from './locations/WorkshopLocationsProposalCard';
-import { WorkshopPassageSearchCard, WorkshopPassageSearchResultsLine, type WorkshopPassageSearchControls } from './passageSearch/WorkshopPassageSearchCard';
+import { WorkshopPaidSearchCard, WorkshopPassageSearchResultsLine, type WorkshopPassageSearchControls } from './passageSearch/WorkshopPassageSearchCard';
 import { WorkshopTurnFoot } from './editOffers/WorkshopTurnFoot';
 import type { WorkshopEditOfferControls } from './editOffers/WorkshopEditOfferChip';
 import { WorkshopEditOfferAnswerLine, WorkshopEditOfferRequestLine } from './editOffers/WorkshopEditOfferLines';
@@ -568,7 +568,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
     if (turn.editOfferRequest) {
       return <WorkshopEditOfferRequestLine turn={turn} request={turn.editOfferRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
     }
-    if (turn.passageSearchResults) {
+    if (turn.passageSearchResults || turn.categorySearchResults) {
       return <WorkshopPassageSearchResultsLine turn={turn} identity={turnIdentity} />;
     }
     if (turn.kind === 'message') {
@@ -805,7 +805,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} />}
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
-      {passageSearch && turn.passageSearchRequest && <WorkshopPassageSearchCard turn={turn} controls={passageSearch} />}
+      {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
       <div className="pm-ws-turn-actions">
         <button type="button" aria-label={split ? 'Copy whole reply' : undefined} onClick={() => onCopy(turn.content, turn)}>
           <Icon name="copy" size={13} /> Copy

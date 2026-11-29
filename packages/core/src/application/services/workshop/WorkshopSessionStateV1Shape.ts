@@ -72,6 +72,7 @@ import { assertWorkshopProjectMemoryDeliveryShape } from '@/application/services
 import { assertWorkshopReactionDeliveryShape } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
 import { assertWorkshopLocationsProposalShape } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
+import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import { assertWorkshopTrailerOutcomesShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
 import { assertWorkshopTodoClosedByShape, assertWorkshopTodoStatusChangesShape } from '@/application/services/workshop/session/WorkshopTodoStatusRecords';
@@ -654,6 +655,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'locationsProposal',
       'highlights',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
+      'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
       'passageSearchResults',
       'passageSearchDelivery',
@@ -772,6 +774,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
     assertWorkshopHighlightRecord(turn, path);
   }
   assertWorkshopPassageSearchShapes(turn, path);
+  assertWorkshopCategorySearchShapes(turn, path);
   if (turn.todoStatusChanges !== undefined) {
     assertWorkshopTodoStatusChangesShape(turn.todoStatusChanges, `${path}.todoStatusChanges`, turn);
   }

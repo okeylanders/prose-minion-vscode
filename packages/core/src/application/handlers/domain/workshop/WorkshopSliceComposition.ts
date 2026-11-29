@@ -21,6 +21,7 @@ import { WorkshopHighlightProposal } from './WorkshopHighlightProposal';
 import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
+import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
@@ -521,6 +522,10 @@ export class WorkshopSliceComposition {
   replyTodoStatus = (reply: string) => this.todoHandler.replyTodoStatus(reply);
 
   /** A reply's passage-search request, checked before completion (ADR 2026-11-20 D17); no await without the tag. */
+  replyCategorySearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyCategorySearch(reply, {
+    hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
+  });
+
   replyPassageSearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyPassageSearch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   });

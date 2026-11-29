@@ -38,22 +38,22 @@ export class TextSourceResolver {
     private readonly output?: LogSink
   ) {}
 
-  async resolve(spec: TextSourceSpec): Promise<ResolvedTextSource> {
+  async resolve(spec: TextSourceSpec, includeFiles = false): Promise<ResolvedTextSource> {
     switch (spec.mode) {
       case 'selection':
-        return this.resolveSelection(spec);
+        return this.resolveSelection(spec, includeFiles);
       case 'activeFile':
-        return this.resolveActiveFile(spec);
+        return this.resolveActiveFile(spec, includeFiles);
       case 'manuscript':
-        return this.resolveManuscript(spec);
+        return this.resolveManuscript(spec, includeFiles);
       case 'chapters':
-        return this.resolveChapters(spec);
+        return this.resolveChapters(spec, includeFiles);
       default:
         throw new Error('Unsupported text source mode');
     }
   }
 
-  private async resolveSelection(spec: TextSourceSpec): Promise<ResolvedTextSource> {
+  private async resolveSelection(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
     // Validate the placeholder when provided
     if (spec.pathText && spec.pathText.trim() !== '[selected text]') {
       throw new Error('Invalid selection token. Leave as [selected text] or pick another source.');
@@ -68,10 +68,11 @@ export class TextSourceResolver {
       text: selection.text,
       relativePaths: [selection.relativePath],
       displayPath: selection.relativePath,
+      ...(includeFiles && { files: [{ relative: '[selected text]', text: selection.text }] }),
     };
   }
 
-  private async resolveActiveFile(spec: TextSourceSpec): Promise<ResolvedTextSource> {
+  private async resolveActiveFile(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
     const filePath = await this.resolveSingleFilePath(spec.pathText);
     if (!filePath) {
       throw new Error('Active file not found. Provide a valid path.');
@@ -79,10 +80,11 @@ export class TextSourceResolver {
 
     const content = await this.readFileUtf8(filePath);
     const relativePath = this.workspace.asRelativePath(filePath, false);
-    return { text: content, relativePaths: [relativePath], displayPath: relativePath };
+    return { text: content, relativePaths: [relativePath], displayPath: relativePath,
+      ...(includeFiles && { files: [{ relative: relativePath, absolute: filePath, text: content }] }) };
   }
 
-  private async resolveManuscript(spec: TextSourceSpec): Promise<ResolvedTextSource> {
+  private async resolveManuscript(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
     const patterns = this.getManuscriptPatterns(spec.pathText);
     const matches = await this.findFilesAcrossWorkspaces(patterns);
     const unique: string[] = [];
@@ -101,21 +103,19 @@ export class TextSourceResolver {
       throw new Error('No manuscript files matched the provided patterns.');
     }
 
-    const parts: string[] = [];
-    const relativePaths: string[] = [];
+    const files: NonNullable<ResolvedTextSource['files']> = [];
 
     for (const filePath of unique) {
       const rel = this.workspace.asRelativePath(filePath, false);
-      relativePaths.push(rel);
-      const content = await this.readFileUtf8(filePath);
-      parts.push(content);
+      files.push({ relative: rel, absolute: filePath, text: await this.readFileUtf8(filePath) });
     }
 
-    const aggregated = parts.join('\n\n');
-    return { text: aggregated, relativePaths, displayPath: relativePaths.join(', ') };
+    const relativePaths = files.map(file => file.relative);
+    return { text: files.map(file => file.text).join('\n\n'), relativePaths, displayPath: relativePaths.join(', '),
+      ...(includeFiles && { files }) };
   }
 
-  private async resolveChapters(spec: TextSourceSpec): Promise<ResolvedTextSource> {
+  private async resolveChapters(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
     const patterns = this.getChaptersPatterns(spec.pathText);
     const matches = await this.findFilesAcrossWorkspaces(patterns);
     const unique: string[] = [];
@@ -134,18 +134,16 @@ export class TextSourceResolver {
       throw new Error('No chapter files matched the provided patterns.');
     }
 
-    const parts: string[] = [];
-    const relativePaths: string[] = [];
+    const files: NonNullable<ResolvedTextSource['files']> = [];
 
     for (const filePath of unique) {
       const rel = this.workspace.asRelativePath(filePath, false);
-      relativePaths.push(rel);
-      const content = await this.readFileUtf8(filePath);
-      parts.push(content);
+      files.push({ relative: rel, absolute: filePath, text: await this.readFileUtf8(filePath) });
     }
 
-    const aggregated = parts.join('\n\n');
-    return { text: aggregated, relativePaths, displayPath: relativePaths.join(', ') };
+    const relativePaths = files.map(file => file.relative);
+    return { text: files.map(file => file.text).join('\n\n'), relativePaths, displayPath: relativePaths.join(', '),
+      ...(includeFiles && { files }) };
   }
 
   private async resolveSingleFilePath(pathText?: string): Promise<string | undefined> {
@@ -230,9 +228,8 @@ export class TextSourceResolver {
         try {
           const found = await this.workspace.findFiles(folder.path, pattern, this.defaultExcludeGlob());
           results.push(...found);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          this.output?.appendLine(`[TextSourceResolver] Error searching ${pattern}: ${message}`);
+        } catch {
+          this.output?.appendLine('[TextSourceResolver] File listing failed');
         }
       }
     }
