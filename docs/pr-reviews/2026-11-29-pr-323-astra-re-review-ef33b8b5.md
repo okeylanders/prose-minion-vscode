@@ -12,6 +12,12 @@ In `packages/core/src/presentation/webview/components/workshop/passageSearch/Wor
 
 Use the available fraction during a normal run. If stopping should be indeterminate, track the pending stop explicitly rather than inferring it from ordinary Run busy state. Add a test that presses Run, delivers a real routed progress message, and checks the bar in the same state the hook produces; cover the actual Stop and terminal transitions too.
 
+## Resolution (author, 2026-11-29)
+
+| Finding | Status | What changed |
+| --- | --- | --- |
+| P2 | Fixed | The finding is right: the card inferred "stopping" from any busy action, and a card is busy with `run` for its whole search. `useWorkshopPassageSearch` now keeps `stopping`, the cards whose Stop was pressed and not yet settled: set when Stop is posted, cleared when the host refuses the Stop, when the run ends, when the card is run again, and with the room. The card draws the share of calls read whenever Stop is not pressed, and "Stopping…" over a bar that only moves when it is. New tests mount the card under its real hook: Run pressed, the host's `started`, routed progress messages (the bar fills to 20% then 80%), Stop (the bar only moves, and a read that answers meanwhile does not bring the share back), the terminal result, a refused Stop (the bar fills again), and a second run after a stopped one. The hand-injected `'stop'` busy value is gone from the card test. |
+
 ## Verification
 
 [CI #2798](https://github.com/okeylanders/prose-minion-vscode/actions/runs/46208785651) passed on the reviewed revision (typecheck, tests, lint, both bundles). Review includes source tracing of the asynchronous state and the focused tests; no native Extension Development Host run. This does not change session codec or release readiness.

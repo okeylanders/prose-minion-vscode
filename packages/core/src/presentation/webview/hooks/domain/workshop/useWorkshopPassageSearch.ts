@@ -55,6 +55,11 @@ export interface WorkshopPassageSearchState {
   busy: ReadonlyMap<string, WorkshopPassageSearchAction>;
   /** A running search's progress, by turn id. */
   progress: ReadonlyMap<string, WorkshopPassageSearchProgress>;
+  /**
+   * The cards whose Stop was pressed and not yet settled, by turn id. Kept apart from `busy`: a card is busy with
+   * `run` for its whole search, and Stop rides beside it.
+   */
+  stopping: ReadonlySet<string>;
   /** The host's words for a card's last outcome, by turn id. */
   feedback: ReadonlyMap<string, string>;
 }
@@ -123,6 +128,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
   const [busy, setBusy] = React.useState<ReadonlyMap<string, WorkshopPassageSearchAction>>(new Map());
   const [progress, setProgress] = React.useState<ReadonlyMap<string, WorkshopPassageSearchProgress>>(new Map());
   const [feedback, setFeedback] = React.useState<ReadonlyMap<string, string>>(new Map());
+  const [stopping, setStopping] = React.useState<ReadonlySet<string>>(new Set());
   // The room these maps describe. A new one empties them in this render, so nothing under it draws or asks from the last room's.
   const [mapsRoom, setMapsRoom] = React.useState(roomKey);
   if (mapsRoom !== roomKey) {
@@ -131,6 +137,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
     setBusy(new Map());
     setProgress(new Map());
     setFeedback(new Map());
+    setStopping(new Set());
   }
   /** The room on screen, for answers that arrive later; set before any effect below can post. */
   const shownRoom = React.useRef(roomKey);
@@ -139,6 +146,21 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
   estimatesRef.current = estimates;
   const busyRef = React.useRef(new Map<string, WorkshopPassageSearchAction>());
   const ids = React.useRef({ prefix: `ws-passage-search-${Math.random().toString(36).slice(2, 10)}`, count: 0 });
+
+  const setCardStopping = React.useCallback((turnId: string, on: boolean) => {
+    setStopping((current) => {
+      if (current.has(turnId) === on) {
+        return current;
+      }
+      const next = new Set(current);
+      if (on) {
+        next.add(turnId);
+      } else {
+        next.delete(turnId);
+      }
+      return next;
+    });
+  }, []);
 
   const setCardBusy = React.useCallback((turnId: string, action: WorkshopPassageSearchAction | undefined) => {
     if (action) {
@@ -188,11 +210,16 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
 
   const run = React.useCallback((turnId: string) => {
     const planKey = estimatesRef.current.get(turnId)?.estimate?.planKey;
-    if (planKey !== undefined) {
-      post('run', turnId, planKey);
+    // A new search of this card starts with no Stop pressed.
+    if (planKey !== undefined && post('run', turnId, planKey)) {
+      setCardStopping(turnId, false);
     }
-  }, [post]);
-  const stop = React.useCallback((turnId: string) => void post('stop', turnId), [post]);
+  }, [post, setCardStopping]);
+  const stop = React.useCallback((turnId: string) => {
+    if (post('stop', turnId)) {
+      setCardStopping(turnId, true);
+    }
+  }, [post, setCardStopping]);
   const cancel = React.useCallback((turnId: string) => void post('cancel', turnId), [post]);
   const send = React.useCallback((turnId: string) => void post('send', turnId), [post]);
   const discard = React.useCallback((turnId: string) => void post('discard', turnId), [post]);
@@ -233,8 +260,12 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
       return;
     }
     if (action === 'stop') {
-      if (outcome === 'refused' && words) {
-        setFeedback((current) => withEntry(current, turnId, words));
+      // A refused Stop stopped nothing: the search reads on, and its bar fills again.
+      if (outcome === 'refused') {
+        setCardStopping(turnId, false);
+        if (words) {
+          setFeedback((current) => withEntry(current, turnId, words));
+        }
       }
       return;
     }
@@ -244,6 +275,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
     setCardBusy(turnId, undefined);
     if (action === 'run') {
       setProgress((current) => withEntry(current, turnId, undefined));
+      setCardStopping(turnId, false);
     }
     if (outcome === 'price-changed' && estimate) {
       const next = withEntry(estimatesRef.current, turnId, { loading: false, estimate });
@@ -255,7 +287,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
     if (words) {
       setFeedback((current) => withEntry(current, turnId, words));
     }
-  }, [setCardBusy]);
+  }, [setCardBusy, setCardStopping]);
 
   const handleProgress = React.useCallback((message: WorkshopPassageSearchProgressMessage) => {
     const { requestId, done, planned, found } = message.payload;
@@ -273,7 +305,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
   useMessageRouter(routes as Parameters<typeof useMessageRouter>[0]);
 
   return {
-    estimates, busy, progress, feedback,
+    estimates, busy, progress, feedback, stopping,
     requestEstimate, run, stop, cancel, send, discard, openReport, handleResult, handleProgress,
     persistedState: NO_PERSISTENCE
   };
