@@ -144,6 +144,9 @@ interface TerminationContext {
   dispose(): void;
 }
 
+type InferenceTurnFacts = Pick<TurnResult,
+  'calledServiceTier' | 'servedModelId' | 'servedServiceTier' | 'standardFallback' | 'inferenceUsage'>;
+
 interface TurnResult {
   readonly content: string;
   readonly providerResponseId?: string;
@@ -539,8 +542,7 @@ export class AgentRunEngine {
       peakPromptTokens = Math.max(peakPromptTokens, observation.promptTokens);
     };
 
-    const recordInferenceCall = (purpose: InferenceCallPurpose, turn: Pick<TurnResult,
-      'calledServiceTier' | 'servedModelId' | 'servedServiceTier' | 'standardFallback' | 'inferenceUsage'>): void => {
+    const recordInferenceCall = (purpose: InferenceCallPurpose, turn: InferenceTurnFacts): void => {
       const calledServiceTier = turn.calledServiceTier ?? selectedServiceTier;
       const fallback = turn.standardFallback ?? (calledServiceTier === 'standard' && requestedServiceTier !== selectedServiceTier
         ? 'unsupported' : undefined);
@@ -583,9 +585,9 @@ export class AgentRunEngine {
       let nativeCorrections = 0;
       for (;;) {
         const callPurpose = nativeCorrections === 0 ? purpose : 'correction';
-        const turn = await this.executeTurn(messages, runOptions, capability, provider, (calledServiceTier, standardFallback) => {
-          // An ambiguous provider failure could be billed even though it has no usage report.
-          recordInferenceCall(callPurpose, { calledServiceTier, standardFallback });
+        const turn = await this.executeTurn(messages, runOptions, capability, provider, failedTurn => {
+          // A provider failure can carry exact usage or leave the bill unknown.
+          recordInferenceCall(callPurpose, failedTurn);
         }, routingKey);
         recordInferenceCall(callPurpose, turn);
         recordServedModel(turn);
@@ -1092,7 +1094,7 @@ export class AgentRunEngine {
     options: AgentRunOptions,
     capability: AnyAgentCapability | undefined,
     provider: OpenRouterClient,
-    onUncertainRequest: (tier: ModelServiceTier | undefined, fallback?: InferenceServiceTiers['standardFallback']) => void,
+    onFailedRequest: (facts: InferenceTurnFacts) => void,
     routingKey?: string
   ): Promise<TurnResult> {
     try {
@@ -1103,7 +1105,10 @@ export class AgentRunEngine {
         : options.serviceTier === 'fast' && refusal === 'unsupported' ? refusal : undefined;
       if (!retry || this.isAborted(options.signal)) {
         if (providerCallCouldHaveRun(error)) {
-          onUncertainRequest(options.serviceTier);
+          onFailedRequest({
+            calledServiceTier: options.serviceTier,
+            ...(error instanceof OpenRouterApiError ? error.inferenceFacts : undefined)
+          });
         }
         throw error;
       }
@@ -1112,7 +1117,11 @@ export class AgentRunEngine {
         return { ...result, calledServiceTier: 'standard', standardFallback: retry };
       } catch (retryError) {
         if (providerCallCouldHaveRun(retryError)) {
-          onUncertainRequest('standard', retry);
+          onFailedRequest({
+            calledServiceTier: 'standard',
+            standardFallback: retry,
+            ...(retryError instanceof OpenRouterApiError ? retryError.inferenceFacts : undefined)
+          });
         }
         throw retryError;
       }
@@ -1256,6 +1265,13 @@ export class AgentRunEngine {
         && this.hasVisibleStreamedContent(content, classification, visibilityGuard)
       ) {
         finishReason = AGENT_RUN_INTERRUPTED_FINISH_REASON;
+        const facts = error.inferenceFacts;
+        if (facts) {
+          inferenceUsage = facts.inferenceUsage;
+          reasoningTokens = inferenceUsage.reasoningTokens;
+          servedModelId = facts.servedModelId ?? servedModelId;
+          servedServiceTier = facts.servedServiceTier;
+        }
         this.outputChannel?.appendLine(
           `[AgentRunEngine] Provider interrupted a stream after visible content `
           + `(status=${error.status ?? 'unknown'}, type=${error.errorType ?? 'unknown'}); `
