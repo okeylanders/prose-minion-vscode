@@ -413,6 +413,7 @@ export class WorkshopRoomHandler {
         },
         activeRunLabel: () => this.activeRunLabel(),
         readSettingModel: () => this.readSettingModel(),
+        readPinnedModelAvailability: () => this.readEffectiveRoomModel().available,
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
         isRoomRunActive: () => this.activeRun !== undefined,

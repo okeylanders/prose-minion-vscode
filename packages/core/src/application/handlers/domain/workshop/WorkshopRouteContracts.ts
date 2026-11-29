@@ -254,6 +254,7 @@ export interface WorkshopSliceCompositionDependencies {
  */
 export interface WorkshopSliceHostEffects {
   readSettingModel: () => string;
+  readPinnedModelAvailability?: () => boolean | undefined;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (
