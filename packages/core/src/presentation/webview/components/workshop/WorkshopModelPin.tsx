@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopEffectiveModel, WorkshopUnpinMode } from '@messages';
 import { FullTabModelChip, type FullTabModelChipProps } from '@components/fulltab/FullTabHeaderStatus';
 import { Icon } from '@components/shared/Icon';
 import { MODEL_SERVICE_TIER_LABEL, modelReasoningLabel } from '@components/shared/modelRunCopy';
@@ -12,7 +12,7 @@ interface WorkshopModelPinProps {
   disabledReason?: string;
   announcement: string;
   pinRef: React.Ref<HTMLButtonElement>;
-  onSetPinned: (pinned: boolean) => void;
+  onSetPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
 }
 
 function unpinChoice(model: WorkshopEffectiveModel) {
@@ -91,14 +91,14 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
     if (settingDiffers && !unavailable) {
       setConfirmation(confirmationKey);
     } else {
-      onSetPinned(!model.pinned);
+      onSetPinned(!model.pinned, unavailable ? 'unavailable' : undefined);
     }
   };
   const closeConfirmation = () => setConfirmation(undefined);
   const acceptConfirmation = () => {
     closeConfirmation();
     if (canConfirm) {
-      onSetPinned(false);
+      onSetPinned(false, 'confirmed');
     }
   };
 

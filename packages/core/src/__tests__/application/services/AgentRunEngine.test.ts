@@ -13,7 +13,7 @@ import { ConversationManager } from '@orchestration/ConversationManager';
 import { ResourceRequestGate } from '@orchestration/capabilities/ResourceRequestGate';
 import { ResourceReadRequest } from '@orchestration/ResourceReadXmlCodec';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
-import { OpenRouterApiError } from '@providers/OpenRouterClient';
+import { OpenRouterApiError, OpenRouterClient } from '@providers/OpenRouterClient';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { sanitizeWorkshopReplyForRetention } from '@/utils/workshopReplyControls';
 import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
@@ -200,6 +200,48 @@ describe('AgentRunEngine', () => {
     expect(conversations.getMessages(result.conversationId!).filter(message => message.role === 'assistant')).toEqual([
       { role: 'assistant', content: `${first}\n\n${second}` }
     ]);
+  });
+
+  it('keeps an unpriced nested HTTP attempt in a successful Workshop reply receipt', async () => {
+    const nestedModel = 'placeholder/dictionary';
+    const nested = new AgentRunEngine(new OpenRouterClient('key', nestedModel), new ConversationManager());
+    jest.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      error: { code: 429, message: 'Rate limited' },
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter response wire fields.
+      choices: [{ finish_reason: 'error' }], usage: { prompt_tokens: 12 }
+    }), { status: 429 }));
+    const lookup = personaCapability(jest.fn(async () => {
+      try {
+        await nested.runInitial({
+          toolName: 'dictionary', systemMessage: 'System', userMessage: 'Lookup',
+          policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+          options: { model: nestedModel, serviceTier: 'standard' }
+        });
+        throw new Error('Expected the nested lookup to fail');
+      } catch (error) {
+        expect(error).toMatchObject({ reason: 'rate-limited' });
+        return { evidence: 'No dictionary entry was available', deliveredItems: [], artifacts: [],
+          inferenceCalls: inferenceCallsFromError(error)?.slice() };
+      }
+    }));
+    const model = 'placeholder/model';
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: PERSONA_REQUEST, inferenceUsage: { billedCostUsd: 0.002 } })
+      .mockResolvedValueOnce({ content: 'Final', inferenceUsage: { billedCostUsd: 0.003 } });
+    try {
+      const result = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopHost,
+        capability: lookup, options: { model, serviceTier: 'standard' }
+      });
+      expect(result.content).toBe('Final');
+      expect(result.inferenceCalls).toEqual([
+        { purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.002 },
+        { purpose: 'capability', requestedModelId: nestedModel, calledServiceTier: 'standard', promptTokens: 12 },
+        { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.003 }
+      ]);
+    } finally {
+      nested.dispose();
+    }
   });
 
   it.each([false, true])('keeps an unreported Automatic alias attempt tierless in success and uncertainty (streaming=%s)', async streaming => {

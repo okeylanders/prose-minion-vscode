@@ -87,6 +87,7 @@ export interface ModelOption {
     completion: string;
   };
   pricingAvailable?: boolean;
+  pricingBasis?: 'catalog' | 'standard';
   liveDataAvailable?: boolean;
 }
 

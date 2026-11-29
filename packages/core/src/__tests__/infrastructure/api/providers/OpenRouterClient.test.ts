@@ -4,7 +4,7 @@ import {
   OpenRouterClient,
   OpenRouterMessage
 } from '@providers/OpenRouterClient';
-import { AgentRunEngine } from '@orchestration/AgentRunEngine';
+import { AgentRunEngine, inferenceCallsFromError } from '@orchestration/AgentRunEngine';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { ConversationManager } from '@orchestration/ConversationManager';
 
@@ -12,6 +12,10 @@ const streamingResponse = (...events: unknown[]): Response => {
   const encoded = events.map(event => new TextEncoder().encode(
     event === '[DONE]' ? 'data: [DONE]\n\n' : `data: ${JSON.stringify(event)}\n\n`
   ));
+  return streamingBytes(...encoded);
+};
+
+const streamingBytes = (...encoded: Uint8Array[]): Response => {
   let index = 0;
   return {
     ok: true,
@@ -139,10 +143,84 @@ describe('OpenRouter service tiers', () => {
       expect(bodies.map(body => [body.model, body.service_tier])).toEqual([[model, 'flex'], [model, 'default']]);
       expect(bodies[0].session_id).toBe(bodies[1].session_id);
       expect(result.serviceTiers).toEqual({ requested: 'economy', served: [], unreported: true, standardFallback: 'capacity' });
+      expect(result.inferenceCalls).toEqual([{
+        purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard',
+        standardFallback: 'capacity', promptTokens: 17_000, cachedPromptTokens: 16_225, outputTokens: 10
+      }]);
       expect(engine.getConversationCacheEstimate(result.conversationId, model)).toMatchObject({
         estimatedCacheExpiresAt: expect.any(Number), cacheRequestModelId: model
       });
       expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  const tierRefusal = { error: { code: 503, message: 'Capacity', metadata: { error_type: 'provider_overloaded' } } };
+  const dataLine = (value: unknown): string => `data: ${JSON.stringify(value)}\n\n`;
+  const runEconomyStream = async (before: Array<string | Uint8Array>) => {
+    const bytes = before.map(piece => typeof piece === 'string' ? new TextEncoder().encode(piece) : piece);
+    const refusal = new TextEncoder().encode(dataLine(tierRefusal));
+    const fetch = jest.fn()
+      .mockResolvedValueOnce(streamingBytes(...bytes, refusal))
+      .mockResolvedValueOnce(streamingResponse({ choices: [{ delta: { content: 'Retried reply' }, finish_reason: 'stop' }] }, '[DONE]'));
+    global.fetch = fetch;
+    const model = '~google/gemini-4-neon:floor';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    try {
+      await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken: jest.fn() }
+      }).catch(() => undefined);
+      return fetch.mock.calls.map(([, init]) => JSON.parse(init.body).service_tier);
+    } finally {
+      engine.dispose();
+    }
+  };
+
+  it.each([
+    ['no-space data field', ['data:{"choices":[{"delta":{"content":"Work already emitted"}}]}\n\n']],
+    ['multiline event split over byte chunks', [
+      'data: {"choices":[\r', '\ndata: {"delta":{"annotations":[{"type":"url_citation"}]}}]}\r', '\n\r', '\n'
+    ]],
+    ['annotation-only event', [dataLine({ choices: [{ delta: { annotations: [{ type: 'url_citation' }] } }] })]],
+    ['substantive second choice', [dataLine({ choices: [{ delta: { role: 'assistant' } }, { delta: { content: 'Used output' } }] })]],
+    ['refusal delta', [dataLine({ choices: [{ delta: { refusal: 'Cannot comply' } }] })]],
+    ['reasoning delta', [dataLine({ choices: [{ delta: { reasoning: 'Thinking' } }] })]],
+    ['unknown delta', [dataLine({ choices: [{ delta: { new_generation_field: 'unknown' } }] })]],
+    ['usage-only event', [dataLine({ usage: { prompt_tokens: 0 } })]],
+    ['unreadable JSON', ['data: {"choices": [\n\n']],
+    ['invalid UTF-8', [new Uint8Array([0xC3, 0x28])]]
+  ] as const)('never dispatches Standard after %s', async (_kind, before) => {
+    expect(await runEconomyStream([...before])).toEqual(['flex']);
+  });
+
+  it('can retry after heartbeat and role-only events without generation', async () => {
+    expect(await runEconomyStream([
+      ': OpenRouter processing\r\r',
+      'data: {"id":"prelude","choices":[\n',
+      'data: {"index":0,"delta":{"role":"assistant","content":null,"annotations":[]},"finish_reason":null}]}\n\n'
+    ])).toEqual(['flex', 'default']);
+  });
+
+  it.each([503, 200])('does not authorize retry when an error response contains work or unreadable facts (status=%s)', async status => {
+    const engine = new AgentRunEngine(new OpenRouterClient('key', 'example/model'), new ConversationManager());
+    try {
+      for (const extra of [
+        { choices: [{ message: { annotations: [{ type: 'url_citation' }] } }] },
+        { choices: { delta: null } },
+        { usage: { prompt_tokens: 0 } },
+        { new_generation_field: 'unrecognized' }
+      ]) {
+        const fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ ...tierRefusal, ...extra }), { status }));
+        global.fetch = fetch;
+        await expect(engine.runInitial({
+          toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+          policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { serviceTier: 'economy' }
+        })).rejects.toBeDefined();
+        expect(fetch).toHaveBeenCalledTimes(1);
+      }
     } finally {
       engine.dispose();
     }
@@ -232,7 +310,91 @@ describe('exact inference usage evidence', () => {
       } : {}]);
     }
   });
+  /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter response wire fields. */
+  it.each([false, true])('combines complementary SSE accounting fields once (cost first=%s)', async costFirst => {
+    const client = new OpenRouterClient('key', 'placeholder/model');
+    const cost = { cost: 0 };
+    const counts = {
+      prompt_tokens: 20, prompt_tokens_details: { cached_tokens: 12 },
+      completion_tokens: 10, completion_tokens_details: { reasoning_tokens: 4 }
+    };
+    const frames = costFirst ? [cost, { ...counts, cost: null }] : [counts, { ...cost, prompt_tokens: -1 }];
+    global.fetch = jest.fn(async () => streamingResponse(
+      { choices: [{ delta: { content: 'Reply' } }] },
+      ...frames.map(usage => ({ usage })), '[DONE]'
+    ));
+    const receipts = [];
+    for await (const chunk of client.createStreamingChatCompletion([])) {
+      if (chunk.inferenceUsage !== undefined) {
+        expect(chunk.done).toBe(true);
+        receipts.push(chunk.inferenceUsage);
+      }
+    }
+    expect(receipts).toEqual([{
+      billedCostUsd: 0, promptTokens: 20, cachedPromptTokens: 12, outputTokens: 10, reasoningTokens: 4
+    }]);
+  });
+
+  it.each([false, true])('retains a started HTTP rejection in failed run evidence (streaming=%s)', async streaming => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    const request = {
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: 'economy' as const, ...(streaming && { onToken: jest.fn() }) }
+    };
+    const errorResponse = (facts?: Record<string, unknown>) => new Response(JSON.stringify({
+      error: { code: 429, message: 'Rate limited' }, ...facts
+    }), { status: 429 });
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce(errorResponse({
+        model: 'placeholder/actual-model', service_tier: 'flex',
+        usage: { cost: 0, prompt_tokens: 40, prompt_tokens_details: { cached_tokens: 13 } }
+      }))
+      .mockResolvedValueOnce(errorResponse({ choices: [{ finish_reason: 'error' }] }))
+      .mockResolvedValueOnce(errorResponse())
+      .mockResolvedValueOnce(new Response('<html>Unreadable gateway failure</html>', { status: 429 }));
+    const attempted = { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy' };
+    try {
+      for (const evidence of [[{
+        ...attempted, servedModelId: 'placeholder/actual-model', reportedServiceTier: 'economy',
+        billedCostUsd: 0, promptTokens: 40, cachedPromptTokens: 13
+      }], [attempted], undefined, [attempted]]) {
+        await expect(engine.runInitial(request).catch(error => {
+          expect(inferenceCallsFromError(error)).toEqual(evidence);
+          throw error;
+        })).rejects.toMatchObject({ reason: 'rate-limited' });
+      }
+      expect(global.fetch).toHaveBeenCalledTimes(4);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it('retains a single receipt when a visible stream ends with an accounting error frame', async () => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    global.fetch = jest.fn(async () => streamingResponse(
+      { choices: [{ delta: { content: 'Partial reply' } }], usage: { cost: 0.002 } },
+      { error: { code: 429, message: 'Rate limited' }, usage: { prompt_tokens: 42 }, service_tier: 'flex' }
+    ));
+    try {
+      const result = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken: jest.fn() }
+      });
+      expect(result.inferenceCalls).toEqual([{
+        purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy',
+        billedCostUsd: 0.002, promptTokens: 42, reportedServiceTier: 'economy'
+      }]);
+    } finally {
+      engine.dispose();
+    }
+  });
 });
+
+/* eslint-enable @typescript-eslint/naming-convention */
 
 describe('estimated cache window', () => {
   const originalFetch = global.fetch;

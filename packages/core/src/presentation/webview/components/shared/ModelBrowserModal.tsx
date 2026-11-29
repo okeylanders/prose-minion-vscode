@@ -389,7 +389,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
                                 <strong>{formatPrice(model.pricing.prompt)}</strong>
                                 <span>/</span>
                                 <strong>{formatPrice(model.pricing.completion)}</strong>
-                                <em>per 1M</em>
+                                <em>{model.pricingBasis === 'standard' ? 'Standard' : 'Catalog'} / 1M</em>
                               </>
                             ) : (
                               <>

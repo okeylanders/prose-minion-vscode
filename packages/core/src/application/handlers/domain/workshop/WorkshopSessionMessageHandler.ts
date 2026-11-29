@@ -144,6 +144,8 @@ export class WorkshopSessionMessageHandler {
         this.options.reportError('Wait for the reply to finish before changing the model pin.');
       } else if (outcome === 'model-changed') {
         this.options.reportError('The model choice changed. Check the model in the header and try again.');
+      } else if (outcome === 'unpin-confirmation-required') {
+        this.options.reportError('Review and confirm the model change before unpinning.');
       }
     } catch {
       this.options.reportError('The room could not change its model pin.');

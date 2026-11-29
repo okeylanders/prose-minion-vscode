@@ -38,6 +38,19 @@ describe('Workshop persona reply parts', () => {
     expect(parseWorkshopReplyParts(`${opener}\n${marker}`, true)).toEqual({ content: `${opener}\n${marker}` });
   });
 
+  it('preserves indented Markdown and hard-break spaces while removing only marker-adjacent blank lines', () => {
+    const first = '    const left = 1;\n    <prose-minion-split/>\n    const right = 2;';
+    const second = '    <prose-minion-split/>\n    const next = 3;\nA line with a hard break  \ncontinues here.';
+    const source = `${first}\n  \n${marker}\n\n${second}`;
+    const expected = `${first}\n\n${second}`;
+    for (const streaming of [true, false]) {
+      const parsed = parseWorkshopReplyParts(source, streaming);
+      expect(parsed).toEqual({ content: expected, replyPartStarts: [first.length + 2] });
+      expect(workshopReplyParts(parsed.content, parsed.replyPartStarts)).toEqual([first, second]);
+      expect(parseWorkshopReplyParts(parsed.content).content).toBe(expected);
+    }
+  });
+
   it('holds a dangling standalone marker prefix only during streaming', () => {
     const prefix = '<prose-minion-sp';
     const partial = `${before}\n${prefix}`;

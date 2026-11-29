@@ -13,8 +13,8 @@ import { AIResourceManager, MessageHandler, MessageType, WorkshopSessionPersiste
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { deferred } from '@/__tests__/application/handlers/domain/lightboxHandlerHarness';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
-import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 /* eslint-enable no-restricted-imports */
 
 /* eslint-disable @typescript-eslint/naming-convention -- these mocks use VS Code's public property names. */
@@ -1258,7 +1258,12 @@ describe.each([
       const first = 'anthropic/claude-sonnet-5';
       const second = 'openai/gpt-5.6-terra';
       const third = 'google/gemini-4-neon';
+      const paid = 'inclusionai/ling-3.2-flash';
+      const free = paid + ':free';
+      let catalogIncludesFree = false;
       let setting = first;
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
       const getConfiguration = vscode.workspace.getConfiguration;
       const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation(section => ({
         ...getConfiguration(section),
@@ -1305,20 +1310,51 @@ describe.each([
         expect(a.snapshot().pinnedModel).toEqual({ modelId: second, serviceTier: 'standard' });
         await select(first);
         await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
-        const staleUnpin = choice(false);
+        const staleUnpin = { ...choice(false), unpinMode: 'confirmed' };
         expect(staleUnpin).toMatchObject({ modelId: second, settingModelId: first });
         await select(third);
         await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, staleUnpin);
         expect(effective()).toMatchObject({ pinned: true, modelId: second, settingModelId: third });
         expect(a.snapshot().roomRevision).toBe(staleUnpin.roomRevision);
-        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(false));
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...choice(false), unpinMode: 'confirmed' });
         expect(effective()).toMatchObject({ pinned: false, modelId: third });
         await b.send(MessageType.WORKSHOP_REQUEST_SESSION);
         expect(b.snapshot().pinnedModel).toBeUndefined();
+
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/models')) return offline(url, init);
+          const models = [first, second, third, paid, ...(catalogIncludesFree ? [free] : [])];
+          return Response.json({ data: models.map(id => ({ id, name: id })) });
+        });
+        await select(free);
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
+        await select(paid);
+        await b.send(MessageType.REQUEST_MODEL_DATA, { refresh: true });
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(effective()).toMatchObject({ pinned: true, modelId: free, settingModelId: paid, available: false });
+        const beforeRefusal = fetch.mock.calls.length;
+        await a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Keep this draft.' });
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED, payload: expect.objectContaining({ text: 'Keep this draft.' })
+        }));
+        expect(fetch.mock.calls.slice(beforeRefusal).some(([url]) => String(url).endsWith('/chat/completions'))).toBe(false);
+        const recovery = { ...choice(false), unpinMode: 'unavailable' };
+        catalogIncludesFree = true;
+        await b.send(MessageType.REQUEST_MODEL_DATA, { refresh: true });
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, recovery);
+        expect(effective()).toMatchObject({ pinned: true, modelId: free, settingModelId: paid, available: true });
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.ERROR, payload: expect.objectContaining({ message: 'Review and confirm the model change before unpinning.' })
+        }));
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...choice(false), unpinMode: 'confirmed' });
+        expect(effective()).toMatchObject({ pinned: false, modelId: paid });
       } finally {
         admitPin.resolve();
         held.mockRestore();
         configuration.mockRestore();
+        fetch.mockImplementation(offline);
+        OpenRouterModels.clearCache();
       }
     });
   }

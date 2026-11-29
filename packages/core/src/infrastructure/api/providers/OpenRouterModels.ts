@@ -1358,6 +1358,20 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
   }
 ];
 
+/** OpenRouter can report a genuinely free endpoint; absent or blank numbers provide no tariff. */
+export function parseOpenRouterTokenPrice(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) {
+    return undefined;
+  }
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : undefined;
+}
+
+/** These suffixes change provider routing. Catalog variants such as :free keep their own id. */
+export function withoutOpenRouterRoutingSuffix(modelId: string): string {
+  return modelId.replace(/:(?:floor|nitro|exacto)$/i, '');
+}
+
 export class OpenRouterModels {
   private static readonly API_URL = 'https://openrouter.ai/api/v1/models';
   private static cachedModels: OpenRouterModel[] | null = null;
@@ -1384,7 +1398,14 @@ export class OpenRouterModels {
   /** Only a complete live response can establish that a model is gone. */
   static getCachedAvailability(model: string): boolean | undefined {
     if (!this.live) return undefined;
-    const row = this.findCachedModel(model);
+    const exact = model.trim();
+    const normalized = exact.replace(/^~/, '');
+    // The picker can name an exact variant such as :free. Only routing
+    // suffixes may borrow availability from the catalog's base id.
+    const routing = /:(?:nitro|floor|exacto)$/;
+    const ids = [exact, exact.replace(routing, ''), normalized, normalized.replace(routing, '')];
+    const row = ids.map(id => this.cachedModels?.find(candidate => candidate.id === id))
+      .find(candidate => candidate !== undefined);
     return row?.isFallback ? undefined : row !== undefined;
   }
 
@@ -1404,8 +1425,8 @@ export class OpenRouterModels {
     if (!live || live.isFallback) {
       return undefined;
     }
-    const prompt = this.parsePrice(live.pricing?.prompt);
-    const completion = this.parsePrice(live.pricing?.completion);
+    const prompt = parseOpenRouterTokenPrice(live.pricing?.prompt);
+    const completion = parseOpenRouterTokenPrice(live.pricing?.completion);
     return prompt !== undefined && completion !== undefined
       ? { promptUsdPerToken: prompt, completionUsdPerToken: completion }
       : undefined;
@@ -1413,16 +1434,13 @@ export class OpenRouterModels {
 
   /** Live input price alone, for an estimate that excludes output. */
   static getCachedInputPrice(model: string): number | undefined {
-    const live = this.findCachedModel(model);
-    return live && !live.isFallback ? this.parsePrice(live.pricing?.prompt) : undefined;
-  }
-
-  private static parsePrice(raw: unknown): number | undefined {
-    if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) {
+    // These routes admit multiple service tiers. A catalog price cannot establish
+    // the input rate of the endpoint that will serve the next request.
+    if (/:(?:nitro|floor)(?=:|$)/.test(model.trim())) {
       return undefined;
     }
-    const price = Number(raw);
-    return Number.isFinite(price) && price >= 0 ? price : undefined;
+    const live = this.findCachedModel(model);
+    return live && !live.isFallback ? parseOpenRouterTokenPrice(live.pricing?.prompt) : undefined;
   }
 
   /**
@@ -1459,7 +1477,7 @@ export class OpenRouterModels {
     const normalized = requested.replace(/^~/, '');
     // Prefer exact and base alias catalog entries before normalized ids;
     // their context windows can differ from the underlying model.
-    const candidates = [requested, requested.split(':')[0], normalized, normalized.split(':')[0]];
+    const candidates = [requested, withoutOpenRouterRoutingSuffix(requested), normalized, withoutOpenRouterRoutingSuffix(normalized)];
     return candidates
       .map(id => this.cachedModels?.find(candidate => candidate.id === id))
       .find(candidate => candidate !== undefined);
