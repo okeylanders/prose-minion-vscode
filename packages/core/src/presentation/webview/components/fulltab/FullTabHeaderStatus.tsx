@@ -15,7 +15,7 @@ const CHIP_LABELS: Readonly<Record<FullTabModelScope, string>> = {
   lightbox: 'Lightbox Model'
 };
 
-interface FullTabModelChipProps {
+export interface FullTabModelChipProps {
   models: Pick<
     UseModelsSettingsReturn,
     | 'modelOptions'
@@ -27,9 +27,10 @@ interface FullTabModelChipProps {
   >;
   /** The Workshop's assistant model unless named. */
   modelScope?: FullTabModelScope;
+  selectorOverrides?: Pick<React.ComponentProps<typeof ModelSelector>, 'value' | 'trigger' | 'browserNotice'>;
 }
 
-export interface FullTabHeaderStatusProps extends FullTabModelChipProps {
+export interface FullTabHeaderStatusProps extends Omit<FullTabModelChipProps, 'selectorOverrides'> {
   tokens: Pick<UseTokenTrackingReturn, 'usage' | 'lastRequestCostUsd'>;
   balance: Pick<UseAccountBalanceReturn, 'openrouter'>;
 }
@@ -57,7 +58,7 @@ export function fullTabBalanceTitle(
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, modelScope = 'assistant' }) => {
+export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, modelScope = 'assistant', selectorOverrides }) => {
   const follow = modelScope === 'lightbox'
     ? {
         label: modelFollowLabel('lightbox', models.modelSelections[MODEL_SCOPE_FOLLOWS.lightbox], models.modelOptions),
@@ -76,6 +77,7 @@ export const FullTabModelChip: React.FC<FullTabModelChipProps> = ({ models, mode
       onOpenBrowser={() => models.requestModelData(true)}
       label={CHIP_LABELS[modelScope]}
       follow={follow}
+      {...selectorOverrides}
     />
   );
 };

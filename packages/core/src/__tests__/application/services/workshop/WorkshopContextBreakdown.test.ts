@@ -211,7 +211,7 @@ describe('the panel projection is display-safe (D8, D9)', () => {
       getConversationContextBudget: () => undefined,
       getConversationCacheEstimate
     } as never);
-    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id');
+    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', undefined);
     expect(view.snapshot).toBeUndefined();
     expect(view.cacheEstimate).toEqual(clock);
     expect(JSON.stringify(view)).not.toContain(SECRET);

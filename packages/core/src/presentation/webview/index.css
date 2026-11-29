@@ -2948,6 +2948,11 @@ select:focus {
   border-bottom: 1px solid var(--pm-border);
 }
 
+.mb-room-notice {
+  margin: 0;
+  padding: 12px 22px 0;
+}
+
 .mb-search {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);

@@ -124,6 +124,7 @@ function assertWorkshopSessionShape(
       'excerpt',
       'scope',
       'shelvedExcerpt',
+      'pinnedModel',
       'selectedToolId',
       'lastCommittedPersonaBehavior',
       // Optional since ADR 2026-07-22: pre-widget checkpoints have none.
@@ -141,6 +142,13 @@ function assertWorkshopSessionShape(
       'reactions'
     ]
   );
+  if (state.pinnedModel !== undefined) {
+    const path = 'Workshop session state.pinnedModel';
+    const pin = exactObject(state.pinnedModel, path, ['modelId']);
+    if (typeof pin.modelId !== 'string' || !pin.modelId.trim() || pin.modelId !== pin.modelId.trim()) {
+      shapeError(`${path}.modelId`, 'non-empty trimmed model id');
+    }
+  }
   if (state.excerpt !== undefined) {
     assertExcerpt(state.excerpt, 'Workshop session state.excerpt');
   }

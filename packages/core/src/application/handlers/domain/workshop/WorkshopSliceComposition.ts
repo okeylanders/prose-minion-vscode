@@ -186,6 +186,7 @@ export class WorkshopSliceComposition {
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
         openWorkshopBranch: dependencies.openWorkshopBranch,
         activeRunLabel: host.activeRunLabel,
+        readPinnedModelAvailability: host.readPinnedModelAvailability,
         rewindCutForBubble: (turnId) => session.rewindCutForBubble(turnId)
       }
     );
@@ -450,7 +451,8 @@ export class WorkshopSliceComposition {
     );
     this.sessionMessageHandler.registerRoutes(
       router,
-      this.createMutationRegistrar(router, 'WorkshopSessionMessageHandler')
+      this.createMutationRegistrar(router, 'WorkshopSessionMessageHandler'),
+      this.host.readSettingModel
     );
     this.sessionExportHandler.registerRoutes(router);
     this.highlightHandler.registerRoutes(router);

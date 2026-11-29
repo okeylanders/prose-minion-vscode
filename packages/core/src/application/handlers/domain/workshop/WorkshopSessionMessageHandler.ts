@@ -34,6 +34,7 @@ import {
   WorkshopRevealSessionMessage,
   WorkshopRewindSessionMessage,
   WorkshopSaveSessionMessage,
+  WorkshopSetModelPinMessage,
   WorkshopSessionAction,
   WorkshopSessionActionResultMessage,
   WorkshopSessionContextScanMessage,
@@ -73,6 +74,7 @@ export interface WorkshopSessionMessageHandlerOptions {
   reportError: (message: string, details?: string) => void;
   /** Human label for a run currently blocking state replacement. */
   activeRunLabel: () => 'Context wizard' | 'response' | undefined;
+  readPinnedModelAvailability?: () => boolean | undefined;
   /** The cut a thread bubble offers (ADR 2026-09-30 §1), if any. */
   rewindCutForBubble: (turnId: string) => WorkshopRewindCut | undefined;
 }
@@ -93,9 +95,12 @@ export class WorkshopSessionMessageHandler {
 
   registerRoutes(
     router: MessageRouter,
-    registerMutation: WorkshopMutationRouteRegistrar
+    registerMutation: WorkshopMutationRouteRegistrar,
+    readSettingModel: () => string
   ): void {
     registerMutation(MessageType.WORKSHOP_REFRESH_CONTEXT_FILES, this.handleRefreshContextFiles.bind(this));
+    registerMutation(MessageType.WORKSHOP_SET_MODEL_PIN, (message: WorkshopSetModelPinMessage) =>
+      this.handleSetModelPin(message, readSettingModel));
     registerMutation(MessageType.WORKSHOP_RESET_SESSION, this.handleResetSession.bind(this), 'new');
     registerMutation(MessageType.WORKSHOP_REWIND_SESSION, this.handleRewindSession.bind(this), 'rewind');
     registerMutation(MessageType.WORKSHOP_BRANCH_SESSION, this.handleBranchSession.bind(this), 'branch');
@@ -123,6 +128,25 @@ export class WorkshopSessionMessageHandler {
       timestamp: Date.now()
     };
     void this.postMessage(result);
+  }
+
+  private async handleSetModelPin(message: WorkshopSetModelPinMessage, readSettingModel: () => string): Promise<void> {
+    try {
+      const outcome = await this.persistence.setModelPin(
+        message.payload, readSettingModel, () => !!this.options.activeRunLabel(), this.options.readPinnedModelAvailability
+      );
+      if (outcome === 'run-active') {
+        this.options.reportError('Wait for the reply to finish before changing the model pin.');
+      } else if (outcome === 'model-changed') {
+        this.options.reportError('The model choice changed. Check the model in the header and try again.');
+      } else if (outcome === 'unpin-confirmation-required') {
+        this.options.reportError('Review and confirm the model change before unpinning.');
+      }
+    } catch {
+      this.options.reportError('The room could not change its model pin.');
+    } finally {
+      this.options.postSessionState();
+    }
   }
 
   async handleResetSession(message: WorkshopResetSessionMessage): Promise<void> {

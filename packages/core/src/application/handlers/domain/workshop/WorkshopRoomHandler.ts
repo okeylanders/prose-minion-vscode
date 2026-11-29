@@ -107,6 +107,8 @@ import type {
 import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContextTally';
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
+import { resolveWorkshopEffectiveModel } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
   isWorkshopPersonaId,
@@ -356,7 +358,8 @@ export class WorkshopRoomHandler {
     passageSearch?: WorkshopPassageSearchPorts,
     revealWorkshopRoom?: (roomId: string) => boolean,
     openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'],
-    private readonly workshopHighlights?: WorkshopHighlightEditor
+    private readonly workshopHighlights?: WorkshopHighlightEditor,
+    private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -409,6 +412,8 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
+        readSettingModel: () => this.readSettingModel(),
+        readPinnedModelAvailability: () => this.readEffectiveRoomModel().available,
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
         isRoomRunActive: () => this.activeRun !== undefined,
@@ -507,6 +512,7 @@ export class WorkshopRoomHandler {
     this.beginSessionInteraction();
     const controller = new AbortController();
     await this.runToolSidePass.run(toolId, excerpt, controller, {
+      admitSynthesis: () => this.admitPersonaModel('workshop.run_tool'),
       activatePhase: (requestId, label, activeToolId, activeController) => {
         this.activeRun = {
           requestId,
@@ -654,8 +660,9 @@ export class WorkshopRoomHandler {
       return;
     }
 
-    if (message.payload.selectedTextSnapshotId === undefined && message.payload.roomRevision !== undefined
-      && message.payload.roomRevision !== this.session.readRoomRevision()) {
+    if (this.sessionPersistence.isSessionOperationPending()
+      || (message.payload.selectedTextSnapshotId === undefined && message.payload.roomRevision !== undefined
+        && message.payload.roomRevision !== this.session.readRoomRevision())) {
       this.sendError('workshop.send_message', 'The Workshop room changed before the message was sent.');
       restoreOnRefusal();
       return;
@@ -690,6 +697,7 @@ export class WorkshopRoomHandler {
     await this.executeMessage(text, text, undefined, {
       writerComposed: true,
       onComposerAccepted: accepted,
+      onModelRefused: restoreOnRefusal,
       includeMessageAttachments: true,
       restoreDraftOnRollback: true
     });
@@ -784,6 +792,10 @@ export class WorkshopRoomHandler {
 
     try {
       this.session.validatePersonaGuestInvitation(personaId);
+      const model = this.admitPersonaModel('workshop.invite_guest');
+      if (!model) {
+        return;
+      }
       this.preemptActiveRun();
 
       const requestId = generateRequestId('workshop_guest_join');
@@ -882,7 +894,8 @@ export class WorkshopRoomHandler {
           onToken: (token: string) => this.sendStreamChunk(requestId, token),
           capability: guestCapability,
           webResearch: this.conversationSettingsService.getWebResearch().enabled,
-          contextTally: joinTally
+          contextTally: joinTally,
+          model
         });
         const pendingMemory = this.replyMemory(result.content, controller.signal);
         const replyMemory = pendingMemory && await pendingMemory;
@@ -1209,6 +1222,7 @@ export class WorkshopRoomHandler {
       writerComposed?: true;
       /** The running snapshot and stream start were posted; the composer can release its local send guard. */
       onComposerAccepted?: () => void;
+      onModelRefused?: () => void;
       /** Restore writer-owned composer text if transient rollback removes its turn. */
       restoreDraftOnRollback?: boolean;
       /**
@@ -1270,8 +1284,13 @@ export class WorkshopRoomHandler {
       }
     }
 
-    this.preemptActiveRun();
     const roomReader = targetPlan.participantOwner;
+    const model = roomReader ? this.admitPersonaModel('workshop.send_message', !!executeOptions?.onModelRefused) : undefined;
+    if (roomReader && model === undefined) {
+      executeOptions?.onModelRefused?.();
+      return { committed: false, refusalReason: 'model-unavailable' };
+    }
+    this.preemptActiveRun();
     const writerProfile = this.conversationSettingsService.getWriterProfile();
     const roomDelivery = roomReader
       ? this.roomDelivery.prepare(roomReader, {
@@ -1340,7 +1359,7 @@ export class WorkshopRoomHandler {
     // A results delivery (ADR 2026-11-20 D18, D21): its frame is fitted to the room this message has left.
     const delivery = directedRun?.resultsDelivery;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
-      [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n')));
+      [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model));
     if (delivery && resultsFrame === undefined) {
       // Not even its summary fits: nothing is recorded or sent, and the results stay with their card (PR #296 F4).
       return { committed: false, refusalReason: 'results-do-not-fit' };
@@ -1467,7 +1486,8 @@ export class WorkshopRoomHandler {
             capability: participantCapability,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
-            contextTally
+            contextTally,
+            ...(model && { model })
           })
         : await this.assistantToolService.startWorkshopPersonaConversation({
             personaId,
@@ -1490,7 +1510,8 @@ export class WorkshopRoomHandler {
             capability: participantCapability!,
             webResearch: this.conversationSettingsService.getWebResearch().enabled,
             finalReply: directedRun?.finalReply,
-            contextTally
+            contextTally,
+            ...(model && { model })
           });
 
       const pendingMemory = this.replyMemory(result.content, controller.signal);
@@ -1888,18 +1909,46 @@ export class WorkshopRoomHandler {
     void this.postMessage(message);
   }
 
+  refreshModelState(): void {
+    if (!this.disposed) {
+      this.postSessionState();
+    }
+  }
+
+  private readEffectiveRoomModel() {
+    return resolveWorkshopEffectiveModel(this.session.getPinnedModel(), this.readSettingModel());
+  }
+
+  private admitPersonaModel(source: ErrorSource, composerSend = false): string | undefined {
+    const effective = this.readEffectiveRoomModel();
+    if (effective.pinned && effective.available === false) {
+      this.refreshModelState();
+      const reason = `This session's pinned model, ${effective.label}, is no longer available. Unpin above to continue.`;
+      this.sendError(source, composerSend ? `Not sent. ${reason} The message is back in the composer.` : reason);
+      return undefined;
+    }
+    const modelId = effective.modelId.trim();
+    if (!modelId) {
+      this.sendError(source, 'Choose a Workshop model before sending.');
+      return undefined;
+    }
+    return modelId;
+  }
+
   private postSessionState(): void {
     const snapshot = this.session.getSnapshot();
     // A file-edit card's `documentUri` is host-only (ADR 2026-11-05 D4.3); an offer's status is derived here (ADR 2026-11-10 D3).
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
     const session = { ...snapshot, turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
-    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService);
+    const effectiveModel = this.readEffectiveRoomModel();
+    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService, effectiveModel.modelId);
     const availability = this.sessionPersistence.availability();
     const message: WorkshopSessionStateMessage = {
       type: MessageType.WORKSHOP_SESSION_STATE,
       source: 'extension.workshop',
       payload: {
         session,
+        effectiveModel,
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),

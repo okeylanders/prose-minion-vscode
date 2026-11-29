@@ -28,6 +28,7 @@ interface ModelBrowserModalProps {
   onClose: () => void;
   onSelect: (scope: ModelScope, modelId: string) => void;
   follow?: ModelBrowserFollow;
+  notice?: string;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -181,7 +182,9 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   onClose,
   onSelect,
   follow,
+  notice,
 }) => {
+  const noticeId = React.useId();
   const [query, setQuery] = React.useState('');
   const [pivot, setPivot] = React.useState<ModelBrowserPivot>('provider');
   const [activeGroup, setActiveGroup] = React.useState('All');
@@ -232,7 +235,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   };
 
   return (
-    <div className="tm-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} onClick={onClose}>
+    <div className="tm-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} aria-describedby={notice ? noticeId : undefined} onClick={onClose}>
       <div className="tm mb" onClick={(event) => event.stopPropagation()}>
         <div className="tm-head mb-head">
           <div>
@@ -244,6 +247,8 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
             <Icon name="x" size={16} />
           </button>
         </div>
+
+        {notice && <p id={noticeId} className="tm-subtitle mb-room-notice">{notice}</p>}
 
         <label className="mb-search" aria-label="Search models">
           <Icon name="search" size={15} />

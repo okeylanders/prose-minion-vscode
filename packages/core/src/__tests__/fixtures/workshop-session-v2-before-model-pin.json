@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 2,
+  "sessionId": "before-model-pin-2",
+  "title": "Under the bridge",
+  "createdAt": "2026-09-08T12:00:00.000Z",
+  "updatedAt": "2026-09-08T12:00:00.000Z",
+  "savedAt": "2026-09-08T12:00:00.000Z",
+  "temporal": {
+    "schemaVersion": 1,
+    "startedAt": "2026-09-08T12:00:00.000Z",
+    "timezone": "America/Chicago",
+    "lastActivityAt": "2026-09-08T12:00:00.000Z",
+    "personaNotices": []
+  },
+  "summary": {
+    "hostPersonaId": "jill",
+    "participantPersonaIds": [
+      "jill"
+    ],
+    "turnCount": 2,
+    "excerptWordCount": 4,
+    "scope": "excerpt",
+    "excerptLabel": "Pasted excerpt",
+    "excerptIdentity": "c2775aba65d474ef16b1e6378dd02a76e7da809ab3d4c5e9a1b94277b117ec95"
+  },
+  "workshop": {
+    "excerpt": {
+      "text": "The lamps went out.",
+      "version": 1,
+      "source": {
+        "kind": "manual"
+      },
+      "pinnedAt": 1788868800000
+    },
+    "scope": "excerpt",
+    "contextAttachments": [],
+    "pendingMessageAttachments": [],
+    "threadArtifacts": [],
+    "revisions": {
+      "excerpt": 1,
+      "replacementCount": 0,
+      "context": 0
+    },
+    "counters": {
+      "attachment": 0,
+      "threadArtifact": 0,
+      "turn": 2,
+      "todo": 0,
+      "widgetConfig": 0,
+      "standingDirective": 0
+    },
+    "widgetConfigs": [],
+    "standingDirectives": [],
+    "writerSources": {
+      "host": [],
+      "tools": {},
+      "guests": []
+    },
+    "turns": [
+      {
+        "id": "turn-1-system-1788868800000",
+        "role": "system",
+        "kind": "divider",
+        "participant": "session",
+        "artifact": "session_start",
+        "excerptVersion": 0,
+        "content": "Session started Tuesday, September 8, 2026 at 7:00:00 AM CDT (America/Chicago).",
+        "timestamp": 1788868800000
+      },
+      {
+        "id": "turn-2-system-1788868800000",
+        "role": "system",
+        "kind": "divider",
+        "participant": "session",
+        "artifact": "session_start",
+        "excerptVersion": 1,
+        "content": "Session started.",
+        "timestamp": 1788868800000
+      }
+    ],
+    "participants": {
+      "host": {
+        "personaId": "jill"
+      },
+      "toolSidecars": [],
+      "personaGuests": [],
+      "chatTarget": {
+        "kind": "host"
+      }
+    },
+    "todos": [],
+    "retainedHistoryMarks": []
+  },
+  "conversations": []
+}

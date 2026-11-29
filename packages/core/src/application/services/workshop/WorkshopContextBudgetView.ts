@@ -58,14 +58,16 @@ export function workshopChatTargetConversation(
  */
 export function projectWorkshopContextBudget(
   session: ContextBudgetSession,
-  assistant: ContextBudgetAssistant
+  assistant: ContextBudgetAssistant,
+  personaModelId?: string
 ): LabeledContextBudgetSnapshot {
   const target = session.getChatTarget();
   const { label, conversationId } = workshopChatTargetConversation(session);
   const readIn = assistant.getConversationContextSources(conversationId);
   const sources = [...session.collectWriterSources(target), ...readIn].map(projectContextSource);
-  const snapshot = assistant.getConversationContextBudget(conversationId);
-  const estimate = assistant.getConversationCacheEstimate(conversationId);
+  const modelId = target.kind !== 'tool' ? personaModelId : undefined;
+  const snapshot = assistant.getConversationContextBudget(conversationId, modelId);
+  const estimate = assistant.getConversationCacheEstimate(conversationId, modelId);
   // Known parts show without a fresh total (after Open, Rewind or a behavior change); the webview
   // then withholds shares and Conversation's remainder (PR #285 F-01).
   const measure = target.kind !== 'tool' ? assistant.measureWorkshopConversation(conversationId) : undefined;

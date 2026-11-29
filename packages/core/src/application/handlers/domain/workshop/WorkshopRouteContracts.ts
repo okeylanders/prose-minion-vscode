@@ -253,6 +253,8 @@ export interface WorkshopSliceCompositionDependencies {
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
 export interface WorkshopSliceHostEffects {
+  readSettingModel: () => string;
+  readPinnedModelAvailability?: () => boolean | undefined;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (

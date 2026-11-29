@@ -44,6 +44,7 @@ import {
   ConfiguredResourceSearchResults,
   WorkshopConversationDegradation,
   WorkshopConversationBehavior,
+  WorkshopEffectiveModel,
   WorkshopExcerptSnapshot,
   WorkshopExcerptSource,
   WorkshopMessageAttachmentSnapshot,
@@ -55,6 +56,8 @@ import {
   WorkshopSelectableSessionScope,
   WorkshopSessionScope,
   WorkshopSessionStateMessage,
+  WorkshopSetModelPinMessage,
+  WorkshopUnpinMode,
   WorkshopToolSidecarSnapshot,
   WorkshopToolId,
   WorkshopTodoAction,
@@ -177,6 +180,8 @@ export interface WorkshopRoomState {
   toolSidecars: WorkshopToolSidecarSnapshot[];
   /** Explicitly invited persona guests, including disposed history markers. */
   personaGuests: WorkshopPersonaGuestSnapshot[];
+  effectiveModel?: WorkshopEffectiveModel;
+  modelPinAnnouncement: string;
   contextBudget?: LabeledContextBudgetSnapshot;
   todos: WorkshopTodoItem[];
   /** True when the composer can message the host or selected direct sidecar. */
@@ -258,6 +263,7 @@ export interface WorkshopRoomActions {
   todoAction: (action: WorkshopTodoAction) => void;
   cancelRun: () => void;
   requestSession: () => void;
+  setModelPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
   clearError: () => void;
   handleSessionState: (message: WorkshopSessionStateMessage) => void;
   handleTurn: (message: WorkshopTurnMessage) => void;
@@ -346,6 +352,9 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const [fileEditsMode, setFileEditsMode] = React.useState<WorkshopFileEditsMode>(coerceWorkshopFileEditsMode(undefined));
   const [toolSidecars, setToolSidecars] = React.useState<WorkshopToolSidecarSnapshot[]>([]);
   const [personaGuests, setPersonaGuests] = React.useState<WorkshopPersonaGuestSnapshot[]>([]);
+  const [effectiveModel, setEffectiveModel] = React.useState<WorkshopEffectiveModel>();
+  const [modelPinAnnouncement, setModelPinAnnouncement] = React.useState('');
+  const modelPinIntent = React.useRef<{ pinned: boolean; effectiveModelId: string }>();
   const [contextBudget, setContextBudget] = React.useState<LabeledContextBudgetSnapshot | undefined>();
   const [todos, setTodos] = React.useState<WorkshopTodoItem[]>([]);
   const [selectedToolId, setSelectedToolId] = React.useState<WorkshopToolId | null>(null);
@@ -388,6 +397,19 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     },
     [vscode]
   );
+
+  const setModelPinned = React.useCallback((pinned: boolean, unpinMode?: WorkshopUnpinMode) => {
+    if (!effectiveModel || effectiveModel.pinned === pinned) {
+      return;
+    }
+    const { modelId, settingModelId } = effectiveModel;
+    modelPinIntent.current = { pinned, effectiveModelId: pinned ? modelId : settingModelId };
+    setModelPinAnnouncement('');
+    const payload: WorkshopSetModelPinMessage['payload'] = {
+      roomRevision, pinned, modelId, settingModelId, ...(!pinned && unpinMode && { unpinMode })
+    };
+    post(MessageType.WORKSHOP_SET_MODEL_PIN, payload);
+  }, [effectiveModel, post, roomRevision]);
 
   // Actions (webview → extension)
 
@@ -737,6 +759,17 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
       if (currentRoom.current !== nextRoom) {
         activeSubmissionId.current = undefined;
         setSubmissionPending(false);
+        modelPinIntent.current = undefined;
+        setModelPinAnnouncement('');
+      }
+      const nextModel = message.payload.effectiveModel;
+      setEffectiveModel(nextModel);
+      const intent = modelPinIntent.current;
+      if (intent && nextModel?.pinned === intent.pinned && nextModel.modelId === intent.effectiveModelId) {
+        modelPinIntent.current = undefined;
+        setModelPinAnnouncement(intent.pinned
+          ? `Pinned. This session stays on ${nextModel.label}.`
+          : `Unpinned. This session follows the Workshop model setting, ${nextModel.settingLabel}.`);
       }
       currentRoom.current = nextRoom;
       setRoomRevision(nextRoom);
@@ -930,6 +963,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     fileEditsMode,
     toolSidecars,
     personaGuests,
+    effectiveModel,
+    modelPinAnnouncement,
     contextBudget,
     todos,
     canMessage,
@@ -989,6 +1024,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     todoAction,
     cancelRun,
     requestSession,
+    setModelPinned,
     clearError,
     handleSessionState,
     handleTurn,

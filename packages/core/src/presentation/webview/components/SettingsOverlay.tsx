@@ -89,7 +89,7 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
   const getWordSearchSetting = <K extends keyof typeof wordSearchSettings.settings>(key: K) => wordSearchSettings.settings[key];
   const getContextPathsSetting = <K extends keyof typeof contextPathsSettings.settings>(key: K) => contextPathsSettings.settings[key];
 
-  const renderModelSelect = (scope: ModelScope, label: string, help?: string) => {
+  const renderModelSelect = (scope: ModelScope, label: string, help?: string, note?: string) => {
     // Use CATEGORY_MODELS for category scope, modelOptions for others
     const isCategory = scope === 'category';
     const availableModels = isCategory
@@ -127,6 +127,7 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
           ))}
         </select>
         {help && <div className="settings-description">{help}</div>}
+        {note && <div className="settings-description">{note}</div>}
       </label>
     );
   };
@@ -207,7 +208,7 @@ export const SettingsOverlay = React.memo<SettingsOverlayProps>(({
             Click For Model Reference Guide → 📖
           </span>
         </h3>
-        {renderModelSelect('assistant', 'Assistant Model (Prose / Dialogue)', 'Powers dialogue and prose assistants for analysis and creative suggestions.')}
+        {renderModelSelect('assistant', 'Assistant Model (Prose / Dialogue)', 'Powers dialogue and prose assistants for analysis and creative suggestions.', 'Pinned Workshop sessions keep their own model.')}
         {renderModelSelect('dictionary', 'Dictionary Model', 'Powers dictionary and utility tools (synonyms, word expansions).')}
         {renderModelSelect('context', 'Context Assistant Model', 'Powers the context assistant for project-aware insights and resources.')}
         {renderModelSelect('category', 'Category Search Model', 'Powers semantic word matching for category search.')}

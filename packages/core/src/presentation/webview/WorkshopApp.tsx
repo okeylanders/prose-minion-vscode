@@ -40,7 +40,7 @@ import {
   workshopExcerptTitle
 } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
-import { FullTabModelChip } from '@components/fulltab/FullTabHeaderStatus';
+import { WorkshopModelPin, WorkshopModelPinUnavailable } from '@components/workshop/WorkshopModelPin';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
 import { WorkshopRail, WorkshopRailProps, workshopRailTabId } from './components/workshop/WorkshopRail';
 import { WorkshopRailStrip } from './components/workshop/WorkshopRailStrip';
@@ -579,6 +579,7 @@ export const WorkshopApp: React.FC = () => {
     },
     [vscode]
   );
+  const modelPinRef = React.useRef<HTMLButtonElement>(null);
   const threadErrorRef = React.useRef<ErrorBoundary>(null);
   const composerErrorRef = React.useRef<ErrorBoundary>(null);
 
@@ -609,6 +610,19 @@ export const WorkshopApp: React.FC = () => {
   const roomMutationLocked =
     sessionLoading || workshop.isRunning || workshop.wizardRunning ||
     workshopSessions.sessionActionPending !== undefined;
+  const modelPinDisabledReason = workshop.isRunning || workshop.wizardRunning || workshop.submissionPending
+    ? 'Wait for the reply to finish.'
+    : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
+      ? 'Wait for the session to be ready.'
+      : undefined;
+  const cacheEstimate = workshop.contextBudget?.cacheEstimate;
+  // Tool clocks are already checked by the host against the tool's own scope.
+  const effectiveCacheEstimate = workshop.chatTarget.kind === 'tool' || cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+    ? cacheEstimate : undefined;
+  const unpinUnavailableModel = () => {
+    workshop.setModelPinned(false, 'unavailable');
+    modelPinRef.current?.focus();
+  };
   // Sprint 13A §9: the empty thread's quick starts run against the excerpt,
   // so they need one. The composer's tool button never does: without an
   // excerpt it asks the host to run the tool. A busy room disables both.
@@ -1210,7 +1224,15 @@ export const WorkshopApp: React.FC = () => {
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
-      <FullTabModelChip models={modelsSettings} />
+      <WorkshopModelPin
+        models={modelsSettings}
+        model={workshop.effectiveModel}
+        roomRevision={workshop.roomRevision}
+        disabledReason={modelPinDisabledReason}
+        announcement={workshop.modelPinAnnouncement}
+        pinRef={modelPinRef}
+        onSetPinned={workshop.setModelPinned}
+      />
     </>
   );
 
@@ -1222,6 +1244,11 @@ export const WorkshopApp: React.FC = () => {
   const behindTextSheet = textSheet || pastedText.sheet ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
+      <WorkshopModelPinUnavailable
+        model={workshop.effectiveModel}
+        disabledReason={modelPinDisabledReason}
+        onUnpin={unpinUnavailableModel}
+      />
       {chrome.providerPaused && (
         <ProviderPausedBanner
           availabilityNote="Your Workshop sessions and local context remain available."
@@ -1599,12 +1626,8 @@ export const WorkshopApp: React.FC = () => {
           onAddExcerpt={addExcerptByPaste}
           hasConversation={workshop.chatTarget.kind === 'host' ? workshop.hasHostConversation : true}
           recipientLabel={chatTargetLabel}
-          cacheRequestModelId={workshop.contextBudget?.cacheEstimate?.cacheRequestModelId}
-          estimatedCacheExpiresAt={
-            workshop.contextBudget?.cacheEstimate?.cacheRequestModelId
-              === (modelsSettings.modelSelections.assistant ?? modelsSettings.settings.assistantModel)
-              ? workshop.contextBudget?.cacheEstimate?.estimatedCacheExpiresAt : undefined
-          }
+          cacheRequestModelId={effectiveCacheEstimate?.cacheRequestModelId}
+          estimatedCacheExpiresAt={effectiveCacheEstimate?.estimatedCacheExpiresAt}
           isRunning={workshop.isRunning}
           sessionReady={workshop.sessionReady}
           conversationBehavior={workshop.conversationBehavior}

@@ -121,6 +121,12 @@ describe('SettingsOverlay', () => {
     expect(onFollowModel).not.toHaveBeenCalled();
   });
 
+  it('explains on the assistant model row that pinned Workshop sessions keep their model', () => {
+    renderOverlay();
+    const row = screen.getByText('Assistant Model (Prose / Dialogue)').closest('label');
+    expect(row?.textContent).toContain('Pinned Workshop sessions keep their own model.');
+  });
+
   /** The Lightbox's own model (Slice 4L): placeholder ids for the Workshop's and the Lightbox's. */
   describe('the Lightbox Model row (Slice 4L)', () => {
     const WORKSHOP = 'placeholder/workshop-model';

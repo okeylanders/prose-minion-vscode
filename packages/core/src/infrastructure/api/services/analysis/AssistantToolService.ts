@@ -91,6 +91,8 @@ import type { OpenRouterWebSearchTool } from '@providers/OpenRouterClient';
  * Options for streaming analysis operations
  */
 export interface AnalysisStreamingOptions {
+  /** Model captured by the caller for this persona run. */
+  model?: string;
   /** AbortSignal for cancellation support */
   signal?: AbortSignal;
   /** Callback for streaming tokens (enables streaming mode) */
@@ -673,6 +675,7 @@ export class AssistantToolService {
       policy: AGENT_RUN_POLICIES.workshopHost,
       capability: streamingOptions.capability,
       options: {
+        ...(streamingOptions?.model && { model: streamingOptions.model }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
@@ -746,6 +749,7 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(streamingOptions.capability),
       ...(streamingOptions.capability ? { capability: streamingOptions.capability } : {}),
       options: {
+        ...(streamingOptions?.model && { model: streamingOptions.model }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions.signal,
@@ -812,6 +816,7 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(capability),
       capability,
       options: {
+        ...(streamingOptions?.model && { model: streamingOptions.model }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
@@ -1047,13 +1052,13 @@ export class AssistantToolService {
     this.currentAssistantEngine()?.discardConversation(conversationId);
   }
 
-  getConversationContextBudget(conversationId: string | undefined): ContextBudgetSnapshot | undefined {
-    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId);
+  getConversationContextBudget(conversationId: string | undefined, model?: string): ContextBudgetSnapshot | undefined {
+    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId, model);
   }
 
   /** Agent-fetched manifest rows for a retained conversation (Phase 7). */
-  getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
-    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId);
+  getConversationCacheEstimate(conversationId: string | undefined, model?: string): ConversationCacheEstimate | undefined {
+    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId, model);
   }
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {
@@ -1084,9 +1089,9 @@ export class AssistantToolService {
    * The room a retained Workshop conversation has for its next message, were `userMessage` in it: the context
    * preflight's own measure. Undefined for a conversation not yet started, or a model whose window is not known.
    */
-  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string): CapabilityContextWindow | undefined {
+  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string, model?: string): CapabilityContextWindow | undefined {
     return conversationId === undefined ? undefined : this.currentAssistantEngine()?.measureConversationWindow(
-      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens });
+      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }) });
   }
 
   readWorkshopRetainedHistory(conversationId: string): ConversationHistoryCounts | undefined {

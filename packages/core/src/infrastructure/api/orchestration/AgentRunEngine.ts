@@ -774,17 +774,17 @@ export class AgentRunEngine {
     return this.conversationManager.importConversations(targets);
   }
 
-  getConversationContextBudget(conversationId: string | undefined): ContextBudgetSnapshot | undefined {
+  getConversationContextBudget(conversationId: string | undefined, effectiveModelId = this.model): ContextBudgetSnapshot | undefined {
     const snapshot = this.conversationManager.getContextBudget(conversationId);
-    if (snapshot?.cacheRequestModelId && snapshot.cacheRequestModelId !== this.model) {
+    if (snapshot?.cacheRequestModelId && snapshot.cacheRequestModelId !== effectiveModelId) {
       return { ...snapshot, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined };
     }
     return snapshot;
   }
 
-  getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
+  getConversationCacheEstimate(conversationId: string | undefined, effectiveModelId = this.model): ConversationCacheEstimate | undefined {
     const estimate = this.conversationManager.getConversationCacheEstimate(conversationId);
-    return estimate?.cacheRequestModelId === this.model ? estimate : undefined;
+    return estimate?.cacheRequestModelId === effectiveModelId ? estimate : undefined;
   }
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {

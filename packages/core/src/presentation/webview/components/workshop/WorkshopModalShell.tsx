@@ -21,6 +21,7 @@ interface WorkshopModalShellProps {
   open: boolean;
   /** Ids the dialog is labelled by (the caller's <h2 id=…>). */
   titleId: string;
+  descriptionId?: string;
   /** aria-label for the close affordance ("Close tools"). */
   closeLabel: string;
   /** Extra class(es) on the dialog box beside pm-ws-tools-modal. */
@@ -37,7 +38,7 @@ interface WorkshopModalShellProps {
 
 export const WorkshopModalShell: React.FC<WorkshopModalShellProps> & {
   CloseButton: typeof WorkshopModalCloseButton;
-} = ({ open, titleId, closeLabel, className, variant = 'panel', onClose, children }) => {
+} = ({ open, titleId, descriptionId, closeLabel, className, variant = 'panel', onClose, children }) => {
   /* Escape + focus capture/return live in the shared hook, so this shell and
      the full-surface guide cannot drift apart — or fight over focus when one
      hands off to the other (PR #94 review). */
@@ -63,6 +64,7 @@ export const WorkshopModalShell: React.FC<WorkshopModalShellProps> & {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={descriptionId}
       >
         <WorkshopModalShellContext.Provider value={{ closeButtonRef, closeLabel, onClose }}>
           {children}

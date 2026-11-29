@@ -265,6 +265,7 @@ import {
   WorkshopSaveSessionMessage,
   WorkshopListSessionsMessage,
   WorkshopOpenSessionMessage,
+  WorkshopSetModelPinMessage,
   WorkshopRenameSessionMessage,
   WorkshopDuplicateSessionMessage,
   WorkshopRevealSessionMessage,
@@ -463,6 +464,7 @@ export type WebviewToExtensionMessage =
   | WorkshopSaveSessionMessage
   | WorkshopListSessionsMessage
   | WorkshopOpenSessionMessage
+  | WorkshopSetModelPinMessage
   | WorkshopRenameSessionMessage
   | WorkshopDuplicateSessionMessage
   | WorkshopRevealSessionMessage

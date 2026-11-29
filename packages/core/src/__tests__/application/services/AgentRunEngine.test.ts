@@ -366,6 +366,7 @@ describe('AgentRunEngine', () => {
       expect(restoredEngine.getConversationContextBudget(copy.conversationId)).toBeUndefined();
       restoredEngine.setModel('openai/gpt-5.4');
       expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toBeUndefined();
+      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId, clock.cacheRequestModelId)).toEqual(clock);
       restoredEngine.setModel(clock.cacheRequestModelId);
       time.mockReturnValue(clock.estimatedCacheExpiresAt);
       expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toBeUndefined();
