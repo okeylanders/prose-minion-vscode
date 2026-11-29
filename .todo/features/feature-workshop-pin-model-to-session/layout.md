@@ -216,9 +216,9 @@ For whoever builds it:
 - **The help reference** names "Window tokens" where it explains the
   header. It changes with the rename.
 
-## Open questions for Okey
+## Decisions (Okey, 2026-11-29: the recommendations, taken)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | L1 | Is the rename the Workshop's only, or everywhere the counter shows (the Lightbox's header, the sidebar's token widget)? | **Everywhere.** It is one counter; two names for it would suggest two numbers. The Lightbox keeps it in its header, where it isn't crowded. |
 | L2 | The hint is hidden below an 820px composer. Is that all right? | **Yes.** It is learn-once, and it stays the message box's description. If you'd rather keep it, the alternative is a second footer row at that width. |

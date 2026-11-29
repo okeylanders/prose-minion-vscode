@@ -1,7 +1,7 @@
 # Feature: Pin a Model to a Workshop Session
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and waits for Okey's review ([design.md](design.md), 2026-11-28; the header and footer layout in [layout.md](layout.md), 2026-11-29). Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
+**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and approved ([design.md](design.md), 2026-11-28), and so is the header and footer layout ([layout.md](layout.md), 2026-11-29), whose L1–L6 Okey decided as recommended. The pin design's eight open questions in design.md are still open. Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
