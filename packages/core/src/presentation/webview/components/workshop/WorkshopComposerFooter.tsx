@@ -28,9 +28,9 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
   const remaining = openrouter?.credits?.remaining;
   return (
     <div className={`pm-ws-composer-foot${expired ? ' has-cold-line' : ''}`}>
-      <span role="status" className="pm-ws-visually-hidden">
+      {cacheEstimate && <span role="status" className="pm-ws-visually-hidden">
         {expired ? 'The cache has likely expired.' : ''}
-      </span>
+      </span>}
       <span className="pm-ws-foot-left">
         <WorkshopCacheIndicator
           recipientLabel={recipientLabel}

@@ -92,7 +92,7 @@ const dispatch = (message: ExtensionToWebviewMessage) =>
   });
 
 /** A Workshop room whose host's retained cache is warm on the Workshop's model. */
-function warmWorkshopSession(cacheModel: string): WorkshopSessionStateMessage {
+function warmWorkshopSession(cacheModel: keyof typeof LABELS): WorkshopSessionStateMessage {
   const measuredAt = Date.now();
   return {
     type: MessageType.WORKSHOP_SESSION_STATE,
@@ -133,6 +133,10 @@ function warmWorkshopSession(cacheModel: string): WorkshopSessionStateMessage {
           },
           sources: []
         }
+      },
+      effectiveModel: {
+        modelId: cacheModel, label: LABELS[cacheModel], pinned: false,
+        settingModelId: cacheModel, settingLabel: LABELS[cacheModel]
       },
       writerProfile: { ...DEFAULT_WORKSHOP_WRITER_PROFILE },
       webResearch: { enabled: false },

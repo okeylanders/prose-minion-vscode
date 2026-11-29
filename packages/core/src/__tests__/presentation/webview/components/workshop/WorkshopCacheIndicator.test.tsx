@@ -92,7 +92,7 @@ describe('Workshop cache estimate', () => {
     rerender(<Footer recipientLabel="Jill" />);
     expect(screen.queryByRole('button', { name: /cache has likely expired/ })).toBeNull();
     expect(document.getElementById('cold-description')?.textContent).toBe('');
-    expect(status.textContent).toBe('');
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('removes the Meta note when estimates disappear or the model changes', () => {
