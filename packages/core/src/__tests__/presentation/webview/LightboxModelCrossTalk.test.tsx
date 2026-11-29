@@ -138,10 +138,6 @@ function warmWorkshopSession(cacheModel: keyof typeof LABELS): WorkshopSessionSt
           sources: []
         }
       },
-      effectiveModel: {
-        modelId: cacheModel, label: LABELS[cacheModel], pinned: false,
-        settingModelId: cacheModel, settingLabel: LABELS[cacheModel]
-      },
       writerProfile: { ...DEFAULT_WORKSHOP_WRITER_PROFILE },
       webResearch: { enabled: false },
       persistence: { available: true, degradedConversationKeys: [] }
