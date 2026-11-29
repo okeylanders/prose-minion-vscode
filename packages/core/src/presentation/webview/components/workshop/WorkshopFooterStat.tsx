@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTooltipDisclosure } from '@hooks/useTooltipDisclosure';
 
 interface WorkshopFooterStatProps {
   label: string;
@@ -12,28 +13,12 @@ export const WorkshopFooterStat: React.FC<WorkshopFooterStatProps> = ({
   label, description, children, className = ''
 }) => {
   const id = React.useId();
-  const [open, setOpen] = React.useState<'closed' | 'transient' | 'pinned'>('closed');
-  React.useEffect(() => {
-    if (open === 'closed') return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen('closed');
-    };
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
-  }, [open]);
-
-  const reveal = () => setOpen(previous => previous === 'pinned' ? previous : 'transient');
+  const { open, reveal, hideOnLeave, close, toggle } = useTooltipDisclosure();
   return (
-    <span className="pm-ws-foot-item" onMouseEnter={reveal}
-      onMouseLeave={event => {
-        if (!event.currentTarget.contains(document.activeElement)) {
-          setOpen(previous => previous === 'pinned' ? previous : 'closed');
-        }
-      }}>
+    <span className="pm-ws-foot-item" onMouseEnter={reveal} onMouseLeave={hideOnLeave}>
       <button type="button" className={`pm-ws-foot-stat ${className}`.trimEnd()}
         aria-label={label} aria-describedby={id} aria-expanded={open !== 'closed'}
-        onFocus={reveal} onBlur={() => setOpen('closed')}
-        onClick={() => setOpen(previous => previous === 'pinned' ? 'closed' : 'pinned')}>
+        onFocus={reveal} onBlur={close} onClick={toggle}>
         {children}
       </button>
       <span className="pm-ws-foot-tip" role="tooltip" id={id} hidden={open === 'closed'}>
