@@ -38,7 +38,7 @@ A reply’s usage line shows the cost OpenRouter billed for the turn when every 
 
 Focus or hover over the usage line for the calls and their totals, including processed tokens, output, and any reported reasoning tokens. Press to hold the explanation open, or press Escape to dismiss it.
 
-The line shows Economy or Fast when used. A turn sent at the standard price after an Economy fallback says so. When some calls used Economy and others used Standard, the line shows both and the breakdown identifies each call’s tier.
+The line shows the service tiers OpenRouter reported. The breakdown identifies a requested tier separately when it differs from the served tier or OpenRouter did not report what served. After an Economy capacity refusal, Workshop can retry the request at Standard and says when it did. The charge is shown only when OpenRouter reports it for every call.
 
 ## Estimated cache time and cold reads
 

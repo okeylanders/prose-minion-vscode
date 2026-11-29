@@ -735,12 +735,24 @@ describe('WorkshopTurnBubble variation cards', () => {
     const details = () => within(screen.getByRole('tooltip'));
     const totalRow = () => within(details().getByRole('row', { name: /^Total/ })).getAllByRole('cell').map(cell => cell.textContent);
 
+    it('keeps the served tier unknown when OpenRouter reports only billing', () => {
+      renderUsage({
+        inferenceCalls: [{ purpose: 'reply', calledServiceTier: 'fast',
+          requestedModelId: '~example/model:nitro', billedCostUsd: 0.012 }]
+      });
+      expect(screen.getByText('Unknown tier')).toBeTruthy();
+      expect(screen.queryByText('Fast')).toBeNull();
+      expect(trigger().textContent).toContain('$0.012');
+      fireEvent.focus(trigger());
+      expect(details().getByText('Requested Fast')).toBeTruthy();
+    });
+
     it('summarizes mixed tiers and opens the accessible call table on focus', () => {
       renderUsage({
         serviceTiers: { requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' },
         inferenceCalls: [
-          { purpose: 'capability', calledServiceTier: 'economy', billedCostUsd: 0.012, promptTokens: 1000, cachedPromptTokens: 900, outputTokens: 300, reasoningTokens: 200 },
-          { purpose: 'reply', calledServiceTier: 'standard', standardFallback: 'capacity', billedCostUsd: 0.078, promptTokens: 1500, cachedPromptTokens: 1200, outputTokens: 400, reasoningTokens: 100 }
+          { purpose: 'capability', calledServiceTier: 'economy', reportedServiceTier: 'economy', billedCostUsd: 0.012, promptTokens: 1000, cachedPromptTokens: 900, outputTokens: 300, reasoningTokens: 200 },
+          { purpose: 'reply', calledServiceTier: 'standard', reportedServiceTier: 'standard', standardFallback: 'capacity', billedCostUsd: 0.078, promptTokens: 1500, cachedPromptTokens: 1200, outputTokens: 400, reasoningTokens: 100 }
         ]
       });
 
@@ -788,7 +800,7 @@ describe('WorkshopTurnBubble variation cards', () => {
           { purpose: 'capability', promptTokens: 30, cachedPromptTokens: 40, outputTokens: 15, reasoningTokens: 25 }
         ]
       });
-      expect(trigger().getAttribute('aria-label')).toBe('2 calls. Fresh prompt tokens unavailable.');
+      expect(trigger().getAttribute('aria-label')).toBe('Standard + Unknown tier. 2 calls. Fresh prompt tokens unavailable.');
       fireEvent.mouseEnter(trigger().parentElement!);
       expect(details().getByText('195 tokens processed')).toBeTruthy();
       expect(totalRow()).toEqual(['—Not reported', '—Not reported', '65', '—Not reported']);
