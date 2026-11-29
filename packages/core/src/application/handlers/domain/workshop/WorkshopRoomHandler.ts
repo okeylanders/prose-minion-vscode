@@ -577,7 +577,7 @@ export class WorkshopRoomHandler {
         this.outputChannel.appendLine(`[WorkshopRoomHandler] ${report.logLine}`);
         this.sendError('workshop', report.message, report.details);
       }
-      if (result.changed) {
+      if (result.changed && !result.profileDisplayOnly) {
         this.sessionPersistence.markDirty('conversation settings changed');
       }
       this.postSessionState();
@@ -602,7 +602,7 @@ export class WorkshopRoomHandler {
     try {
       const result = await this.conversationSettingsService.syncFromSettings();
       if (!result.deferred) {
-        if (result.changed) {
+        if (result.changed && !result.profileDisplayOnly) {
           this.sessionPersistence.markDirty('external conversation settings changed');
         }
         this.postSessionState();
@@ -1841,9 +1841,9 @@ export class WorkshopRoomHandler {
     // "Streaming…" status mid-stream.
     if (!this.activeRun) {
       this.sendStatus('');
-      void this.flushDeferredConversationSettings().then((changed) => {
-        if (changed) {
-          this.sessionPersistence.markDirty('deferred conversation settings applied');
+      void this.flushDeferredConversationSettings().then((result) => {
+        if (result?.changed) {
+          if (!result.profileDisplayOnly) this.sessionPersistence.markDirty('deferred conversation settings applied');
           this.postSessionState();
         }
       });
@@ -1861,10 +1861,9 @@ export class WorkshopRoomHandler {
     return error instanceof Error ? error.message : String(error);
   }
 
-  private async flushDeferredConversationSettings(): Promise<boolean> {
+  private async flushDeferredConversationSettings() {
     try {
-      const result = await this.conversationSettingsService.flushDeferredSettingsSync();
-      return result.changed;
+      return await this.conversationSettingsService.flushDeferredSettingsSync();
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
       this.outputChannel.appendLine(
@@ -1875,7 +1874,6 @@ export class WorkshopRoomHandler {
         'Could not apply the deferred conversation settings from VS Code Settings.',
         details
       );
-      return false;
     }
   }
 

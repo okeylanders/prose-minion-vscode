@@ -18,10 +18,8 @@ import {
   workshopTranscriptFileEditLabel
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { describeWorkshopTranscript } from './WorkshopTranscriptDescription';
-import {
-  workshopTranscriptEntryModel,
-  type WorkshopTranscriptRenderOptions
-} from './WorkshopTranscriptModelHeader';
+import { workshopTranscriptEntryModel } from './WorkshopTranscriptModelHeader';
+import type { WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 
 export function renderWorkshopTranscriptMarkdown(
   transcript: WorkshopTranscript,
@@ -49,7 +47,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
     }
     case 'writer': {
       const lines = [
-        `### ${WORKSHOP_TRANSCRIPT_WRITER_LABEL}${
+        `### ${escapeName(options.writerName ?? WORKSHOP_TRANSCRIPT_WRITER_LABEL)}${
           entry.privateWith ? ` · private with ${escapeInline(entry.privateWith)}` : ''
         }${bookmarkSuffix(entry)}`
       ];
@@ -64,7 +62,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
       if (entry.content.trim()) {
         lines.push(entry.content);
       }
-      return lines.join('\n\n');
+      return renderMessage(lines, entry, options);
     }
     case 'reply': {
       // The reply's model follows its speaker, as in the thread's header (D10).
@@ -99,9 +97,21 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           )
         ].join('\n'));
       }
-      return lines.join('\n\n');
+      return renderMessage(lines, entry, options);
     }
   }
+}
+
+function renderMessage(
+  lines: string[],
+  entry: WorkshopTranscriptEntry,
+  options: WorkshopTranscriptRenderOptions
+): string {
+  const reactions = options.reactionsByTurn?.get(entry.turnId);
+  if (reactions?.length) {
+    lines.push(`Reactions: ${reactions.map((item) => `${item.glyph} ${escapeName(item.author)}`).join(', ')}`);
+  }
+  return lines.join('\n\n');
 }
 
 /** A bookmarked turn's heading ends with the mark (ADR 2026-11-03 D10). */
@@ -114,6 +124,11 @@ function bookmarkSuffix(entry: WorkshopTranscriptEntry): string {
 /** An angle-bracket link destination cannot itself contain angle brackets. */
 function linkDestination(url: string): string {
   return url.replace(/[<>]/g, (character) => encodeURIComponent(character));
+}
+
+/** About you accepts multiline names; Markdown headings and reaction bylines are one line. */
+function escapeName(name: string): string {
+  return escapeInline(name.replace(/[\r\n]+/g, ' '));
 }
 
 /** Backslash-escape the inline syntax a label could accidentally trigger. */

@@ -8,7 +8,8 @@
 
 import type {
   WorkshopTranscriptExportFormat,
-  WorkshopTurn
+  WorkshopTurn,
+  WorkshopTurnReactionSummary
 } from '@messages';
 import { WORKSHOP_TRANSCRIPT_EXPORT_TITLE_MAX_LENGTH } from '@messages';
 import {
@@ -23,12 +24,16 @@ import {
 import { renderWorkshopTranscriptHtml } from './WorkshopTranscriptHtml';
 import { renderWorkshopTranscriptJson } from './WorkshopTranscriptJson';
 import { renderWorkshopTranscriptMarkdown } from './WorkshopTranscriptMarkdown';
-import type { WorkshopTranscriptRenderOptions } from './WorkshopTranscriptModelHeader';
+import {
+  workshopExportReactionsByTurn,
+  type WorkshopTranscriptRenderOptions
+} from './WorkshopTranscriptRenderOptions';
 
-/** The aggregate reads export needs: a defensive copy of every turn, and which the writer bookmarked. */
+/** Full-ledger reads for an export, including the surviving marks on its messages. */
 export interface WorkshopTranscriptLedgerPort {
   readRoomLedger(): WorkshopTurn[];
   readBookmarkedTurnIds(): ReadonlySet<string>;
+  readTurnReactionSummaries(turns: readonly WorkshopTurn[]): WorkshopTurnReactionSummary[];
 }
 
 /**
@@ -85,7 +90,8 @@ export class WorkshopTranscriptExportService {
     private readonly ledger: WorkshopTranscriptLedgerPort,
     private readonly files: WorkshopTranscriptFilePort,
     private readonly now: () => number = Date.now,
-    private readonly modelLabel: WorkshopTranscriptModelLabelPort = () => undefined
+    private readonly modelLabel: WorkshopTranscriptModelLabelPort = () => undefined,
+    private readonly writerName: () => string | undefined = () => undefined
   ) {}
 
   async export(request: WorkshopTranscriptExportRequest): Promise<WorkshopTranscriptExportResult> {
@@ -98,7 +104,8 @@ export class WorkshopTranscriptExportService {
         `Keep the export name under ${WORKSHOP_TRANSCRIPT_EXPORT_TITLE_MAX_LENGTH} characters.`
       );
     }
-    const transcript = projectWorkshopTranscript(this.ledger.readRoomLedger(), {
+    const turns = this.ledger.readRoomLedger();
+    const transcript = projectWorkshopTranscript(turns, {
       title,
       exportedAt: this.now(),
       bookmarkedTurnIds: this.ledger.readBookmarkedTurnIds(),
@@ -110,10 +117,14 @@ export class WorkshopTranscriptExportService {
         'There are no messages in this session to export yet.'
       );
     }
+    const writerName = this.writerName()?.trim() || undefined;
+    const reactionsByTurn = workshopExportReactionsByTurn(
+      this.ledger.readTurnReactionSummaries(turns), writerName
+    );
     const file = await this.files.writeNew(
       workshopTranscriptExportStem(title),
       WORKSHOP_TRANSCRIPT_EXPORT_EXTENSIONS[request.format],
-      RENDERERS[request.format](transcript, { modelLabel: this.modelLabel })
+      RENDERERS[request.format](transcript, { modelLabel: this.modelLabel, writerName, reactionsByTurn })
     );
     return { format: request.format, title, ...file, messageCount };
   }

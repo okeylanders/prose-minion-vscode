@@ -13,6 +13,7 @@
 
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
+import { WorkshopTurnTime } from './WorkshopTurnTime';
 import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
@@ -61,6 +62,7 @@ import {
 
 interface WorkshopTurnBubbleProps {
   turn: WorkshopTurn;
+  writerName?: string;
   quickActionToolId: WorkshopToolId | null;
   quickActionsDisabled?: boolean;
   canTalkDirectly?: boolean;
@@ -390,6 +392,7 @@ export const workshopPrivateThreadLabel = (instrument: string): string => `Priva
 
 export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(({
   turn,
+  writerName,
   quickActionToolId,
   quickActionsDisabled = false,
   canTalkDirectly = false,
@@ -597,7 +600,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
               <Icon name="info" size={11} /> {privateInstrumentLabel}
             </span>
           )}
-          <WorkshopWriterMessage turn={turn} reactions={reactions} />
+          <WorkshopWriterMessage turn={turn} writerName={writerName} reactions={reactions} />
           {widgetCommit && onOpenWidgetConfig && (() => {
             const face = widgetCommitChipFace(widgetCommit, widgetConfigSummary);
             return (
@@ -653,6 +656,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
             <Icon name={turn.personaId ? 'person' : 'sparkle'} size={12} />{' '}
             {turn.personaLabel ?? turn.toolLabel ?? 'Follow-up'}
             {modelText && <>{' '}<span className="pm-ws-turn-model">· {modelText}</span></>}
+            <WorkshopTurnTime timestamp={turn.timestamp} separated />
           </span>
           {isPrivateInstrumentTurn && (
             <span className="pm-ws-private-thread-label">

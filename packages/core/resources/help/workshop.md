@@ -2,7 +2,7 @@
 
 ## Start a conversation
 
-Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
+Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
 ## Pin a model to a session
 
@@ -64,6 +64,8 @@ Open Conversation settings in the Workshop. **Behavior** sets durable preference
 
 You can react to a message with an emoji. The reply's author hears about your reaction with your next message. A persona can occasionally react to a writer's message. Turn off Workshop persona reactions to disable those responses. Adding a reaction alone makes no model call.
 
+Your preferred address labels your own messages and exports, including earlier turns. Changing it updates the display across Workshop. Turn off About you to keep that profile out of persona prompts while still seeing your name.
+
 ## Excerpts and message attachments
 
 Select text in the editor, open the Prose Minion submenu and choose **Send to New Workshop Excerpt** to make it the room's excerpt. **Add Selection to Workshop Message** stages a Selected Text pill for just your next message. In the composer, **Include selected text** lets you stage a selection directly. Review the pills before sending. When continuing with a chapter carried into another room, **Continue** re-reads it from file. Use **Re-read from file** to pick up subsequent edits.
@@ -95,6 +97,8 @@ Bookmark a message to find it again. **Sessions → Bookmarks…** includes save
 At the top of a long conversation, press **Show earlier turns** to load the preceding page. The count tells you how many turns remain hidden. Repeat to reach the start of the thread. Earlier turns stay in the saved conversation and are available to export and recall while off screen.
 
 **Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/. To explore another direction, save your session and choose **Branch from here** under a turn. Workshop opens a new tab with a saved copy through that point. Branching from a writer message puts that message in the new composer for editing, or reopens its widget there. Your original tab keeps its conversation and draft. To remove later turns from the current session, choose **Rewind to here**. Rewind asks for confirmation before removing later turns. You can edit a previous writer message and send again. Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
+
+Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn.
 
 Prose Minion 2.16.0 opens sessions from earlier versions. If you sync or share sessions, update each installation that opens them. A session that records a persona’s to-do changes, Git lookups, context-path proposal, or Passage Search request or delivery can require 2.16.0 or later.
 

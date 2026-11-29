@@ -156,7 +156,7 @@ describe('WorkshopApp writer tapback', () => {
     expect(writerFrame.classList.contains('pm-ws-turn-message-frame-tapback')).toBe(true);
     const [message, corner] = Array.from(writerFrame.children);
     expect(message.className).toBe('pm-ws-turn-message');
-    expect(message.textContent).toBe('Does the lantern beat land?');
+    expect(within(message as HTMLElement).getByText('Does the lantern beat land?')).toBeTruthy();
     expect(corner.className).toBe('pm-ws-reaction-corner');
     const cluster = within(bubble('turn-1')).getByRole('group', { name: 'Reactions' });
     expect(corner.contains(cluster)).toBe(true);

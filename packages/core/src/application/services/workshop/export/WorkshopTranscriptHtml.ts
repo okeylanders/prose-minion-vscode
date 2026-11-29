@@ -17,6 +17,7 @@
  * beacon. The writer's own messages are escaped plain text, as in the thread.
  */
 
+import { workshopReaction } from '@shared/constants/workshopReactions';
 import { Marked, type Tokens } from 'marked';
 import { ICON_PATHS, IconName } from '@shared/constants/iconPaths';
 import {
@@ -32,10 +33,8 @@ import {
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { describeWorkshopTranscript } from './WorkshopTranscriptDescription';
 import { WORKSHOP_TRANSCRIPT_HTML_CSS } from './WorkshopTranscriptHtmlStyles';
-import {
-  workshopTranscriptEntryModel,
-  type WorkshopTranscriptRenderOptions
-} from './WorkshopTranscriptModelHeader';
+import { workshopTranscriptEntryModel } from './WorkshopTranscriptModelHeader';
+import type { WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 
 const CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'";
 const SAFE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
@@ -127,7 +126,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
         escapeHtml(entry.text)
       }${modelSpan(workshopTranscriptEntryModel(entry, options))}${bookmarkMark(entry)}</span></div>`;
     case 'writer':
-      return renderWriter(entry);
+      return renderWriter(entry, options);
     case 'reply':
       return renderReply(entry, options);
   }
@@ -144,7 +143,7 @@ function renderModelSlice(entry: WorkshopTranscriptModelSliceEntry): string {
     `<span>${icon('chip', 12)}${text}</span></div>`;
 }
 
-function renderWriter(entry: WorkshopTranscriptWriterEntry): string {
+function renderWriter(entry: WorkshopTranscriptWriterEntry, options: WorkshopTranscriptRenderOptions): string {
   const parts: string[] = [bookmarkMark(entry)];
   if (entry.attachmentLabels.length > 0) {
     parts.push(
@@ -156,9 +155,17 @@ function renderWriter(entry: WorkshopTranscriptWriterEntry): string {
     );
   }
   if (entry.privateWith) {
-    parts.push(privateLabel(entry.privateWith));
+    parts.push(privateLabel(entry.privateWith, options.writerName));
   }
-  parts.push(`<div class="pm-ws-turn-message">${escapeHtml(entry.content)}</div>`);
+  const name = options.writerName ? escapeHtml(options.writerName) : '';
+  const label = name
+    ? `<div class="pm-ws-turn-writer-head"><bdi class="pm-ws-eyebrow pm-ws-turn-writer-name" title="${name}">${name}</bdi></div>`
+    : '';
+  const reactions = renderReactions(entry, options);
+  parts.push(
+    `<div class="pm-ws-turn-message-frame${reactions ? ' pm-ws-turn-message-frame-tapback' : ''}">` +
+    `<div class="pm-ws-turn-message">${label}${escapeHtml(entry.content)}</div>${reactions}</div>`
+  );
   if (entry.widget) {
     parts.push(
       '<div class="pm-ws-widget-chipwrap"><span class="pm-ws-widget-chip">' +
@@ -167,11 +174,9 @@ function renderWriter(entry: WorkshopTranscriptWriterEntry): string {
       '</span></div>'
     );
   }
-  // The thread shows no name on the writer's bubble; a reader of a shared
-  // page still needs one, so the landmark carries it.
   return `<article class="pm-ws-turn pm-ws-turn-user${
     entry.privateWith ? ' pm-ws-turn-private' : ''
-  }" aria-label="${WORKSHOP_TRANSCRIPT_WRITER_LABEL}">${parts.join('')}</article>`;
+  }" aria-label="${name || WORKSHOP_TRANSCRIPT_WRITER_LABEL}">${parts.join('')}</article>`;
 }
 
 function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTranscriptRenderOptions): string {
@@ -183,7 +188,7 @@ function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTrans
     `<span class="pm-ws-eyebrow">${icon(entry.participant === 'tool' ? 'sparkle' : 'person', 12)} ${
       escapeHtml(entry.speaker)
     }${modelSpan(model)}</span>` +
-    (entry.privateWith ? privateLabel(entry.privateWith) : '') +
+    (entry.privateWith ? privateLabel(entry.privateWith, options.writerName) : '') +
     bookmarkMark(entry) +
     '</div>';
   const tierNotice = entry.tierNotice ? `<p>${escapeHtml(entry.tierNotice)}</p>` : '';
@@ -195,7 +200,27 @@ function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTrans
   }</div>`;
   return `<article class="pm-ws-turn pm-ws-turn-assistant${
     entry.privateWith ? ' pm-ws-turn-private' : ''
-  }" aria-label="${escapeHtml(entry.speaker)}">${head}${tierNotice}${truncated}${body}${renderSources(entry)}${renderFileEdits(entry)}</article>`;
+  }" aria-label="${escapeHtml(entry.speaker)}">${head}${tierNotice}${truncated}${body}${renderSources(entry)}${renderFileEdits(entry)}${renderReactions(entry, options)}</article>`;
+}
+
+/** The writer reacts on a reply; personas react on the writer's message (ADR 2026-11-07 D2). */
+function renderReactions(
+  entry: WorkshopTranscriptWriterEntry | WorkshopTranscriptReplyEntry,
+  options: WorkshopTranscriptRenderOptions
+): string {
+  const reactions = options.reactionsByTurn?.get(entry.turnId);
+  if (!reactions?.length) return '';
+  const writer = entry.kind === 'reply';
+  const items = reactions.map((item) => {
+    const author = escapeHtml(item.author);
+    const label = `${author} reacted: ${escapeHtml(workshopReaction(item.reaction).label)}`;
+    return `<span class="pm-ws-reaction-item pm-ws-reaction-item-${writer ? 'writer' : 'persona'}" role="img" aria-label="${label}" title="${label}">` +
+      `<span class="pm-ws-reaction-item-glyph" aria-hidden="true">${escapeHtml(item.glyph)}</span>` +
+      (writer ? '' : `<span class="pm-ws-reaction-item-name" aria-hidden="true">${author}</span>`) +
+      '</span>';
+  });
+  return '<div class="pm-ws-reaction-corner"><div class="pm-ws-reaction-cluster" role="group" aria-label="Reactions">' +
+    items.join('') + '</div></div>';
 }
 
 /** A reply's file-edit cards: file, state and why, never the edit's text (ADR 2026-11-05 D8). */
@@ -245,8 +270,8 @@ function bookmarkMark(entry: WorkshopTranscriptEntry): string {
     : '';
 }
 
-function privateLabel(instrument: string): string {
-  return `<span class="pm-ws-private-thread-label">${icon('info', 11)} Private · you + ${
+function privateLabel(instrument: string, writerName?: string): string {
+  return `<span class="pm-ws-private-thread-label">${icon('info', 11)} Private · ${escapeHtml(writerName ?? 'you')} + ${
     escapeHtml(instrument)
   }</span>`;
 }

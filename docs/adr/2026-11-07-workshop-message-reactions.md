@@ -389,14 +389,13 @@ that reply's own participant, each triple at most once, bounded.
 
 ### D7. Transcripts and recall
 
-- **The shared projection omits reactions.** `projectWorkshopTranscript`
-  and `projectWorkshopTranscriptTurn` add nothing for them, with a test,
-  as the bookmark-recall ADR decided for bookmarks: what a persona may read
-  of a saved session does not grow, and the export's format does not move.
-- A reaction-only reply is a turn like any other; it projects as its host
-  line.
-- Adding reactions to the writer's export (an export-only layer, never the
-  shared projection) is a possible follow-up (**Q9**).
+**Amended 2026-11-29.** The writer's document includes the reactions visible in the room at export time. Export reads the live reaction ledger alongside the projected thread and associates reactions with their target turns. Hide removes a persona reaction from the ledger, so the next export omits it.
+
+- HTML uses the thread's placement. A persona's bubble carries reactions in its footer corner. A writer's bubble carries a tapback on its corner. Static markup uses the live thread's styles, with source parity checked by the CSS mirror test.
+- Markdown puts one compact line beneath each reacted-to message, with a glyph and author for each reaction. JSON adds an optional reactions array on the corresponding entry and advances the transcript's own `formatVersion`. An entry with no reactions omits the array.
+- `projectWorkshopTranscript` and `projectWorkshopTranscriptTurn` continue to project the same room text for recall. A reaction-only reply projects as its host line. Reaction decoration and the writer's current display name are added only during export.
+
+[Settlement for #43](../../.todo/features/feature-workshop-reactions-in-export/README.md)
 
 ### D8. The writer's surface and accessibility
 
@@ -482,8 +481,7 @@ decision.
   `proseMinion.workshop.reactions.personas` (default on). Off drops the
   prompt section and judges any trailer `reactions-off`. The writer's own
   reactions stay; their delivery is not a setting.
-- **Q9. Reactions in the writer's export?** *Recommend not in this epic*
-  (D7); a follow-up in `.todo` if he wants it.
+- **Q9. Reactions in the writer's export?** *Settled 2026-11-28.* Yes, in HTML, Markdown and JSON. D7 describes the export layer and its boundary with persona recall.
 - **Q10. Can the writer react to a reaction-only reply's slim line?**
   *Recommend no:* there is nothing there to react to but the reaction.
 

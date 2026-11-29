@@ -26,6 +26,7 @@ jest.mock('vscode', () => {
       registerCodeActionsProvider: noop
     },
     CodeActionKind: { QuickFix: 'quickfix' }, RelativePattern: class {}, ViewColumn: { Active: -1 },
+    ConfigurationTarget: { Global: 1 },
     Uri: { file: uri, joinPath: (base: {path: string}, ...parts: string[]) => uri([base.path, ...parts].join('/')) },
     window: {
       createOutputChannel: () => ({ appendLine: mockOutputLine, dispose() {} }), showErrorMessage: jest.fn(),
@@ -1022,5 +1023,77 @@ describe.each([
     await b.send(MessageType.WORKSHOP_REQUEST_SESSION);
     expect(b.snapshot().contextAttachments).toEqual([]);
   });
+
+  if (shape === 'single folder') {
+    it('delivers a disabled profile’s current name without writing the room or sharing it with OpenRouter', async () => {
+      const firstName = 'Private display name Alder';
+      const secondName = 'Private display name Elm';
+      const bio = 'Private profile biography';
+      const question = 'What is unusual about the first line?';
+      let writerProfile = { enabled: false, preferredAddress: '', bio };
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) =>
+            section === 'proseMinion' && key === 'workshop.writerProfile' ? writerProfile : config.get(key, fallback),
+          update: async (key: string, value: typeof writerProfile) => {
+            if (section === 'proseMinion' && key === 'workshop.writerProfile') writerProfile = value;
+          }
+        } as vscode.WorkspaceConfiguration;
+      });
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const requests: string[] = [];
+      const dirty = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'markDirty');
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          requests.push(String(init?.body));
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: 'The line starts in motion.' }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        const panel = await open('newWorkshopTab', 'At midnight the boat began to rock.');
+        const other = await open('newWorkshopTab', 'Three oars lay in the sand.');
+        const profileFrom = (tab: typeof panel) =>
+          tab.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).at(-1)?.payload.writerProfile;
+        const rename = (preferredAddress: string) => panel.send(MessageType.WORKSHOP_SET_CONVERSATION_SETTINGS, {
+          behavior: panel.snapshot().conversationBehavior,
+          writerProfile: { ...writerProfile, preferredAddress }
+        });
+        await rename(firstName);
+        expect(profileFrom(panel)).toEqual({ enabled: false, preferredAddress: firstName, bio });
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: question });
+        await panel.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Display name witness' });
+        await panel.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'settle-before-rename' });
+        const checkpointFiles = [...mockFiles.files.keys()].filter(file => file.includes('/prose-minion/sessions/') && file.endsWith('.json'));
+        expect(checkpointFiles.length).toBeGreaterThan(0);
+        const savedBytes = await Promise.all(checkpointFiles.map(file => mockFiles.readFile(file)));
+        const earlierTurns = panel.snapshot().turns;
+        dirty.mockClear();
+        await rename(secondName);
+        await other.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(profileFrom(panel)?.preferredAddress).toBe(secondName);
+        expect(profileFrom(other)?.preferredAddress).toBe(secondName);
+        expect(panel.snapshot().turns).toEqual(earlierTurns);
+        expect(dirty).not.toHaveBeenCalled();
+        expect(await Promise.all(checkpointFiles.map(file => mockFiles.readFile(file)))).toEqual(savedBytes);
+        // Continue after the rename as well as inspecting the original request.
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'And how does it end?' });
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toContain(question);
+        for (const request of requests) {
+          for (const privateValue of [firstName, secondName, bio]) expect(request).not.toContain(privateValue);
+        }
+        expect(JSON.stringify(savedBytes.map(bytes => new TextDecoder().decode(bytes)))).not.toContain(firstName);
+      } finally {
+        dirty.mockRestore();
+        configuration.mockRestore();
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+  }
 
 });

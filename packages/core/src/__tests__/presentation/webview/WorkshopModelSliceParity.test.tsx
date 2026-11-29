@@ -165,7 +165,7 @@ function placedSlices(root: ParentNode, printed: ReadonlySet<string>): Placed[] 
 async function exportedHtml(turns: readonly WorkshopTurn[], label: (id: string) => string | undefined) {
   const files = { writeNew: jest.fn(async () => ({ absolutePath: '/x/room.html', relativePath: 'room.html' })) };
   const service = new WorkshopTranscriptExportService(
-    { readRoomLedger: () => [...turns], readBookmarkedTurnIds: () => new Set<string>() },
+    { readRoomLedger: () => [...turns], readBookmarkedTurnIds: () => new Set<string>(), readTurnReactionSummaries: () => [] },
     files,
     () => 0,
     label

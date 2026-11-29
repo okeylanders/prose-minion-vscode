@@ -62,8 +62,7 @@ export class WorkshopSessionExportHandler {
     try {
       const exported = await this.transcriptExport.export({ format, title });
       this.outputChannel.appendLine(
-        `[WorkshopSessionExportHandler] Exported ${exported.messageCount} messages as ${format} ` +
-        `to ${exported.relativePath}`
+        `[WorkshopSessionExportHandler] Exported ${exported.messageCount} messages as ${format}`
       );
       await this.openExport(exported);
       this.postResult(
@@ -72,7 +71,7 @@ export class WorkshopSessionExportHandler {
       );
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
-      this.outputChannel.appendLine(`[WorkshopSessionExportHandler] Export failed: ${details}`);
+      this.outputChannel.appendLine(`[WorkshopSessionExportHandler] Export failed format=${format}`);
       this.postResult(false, details);
     }
   }
@@ -90,10 +89,9 @@ export class WorkshopSessionExportHandler {
       } else {
         await this.shell.openFileInEditor(exported.absolutePath, { beside: true });
       }
-    } catch (error) {
-      const details = error instanceof Error ? error.message : String(error);
+    } catch {
       this.outputChannel.appendLine(
-        `[WorkshopSessionExportHandler] Exported but could not open ${exported.absolutePath}: ${details}`
+        `[WorkshopSessionExportHandler] Exported but could not open format=${exported.format}`
       );
     }
   }

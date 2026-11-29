@@ -359,7 +359,9 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   const transcriptExport = new WorkshopTranscriptExportService(
     session,
     transcriptFiles,
-    () => Date.UTC(2026, 9, 5, 14, 30)
+    () => Date.UTC(2026, 9, 5, 14, 30),
+    undefined,
+    () => writerProfileService.effectiveSetting().preferredAddress
   );
   const handler = new WorkshopRoomHandler(
     service,

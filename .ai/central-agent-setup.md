@@ -2073,8 +2073,7 @@ persona's own reaction:
 - **The setting** `proseMinion.workshop.reactions.personas` turns only
   personas' reactions off; a change rebuilds the persona prompts. Expression
   level sets how often a persona reacts (`reaction-frequency/`).
-- **The shared transcript projection omits reactions** (D7), so export and
-  recall do not grow.
+- **The shared transcript projection omits reactions** (D7). Export decorates the projected turns with the room's visible reactions and the writer's current display name. Recall reads the shared projection directly.
 - **Where they draw.** A persona's bubble keeps its reactions in the footer
   corner (`WorkshopTurnReactionCorner`). On the writer's own message they sit
   on the bubble's corner as a tapback (`WorkshopWriterMessage`, Slice 3c);
