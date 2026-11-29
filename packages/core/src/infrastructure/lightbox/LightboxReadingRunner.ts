@@ -77,11 +77,13 @@ import {
 import {
   failedLightboxGroup,
   OPENROUTER_LIGHTBOX_CATALOG,
+  readLightboxModelFacts,
   sumUsage,
   type LightboxGroupOutcome,
   type LightboxModelCatalog,
   type LightboxPricedSnapshot,
   type LightboxReadingEngines,
+  type LightboxReadingRunnerOptions,
   type LightboxRunListener,
   type LightboxRunOptions,
   type LightboxRunReservation,
@@ -90,12 +92,7 @@ import {
   type LightboxRunStart
 } from '@/infrastructure/lightbox/LightboxReadingRunContracts';
 
-export interface LightboxReadingRunnerOptions {
-  catalog?: LightboxModelCatalog;
-  mintToken?: () => string;
-  timeoutMilliseconds?: number;
-  concurrency?: number;
-}
+export type { LightboxReadingRunnerOptions } from '@/infrastructure/lightbox/LightboxReadingRunContracts';
 
 /** Long enough for a book-sized chapter to be read and answered. */
 const DEFAULT_GROUP_TIMEOUT_MILLISECONDS = 300_000;
@@ -166,19 +163,7 @@ export class LightboxReadingRunner {
 
   /** The Lightbox model, options and rate the estimate and press both read. */
   modelFacts(): LightboxModelFacts {
-    const model = this.engines.getResolvedModel('lightbox');
-    if (!model) {
-      return {};
-    }
-    const contextLength = this.catalog.contextLength(model);
-    const completion = this.engines.cachedRunPreferences?.('lightbox', model);
-    const pricing = this.catalog.pricing(model, completion?.serviceTier);
-    return {
-      model,
-      ...(contextLength !== undefined ? { contextLength } : {}),
-      ...(pricing ? { pricing } : {}),
-      ...(completion ? { completion } : {})
-    };
+    return readLightboxModelFacts(this.engines, this.catalog);
   }
 
   /**

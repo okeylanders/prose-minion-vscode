@@ -41,10 +41,34 @@ export interface LightboxModelCatalog {
   pricing(model: string, tier?: ModelServiceTier): LightboxModelPricing | undefined;
 }
 
+export interface LightboxReadingRunnerOptions {
+  catalog?: LightboxModelCatalog;
+  mintToken?: () => string;
+  timeoutMilliseconds?: number;
+  concurrency?: number;
+}
+
 export const OPENROUTER_LIGHTBOX_CATALOG: LightboxModelCatalog = {
   contextLength: (model) => OpenRouterModels.getCachedContextLength(model),
   pricing: getModelRunPricing
 };
+
+/** Read a consistent model, tier, effort and tariff for the current Lightbox press. */
+export function readLightboxModelFacts(engines: LightboxReadingEngines, catalog: LightboxModelCatalog): LightboxModelFacts {
+  const model = engines.getResolvedModel('lightbox');
+  if (!model) {
+    return {};
+  }
+  const contextLength = catalog.contextLength(model);
+  const completion = engines.cachedRunPreferences?.('lightbox', model);
+  const pricing = catalog.pricing(model, completion?.serviceTier);
+  return {
+    model,
+    ...(contextLength !== undefined ? { contextLength } : {}),
+    ...(pricing ? { pricing } : {}),
+    ...(completion ? { completion } : {})
+  };
+}
 
 /** A board's text as a run reads it. Host-private: never posted. */
 export interface LightboxRunSource {
