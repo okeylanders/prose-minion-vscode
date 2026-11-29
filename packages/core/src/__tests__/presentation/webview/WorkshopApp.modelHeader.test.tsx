@@ -511,6 +511,6 @@ describe('the Workshop session model pin', () => {
       }
     });
     expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Pinned to Model A. Unpin this session' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pinned to Model A, Standard. Unpin this session' })).toBeTruthy();
   });
 });
