@@ -20,6 +20,7 @@ import type {
   WorkshopTurnReaction,
   WorkshopTurnReactionAuthor
 } from '@messages';
+import { WORKSHOP_REPLY_SPLIT_SHAPE } from '@shared/constants/workshopReplyParts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import {
@@ -46,9 +47,11 @@ export function workshopReactionKey(
 
 /** The exact optional index in a standing reaction or a retained delivery. */
 export function readWorkshopReactionPart(value: unknown, path: string, author: WorkshopTurnReactionAuthor): number | undefined {
-  if (value === undefined) {return undefined;}
+  if (value === undefined) {
+    return undefined;
+  }
   if (author.kind !== 'writer' || typeof value !== 'number' || !Number.isSafeInteger(value)
-    || value < 0 || value >= PROMPT_BUDGETS.workshopReplySplit.maxParts) {
+    || value < 0 || value >= WORKSHOP_REPLY_SPLIT_SHAPE.maxParts) {
     shapeError(path, 'a valid split-reply index on a writer reaction');
   }
   return value;
@@ -246,7 +249,9 @@ export function assertWorkshopReactionIntegrity(
   for (const turn of turns) {
     for (const delivery of turn.reactionDelivery ?? []) {
       for (const seen of delivery.reactions) {
-        if (seen.part === undefined) {continue;}
+        if (seen.part === undefined) {
+          continue;
+        }
         const target = positions.get(seen.turnId);
         if (target !== undefined && !isWorkshopReactionPartTarget(seen.part, turns[target], seen.author)) {
           throw new Error('Persisted Workshop reactionDelivery.part must name an existing part of a split reply');

@@ -194,6 +194,82 @@ describe('WorkshopApp reactions', () => {
     ]);
   });
 
+  it('groups split prose under one turn and retains whole-reply actions only on the last part', () => {
+    render(<WorkshopApp />);
+    const first = 'Let the father stay quiet one line longer.';
+    const second = 'Then let the lantern answer for him in the next paragraph.';
+    const turn = { ...hostTurn, content: `${first}\n\n${second}`, replyPartStarts: [first.length + 2] };
+    deliver(session({
+      turns: [writerTurn, turn, { ...writerTurn, id: 'turn-3' }, { ...hostTurn, id: 'turn-4' }],
+      turnRewindability: { [turn.id]: { available: true } }
+    }));
+
+    const group = screen.getByRole('group', { name: 'Jill reply in 2 parts' });
+    const one = within(group).getByRole('group', { name: 'Part 1 of 2' });
+    const two = within(group).getByRole('group', { name: 'Part 2 of 2' });
+    expect(group).toBe(bubble(turn.id));
+    expect(one.hasAttribute(WORKSHOP_TURN_ID_ATTRIBUTE)).toBe(false);
+    expect(two.hasAttribute(WORKSHOP_TURN_ID_ATTRIBUTE)).toBe(false);
+    expect(within(one).getByText('Jill')).toBeTruthy();
+    expect(within(two).queryByText('Jill')).toBeNull();
+    expect(within(one).getByText(first)).toBeTruthy();
+    expect(within(two).getByText(second)).toBeTruthy();
+    expect(one.querySelector('.pm-ws-turn-foot')).toBeNull();
+    expect(two.querySelector('.pm-ws-turn-foot')).toBeTruthy();
+    expect(within(one).queryByRole('button', { name: 'Copy whole reply' })).toBeNull();
+    fireEvent.click(within(two).getByRole('button', { name: 'Copy whole reply' }));
+    fireEvent.click(within(two).getByRole('button', { name: 'Save whole reply to notes' }));
+    fireEvent.click(within(two).getByRole('button', { name: /bookmark/i }));
+    expect(posted(MessageType.COPY_RESULT)).toEqual([expect.objectContaining({ content: turn.content })]);
+    expect(posted(MessageType.SAVE_RESULT)).toEqual([expect.objectContaining({ content: turn.content })]);
+    expect(posted(MessageType.WORKSHOP_SET_TURN_BOOKMARK)).toEqual([expect.objectContaining({ turnId: turn.id })]);
+    expect(within(two).getByRole('button', { name: /Rewind to here/ })).toBeTruthy();
+  });
+
+  it('gives each split part a separate reaction target alongside unindexed stored reactions', () => {
+    render(<WorkshopApp />);
+    const first = 'Let the father stay quiet one line longer.';
+    const second = 'Then let the lantern answer for him in the next paragraph.';
+    const turns = [writerTurn, { ...hostTurn, content: `${first}\n\n${second}`, replyPartStarts: [first.length + 2] }];
+    const whole = mine('turn-2', 'eyes');
+    const heartOnFirst = { ...mine('turn-2', 'heart'), part: 0 };
+    const heartOnSecond = { ...mine('turn-2', 'heart'), part: 1 };
+    deliver(session({ turns, reactions: [heartOnFirst, heartOnSecond, whole] }));
+
+    const firstPart = within(screen.getByRole('group', { name: 'Part 1 of 2' }));
+    const secondPart = within(screen.getByRole('group', { name: 'Part 2 of 2' }));
+    const wholeReply = screen.getByRole('group', { name: 'Reactions to the whole reply' });
+    expect(within(wholeReply).getByRole('button', { name: 'You reacted: eyes. Remove' })).toBeTruthy();
+    expect(firstPart.queryByRole('button', { name: 'You reacted: eyes. Remove' })).toBeNull();
+    const addFirst = firstPart.getByRole('button', { name: 'Add reaction to part 1' });
+    const addSecond = secondPart.getByRole('button', { name: 'Add reaction to part 2' });
+    expect(addFirst.id).not.toBe(addSecond.id);
+
+    const removeSecond = secondPart.getByRole('button', { name: 'You reacted: heart. Remove' });
+    removeSecond.focus();
+    fireEvent.click(removeSecond);
+    expect(posted(MessageType.WORKSHOP_SET_TURN_REACTION).at(-1)).toEqual({
+      turnId: 'turn-2', part: 1, reaction: 'heart', reacted: false
+    });
+    deliver(session({ turns, reactions: [heartOnFirst, whole] }));
+    expect(firstPart.getByRole('button', { name: 'You reacted: heart. Remove' })).toBeTruthy();
+    expect(secondPart.queryByRole('button', { name: 'You reacted: heart. Remove' })).toBeNull();
+    expect(document.activeElement).toBe(addSecond);
+    fireEvent.click(addSecond);
+    const palette = screen.getByRole('dialog', { name: 'Add a reaction to part 2' });
+    const heart = within(palette).getByRole('button', { name: 'heart' });
+    expect(heart.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(heart);
+    expect(posted(MessageType.WORKSHOP_SET_TURN_REACTION).at(-1)).toEqual({
+      turnId: 'turn-2', part: 1, reaction: 'heart', reacted: true
+    });
+    expect(document.activeElement).toBe(addSecond);
+    fireEvent.click(within(wholeReply).getByRole('button', { name: 'You reacted: eyes. Remove' }));
+    expect(posted(MessageType.WORKSHOP_SET_TURN_REACTION).at(-1)).toEqual({
+      turnId: 'turn-2', reaction: 'eyes', reacted: false
+    });
+  });
+
   it('opens the palette in three labelled groups, focused on its first reaction', () => {
     render(<WorkshopApp />);
     deliver(session());
