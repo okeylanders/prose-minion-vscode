@@ -131,6 +131,7 @@ interface TurnResult {
   readonly servedModelId?: string;
   readonly calledServiceTier?: ModelServiceTier;
   readonly servedServiceTier?: ModelServiceTier;
+  readonly standardCacheRoute?: true;
   readonly standardFallback?: InferenceServiceTiers['standardFallback'];
   /** The engine wrote this turn's content in place of an unusable reply. */
   readonly hostFallback?: true;
@@ -456,7 +457,7 @@ export class AgentRunEngine {
     };
     const recordObservation = (turn: TurnResult): void => {
       const observation = turn.observation;
-      const actualServiceTier = turn.servedServiceTier;
+      const actualServiceTier = turn.servedServiceTier ?? (turn.standardCacheRoute ? 'standard' : undefined);
       if (!measuredTier || actualServiceTier !== cacheServiceTier) {
         firstCacheHit = !measuredTier && actualServiceTier !== undefined && nonRenewingCacheWindowMs !== undefined
           ? this.getConversationCacheEstimate(conversationId, requestedModelId, actualServiceTier)
@@ -465,10 +466,10 @@ export class AgentRunEngine {
         measuredTier = true;
       }
       if (!turn.cancelled && turn.finishReason !== AGENT_RUN_INTERRUPTED_FINISH_REASON) {
-        if (actualServiceTier === undefined) {
+        if (turn.servedServiceTier === undefined) {
           serviceTierUnreported = true;
         } else {
-          servedServiceTiers.add(actualServiceTier);
+          servedServiceTiers.add(turn.servedServiceTier);
         }
         standardFallback ??= turn.standardFallback;
       }
@@ -1091,6 +1092,7 @@ export class AgentRunEngine {
           observation: response.observation,
           ...(response.servedModelId ? { servedModelId: response.servedModelId } : {}),
           ...(response.servedServiceTier && { servedServiceTier: response.servedServiceTier }),
+          ...(response.standardCacheRoute && { standardCacheRoute: true as const }),
           citations: response.citations,
           cancelled: this.isAborted(options.signal),
           exactRequest: inspection?.kind === 'request' ? inspection.request : undefined,
@@ -1111,6 +1113,7 @@ export class AgentRunEngine {
     let observation: InferenceRequestObservation | undefined;
     let servedModelId: string | undefined;
     let servedServiceTier: ModelServiceTier | undefined;
+    let standardCacheRoute: true | undefined;
     let providerResponseId: string | undefined;
     let citations: UrlCitation[] | undefined;
     let nativeToolCalls: readonly AgentNativeToolCall[] | undefined;
@@ -1123,6 +1126,7 @@ export class AgentRunEngine {
         servedModelId = chunk.servedModelId ?? servedModelId;
         servedServiceTier = chunk.servedServiceTier ?? servedServiceTier;
         if (chunk.done) {
+          standardCacheRoute = chunk.standardCacheRoute;
           providerResponseId = chunk.id ?? providerResponseId;
           usage = chunk.usage ?? usage;
           reasoningTokens = chunk.reasoningTokens ?? reasoningTokens;
@@ -1218,6 +1222,7 @@ export class AgentRunEngine {
       observation,
       ...(servedModelId ? { servedModelId } : {}),
       ...(servedServiceTier && { servedServiceTier }),
+      ...(standardCacheRoute && { standardCacheRoute }),
       citations,
       cancelled,
       exactRequest,

@@ -239,6 +239,8 @@ export class OpenRouterClient {
      */
     servedModelId?: string;
     servedServiceTier?: ModelServiceTier;
+    /** Explicit Standard routing with an absent response tier. Cache identity only. */
+    standardCacheRoute?: true;
     id?: string;
     citations?: UrlCitation[];
     /**
@@ -280,10 +282,12 @@ export class OpenRouterClient {
     const reasoningTokens = toReasoningTokens(data.usage);
     const servedModelId = reportedModelId(data.model);
     const servedServiceTier = reportedServiceTier(data.service_tier);
+    const standardCacheRoute = options?.serviceTier === 'standard' && data.service_tier === undefined;
     const toolCalls = readOpenRouterToolCalls(data.choices[0].message.tool_calls);
     return {
       id: data.id,
       ...(servedServiceTier && { servedServiceTier }),
+      ...(standardCacheRoute && { standardCacheRoute: true as const }),
       ...(servedModelId ? { servedModelId } : {}),
       ...(toolCalls ? { toolCalls } : {}),
       content: this.toAssistantContent(data.choices[0].message.content, toolCalls?.length ?? 0),
@@ -299,7 +303,7 @@ export class OpenRouterClient {
         data.openrouter_metadata,
         this.estimateCacheExpiry(requestedModel, data.model || requestedModel, options, usage, requestStartedAt),
         requestedModel,
-        servedServiceTier
+        servedServiceTier ?? (standardCacheRoute ? 'standard' : undefined)
       ) : undefined
     };
   }
@@ -339,6 +343,8 @@ export class OpenRouterClient {
     /** As for `createChatCompletion`: on content and terminal chunks, once a frame named it. */
     servedModelId?: string;
     servedServiceTier?: ModelServiceTier;
+    /** Explicit Standard routing with an absent response tier. Cache identity only. */
+    standardCacheRoute?: true;
     citations?: UrlCitation[];
     /** On the terminal chunk only: the stream's function calls, stitched whole. */
     toolCalls?: OpenRouterToolCall[];
@@ -373,6 +379,7 @@ export class OpenRouterClient {
     try {
       let finishReason: string | undefined;
       let usage: TokenUsage | undefined;
+      let rawServiceTier: unknown;
       let servedServiceTier: ModelServiceTier | undefined;
       let inferenceStarted = false;
       let reasoningTokens: number | undefined;
@@ -389,27 +396,31 @@ export class OpenRouterClient {
         const toolCalls = toolCallAssembler.finish();
         return { ...terminalFacts(), ...(toolCalls ? { toolCalls } : {}) };
       };
-      const terminalFacts = () => ({
-        token: '',
-        done: true,
-        id: responseId,
-        usage,
-        ...(servedServiceTier && { servedServiceTier }),
-        ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
-        finishReason,
-        ...(servedModelId ? { servedModelId } : {}),
-        observation: usage ? this.toObservation(
-          responseModel,
-          requestedMaxOutputTokens,
+      const terminalFacts = () => {
+        const standardCacheRoute = options?.serviceTier === 'standard' && rawServiceTier === undefined;
+        return {
+          token: '',
+          done: true,
+          id: responseId,
           usage,
+          ...(servedServiceTier && { servedServiceTier }),
+          ...(standardCacheRoute && { standardCacheRoute: true as const }),
+          ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
           finishReason,
-          routerMetadata,
-          this.estimateCacheExpiry(requestedModel, responseModel, options, usage, requestStartedAt),
-          requestedModel,
-          servedServiceTier
-        ) : undefined,
-        citations
-      });
+          ...(servedModelId ? { servedModelId } : {}),
+          observation: usage ? this.toObservation(
+            responseModel,
+            requestedMaxOutputTokens,
+            usage,
+            finishReason,
+            routerMetadata,
+            this.estimateCacheExpiry(requestedModel, responseModel, options, usage, requestStartedAt),
+            requestedModel,
+            servedServiceTier ?? (standardCacheRoute ? 'standard' : undefined)
+          ) : undefined,
+          citations
+        };
+      };
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -444,7 +455,10 @@ export class OpenRouterClient {
             const finish = parsed.choices?.[0]?.finish_reason;
             const chunkUsage = this.toTokenUsage(parsed.usage);
             inferenceStarted ||= Boolean(token || delta?.tool_calls?.length || delta?.reasoning || delta?.reasoning_content || delta?.reasoning_details?.length || finish || parsed.usage);
-            servedServiceTier = reportedServiceTier(parsed.service_tier) ?? servedServiceTier;
+            if (parsed.service_tier !== undefined) {
+              rawServiceTier = parsed.service_tier;
+              servedServiceTier = reportedServiceTier(rawServiceTier);
+            }
 
             if (finish) {
               finishReason = finish;
@@ -690,7 +704,7 @@ export class OpenRouterClient {
     routerMetadata: unknown,
     estimatedCacheExpiresAt?: number,
     cacheRequestModelId?: string,
-    servedServiceTier?: ModelServiceTier
+    cacheServiceTier?: ModelServiceTier
   ): InferenceRequestObservation {
     const contextCompression = normalizeContextCompression(routerMetadata);
     if (routerMetadata !== undefined && contextCompression === 'unknown') {
@@ -707,8 +721,8 @@ export class OpenRouterClient {
       requestedMaxOutputTokens,
       finishReason,
       contextCompression,
-      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined && servedServiceTier !== undefined
-        ? { estimatedCacheExpiresAt, cacheRequestModelId, ...(servedServiceTier !== 'standard' && { cacheRequestServiceTier: servedServiceTier }) } : {}),
+      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined && cacheServiceTier !== undefined
+        ? { estimatedCacheExpiresAt, cacheRequestModelId, ...(cacheServiceTier !== 'standard' && { cacheRequestServiceTier: cacheServiceTier }) } : {}),
       measuredAt: Date.now()
     };
   }
