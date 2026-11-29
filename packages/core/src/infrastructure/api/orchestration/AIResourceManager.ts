@@ -28,7 +28,8 @@ import { ResourceLoaderService } from './ResourceLoaderService';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
 import type { AgentRunOptions } from './AgentRunContracts';
 import { effectiveModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
-import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
 import { ContextFileCapability } from './capabilities/ContextFileCapability';
@@ -477,7 +478,7 @@ export class AIResourceManager {
         this.recordTokenUsage,
         this.settings,
         model,
-        modelId => this.captureRunPreferences(scope, modelId)
+        (modelId, explicitReasoning) => this.captureRunPreferences(scope, modelId, explicitReasoning)
       );
 
       this.outputChannel?.appendLine(
@@ -508,7 +509,7 @@ export class AIResourceManager {
         this.recordTokenUsage,
         this.settings,
         model,
-        modelId => this.captureRunPreferences('assistant', modelId)
+        (modelId, explicitReasoning) => this.captureRunPreferences('assistant', modelId, explicitReasoning)
       );
     }
     return this.assistantEngine;
@@ -516,10 +517,16 @@ export class AIResourceManager {
 
   private async captureRunPreferences(
     scope: ModelScope,
-    modelId: string
+    modelId: string,
+    explicitReasoning: boolean
   ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
     const saved = readModelRunPreferences(this.settings, scope, modelId);
-    const capabilities = await ensureModelRunCapabilities(modelId);
+    const cached = getCachedModelRunCapabilities(modelId);
+    const requiresCapabilities = (saved.serviceTier !== undefined && saved.serviceTier !== 'standard')
+      || (!explicitReasoning && (saved.reasoningEffort !== undefined || OpenRouterModels.getCachedAlwaysReasons(modelId) === true));
+    // With no capability-dependent preference, Standard and provider-default reasoning
+    // are ready locally. Draft Edit's explicit pass policy likewise needs no discovery.
+    const capabilities = cached ?? (requiresCapabilities ? await ensureModelRunCapabilities(modelId) : undefined);
     const effective = effectiveModelRunPreferences(saved, capabilities);
     return {
       serviceTier: effective.serviceTier,

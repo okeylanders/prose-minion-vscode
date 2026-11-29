@@ -265,7 +265,7 @@ export class AgentRunEngine {
     private tokenUsageCallback?: TokenUsageCallback,
     private readonly settings?: SettingsStore,
     initialModel?: string,
-    private readonly readRunPreferences?: (model: string) => Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>>
+    private readonly readRunPreferences?: (model: string, explicitReasoning: boolean) => Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>>
   ) {
     this.openRouterClient = openRouterClient;
     this.model = initialModel ?? (
@@ -391,7 +391,7 @@ export class AgentRunEngine {
     if (!model || !this.readRunPreferences || (captured.serviceTier !== undefined && explicitReasoning)) {
       return captured;
     }
-    const preferences = await this.readRunPreferences(model);
+    const preferences = await this.readRunPreferences(model, explicitReasoning);
     return {
       ...captured,
       serviceTier: captured.serviceTier ?? preferences.serviceTier,
