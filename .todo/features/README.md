@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-11-28. `main` holds 2.17.0, waiting for its release tag: Workshop tabs (PR #312), and persona highlights with the conveniences patch (PR #322).
+**As of:** 2026-11-29. `main` holds 2.17.0, waiting for its release tag: Workshop tabs (PR #312), and persona highlights with the conveniences patch (PR #322).
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -65,7 +65,7 @@ Several of these notes still carry their build-time status line (for example
 
 | # | What | Who and where | Note |
 |---|---|---|---|
-| 42 | Pin a model: the on-screen design | A Fable session (2026-11-28); the design lands in the feature folder | [pin model](feature-workshop-pin-model-to-session/README.md) |
+| 47 | Price, speed and cache: the on-screen design | A Fable session (2026-11-29); the design lands in #47's folder | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
 
 Nothing else is being built. 2.17.0 is on `main`, waiting for its release.
 
@@ -87,13 +87,14 @@ Nothing else is being built. 2.17.0 is on `main`, waiting for its release.
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
 | 35 | Personas run the deterministic measures | Medium | Step 1 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md); M1–M3 decided; kickoff prompt ready. | [persona measures](feature-workshop-persona-measures/README.md) |
 | 38 (rest) | Branch from an unsaved room; "Branch in new tab instead" in Rewind's confirm | Medium | Small. Branch still requires a saved room (ADR 2026-09-30, multi-tab amendment). B1 and B2 open, with leans. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
-| 40 | The writer's name on their own bubbles | Medium | Small; W1–W2 decided. | [writer name on bubbles](feature-workshop-writer-name-on-bubbles/README.md) |
-| 41 | A persona's reply can arrive as several bubbles (react to each) | Medium | Medium; reactions ADR addendum. S1–S3 decided. | [split replies](feature-workshop-persona-split-replies/README.md) |
-| 43 | Reactions in the transcript export | Low | Small; answers the reactions ADR's Q9. R1–R2 decided. | [reactions in export](feature-workshop-reactions-in-export/README.md) |
-| 44 | A timestamp on each bubble | Low | Small; T1–T2 decided. | [bubble timestamps](feature-workshop-bubble-timestamps/README.md) |
+| 40 | The writer's name on their own bubbles | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; W1–W2 decided. | [writer name on bubbles](feature-workshop-writer-name-on-bubbles/README.md) |
+| 41 | A persona's reply can arrive as several bubbles (react to each) | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Medium; reactions ADR addendum. S1–S3 decided. | [split replies](feature-workshop-persona-split-replies/README.md) |
+| 42 | Pin a model to a session, and the header and footer layout | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md), first. Design done and decided: PM1–PM3, Q1–Q8, L1–L6. | [pin model](feature-workshop-pin-model-to-session/README.md) |
+| 43 | Reactions in the transcript export | Low | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; answers the reactions ADR's Q9. R1–R2 decided. | [reactions in export](feature-workshop-reactions-in-export/README.md) |
+| 44 | A timestamp on each bubble | Low | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; T1–T2 decided. | [bubble timestamps](feature-workshop-bubble-timestamps/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
-| 46 | Personas ask for a Category Search (the paid-search card) | Medium | Medium; ADR 2026-11-20 addendum. After the measures epic's scope lift. C1–C3 decided. | [persona category search](feature-workshop-persona-category-search/README.md) |
-| 47 | Price, speed and cache per model: a Google cache policy and clock; Economy · Standard · Fast and reasoning in the model picker; each turn's cost and tier | High | Medium, in three parts (A–C); research and live checks done 2026-11-28/29. Seven decisions open, with leans. | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
+| 46 | Personas ask for a Category Search (the paid-search card) | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Medium; ADR 2026-11-20 addendum. After the measures epic's scope lift. C1–C3 decided. | [persona category search](feature-workshop-persona-category-search/README.md) |
+| 47 | Price, speed and cache per model: a Google cache policy and clock; Economy · Standard · Fast and reasoning in the model picker; each turn's cost and tier | High | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md), after the pin. Medium, in three parts (A–C); research and live checks done 2026-11-28/29. Seven decisions open, with leans. | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
