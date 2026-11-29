@@ -1,12 +1,13 @@
 /**
  * ConfigurationHandler Tests
  * Validates route registration plus the curated⨝live MODEL_DATA transform
- * (buildModelOption / hasLivePricing / getReleaseDate / isFallback / categoryOptions).
+ * (buildModelOption / modelPrice / getReleaseDate / isFallback / categoryOptions).
  */
 
 import { ConfigurationHandler } from '@/application/handlers/domain/ConfigurationHandler';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import { MessageType, ModelDataMessage } from '@/shared/types/messages';
+import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { OpenRouterModels, OpenRouterModel } from '@providers/OpenRouterModels';
 
 describe('ConfigurationHandler', () => {
@@ -236,7 +237,42 @@ describe('ConfigurationHandler', () => {
       expect(option.family).toBe('Claude Opus');
     });
 
-    it('joins dynamic routing variants to metadata from their base model', async () => {
+    it('refreshes the picker after endpoint discovery and keeps a free catalog variant independent of its paid sibling', async () => {
+      const id = 'example/reader';
+      const freeId = id + ':free';
+      const recommended = [id, freeId].map(modelId => ({ id: modelId, name: modelId, family: 'Example', description: 'Test reader' }));
+      const live = recommended.map(row => ({
+        ...row, pricing: row.id === id ? { prompt: '.000003', completion: '.000015' } : { prompt: '0', completion: '0' }
+      }));
+      const original = global.fetch;
+      global.fetch = (async (url: string) => {
+        const prompts = url.includes('%3Afree/') ? ['0'] : ['.000003', '.000005'];
+        const data = url.endsWith('/endpoints')
+          ? { endpoints: prompts.map(prompt => ({ service_tier: 'default', pricing: { prompt, completion: prompt } })) }
+          : live;
+        return { ok: true, json: async () => ({ data }) };
+      }) as typeof fetch;
+      jest.spyOn(OpenRouterModels, 'getRecommendedModels').mockReturnValue(recommended);
+      const { handler: h, postMessage } = buildHandler({ ...allCuratedSettings, assistantModel: id });
+      try {
+        await h.sendModelData({ refreshCatalog: true });
+        expect(getPayload(postMessage).options.find(row => row.id === id)).toMatchObject({ pricingAvailable: true, pricingBasis: 'catalog' });
+        await Promise.all([ensureModelRunCapabilities(id), ensureModelRunCapabilities(freeId)]);
+        postMessage.mockClear();
+        await h.refreshModelBrowserPrices();
+        const options = getPayload(postMessage).options;
+        expect(options.find(row => row.id === id)).toMatchObject({ pricingAvailable: false });
+        expect(options.find(row => row.id === id)?.pricing).toBeUndefined();
+        expect(options.find(row => row.id === freeId)).toMatchObject({
+          pricingAvailable: true, pricingBasis: 'standard', pricing: { prompt: '0', completion: '0' }
+        });
+      } finally {
+        global.fetch = original;
+        OpenRouterModels.clearCache();
+      }
+    });
+
+    it('joins routing aliases to base model metadata and withholds an unqualified base tariff', async () => {
       const variantId = 'openai/gpt-oss-120b:nitro';
       const baseId = 'openai/gpt-oss-120b';
       jest.spyOn(OpenRouterModels, 'getRecommendedModels').mockReturnValue([{
@@ -260,10 +296,10 @@ describe('ConfigurationHandler', () => {
       await h.sendModelData();
 
       const option = getPayload(postMessage).options.find(o => o.id === variantId)!;
-      expect(option.pricingAvailable).toBe(true);
+      expect(option.pricingAvailable).toBe(false);
       expect(option.liveDataAvailable).toBe(true);
       expect(option.contextLength).toBe(131072);
-      expect(option.pricing).toEqual({ prompt: '0.00000003', completion: '0.00000017' });
+      expect(option.pricing).toBeUndefined();
       expect(option.parameterCount).toEqual({
         label: '117B params · 5.1B active',
         confidence: 'published'

@@ -1,5 +1,5 @@
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice, getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice, getModelRunInputPrice, getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { effectiveModelRunPreferences, readModelRunPreferences, writeModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { createFakeSettings } from '@/__tests__/mocks/platform';
 
@@ -39,6 +39,62 @@ it('quotes paired endpoint prices for a selected tier and withholds Automatic al
     expect(getModelRunPricing(id + suffix, 'economy')).toEqual({ promptUsdPerToken: .000001, completionUsdPerToken: .000001 });
   }
 });
+
+it.each([false, true])('uses the exact free variant for endpoint discovery and picker facts (paid sibling listed: %s)', async paidListed => {
+  const freeId = id + ':free';
+  const free = { id: freeId, reasoning: { mandatory: false, supported_efforts: ['none'] }, pricing: { prompt: '0', completion: '0' } };
+  const urls: string[] = [];
+  global.fetch = (async (url: string) => {
+    urls.push(url);
+    if (url.endsWith('/model%3Afree/endpoints')) {
+      return response({ endpoints: [endpoint('default', '0')] });
+    }
+    if (url.endsWith('/model/endpoints')) {
+      return response({ endpoints: regular });
+    }
+    return response(paidListed ? [model, free] : [free]);
+  }) as typeof fetch;
+  const [paid, freeCaps] = await Promise.all([ensureModelRunCapabilities(id), ensureModelRunCapabilities(freeId)]);
+  expect(freeCaps).toMatchObject({ tiers: ['standard'], mandatoryReasoning: false, reasoningEfforts: ['none'] });
+  expect(urls.some(url => url.endsWith('/reader/model%3Afree/endpoints'))).toBe(true);
+  expect(await ensureModelRunCapabilities(freeId + ':nitro')).toBe(freeCaps);
+  expect(getModelRunPricing(freeId, 'standard')).toEqual({ promptUsdPerToken: 0, completionUsdPerToken: 0 });
+  if (paidListed) {
+    expect(paid).toMatchObject({ tiers: ['economy', 'standard', 'fast'], mandatoryReasoning: true });
+    expect(getModelRunPricing(id, 'standard')?.promptUsdPerToken).toBe(.000002);
+  } else {
+    expect(paid).toBeUndefined();
+  }
+});
+
+it('keeps a missing catalog variant unknown when its paid sibling has a live price', async () => {
+  serve(regular, [{ ...model, pricing: { prompt: '.1', completion: '.2' } }]);
+  await OpenRouterModels.fetchModels();
+  for (const variant of [id + ':free', id + ':unlisted']) {
+    expect(OpenRouterModels.getCachedAvailability(variant)).toBe(false);
+    expect(getModelRunPricing(variant, 'standard')).toBeUndefined();
+    expect(getModelRunInputPrice(variant, 'standard')).toBeUndefined();
+    expect(await ensureModelRunCapabilities(variant)).toBeUndefined();
+  }
+});
+
+it.each([['.004', '.018', undefined], ['.002', '.018', .002]] as const)(
+  'prices no full request with conflicting endpoint rates (second input %s, output %s)', async (input, output, commonInput) => {
+    const catalog = [{ ...model, pricing: { prompt: '.8', completion: '.9' } }];
+    serve([endpoint('default', '.002'), { service_tier: 'default', pricing: { prompt: input, completion: output } }, endpoint('flex', '.001')], catalog);
+    await OpenRouterModels.fetchModels();
+    expect(getModelRunPricing(id, 'standard')).toEqual({ promptUsdPerToken: .8, completionUsdPerToken: .9 });
+    expect(getModelRunInputPrice(id + ':floor', 'standard')).toBeUndefined();
+    const caps = await ensureModelRunCapabilities(id);
+    expect(caps?.percentChange.economy).toBeUndefined();
+    expect(getModelRunPricing(id, 'standard')).toBeUndefined();
+    expect(getModelRunPricing(id, undefined)).toBeUndefined();
+    expect(getModelRunPricing(id + ':nitro', 'standard')).toBeUndefined();
+    expect(getModelRunInputPrice(id, 'standard')).toBe(commonInput);
+    expect(getModelRunInputPrice(id + ':nitro', 'standard')).toBe(commonInput);
+    expect(getModelRunPricing(id, 'economy')).toEqual({ promptUsdPerToken: .001, completionUsdPerToken: .001 });
+  }
+);
 
 it('withholds reduced-precision Economy, keeps Fast and omits unreported prices or efforts', async () => {
   serve([regular[0], endpoint('flex', '0.000001', 'fp8'), { tag: 'provider/fast', pricing: {} }], [{ id }]);

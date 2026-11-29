@@ -657,7 +657,7 @@ export class WorkshopSessionPersistenceCoordinator {
     readEffectiveModel: () => WorkshopEffectiveModel,
     runActive: () => boolean,
     prepareEffectiveModel?: () => Promise<void>
-  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed'> {
+  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
@@ -677,6 +677,13 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
       if (request.pinned === choice.pinned) return 'unchanged';
+      const choiceChanges = choice.modelId !== choice.settingModelId ||
+        (choice.serviceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard') ||
+        choice.reasoningEffort !== choice.settingReasoningEffort;
+      if (!request.pinned && choiceChanges && request.unpinMode !== 'confirmed'
+        && (request.unpinMode !== 'unavailable' || choice.available !== false)) {
+        return 'unpin-confirmation-required';
+      }
       this.session.setPinnedModel(request.pinned ? {
         modelId: choice.modelId,
         serviceTier: choice.serviceTier ?? 'standard',
