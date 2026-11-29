@@ -416,12 +416,12 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
-        readEffectiveModel: async () => {
+        prepareEffectiveModel: async () => {
           const setting = this.readSettingModel();
           const pin = this.session.getPinnedModel();
           await Promise.all([this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId)]);
-          return this.readEffectiveRoomModel();
         },
+        readEffectiveModel: () => this.readEffectiveRoomModel(),
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
         isRoomRunActive: () => this.activeRun !== undefined,

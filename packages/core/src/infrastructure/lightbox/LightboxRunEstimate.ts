@@ -26,6 +26,7 @@ import type {
   LightboxReadingGroupId,
   LightboxRunEstimate
 } from '@messages';
+import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
 import { LIGHTBOX_LENSES } from '@shared/constants/lightbox';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { estimateRequestTokens, measureContextWindow } from '@orchestration/RequestContextPreflight';
@@ -40,6 +41,7 @@ export interface LightboxModelFacts {
   model?: string;
   contextLength?: number;
   pricing?: LightboxModelPricing;
+  completion?: Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>;
 }
 
 /** One call's exact messages, ready to measure (and to send). */
@@ -88,6 +90,9 @@ export function lightboxEstimateKey(inputs: LightboxPricedInputs): string {
     lensesOn,
     inputs.contextRevision,
     inputs.facts.model ?? null,
+    inputs.facts.completion?.serviceTier ?? null,
+    inputs.facts.completion?.requestedServiceTier ?? null,
+    inputs.facts.completion?.reasoning ?? null,
     inputs.facts.contextLength ?? null,
     inputs.facts.pricing?.promptUsdPerToken ?? null,
     inputs.facts.pricing?.completionUsdPerToken ?? null,

@@ -255,7 +255,8 @@ export interface WorkshopSliceCompositionDependencies {
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
 export interface WorkshopSliceHostEffects {
-  readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>;
+  readEffectiveModel: () => WorkshopEffectiveModel;
+  prepareEffectiveModel?: () => Promise<void>;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (

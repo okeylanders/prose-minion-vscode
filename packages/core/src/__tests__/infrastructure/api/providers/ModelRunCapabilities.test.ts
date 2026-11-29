@@ -1,5 +1,5 @@
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice } from '@providers/ModelRunCapabilities';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice, getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { effectiveModelRunPreferences, readModelRunPreferences, writeModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { createFakeSettings } from '@/__tests__/mocks/platform';
 
@@ -28,6 +28,16 @@ it('deduplicates lookup, normalizes aliases and joins endpoint prices with the a
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(getCachedTierInputPrice('reader/model:nitro', 'economy')).toBe(.000001);
   expect(effectiveModelRunPreferences({}, first)).toEqual({ serviceTier: 'standard', reasoningEffort: 'low' });
+});
+
+it('quotes paired endpoint prices for a selected tier and withholds Automatic alias prices', async () => {
+  serve(regular);
+  await ensureModelRunCapabilities(id);
+  for (const suffix of [':nitro', ':floor']) {
+    expect(getModelRunPricing(id + suffix, undefined)).toBeUndefined();
+    expect(getModelRunPricing(id + suffix, 'standard')).toEqual({ promptUsdPerToken: .000002, completionUsdPerToken: .000002 });
+    expect(getModelRunPricing(id + suffix, 'economy')).toEqual({ promptUsdPerToken: .000001, completionUsdPerToken: .000001 });
+  }
 });
 
 it('withholds reduced-precision Economy, keeps Fast and omits unreported prices or efforts', async () => {

@@ -527,7 +527,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Passage Search (ADR 2026-11-20 D1): the one engine, on the manager-owned `passageSearch` scope. It reads
   // scopes through the resolver's authoritative listing and prices a plan from the live catalog; callers own consent.
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
-  const passageSearchFacts = liveCatalogFacts(outputChannel);
+  const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
   const paidSearchScopes = new PassageSearchScopeFiles({
     listing: contextResourceResolver,
     fileSystem: platform.fileSystem,

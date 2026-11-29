@@ -61,6 +61,16 @@ export function getCachedTierPricing(modelId: string, tier: ModelServiceTier): {
     ? { promptUsdPerToken, completionUsdPerToken } : undefined;
 }
 
+/** A paid estimate uses the selected endpoint's rates. Automatic alias routing can choose a differently priced endpoint. */
+export function getModelRunPricing(modelId: string, tier: ModelServiceTier | undefined): ReturnType<typeof getCachedTierPricing> {
+  const routingAlias = /:(?:floor|nitro)$/i.test(modelId);
+  if (tier) {
+    const endpoint = getCachedTierPricing(modelId, tier);
+    if (endpoint || tier !== 'standard' || routingAlias) return endpoint;
+  }
+  return routingAlias ? undefined : OpenRouterModels.getCachedPricing(modelId);
+}
+
 function tierOf(row: Endpoint): ModelServiceTier | undefined {
   if (row.service_tier === 'flex') return 'economy';
   if (row.service_tier === 'priority') return 'fast';

@@ -21,7 +21,7 @@ it('keeps the tier fallback receipt in each export and leaves the reply body ver
     content: 'The original reply.',
     serviceTiers: { requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' }
   })]);
-  const notice = 'Economy was busy; sent at the standard price.';
+  const notice = 'Economy was busy; retried at Standard.';
   for (const render of [renderWorkshopTranscriptMarkdown, renderWorkshopTranscriptHtml, renderWorkshopTranscriptJson]) {
     expect(render(room)).toContain(notice);
   }

@@ -715,7 +715,13 @@ export class MessageHandler {
       void this.postMessage(workshopMemoryListSizeSettingMessage(this.platform.settings));
     }
 
-    if (affects(`proseMinion.${MODEL_RUN_PREFERENCES_KEY}`)) this.workshopHandler?.refreshModelState();
+    if (affects(`proseMinion.${MODEL_RUN_PREFERENCES_KEY}`)) {
+      this.workshopHandler?.refreshModelState();
+      // A confirmed Lightbox model message makes the board reprice its visible press.
+      if (this.uiActions.surface === 'lightbox') {
+        void this.configurationHandler.sendModelData().catch(this.logBroadcastError('Lightbox model preferences'));
+      }
+    }
 
     // Only refresh service if model configs changed
     if (this.MODEL_KEYS.some(key => affects(key))) {

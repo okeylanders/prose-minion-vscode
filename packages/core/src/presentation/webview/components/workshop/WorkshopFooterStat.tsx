@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useTooltipDisclosure } from '@hooks/useTooltipDisclosure';
 
 interface WorkshopFooterStatProps {
   label: string;
@@ -18,15 +19,7 @@ export const WorkshopFooterStat: React.FC<WorkshopFooterStatProps> = ({
   const tipRef = React.useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/naming-convention -- dynamic JSX tag.
   const Item = floating ? 'div' : 'span';
-  const [open, setOpen] = React.useState<'closed' | 'transient' | 'pinned'>('closed');
-  React.useEffect(() => {
-    if (open === 'closed') return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen('closed');
-    };
-    document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
-  }, [open]);
+  const { open, reveal, hideOnLeave, close, toggle } = useTooltipDisclosure();
 
   React.useLayoutEffect(() => {
     const trigger = triggerRef.current;
@@ -61,18 +54,11 @@ export const WorkshopFooterStat: React.FC<WorkshopFooterStatProps> = ({
     };
   }, [floating, open]);
 
-  const reveal = () => setOpen(previous => previous === 'pinned' ? previous : 'transient');
   return (
-    <Item className={floating ? 'pm-ws-turn-usage-item' : 'pm-ws-foot-item'} onMouseEnter={reveal}
-      onMouseLeave={event => {
-        if (!event.currentTarget.contains(document.activeElement)) {
-          setOpen(previous => previous === 'pinned' ? previous : 'closed');
-        }
-      }}>
+    <Item className={floating ? 'pm-ws-turn-usage-item' : 'pm-ws-foot-item'} onMouseEnter={reveal} onMouseLeave={hideOnLeave}>
       <button ref={triggerRef} type="button" className={`pm-ws-foot-stat ${className}`.trimEnd()}
         aria-label={label} aria-describedby={id} aria-expanded={open !== 'closed'}
-        onFocus={reveal} onBlur={() => setOpen('closed')}
-        onClick={() => setOpen(previous => previous === 'pinned' ? 'closed' : 'pinned')}>
+        onFocus={reveal} onBlur={close} onClick={toggle}>
         {children}
       </button>
       {floating

@@ -9,7 +9,7 @@ import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
 import { isAgentRunIncomplete, type AgentRunOptions } from '@orchestration/AgentRunContracts';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { getCachedTierPricing } from '@providers/ModelRunCapabilities';
+import { getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { WordFrequency } from '@/tools/measure/wordFrequency';
 import { PromptLoader } from '@/tools/shared/prompts';
 import {
@@ -104,7 +104,7 @@ export class CategorySearchService {
     private readonly priceOf: (model: string, tier: AgentRunOptions['serviceTier']) => Promise<Pricing> =
       async (model, tier) => {
         await OpenRouterModels.fetchModels(outputChannel);
-        return tier && tier !== 'standard' ? getCachedTierPricing(model, tier) : OpenRouterModels.getCachedPricing(model);
+        return getModelRunPricing(model, tier);
       }
   ) {
     this.promptLoader = new PromptLoader(extensionPath, fileSystem);

@@ -298,6 +298,7 @@ export class LightboxReadingHandler {
       outputChannel: this.outputChannel
     });
     const start = this.runner.startReserved(reservation, press.source, preparedCalls, pressRun.listener, {
+      facts: press.facts,
       opinion: lightboxOpinionPort(this.lightboxService, boardId)
     });
     if (!start.started) {
@@ -399,6 +400,13 @@ export class LightboxReadingHandler {
     }
     const sequence = ++this.estimateSequence;
     const answered = requestId ? { requestId } : {};
+    const preparing = this.runner.prepareModelFacts();
+    if (preparing) {
+      await preparing;
+      if (this.disposed || sequence !== this.estimateSequence) {
+        return;
+      }
+    }
     const press = this.pressSnapshot();
     if (!press) {
       void this.postMessage({

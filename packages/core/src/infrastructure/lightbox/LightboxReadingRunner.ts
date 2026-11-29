@@ -107,6 +107,7 @@ const READING_TEMPERATURE = 0.4;
 interface ActiveRunState {
   run: LightboxActiveRun;
   controller: AbortController;
+  facts?: LightboxModelFacts;
   /** False while the press is reserved and its calls are being prepared. */
   started: boolean;
   outputCharacters: number;
@@ -157,18 +158,26 @@ export class LightboxReadingRunner {
     }));
   }
 
-  /** The Lightbox model as the estimate sees it: its id, live window and live prices. */
+  /** Resolve any pending tier/effort metadata before taking the estimate's synchronous snapshot. */
+  prepareModelFacts(): Promise<unknown> | undefined {
+    const model = this.engines.getResolvedModel('lightbox');
+    return model ? this.engines.captureRunPreferences?.('lightbox', model) : undefined;
+  }
+
+  /** The Lightbox model, options and rate the estimate and press both read. */
   modelFacts(): LightboxModelFacts {
     const model = this.engines.getResolvedModel('lightbox');
     if (!model) {
       return {};
     }
     const contextLength = this.catalog.contextLength(model);
-    const pricing = this.catalog.pricing(model);
+    const completion = this.engines.cachedRunPreferences?.('lightbox', model);
+    const pricing = this.catalog.pricing(model, completion?.serviceTier);
     return {
       model,
       ...(contextLength !== undefined ? { contextLength } : {}),
-      ...(pricing ? { pricing } : {})
+      ...(pricing ? { pricing } : {}),
+      ...(completion ? { completion } : {})
     };
   }
 
@@ -295,6 +304,7 @@ export class LightboxReadingRunner {
       const message = calls.length === 0 ? NOTHING_TO_READ : !reservedCalls ? 'The prepared calls are not the ones this press reserved.' : NO_API_KEY;
       return { started: false, message };
     }
+    state.facts = options.facts ?? this.modelFacts();
     state.started = true;
     const { run } = state;
     this.outputChannel.appendLine(
@@ -456,6 +466,8 @@ export class LightboxReadingRunner {
         userMessage: call.userMessage,
         policy: AGENT_RUN_POLICIES.assistantWithoutResources,
         options: {
+          model: state.facts?.model,
+          ...state.facts?.completion,
           temperature: READING_TEMPERATURE,
           maxTokens: PROMPT_BUDGETS.lightbox.groupOutputTokens,
           timeoutMs: this.timeoutMilliseconds,

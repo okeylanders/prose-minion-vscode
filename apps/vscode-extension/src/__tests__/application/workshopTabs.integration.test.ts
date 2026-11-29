@@ -662,7 +662,7 @@ describe.each([
         const request = JSON.parse(String(init?.body)) as WireRequest;
         requests.push(request);
         /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter SSE wire fields. */
-        const event = { model: request.model, choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
+        const event = { model: request.model, service_tier: 'default', choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
           usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105, prompt_tokens_details: { cached_tokens: 50 } } };
         /* eslint-enable @typescript-eslint/naming-convention */
         return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
@@ -1236,6 +1236,73 @@ describe.each([
         dirty.mockRestore();
         configuration.mockRestore();
         fetch.mockImplementation(offlineFetch);
+      }
+    });
+
+    it('refreshes stale Pin and Unpin choices when another tab changes the Workshop setting', async () => {
+      const first = 'anthropic/claude-sonnet-5';
+      const second = 'openai/gpt-5.6-terra';
+      const third = 'google/gemini-4-neon';
+      let setting = first;
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation(section => ({
+        ...getConfiguration(section),
+        get: (key: string, fallback?: unknown) => section === 'proseMinion' && key === 'assistantModel' ? setting : fallback,
+        inspect: () => undefined,
+        update: async (key: string, value: string) => {
+          if (section === 'proseMinion' && key === 'assistantModel') setting = value;
+        }
+      }) as vscode.WorkspaceConfiguration);
+      const pinArrived = deferred<void>();
+      const admitPin = deferred<void>();
+      const setModelPin = WorkshopSessionPersistenceCoordinator.prototype.setModelPin;
+      const held = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'setModelPin')
+        .mockImplementationOnce(async function (this: WorkshopSessionPersistenceCoordinator, ...args) {
+          pinArrived.resolve();
+          await admitPin.promise;
+          return setModelPin.apply(this, args);
+        });
+      try {
+        const a = await open('newWorkshopTab', 'A boat rocked beside the stairs.');
+        const b = await open('newWorkshopTab', 'A cloud drifted over the orchard.');
+        const effective = () => a.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
+          .at(-1)?.payload.effectiveModel;
+        const choice = (pinned: boolean) => {
+          const { modelId, settingModelId } = effective()!;
+          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId };
+        };
+        const select = (modelId: string) => b.send(MessageType.SET_MODEL_SELECTION, { scope: 'assistant', modelId });
+        const stalePin = choice(true);
+        expect(stalePin.modelId).toBe(first);
+        const pin = a.send(MessageType.WORKSHOP_SET_MODEL_PIN, stalePin);
+        await Promise.race([pinArrived.promise, pin.then(() => { throw new Error('Pin did not reach admission'); })]);
+        await select(second);
+        admitPin.resolve();
+        await pin;
+        expect(effective()).toMatchObject({ pinned: false, modelId: second });
+        expect(a.snapshot().roomRevision).toBe(stalePin.roomRevision);
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.ERROR, payload: expect.objectContaining({ message: expect.stringContaining('model choice changed') })
+        }));
+
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
+        expect(a.snapshot().pinnedModel).toEqual({ modelId: second });
+        await select(first);
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        const staleUnpin = choice(false);
+        expect(staleUnpin).toMatchObject({ modelId: second, settingModelId: first });
+        await select(third);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, staleUnpin);
+        expect(effective()).toMatchObject({ pinned: true, modelId: second, settingModelId: third });
+        expect(a.snapshot().roomRevision).toBe(staleUnpin.roomRevision);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(false));
+        expect(effective()).toMatchObject({ pinned: false, modelId: third });
+        await b.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(b.snapshot().pinnedModel).toBeUndefined();
+      } finally {
+        admitPin.resolve();
+        held.mockRestore();
+        configuration.mockRestore();
       }
     });
   }
