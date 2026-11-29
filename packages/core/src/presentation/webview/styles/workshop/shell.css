@@ -1121,6 +1121,29 @@
   letter-spacing: 0.02em;
   text-transform: none;
 }
+[data-pm-surface="workshop"] .pm-ws-turn-time {
+  flex: none;
+  color: var(--pm-muted);
+  font: 10.5px/1.45 var(--pm-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-transform: none;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-writer-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0 0 4px;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-writer-head .pm-ws-turn-writer-name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.05em;
+  text-transform: none;
+}
 [data-pm-surface="workshop"] .pm-ws-private-thread-label {
   display: inline-flex;
   align-items: center;

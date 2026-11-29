@@ -722,7 +722,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       new WorkshopTranscriptExportStore(platform.fileSystem, platform.workspace),
       Date.now,
       // Model slices name models from the host's catalog (ADR 2026-11-03 D8).
-      (modelId) => OpenRouterModels.getDisplayName(modelId)
+      (modelId) => OpenRouterModels.getDisplayName(modelId),
+      () => workshopWriterProfileService.effectiveSetting().preferredAddress
     );
 
     // The excerpt's authorization on the write path reads a counts-only catalog: no pattern or path in the log (PR #229 N-01).

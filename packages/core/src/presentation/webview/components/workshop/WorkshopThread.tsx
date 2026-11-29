@@ -33,6 +33,8 @@ import {
 
 interface WorkshopThreadProps {
   turns: readonly WorkshopTurn[];
+  /** Current display name for all writer turns, including the earlier pages. */
+  writerName?: string;
   /** Turns older than the snapshot window, kept by the host but not sent. */
   hiddenTurns?: number;
   /**
@@ -111,6 +113,7 @@ function slicesByTurn(slices: readonly WorkshopModelSlice[]): ReadonlyMap<string
 
 export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   turns,
+  writerName,
   hiddenTurns = 0,
   earlier,
   toolSidecars,
@@ -198,6 +201,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
             ))}
             <WorkshopTurnBubble
               turn={turn}
+              writerName={turn.role === 'user' ? writerName : undefined}
               quickActionToolId={quickActionToolId}
               quickActionsDisabled={quickActionsDisabled || !ownsLiveSidecar}
               canTalkDirectly={turn.artifact === 'tool_report' && ownsLiveSidecar}

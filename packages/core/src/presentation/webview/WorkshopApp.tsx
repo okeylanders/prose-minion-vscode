@@ -1472,6 +1472,7 @@ export const WorkshopApp: React.FC = () => {
             hiddenTurns={workshop.hiddenTurns}
             earlier={earlierTurns.thread}
             turns={earlierTurns.threadTurns}
+            writerName={workshop.writerProfile.preferredAddress}
             toolSidecars={workshop.toolSidecars}
             todos={workshop.todos}
             currentExcerptVersion={workshop.excerpt?.version ?? 0}

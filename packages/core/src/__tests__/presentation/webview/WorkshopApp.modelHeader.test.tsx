@@ -43,6 +43,7 @@ jest.mock('../../../presentation/webview/components/shared/PmLogo', () => ({ PmL
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { WorkshopApp } from '@/presentation/webview/WorkshopApp';
 import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBubble';
+import { formatWorkshopTurnTime } from '@components/workshop/WorkshopTurnTime';
 
 const AUTO = 'vendor/auto';
 const A = 'vendor/model-a';
@@ -156,7 +157,8 @@ const bubble = (turnId: string) =>
   document.querySelector<HTMLElement>(`[${WORKSHOP_TURN_ID_ATTRIBUTE}="${turnId}"]`)!;
 const label = (turnId: string) => bubble(turnId).querySelector<HTMLElement>('.pm-ws-turn-head > .pm-ws-eyebrow')!;
 /** What the label reads, as one phrase. */
-const labelText = (turnId: string) => label(turnId).textContent!.replace(/\s+/g, ' ').trim();
+const labelText = (turnId: string) => [...label(turnId).childNodes]
+  .filter(node => node.nodeName !== 'TIME').map(node => node.textContent ?? '').join('').replace(/\s+/g, ' ').trim();
 const modelSpan = (turnId: string) => label(turnId).querySelector('.pm-ws-turn-model');
 
 const ROOM: WorkshopTurn[] = [
@@ -266,6 +268,27 @@ describe('the model in the bubble header', () => {
 
     expect(label('a-1').querySelector('img')).toBeNull();
     expect(labelText('a-1')).toBe('Jill · <img src=x onerror="alert(1)"> ### Injected via Auto router');
+  });
+
+  it('renders the reply time beside its model without replacing the model tooltip', () => {
+    const timestamp = new Date(2026, 10, 26, 11, 10, 5).getTime();
+    renderRoom([reply('a-1', { model: stamp(A), timestamp })]);
+
+    const time = label('a-1').querySelector('time');
+    expect(time?.previousElementSibling).toBe(modelSpan('a-1'));
+    expect(time?.dateTime).toBe(new Date(timestamp).toISOString());
+    expect(time?.getAttribute('title')).toBe(new Intl.DateTimeFormat(undefined,
+      { dateStyle: 'full', timeStyle: 'long' }).format(timestamp));
+    expect(label('a-1').getAttribute('title')).toBe(`${A} · requested and served`);
+  });
+
+  it('formats date names and the clock in the reader’s locale regardless of whether the date is today', () => {
+    const timestamp = new Date(2026, 10, 26, 11, 10, 5).getTime();
+    expect(formatWorkshopTurnTime(timestamp, 'en-US')?.display.replace(/\s/g, ' '))
+      .toBe('Nov 26, Thursday 11:10 AM');
+    expect(formatWorkshopTurnTime(timestamp, 'de-DE')?.display.replace(/\s/g, ' '))
+      .toBe('26. Nov., Donnerstag 11:10');
+    expect(formatWorkshopTurnTime(Number.NaN)).toBeUndefined();
   });
 
   it('marks the model’s span, not the name, as the part that shrinks', () => {

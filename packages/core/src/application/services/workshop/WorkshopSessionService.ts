@@ -55,7 +55,8 @@ import {
   WorkshopReactionDelivery,
   WorkshopTurnBookmark,
   WorkshopTurnReaction,
-  WorkshopTurnReactionAuthor
+  WorkshopTurnReactionAuthor,
+  WorkshopTurnReactionSummary
 } from '@messages';
 import { workshopTurnBilling } from './session/WorkshopInferenceCallRecords';
 import type { WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
@@ -2301,6 +2302,15 @@ export class WorkshopSessionService {
     return this.reactionLedger.list();
   }
 
+  /** Visible reactions on the supplied turns, with the same speaker attribution as the room. */
+  readTurnReactionSummaries(turns: readonly Readonly<WorkshopTurn>[]): WorkshopTurnReactionSummary[] {
+    return this.reactionLedger.summaries(
+      turns,
+      (turnId) => this.turnLedger.find(turnId),
+      this.participantRoster.snapshot().host.personaId
+    );
+  }
+
   /** The bookmarks themselves, for recall's live-room port (ADR 2026-11-05 D1). */
   readRoomBookmarks(): WorkshopTurnBookmark[] {
     return this.bookmarkLedger.list();
@@ -2882,11 +2892,7 @@ export class WorkshopSessionService {
   ): WorkshopThreadTurnParts {
     return workshopThreadTurnParts(turns, {
       rewindability: (turnIds) => this.rewindPolicy().bubbleRewindability(turnIds),
-      reactions: (threadTurns) => this.reactionLedger.summaries(
-        threadTurns,
-        (turnId) => this.turnLedger.find(turnId),
-        this.participantRoster.snapshot().host.personaId
-      ),
+      reactions: (threadTurns) => this.readTurnReactionSummaries(threadTurns),
       widgetConfigs: (configIds) => this.widgetConfigLedger.summariesFor(configIds)
     }, alsoWidgetConfigIds);
   }

@@ -13,7 +13,7 @@ import {
   projectWorkshopTranscript,
   projectWorkshopTranscriptTurn
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
-import { buildWorkshopTranscriptJsonDocument } from '@/application/services/workshop/export/WorkshopTranscriptJson';
+import { buildWorkshopTranscriptJsonDocument, WORKSHOP_TRANSCRIPT_JSON_FORMAT_VERSION } from '@/application/services/workshop/export/WorkshopTranscriptJson';
 import { renderWorkshopTranscriptMarkdown } from '@/application/services/workshop/export/WorkshopTranscriptMarkdown';
 import { renderWorkshopTranscriptHtml } from '@/application/services/workshop/export/WorkshopTranscriptHtml';
 import {
@@ -158,10 +158,10 @@ describe('model slices in the transcript projection', () => {
 });
 
 describe('model slices in each export format', () => {
-  it('carries `model` in JSON, prints no slice entry, and keeps the format version', () => {
+  it('carries `model` in JSON, prints no slice entry, and keeps the transcript version', () => {
     const document = buildWorkshopTranscriptJsonDocument(transcript());
 
-    expect(document.formatVersion).toBe(1);
+    expect(document.formatVersion).toBe(WORKSHOP_TRANSCRIPT_JSON_FORMAT_VERSION);
     expect(document.entries).toHaveLength(transcript().entries.filter((entry) => entry.kind !== 'model-slice').length);
     expect(document.entries.map((entry) => ('model' in entry ? entry.model?.requestedModelId : undefined)))
       .toEqual([undefined, undefined, A, undefined, C, B, undefined, A, B, undefined]);
@@ -225,7 +225,7 @@ describe('model slices in each export format', () => {
   it('names models through the service’s port, with the raw id as the fallback', async () => {
     const files = { writeNew: jest.fn(async () => ({ absolutePath: '/x/keeper.md', relativePath: 'keeper.md' })) };
     const service = new WorkshopTranscriptExportService(
-      { readRoomLedger: () => room, readBookmarkedTurnIds: () => new Set<string>() },
+      { readRoomLedger: () => room, readBookmarkedTurnIds: () => new Set<string>(), readTurnReactionSummaries: () => [] },
       files,
       () => FIXTURE_EPOCH,
       (id) => NAMES[id]

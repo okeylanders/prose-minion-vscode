@@ -92,8 +92,22 @@ describe('styled-HTML transcript stylesheet', () => {
       'styles/workshop/tokens.css',
       'styles/workshop/shell.css',
       'styles/workshop/session.css',
+      'styles/workshop/reactions.css',
       'components/workshop/standingDirectiveRail.css'
     ]);
+  });
+
+  it('mirrors the thread rules that position the reaction footer and writer tapback', () => {
+    const css = WORKSHOP_TRANSCRIPT_MIRRORED_STYLES.find(layer => layer.source === 'styles/workshop/reactions.css')?.css ?? '';
+    const selectors = topLevelRules(css).map(rule => rule.selector);
+    for (const rule of [
+      '.pm-ws-reaction-corner',
+      '.pm-ws-reaction-cluster',
+      '.pm-ws-reaction-item-glyph',
+      '.pm-ws-turn-message-frame > .pm-ws-reaction-corner'
+    ]) {
+      expect(selectors).toContain(`[data-pm-surface="workshop"] ${rule}`);
+    }
   });
 
   it('carries the Workshop palette tokens the mirrored rules resolve against', () => {

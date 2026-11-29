@@ -187,6 +187,44 @@ describe('WorkshopApp — show earlier turns', () => {
     expect(sheet.getByText(/first 5 of 8 characters/)).toBeTruthy();
   });
 
+  it('uses the current display name even with About you off and gives dated metadata to loaded and current bubbles', () => {
+    const withName = (preferredAddress: string) => {
+      const current = session();
+      deliver({ ...current, payload: { ...current.payload,
+        writerProfile: { enabled: false, preferredAddress, bio: '' }
+      } });
+    };
+    const nameOn = (id: string) => bubble(id).querySelector('.pm-ws-turn-writer-name');
+    expect(nameOn('turn-5')).toBeNull();
+    withName('Okey Rivers');
+    fireEvent.click(control()!);
+    answer(asked()[0], { page: page(3, 4) });
+
+    for (const id of ['turn-3', 'turn-5', 'turn-7']) {
+      expect(nameOn(id)?.textContent).toBe('Okey Rivers');
+    }
+    for (const n of [3, 4, 5, 6, 7, 8]) {
+      const time = bubble(`turn-${n}`).querySelector('time');
+      expect(time?.dateTime).toBe(new Date(n).toISOString());
+      expect(time?.getAttribute('title')).toBe(new Intl.DateTimeFormat(undefined,
+        { dateStyle: 'full', timeStyle: 'long' }).format(n));
+      if (n % 2 === 0) {
+        expect(nameOn(`turn-${n}`)).toBeNull();
+      }
+    }
+
+    withName('Ada Rivers');
+    expect(nameOn('turn-3')?.textContent).toBe('Ada Rivers');
+    expect(nameOn('turn-5')?.textContent).toBe('Ada Rivers');
+    expect(screen.queryByText('Okey Rivers')).toBeNull();
+    expect(posted(MessageType.WORKSHOP_SEND_MESSAGE)).toHaveLength(0);
+
+    withName('');
+    expect(nameOn('turn-3')).toBeNull();
+    expect(nameOn('turn-5')).toBeNull();
+    expect(bubble('turn-5').querySelector('time')).toBeTruthy();
+  });
+
   it('leads the thread with the count; a press posts ids only and waits', () => {
     expect(control()?.textContent).toBe('Show earlier turns (4 not shown)');
     expect(bubbleIds()).toEqual(['turn-5', 'turn-6', 'turn-7', 'turn-8']);

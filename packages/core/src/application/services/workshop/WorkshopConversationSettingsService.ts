@@ -47,6 +47,8 @@ export interface WorkshopConversationSettingsPersistenceErrors {
 export interface WorkshopConversationSettingsUpdate {
   changed: boolean;
   deferred: boolean;
+  /** A display name edit whose room behavior and prompt are unchanged. */
+  profileDisplayOnly?: true;
   /** Settings active in the room that VS Code could not save for restart. */
   persistenceErrors?: WorkshopConversationSettingsPersistenceErrors;
   /** Global modes VS Code refused to change: never active, each still its effective mode (PR #236 F-01). */
@@ -145,6 +147,7 @@ export class WorkshopConversationSettingsService {
           && workshopWebResearchSettingsEqual(pendingWebResearch.appliedValue, nextWebResearch));
       this.webResearch = nextWebResearch;
       const changed = result.changed || webResearchChanged;
+      if (webResearchChanged) delete result.profileDisplayOnly;
       const modeRefusals = workshopGlobalModeRefusals(modes, writes);
       if (!persistBehavior && !persistProfile && !persistWebResearch) {
         return { ...this.publicResult({ ...result, changed }), ...modeRefusals };
@@ -219,7 +222,9 @@ export class WorkshopConversationSettingsService {
       );
       this.webResearch = this.resolveWebResearchSetting(this.readWebResearchSetting());
       this.externalSyncPending = false;
-      const changed = result.changed || !workshopWebResearchSettingsEqual(previousWebResearch, this.webResearch);
+      const webResearchChanged = !workshopWebResearchSettingsEqual(previousWebResearch, this.webResearch);
+      const changed = result.changed || webResearchChanged;
+      if (webResearchChanged) delete result.profileDisplayOnly;
       if (changed) this.logSettingsApplied(
         this.session.getConversationBehavior(),
         this.writerProfileService.getProfile(),
@@ -264,7 +269,9 @@ export class WorkshopConversationSettingsService {
       );
       this.webResearch = this.resolveWebResearchSetting(this.readWebResearchSetting());
       this.externalSyncPending = false;
-      const changed = result.changed || !workshopWebResearchSettingsEqual(previousWebResearch, this.webResearch);
+      const webResearchChanged = !workshopWebResearchSettingsEqual(previousWebResearch, this.webResearch);
+      const changed = result.changed || webResearchChanged;
+      if (webResearchChanged) delete result.profileDisplayOnly;
       if (changed) this.logSettingsApplied(
         this.session.getConversationBehavior(),
         this.writerProfileService.getProfile(),
@@ -295,14 +302,14 @@ export class WorkshopConversationSettingsService {
       return { changed: false, deferred: false, behaviorChanged: false, profileChanged: false };
     }
 
-    if (
+    const rebuildPrompt =
       !workshopWriterProfilePromptsEqual(previousProfile, nextProfile)
       || previousBehavior.interactionMode !== nextBehavior.interactionMode
       || previousBehavior.expressionLevel !== nextBehavior.expressionLevel
       || previousBehavior.relationalDepth !== nextBehavior.relationalDepth
       || grammarChanges.length > 0
-      || suggestionRebuild
-    ) {
+      || suggestionRebuild;
+    if (rebuildPrompt) {
       await this.assistantToolService.replaceWorkshopConversationSettings(
         this.replacementTargets(),
         nextBehavior,
@@ -319,7 +326,11 @@ export class WorkshopConversationSettingsService {
     const log = (line: string): void => this.outputChannel.appendLine(`[WorkshopConversationSettingsService] ${line}`);
     this.prompted.commit(grammarChanges, log);
     this.promptedSuggestions.commit(suggestionChange, log);
-    return { changed: true, deferred: false, behaviorChanged, profileChanged };
+    return {
+      changed: true, deferred: false, behaviorChanged, profileChanged,
+      ...(!behaviorChanged && !rebuildPrompt && previousProfile.preferredAddress !== nextProfile.preferredAddress
+        && { profileDisplayOnly: true as const })
+    };
   }
 
   getWriterProfile(): WorkshopWriterProfile {
@@ -489,6 +500,7 @@ export class WorkshopConversationSettingsService {
     return {
       changed: result.changed,
       deferred: result.deferred,
+      ...(result.profileDisplayOnly && { profileDisplayOnly: true as const }),
       ...(result.persistenceErrors ? { persistenceErrors: result.persistenceErrors } : {})
     };
   }
