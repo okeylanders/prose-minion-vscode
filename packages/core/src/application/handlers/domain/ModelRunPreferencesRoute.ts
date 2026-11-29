@@ -6,7 +6,7 @@ import {
   type SetModelRunPreferencesMessage
 } from '@messages';
 import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
-import { effectiveModelRunPreferences, readModelRunPreferences, writeModelRunPreferences } from '@orchestration/ModelRunPreferences';
+import { effectiveScopedModelRunPreferences, readModelRunPreferences, writeModelRunPreferences } from '@orchestration/ModelRunPreferences';
 
 /** The model selected in this picker has its own correlated public endpoint lookup. */
 export class ModelRunPreferencesRoute {
@@ -38,7 +38,7 @@ export class ModelRunPreferencesRoute {
       type: MessageType.MODEL_RUN_PREFERENCES, source: 'extension.configuration', timestamp: Date.now(),
       payload: {
         requestId, scope, modelId, status, preferences, capabilities,
-        effective: effectiveModelRunPreferences(preferences, capabilities),
+        effective: effectiveScopedModelRunPreferences(scope, modelId, preferences, capabilities),
         ...(scope === 'assistant' && { hasWorkshopConversation: this.hasWorkshopConversation?.() ?? false })
       }
     });
