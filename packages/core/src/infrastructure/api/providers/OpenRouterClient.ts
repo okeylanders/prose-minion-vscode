@@ -168,6 +168,21 @@ export class OpenRouterApiError extends Error {
   }
 }
 
+/** A reader failure keeps the physical stream's facts and its cancellation classification. */
+class OpenRouterStreamReadError extends Error {
+  constructor(readonly cause: unknown, readonly inferenceFacts: OpenRouterInferenceFacts) {
+    super(isRecord(cause) && typeof cause.message === 'string' ? cause.message : 'OpenRouter stream interrupted');
+    this.name = isRecord(cause) && typeof cause.name === 'string' ? cause.name : 'Error';
+  }
+}
+
+export function openRouterFailureFacts(error: unknown): OpenRouterInferenceFacts | undefined {
+  if (error instanceof OpenRouterApiError || error instanceof OpenRouterStreamReadError) {
+    return error.inferenceFacts;
+  }
+  return undefined;
+}
+
 type StandardFallback = 'capacity' | 'unsupported';
 
 const SERVICE_TIER_REFUSAL_TYPES = new Set(['unsupported_service_tier', 'service_tier_not_supported']);
@@ -466,17 +481,17 @@ export class OpenRouterClient {
       throw new Error('No response body from OpenRouter API');
     }
 
+    let servedServiceTier: ModelServiceTier | undefined;
+    let inferenceUsage: OpenRouterInferenceUsage = {};
+    let servedModelId: string | undefined;
     const reader = response.body.getReader();
 
     try {
       let finishReason: string | undefined;
       let usage: TokenUsage | undefined;
       let rawServiceTier: unknown;
-      let servedServiceTier: ModelServiceTier | undefined;
       let inferenceStarted = false;
-      let inferenceUsage: OpenRouterInferenceUsage = {};
       let responseModel = requestedModel;
-      let servedModelId: string | undefined;
       // Tests and non-browser host adapters may provide a minimal fetch shape
       // without Headers; stream frames still carry the canonical response id.
       let responseId = response.headers?.get('X-Generation-Id') ?? undefined;
@@ -590,7 +605,10 @@ export class OpenRouterClient {
       if (response.body) {
         await response.body.cancel().catch(() => {});
       }
-      throw error;
+      if (error instanceof OpenRouterApiError) {
+        throw error;
+      }
+      throw new OpenRouterStreamReadError(error, { inferenceUsage, servedModelId, servedServiceTier });
     } finally {
       reader.releaseLock();
     }
