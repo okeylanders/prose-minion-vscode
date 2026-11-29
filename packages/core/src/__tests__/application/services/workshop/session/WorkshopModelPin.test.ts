@@ -170,6 +170,20 @@ describe('Workshop session model pin', () => {
     expect((await store.readCurrent())?.workshop).not.toHaveProperty('pinnedModel');
   });
 
+  it.each([{ settingServiceTier: 'fast' }, { settingReasoningEffort: 'low' }] as const)(
+    'requires confirmation to unpin to changed options for the same model (%j)', async changedOptions => {
+      const { session, coordinator } = setupCoordinator();
+      await coordinator.initialize();
+      session.setPinnedModel({ modelId });
+      const shown = { ...projected(session)(), ...changedOptions };
+      const gesture = { ...shown, pinned: false, roomRevision: session.readRoomRevision() };
+      expect(await coordinator.setModelPin(gesture, () => shown, idle)).toBe('unpin-confirmation-required');
+      expect(session.getPinnedModel()).toEqual({ modelId });
+      expect(await coordinator.setModelPin({ ...gesture, unpinMode: 'confirmed' }, () => shown, idle)).toBe('updated');
+      expect(session.getPinnedModel()).toBeUndefined();
+    }
+  );
+
   it.each([true, undefined, false])('rechecks recovery Unpin when the latest catalog availability is %s', async available => {
     const { session, coordinator } = setupCoordinator();
     await coordinator.initialize();
