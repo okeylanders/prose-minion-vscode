@@ -134,7 +134,7 @@ Ask your host or guest to look for a category such as emotion verbs, or for two-
 
 The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
 
-When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search.
+When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
 ## Highlight passages in the excerpt file
 

@@ -86,7 +86,7 @@ interface PlannedRequests {
   engine: NonNullable<ReturnType<AIResourceManager['getEngine']>>;
   completion: CompletionOptions;
   systemPrompt: string;
-  batches: readonly { message: string; offered: ReadonlySet<string> }[];
+  batches: readonly { message: string; count: number; offered: ReadonlySet<string> }[];
 }
 
 export class CategorySearchService {
@@ -154,7 +154,7 @@ export class CategorySearchService {
     for (let start = 0; start < items.length; start += size) {
       const batch = items.slice(start, start + size);
       batches.push({ message: `Category: ${query}\n${ITEM_LABEL[options.ngramMode]}: ${batch.join(', ')}`,
-        offered: new Set(batch.map(word => word.toLowerCase())) });
+        count: batch.length, offered: new Set(batch.map(word => word.toLowerCase())) });
     }
     const pricing = estimate ? await this.priceOf(modelId, completion.serviceTier).catch(() => undefined) : undefined;
     const promptTokens = batches.reduce((sum, { message: content }) => sum + estimateRequestTokens([
@@ -207,6 +207,7 @@ export class CategorySearchService {
     const { engine, generation, batches, modelId, query, options, completion, systemPrompt } = request;
     const { signal, onProgress, onBatchProgress } = control;
     const calls: CategorySearchCallCounts = { planned: plan.calls, dispatched: 0, answered: 0, failed: 0, cut: 0, cancelled: 0, unsent: 0 };
+    const coverage = { total: plan.items, sent: 0, checked: 0 };
     const matches = new Set<string>();
     let next = 0;
     let settled = 0;
@@ -227,6 +228,7 @@ export class CategorySearchService {
         const index = next++;
         const batch = batches[index];
         calls.dispatched += 1;
+        coverage.sent += batch.count;
         try {
           const response = await engine.runInitial({
             toolName: 'category_search', systemMessage: systemPrompt, userMessage: batch.message,
@@ -260,6 +262,7 @@ export class CategorySearchService {
               calls.cut += 1;
             } else {
               calls.answered += 1;
+              coverage.checked += batch.count;
             }
             limitReached = matches.size >= options.wordLimit;
           }
@@ -267,6 +270,7 @@ export class CategorySearchService {
           exactBill = false;
           if (error instanceof AgentRunUnavailableError && (error.reason === 'missing-credentials' || error.reason === 'context-window-exceeded')) {
             calls.dispatched -= 1;
+            coverage.sent -= batch.count;
             if (!stillCurrent() || error.reason === 'missing-credentials') {
               keyChanged = true;
               return;
@@ -303,7 +307,7 @@ export class CategorySearchService {
     if (limitReached) warnings.push(`Stopped after reaching word limit (${options.wordLimit}); additional words may match if you increase the limit or narrow relevance.`);
     this.outputChannel?.appendLine(`[CategorySearchService] ${ended} planned=${calls.planned} dispatched=${calls.dispatched} answered=${calls.answered} failed=${calls.failed} cut=${calls.cut} cancelled=${calls.cancelled} unsent=${calls.unsent} matched=${targets.length} filtered=${outsideCandidates + counted.targets.length - targets.length}`);
     return {
-      ...this.result(query, plan.ngramMode), calls, ended, partial,
+      ...this.result(query, plan.ngramMode), calls, ended, partial, coverage,
       matchedWords: targets.map(target => target.target),
       wordSearchResult: { ...counted, targets },
       ...(warnings.length && { warnings }),

@@ -115,6 +115,8 @@ export interface CategorySearchRequestMessage extends MessageEnvelope<CategorySe
 }
 
 export interface CategorySearchResult {
+  /** Candidate terms in the plan, in sent batches, and in batches that returned a complete answer. */
+  coverage?: { total: number; sent: number; checked: number };
   query: string;
   matchedWords: string[];
   wordSearchResult: WordSearchResult;

@@ -1,3 +1,4 @@
+import { formatCategorySearchAsMarkdown } from '@shared/utils/categorySearchReport';
 import { CategorySearchService } from '@services/search/CategorySearchService';
 import { WordSearchService } from '@services/search/WordSearchService';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
@@ -164,7 +165,12 @@ describe('CategorySearchService', () => {
     const { service, aiResourceManager } = createService({ orchestratorImpl: { runInitial }, priceOf: async () => undefined });
     const planned = await service.plan({ query: 'fruit', files: [{ relative: 'chapter', text: 'pear orchard' }] });
     if (planned.kind !== 'planned') throw new Error(planned.reason);
-    expect(await service.run(planned.plan)).toMatchObject({
+    const refused = await service.run(planned.plan);
+    const report = formatCategorySearchAsMarkdown(refused);
+    expect(report).toContain('No candidates were searched');
+    expect(report).not.toContain('No words matched');
+    expect(refused).toMatchObject({
+      coverage: { checked: 0, total: 2, sent: 0 },
       ended: 'provider-failed', partial: true, calls: { planned: 1, dispatched: 0, failed: 0, unsent: 1 }
     });
     aiResourceManager.getGeneration.mockReturnValue(2);
@@ -172,6 +178,23 @@ describe('CategorySearchService', () => {
       ended: 'key-changed', partial: true, calls: { planned: 1, dispatched: 0, failed: 0, unsent: 1 }
     });
     expect(runInitial).toHaveBeenCalledTimes(1);
+  });
+
+  it('qualifies negative results when preflight refused part of the sidebar search', async () => {
+    const words = Array.from({ length: 401 }, (_, i) =>
+      'fruit' + String.fromCharCode(97 + Math.floor(i / 26), 97 + i % 26));
+    const runInitial = jest.fn().mockResolvedValueOnce({ content: '[]' })
+      .mockRejectedValueOnce(new AgentRunUnavailableError('context-window-exceeded'));
+    const { service } = createService({ orchestratorImpl: { runInitial } });
+    const result = await service.searchSources({ query: 'fruit', files: [{ relative: 'chapter', text: words.join(' ') }] });
+    const report = formatCategorySearchAsMarkdown(result);
+    expect(result.coverage).toEqual({ total: 401, sent: 400, checked: 400 });
+    expect(report).toContain('Completed batches checked 400 of 401 candidates. 1 never reached the model.');
+    expect(report).toContain('partial results contain no confirmed matches');
+    expect(report).not.toContain('No words matched');
+    runInitial.mockResolvedValue({ content: '[]' });
+    const completed = await service.searchSources({ query: 'fruit', files: [{ relative: 'chapter', text: words.join(' ') }] });
+    expect(formatCategorySearchAsMarkdown(completed)).toContain('No words matched the category query.');
   });
 
   it('filters hallucinated words before returning results', async () => {

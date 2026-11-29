@@ -23,7 +23,18 @@ export function formatCategorySearchAsMarkdown(result: CategorySearchResult | un
   // Metadata
   const timestamp = result.timestamp ? new Date(result.timestamp).toLocaleString() : 'N/A';
   markdown += `**Search Date**: ${timestamp}\n`;
-  markdown += `**Matched Words**: ${matchedWords?.length ?? 0}\n\n`;
+  const coverage = result.coverage;
+  const incomplete = coverage && coverage.checked < coverage.total;
+  if (coverage?.sent === 0) {
+    markdown += '\n_No candidates were searched. Every planned batch was unsent._\n\n';
+  } else {
+    markdown += `**Matched Words**: ${matchedWords?.length ?? 0}\n\n`;
+    if (incomplete) {
+      markdown += `Completed batches checked ${coverage.checked} of ${coverage.total} candidates.`;
+      if (coverage.sent < coverage.total) markdown += ` ${coverage.total - coverage.sent} never reached the model.`;
+      markdown += '\n\n';
+    }
+  }
 
   // Warnings (non-fatal)
   if (result.warnings?.length) {
@@ -31,7 +42,11 @@ export function formatCategorySearchAsMarkdown(result: CategorySearchResult | un
   }
 
   if (!matchedWords || matchedWords.length === 0) {
-    markdown += '_No words matched the category query._\n';
+    if (result.error) return markdown + '_The search could not return results._\n';
+    if (coverage?.sent === 0) return markdown;
+    markdown += (incomplete || result.haltedEarly || result.warnings?.length)
+      ? '_The partial results contain no confirmed matches._\n'
+      : '_No words matched the category query._\n';
     return markdown;
   }
 
