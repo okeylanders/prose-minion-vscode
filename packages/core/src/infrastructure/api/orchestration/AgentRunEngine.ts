@@ -546,7 +546,7 @@ export class AgentRunEngine {
       inferenceCalls.push({
         purpose,
         ...(requestedModelId && { requestedModelId }),
-        calledServiceTier,
+        ...(calledServiceTier && { calledServiceTier }),
         ...(turn.servedModelId && { servedModelId: turn.servedModelId }),
         ...(turn.servedServiceTier && { reportedServiceTier: turn.servedServiceTier }),
         ...(fallback && { standardFallback: fallback }),
@@ -1091,7 +1091,7 @@ export class AgentRunEngine {
     options: AgentRunOptions,
     capability: AnyAgentCapability | undefined,
     provider: OpenRouterClient,
-    onUncertainRequest: (tier: ModelServiceTier, fallback?: InferenceServiceTiers['standardFallback']) => void,
+    onUncertainRequest: (tier: ModelServiceTier | undefined, fallback?: InferenceServiceTiers['standardFallback']) => void,
     routingKey?: string
   ): Promise<TurnResult> {
     try {
@@ -1102,7 +1102,7 @@ export class AgentRunEngine {
         : options.serviceTier === 'fast' && refusal === 'unsupported' ? refusal : undefined;
       if (!retry || this.isAborted(options.signal)) {
         if (providerCallCouldHaveRun(error)) {
-          onUncertainRequest(options.serviceTier ?? 'standard');
+          onUncertainRequest(options.serviceTier);
         }
         throw error;
       }
