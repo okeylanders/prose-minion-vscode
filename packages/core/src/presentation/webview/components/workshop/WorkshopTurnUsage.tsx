@@ -44,7 +44,7 @@ function usageTable(summary: UsageSummary): React.ReactNode {
           <thead>
             <tr>
               <th scope="col">Call</th>
-              <th scope="col">Tier</th>
+              <th scope="col">Served tier</th>
               <th scope="col">Fresh</th>
               <th scope="col">Cached</th>
               <th scope="col"><abbr title="Output tokens">Out</abbr></th>
@@ -55,7 +55,11 @@ function usageTable(summary: UsageSummary): React.ReactNode {
             {summary.rows.map((row, index) => (
               <tr key={index}>
                 <th scope="row">{index + 1}. {PURPOSES[row.purpose]}</th>
-                <td>{row.tier ? MODEL_SERVICE_TIER_LABEL[row.tier] : unreported}</td>
+                <td>
+                  {row.tier ? MODEL_SERVICE_TIER_LABEL[row.tier] : unreported}
+                  {row.requestedTier && row.requestedTier !== row.tier &&
+                    <small>Requested {MODEL_SERVICE_TIER_LABEL[row.requestedTier]}</small>}
+                </td>
                 <td>{unavailableCell(row.fresh)}</td>
                 <td>{unavailableCell(row.cached)}</td>
                 <td>
@@ -120,8 +124,9 @@ export function WorkshopTurnUsage({ turn }: WorkshopTurnUsageProps): React.React
 
   const summary = summarizeWorkshopTurnUsage(turn.inferenceCalls);
   const fallback = summary.standardFallback || turn.serviceTiers?.standardFallback !== undefined
-    || Boolean(turn.serviceTiers && turn.serviceTiers.requested !== 'standard' && summary.tiers.includes('standard'));
-  const showTier = fallback || summary.tiers.some(tier => tier !== 'standard');
+    || Boolean(turn.serviceTiers?.requested && turn.serviceTiers.requested !== 'standard' && summary.tiers.includes('standard'));
+  const showTier = fallback || summary.tiers.some(tier => tier !== 'standard')
+    || summary.rows.some(row => row.requestedTier && row.requestedTier !== 'standard');
   const tierLabel = [
     ...summary.tiers.map(tier => MODEL_SERVICE_TIER_LABEL[tier]),
     ...(summary.tierIncomplete ? ['Unknown tier'] : [])

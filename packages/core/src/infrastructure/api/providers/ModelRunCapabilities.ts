@@ -11,6 +11,7 @@ interface Endpoint {
 interface EndpointReading {
   capabilities: ModelRunCapabilities;
   inputPrices: Partial<Record<ModelServiceTier, number>>;
+  outputPrices: Partial<Record<ModelServiceTier, number>>;
 }
 
 const readings = new Map<string, EndpointReading>();
@@ -49,6 +50,27 @@ export function getCachedTierInputPrice(modelId: string, tier: ModelServiceTier)
   return readings.get(baseId(modelId))?.inputPrices[tier];
 }
 
+export function getCachedTierPricing(modelId: string, tier: ModelServiceTier): {
+  promptUsdPerToken: number; completionUsdPerToken: number
+} | undefined {
+  generation();
+  const facts = readings.get(baseId(modelId));
+  const promptUsdPerToken = facts?.inputPrices[tier];
+  const completionUsdPerToken = facts?.outputPrices[tier];
+  return promptUsdPerToken !== undefined && completionUsdPerToken !== undefined
+    ? { promptUsdPerToken, completionUsdPerToken } : undefined;
+}
+
+/** A paid estimate uses the selected endpoint's rates. Automatic alias routing can choose a differently priced endpoint. */
+export function getModelRunPricing(modelId: string, tier: ModelServiceTier | undefined): ReturnType<typeof getCachedTierPricing> {
+  const routingAlias = /:(?:floor|nitro)$/i.test(modelId);
+  if (tier) {
+    const endpoint = getCachedTierPricing(modelId, tier);
+    if (endpoint || tier !== 'standard' || routingAlias) return endpoint;
+  }
+  return routingAlias ? undefined : OpenRouterModels.getCachedPricing(modelId);
+}
+
 function tierOf(row: Endpoint): ModelServiceTier | undefined {
   if (row.service_tier === 'flex') return 'economy';
   if (row.service_tier === 'priority') return 'fast';
@@ -83,11 +105,13 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
   const standardOutput = commonPrice(standardRows, 'completion');
   const percentChange: Partial<Record<ModelServiceTier, number>> = {};
   const inputPrices: Partial<Record<ModelServiceTier, number>> = {};
+  const outputPrices: Partial<Record<ModelServiceTier, number>> = {};
   for (const tier of tiers) {
     const selected = rows.filter(row => tierOf(row) === tier);
     const input = commonPrice(selected, 'prompt');
     const output = commonPrice(selected, 'completion');
     if (input !== undefined) inputPrices[tier] = input;
+    if (output !== undefined) outputPrices[tier] = output;
     if (!standardInput || !standardOutput || input === undefined || output === undefined) continue;
     const inputChange = Math.round((input / standardInput - 1) * 100);
     if (inputChange === Math.round((output / standardOutput - 1) * 100)) percentChange[tier] = inputChange;
@@ -98,7 +122,7 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
   const reasoningEfforts = MODEL_REASONING_EFFORTS.filter(effort => Array.isArray(efforts) &&
     efforts.includes(effort) && !(effort === 'none' && mandatoryReasoning));
   const supportsReasoning = reasoningEfforts.length || mandatoryReasoning ? true : OpenRouterModels.getCachedSupportsReasoning(model.id);
-  return { capabilities: { tiers, percentChange, reducedPrecisionEconomy, reasoningEfforts, mandatoryReasoning, supportsReasoning }, inputPrices };
+  return { capabilities: { tiers, percentChange, reducedPrecisionEconomy, reasoningEfforts, mandatoryReasoning, supportsReasoning }, inputPrices, outputPrices };
 }
 
 /** Public metadata, one in-flight request per selected model in this window. A failed read can be retried. */

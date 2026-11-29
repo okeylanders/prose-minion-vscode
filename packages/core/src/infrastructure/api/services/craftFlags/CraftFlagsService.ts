@@ -17,13 +17,11 @@
  *   or changed language sends nothing (PR #177 F-02).
  *
  * `estimate` prices the same calls before anything is sent: the engine's
- * token estimator over the exact messages, at the live catalog's prices,
+ * token estimator over the exact messages, at the selected tier's live prices,
  * with a typical reply (`PROMPT_BUDGETS.craftFlags.typicalOutputTokens`).
- * It is an estimate, never a cap. It names the model it priced, read once
- * before anything is awaited, and `flag` sends every call to the model it is
- * given, the one the writer approved (`AgentRunOptions.model`), so a model
- * that changes while the writer reads the price never receives the chapter
- * (PR #177 F-01).
+ * It is an estimate, never a cap. The model and speed are captured before
+ * prompt loading. The approved run carries both on every call, even when
+ * the writer changes the settings while reading the confirmation (PR #177 F-01).
  *
  * The estimate includes the selected reasoning budget unless the live catalog
  * shows the model lacks reasoning. The approved run uses that same budget.
@@ -33,18 +31,19 @@
  * passage-relative findings out.
  */
 
-import type { TokenUsage } from '@messages';
+import type { ModelServiceTier, TokenUsage } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { DRAFT_EDIT_PASS_POLICIES } from '@/domain/models/DraftEdit';
 import type { CraftFlagCategory, CraftFlagFinding } from '@/domain/models/CraftFlag';
 import { craftFlagsReasoningLevelOf, type ReasoningLevel } from '@/domain/models/ReasoningLevel';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
-import type { ExecutionResult } from '@orchestration/AgentRunContracts';
+import type { AgentRunOptions, ExecutionResult } from '@orchestration/AgentRunContracts';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { reasoningBudget, reasoningRequest, type ReasoningRequest } from '@orchestration/ReasoningRequest';
 import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { PromptLoader } from '@/tools/shared/prompts';
 import type { LogSink } from '@/platform';
 import {
@@ -86,21 +85,23 @@ export interface CraftFlagsPricing {
 
 /** Where prices come from: the live catalog in the extension, a fake in tests. */
 export interface CraftFlagsPriceSource {
-  /** `model`'s live prices; undefined when the catalog has none (offline, or a model it does not list). */
-  pricing(model: string): Promise<CraftFlagsPricing | undefined>;
+  /** Live rates for the captured routing choice, if known. */
+  pricing(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined>;
 }
 
 /** The live catalog, fetched once if nothing has fetched it yet (a free request, never billable). */
 export function liveCatalogPrices(log: LogSink): CraftFlagsPriceSource {
   return {
-    async pricing(model: string): Promise<CraftFlagsPricing | undefined> {
+    async pricing(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined> {
       await OpenRouterModels.fetchModels(log);
-      return OpenRouterModels.getCachedPricing(model);
+      return getModelRunPricing(model, tier);
     }
   };
 }
 
-export interface CraftFlagsRunRequest {
+type CraftFlagsSpeed = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier'>;
+
+export interface CraftFlagsRunRequest extends CraftFlagsSpeed {
   /** The text the calls read, protected regions already masked. */
   readonly passage: string;
   /** Never empty; each category once. */
@@ -137,18 +138,20 @@ interface CraftFlagsEstimateCounts {
   readonly outputTokens: number;
 }
 
-export interface CraftFlagsModelEstimate extends CraftFlagsEstimateCounts {
+export interface CraftFlagsModelEstimate extends CraftFlagsEstimateCounts, CraftFlagsSpeed {
   /** The model the calls are priced for and go to once approved. */
   readonly model: string;
   /** Whether the estimate included reasoning. */
   readonly reasoningBudgeted: boolean;
-  /** Absent when the catalog has no live prices for the model. */
+  /** Absent when the catalog has no live rates for the captured choice. */
   readonly usd?: number;
 }
 
 export type CraftFlagsEstimate = CraftFlagsModelEstimate | (CraftFlagsEstimateCounts & {
   readonly model?: never;
   readonly reasoningBudgeted?: never;
+  readonly serviceTier?: never;
+  readonly requestedServiceTier?: never;
   readonly usd?: never;
 });
 
@@ -192,6 +195,7 @@ export class CraftFlagsService {
     await this.aiResourceManager.ensureInitialized();
     // Read once, before anything is awaited: the price and the confirmation name this model, and the run goes to it.
     const model = this.aiResourceManager.getEngine(DRAFT_EDIT_PASS_POLICIES.craft.modelScope)?.getModel();
+    const speed = model ? await this.captureSpeed(model) : undefined;
     let inputTokens = 0;
     for (const category of request.categories) {
       const systemMessage = await this.systemMessage(category);
@@ -209,13 +213,14 @@ export class CraftFlagsService {
     // Typical thinking is half the level's budget, an assumption for pricing.
     const thinking = reasoningBudgeted ? Math.round(reasoningBudget(craftFlagsReasoningLevelOf(request.reasoning)) / 2) : 0;
     const outputTokens = calls * (typicalOutput + thinking);
-    const pricing = await this.pricingOf(model);
+    const pricing = await this.pricingOf(model, speed?.serviceTier);
     return {
       model,
       calls,
       inputTokens,
       outputTokens,
       reasoningBudgeted,
+      ...speed,
       ...(pricing ? { usd: inputTokens * pricing.promptUsdPerToken + outputTokens * pricing.completionUsdPerToken } : {})
     };
   }
@@ -226,6 +231,7 @@ export class CraftFlagsService {
     if (!engine) {
       return { kind: 'unconfigured' };
     }
+    const speed = Object.prototype.hasOwnProperty.call(request, 'serviceTier') ? request : await this.captureSpeed(request.model);
     const reasoningBudgeted = request.reasoningBudgeted ?? await this.shouldBudgetReasoning(request.model);
     const replyTokens = PROMPT_BUDGETS.craftFlags.outputTokens;
     const ask = reasoningBudgeted
@@ -247,7 +253,7 @@ export class CraftFlagsService {
       }
       let result: ExecutionResult;
       try {
-        result = await this.call(engine, request.model, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks), request.signal);
+        result = await this.call(engine, request.model, speed, ask, systemMessages[index], buildCraftFlagsMessage(category, request.passage, request.breaks), request.signal);
       } catch (error) {
         interrupted ??= draftEditInterruptionOf(error, 'categories');
         this.log.appendLine(`[CraftFlags] ${request.label}: ${category} not sent: ${interrupted.message}`);
@@ -289,16 +295,21 @@ export class CraftFlagsService {
     return this.promptLoader.loadPrompts([CRAFT_FLAGS_SHARED_PROMPT, ...CRAFT_FLAG_PROMPTS[category]]);
   }
 
-  private async pricingOf(model: string): Promise<CraftFlagsPricing | undefined> {
+  private async captureSpeed(model: string): Promise<CraftFlagsSpeed> {
+    const { serviceTier, requestedServiceTier } = await this.aiResourceManager.captureRunPreferences(DRAFT_EDIT_PASS_POLICIES.craft.modelScope, model, true);
+    return { serviceTier, requestedServiceTier };
+  }
+
+  private async pricingOf(model: string, tier: ModelServiceTier | undefined): Promise<CraftFlagsPricing | undefined> {
     try {
-      return await this.prices.pricing(model);
+      return await this.prices.pricing(model, tier);
     } catch (error) {
       this.log.appendLine(`[CraftFlags] No price for the estimate: ${error instanceof Error ? error.message : String(error)}`);
       return undefined;
     }
   }
 
-  private call(engine: AgentRunEngine, model: string, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string, signal?: AbortSignal): Promise<ExecutionResult> {
+  private call(engine: AgentRunEngine, model: string, speed: CraftFlagsSpeed, ask: ReasoningRequest | { readonly maxTokens: number; readonly reasoning?: never }, systemMessage: string, userMessage: string, signal?: AbortSignal): Promise<ExecutionResult> {
     return engine.runInitial({
       toolName: 'craft-flags',
       systemMessage,
@@ -308,7 +319,9 @@ export class CraftFlagsService {
         model,
         temperature: CRAFT_FLAGS_TEMPERATURE,
         maxTokens: ask.maxTokens,
-        ...(ask.reasoning ? { reasoning: ask.reasoning } : {}),
+        serviceTier: speed.serviceTier,
+        requestedServiceTier: speed.requestedServiceTier,
+        reasoning: ask.reasoning,
         ...(signal ? { signal } : {})
       }
     });

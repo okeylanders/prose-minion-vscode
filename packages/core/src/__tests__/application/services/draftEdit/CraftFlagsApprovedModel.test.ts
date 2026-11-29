@@ -46,8 +46,11 @@ async function createHost(values: Record<string, unknown>) {
   await manager.ensureInitialized();
 
   const sent: string[] = [];
+  const tiers: Array<string | undefined> = [];
   global.fetch = jest.fn(async (_url: unknown, init?: { body?: unknown }) => {
-    sent.push(JSON.parse(String(init?.body)).model);
+    const request = JSON.parse(String(init?.body));
+    sent.push(request.model);
+    tiers.push(request.service_tier);
     /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire names. */
     return {
       ok: true,
@@ -84,7 +87,7 @@ async function createHost(values: Record<string, unknown>) {
     Object.assign(values, changes);
     await manager.refreshModelSelections();
   };
-  return { manager, useCase, target, sent, pricing, prompts, repick, supportsReasoning };
+  return { manager, useCase, target, sent, tiers, pricing, prompts, repick, supportsReasoning };
 }
 
 describe('Craft Flags runs at the model the writer approved (PR #177 F-01)', () => {
@@ -115,8 +118,7 @@ describe('Craft Flags runs at the model the writer approved (PR #177 F-01)', () 
     await during.confirmation?.();
     const promptsHeld = held();
     host.prompts.gate = promptsHeld.promise;
-    const { model, reasoningBudgeted } = plan.estimate;
-    const ran = host.useCase.run(begun.gesture, { model, reasoningBudgeted });
+    const ran = host.useCase.run(begun.gesture, plan.estimate);
     await during.prompts?.();
     promptsHeld.release();
     return { plan, outcome: await ran };
@@ -163,5 +165,21 @@ describe('Craft Flags runs at the model the writer approved (PR #177 F-01)', () 
 
     expect(plan.estimate.model).toBe(EXPENSIVE);
     expect(host.sent).toEqual(PASS.categories.map(() => EXPENSIVE));
+  });
+
+  it('keeps the approved Economy wire tier after the setting changes to Fast', async () => {
+    const host = await createHost({ craftModel: CHEAP });
+    const preferences = jest.spyOn(host.manager, 'captureRunPreferences').mockResolvedValue({ serviceTier: 'economy' });
+    try {
+      const { plan, outcome } = await approvedThenRun(host, {
+        confirmation: async () => { preferences.mockResolvedValue({ serviceTier: 'fast' }); }
+      });
+      expect(plan.estimate.serviceTier).toBe('economy');
+      expect(outcome.kind).toBe('completed');
+      expect(host.tiers).toEqual(PASS.categories.map(() => 'flex'));
+      expect(preferences.mock.calls).toEqual([['craft', CHEAP, true]]);
+    } finally {
+      preferences.mockRestore();
+    }
   });
 });

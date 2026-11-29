@@ -45,7 +45,7 @@ import { useContextPathsSettings } from './hooks/domain/useContextPathsSettings'
 import { useContextPathsSuggestion } from './hooks/domain/useContextPathsSuggestion';
 import { useModelsSettings } from './hooks/domain/useModelsSettings';
 import { AccountBalancePill, AccountBalanceStrip } from './components/balances';
-import { WINDOW_TOKEN_USAGE_LABEL, windowTokenUsageDescription } from '@components/shared/windowTokenUsage';
+import { SidebarWindowTokens } from '@components/SidebarWindowTokens';
 import { Icon } from './components/shared/Icon';
 import { VSCodeAPI } from './types/vscode';
 
@@ -238,12 +238,7 @@ export const App: React.FC = () => {
             expanded={balancesExpanded}
             onToggle={() => setBalancesExpanded((v) => !v)}
           />
-          {tokensSettings.settings.showTokenWidget && (
-            <div className="pm-header-tokens" title={windowTokenUsageDescription(tokenTracking.usage).join('\n\n')}>
-              <span>{WINDOW_TOKEN_USAGE_LABEL}</span>
-              <strong>{tokenTracking.usage.totalTokens.toLocaleString()}</strong>
-            </div>
-          )}
+          {tokensSettings.settings.showTokenWidget && <SidebarWindowTokens usage={tokenTracking.usage} />}
         </div>
       </header>
       {balancesExpanded && <AccountBalanceStrip balance={accountBalance} />}

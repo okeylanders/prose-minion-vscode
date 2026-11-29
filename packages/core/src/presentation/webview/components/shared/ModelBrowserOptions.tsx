@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MODEL_SERVICE_TIERS, type ModelScope, type ModelServiceTier } from '@messages';
+import { MODEL_SERVICE_TIERS, usesModelReasoningPreference, type ModelScope, type ModelServiceTier } from '@messages';
 import { useModelRunPreferences } from '@hooks/domain/useModelRunPreferences';
 import { MODEL_RUN_SCOPE_LABEL, MODEL_SERVICE_TIER_LABEL, modelReasoningLabel } from './modelRunCopy';
 
@@ -101,6 +101,7 @@ export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
 }) => {
   const { result, effective, change, retry, choose } = useModelRunPreferences(scope, modelId);
   const scopeName = MODEL_RUN_SCOPE_LABEL[scope];
+  const controlsReasoning = usesModelReasoningPreference(scope);
   const tierChange = change?.serviceTier;
   React.useEffect(() => {
     if (tierChange) {
@@ -125,16 +126,17 @@ export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
       {!result ? <p className="mb-choice-quiet">Checking what this model offers…</p>
         : !capabilities ? (
           <div className="mb-choice-quiet">
-            Couldn't check what this model offers. It runs at Standard, with its own default reasoning.
+            Couldn't check what this model offers. It uses {effective?.serviceTier === undefined ? 'automatic routing' : 'Standard'}.
             <button type="button" onClick={retry}>Try again</button>
           </div>
         ) : (
           <>
             <div className="mb-choice-row">
               <span className="mb-choice-label">Speed &amp; price</span>
-              <ModelRunSegments label="Speed and price" selected={effective?.serviceTier ?? 'standard'}
+              <ModelRunSegments label="Speed and price" selected={effective?.serviceTier}
                 options={MODEL_SERVICE_TIERS.map(tier => tierSegment(tier, capabilities.tiers.includes(tier), capabilities.percentChange[tier]))}
                 onSelect={serviceTier => choose({ serviceTier })} />
+              {effective?.serviceTier === undefined && <p className="mb-choice-note">Automatic routing is active until you choose a speed.</p>}
               {capabilities.reducedPrecisionEconomy && (
                 <p className="mb-choice-note">Economy isn't offered for open-weight models yet: their discounted hosts run reduced-precision builds.</p>
               )}
@@ -147,7 +149,9 @@ export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
             </div>
             <div className="mb-choice-row">
               <span className="mb-choice-label">Reasoning</span>
-              {capabilities.reasoningEfforts.length ? (
+              {!controlsReasoning ? (
+                <p className="mb-choice-note">This tool manages reasoning for each pass or task.</p>
+              ) : capabilities.reasoningEfforts.length ? (
                 <ModelRunSegments label="Reasoning" selected={effective?.reasoningEffort}
                   options={capabilities.reasoningEfforts.map(value => ({ value, name: modelReasoningLabel(value) }))}
                   onSelect={reasoningEffort => choose({ reasoningEffort })} />

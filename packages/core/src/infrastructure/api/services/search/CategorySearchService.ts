@@ -19,6 +19,8 @@ import { ListenerSet } from '@/utils/ListenerSet';
 import { WordSearchService } from './WordSearchService';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
+import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { WordFrequency } from '@/tools/measure/wordFrequency';
 import { PromptLoader } from '@/tools/shared/prompts';
 import {
@@ -103,6 +105,15 @@ export class CategorySearchService {
       this.abortController = new AbortController();
       const signal = this.abortController.signal;
 
+      // The paid batches share the model and preferences that this invocation captured.
+      const engine = this.aiResourceManager.getEngine('category');
+      if (!engine) {
+        throw new Error('OpenRouter API key not configured. Please set your API key in settings.');
+      }
+      const model = engine.getModel();
+      const preferences = await this.aiResourceManager.captureRunPreferences('category', model);
+      const runOptions = { ...preferences, model, signal };
+
       // 1. Extract unique words/n-grams from text
       const ngramMode = options?.ngramMode ?? 'words';
       const minOccurrences = options?.minOccurrences ?? 2;
@@ -180,6 +191,8 @@ export class CategorySearchService {
 
           try {
             const aiResult = await this.getAIMatches(
+              engine,
+              runOptions,
               query,
               batch,
               relevance,
@@ -355,6 +368,8 @@ export class CategorySearchService {
    * Returns both matched words and token usage
    */
   private async getAIMatches(
+    engine: AgentRunEngine,
+    runOptions: AgentRunOptions,
     query: string,
     words: string[],
     relevance: 'broad' | 'focused' | 'specific' | 'synonym',
@@ -364,12 +379,6 @@ export class CategorySearchService {
     matchedWords: string[];
     tokensUsed?: { prompt: number; completion: number; total: number; costUsd?: number };
   }> {
-    // Category search explicitly selects no resource catalog.
-    const engine = this.aiResourceManager.getEngine('category');
-    if (!engine) {
-      throw new Error('OpenRouter API key not configured. Please set your API key in settings.');
-    }
-
     // Load system prompts
     const basePrompt = await this.promptLoader.loadPrompts([
       'category-search/00-role.md',
@@ -404,6 +413,7 @@ export class CategorySearchService {
       userMessage,
       policy: AGENT_RUN_POLICIES.categorySearch,
       options: {
+        ...runOptions,
         temperature: 0.3, // Lower temperature for more consistent matching
         maxTokens: 7500 // Fixed token limit for category search
       }

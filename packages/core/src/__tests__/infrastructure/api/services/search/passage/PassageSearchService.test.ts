@@ -186,7 +186,7 @@ describe('PassageSearchService.run', () => {
         policy: AGENT_RUN_POLICIES.passageSearch,
         options: { model: PASSAGE_MODEL, temperature: 0, maxTokens: plan.ceilings.readOutputTokens }
       });
-      expect(request.options).not.toHaveProperty('reasoning');
+      expect(request.options.reasoning).toBeUndefined();
       expect(request).not.toHaveProperty('capability');
     });
     const sent = requests.reduce((total, request) => total + estimateRequestTokens([
@@ -194,6 +194,22 @@ describe('PassageSearchService.run', () => {
       { role: 'user', content: request.userMessage }
     ]), 0);
     expect(sent).toBe(plan.estimate.reads.inputTokens);
+  });
+
+  it('holds the priced tier and effort across all reads and the inline organizing pass', async () => {
+    const initial = { serviceTier: 'economy', reasoning: { effort: 'low' } } as const;
+    const organizer = organizerOf();
+    const options: HostOptions = { facts: { completion: initial }, organizer };
+    const { service, runInitial } = createService([TOOK, NONE, GLANCED], options);
+    const original = await planOf(service, { organize: true });
+    options.facts = { completion: { serviceTier: 'fast', reasoning: { effort: 'high' } } };
+    expect((await planOf(service, { organize: true })).planKey).not.toBe(original.planKey);
+    await service.run(original);
+    expect(runInitial).toHaveBeenCalledTimes(3);
+    for (const [request] of runInitial.mock.calls) expect(request.options).toMatchObject(initial);
+    expect(organizer.organize).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      completion: initial
+    }));
   });
 
   it('returns checked instances in reading order, with the host\'s counts and summed usage', async () => {

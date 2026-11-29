@@ -446,9 +446,9 @@ describe('AgentRunEngine', () => {
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
     const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
     client.createChatCompletion
-      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage,
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'standard',
         observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: model } })
-      .mockResolvedValueOnce({ content: 'Final reply', usage: final === 'unreported' ? undefined : usage,
+      .mockResolvedValueOnce({ content: 'Final reply', servedServiceTier: 'standard', usage: final === 'unreported' ? undefined : usage,
         observation: final === 'unreported' ? undefined : { ...observation, measuredAt: 20_000,
           ...(final === 'hit' && { estimatedCacheExpiresAt: 199_000, cacheRequestModelId: model }),
           ...(final === 'compressed' && { contextCompression: 'applied' }) } });
@@ -474,7 +474,7 @@ describe('AgentRunEngine', () => {
 
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
     const continueAt = async (dispatch: number, expected: number, requestedModelId = model, effort: 'low' | 'high' = 'low'): Promise<void> => {
-      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage,
+      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'standard',
         observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
           measuredAt: dispatch + 120_000, estimatedCacheExpiresAt: dispatch + 180_000, cacheRequestModelId: requestedModelId } });
       await engine.continueConversation({
@@ -492,7 +492,7 @@ describe('AgentRunEngine', () => {
     expect(client.createChatCompletion.mock.calls.every(([, options]) => options.routingKey === roomKey)).toBe(true);
 
     const alias = `~${model}:nitro`;
-    client.createChatCompletion.mockResolvedValueOnce({ content: 'Other reply', usage,
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Other reply', usage, servedServiceTier: 'standard',
       observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
         measuredAt: 240_000, estimatedCacheExpiresAt: 420_000, cacheRequestModelId: alias } });
     const other = await engine.runInitial({
@@ -517,9 +517,9 @@ describe('AgentRunEngine', () => {
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
     const observation = { ...usage, modelId: neon, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
     client.createChatCompletion
-      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage,
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'standard',
         observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: neon } })
-      .mockResolvedValueOnce({ content: 'Cold reply on new route', usage, observation });
+      .mockResolvedValueOnce({ content: 'Cold reply on new route', usage, observation, servedServiceTier: 'standard' });
     const result = await engine.runInitial({
       toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
       policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: lookup
@@ -536,9 +536,9 @@ describe('AgentRunEngine', () => {
     const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
       measuredAt: 10_000, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model };
     client.createChatCompletion
-      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, observation })
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'economy', observation })
       .mockRejectedValueOnce(new OpenRouterApiError('Flex capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity'))
-      .mockResolvedValueOnce({ content: 'Reply', usage, observation });
+      .mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'standard', observation });
     const result = await engine.runInitial({ toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
       policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(),
       options: { model, serviceTier: 'economy', reasoning } });
@@ -571,7 +571,10 @@ describe('AgentRunEngine', () => {
       .mockImplementationOnce(async function* () {
         throw new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
       })
-      .mockImplementationOnce(() => stream(['Reply']));
+      .mockImplementationOnce(async function* () {
+        yield { token: 'Reply', done: false };
+        yield { token: '', done: true, servedServiceTier: 'standard', finishReason: 'stop' };
+      });
     const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
       policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { model, serviceTier: 'economy', onToken } });
     expect(client.createStreamingChatCompletion.mock.calls.map(([, options]) => options.serviceTier))
@@ -586,13 +589,13 @@ describe('AgentRunEngine', () => {
       policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
       options: { serviceTier: 'standard', requestedServiceTier: 'fast' } });
     expect(client.createChatCompletion).toHaveBeenCalledTimes(1);
-    expect(result.serviceTiers).toEqual({ requested: 'fast', served: ['standard'], standardFallback: 'unsupported' });
+    expect(result.serviceTiers).toEqual({ requested: 'fast', served: [], unreported: true, standardFallback: 'unsupported' });
   });
 
   it('returns a matching tier’s deadline in both clock readers', async () => {
     const model = 'google/gemini-4-neon';
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
-    client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage,
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'economy',
       observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
         measuredAt: 10_000, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model } });
     const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
@@ -604,6 +607,47 @@ describe('AgentRunEngine', () => {
     });
     expect(engine.getConversationContextBudget(result.conversationId, model)?.estimatedCacheExpiresAt).toBeUndefined();
     expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
+  it.each([false, true])('never treats the requested Standard fallback as served when metadata is missing (streaming=%s)', async streaming => {
+    const model = '~google/gemini-4-neon:floor';
+    const capacity = new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+    const controller = new AbortController();
+    if (streaming) {
+      client.createStreamingChatCompletion
+        .mockImplementationOnce(async function* () { throw capacity; })
+        .mockImplementationOnce(() => stream(['Reply']));
+    } else {
+      client.createChatCompletion.mockRejectedValueOnce(capacity).mockResolvedValueOnce({ content: 'Reply' });
+    }
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: {
+        model, serviceTier: 'economy', signal: controller.signal, ...(streaming && { onToken: jest.fn() })
+      } });
+    const calls = (streaming ? client.createStreamingChatCompletion : client.createChatCompletion).mock.calls;
+    expect(calls.map(([, options]) => [options.model, options.serviceTier])).toEqual([[model, 'economy'], [model, 'standard']]);
+    expect(result.serviceTiers).toEqual({ requested: 'economy', served: [], unreported: true, standardFallback: 'capacity' });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
+  it.each([false, true])('does not retry generic 429 or a paid invocation cancelled at refusal (streaming=%s)', async streaming => {
+    for (const cancel of [false, true]) {
+      const controller = new AbortController();
+      const refuse = () => {
+        if (cancel) {
+          controller.abort();
+          throw new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+        }
+        throw new OpenRouterApiError('Rate limited', 429, 'rate_limit_exceeded');
+      };
+      const transport = streaming ? client.createStreamingChatCompletion : client.createChatCompletion;
+      transport.mockClear().mockImplementationOnce(streaming ? async function* () { refuse(); } : async () => refuse());
+      await expect(engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: {
+          model: '~google/gemini-4-neon:nitro', serviceTier: 'economy', signal: controller.signal, ...(streaming && { onToken: jest.fn() })
+        } })).rejects.toBeDefined();
+      expect(transport).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('does not replay a stream that has emitted output', async () => {
@@ -623,10 +667,10 @@ describe('AgentRunEngine', () => {
     const observation = { modelId: 'anthropic/claude-sonnet-5', promptTokens: 4096, completionTokens: 10,
       totalTokens: 4106, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
     client.createChatCompletion
-      .mockResolvedValueOnce({ content: GUIDE_REQUEST,
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, servedServiceTier: 'standard',
         usage: { promptTokens: 4096, completionTokens: 10, totalTokens: 4106, cachedTokens: 4096 },
         observation: { ...observation, estimatedCacheExpiresAt: 300_000, cacheRequestModelId: 'anthropic/claude-sonnet-5' } })
-      .mockResolvedValueOnce({ content: 'Final reply',
+      .mockResolvedValueOnce({ content: 'Final reply', servedServiceTier: 'standard',
         usage: { promptTokens: 4096, completionTokens: 10, totalTokens: 4106, cachedTokens: final === 'hit' ? 4096 : 0 },
         observation: final === 'unreported' ? undefined : { ...observation,
           ...(final === 'hit' ? { estimatedCacheExpiresAt: 301_000, cacheRequestModelId: 'anthropic/claude-sonnet-5' } : {}) } });

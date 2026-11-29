@@ -9,7 +9,7 @@
  *   made of it sends exactly those.
  * - **`organize` makes one call,** on the result's model
  *   (`AgentRunOptions.model`), under `AGENT_RUN_POLICIES.passageSearch`, at
- *   temperature 0. No reasoning setting is sent. Inside a run it has no
+ *   temperature 0. The priced tier and reasoning travel with it. Inside a run it has no
  *   plan (the pass was priced as an allowance) and renders its request then.
  * - **Nothing starts after Stop or a key change.** The caller's signal and
  *   the engine's credentials are read again immediately before dispatch,
@@ -74,7 +74,7 @@ import type {
   PassageSearchPassEngine,
   PassageSearchPassUsages
 } from '@services/search/passage/PassageSearchOrganizer';
-import type { PassageSearchModelFacts, PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
+import { AUTOMATIC_PASSAGE_COMPLETION, type PassageSearchCompletion, type PassageSearchModelFacts, type PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
 import { PASSAGE_SEARCH_MODEL_SCOPE } from '@services/search/passage/PassageSearchService';
 
 /** What a pass sends, and which instances it shows. */
@@ -114,7 +114,8 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
     const pricing = facts.pricing;
     const plan: PassageSearchOrganizePlan = {
       planKey: sha256(JSON.stringify({
-        version: 1,
+        version: 2,
+        completion: facts.completion,
         model: request.model,
         system: sha256(request.systemMessage),
         user: sha256(request.userMessage),
@@ -125,6 +126,7 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
         pricing: pricing ? [pricing.promptUsdPerToken, pricing.completionUsdPerToken] : null
       })),
       model: request.model,
+      completion: facts.completion,
       estimate: {
         model: request.model,
         calls: 1,
@@ -150,6 +152,7 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
     options: {
       readonly plan?: PassageSearchOrganizePlan;
       readonly outputTokens?: number;
+      readonly completion?: PassageSearchCompletion;
       readonly engine?: PassageSearchPassEngine;
       readonly signal?: AbortSignal;
     }
@@ -160,7 +163,9 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
     }
     // The ceiling a plan froze: the pass's own plan, else the run's; the budget only when neither is in hand.
     const maxTokens = options.plan?.ceilings.organizeOutputTokens ?? options.outputTokens ?? PROMPT_BUDGETS.passageSearch.organize.outputTokens;
-    const request = options.plan ? this.planned(result, options.plan) : await this.render(result, await this.factsOf(result.model), maxTokens);
+    const facts = options.plan ? undefined : await this.factsOf(result.model, options.completion);
+    const completion = options.plan?.completion ?? options.completion ?? facts?.completion ?? AUTOMATIC_PASSAGE_COMPLETION;
+    const request = options.plan ? this.planned(result, options.plan) : await this.render(result, facts ?? {}, maxTokens);
     if (request === 'plan-mismatch') {
       return this.missing('failed', 'plan-mismatch', started, []);
     }
@@ -184,6 +189,7 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
         userMessage: request.userMessage,
         policy: AGENT_RUN_POLICIES.passageSearch,
         options: {
+          ...completion,
           model: request.model,
           temperature: 0,
           maxTokens,
@@ -257,9 +263,9 @@ export class PassageSearchModelOrganizer implements PassageSearchOrganizer {
     return { kind: 'missing', reason, usages };
   }
 
-  private async factsOf(model: string): Promise<PassageSearchModelFacts> {
+  private async factsOf(model: string, frozen?: PassageSearchCompletion): Promise<PassageSearchModelFacts> {
     try {
-      return await this.prices.facts(model);
+      return await (frozen ? this.prices.facts(model, frozen) : this.prices.facts(model));
     } catch (error) {
       this.log.appendLine(`[PassageSearch] The model catalog could not be read for the organizing pass (${passageSearchFaultKind(error)}).`);
       return {};

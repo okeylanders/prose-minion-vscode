@@ -164,11 +164,14 @@ type StandardFallback = 'capacity' | 'unsupported';
 const SERVICE_TIER_REFUSAL_TYPES = new Set(['unsupported_service_tier', 'service_tier_not_supported']);
 const SERVICE_TIER_CAPACITY_TYPES = new Set(['service_tier_capacity_exceeded', 'flex_capacity_exceeded', 'insufficient_capacity']);
 
-function requestServiceTier(tier: ModelServiceTier | undefined): { service_tier?: 'flex' | 'priority' } {
+function requestServiceTier(tier: ModelServiceTier | undefined): { service_tier?: 'default' | 'flex' | 'priority' } {
   if (tier === 'economy') {
     return { service_tier: 'flex' };
   }
-  return tier === 'fast' ? { service_tier: 'priority' } : {};
+  if (tier === 'fast') {
+    return { service_tier: 'priority' };
+  }
+  return tier === 'standard' ? { service_tier: 'default' } : {};
 }
 
 function reportedServiceTier(value: unknown): ModelServiceTier | undefined {
@@ -318,7 +321,8 @@ export class OpenRouterClient {
         data.choices[0]?.finish_reason,
         data.openrouter_metadata,
         this.estimateCacheExpiry(requestedModel, data.model || requestedModel, options, usage, requestStartedAt),
-        requestedModel
+        requestedModel,
+        servedServiceTier
       ) : undefined
     };
   }
@@ -427,7 +431,8 @@ export class OpenRouterClient {
           finishReason,
           routerMetadata,
           this.estimateCacheExpiry(requestedModel, responseModel, options, usage, requestStartedAt),
-          requestedModel
+          requestedModel,
+          servedServiceTier
         ) : undefined,
         citations
       });
@@ -718,7 +723,8 @@ export class OpenRouterClient {
     finishReason: string | undefined,
     routerMetadata: unknown,
     estimatedCacheExpiresAt?: number,
-    cacheRequestModelId?: string
+    cacheRequestModelId?: string,
+    servedServiceTier?: ModelServiceTier
   ): InferenceRequestObservation {
     const contextCompression = normalizeContextCompression(routerMetadata);
     if (routerMetadata !== undefined && contextCompression === 'unknown') {
@@ -735,8 +741,8 @@ export class OpenRouterClient {
       requestedMaxOutputTokens,
       finishReason,
       contextCompression,
-      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined
-        ? { estimatedCacheExpiresAt, cacheRequestModelId } : {}),
+      ...(contextCompression !== 'applied' && estimatedCacheExpiresAt !== undefined && servedServiceTier !== undefined
+        ? { estimatedCacheExpiresAt, cacheRequestModelId, ...(servedServiceTier !== 'standard' && { cacheRequestServiceTier: servedServiceTier }) } : {}),
       measuredAt: Date.now()
     };
   }

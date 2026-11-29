@@ -1,6 +1,6 @@
 import type { SettingsStore } from '@/platform';
 import {
-  isModelReasoningEffort, isModelServiceTier, type ModelRunCapabilities,
+  isModelReasoningEffort, isModelServiceTier, usesModelReasoningPreference, type ModelRunCapabilities,
   type ModelRunPreferences, type ModelScope
 } from '@messages';
 import { getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
@@ -24,7 +24,7 @@ export function readModelRunPreferences(
   const row = record(Object.prototype.hasOwnProperty.call(models, id) ? models[id] : undefined);
   return {
     ...(isModelServiceTier(row.serviceTier) && { serviceTier: row.serviceTier }),
-    ...(isModelReasoningEffort(row.reasoningEffort) && { reasoningEffort: row.reasoningEffort })
+    ...(usesModelReasoningPreference(scope) && isModelReasoningEffort(row.reasoningEffort) && { reasoningEffort: row.reasoningEffort })
   };
 }
 
@@ -35,8 +35,20 @@ export function effectiveModelRunPreferences(saved: ModelRunPreferences, capabil
   return { serviceTier, ...(reasoningEffort && { reasoningEffort }) };
 }
 
+/** Scope pickers default to Standard; an unedited routed alias keeps its curated tier admission. */
+export function effectiveScopedModelRunPreferences(
+  scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities?: ModelRunCapabilities
+): ModelRunPreferences {
+  const { serviceTier, reasoningEffort } = effectiveModelRunPreferences(saved, capabilities);
+  const automatic = scope !== 'assistant' && saved.serviceTier === undefined && /:(?:floor|nitro)$/.test(modelId.trim());
+  return {
+    ...(!automatic && { serviceTier }),
+    ...(usesModelReasoningPreference(scope) && reasoningEffort && { reasoningEffort })
+  };
+}
+
 export function resolveModelRunPreferences(settings: Pick<SettingsStore, 'get'>, scope: ModelScope, modelId: string): ModelRunPreferences {
-  return effectiveModelRunPreferences(readModelRunPreferences(settings, scope, modelId), getCachedModelRunCapabilities(modelId));
+  return effectiveScopedModelRunPreferences(scope, modelId, readModelRunPreferences(settings, scope, modelId), getCachedModelRunCapabilities(modelId));
 }
 
 // Every panel has its own configuration handler. Their writes read/merge the same global map.
@@ -56,7 +68,8 @@ export function writeModelRunPreferences(
     const keys = Object.keys(record(patch));
     if (!keys.length || keys.some(key => key !== 'serviceTier' && key !== 'reasoningEffort')) return false;
     if ('serviceTier' in patch && (!isModelServiceTier(patch.serviceTier) || !capabilities.tiers.includes(patch.serviceTier))) return false;
-    if ('reasoningEffort' in patch && (!isModelReasoningEffort(patch.reasoningEffort) || !capabilities.reasoningEfforts.includes(patch.reasoningEffort))) return false;
+    if ('reasoningEffort' in patch && (!usesModelReasoningPreference(scope)
+      || !isModelReasoningEffort(patch.reasoningEffort) || !capabilities.reasoningEfforts.includes(patch.reasoningEffort))) return false;
     const map = settingsMap(settings);
     const saved = { ...readModelRunPreferences(settings, scope, modelId), ...patch };
     await settings.update('proseMinion', MODEL_RUN_PREFERENCES_KEY, {

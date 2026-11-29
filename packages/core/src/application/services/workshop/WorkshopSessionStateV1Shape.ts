@@ -717,10 +717,11 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   if (turn.serviceTiers !== undefined) {
     const key = `${path}.serviceTiers`;
     if (turn.role !== 'assistant') shapeError(key, 'a service tier record on an assistant turn');
-    const tiers = exactObject(turn.serviceTiers, key, ['requested', 'served'], ['standardFallback']);
-    enumAt(tiers.requested, `${key}.requested`, MODEL_SERVICE_TIERS);
+    const tiers = exactObject(turn.serviceTiers, key, ['served'], ['requested', 'unreported', 'standardFallback']);
+    if (tiers.requested !== undefined) enumAt(tiers.requested, `${key}.requested`, MODEL_SERVICE_TIERS);
+    if (tiers.unreported !== undefined && tiers.unreported !== true) shapeError(`${key}.unreported`, 'true');
     arrayOf(tiers.served, `${key}.served`, (tier, label) => enumAt(tier, label, MODEL_SERVICE_TIERS));
-    if (!Array.isArray(tiers.served) || tiers.served.length === 0 || new Set(tiers.served).size !== tiers.served.length) {
+    if (!Array.isArray(tiers.served) || (tiers.served.length === 0 && tiers.unreported !== true) || new Set(tiers.served).size !== tiers.served.length) {
       shapeError(`${key}.served`, 'one entry per served tier');
     }
     if (tiers.standardFallback !== undefined) {

@@ -10,7 +10,7 @@
  *   never resolves the model or reads a file again. One capability-free
  *   call per chunk at temperature 0, a few at a time (`p-limit`), on the
  *   `passageSearch` engine that only the shared `AIResourceManager` builds.
- *   No reasoning setting is sent.
+ *   Tier and reasoning come from the priced plan.
  * - **Stop and a key change start nothing more** (D7, D12a). Once the
  *   caller's signal is aborted, or the retired engine refuses a call as
  *   missing credentials, no queued read starts and no organizing pass is
@@ -84,7 +84,7 @@ import {
   type PassageSearchOrganizer
 } from '@services/search/passage/PassageSearchOrganizer';
 import { buildPassageSearchPlan, type PassageSearchLeftOutFile } from '@services/search/passage/PassageSearchPlanning';
-import type { PassageSearchModelFacts, PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
+import { AUTOMATIC_PASSAGE_COMPLETION, type PassageSearchCompletion, type PassageSearchModelFacts, type PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
 import { passageSearchPriorUsages, withPassageSearchPass } from '@services/search/passage/PassageSearchPassUsage';
 import { refusedPlan } from '@services/search/passage/PassageSearchRefusals';
 import { PassageSearchReplyError, readPassageSearchReply } from '@services/search/passage/PassageSearchReplyCodec';
@@ -264,7 +264,7 @@ export class PassageSearchService {
       ...(usage ? { usage } : {})
     };
     const result = plan.organize && engine
-      ? await this.organizeWithin(reads, { engine, usages: tally.usages, outputTokens: plan.ceilings.organizeOutputTokens, signal: options.signal })
+      ? await this.organizeWithin(reads, { engine, completion: plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION, usages: tally.usages, outputTokens: plan.ceilings.organizeOutputTokens, signal: options.signal })
       : reads;
     this.logRun(result, tally, Date.now() - started);
     return result;
@@ -297,7 +297,7 @@ export class PassageSearchService {
    */
   private async organizeWithin(
     reads: PassageSearchResult,
-    held: { engine: AgentRunEngine; usages: ReadonlyArray<TokenUsage | undefined>; outputTokens: number | undefined; signal: AbortSignal | undefined }
+    held: { engine: AgentRunEngine; completion: PassageSearchCompletion; usages: ReadonlyArray<TokenUsage | undefined>; outputTokens: number | undefined; signal: AbortSignal | undefined }
   ): Promise<PassageSearchResult> {
     if ((reads.ended !== 'complete' && reads.ended !== 'instance-limit') || reads.instances.length === 0) {
       return reads;
@@ -310,6 +310,7 @@ export class PassageSearchService {
     }
     const passed = await withPassageSearchPass(reads, held.usages, this.log, () => this.organizer.organize(reads, {
       engine: held.engine,
+      completion: held.completion,
       ...(held.outputTokens !== undefined ? { outputTokens: held.outputTokens } : {}),
       ...(held.signal ? { signal: held.signal } : {})
     }));
@@ -339,6 +340,7 @@ export class PassageSearchService {
         userMessage: buildPassageSearchMessage(plan.question, file.text.slice(chunk.start, chunk.end)),
         policy: AGENT_RUN_POLICIES.passageSearch,
         options: {
+          ...(plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION),
           model: plan.model,
           temperature: 0,
           maxTokens: plan.ceilings.readOutputTokens,
