@@ -10,11 +10,4 @@ available tier and reasoning options.
 - Craft Flags model choice: [before 1280](review-before-craft-1280.png), [after 1280](review-after-craft-1280.png); [before 520](review-before-craft-520.png), [after 520](review-after-craft-520.png). The before image shows the settings row; the after image opens its picker and explains that the tool manages reasoning per pass.
 - Economy capacity fallback: [before 1280](review-before-fallback-1280.png), [after 1280](review-after-fallback-1280.png); [before 520](review-before-fallback-520.png), [after 520](review-after-fallback-520.png). The after reply says Economy was busy and was retried at Standard. The old bundle does not render the fallback notice.
 
-Craft Flags' price confirmation is a native host prompt, not a webview. It was
-not screenshot here. Running the production `describeCraftFlagsPlan` function
-with a synthetic 3,214-word, one-call Economy estimate of $0.0612 produces:
-
-> Craft Flags reads all 3,214 words of chapter-03.md. That is 1 request to reader-model on Economy (≈ $0.06). OpenRouter may charge the Standard price if Economy is busy.
-
-This checks the wording function directly; it does not demonstrate the native
-prompt or a provider call.
+Craft Flags' native price confirmation: [before](review-before-craft-confirmation.png) and [after](review-after-craft-confirmation.png). These are real modal dialogs in an isolated VS Code Extension Development Host under Xvfb. A scratch helper calls the production `runCraftFlags` command and its production `describeCraftFlagsPlan` formatter, while injecting a synthetic active editor and a ready one-call Economy plan through the command's host and runner ports. The host confirmation uses the same `vscode.window.showWarningMessage` modal call as the production composition root. In both captures, Cancel returned `declined`; the fake runner rejects any attempt to run, and no provider request was made. The Xvfb host has no window manager, so the native dialog is positioned at the top-left edge of the desktop.
