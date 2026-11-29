@@ -6,7 +6,7 @@ bundle is Sprint 04 at `4c1c36bc`. Widths are CSS pixels. No provider request
 was made. The host responses in the picker are simulated, including the
 available tier and reasoning options.
 
-- Workshop model picker, no explicit speed: [before 1280](review-before-automatic-1280.png), [after 1280](review-after-automatic-1280.png); [before 520](review-before-automatic-520.png), [after 520](review-after-automatic-520.png). The after state says automatic routing is active; it does not mark Standard selected.
+- Category Search model choice, its default `openai/gpt-oss-120b:nitro` and no explicit speed: [before 1280](review-before-automatic-1280.png), [after 1280](review-after-automatic-1280.png); [before 520](review-before-automatic-520.png), [after 520](review-after-automatic-520.png). The before image shows the settings row; the after picker says automatic routing is active and does not mark Standard selected.
 - Craft Flags model choice: [before 1280](review-before-craft-1280.png), [after 1280](review-after-craft-1280.png); [before 520](review-before-craft-520.png), [after 520](review-after-craft-520.png). The before image shows the settings row; the after image opens its picker and explains that the tool manages reasoning per pass.
 - Economy capacity fallback: [before 1280](review-before-fallback-1280.png), [after 1280](review-after-fallback-1280.png); [before 520](review-before-fallback-520.png), [after 520](review-after-fallback-520.png). The after reply says Economy was busy and was retried at Standard. The old bundle does not render the fallback notice.
 
