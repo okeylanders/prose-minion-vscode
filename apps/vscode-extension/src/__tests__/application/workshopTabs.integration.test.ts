@@ -1037,6 +1037,18 @@ describe.each([
       const directive = '<prose-minion-category-search-results>';
       const fetch = jest.mocked(globalThis.fetch);
       const offline = fetch.getMockImplementation()!;
+      // The default Category model has a routing suffix whose Automatic
+      // pricing is unknown. Pick a base model to exercise a live price change.
+      const pricedModel = 'openai/gpt-oss-120b';
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) =>
+            section === 'proseMinion' && key === 'categoryModel' ? pricedModel : config.get(key, fallback)
+        } as vscode.WorkspaceConfiguration;
+      });
       const pricing = jest.spyOn(OpenRouterModels, 'getCachedPricing').mockReturnValue({
         promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000002
       });
@@ -1048,6 +1060,7 @@ describe.each([
         .filter(message => message.payload.requestId === requestId)
         .at(-1)?.payload;
       try {
+        await Promise.all([...engines].map(manager => manager.refreshModelSelections()));
         fetch.mockImplementation(async (url, init) => {
           if (!String(url).endsWith('/chat/completions')) return offline(url, init);
           const request = JSON.parse(String(init?.body)) as typeof calls[number];
@@ -1070,7 +1083,7 @@ describe.each([
         expect(card.categorySearchRequest).toMatchObject({ category });
         await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, 'estimated', card.id);
         const priced = result(a, 'estimated')?.estimate;
-        expect(priced).toMatchObject({ calls: 1, usd: expect.any(Number) });
+        expect(priced).toMatchObject({ model: pricedModel, calls: 1, usd: expect.any(Number) });
         expect(calls).toHaveLength(1);
         await sendAction(b, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'foreign', card.id, priced!.planKey);
         expect(result(b, 'foreign')?.outcome).toBe('refused');
@@ -1111,6 +1124,8 @@ describe.each([
       } finally {
         fetch.mockImplementation(offline);
         pricing.mockRestore();
+        configuration.mockRestore();
+        await Promise.all([...engines].map(manager => manager.refreshModelSelections()));
       }
     });
 
