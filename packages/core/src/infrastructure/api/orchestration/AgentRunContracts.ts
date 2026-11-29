@@ -243,7 +243,7 @@ export interface AgentRunOptions {
   readonly tools?: OpenRouterWebSearchTool[];
   /** Optional provider-normalized reasoning budget for a bounded operation. */
   readonly reasoning?: OpenRouterReasoningOptions;
-  /** Immutable for the run; a definitively refused request may retry at Standard. */
+  /** Immutable for the run. An own undefined freezes Automatic routing; absence reads the scope setting. */
   readonly serviceTier?: ModelServiceTier;
   /** Original preference when capability resolution already selected Standard. */
   readonly requestedServiceTier?: ModelServiceTier;

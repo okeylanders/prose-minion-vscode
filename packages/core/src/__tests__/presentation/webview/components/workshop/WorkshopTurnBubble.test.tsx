@@ -761,7 +761,7 @@ describe('WorkshopTurnBubble variation cards', () => {
       });
       expect(line.textContent).not.toMatch(/processed/);
       expect(line.querySelector('.pm-ws-usage-fallback')?.textContent).toBe('Standard');
-      expect(screen.getByText('Economy was busy; sent at the standard price.')).toBeTruthy();
+      expect(screen.getByText('Economy was busy; retried at Standard.')).toBeTruthy();
       expect(screen.queryByRole('tooltip')).toBeNull();
 
       fireEvent.focus(line);

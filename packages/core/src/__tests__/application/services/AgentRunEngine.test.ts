@@ -156,7 +156,7 @@ describe('AgentRunEngine', () => {
       .mockResolvedValueOnce({ content: 'Final', usage: legacyUsage, inferenceUsage: { billedCostUsd: 0.003, cachedPromptTokens: 0 } });
     const result = await engine.runInitial({
       toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopHost, capability: lookup,
-      options: { model, finalReplyCheck: content => content === 'Final' ? undefined : 'Correct the reply' }
+      options: { model, serviceTier: 'standard', finalReplyCheck: content => content === 'Final' ? undefined : 'Correct the reply' }
     });
     expect(result.usage?.requestCount).toBe(5);
     expect(result.inferenceCalls).toEqual([
@@ -176,7 +176,7 @@ describe('AgentRunEngine', () => {
       .mockRejectedValueOnce(new OpenRouterApiError('Connection failed', undefined, 'network'));
     await expect(engine.runInitial({
       toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
-      policy: AGENT_RUN_POLICIES.assistant, capability: capability(), options: { model }
+      policy: AGENT_RUN_POLICIES.assistant, capability: capability(), options: { model, serviceTier: 'standard' }
     }).catch(error => {
       expect(inferenceCallsFromError(error)).toEqual([
         { purpose: 'reply', calledServiceTier: 'standard', requestedModelId: model, billedCostUsd: 0.002 },
@@ -200,6 +200,33 @@ describe('AgentRunEngine', () => {
     expect(conversations.getMessages(result.conversationId!).filter(message => message.role === 'assistant')).toEqual([
       { role: 'assistant', content: `${first}\n\n${second}` }
     ]);
+  });
+
+  it.each([false, true])('keeps an unreported Automatic alias attempt tierless in success and uncertainty (streaming=%s)', async streaming => {
+    const model = '~example/model:nitro';
+    const request = {
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: undefined, ...(streaming && { onToken: jest.fn() }) }
+    };
+    const unavailable = new OpenRouterApiError('Connection failed', undefined, 'network');
+    if (streaming) {
+      client.createStreamingChatCompletion
+        .mockImplementationOnce(() => stream(['Reply']))
+        .mockImplementationOnce(async function* () { throw unavailable; });
+    } else {
+      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply' }).mockRejectedValueOnce(unavailable);
+    }
+    const call = { purpose: 'reply', requestedModelId: model };
+    const result = await engine.runInitial(request);
+    expect(result.inferenceCalls).toEqual([call]);
+    expect(result.inferenceCalls?.[0]).not.toHaveProperty('calledServiceTier');
+    expect(result.inferenceCalls?.[0]).not.toHaveProperty('reportedServiceTier');
+    await expect(engine.runInitial(request).catch(error => {
+      expect(inferenceCallsFromError(error)).toEqual([call]);
+      expect(inferenceCallsFromError(error)?.[0]).not.toHaveProperty('calledServiceTier');
+      throw error;
+    })).rejects.toMatchObject({ reason: 'provider-unavailable' });
   });
 
   it('reports a completed non-streaming request even when its price and usage are unknown', async () => {
@@ -549,8 +576,8 @@ describe('AgentRunEngine', () => {
     expect(calls[2][1].routingKey).toBe(calls[1][1].routingKey);
     expect(result.serviceTiers).toEqual({ requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' });
     expect(result.inferenceCalls).toEqual([
-      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy' },
-      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', standardFallback: 'capacity' }
+      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy', reportedServiceTier: 'economy' },
+      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', reportedServiceTier: 'standard', standardFallback: 'capacity' }
     ]);
     expect(engine.getConversationContextBudget(result.conversationId, model, 'economy')?.estimatedCacheExpiresAt).toBeUndefined();
     expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();

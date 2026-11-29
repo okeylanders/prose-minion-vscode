@@ -12,8 +12,8 @@ export function assertWorkshopInferenceCalls(value: unknown, path: string): void
       'standardFallback', 'billedCostUsd', ...tokenFields
     ]);
     enumAt(row.purpose, itemPath + '.purpose', INFERENCE_CALL_PURPOSES);
-    if (row.purpose !== 'capability' && (row.requestedModelId === undefined || row.calledServiceTier === undefined)) {
-      shapeError(itemPath, 'a direct inference with its request model and tier');
+    if (row.purpose !== 'capability' && row.requestedModelId === undefined) {
+      shapeError(itemPath, 'a direct inference with its requested model');
     }
     for (const key of ['requestedModelId', 'servedModelId'] as const) {
       const id = row[key];
