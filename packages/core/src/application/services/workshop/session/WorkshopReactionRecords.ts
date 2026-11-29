@@ -4,9 +4,9 @@
  * `reactions` is an optional, additive key, like `bookmarks`: a session
  * without it reads and writes exactly as before, and no `schemaVersion` bump.
  * When present, each entry is exact:
- * `{ turnId, reaction, author, viaTurnId?, createdAt }`, with a known id, an
+ * `{ turnId, part?, reaction, author, viaTurnId?, createdAt }`, with a known id, an
  * author of a known kind, `viaTurnId` present exactly when the author is a
- * persona, the triple `(turnId, author, reaction)` used once, and at most
+ * persona, the identity `(turnId, part?, author, reaction)` used once, and at most
  * `PROMPT_BUDGETS.workshopReactions.perSession` entries.
  *
  * A reaction whose turn (or, for a persona's, whose carrying reply) is gone
@@ -20,10 +20,12 @@ import type {
   WorkshopTurnReaction,
   WorkshopTurnReactionAuthor
 } from '@messages';
+import { WORKSHOP_REPLY_SPLIT_SHAPE } from '@shared/constants/workshopReplyParts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import {
   isWorkshopReactableTurn,
+  isWorkshopReactionPartTarget,
   isWorkshopReactionId,
   workshopReactionAuthorKey
 } from '@shared/constants/workshopReactions';
@@ -35,11 +37,24 @@ import {
 
 const PATH = 'Workshop session state.reactions';
 
-/** A stable key for the identity triple. */
+/** A stable key for the reaction identity. */
 export function workshopReactionKey(
-  reaction: Pick<WorkshopTurnReaction, 'turnId' | 'author' | 'reaction'>
+  reaction: Pick<WorkshopTurnReaction, 'turnId' | 'part' | 'author' | 'reaction'>
 ): string {
-  return `${reaction.turnId}\u0000${workshopReactionAuthorKey(reaction.author)}\u0000${reaction.reaction}`;
+  const target = `${reaction.turnId}\u0000${workshopReactionAuthorKey(reaction.author)}\u0000${reaction.reaction}`;
+  return reaction.part === undefined ? target : `${target}\u0000${reaction.part}`;
+}
+
+/** The exact optional index in a standing reaction or a retained delivery. */
+export function readWorkshopReactionPart(value: unknown, path: string, author: WorkshopTurnReactionAuthor): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (author.kind !== 'writer' || typeof value !== 'number' || !Number.isSafeInteger(value)
+    || value < 0 || value >= WORKSHOP_REPLY_SPLIT_SHAPE.maxParts) {
+    shapeError(path, 'a valid split-reply index on a writer reaction');
+  }
+  return value;
 }
 
 /** Strict structure of a reaction's author; the delivery records read it too. */
@@ -67,7 +82,7 @@ export function assertWorkshopReactionsShape(value: unknown): void {
   const carriers = new Set<string>();
   value.forEach((item, index) => {
     const path = `${PATH}[${index}]`;
-    const entry = exactObject(item, path, ['turnId', 'reaction', 'author', 'createdAt'], ['viaTurnId']);
+    const entry = exactObject(item, path, ['turnId', 'reaction', 'author', 'createdAt'], ['viaTurnId', 'part']);
     if (typeof entry.turnId !== 'string' || entry.turnId.length === 0) {
       shapeError(`${path}.turnId`, 'non-empty string');
     }
@@ -85,9 +100,10 @@ export function assertWorkshopReactionsShape(value: unknown): void {
     if (!Number.isSafeInteger(entry.createdAt) || (entry.createdAt as number) < 0) {
       shapeError(`${path}.createdAt`, 'non-negative safe integer');
     }
-    const key = workshopReactionKey({ turnId: entry.turnId, author, reaction: entry.reaction });
+    const part = readWorkshopReactionPart(entry.part, `${path}.part`, author);
+    const key = workshopReactionKey({ turnId: entry.turnId, part, author, reaction: entry.reaction });
     if (keys.has(key)) {
-      shapeError(path, 'a reaction no other entry already gives (turn, author and reaction)');
+      shapeError(path, 'a reaction no other entry already gives (turn, part, author and reaction)');
     }
     keys.add(key);
     // A persona reacts at most once per reply (ADR 2026-11-07 D5).
@@ -227,11 +243,23 @@ export function assertWorkshopReactionIntegrity(
   turns: readonly WorkshopTurn[],
   options: { allowDanglingTurns?: boolean } = {}
 ): void {
-  if (!reactions || reactions.length === 0) {
-    return;
-  }
   const positions = new Map(turns.map((turn, index) => [turn.id, index]));
-  for (const reaction of reactions) {
+  // A delivery outlives a removed reaction. If its target is still here, the
+  // recorded part must exist on that turn, even when no reaction stands now.
+  for (const turn of turns) {
+    for (const delivery of turn.reactionDelivery ?? []) {
+      for (const seen of delivery.reactions) {
+        if (seen.part === undefined) {
+          continue;
+        }
+        const target = positions.get(seen.turnId);
+        if (target !== undefined && !isWorkshopReactionPartTarget(seen.part, turns[target], seen.author)) {
+          throw new Error('Persisted Workshop reactionDelivery.part must name an existing part of a split reply');
+        }
+      }
+    }
+  }
+  for (const reaction of reactions ?? []) {
     const label = `Persisted Workshop reaction ${reaction.reaction} (${workshopReactionAuthorKey(reaction.author)})`;
     const position = positions.get(reaction.turnId);
     const viaPosition = reaction.viaTurnId === undefined ? undefined : positions.get(reaction.viaTurnId);
@@ -240,6 +268,9 @@ export function assertWorkshopReactionIntegrity(
         continue;
       }
       throw new Error(`${label} references an unknown turn`);
+    }
+    if (reaction.part !== undefined && !isWorkshopReactionPartTarget(reaction.part, turns[position], reaction.author)) {
+      throw new Error(`${label}.part must name an existing part of a split reply`);
     }
     if (!isWorkshopReactableTurn(turns[position], reaction.author)) {
       throw new Error(`${label} is on a turn its author cannot react to`);

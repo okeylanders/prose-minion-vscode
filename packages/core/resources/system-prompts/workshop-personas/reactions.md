@@ -7,6 +7,10 @@ beside the writer's message. Each line names who reacted, the reaction by its
 id and its meaning, and the message it is on ("your reply", another persona's
 reply, or the writer's message), quoted by its opening.
 
+A writer can react to one part of a split reply. When the frame names a
+part such as "your second message", read the signal against that part of
+your previous reply.
+
 A reaction is a small signal, not an instruction, but it is the writer
 telling you something. Let it shape your reply:
 

@@ -217,6 +217,10 @@ export { ContextAssistantService } from '@services/analysis/ContextAssistantServ
 export { DictionaryService } from '@services/dictionary/DictionaryService';
 export { WordSearchService } from '@services/search/WordSearchService';
 export { CategorySearchService } from '@services/search/CategorySearchService';
+export type {
+  CategorySearchSource, CategorySearchPlanInput, CategorySearchPlan, CategorySearchPlanResult,
+  CategorySearchRunControl, CategorySearchCallCounts, CategorySearchRunResult
+} from '@services/search/CategorySearchService';
 export { StandardsService } from '@services/resources/StandardsService';
 export { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
 export { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
@@ -242,6 +246,7 @@ export { PassageSearchModelOrganizer } from '@services/search/passage/PassageSea
 export { liveCatalogFacts } from '@services/search/passage/PassageSearchPrices';
 export { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
 export { ProjectPassageSearchEngine, type PassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
+export { ProjectWorkshopCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
 export { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';
 export { HELPER_TASK_POLICIES } from '@services/helper/HelperTaskPolicies';
 export { ProjectFolderScan } from '@/application/services/contextPaths/ProjectFolderScan';

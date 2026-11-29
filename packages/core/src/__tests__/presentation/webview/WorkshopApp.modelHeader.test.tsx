@@ -13,12 +13,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR,
   DEFAULT_WORKSHOP_WRITER_PROFILE,
   MessageType,
   ModelScope,
+  WorkshopEffectiveModel,
   WorkshopSessionSnapshot,
   WorkshopSessionStateMessage,
   WorkshopTurn
@@ -42,6 +43,7 @@ jest.mock('../../../presentation/webview/components/shared/PmLogo', () => ({ PmL
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { WorkshopApp } from '@/presentation/webview/WorkshopApp';
 import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBubble';
+import { formatWorkshopTurnTime } from '@components/workshop/WorkshopTurnTime';
 
 const AUTO = 'vendor/auto';
 const A = 'vendor/model-a';
@@ -155,7 +157,8 @@ const bubble = (turnId: string) =>
   document.querySelector<HTMLElement>(`[${WORKSHOP_TURN_ID_ATTRIBUTE}="${turnId}"]`)!;
 const label = (turnId: string) => bubble(turnId).querySelector<HTMLElement>('.pm-ws-turn-head > .pm-ws-eyebrow')!;
 /** What the label reads, as one phrase. */
-const labelText = (turnId: string) => label(turnId).textContent!.replace(/\s+/g, ' ').trim();
+const labelText = (turnId: string) => [...label(turnId).childNodes]
+  .filter(node => node.nodeName !== 'TIME').map(node => node.textContent ?? '').join('').replace(/\s+/g, ' ').trim();
 const modelSpan = (turnId: string) => label(turnId).querySelector('.pm-ws-turn-model');
 
 const ROOM: WorkshopTurn[] = [
@@ -251,7 +254,9 @@ describe('the model in the bubble header', () => {
     expect(labelText('a-1')).toBe('Prose Assistant · Model B via Auto router');
     const head = label('a-1').parentElement!;
     expect(head.querySelector('.pm-ws-private-thread-label')?.textContent).toContain('Prose Assistant');
-    expect(head.querySelector('.pm-ws-turn-usage')?.textContent).toBe('1,200 processed');
+    const usage = within(head).getByRole('button', { name: 'Usage details. 2 calls.' });
+    fireEvent.focus(usage);
+    expect(within(head).getByRole('tooltip').textContent).toContain('Reported tokens processed: 1,200.');
     expect(bubble('a-1').querySelector('.pm-ws-turn-truncated')?.textContent)
       .toBe('Response hit the max-token limit and was truncated.');
     expect(bubble('a-1').textContent!.split('Model B via Auto router')).toHaveLength(2);
@@ -263,6 +268,27 @@ describe('the model in the bubble header', () => {
 
     expect(label('a-1').querySelector('img')).toBeNull();
     expect(labelText('a-1')).toBe('Jill · <img src=x onerror="alert(1)"> ### Injected via Auto router');
+  });
+
+  it('renders the reply time beside its model without replacing the model tooltip', () => {
+    const timestamp = new Date(2026, 10, 26, 11, 10, 5).getTime();
+    renderRoom([reply('a-1', { model: stamp(A), timestamp })]);
+
+    const time = label('a-1').querySelector('time');
+    expect(time?.previousElementSibling).toBe(modelSpan('a-1'));
+    expect(time?.dateTime).toBe(new Date(timestamp).toISOString());
+    expect(time?.getAttribute('title')).toBe(new Intl.DateTimeFormat(undefined,
+      { dateStyle: 'full', timeStyle: 'long' }).format(timestamp));
+    expect(label('a-1').getAttribute('title')).toBe(`${A} · requested and served`);
+  });
+
+  it('formats date names and the clock in the reader’s locale regardless of whether the date is today', () => {
+    const timestamp = new Date(2026, 10, 26, 11, 10, 5).getTime();
+    expect(formatWorkshopTurnTime(timestamp, 'en-US')?.display.replace(/\s/g, ' '))
+      .toBe('Nov 26, Thursday 11:10 AM');
+    expect(formatWorkshopTurnTime(timestamp, 'de-DE')?.display.replace(/\s/g, ' '))
+      .toBe('26. Nov., Donnerstag 11:10');
+    expect(formatWorkshopTurnTime(Number.NaN)).toBeUndefined();
   });
 
   it('marks the model’s span, not the name, as the part that shrinks', () => {
@@ -293,5 +319,221 @@ describe('the model in the bubble header', () => {
     expect(eyebrow).toContain('min-width: 0;');
     // Nor does the icon, which a flex item would otherwise give up first.
     expect(rule('[data-pm-surface="workshop"] .pm-ws-turn-head > .pm-ws-eyebrow > svg')).toContain('flex-shrink: 0;');
+  });
+});
+
+describe('the Workshop session model pin', () => {
+  let vscode: ReturnType<typeof createMockVSCode>;
+  const following: WorkshopEffectiveModel = {
+    modelId: A, label: 'Model A', pinned: false, settingModelId: A, settingLabel: 'Model A', available: true
+  };
+  const pinned = { ...following, pinned: true };
+  const pinnedAndDifferent = { ...pinned, settingModelId: B, settingLabel: 'Model B' };
+  const sendState = (effectiveModel: WorkshopEffectiveModel, overrides?: Partial<WorkshopSessionSnapshot>) => {
+    const state = session([], overrides);
+    deliver({ ...state, payload: { ...state.payload, effectiveModel } });
+  };
+  const pin = () => screen.getByRole('button', { name: /^Pin(?:ned)? (?:this session|to)/ });
+  const requests = () => vscode.postMessage.mock.calls.map(([message]) => message)
+    .filter(message => message.type === MessageType.WORKSHOP_SET_MODEL_PIN);
+  const announcement = () => document.querySelector('.pm-ws-model-pin-group [role="status"]')?.textContent;
+
+  beforeEach(() => {
+    vscode = createMockVSCode();
+    jest.mocked(useVSCodeApi).mockReturnValue(vscode);
+    Element.prototype.scrollIntoView = jest.fn();
+    render(<WorkshopApp />);
+    deliver(modelData);
+  });
+
+  it('pins the displayed model and announces only after the host updates the room', () => {
+    expect(pin().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pin());
+    expect(requests()).toHaveLength(0);
+
+    sendState(following);
+    expect(screen.getByRole('button', { name: 'Browse assistant model options. Current model: Model A, Standard' })).toBeTruthy();
+    pin().focus();
+    fireEvent.click(pin());
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: A, roomRevision: 1, pinned: true });
+    expect(announcement()).toBe('');
+    sendState(pinned);
+    expect(announcement()).toBe('Pinned. This session stays on Model A.');
+    expect(document.activeElement).toBe(pin());
+    expect(pin().hasAttribute('aria-pressed')).toBe(false);
+
+    fireEvent.click(pin());
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: A, roomRevision: 1, pinned: false });
+    expect(screen.queryByRole('dialog', { name: 'Unpin this session?' })).toBeNull();
+    sendState(following);
+    expect(announcement()).toBe('Unpinned. This session follows the Workshop model setting, Model A.');
+  });
+
+  it('describes a different setting while the model browser checks and edits that setting', () => {
+    sendState(pinnedAndDifferent);
+    expect(screen.getByText('Workshop setting:')).toBeTruthy();
+    expect(announcement()).toBe('');
+    const chip = screen.getByRole('button', {
+      name: 'Browse assistant model options. Current model: Model A, Standard, pinned to this session. Workshop setting: Model B'
+    });
+    fireEvent.click(chip);
+    const browser = within(screen.getByRole('dialog', { name: 'Assistant Model browser' }));
+    expect(browser.getByText('This session is pinned to Model A. A choice here changes the Workshop model setting; this session keeps its pin.')).toBeTruthy();
+    expect(browser.getByRole('button', { name: /Model B/ }).classList.contains('selected')).toBe(true);
+    fireEvent.click(browser.getByRole('button', { name: /Auto router/ }));
+    expect(vscode.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: MessageType.SET_MODEL_SELECTION, payload: { scope: 'assistant', modelId: AUTO }
+    }));
+    expect(requests()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: /pinned to this session/ })).toBe(chip);
+  });
+
+  it('confirms a model-changing unpin and returns focus on Escape and confirmation', async () => {
+    sendState(pinnedAndDifferent);
+    pin().focus();
+    fireEvent.click(pin());
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Unpin this session?' }));
+    expect(dialog().getByText('The next reply will use Model B, the Workshop model setting, instead of Model A. A new model starts a new provider cache.')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Keep pinned' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(requests()).toHaveLength(0);
+    await waitFor(() => expect(document.activeElement).toBe(pin()));
+
+    fireEvent.click(pin());
+    fireEvent.click(dialog().getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false, unpinMode: 'confirmed' });
+    await waitFor(() => expect(document.activeElement).toBe(pin()));
+  });
+
+  it('closes stale confirmation and stays focusable without allowing a pin change during a run', () => {
+    sendState(pinnedAndDifferent);
+    fireEvent.click(pin());
+    sendState({ ...pinned, settingModelId: AUTO, settingLabel: 'Auto router' });
+    expect(screen.queryByRole('dialog', { name: 'Unpin this session?' })).toBeNull();
+
+    sendState(pinnedAndDifferent, { activeRequestId: 'live-reply' });
+    pin().focus();
+    expect(document.activeElement).toBe(pin());
+    expect(pin().getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(pin().getAttribute('aria-describedby')!)?.textContent)
+      .toBe('Wait for the reply to finish.');
+    fireEvent.click(pin());
+    expect(requests()).toHaveLength(0);
+  });
+
+  it('asks again for the new setting after another tab invalidates the displayed Unpin choice', () => {
+    sendState(pinnedAndDifferent);
+    fireEvent.click(pin());
+    expect(within(screen.getByRole('dialog')).getByText(/The next reply will use Model B/)).toBeTruthy();
+
+    sendState({ ...pinned, settingModelId: AUTO, settingLabel: 'Auto router' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/The next reply will use Auto router/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: AUTO, roomRevision: 1, pinned: false, unpinMode: 'confirmed' });
+  });
+
+  it('shows the unavailable banner only for confirmed removal and offers immediate unpin', () => {
+    sendState({ ...pinnedAndDifferent, available: undefined });
+    expect(screen.queryByText('Not available')).toBeNull();
+    sendState({ ...pinnedAndDifferent, available: false });
+    expect(screen.getByRole('button', {
+      name: 'Browse assistant model options. Current model: Model A, Standard, pinned to this session, no longer available'
+    })).toBeTruthy();
+    expect(screen.getByText('Not available')).toBeTruthy();
+    const unpin = screen.getByRole('button', { name: 'Unpin and use Model B' });
+    expect(unpin.closest('[role="alert"]')?.textContent).toContain('OpenRouter no longer offers');
+    fireEvent.click(unpin);
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false, unpinMode: 'unavailable' });
+    expect(screen.queryByRole('dialog', { name: 'Unpin this session?' })).toBeNull();
+    expect(document.activeElement).toBe(pin());
+  });
+
+  it('names a tier tag and reasoning in the pin, and confirms same-model option changes', () => {
+    const paid: WorkshopEffectiveModel = {
+      ...pinned, serviceTier: 'economy', reasoningEffort: 'low', settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    };
+    sendState(paid);
+    const chip = screen.getByRole('button', {
+      name: 'Browse assistant model options. Current model: Model A, Economy, Low reasoning, pinned to this session. Workshop setting: Standard, Medium reasoning'
+    });
+    expect(within(chip).getByText('Economy')).toBeTruthy();
+    expect(pin().getAttribute('aria-label')).toBe('Pinned to Model A, Economy, Low reasoning. Unpin this session');
+    expect(screen.getByText('Standard · Medium reasoning')).toBeTruthy();
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog', { name: 'Unpin this session?' }));
+    expect(dialog.getByText(/Standard at Medium reasoning.*instead of Economy at Low reasoning.*new speed starts a new provider cache/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toMatchObject({
+      pinned: false, modelId: A, settingModelId: A, serviceTier: 'economy', reasoningEffort: 'low',
+      settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    });
+  });
+
+  it('confirms reasoning-only changes without a cache warning', () => {
+    sendState({ ...pinned, reasoningEffort: 'low', settingReasoningEffort: 'medium' });
+    expect(screen.getByText('Medium reasoning')).toBeTruthy();
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog', { name: 'Unpin this session?' }));
+    expect(dialog.getByText(/Standard at Medium reasoning.*Standard at Low reasoning/)).toBeTruthy();
+    expect(dialog.queryByText(/starts a new provider cache/)).toBeNull();
+  });
+
+  it('asks again when the other tab changes the tier and reasoning during Unpin confirmation', () => {
+    const shown: WorkshopEffectiveModel = {
+      ...pinned, serviceTier: 'economy', reasoningEffort: 'low',
+      settingServiceTier: 'standard', settingReasoningEffort: 'medium'
+    };
+    sendState(shown);
+    fireEvent.click(pin());
+    expect(within(screen.getByRole('dialog')).getByText(/Standard at Medium reasoning/)).toBeTruthy();
+    sendState({ ...shown, settingServiceTier: 'fast', settingReasoningEffort: 'high' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Fast at High reasoning/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toMatchObject({
+      pinned: false, modelId: A, settingModelId: A, settingServiceTier: 'fast', settingReasoningEffort: 'high'
+    });
+  });
+
+  it('keeps the matching cache estimate visible when the Workshop setting changes', () => {
+    const contextBudget = {
+      label: 'Jill', cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 120_000, cacheRequestModelId: A }
+    };
+    sendState(pinnedAndDifferent, { contextBudget });
+    expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
+    sendState({ ...pinnedAndDifferent, serviceTier: 'economy' }, { contextBudget });
+    expect(screen.queryByText(/Est. Cache Time Remaining/)).toBeNull();
+    sendState({
+      modelId: B, label: 'Model B', pinned: false, settingModelId: B, settingLabel: 'Model B', available: true
+    }, { contextBudget });
+    expect(screen.queryByText(/Est. Cache Time Remaining/)).toBeNull();
+  });
+
+  it('keeps the tool sidecar clock when the pinned persona uses a different model', () => {
+    sendState(pinned, {
+      participants: {
+        host: { personaId: 'jill', hasConversation: true },
+        personaGuests: [],
+        toolSidecars: [{
+          toolId: 'prose', latestReportTurnId: 'tool-turn', hasConversation: true,
+          availableForDirectFollowUp: true, activeTarget: true
+        }],
+        chatTarget: { kind: 'tool', toolId: 'prose' }
+      },
+      contextBudget: {
+        label: 'Prose context', cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 120_000, cacheRequestModelId: B }
+      }
+    });
+    expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pinned to Model A, Standard. Unpin this session' })).toBeTruthy();
   });
 });

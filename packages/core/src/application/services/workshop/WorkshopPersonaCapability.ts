@@ -1,3 +1,4 @@
+import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
 import type { StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
 import { WorkshopContextTallyRecorder, workshopTalliedContract } from '@services/analysis/WorkshopContextTally';
 import { WorkshopAnalysisSidePass } from '@/application/services/workshop/WorkshopAnalysisSidePass';
@@ -119,6 +120,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import {
+  type InferenceCallEvidence,
   isApiKeyNotConfiguredWarning,
   WorkshopExcerpt,
   WorkshopPersonaId,
@@ -291,11 +293,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
     let resourceGroups: WorkshopResourceGroupAvailability[] = [];
     try {
       resourceGroups = await this.resourceCapability.availability();
-    } catch (error) {
-      this.outputChannel.appendLine(
-        `[WorkshopPersonaCapability] Resource catalog unavailable for request=${this.turn.requestId}: ` +
-        `${error instanceof Error ? error.message : String(error)}`
-      );
+    } catch {
+      this.outputChannel.appendLine(`[WorkshopPersonaCapability] request=${this.turn.requestId} resourceCatalog=unavailable`);
     }
     // The catalog frame rides only this first message (ADR 2026-11-04 D5); each frame is tallied (ADR 2026-11-18 D6).
     const memoryFrame = await this.memoryCapability.frame();
@@ -374,6 +373,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
         capability: request.capability,
         status: cancelled ? 'cancelled' : 'failed',
         requestSummary: this.requestSummary(request),
+        inferenceCalls: inferenceCallsFromError(error)?.slice(),
         error: this.versionedRefusal(request.capability, message)
       };
     }
@@ -393,10 +393,10 @@ export class WorkshopPersonaCapability implements AgentCapability<
         const replacement = withUnrunNativeCalls(notice, unrunNativeCalls);
         const refusal: WorkshopCapabilityResult = {
           capability: request.capability, status: 'rejected', requestSummary: this.requestSummary(request),
-          error: replacement, metadata: { reason: 'context-window-exceeded' }, usage: result.usage
+          error: replacement, metadata: { reason: 'context-window-exceeded' }, usage: result.usage, inferenceCalls: result.inferenceCalls
         };
         this.recordFulfillment(request, refusal, model, replacement, startedAt);
-        return { evidence: replacement, artifacts: [], deliveredItems: [], deliveredSources: [], usage: result.usage };
+        return { evidence: replacement, artifacts: [], deliveredItems: [], deliveredSources: [], usage: result.usage, inferenceCalls: result.inferenceCalls };
       }
     };
   }
@@ -432,7 +432,8 @@ export class WorkshopPersonaCapability implements AgentCapability<
         ? rows.map((row) => row.label)
         : [`${request.capability}:${result.status}`],
       deliveredSources: completedTurn ? rows.map((row) => ({ ...row, turnId: completedTurn.id })) : rows,
-      usage: result.usage
+      usage: result.usage,
+      inferenceCalls: result.inferenceCalls
     };
   }
 
@@ -590,7 +591,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
           `contextMode=${request.context.mode}`;
       case 'dictionary.lookup':
       case 'dictionary.full-entry':
-        return `word=${JSON.stringify(request.word)}; contextChars=${request.context.length}; purposeChars=${request.purpose.length}`;
+        return `wordChars=${request.word.length}; contextChars=${request.context.length}; purposeChars=${request.purpose.length}`;
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -639,10 +640,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     if (!isWorkshopCapabilityOperation(rejection.operation)) {
       return `reason=${rejection.reason} callMarkers=${rejection.callMarkerCount ?? 1}`;
     }
-    if (workshopCapabilityFamily(rejection.operation) === 'help' || rejection.operation === 'problems.read') {
-      return `operation=${rejection.operation} reason=${rejection.reason}`;
-    }
-    return undefined;
+    return `operation=${rejection.operation} reason=${rejection.reason}`;
   }
 
   inspectionLogContext(): string {
@@ -904,7 +902,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       this.turn.signal,
       { includeEncyclopedia: false, includePalettes: false }
     );
-    if (this.turn.signal.aborted) throw this.abortError();
+    if (this.turn.signal.aborted) throw this.abortError(lookup.inferenceCalls);
     const failed = isApiKeyNotConfiguredWarning(lookup.content) || lookup.content.startsWith('Error:');
     if (!failed && lookup.outcome === 'entry') {
       onModel(workshopTurnModelOf(lookup));
@@ -916,6 +914,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       content: lookup.content,
       metadata: { truncated: isAgentRunIncomplete(lookup.finishReason) },
       usage: lookup.usage,
+      inferenceCalls: lookup.inferenceCalls,
       error: failed ? lookup.content : undefined
     };
   }
@@ -937,7 +936,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
         )
       }
     );
-    if (this.turn.signal.aborted) throw this.abortError();
+    if (this.turn.signal.aborted) throw this.abortError(entry.inferenceCalls);
     const failed = isApiKeyNotConfiguredWarning(entry.result) || entry.metadata.successCount === 0;
     const partial = !failed && entry.metadata.partialFailures.length > 0;
     if (!failed) {
@@ -950,6 +949,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       content: entry.result,
       metadata: { ...entry.metadata },
       usage: entry.usage,
+      inferenceCalls: entry.inferenceCalls,
       error: failed ? entry.result : undefined
     };
   }
@@ -986,7 +986,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       if (analysis.conversationId) {
         this.analysisSidePass.discardConversation(analysis.conversationId);
       }
-      throw this.abortError();
+      throw this.abortError(analysis.inferenceCalls);
     }
     const failed =
       isApiKeyNotConfiguredWarning(analysis.content) ||
@@ -1019,6 +1019,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
         analysisInputs: inputs.provenance
       },
       usage: analysis.usage,
+      inferenceCalls: analysis.inferenceCalls,
       error: failed
         ? analysis.content || `The ${workshopToolLabel(request.toolId)} analysis failed.`
         : undefined
@@ -1213,11 +1214,12 @@ export class WorkshopPersonaCapability implements AgentCapability<
       .replace(/>/g, '&gt;');
   }
 
-  private abortError(): Error {
+  private abortError(calls?: readonly InferenceCallEvidence[]): Error {
     const error = this.turn.signal.reason instanceof Error
       ? this.turn.signal.reason
       : new Error('Workshop capability cancelled');
     error.name = 'AbortError';
+    if (calls) recordInferenceCallsOnError(error, calls);
     return error;
   }
 

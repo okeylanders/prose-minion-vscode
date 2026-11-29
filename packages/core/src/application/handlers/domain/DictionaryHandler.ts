@@ -325,7 +325,7 @@ export class DictionaryHandler {
 
       // Send result back to webview
       // The run's models are the Workshop stamp's reading, not the webview's.
-      const { model: _model, replySource: _replySource, ...payload } = result;
+      const { model: _model, replySource: _replySource, inferenceCalls: _inferenceCalls, ...payload } = result;
       this.sendFastGenerateResult(historyEntryId ? { ...payload, historyEntryId } : payload);
       this.sendStatus('');
     } catch (error) {

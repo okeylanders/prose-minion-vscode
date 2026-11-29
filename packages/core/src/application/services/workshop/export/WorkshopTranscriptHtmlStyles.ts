@@ -377,6 +377,15 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   border-color: color-mix(in srgb, var(--pm-accent-lo) 52%, var(--pm-border-soft));
   background: color-mix(in srgb, var(--pm-accent-soft) 24%, var(--pm-surface));
 }
+[data-pm-surface="workshop"] .pm-ws-turn-reply-group {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 860px;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-reply-part {
+  min-width: 0;
+}
 [data-pm-surface="workshop"] .pm-ws-turn-head {
   display: flex;
   align-items: center;
@@ -397,6 +406,21 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   text-overflow: ellipsis;
   font-size: 10px;
   letter-spacing: 0.02em;
+  text-transform: none;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-writer-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0 0 4px;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-writer-head .pm-ws-turn-writer-name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.05em;
   text-transform: none;
 }
 [data-pm-surface="workshop"] .pm-ws-private-thread-label {
@@ -523,6 +547,90 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
 `
   },
   {
+    source: 'styles/workshop/reactions.css',
+    css: `
+[data-pm-surface="workshop"] .pm-ws-reaction-corner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-whole-label {
+  margin-inline-end: 4px;
+  color: var(--pm-muted);
+  font: 10px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-corner:empty {
+  display: none;
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-cluster {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--pm-border);
+  border-radius: 999px;
+  background: var(--pm-surface-2);
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pm-muted);
+  padding: 1px 7px;
+  font: 11px var(--pm-sans);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-item-glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+[data-pm-surface="workshop"] .pm-ws-reaction-item-writer {
+  border-color: var(--pm-accent-lo);
+  background: color-mix(in srgb, var(--pm-accent-hi) 14%, transparent);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-message-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: min(640px, 100%);
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-message-frame > .pm-ws-turn-message {
+  max-width: none;
+  min-width: 0;
+}
+/* Room under the text for the half of the pill that sits on the bubble. */
+[data-pm-surface="workshop"] .pm-ws-turn-message-frame-tapback > .pm-ws-turn-message {
+  padding-bottom: 22px;
+}
+/* A cluster is 30px tall (a 24px reaction, 2px padding, 1px border): half of it rises onto the bubble. */
+[data-pm-surface="workshop"] .pm-ws-turn-message-frame > .pm-ws-reaction-corner {
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+  min-width: 0;
+  max-width: calc(100% - 20px);
+  margin: -15px 10px 0;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-message-frame .pm-ws-reaction-cluster {
+  border-color: var(--pm-border-2);
+  background: var(--pm-surface-2);
+  /* A ring in the thread's own color parts the chip from the border it crosses. */
+  box-shadow: 0 0 0 2px var(--pm-bg), 0 2px 6px rgba(0, 0, 0, 0.35);
+  /* Half its height, so one row is a pill and a wrapped cluster stays a chip. */
+  border-radius: 15px;
+}
+`
+  },
+  {
     source: 'components/workshop/standingDirectiveRail.css',
     css: `
 [data-pm-surface="workshop"] .pm-ws-widget-chipwrap {
@@ -620,6 +728,9 @@ body {
   color: var(--pm-accent-hi);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+[data-pm-surface="workshop"] .pm-ws-export .pm-ws-reaction-item {
+  cursor: default;
 }
 [data-pm-surface="workshop"] .pm-ws-export .pm-ws-widget-chip {
   cursor: default;

@@ -13,20 +13,12 @@
  * per-turn entry never does.
  */
 
-import {
-  workshopTurnModelLabel,
-  type WorkshopModelLabelLookup
-} from '@shared/workshop/workshopTurnModelLabel';
+import { workshopTurnModelLabel } from '@shared/workshop/workshopTurnModelLabel';
+import type { WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 import type {
   WorkshopTranscriptEventEntry,
   WorkshopTranscriptReplyEntry
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
-
-/** What a renderer needs beyond the transcript. JSON reads none of it. */
-export interface WorkshopTranscriptRenderOptions {
-  /** A model's display name; the raw id when it names none. */
-  modelLabel?: WorkshopModelLabelLookup;
-}
 
 export function workshopTranscriptEntryModel(
   entry: WorkshopTranscriptReplyEntry | WorkshopTranscriptEventEntry,

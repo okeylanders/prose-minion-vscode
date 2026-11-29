@@ -5,6 +5,11 @@
  */
 
 import { LogSink, Platform } from '@/platform';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { prepareWorkshopModelCapabilities } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { MODEL_RUN_PREFERENCES_KEY, readModelRunPreferences } from '@orchestration/ModelRunPreferences';
+import { onModelRunCapabilitiesChanged } from '@providers/ModelRunCapabilities';
+import { resolveOwnModelSelection } from '@orchestration/ModelScopeSelections';
 import type { LightboxSourceTicket } from '@/infrastructure/lightbox/LightboxService';
 import {
   WebviewToExtensionMessage,
@@ -95,6 +100,8 @@ export class MessageHandler {
   private readonly disposeProcessedUsageResetListener: () => void;
   private readonly disposeDictionaryStatusListener: () => void;
   private readonly disposeSearchStatusListener: () => void;
+  private readonly disposeModelCapabilitiesListener?: () => void;
+  private readonly disposeCatalogListener?: () => void;
   private readonly disposeBalanceListener: () => void;
   private readonly disposeSecretListener: () => void;
 
@@ -265,7 +272,8 @@ export class MessageHandler {
       this.platform.shell,
       this.postMessage.bind(this),
       outputChannel,
-      this.services.contextPathSuggestions
+      this.services.contextPathSuggestions,
+      this.services.hasWorkshopConversation
     );
 
     this.postWindowTokenUsage();
@@ -375,9 +383,17 @@ export class MessageHandler {
         workshopPassageSearch,
         this.uiActions.revealWorkshopRoom,
         this.uiActions.openWorkshopBranch,
-        room.workshopHighlights
+        room.workshopHighlights,
+        () => resolveOwnModelSelection(this.platform.settings, 'assistant').trim(),
+        id => readModelRunPreferences(this.platform.settings, 'assistant', id),
+        prepareWorkshopModelCapabilities
       );
+      this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
+    this.disposeModelCapabilitiesListener = onModelRunCapabilitiesChanged(() => {
+      this.workshopHandler?.refreshModelState();
+      void this.configurationHandler.refreshModelBrowserPrices();
+    });
     // Lightbox editor tab (ADR 2026-10-19 D10) — the 13th domain, composed
     // like the others. The shell owns the file picker; the service owns boards.
     this.lightboxHandler = new LightboxHandler(
@@ -702,10 +718,19 @@ export class MessageHandler {
       void this.postMessage(workshopMemoryListSizeSettingMessage(this.platform.settings));
     }
 
+    if (affects(`proseMinion.${MODEL_RUN_PREFERENCES_KEY}`)) {
+      this.workshopHandler?.refreshModelState();
+      // A confirmed Lightbox model message makes the board reprice its visible press.
+      if (this.uiActions.surface === 'lightbox') {
+        void this.configurationHandler.sendModelData().catch(this.logBroadcastError('Lightbox model preferences'));
+      }
+    }
+
     // Only refresh service if model configs changed
     if (this.MODEL_KEYS.some(key => affects(key))) {
       this.outputChannel.appendLine('[ConfigWatcher] Model config changed, hot-swapping selection');
       void this.refreshModelSelections();
+      if (affects('proseMinion.assistantModel')) this.workshopHandler?.refreshModelState();
 
       // Send MODEL_DATA if this change came from external source (VS Code Settings UI)
       // handleSetModelSelection will send it for webview changes (with echo prevention)
@@ -941,6 +966,8 @@ export class MessageHandler {
     // surviving surface. Service lifecycle belongs to the composition root
     // (extension.ts); the config-change watcher is owned by the shell.
     try {
+      this.disposeModelCapabilitiesListener?.();
+      this.disposeCatalogListener?.();
       this.disposeTokenUsageListener();
       this.disposeProcessedUsageResetListener();
       this.disposeDictionaryStatusListener();

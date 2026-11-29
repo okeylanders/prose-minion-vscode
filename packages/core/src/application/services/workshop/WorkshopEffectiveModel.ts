@@ -1,0 +1,89 @@
+import type { WorkshopEffectiveModel, WorkshopPinnedModel, ModelRunPreferences } from '@messages';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { effectiveModelRunPreferences } from '@orchestration/ModelRunPreferences';
+import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
+import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+
+export type WorkshopPersonaRunChoice = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> & {
+  model: string;
+};
+
+export interface WorkshopPersonaAdmission {
+  model: string;
+  pinned: boolean;
+  options: WorkshopPersonaRunChoice | Promise<WorkshopPersonaRunChoice>;
+}
+
+/** Capture the choice now, including a model's saved preference during an endpoint read. */
+export function workshopPersonaAdmission(
+  model: string, pinned: boolean, saved: ModelRunPreferences, pending?: Promise<void>
+): WorkshopPersonaAdmission {
+  const choose = (): WorkshopPersonaRunChoice => {
+    const capabilities = getCachedModelRunCapabilities(model);
+    const effective = effectiveModelRunPreferences(saved, capabilities);
+    const requested = saved.serviceTier ?? 'standard';
+    const serviceTier = effective.serviceTier ?? 'standard';
+    return {
+      model, serviceTier,
+      ...(capabilities && requested !== serviceTier && { requestedServiceTier: requested }),
+      reasoning: effective.reasoningEffort ? { effort: effective.reasoningEffort } : undefined
+    };
+  };
+  return { model, pinned, options: pending ? pending.then(choose) : choose() };
+}
+
+/** The endpoint lookup can be the window's first successful live catalog read. */
+export function assertWorkshopDispatchAvailable(admission: WorkshopPersonaAdmission | undefined, signal: AbortSignal): void {
+  if (signal.aborted) throw new DOMException('Workshop run cancelled.', 'AbortError');
+  if (admission?.pinned && OpenRouterModels.getCachedAvailability(admission.model) === false) {
+    const label = OpenRouterModels.getDisplayName(admission.model) ?? admission.model;
+    const reason = new AgentRunUnavailableError('provider-unavailable');
+    reason.message = `This session's pinned model, ${label}, is no longer available. Unpin above to continue.`;
+    throw reason;
+  }
+}
+
+/** One read of the pin and setting produces both the display and the transport choice. */
+export function resolveWorkshopEffectiveModel(
+  pin: WorkshopPinnedModel | undefined,
+  settingModelId: string,
+  saved: ModelRunPreferences = {}
+): WorkshopEffectiveModel {
+  const modelId = pin?.modelId ?? settingModelId;
+  const settingLabel = OpenRouterModels.getDisplayName(settingModelId) ?? settingModelId;
+  const setting = effectiveModelRunPreferences(saved, getCachedModelRunCapabilities(settingModelId));
+  const effective = pin ? effectiveModelRunPreferences(pin, getCachedModelRunCapabilities(modelId)) : setting;
+  return {
+    modelId,
+    label: modelId === settingModelId ? settingLabel : OpenRouterModels.getDisplayName(modelId) ?? modelId,
+    pinned: pin !== undefined,
+    settingModelId,
+    settingLabel,
+    ...effective,
+    settingServiceTier: setting.serviceTier,
+    settingReasoningEffort: setting.reasoningEffort,
+    available: OpenRouterModels.getCachedAvailability(modelId)
+  };
+}
+
+// A room snapshot can be posted many times per turn. Try an endpoint read once per
+// catalog generation and share that same wait with a Send immediately after Open.
+const preparations = new Map<string, Promise<void> | undefined>();
+let generation = -1;
+
+export function prepareWorkshopModelCapabilities(id: string): Promise<void> | undefined {
+  const next = OpenRouterModels.getCatalogGeneration();
+  if (generation !== next) {
+    preparations.clear();
+    generation = next;
+  }
+  if (!id || OpenRouterModels.getCachedAvailability(id) === false || getCachedModelRunCapabilities(id)) return;
+  if (preparations.has(id)) return preparations.get(id);
+  const read = ensureModelRunCapabilities(id).then(() => {
+    if (OpenRouterModels.getCatalogGeneration() !== next) return prepareWorkshopModelCapabilities(id);
+    preparations.set(id, undefined);
+  });
+  preparations.set(id, read);
+  return read;
+}

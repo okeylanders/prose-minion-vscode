@@ -45,6 +45,7 @@ import { useContextPathsSettings } from './hooks/domain/useContextPathsSettings'
 import { useContextPathsSuggestion } from './hooks/domain/useContextPathsSuggestion';
 import { useModelsSettings } from './hooks/domain/useModelsSettings';
 import { AccountBalancePill, AccountBalanceStrip } from './components/balances';
+import { SidebarWindowTokens } from '@components/SidebarWindowTokens';
 import { Icon } from './components/shared/Icon';
 import { VSCodeAPI } from './types/vscode';
 
@@ -230,12 +231,15 @@ export const App: React.FC = () => {
             <p className="pm-subtitle">AI-powered writing assistance</p>
           </div>
         </div>
-        <AccountBalancePill
-          balance={accountBalance}
-          lastRequestCostUsd={tokenTracking.lastRequestCostUsd}
-          expanded={balancesExpanded}
-          onToggle={() => setBalancesExpanded((v) => !v)}
-        />
+        <div className="pm-header-usage">
+          <AccountBalancePill
+            balance={accountBalance}
+            lastRequestCostUsd={tokenTracking.lastRequestCostUsd}
+            expanded={balancesExpanded}
+            onToggle={() => setBalancesExpanded((v) => !v)}
+          />
+          {tokensSettings.settings.showTokenWidget && <SidebarWindowTokens usage={tokenTracking.usage} />}
+        </div>
       </header>
       {balancesExpanded && <AccountBalanceStrip balance={accountBalance} />}
 

@@ -102,8 +102,8 @@ export type CraftFlagsRunPlan =
       readonly estimate: CraftFlagsModelEstimate;
     };
 
-/** What the writer approved: the model and whether the estimate included reasoning. */
-export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted'>;
+/** What the writer approved: the model, routing choice and reasoning decision. */
+export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted' | 'serviceTier' | 'requestedServiceTier'>;
 
 interface Held {
   readonly target: DraftEditTarget;
@@ -227,6 +227,8 @@ export class CraftFlagsUseCase {
       label,
       model: approval.model,
       reasoningBudgeted: approval.reasoningBudgeted,
+      serviceTier: approval.serviceTier,
+      requestedServiceTier: approval.requestedServiceTier,
       ...(held.pass.reasoning ? { reasoning: held.pass.reasoning } : {}),
       stillCurrent: () => !watch.ended(),
       ...(signal ? { signal } : {})

@@ -1,3 +1,4 @@
+import * as modelCapabilities from '@providers/ModelRunCapabilities';
 import { isWorkshopHostReturnShortcut } from '@/application/handlers/domain/workshop/WorkshopRoomHandler';
 import {
   WorkshopRoomDeliveryService
@@ -15,6 +16,7 @@ import {
 } from './WorkshopRouteTestHarness';
 import type { WorkshopRouteTestHarness } from './WorkshopRouteTestHarness';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { renderWorkshopReactionInvite } from '@/application/services/workshop/reactions/WorkshopReactionInvite';
 import { renderWorkshopEditOfferReminder } from '@/application/services/workshop/fileEdits/WorkshopEditOfferReminder';
 
@@ -75,6 +77,126 @@ describe('WorkshopRoomHandler routing — room and run owner', () => {
       runProse,
       setTimeNow
     } = createWorkshopRouteTestHarness());
+  });
+
+  const requestEnvelope = { source: 'webview.workshop', timestamp: 1 } as const;
+
+  it('captures each room’s effective model for fresh and retained persona runs', async () => {
+    let setting = 'example/initial';
+    const left = createWorkshopRouteTestHarness({ readSettingModel: () => setting });
+    const right = createWorkshopRouteTestHarness({ readSettingModel: () => setting });
+    await Promise.all([left.pin(), right.pin()]);
+    left.session.setPinnedModel({ modelId: 'example/room-pin:nitro' });
+
+    const send = { type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope, payload: { text: 'Open the room.' } } as const;
+    await Promise.all([left.router.route(send), right.router.route(send)]);
+    expect(left.service.startWorkshopPersonaConversation.mock.calls[0][1].model)
+      .toBe('example/room-pin:nitro');
+    expect(right.service.startWorkshopPersonaConversation.mock.calls[0][1].model)
+      .toBe('example/initial');
+
+    setting = 'example/later';
+    await left.router.route({
+      type: MessageType.WORKSHOP_INVITE_GUEST, ...requestEnvelope,
+      payload: { personaId: 'margot', openingMessage: 'Join us.' }
+    });
+    expect(left.service.startWorkshopGuestConversation.mock.calls[0][1]?.model)
+      .toBe('example/room-pin:nitro');
+    await Promise.all([left.router.route(send), right.router.route(send)]);
+    expect(left.service.continueConversation.mock.calls[0][2]?.model).toBe('example/room-pin:nitro');
+    expect(right.service.continueConversation.mock.calls[0][2]?.model).toBe('example/later');
+
+    await left.runProse();
+    await left.router.route({
+      type: MessageType.WORKSHOP_SET_CHAT_TARGET, ...requestEnvelope,
+      payload: { kind: 'tool', toolId: 'prose' }
+    });
+    await left.router.route(send);
+    const [conversationId, , options] = left.service.continueConversation.mock.calls.at(-1)!;
+    expect(conversationId).toBe(left.session.getToolSidecarConversationId('prose'));
+    expect(options?.model).toBeUndefined();
+  });
+
+  it('captures scope preferences before awaiting an endpoint, then sends the full pin on every participant path', async () => {
+    const modelId = 'example/room';
+    const capabilities = jest.spyOn(modelCapabilities, 'getCachedModelRunCapabilities').mockReturnValue({
+      tiers: ['standard', 'economy', 'fast'], reasoningEfforts: ['low', 'high'], mandatoryReasoning: true,
+      reducedPrecisionEconomy: false, percentChange: {}
+    });
+    const saved = jest.fn<import('@messages').ModelRunPreferences, [string]>()
+      .mockReturnValue({ serviceTier: 'economy', reasoningEffort: 'low' });
+    let release!: () => void;
+    const loading = new Promise<void>(resolve => { release = resolve; });
+    const prepare = jest.fn<Promise<void> | undefined, [string]>();
+    const room = createWorkshopRouteTestHarness({
+      readSettingModel: () => modelId, readModelPreferences: saved, prepareModel: prepare
+    });
+    try {
+      await room.pin();
+      const send = { type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope, payload: { text: 'Open the room.' } } as const;
+      let markCaptured!: () => void;
+      const admitted = new Promise<void>(resolve => { markCaptured = resolve; });
+      prepare.mockImplementationOnce(() => { markCaptured(); return loading; });
+      const running = room.router.route(send);
+      await admitted;
+      saved.mockReturnValue({ serviceTier: 'standard', reasoningEffort: 'high' });
+      release();
+      await running;
+      expect(room.service.startWorkshopPersonaConversation.mock.calls[0][1]).toMatchObject({
+        model: modelId, serviceTier: 'economy', reasoning: { effort: 'low' }
+      });
+
+      room.session.setPinnedModel({ modelId, serviceTier: 'fast', reasoningEffort: 'high' });
+      const captured = { model: modelId, serviceTier: 'fast', reasoning: { effort: 'high' } };
+      await room.router.route(send);
+      expect(room.service.continueConversation.mock.calls.at(-1)![2]).toMatchObject(captured);
+      await room.router.route({ type: MessageType.WORKSHOP_INVITE_GUEST, ...requestEnvelope,
+        payload: { personaId: 'margot', openingMessage: 'Join us.' } });
+      expect(room.service.startWorkshopGuestConversation.mock.calls[0][1]).toMatchObject(captured);
+      await room.runProse();
+      expect(room.service.continueConversation.mock.calls.at(-1)![2]).toMatchObject(captured);
+    } finally {
+      release();
+      capabilities.mockRestore();
+    }
+  });
+
+  it('restores drafts and refuses guest admission when the catalog confirms the pin is unavailable', async () => {
+    const availability = jest.spyOn(OpenRouterModels, 'getCachedAvailability').mockReturnValue(false);
+    try {
+      await pin();
+      session.setPinnedModel({ modelId: 'example/removed' });
+      const roomRevision = session.readRoomRevision();
+      const baseline = session.getSnapshot().turns;
+      await router.route({
+        type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope,
+        payload: { text: 'Keep these words.', submissionId: 'send-1', roomRevision }
+      });
+      await router.route({
+        type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope, payload: { text: 'Keep this legacy draft.' }
+      });
+      await router.route({
+        type: MessageType.WORKSHOP_INVITE_GUEST, ...requestEnvelope,
+        payload: { personaId: 'margot', openingMessage: 'Join us.' }
+      });
+      expect(service.startWorkshopPersonaConversation).not.toHaveBeenCalled();
+      expect(service.startWorkshopGuestConversation).not.toHaveBeenCalled();
+      expect(session.getSnapshot().turns).toEqual(baseline);
+      expect(posted(MessageType.WORKSHOP_SEND_ACKNOWLEDGED).at(-1).payload).toEqual({
+        submissionId: 'send-1', roomRevision, accepted: false
+      });
+      expect(posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).at(-1).payload)
+        .toMatchObject({ text: 'Keep this legacy draft.' });
+      expect(posted(MessageType.WORKSHOP_SESSION_STATE).at(-1).payload.effectiveModel)
+        .toMatchObject({ modelId: 'example/removed', available: false });
+      availability.mockReturnValue(undefined);
+      await router.route({
+        type: MessageType.WORKSHOP_SEND_MESSAGE, ...requestEnvelope, payload: { text: 'Send when offline.' }
+      });
+      expect(service.startWorkshopPersonaConversation.mock.calls[0][1].model).toBe('example/removed');
+    } finally {
+      availability.mockRestore();
+    }
   });
 
   it('runs every composed teardown step in the preserved lifecycle order', async () => {

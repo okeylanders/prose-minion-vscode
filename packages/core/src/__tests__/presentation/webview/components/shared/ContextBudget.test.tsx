@@ -39,7 +39,7 @@ describe('ContextBudget', () => {
     expect(screen.getByLabelText(/Jill context.*5 calls this turn.*172,000 tokens processed/i)).toBeTruthy();
     expect(screen.getByText(/keeps\s+its own conversation; switching targets never resets it/)).toBeTruthy();
     expect(screen.getByText('5 calls · 172,000 processed')).toBeTruthy();
-    expect(screen.getByText('429,000 processed')).toBeTruthy();
+    expect(screen.getByText('Tokens Processed (this window)').nextElementSibling?.textContent).toBe('429,000');
     expect(screen.getByText('42,000')).toBeTruthy();
     expect(screen.getByText('38,000')).toBeTruthy();
     expect(screen.getByText('4,000')).toBeTruthy();

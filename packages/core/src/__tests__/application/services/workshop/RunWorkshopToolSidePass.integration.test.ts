@@ -65,6 +65,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
         requestedResources: [],
         artifacts: [],
         usage: { promptTokens: 5, completionTokens: 7, totalTokens: 12 },
+        inferenceCalls: [{ purpose: 'reply', requestedModelId: toolName === 'prose-assistant' ? 'example/tool' : 'example/workshop-pin',
+          calledServiceTier: 'standard', billedCostUsd: toolName === 'prose-assistant' ? 0.00021 : 0.00025 }],
         finishReason: 'stop',
         conversationId: toolName === 'prose-assistant' ? 'engine-tool-conv' : 'engine-host-conv'
         };
@@ -234,6 +236,7 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
       timestamp: 1
     });
     const manuscript = 'unchanged reference '.repeat(2_500);
+    session.setPinnedModel({ modelId: 'example/workshop-pin' });
     await router.route({
       type: MessageType.WORKSHOP_ADD_CONTEXT_TEXT,
       source: 'webview.workshop', payload: { text: manuscript }, timestamp: 1
@@ -246,6 +249,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
       timestamp: 2
     });
 
+    const completed = session.readRoomLedger().filter(turn => turn.role === 'assistant');
+    expect(completed.map(turn => turn.inferenceCalls?.map(call => call.billedCostUsd))).toEqual([[0.00021], [0.00025]]);
     expect(engine.runInitial).toHaveBeenCalledTimes(2);
     expect(engine.runInitial.mock.calls[0][0]).toMatchObject({
       toolName: 'prose-assistant',
@@ -277,6 +282,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
     // not the tool run, not its retained sidecar, not the analysis side pass that ran it.
     const [toolRun, hostRun] = firstMessages;
     expect(toolRun.toolName).toBe('prose-assistant');
+    expect(engine.runInitial.mock.calls[0][0].options?.model).toBeUndefined();
+    expect(engine.runInitial.mock.calls[1][0].options?.model).toBe('example/workshop-pin');
     for (const text of [toolRun.systemMessage, toolRun.userMessage]) {
       expect(text).not.toContain('<project-memory');
       expect(text).not.toContain('<workshop-interaction');
@@ -310,7 +317,8 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
       source: 'webview.workshop', payload: { text: 'Use my note' }, timestamp: 4
     });
     expect(engine.continueConversation).toHaveBeenCalledWith(expect.objectContaining({
-      conversationId: 'engine-host-conv', userMessage: expect.stringContaining('Four words of notes')
+      conversationId: 'engine-host-conv', userMessage: expect.stringContaining('Four words of notes'),
+      options: expect.objectContaining({ model: 'example/workshop-pin' })
     }));
     expect(engine.continueConversation.mock.calls.at(-1)![0].userMessage).not.toContain(manuscript.trim());
     expect(session.collectPendingHostUpdates()).toBeUndefined();

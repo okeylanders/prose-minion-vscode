@@ -37,6 +37,7 @@ import {
 } from '@messages';
 import { workshopEditOfferStatus } from './WorkshopEditOfferStatus';
 import {
+  workshopCategorySearchRequestForWebview,
   workshopPassageSearchRequestForWebview,
   type WorkshopPassageSearchWindowCard
 } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
@@ -73,22 +74,26 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     };
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
-    && !turn.passageSearchRequest && !turn.passageSearchDelivery) {
+    && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
-    passageSearchRequest: _card, passageSearchDelivery: _receipt, ...rest
+    passageSearchRequest: _card, passageSearchDelivery: _receipt,
+    categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt, ...rest
   } = turn;
-  const passageSearchRequest = workshopPassageSearchRequestForWebview(turn, room && {
+  const searchRoom = room && {
     ledger: room.ledger,
-    window: (turnId) => room.passageSearch?.(turnId),
+    window: (turnId: string) => room.passageSearch?.(turnId),
     authorPresent: room.authorPresent(turn)
-  });
+  };
+  const passageSearchRequest = workshopPassageSearchRequestForWebview(turn, searchRoom);
+  const categorySearchRequest = workshopCategorySearchRequestForWebview(turn, searchRoom);
   const offers = editOffers && (!room || room.fileEditsOpen) ? editOffers : undefined;
   return {
     ...rest,
     ...(highlights ? { highlightSummary: { title: highlights.set.title, count: highlights.set.places.length } } : {}),
+    ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(workshopFileEditProposalForWebview) } : {}),
     ...(todoStatusChanges ? { todoStatusChanges: workshopTodoStatusChangesForWebview(todoStatusChanges, room?.liveSessionId?.()) } : {}),

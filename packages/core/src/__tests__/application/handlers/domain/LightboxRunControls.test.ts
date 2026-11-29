@@ -44,6 +44,42 @@ const readingOf = (host: Host, group: LightboxReadingGroupId) =>
 /** The task's line naming the lenses a call reads. */
 const lensLine = (request: InitialRunRequest) => /^Read group [A-G] with these lenses, and only these: (.*)\.$/m.exec(request.userMessage)?.[1];
 
+it('prices the Lightbox tier, refuses an old effort and holds the priced choices through the later Opinion call', async () => {
+  let tier: 'economy' | 'fast' = 'economy';
+  let effort: 'low' | 'high' = 'low';
+  const host = await createLightboxReadingHost({
+    completion: () => ({ serviceTier: tier, reasoning: { effort } }),
+    pricingForTier: (_model, requested) => requested === 'economy'
+      ? { promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000002 }
+      : undefined,
+    respond: request => {
+      // Group F starts after every other call has finished.
+      tier = 'fast';
+      effort = 'low';
+      const group = groupOf(request);
+      return ok(group, group === 'F' ? opinionReplyFor(request) : undefined);
+    }
+  });
+  const tab = host.openTab();
+  const old = await tab.setLenses();
+  expect(tab.ofType(MessageType.LIGHTBOX_RUN_ESTIMATE).at(-1)?.payload.estimate?.costUsd).toBeGreaterThan(0);
+  effort = 'high';
+  await tab.run({ mode: 'all' }, { estimateKey: old });
+  expect(host.runInitial).not.toHaveBeenCalled();
+  expect(progress(tab).at(-1)).toMatchObject({ phase: 'refused', reestimate: true });
+  const current = await tab.setLenses();
+  expect(current).not.toBe(old);
+  await tab.run({ mode: 'all' }, { estimateKey: current });
+  await settle();
+  expect(groupsCalled(host)).toContain('F');
+  for (const [request] of host.runInitial.mock.calls) {
+    expect(request.options).toMatchObject({ model: 'provider/model-v1', serviceTier: 'economy', reasoning: { effort: 'high' } });
+  }
+  const next = await tab.setLenses();
+  expect(next).not.toBe(current);
+  expect(tab.ofType(MessageType.LIGHTBOX_RUN_ESTIMATE).at(-1)?.payload.estimate?.costUsd).toBeUndefined();
+});
+
 async function setup() {
   const host = await createLightboxReadingHost();
   return { host, tab: host.openTab() };

@@ -2,7 +2,7 @@
  * Session-owned ledger for message reactions (ADR 2026-11-07 D2, D4).
  *
  * Modeled on `WorkshopBookmarkLedger`: defensive copies, idempotent changes
- * and prepared hydration. Identity is the triple `(turnId, author,
+ * and prepared hydration. Identity is `(turnId, part?, author,
  * reaction)`, so there is no id to mint. The ledger knows what may be reacted
  * to (`isWorkshopReactableTurn`); the aggregate supplies the turns, and every
  * change runs inside the room's mutation gate.
@@ -23,6 +23,7 @@ import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
   isSameWorkshopReactionAuthor,
   isWorkshopReactableTurn,
+  isWorkshopReactionPartTarget,
   type WorkshopReactionId
 } from '@shared/constants/workshopReactions';
 
@@ -31,6 +32,7 @@ const WRITER_LABEL = 'You';
 
 export type WorkshopReactionRefusalReason =
   | 'unknown-turn'
+  | 'invalid-part'
   | 'ineligible-turn'
   | 'session-full';
 
@@ -46,6 +48,7 @@ export class WorkshopReactionRefusedError extends Error {
 const REFUSAL_MESSAGES: Readonly<Record<WorkshopReactionRefusalReason, string>> = {
   'unknown-turn': 'That message is no longer in this session.',
   'ineligible-turn': 'Only a persona\'s reply can take a reaction.',
+  'invalid-part': 'Choose a part of this reply to react to.',
   'session-full': 'This session holds as many reactions as it can.'
 };
 /* eslint-enable @typescript-eslint/naming-convention */
@@ -59,19 +62,21 @@ export type WorkshopReactionChange = 'added' | 'removed' | 'unchanged';
 /** One reaction to add. A persona's names the reply that carried it. */
 export interface WorkshopReactionAddition {
   turnId: string;
+  part?: number;
   reaction: WorkshopReactionId;
   author: WorkshopTurnReactionAuthor;
   viaTurnId?: string;
 }
 
-/** The identity triple. */
-export type WorkshopReactionIdentity = Pick<WorkshopTurnReaction, 'turnId' | 'author' | 'reaction'>;
+/** The complete reaction identity. */
+export type WorkshopReactionIdentity = Pick<WorkshopTurnReaction, 'turnId' | 'part' | 'author' | 'reaction'>;
 
 const cloneAuthor = (author: WorkshopTurnReactionAuthor): WorkshopTurnReactionAuthor =>
   author.kind === 'personaGuest' ? { kind: 'personaGuest', personaId: author.personaId } : { kind: author.kind };
 
 const cloneReaction = (reaction: WorkshopTurnReaction): WorkshopTurnReaction => ({
   turnId: reaction.turnId,
+  ...(reaction.part !== undefined && { part: reaction.part }),
   reaction: reaction.reaction,
   author: cloneAuthor(reaction.author),
   ...(reaction.viaTurnId !== undefined ? { viaTurnId: reaction.viaTurnId } : {}),
@@ -80,6 +85,7 @@ const cloneReaction = (reaction: WorkshopTurnReaction): WorkshopTurnReaction => 
 
 const matches = (reaction: WorkshopTurnReaction, identity: WorkshopReactionIdentity): boolean =>
   reaction.turnId === identity.turnId
+  && reaction.part === identity.part
   && reaction.reaction === identity.reaction
   && isSameWorkshopReactionAuthor(reaction.author, identity.author);
 
@@ -99,6 +105,9 @@ export class WorkshopReactionLedger {
     if (!isWorkshopReactableTurn(turn, addition.author)) {
       throw refused('ineligible-turn');
     }
+    if (addition.part !== undefined && !isWorkshopReactionPartTarget(addition.part, turn, addition.author)) {
+      throw refused('invalid-part');
+    }
     if (this.reactions.some((reaction) => matches(reaction, addition))) {
       return 'unchanged';
     }
@@ -110,7 +119,10 @@ export class WorkshopReactionLedger {
   }
 
   /** Remove one reaction; removing one that is not there changes nothing. */
-  remove(identity: WorkshopReactionIdentity): WorkshopReactionChange {
+  remove(identity: WorkshopReactionIdentity, turn?: Readonly<WorkshopTurn>): WorkshopReactionChange {
+    if (identity.part !== undefined && !isWorkshopReactionPartTarget(identity.part, turn, identity.author)) {
+      throw refused('invalid-part');
+    }
     const index = this.reactions.findIndex((reaction) => matches(reaction, identity));
     if (index < 0) {
       return 'unchanged';
@@ -169,6 +181,7 @@ export class WorkshopReactionLedger {
         ...list.filter((reaction) => reaction.author.kind !== 'writer')
       ].map((reaction) => ({
         turnId: reaction.turnId,
+        ...(reaction.part !== undefined && { part: reaction.part }),
         reaction: reaction.reaction,
         author: cloneAuthor(reaction.author),
         label: labelOf(reaction),

@@ -26,10 +26,22 @@ describe('selected cache duration', () => {
     'openai/gpt-oss-120b', 'openai/gpt-chat-latest', 'openrouter/auto', 'other/gpt-5.6-terra',
     'moonshotai/kimi-k3.1-pro', 'minimax/minimax-m3.1-flash',
     'deepseek/deepseek-v4.1-flash-1017', 'meta/muse-ember', 'google/gemini-4-carbon', 'tencent/hy4',
-    'google/gemini-4-hydrogen', 'google/gemini-4-neon', 'tencent/hy4-flash', 'qwen/qwen4-max',
+    'google/gemini-4-hydrogen', 'google/gemini-4-neon-unverified', 'tencent/hy4-flash', 'qwen/qwen4-max',
     'inclusionai/ling-3.2-flash:free',
     'openai/gpt-5.60invalid', 'openai/gpt-60invalid'])('keeps %s lifetime unknown', model => {
     expect(getOpenRouterPromptCacheTtlSeconds(model)).toBeUndefined();
+  });
+
+  it.each(['google/gemini-4-neon', '~google/gemini-4-neon:nitro'])('uses observed-only implicit caching for %s', model => {
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const messages: OpenRouterMessage[] = [{ role: 'user', content: 'Hello' }];
+    expect(getOpenRouterPromptCacheTtlSeconds(model, '1h')).toBe(180);
+    expect(shouldStartOpenRouterPromptCacheEstimate(model, { ...usage, cachedTokens: 16_225 })).toBe(true);
+    expect(shouldStartOpenRouterPromptCacheEstimate(model, { ...usage, cacheWriteTokens: 16_225 })).toBe(false);
+    expect(shouldStartOpenRouterPromptCacheEstimate(model, usage)).toBe(false);
+    expect(prepareOpenRouterPromptCacheRequest(model, messages, 'room')).toEqual({
+      messages, session_id: expect.stringMatching(/^prose-minion:[a-f0-9]{64}$/)
+    });
   });
 
   it.each([

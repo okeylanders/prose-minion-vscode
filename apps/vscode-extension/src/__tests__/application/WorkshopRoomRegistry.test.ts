@@ -23,6 +23,7 @@ function room(id: string, unavailable?: 'no-workspace' | 'multi-root') {
   const memoryDrain = jest.fn(async () => {});
   const unsubscribe = jest.fn();
   const syncWriterProfile = jest.fn(async () => {});
+  const hasPersonaConversation = jest.fn(() => false);
   const unsavedRoomStatus = jest.fn(async (): Promise<'unsaved' | 'empty' | 'saved'> => 'unsaved');
   const unsavedRoomPreview = jest.fn(() => 'The rabbit glanced at his watch.');
   const services = {
@@ -34,6 +35,7 @@ function room(id: string, unavailable?: 'no-workspace' | 'multi-root') {
       openRoomIdentity: () => ({ title: id })
     },
     workshopSessionService: {
+      hasPersonaConversation,
       invalidatePendingRoomReads,
       clearAllConversations: () => [id],
       collectMessageAttachments: () => [{ lightboxTile: { boardId: 'board', tileId: id }, label: id }],
@@ -42,7 +44,8 @@ function room(id: string, unavailable?: 'no-workspace' | 'multi-root') {
     assistantToolService: { discardConversation },
     projectMemory: { shutDown: memoryDrain }
   } as unknown as CoreServices;
-  return { services, unsavedRoomStatus, syncWriterProfile, initialize, flushForClose, releaseNamedOwnership, invalidatePendingRoomReads, discardConversation, memoryDrain, unsubscribe };
+  return { services, hasPersonaConversation, unsavedRoomStatus, syncWriterProfile, initialize, flushForClose,
+    releaseNamedOwnership, invalidatePendingRoomReads, discardConversation, memoryDrain, unsubscribe };
 }
 
 function checkpointStore() {
@@ -68,6 +71,25 @@ const registry = (build: (id: string) => CoreServices, store: ReturnType<typeof 
 
 describe('Workshop room registry', () => {
   beforeEach(() => { jest.clearAllMocks(); });
+  it('reports a conversation in any attached room and clears it on close without reading disk', async () => {
+    const first = room('A');
+    const second = room('B');
+    const store = checkpointStore();
+    const rooms = registry(id => id === 'A' ? first.services : second.services, store);
+    await Promise.all([rooms.acquire('A').ready, rooms.acquire('B').ready]);
+    rooms.focus('A');
+
+    expect(rooms.hasWorkshopConversation()).toBe(false);
+    second.hasPersonaConversation.mockReturnValue(true);
+    expect(rooms.hasWorkshopConversation()).toBe(true);
+    const closing = rooms.release('B');
+    expect(rooms.hasWorkshopConversation()).toBe(false);
+    expect(store.listRoomCheckpoints).not.toHaveBeenCalled();
+    expect(store.listUnsavedRooms).not.toHaveBeenCalled();
+    await closing;
+    await rooms.release('A');
+  });
+
   it('quiesces immediately on close, waits for hydration, and reuses its graph if reopened during the flush', async () => {
     const first = room('A');
     const hydration = held();

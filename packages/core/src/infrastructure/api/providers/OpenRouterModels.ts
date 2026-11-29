@@ -1358,9 +1358,56 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
   }
 ];
 
+/** OpenRouter can report a genuinely free endpoint; absent or blank numbers provide no tariff. */
+export function parseOpenRouterTokenPrice(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) {
+    return undefined;
+  }
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : undefined;
+}
+
+/** These suffixes change provider routing. Catalog variants such as :free keep their own id. */
+export function withoutOpenRouterRoutingSuffix(modelId: string): string {
+  return modelId.replace(/:(?:floor|nitro|exacto)$/i, '');
+}
+
 export class OpenRouterModels {
   private static readonly API_URL = 'https://openrouter.ai/api/v1/models';
   private static cachedModels: OpenRouterModel[] | null = null;
+
+  private static live = false;
+  private static generation = 0;
+  private static loading?: Promise<OpenRouterModel[]>;
+  private static readonly listeners = new Set<() => void>();
+
+  /** A picker retry may refresh a catalog previously assembled from offline rows. */
+  static retryOfflineCatalog(): void {
+    if (this.cachedModels && !this.live) this.clearCache();
+  }
+
+  static getCatalogGeneration(): number {
+    return this.generation;
+  }
+
+  static onCatalogChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Only a complete live response can establish that a model is gone. */
+  static getCachedAvailability(model: string): boolean | undefined {
+    if (!this.live) return undefined;
+    const exact = model.trim();
+    const normalized = exact.replace(/^~/, '');
+    // The picker can name an exact variant such as :free. Only routing
+    // suffixes may borrow availability from the catalog's base id.
+    const routing = /:(?:nitro|floor|exacto)$/;
+    const ids = [exact, exact.replace(routing, ''), normalized, normalized.replace(routing, '')];
+    const row = ids.map(id => this.cachedModels?.find(candidate => candidate.id === id))
+      .find(candidate => candidate !== undefined);
+    return row?.isFallback ? undefined : row !== undefined;
+  }
 
   /** Live catalog evidence only: the offline fallback's 200K value is not a provider limit. */
   static getCachedContextLength(model: string): number | undefined {
@@ -1378,11 +1425,22 @@ export class OpenRouterModels {
     if (!live || live.isFallback) {
       return undefined;
     }
-    const prompt = Number(live.pricing?.prompt);
-    const completion = Number(live.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion) && prompt >= 0 && completion >= 0
+    const prompt = parseOpenRouterTokenPrice(live.pricing?.prompt);
+    const completion = parseOpenRouterTokenPrice(live.pricing?.completion);
+    return prompt !== undefined && completion !== undefined
       ? { promptUsdPerToken: prompt, completionUsdPerToken: completion }
       : undefined;
+  }
+
+  /** Live input price alone, for an estimate that excludes output. */
+  static getCachedInputPrice(model: string): number | undefined {
+    // These routes admit multiple service tiers. A catalog price cannot establish
+    // the input rate of the endpoint that will serve the next request.
+    if (/:(?:nitro|floor)(?=:|$)/.test(model.trim())) {
+      return undefined;
+    }
+    const live = this.findCachedModel(model);
+    return live && !live.isFallback ? parseOpenRouterTokenPrice(live.pricing?.prompt) : undefined;
   }
 
   /**
@@ -1419,7 +1477,7 @@ export class OpenRouterModels {
     const normalized = requested.replace(/^~/, '');
     // Prefer exact and base alias catalog entries before normalized ids;
     // their context windows can differ from the underlying model.
-    const candidates = [requested, requested.split(':')[0], normalized, normalized.split(':')[0]];
+    const candidates = [requested, withoutOpenRouterRoutingSuffix(requested), normalized, withoutOpenRouterRoutingSuffix(normalized)];
     return candidates
       .map(id => this.cachedModels?.find(candidate => candidate.id === id))
       .find(candidate => candidate !== undefined);
@@ -1433,8 +1491,27 @@ export class OpenRouterModels {
       return this.cachedModels;
     }
 
+    if (!this.loading) {
+      const generation = this.generation;
+      this.loading = this.readCatalog(logSink).then(({ models, live }) => {
+        // An explicit refresh supersedes older requests in every open surface.
+        if (generation !== this.generation) return this.fetchModels(logSink);
+        this.cachedModels = models;
+        this.live = live;
+        this.loading = undefined;
+        this.listeners.forEach(listener => listener());
+        return models;
+      });
+    }
+    return this.loading;
+  }
+
+  private static async readCatalog(logSink?: LogSink): Promise<{ models: OpenRouterModel[]; live: boolean }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(this.API_URL, {
+        signal: controller.signal,
         headers: {
           'Content-Type': 'application/json'
         }
@@ -1445,15 +1522,14 @@ export class OpenRouterModels {
       }
 
       const data = (await response.json()) as OpenRouterModelsResponse;
-      this.cachedModels = data.data;
-      return data.data;
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      console.error('Error fetching OpenRouter models:', error);
-      // Surface the cause where a user can actually see it — the Output channel the
-      // debug command reveals — not only the host dev-console.
+      if (!Array.isArray(data.data) || !data.data.every(model => typeof model?.id === 'string' && model.id.trim())) {
+        throw new Error('invalid-catalog');
+      }
+      return { models: data.data, live: true };
+    } catch {
+      // The Output channel reports the closed outcome without forwarding upstream text.
       logSink?.appendLine(
-        `[OpenRouterModels] Live model catalog fetch failed (${reason}); using offline fallback — pricing/context unavailable until the next refresh.`
+        '[OpenRouterModels] Live model catalog fetch failed; using offline fallback — pricing/context unavailable until the next refresh.'
       );
       // Cache the fallback so repeated reads don't re-hit a known-bad network on every
       // call. Reopening the model browser (clearCache + refetch) is the explicit retry path.
@@ -1466,8 +1542,9 @@ export class OpenRouterModels {
         pricing: { prompt: '0', completion: '0' },
         context_length: 200000
       }));
-      this.cachedModels = fallback;
-      return fallback;
+      return { models: fallback, live: false };
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -1492,6 +1569,11 @@ export class OpenRouterModels {
    * Clear cached models
    */
   static clearCache() {
+    const hadCatalog = this.cachedModels !== null;
+    this.generation++;
+    this.loading = undefined;
     this.cachedModels = null;
+    this.live = false;
+    if (hadCatalog) this.listeners.forEach(listener => listener());
   }
 }

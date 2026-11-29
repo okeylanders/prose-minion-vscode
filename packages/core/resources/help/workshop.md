@@ -2,7 +2,15 @@
 
 ## Start a conversation
 
-Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
+Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
+
+## Pin a model to a session
+
+Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
+
+Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, review the new choice in the confirmation. Finish the current reply before changing the pin.
+
+If the pinned model is no longer available, choose **Unpin** in the notice to use the Workshop setting. Your draft stays in the composer so you can send it when ready.
 
 ## Multiple Workshop tabs
 
@@ -20,7 +28,23 @@ If two VS Code windows write to the same room checkpoint, the first successful s
 
 If an interrupted write left a closed room locked, run **Reopen Closed Workshop Room…**. When the picker offers **Open a recovery copy**, choose it to continue from the last saved checkpoint in a separate room.
 
-Each reply’s footer shows how many tokens its own turn processed. The header’s cumulative usage and last-request cost cover activity across the whole extension window, including other Workshop tabs.
+Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.
+
+When the selected participant has a cache estimate, the footer shows the estimated time remaining. Focus the clock to read how the estimate was made. Press a footer item to keep its explanation open, and press Escape to dismiss it. **Include selected text** sits beside **+** above the footer.
+
+## Reply cost and cache usage
+
+A reply’s usage line shows the cost OpenRouter billed for the turn when every call reported a cost. A turn can make several calls to read material and write the reply. The line shows the call count when there is more than one. **Fresh** means prompt tokens read at full input price. **Cached** means prompt tokens that OpenRouter reported reading from cache. Missing cache data leaves those totals unknown.
+
+Focus or hover over the usage line for the calls and their totals, including processed tokens, output, and any reported reasoning tokens. Press to hold the explanation open, or press Escape to dismiss it.
+
+The line shows the service tiers OpenRouter reported. The breakdown identifies a requested tier separately when it differs from the served tier or OpenRouter did not report what served. After an Economy capacity refusal, Workshop can retry the request at Standard and says when it did. The charge is shown only when OpenRouter reports it for every call.
+
+## Estimated cache time and cold reads
+
+The clock below the composer follows the selected participant and model. For Gemini 4 Neon, a positive cached-token count from OpenRouter starts a three-minute estimate from the beginning of that request. A later hit within the interval keeps the original deadline. OpenRouter can evict cached input earlier.
+
+When an estimated cache window ends, the footer says the cache has likely expired. If the room has a context measure and a live input price, the approximate amount covers one full-price read of that context. A turn that reads additional files can make several calls. You can send immediately or leave the draft in the composer.
 
 ## Hosts and guests
 
@@ -39,6 +63,10 @@ A tool run posts its report to the room. To ask about that report privately, sel
 Open Conversation settings in the Workshop. **Behavior** sets durable preferences for interaction, expression, relational depth, carrying cues through a session and proactive help. **About you** holds an optional global profile with your preferred address and bio for personas. **Pinned context** sets the project template for new conversations. **Memory** controls whether to use project notes, suggestion frequency, the starting list size and helper drafts. **Advanced** includes **Allow live web research**. Optional web research can share active conversation context with OpenRouter and search providers. Set the web research option for the window if a persona needs current web sources.
 
 You can react to a message with an emoji. The reply's author hears about your reaction with your next message. A persona can occasionally react to a writer's message. Turn off Workshop persona reactions to disable those responses. Adding a reaction alone makes no model call.
+
+A persona may answer distinct points in separate bubbles. The expression level affects how often it does this. React to an individual bubble to let the persona know which part your reaction was about. Copy, Save, Bookmark, Rewind and Branch use the whole reply. Transcript exports keep its parts together as one reply.
+
+Your preferred address labels your own messages and exports, including earlier turns. Changing it updates the display across Workshop. Turn off About you to keep that profile out of persona prompts while still seeing your name.
 
 ## Excerpts and message attachments
 
@@ -72,6 +100,8 @@ At the top of a long conversation, press **Show earlier turns** to load the prec
 
 **Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/. To explore another direction, save your session and choose **Branch from here** under a turn. Workshop opens a new tab with a saved copy through that point. Branching from a writer message puts that message in the new composer for editing, or reopens its widget there. Your original tab keeps its conversation and draft. To remove later turns from the current session, choose **Rewind to here**. Rewind asks for confirmation before removing later turns. You can edit a previous writer message and send again. Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
 
+Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn.
+
 Prose Minion 2.16.0 opens sessions from earlier versions. If you sync or share sessions, update each installation that opens them. A session that records a persona’s to-do changes, Git lookups, context-path proposal, or Passage Search request or delivery can require 2.16.0 or later.
 
 A saved session left mid-save, usually by a window that closed, reads **Recovery required** in Sessions, and saving or opening it says so. Close any other Prose Minion window on this workspace, then press **Recover…** on that notice or on the session's row and confirm. Recovery puts the saved session back and keeps any unsaved work as a session named "(local recovery)"; an older copy that a finished save already replaced is dropped. A session another window is writing reads busy until that window finishes.
@@ -90,13 +120,21 @@ Ask a persona to list a group's files, such as every chapter. It lists exactly t
 
 Nothing runs when it asks. A card under the reply shows the question, where it would look (a narrowed group with its patterns), and a line such as "23 calls · ≈ $0.42 · model": the number of calls, an estimated price, and the model. The price is an estimate, and it covers the search only; the persona's reply to the results is an ordinary turn. The search runs on the **Passage Search** model from Settings, which follows the Category Search model until you pick one. The persona's own model never reads the files.
 
-Press **Run** to start it, or **Cancel** to turn it down. If the files or the price changed since the card was shown, Run shows the new price and waits for another press. While it runs the card shows progress and **Stop**. A Workshop room runs one passage search at a time. Closing its tab, replacing its session or pressing **Stop** ends the search. Calls already made may still be billed.
+Press **Run** to start it, or **Cancel** to turn it down. If the files or the price changed since the card was shown, Run shows the new price and waits for another press. While it runs the card shows progress and **Stop**. A Workshop room runs one paid search at a time, whether it is Passage Search or Category Search. Closing its tab, replacing its session or pressing **Stop** ends the search. Calls already made may still be billed.
 
 When the search has read every file it planned, in full, and the room is free, the results go to the persona, who replies as on any turn. If a reply was in progress, or a session is being saved or opened, the card waits with **Send to** the persona. A search that did not read everything is never sent for you: one you stopped, one cut short by a changed API key or a provider that refused its calls, or one where a read failed, a reply was cut off, or a read did not fit the model's window and was not sent. The card shows what was found and what was not searched, with **Send partial results to** the persona, **Open report** and **Discard**. If sending fails, the results stay on the card and you can send them again without searching again.
 
 **Open report** saves a Markdown report in prose-minion/reports/ and opens it: what was read, the labels with their counts, and every instance with its file, line and quote. When there are more instances than fit in the persona's message, it is sent an even spread of them and told so; the report has them all. If not even a summary of the results fits in what is left of the persona's conversation, nothing is sent and the card says so; open the report instead.
 
 Each Workshop room can hold up to four results that have not been sent. With four waiting, **Run** on another card says so and searches nothing: send or discard one first. The results stay with their room while its tab is open, even when you switch tabs. A rewind that keeps the card unchanged keeps its results, so they can be sent again; opening a session, even the same one again, or starting a new room drops them. A branch opens its own tab. Unsent results stay in the original tab. After a reload the card can be run again, and a delivered card says the report is no longer held.
+
+## A category search a persona asks for
+
+Ask your host or guest to look for a category such as emotion verbs, or for two- or three-word phrases that convey hesitation. A Category Search model picks possible matches, and Workshop counts the matches in your text. The persona can search this room’s excerpt, configured groups or files in those groups. A request can set relevance, words or phrases, and a maximum number of terms.
+
+The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
+
+When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
 ## Highlight passages in the excerpt file
 
@@ -118,7 +156,7 @@ The read uses the diagnostics published for that file. When the file is open, th
 
 Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change. Saving the document remains your choice. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
 
-When a persona proposes a memory note, file edit, context-path change or Passage Search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For a Passage Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
+When a persona proposes a memory note, file edit, context-path change or paid search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For Passage Search and Category Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
 
 ## Conversation widgets
 

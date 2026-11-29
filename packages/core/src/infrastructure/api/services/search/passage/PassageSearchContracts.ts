@@ -7,6 +7,7 @@
  * fields outward itself.
  */
 
+import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import type { TokenUsage } from '@messages';
 
 /** A text to search, already in hand: a file as read, a selection, or a text given by value. */
@@ -80,6 +81,8 @@ export interface PassageSearchEstimate {
 
 /** What was priced, and exactly what a run searches and sends (D2). */
 export interface PassageSearchPlan {
+  /** Captured for every read and the inline organizing pass when the search is priced. */
+  readonly completion?: PassageSearchCompletion;
   /** A digest of everything shown and everything that decides what is sent (D2a). */
   readonly planKey: string;
   readonly model: string;

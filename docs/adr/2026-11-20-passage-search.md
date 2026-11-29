@@ -883,3 +883,41 @@ across several groups is the persona's to propose.
 - **Q5. Bring a sidebar result to the Workshop.** Later; it stays in the
   source note.
 - **Q6. A single-file picker in the sidebar.** Later (default 12).
+
+## Addendum 2026-11-29 · Persona Category Search requests
+
+**Decision for #46.** A Workshop persona may ask for a paid Category Search. Category Search and Passage Search share the card, the open room's search slot, the held results and the directed delivery lifecycle (C1). Each kind owns its trailer, exact checkpoint records, report and evidence format. The writer authorizes the search from the card. The sidebar keeps its existing direct Search and Stop flow (C3).
+
+### The request and scope (D16–D17)
+
+A host or guest can end a reply with a reserved Category Search trailer. It names one bounded category, one or more of the existing persona search scopes, and closed options for relevance and word, bigram or trigram mode. Relevance uses `broad`, `focused`, `specific` or `synonym`. The word limit defaults to 50 and accepts the sidebar's values 20, 50, 75, 100, 250, 350 and 500 (C2). The host shares the defaults and values with the sidebar. The persona cannot set the occurrence context, minimum n-gram frequency, tokenizer, model or price.
+
+The trailer joins the reserved-frame, extraction, redaction and prompt-sync rules. Before the reply commits, settle its form and authorize its scopes against one authoritative catalog listing. At settlement there is no source read, planning or model call. An invalid trailer has a closed drop reason and no card. The accepted request and its later cancellation answer are optional exact fields, with the existing session schema version and an authentic pre-feature checkpoint test. Trailer outcomes identify the request and any drop in host words.
+
+Reuse the existing excerpt, group, narrowed group and catalog-authorized group/file scopes. The match walk remains intersected with the resolved group and refuses unsafe or incomplete scans (S43–S45). Persona Measures A1 is absent on the Sprint 08 base. Use `PassageSearchScope` and `PassageSearchScopeFiles` in `application/services/passageSearch/` while they remain there. If A1 lands before implementation, use the lifted modules. The Category Search caller does not introduce another scope grammar or take on the lift.
+
+### Price and run the same plan (D2a, D14, D20)
+
+`CategorySearchService` currently obtains the model and loads prompts inside each batch, later delegating occurrence counting to the file-backed Word Search path. Move request construction ahead of dispatch. Planning freezes the selected `category` model, normalized category and options, authorized source text in reading order, candidates and batches, rendered requests, output ceilings, and the estimate. Retain file identities and hashes for the priced source and for counting. Use the existing Word Search occurrence logic on this held content so counts cannot come from a changed file. Only checked matches with occurrences in the held source become evidence. The model selects candidate words or phrases, and host code counts them.
+
+The key covers everything shown or sent: search kind, model and effective request options, normalized input, the ordered sources and omissions, request messages and batch boundaries, estimated tokens and call count, and the exact price basis or its absence. Run uses the planned model and payload for every dispatched batch. The card asks for an estimate when pending and names the key on Run. If the host replans, key mismatch returns the changed estimate without sending. Use `formatApproximateUsd` for the search-only figure and the existing “price unavailable” state when there is no live price. The call count covers the planned batches and a word-limit stop can leave some unsent. Any persona follow-up bills as a separate ordinary room turn.
+
+The service accepts a run-local signal and progress callback. `SearchHandler` owns the sidebar's cancellation and progress, and its ordinary Search action plans and runs directly. The Workshop slot owns the card's signal. Stop in either surface aborts only its own requests and stops admitting its own batches. The generic engine takes captured model, completion options and signal through its existing run contract.
+
+### Hold, deliver and report (D18–D21, D19a, S36)
+
+Extract the common lifecycle behind `WorkshopPassageSearchHandler`, `WorkshopPassageSearchRunSlot` and `WorkshopPassageSearchResults`. In a Workshop window with tabs, one attached room owns one slot across both kinds. Separate rooms and the sidebar can search independently. Keep actions correlated by request id, room revision and the kind of card on its turn. A stale action, replacement or close cannot dispatch or publish to the next room. Both kinds share the bounded held-result policy, including refusing a new search if every place holds undelivered evidence.
+
+The holder belongs to one `WorkshopOpenRoomInstance`. A replacement aborts in-flight work. Only Rewind in the same instance can retain a held result, and then only while the original card survives unchanged and unanswered. Include kind, category, scopes and normalized options in the Category card identity. If the delivery reply alone was cut, the card becomes ready and Send can reuse the held result. Close, reload, Open, New and Branch clear the holder for the new instance.
+
+Match the existing card's Estimate, Run, Stop, Cancel, Send, Discard and Open report actions. A complete Category Search can deliver when the room is idle. A word limit, failed batch or Stop yields a partial result and requires **Send partial results**. Say what was completed and what remains in shared host wording. A result with no occurrences can still report its coverage. Open report uses the host-held result and the existing Category Search report formatting. The webview sends the card identity, with no report text or paths.
+
+A delivery goes through the room's directed-run path to the author that asked. Just before dispatch, confirm room instance and revision, unchanged card, author still present, search and delivery ownership, and idle mutation state. Frame matched terms with counts and bounded occurrence context as neutralized evidence. Use `WorkshopReadWindowFit` to put whole matched terms in at most half the room left, with the existing bounded fallback when the window is unknown. Say how many terms fit and which are in the report. The durable receipt, with ids, coverage and counts, commits with the adopted reply. Any non-adoption removes the provisional request and leaves the result ready per D19a. Transcript projection records the event and counts without the result body.
+
+### Verification and help (D22–D24)
+
+Mock provider transport for planning, changed price or source, in-flight stop and independent callers. Exercise trailer settlement, same-room and cross-room contention, Rewind identity, delivery consent and rollback, shared-card parity with Passage Search, the previous session fixture, and report/receipt projection. Confirm no provider requests before an admitted Run of a persona card.
+
+Use counts, ids and closed outcomes in telemetry for both surfaces. `CategorySearchService` currently logs the category, matched or filtered words, model reply excerpts and arbitrary error text. Remove those payloads from logging and progress relay. Keep paths, excerpt text, terms, occurrence contexts and report bodies in their authorized display/evidence surfaces. Update Workshop help and prompt/reference sync with how the persona asks, how Run is authorized, and how results reach the persona.
+
+[Settled decisions for #46](../../.todo/features/feature-workshop-persona-category-search/README.md) · [Workshop tab ownership](2026-11-25-workshop-tabs.md)

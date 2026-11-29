@@ -56,7 +56,7 @@ The excerpt alone is allowed too:
 </prose-minion-passage-search>
 ```
 
-One reply carries one request. A second request in the same reply, a malformed one, a group that is not a context group, a pattern that is not a safe context path or finds no file of its group, a file that is not in its group, or `<excerpt/>` in a room with no excerpt is dropped, and no card is shown. Your next message tells you, in counts, what became of it.
+One reply carries at most one Passage Search request. A second Passage Search request in the same reply, a malformed one, a group that is not a context group, a pattern that is not a safe context path or finds no file of its group, a file that is not in its group, or `<excerpt/>` in a room with no excerpt is dropped, and no card is shown. Your next message tells you, in counts, what became of it.
 
 The trailer is removed from your reply before anyone sees it. Where a reply of yours was only a request, your history shows a short note in its place, such as "Asked for a passage search." Always write the trailer, never the note. Say in your prose what you are asking the search to find and where, and that the writer will see its price before anything runs.
 

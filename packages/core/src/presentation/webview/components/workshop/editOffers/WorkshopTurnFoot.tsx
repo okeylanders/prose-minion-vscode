@@ -37,10 +37,11 @@ export interface WorkshopTurnFootProps {
   widgetChip?: React.ReactNode;
   /** The reaction corner's controls; the corner is composed unchanged. */
   reactions?: WorkshopReactionControls;
+  wholeReplyReactionsOnly?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers, widgetChip, reactions, onHighlightAction }) => {
+export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers, widgetChip, reactions, onHighlightAction, wholeReplyReactionsOnly = false }) => {
   // Fixes, then rewrites, whatever order the reply declared them in (U1; PR #253 N1).
   const editOffers = offers && turn.personaLabel
     ? [...(turn.editOffers ?? [])].sort((left, right) =>
@@ -49,7 +50,8 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
   const personaLabel = turn.personaLabel ?? '';
   const summary = turn.highlightSummary;
   const hasOffers = editOffers.length > 0 || !!widgetChip || (!!summary && !!onHighlightAction);
-  const cornerDrawn = !!reactions && (isWorkshopReactableTurn(turn, WRITER) || reactions.reactionsOf(turn.id).length > 0);
+  const cornerDrawn = !!reactions && ((!wholeReplyReactionsOnly && isWorkshopReactableTurn(turn, WRITER))
+    || reactions.reactionsOf(turn.id).some(reaction => reaction.part === undefined));
   return (
     <div className={`pm-ws-turn-foot${hasOffers || cornerDrawn ? '' : ' pm-ws-turn-foot-bare'}`}>
       {hasOffers && (
@@ -92,7 +94,7 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
           {widgetChip}
         </div>
       )}
-      {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} />}
+      {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} wholeReplyOnly={wholeReplyReactionsOnly} />}
     </div>
   );
 };

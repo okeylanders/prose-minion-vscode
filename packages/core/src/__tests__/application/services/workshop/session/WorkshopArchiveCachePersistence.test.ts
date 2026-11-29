@@ -19,6 +19,7 @@ describe('durable Workshop archive cache metadata', () => {
     const { session: legacy } = decodeWorkshopPersistedSessionCheckpoint(raw);
     expect(legacy.conversations.map(entry => entry.key)).toEqual(['host', 'guest:margot']);
     expect(legacy.conversations.every(entry => entry.routingKey === undefined)).toBe(true);
+    expect(legacy.conversations.every(entry => entry.cacheRequestServiceTier === undefined)).toBe(true);
     const { store, coordinator } = setupCoordinator();
     await store.saveNamed(legacy);
     await coordinator.initialize();
@@ -38,12 +39,18 @@ describe('durable Workshop archive cache metadata', () => {
     expect(hasSameWorkshopRecoveryContent(legacy, edited)).toBe(false);
   });
 
-  it.each(['rewind', 'branch'] as const)('keeps the key and clock on the retained prefix after %s', async action => {
+  it.each([
+    ['rewind', undefined], ['branch', undefined], ['rewind', 'economy'], ['branch', 'fast']
+  ] as const)('keeps the key and clock on the retained prefix after %s at tier %s', async (action, serviceTier) => {
     const scripted = new ScriptedWorkshopRoom().start();
     const first = scripted.hostMessage('Who folded the map?');
     scripted.hostMessage('Where did they go?');
     const original = scriptedCheckpoint('source', scripted);
-    const clock = { estimatedCacheExpiresAt: Date.now() + 60_000, cacheRequestModelId: model };
+    const clock = {
+      estimatedCacheExpiresAt: Date.now() + 60_000,
+      cacheRequestModelId: model,
+      ...(serviceTier !== undefined && { cacheRequestServiceTier: serviceTier })
+    };
     Object.assign(original.conversations[0], { routingKey, ...clock });
     const source = setupCoordinator();
     const { session, store, coordinator } = source;
@@ -69,9 +76,10 @@ describe('durable Workshop archive cache metadata', () => {
     expect(restored).not.toBe(oldRuntimeId);
     const [kept] = destination.manager.exportConversations([{ conversationId: restored, key: 'host' }]);
     expect(kept).toMatchObject({ routingKey, ...clock, messages: original.conversations[0].messages.slice(0, 2) });
+    expect(kept.cacheRequestServiceTier).toBe(serviceTier);
   });
 
-  it('retains an expired timestamp on disk for exact compare while dropping it from the restored countdown', async () => {
+  it('retains expired evidence through a named checkpoint restore', async () => {
     const scripted = new ScriptedWorkshopRoom().start();
     scripted.hostMessage('Where is the workshop?');
     const original = scriptedCheckpoint('expired', scripted);
@@ -84,8 +92,10 @@ describe('durable Workshop archive cache metadata', () => {
     await coordinator.openNamed('expired');
     const [restored] = manager.exportConversations([{ conversationId: session.getHostConversationId()!, key: 'host' }]);
     expect(restored.routingKey).toBe(routingKey);
-    expect(restored).not.toHaveProperty('estimatedCacheExpiresAt');
-    expect(restored).not.toHaveProperty('cacheRequestModelId');
+    expect(restored).toMatchObject({ estimatedCacheExpiresAt: 1, cacheRequestModelId: model });
+    expect(manager.getConversationCacheEstimate(session.getHostConversationId())).toEqual({
+      estimatedCacheExpiresAt: 1, cacheRequestModelId: model
+    });
     expect(await coordinator.unsavedRoomStatus()).toBe('saved');
   });
 
@@ -96,7 +106,7 @@ describe('durable Workshop archive cache metadata', () => {
     const { store } = setupCoordinator();
     await store.saveNamed(original);
     const fromOtherWindow = { ...original, conversations: original.conversations.map(entry => ({ ...entry,
-      routingKey, estimatedCacheExpiresAt: 1_000, cacheRequestModelId: model
+      routingKey, estimatedCacheExpiresAt: 1_000, cacheRequestModelId: model, cacheRequestServiceTier: 'economy' as const
     })) };
     await store.updateNamed(original.sessionId, fromOtherWindow, original);
     expect(hasSameWorkshopRecoveryContent(original, fromOtherWindow)).toBe(true);
@@ -114,12 +124,17 @@ describe('durable Workshop archive cache metadata', () => {
       [{ routingKey: 'writer-controlled/private-path', ...clock }, {}],
       [{ routingKey: undefined, ...clock }, {}],
       [{ routingKey, estimatedCacheExpiresAt: 1_000 }, { routingKey }],
-      [{ routingKey, ...clock, cacheRequestModelId: ['invalid'] }, { routingKey }]
+      [{ routingKey, ...clock, cacheRequestModelId: ['invalid'] }, { routingKey }],
+      [{ routingKey, ...clock, cacheRequestServiceTier: 'flex' }, { routingKey }],
+      [{ routingKey, ...clock, cacheRequestServiceTier: null }, { routingKey }],
+      [{ routingKey, cacheRequestServiceTier: 'economy' }, { routingKey }]
     ] as const) {
       const raw = { ...valid, conversations: [{ ...entry, ...bad }] };
       const [read] = decodeWorkshopPersistedSessionCheckpoint(raw).session.conversations;
-      const { routingKey: parsedKey, estimatedCacheExpiresAt, cacheRequestModelId } = read;
-      expect(JSON.parse(JSON.stringify({ routingKey: parsedKey, estimatedCacheExpiresAt, cacheRequestModelId }))).toEqual(remaining);
+      const { routingKey: parsedKey, estimatedCacheExpiresAt, cacheRequestModelId, cacheRequestServiceTier } = read;
+      expect(JSON.parse(JSON.stringify({
+        routingKey: parsedKey, estimatedCacheExpiresAt, cacheRequestModelId, cacheRequestServiceTier
+      }))).toEqual(remaining);
       expect(read.messages).toEqual(entry.messages);
       expect(() => parseWorkshopPersistedSession(raw)).toThrow('Invalid conversation cache metadata in Workshop checkpoint.');
     }

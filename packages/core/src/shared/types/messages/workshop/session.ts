@@ -1,3 +1,4 @@
+import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
 
 import type { WorkshopMemoryProposal, WorkshopProjectMemoryReceipt } from './projectMemory';
@@ -6,7 +7,8 @@ import type { WorkshopEditOffer, WorkshopEditOfferAnswer, WorkshopEditOfferReque
 import { MessageEnvelope, MessageType } from '../base';
 import { TokenUsage } from '../tokenUsage';
 import { UrlCitation } from '../citations';
-import type { LabeledContextBudgetSnapshot } from '../inferenceContext';
+import type { InferenceCallEvidence, InferenceServiceTiers, LabeledContextBudgetSnapshot } from '../inferenceContext';
+import type { ModelRunPreferences, ModelServiceTier, ModelReasoningEffort } from '../modelRunPreferences';
 import type { ModelScope } from '../configuration';
 import type { WorkshopBookmarkSummary } from './bookmarks';
 import type { WorkshopHighlightPrompt } from './highlights';
@@ -14,6 +16,7 @@ import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './re
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
+import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
 import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
@@ -440,10 +443,15 @@ export interface WorkshopTurn {
   /** Webview-only. This writer turn's attachment bodies await a successful room reply. */
   sentAttachmentsPending?: true;
   content: string;
+  /** UTF-16 offsets of later persona reply parts in the marker-free content. */
+  replyPartStarts?: number[];
   /** Epoch ms when the turn was appended (host-stamped). */
   timestamp: number;
   /** Usage for assistant turns, when the provider reported it. */
   usage?: TokenUsage;
+  serviceTiers?: InferenceServiceTiers;
+  /** Completed calls in execution order. Older replies have only aggregate usage. */
+  inferenceCalls?: InferenceCallEvidence[];
   /** Provider-returned web sources; model-authored [n] markers remain ordinary text. */
   citations?: UrlCitation[];
   /** True when the response stopped at the max-token limit (assistant turns). */
@@ -548,6 +556,9 @@ export interface WorkshopTurn {
    * commit. A card reads as delivered only from this.
    */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
+  categorySearchRequest?: WorkshopCategorySearchRequest;
+  categorySearchResults?: { cardTurnId: string };
+  categorySearchDelivery?: WorkshopCategorySearchDelivery;
   /**
    * A persona reply that held only a reaction (ADR 2026-11-07 R1): the id it
    * reacted with, on the writer message the reply answers. Its content is
@@ -625,7 +636,28 @@ export type WorkshopTurnRewindability =
  * increments are never dropped — the window only bites on reload of a
  * marathon thread.
  */
+export interface WorkshopPinnedModel extends ModelRunPreferences {
+  modelId: string;
+}
+
+export type WorkshopUnpinMode = 'confirmed' | 'unavailable';
+
+export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPreferences & {
+  settingServiceTier?: ModelServiceTier;
+  settingReasoningEffort?: ModelReasoningEffort;
+  roomRevision: number;
+  pinned: boolean;
+  /** The model on the chip and the setting shown when the writer acted. */
+  modelId: string;
+  settingModelId: string;
+  /** Model-changing Unpin requires fresh confirmation or a still-unavailable pin. */
+  unpinMode?: WorkshopUnpinMode;
+}> {
+  type: MessageType.WORKSHOP_SET_MODEL_PIN;
+}
+
 export interface WorkshopSessionSnapshot {
+  pinnedModel?: WorkshopPinnedModel;
   excerpt?: WorkshopExcerptSnapshot;
   /**
    * Explicit session scope (Sprint 13A). Center view, header meta, composer,
@@ -731,6 +763,8 @@ export interface WorkshopSessionSnapshot {
   activeToolId?: WorkshopToolId;
   /** Streaming requestId of the in-flight run, if any (stream reattach after reload). */
   activeRequestId?: string;
+  /** Presentation captured by the host for the current persona stream, if any. */
+  activePersonaReply?: WorkshopPersonaStreamPresentation;
 }
 
 export interface WorkshopSetExcerptPayload {
@@ -1051,7 +1085,21 @@ export interface WorkshopEarlierTurnsMessage extends MessageEnvelope<WorkshopEar
   type: MessageType.WORKSHOP_EARLIER_TURNS;
 }
 
+/** Host projection of the model used by the next persona run in this room. */
+export interface WorkshopEffectiveModel extends ModelRunPreferences {
+  settingServiceTier?: ModelServiceTier;
+  settingReasoningEffort?: ModelReasoningEffort;
+  modelId: string;
+  label: string;
+  pinned: boolean;
+  settingModelId: string;
+  settingLabel: string;
+  /** Undefined until a live catalog establishes availability. */
+  available?: boolean;
+}
+
 export interface WorkshopSessionStatePayload {
+  effectiveModel?: WorkshopEffectiveModel;
   /** Pane-local question replayed on readiness. Never part of the saved room snapshot. */
   highlightPrompt?: WorkshopHighlightPrompt;
   session: WorkshopSessionSnapshot;

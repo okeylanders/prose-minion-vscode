@@ -28,6 +28,7 @@ import { PassageSearchRoute, PassageSearchRouteDeps } from './PassageSearchRoute
 export class SearchHandler {
   /** Passage Search's routes (ADR 2026-11-20 D15); absent where no engine was injected. */
   private readonly passageSearch?: PassageSearchRoute;
+  private categoryRun?: AbortController;
 
   constructor(
     private readonly wordSearchService: WordSearchService,
@@ -53,6 +54,9 @@ export class SearchHandler {
   /** The webview is gone: a running passage search is stopped. */
   dispose(): void {
     this.passageSearch?.dispose();
+    const categoryRun = this.categoryRun;
+    this.categoryRun = undefined;
+    categoryRun?.abort();
   }
 
   // Helper methods (domain owns its message lifecycle)
@@ -125,50 +129,55 @@ export class SearchHandler {
       this.sendSearchResult(result.metrics, result.toolName);
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
-      this.outputChannel.appendLine(`[SearchHandler] Word search error: ${msg}`);
+      this.outputChannel.appendLine('[SearchHandler] Word search failed');
       this.sendTextSourceError('search', msg);
     }
   }
 
   async handleCategorySearchRequest(message: CategorySearchRequestMessage): Promise<void> {
+    if (!this.categorySearchService) {
+      this.sendError('search', 'Category search not available', 'CategorySearchService not initialized');
+      return;
+    }
+    const { query, source, options } = message.payload;
+    if (typeof query !== 'string' || !query.trim()) {
+      this.sendError('search', 'Invalid query', 'Query cannot be empty');
+      return;
+    }
+
+    this.categoryRun?.abort();
+    const controller = new AbortController();
+    this.categoryRun = controller;
     try {
-      if (!this.categorySearchService) {
-        this.sendError('search', 'Category search not available', 'CategorySearchService not initialized');
-        return;
+      const resolved = await this.textSourceResolver.resolve(source, true);
+      const files = resolved.files ?? [];
+      if (!files.some(file => file.text.trim())) {
+        throw new Error('Resolved source contains no text.');
       }
-
-      const { query, source, options } = message.payload;
-
-      if (!query || query.trim().length === 0) {
-        this.sendError('search', 'Invalid query', 'Query cannot be empty');
-        return;
+      const result = await this.categorySearchService.searchSources({ query, files, options }, controller.signal,
+        (...progress) => {
+          if (this.categoryRun === controller) this.sendStatus(...progress);
+        });
+      if (this.categoryRun === controller) {
+        this.sendCategorySearchResult(result);
       }
-
-      const resolved = await this.resolveRichTextForMetrics({ source });
-
-      const result = await this.categorySearchService.searchByCategory(
-        query.trim(),
-        resolved.text,
-        resolved.paths,
-        resolved.mode,
-        options
-      );
-
-      this.sendCategorySearchResult(result);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      this.outputChannel.appendLine(`[SearchHandler] Category search error: ${msg}`);
-      this.sendTextSourceError('search', msg, 'Category search failed');
+      if (this.categoryRun === controller) {
+        const msg = error instanceof Error ? error.message : String(error);
+        this.outputChannel.appendLine('[SearchHandler] Category search failed');
+        this.sendTextSourceError('search', msg, 'Category search failed');
+      }
+    } finally {
+      if (this.categoryRun === controller) {
+        this.categoryRun = undefined;
+      }
     }
   }
 
   private async handleCancelCategorySearch(): Promise<void> {
-    this.outputChannel?.appendLine('[SearchHandler] Cancel category search requested');
-    if (this.categorySearchService) {
-      this.categorySearchService.cancelSearch();
+    if (this.categoryRun) {
+      this.categoryRun.abort();
       this.sendStatus('Category search cancelled');
-    } else {
-      this.outputChannel?.appendLine('[SearchHandler] CategorySearchService not available');
     }
   }
 

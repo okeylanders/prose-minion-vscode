@@ -3,7 +3,7 @@
  * Represents the output from prose analysis tools ( Prose Excerpt Assistant )
  */
 
-import type { InferenceReplySource, InferenceRunModels, ModelScope, UrlCitation } from '@messages';
+import type { InferenceCallEvidence, InferenceReplySource, InferenceRunModels, InferenceServiceTiers, ModelScope, UrlCitation } from '@messages';
 
 export interface AnalysisResult {
   readonly toolName: string;
@@ -13,6 +13,8 @@ export interface AnalysisResult {
   /** Display-safe configured-resource paths delivered to the run (Sprint 12 Phase 6). */
   readonly requestedResources?: string[];
   readonly usage?: TokenUsage;
+  readonly serviceTiers?: InferenceServiceTiers;
+  readonly inferenceCalls?: InferenceCallEvidence[];
   readonly finishReason?: string;
   /** Retained conversation id, when the run asked for continuation (Workshop multi-turn). */
   readonly conversationId?: string;
@@ -43,6 +45,8 @@ export interface AnalysisResultOptions {
   usedGuides?: string[];
   requestedResources?: string[];
   usage?: TokenUsage;
+  serviceTiers?: InferenceServiceTiers;
+  inferenceCalls?: InferenceCallEvidence[];
   finishReason?: string;
   conversationId?: string;
   citations?: UrlCitation[];

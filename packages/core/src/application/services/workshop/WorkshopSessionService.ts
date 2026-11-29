@@ -30,6 +30,7 @@ import {
   WorkshopSelectableSessionScope,
   WorkshopSessionScope,
   WorkshopSessionSnapshot,
+  WorkshopPinnedModel,
   WorkshopStandingDirectiveFamily,
   WorkshopStandingDirectiveSummary,
   WorkshopToolId,
@@ -54,8 +55,10 @@ import {
   WorkshopReactionDelivery,
   WorkshopTurnBookmark,
   WorkshopTurnReaction,
-  WorkshopTurnReactionAuthor
+  WorkshopTurnReactionAuthor,
+  WorkshopTurnReactionSummary
 } from '@messages';
+import { workshopTurnBilling } from './session/WorkshopInferenceCallRecords';
 import type { WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
 import { withWorkshopProjectMemoryDelivery } from '@/application/services/workshop/session/WorkshopProjectMemoryDeliveryRecords';
 import { cloneWorkshopReactionDelivery } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
@@ -65,6 +68,7 @@ import {
   cloneWorkshopLocationsProposal
 } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
 import type { WorkshopLocationsGroupAnswer, WorkshopLocationsProposalCard } from '@messages';
+import * as categorySearchRecords from './categorySearch/WorkshopCategorySearchRecords';
 import * as passageSearchRecords from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
 import * as todoRows from '@/application/services/workshop/todos/WorkshopTodoStatusRows';
 import { isContextPathGroup, TokenUsage } from '@shared/types';
@@ -352,6 +356,7 @@ export class WorkshopSessionService {
   private readonly reactionLedger: WorkshopReactionLedger;
   /** Where each retained history stood at each commit (ADR 2026-09-30 §3). */
   private readonly retainedHistory: WorkshopRetainedHistoryLedger;
+  private pinnedModel?: WorkshopPinnedModel;
   private behavior: WorkshopConversationBehavior;
   /** System-prompt behavior that governed the latest committed persona reply. */
   private lastCommittedPersonaBehavior?: Pick<
@@ -382,6 +387,14 @@ export class WorkshopSessionService {
 
   getConversationBehavior(): WorkshopConversationBehavior {
     return { ...this.behavior };
+  }
+
+  getPinnedModel(): WorkshopPinnedModel | undefined {
+    return this.pinnedModel && { ...this.pinnedModel };
+  }
+
+  setPinnedModel(pin: WorkshopPinnedModel | undefined): void {
+    this.pinnedModel = pin && { ...pin };
   }
 
   /**
@@ -1368,6 +1381,10 @@ export class WorkshopSessionService {
     return this.participantRoster.hasHostConversation();
   }
 
+  hasPersonaConversation(): boolean {
+    return this.participantRoster.hasPersonaConversation();
+  }
+
   getHostConversationId(): string | undefined {
     return this.participantRoster.getHostConversationId();
   }
@@ -1585,7 +1602,9 @@ export class WorkshopSessionService {
       excerpt: WorkshopAnalysisInputProvenance;
       context: WorkshopAnalysisInputProvenance;
     },
-    model?: WorkshopTurnModel
+    model?: WorkshopTurnModel,
+    serviceTiers?: WorkshopTurn['serviceTiers'],
+    inferenceCalls?: WorkshopTurn['inferenceCalls']
   ): WorkshopToolReportCompletion | undefined {
     const active = this.activeRun;
     if (
@@ -1613,6 +1632,7 @@ export class WorkshopSessionService {
       usage: usage ? { ...usage } : undefined,
       truncated: truncated || undefined,
       model: model ? cloneTurnModel(model) : undefined,
+      ...workshopTurnBilling(serviceTiers, inferenceCalls),
       analysisInputs: analysisInputs ? cloneAnalysisInputs(analysisInputs) : undefined,
       excerptVersion: active.excerptVersion,
       actionableFindings: actionableFindings.length > 0
@@ -1880,7 +1900,11 @@ export class WorkshopSessionService {
     todoStatus?: todoRows.WorkshopReplyTodoStatusCommit,
     locationsProposal?: WorkshopLocationsProposalCard,
     passageSearch?: passageSearchRecords.WorkshopPassageSearchReplyCommit,
-    highlights?: WorkshopTurn['highlights']
+    highlights?: WorkshopTurn['highlights'],
+    serviceTiers?: WorkshopTurn['serviceTiers'],
+    inferenceCalls?: WorkshopTurn['inferenceCalls'],
+    replyPartStarts?: readonly number[],
+    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -1914,11 +1938,13 @@ export class WorkshopSessionService {
           : undefined,
       reportTurnId: active.reportTurnId ?? toolReportTurnId,
       content,
+      ...((isHost || isGuest) && replyPartStarts?.length && { replyPartStarts: [...replyPartStarts] }),
       timestamp: this.now(),
       usage: usage ? { ...usage } : undefined,
       citations: citations?.map((citation) => ({ ...citation })),
       truncated: truncated || undefined,
       model: model ? cloneTurnModel(model) : undefined,
+      ...workshopTurnBilling(serviceTiers, inferenceCalls),
       excerptVersion: active.excerptVersion,
       actionableFindings: (isHost || isGuest) && actionableFindings.length > 0
         ? cloneFindings(actionableFindings)
@@ -2006,6 +2032,7 @@ export class WorkshopSessionService {
       turn.locationsProposal = cloneWorkshopLocationsProposal(locationsProposal);
     }
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
+    categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
     todoRows.commitWorkshopReplyTodoStatusOnReply(isHost || isGuest, todoStatus, turn, (id, status, closedBy) => this.setTodoStatus(id, status, closedBy));
@@ -2068,6 +2095,11 @@ export class WorkshopSessionService {
    * Undefined for a tool run, its synthesis, or a sidecar: those answer no
    * writer message, so their trailer is `no-target`.
    */
+  isPersonaReplyRun(requestId: string): boolean {
+    const run = this.activeRun;
+    return run?.requestId === requestId && (run.target === 'host' || run.target === 'personaGuest');
+  }
+
   personaReplyReactionTarget(requestId: string): WorkshopTurn | undefined {
     const active = this.activeRun;
     if (active?.requestId !== requestId || (active.target !== 'host' && active.target !== 'personaGuest')
@@ -2159,7 +2191,12 @@ export class WorkshopSessionService {
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
 
-  /** A passage search (ADR 2026-11-20 D18, D20): the writer's Cancel on its card, and the mark on a delivery's request turn. */
+  /** A paid search: the writer's cancellation and the mark on a delivery's request turn (ADR 2026-11-20 D18, D20). */
+  cancelCategorySearch = (turnId: string): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, categorySearchRecords.cancelWorkshopCategorySearchOnTurn);
+  markCategorySearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, turn => categorySearchRecords.markWorkshopCategorySearchResultsTurn(turn, cardTurnId));
+
   cancelPassageSearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, passageSearchRecords.cancelWorkshopPassageSearchOnTurn);
   markPassageSearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
@@ -2264,20 +2301,29 @@ export class WorkshopSessionService {
   }
 
   /** Add (`true`) or remove (`false`) one of the writer's reactions on a turn (ADR 2026-11-07 D2). */
-  setWriterReaction(turnId: string, reaction: WorkshopReactionId, reacted: boolean): WorkshopReactionChange {
-    return reacted
-      ? this.reactionLedger.add({ turnId, reaction, author: { kind: 'writer' } }, this.turnLedger.find(turnId))
-      : this.reactionLedger.remove({ turnId, reaction, author: { kind: 'writer' } });
+  setWriterReaction(turnId: string, reaction: WorkshopReactionId, reacted: boolean, part?: number): WorkshopReactionChange {
+    const identity = { turnId, part, reaction, author: { kind: 'writer' as const } };
+    const turn = this.turnLedger.find(turnId);
+    return reacted ? this.reactionLedger.add(identity, turn) : this.reactionLedger.remove(identity, turn);
   }
 
   /** Remove one reaction by its identity: the writer's own, or Hide on a persona's (Q6). */
   removeReaction(identity: WorkshopReactionIdentity): WorkshopReactionChange {
-    return this.reactionLedger.remove(identity);
+    return this.reactionLedger.remove(identity, this.turnLedger.find(identity.turnId));
   }
 
   /** The stored reactions, defensively copied. */
   readRoomReactions(): WorkshopTurnReaction[] {
     return this.reactionLedger.list();
+  }
+
+  /** Visible reactions on the supplied turns, with the same speaker attribution as the room. */
+  readTurnReactionSummaries(turns: readonly Readonly<WorkshopTurn>[]): WorkshopTurnReactionSummary[] {
+    return this.reactionLedger.summaries(
+      turns,
+      (turnId) => this.turnLedger.find(turnId),
+      this.participantRoster.snapshot().host.personaId
+    );
   }
 
   /** The bookmarks themselves, for recall's live-room port (ADR 2026-11-05 D1). */
@@ -2414,6 +2460,7 @@ export class WorkshopSessionService {
       this.contextRevision = 0;
       this.attachmentCounter = 0;
     }
+    this.pinnedModel = undefined;
     this.passageScope.reset(options);
     this.turnLedger.reset();
     this.activeRun = undefined;
@@ -2457,6 +2504,7 @@ export class WorkshopSessionService {
     const retainedHistoryState = this.retainedHistory.exportState();
 
     const state: WorkshopSessionStateV1 = {
+      ...(this.pinnedModel && { pinnedModel: this.getPinnedModel() }),
       excerpt: passageState.excerpt,
       scope: passageState.scope,
       shelvedExcerpt: passageState.shelvedExcerpt,
@@ -2726,6 +2774,7 @@ export class WorkshopSessionService {
     // this shared barrier: degradation may reconcile them above it, but no
     // throwing work may cross below it. Everything after here is synchronous,
     // assignment-only installation of the fully reconciled room.
+    this.setPinnedModel(normalized.pinnedModel);
     this.contextAttachments = contextAttachments;
     this.contextRevision = normalized.revisions.context;
     this.roomRevision = mintRoomRevision();
@@ -2858,11 +2907,7 @@ export class WorkshopSessionService {
   ): WorkshopThreadTurnParts {
     return workshopThreadTurnParts(turns, {
       rewindability: (turnIds) => this.rewindPolicy().bubbleRewindability(turnIds),
-      reactions: (threadTurns) => this.reactionLedger.summaries(
-        threadTurns,
-        (turnId) => this.turnLedger.find(turnId),
-        this.participantRoster.snapshot().host.personaId
-      ),
+      reactions: (threadTurns) => this.readTurnReactionSummaries(threadTurns),
       widgetConfigs: (configIds) => this.widgetConfigLedger.summariesFor(configIds)
     }, alsoWidgetConfigIds);
   }
@@ -2926,6 +2971,7 @@ export class WorkshopSessionService {
       this.standingDirectiveLedger.list().map((directive) => directive.widgetConfigId)
     );
     return {
+      ...(this.pinnedModel && { pinnedModel: this.getPinnedModel() }),
       excerpt: passageState.excerpt ? excerptSnapshot(passageState.excerpt) : undefined,
       scope: passageState.scope,
       participantSubjectReady: this.getParticipantSubjectStatus().ready,

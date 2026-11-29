@@ -64,7 +64,7 @@ async function setup() {
       activeRunLabel: () => undefined,
       rewindCutForBubble: (turnId) => harness.session.rewindCutForBubble(turnId)
     }
-  ).registerRoutes(router, register);
+  ).registerRoutes(router, register, jest.fn());
   new WorkshopBookmarkHandler(
     harness.session,
     harness.log,

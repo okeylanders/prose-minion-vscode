@@ -6,6 +6,7 @@
  * `current.json` can never describe a room from two different moments.
  */
 
+import type { WorkshopEffectiveModel } from '@messages';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -60,6 +61,7 @@ import { ConversationArchiveEntryV1 } from '@orchestration/ConversationManager';
 import {
   WorkshopConversationDegradation,
   WorkshopPersonaId,
+  WorkshopSetModelPinMessage,
   WorkshopSessionSaveStatusMessage,
   WorkshopSessionRecoveryNoticeMessage,
   WorkshopSessionSummary,
@@ -647,6 +649,49 @@ export class WorkshopSessionPersistenceCoordinator {
       this.outputChannel.appendLine(`[WorkshopSessionPersistence] Rolling mirror pending: ${detail}`);
       this.emitSessionSaveStatus({ sessionId: checkpoint.sessionId, status: 'error', error: detail });
     }
+  }
+
+  /** Bind a header gesture to the room and model choices that were displayed. */
+  setModelPin(
+    request: WorkshopSetModelPinMessage['payload'],
+    readEffectiveModel: () => WorkshopEffectiveModel,
+    runActive: () => boolean,
+    prepareEffectiveModel?: () => Promise<void>
+  ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
+    if (runActive()) return Promise.resolve('run-active');
+    return this.serializeSessionOperation(async () => {
+      if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
+      if (runActive()) return 'run-active';
+      await prepareEffectiveModel?.();
+      if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
+      if (runActive()) return 'run-active';
+      // Read the authoritative tuple after metadata work and commit in the
+      // same synchronous step. Another tab does not share this room's queue.
+      const choice = readEffectiveModel();
+      if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
+        request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
+        request.settingReasoningEffort !== choice.settingReasoningEffort ||
+        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard') ||
+        (request.settingServiceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard')) {
+        return 'model-changed';
+      }
+      if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
+      if (request.pinned === choice.pinned) return 'unchanged';
+      const choiceChanges = choice.modelId !== choice.settingModelId ||
+        (choice.serviceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard') ||
+        choice.reasoningEffort !== choice.settingReasoningEffort;
+      if (!request.pinned && choiceChanges && request.unpinMode !== 'confirmed'
+        && (request.unpinMode !== 'unavailable' || choice.available !== false)) {
+        return 'unpin-confirmation-required';
+      }
+      this.session.setPinnedModel(request.pinned ? {
+        modelId: choice.modelId,
+        serviceTier: choice.serviceTier ?? 'standard',
+        ...(choice.reasoningEffort && { reasoningEffort: choice.reasoningEffort })
+      } : undefined);
+      this.markDirty('model-pin');
+      return 'updated';
+    });
   }
 
   /** Mark one fully committed mutation for ordered rolling autosave. */

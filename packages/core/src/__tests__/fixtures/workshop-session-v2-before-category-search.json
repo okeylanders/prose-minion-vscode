@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 2,
+  "sessionId": "room-2",
+  "title": "Brass lamp",
+  "createdAt": "2026-09-30T12:00:00.000Z",
+  "updatedAt": "2026-09-30T12:00:00.000Z",
+  "savedAt": "2026-09-30T12:00:00.000Z",
+  "temporal": {
+    "schemaVersion": 1,
+    "startedAt": "2026-09-30T12:00:00.000Z",
+    "timezone": "America/Chicago",
+    "lastActivityAt": "2026-09-30T12:00:00.000Z",
+    "personaNotices": []
+  },
+  "summary": {
+    "hostPersonaId": "jill",
+    "participantPersonaIds": [
+      "jill"
+    ],
+    "turnCount": 4,
+    "excerptWordCount": 7,
+    "scope": "excerpt",
+    "excerptLabel": "Pasted excerpt",
+    "excerptIdentity": "3b489e50ac5607d3f93a75db728999562ad49d1539ff8435b714774a8f338eda",
+    "preview": "Let me look for the light sources in this excerpt."
+  },
+  "workshop": {
+    "pinnedModel": {
+      "modelId": "google/gemini-4-neon",
+      "serviceTier": "economy",
+      "reasoningEffort": "low"
+    },
+    "excerpt": {
+      "text": "A brass lamp glowed beside the door.",
+      "version": 1,
+      "source": {
+        "kind": "manual"
+      },
+      "pinnedAt": 1790769600000
+    },
+    "scope": "excerpt",
+    "contextAttachments": [],
+    "pendingMessageAttachments": [],
+    "threadArtifacts": [],
+    "revisions": {
+      "excerpt": 1,
+      "replacementCount": 0,
+      "context": 0
+    },
+    "counters": {
+      "attachment": 0,
+      "threadArtifact": 0,
+      "turn": 4,
+      "todo": 0,
+      "widgetConfig": 0,
+      "standingDirective": 0
+    },
+    "widgetConfigs": [],
+    "standingDirectives": [],
+    "writerSources": {
+      "host": [
+        {
+          "kind": "pin",
+          "origin": "writer",
+          "label": "Pasted excerpt",
+          "sizeChars": 36,
+          "isEstimate": true,
+          "excerptVersion": 1,
+          "deliveredAt": 1790769600000
+        }
+      ],
+      "tools": {},
+      "guests": []
+    },
+    "turns": [
+      {
+        "id": "turn-1-system-1790769600000",
+        "role": "system",
+        "kind": "divider",
+        "participant": "session",
+        "artifact": "session_start",
+        "excerptVersion": 0,
+        "content": "Session started Wednesday, September 30, 2026 at 7:00:00 AM CDT (America/Chicago).",
+        "timestamp": 1790769600000
+      },
+      {
+        "id": "turn-2-system-1790769600000",
+        "role": "system",
+        "kind": "divider",
+        "participant": "session",
+        "artifact": "session_start",
+        "excerptVersion": 1,
+        "content": "Session started.",
+        "timestamp": 1790769600000
+      },
+      {
+        "id": "turn-3-user-1790769600000",
+        "role": "user",
+        "kind": "message",
+        "participant": "writer",
+        "artifact": "persona_message",
+        "content": "Where is the light coming from?",
+        "timestamp": 1790769600000,
+        "excerptVersion": 1,
+        "behavior": {
+          "interactionMode": "balanced",
+          "expressionLevel": "full",
+          "relationalDepth": "attuned",
+          "carryCuesThroughSession": true,
+          "proactiveAssistance": true
+        }
+      },
+      {
+        "id": "turn-4-assistant-1790769600000",
+        "role": "assistant",
+        "kind": "message",
+        "participant": "host",
+        "artifact": "persona_message",
+        "personaId": "jill",
+        "personaLabel": "Jill",
+        "content": "Let me look for the light sources in this excerpt.",
+        "timestamp": 1790769600000,
+        "usage": {
+          "promptTokens": 1320,
+          "completionTokens": 36,
+          "totalTokens": 1356,
+          "cachedTokens": 1024,
+          "requestCount": 1,
+          "costUsd": 0.00079
+        },
+        "model": {
+          "scope": "assistant",
+          "requestedModelId": "google/gemini-4-neon",
+          "servedModelIds": [
+            "google/gemini-4-neon"
+          ]
+        },
+        "serviceTiers": {
+          "requested": "economy",
+          "served": [
+            "economy"
+          ]
+        },
+        "inferenceCalls": [
+          {
+            "purpose": "reply",
+            "requestedModelId": "google/gemini-4-neon",
+            "calledServiceTier": "economy",
+            "billedCostUsd": 0.00079,
+            "promptTokens": 1320,
+            "cachedPromptTokens": 1024,
+            "outputTokens": 36
+          }
+        ],
+        "excerptVersion": 1,
+        "behavior": {
+          "interactionMode": "balanced",
+          "expressionLevel": "full",
+          "relationalDepth": "attuned",
+          "carryCuesThroughSession": true,
+          "proactiveAssistance": true
+        },
+        "trailerOutcomes": {
+          "passageSearch": {
+            "cards": 1,
+            "dropped": []
+          }
+        },
+        "passageSearchRequest": {
+          "question": "Where does the light come from?",
+          "scopes": [
+            {
+              "kind": "excerpt"
+            }
+          ]
+        }
+      }
+    ],
+    "participants": {
+      "host": {
+        "personaId": "jill",
+        "conversationKey": "host"
+      },
+      "toolSidecars": [],
+      "personaGuests": [],
+      "chatTarget": {
+        "kind": "host"
+      }
+    },
+    "todos": [],
+    "reactions": [
+      {
+        "turnId": "turn-4-assistant-1790769600000",
+        "reaction": "heart",
+        "author": {
+          "kind": "writer"
+        },
+        "createdAt": 1790769600000
+      }
+    ],
+    "retainedHistoryMarks": [
+      {
+        "turnId": "turn-4-assistant-1790769600000",
+        "conversationKey": "host",
+        "messageCount": 2,
+        "contextSourceCount": 0,
+        "writerSourceCount": 1,
+        "contextRevision": 0,
+        "origin": "commit"
+      }
+    ],
+    "lastCommittedPersonaBehavior": {
+      "interactionMode": "balanced",
+      "expressionLevel": "full",
+      "relationalDepth": "attuned"
+    }
+  },
+  "conversations": [
+    {
+      "key": "host",
+      "routingKey": "09c42e13-80b3-4e82-a38e-0292682e6633",
+      "toolName": "workshop_persona_jill",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Where is the light coming from?"
+        },
+        {
+          "role": "assistant",
+          "content": "Let me look for the light sources in this excerpt.\n\n<prose-minion-passage-search>\n<question>Where does the light come from?</question>\n<excerpt/>\n</prose-minion-passage-search>"
+        }
+      ],
+      "lastActivity": 1795922951576,
+      "contextSources": [],
+      "nextArtifactNumber": 0
+    }
+  ]
+}

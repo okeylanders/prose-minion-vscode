@@ -389,14 +389,13 @@ that reply's own participant, each triple at most once, bounded.
 
 ### D7. Transcripts and recall
 
-- **The shared projection omits reactions.** `projectWorkshopTranscript`
-  and `projectWorkshopTranscriptTurn` add nothing for them, with a test,
-  as the bookmark-recall ADR decided for bookmarks: what a persona may read
-  of a saved session does not grow, and the export's format does not move.
-- A reaction-only reply is a turn like any other; it projects as its host
-  line.
-- Adding reactions to the writer's export (an export-only layer, never the
-  shared projection) is a possible follow-up (**Q9**).
+**Amended 2026-11-29.** The writer's document includes the reactions visible in the room at export time. Export reads the live reaction ledger alongside the projected thread and associates reactions with their target turns. Hide removes a persona reaction from the ledger, so the next export omits it.
+
+- HTML uses the thread's placement. A persona's bubble carries reactions in its footer corner. A writer's bubble carries a tapback on its corner. Static markup uses the live thread's styles, with source parity checked by the CSS mirror test.
+- Markdown puts one compact line beneath each reacted-to message, with a glyph and author for each reaction. JSON adds an optional reactions array on the corresponding entry and advances the transcript's own `formatVersion`. An entry with no reactions omits the array.
+- `projectWorkshopTranscript` and `projectWorkshopTranscriptTurn` continue to project the same room text for recall. A reaction-only reply projects as its host line. Reaction decoration and the writer's current display name are added only during export.
+
+[Settlement for #43](../../.todo/features/feature-workshop-reactions-in-export/README.md)
 
 ### D8. The writer's surface and accessibility
 
@@ -482,8 +481,7 @@ decision.
   `proseMinion.workshop.reactions.personas` (default on). Off drops the
   prompt section and judges any trailer `reactions-off`. The writer's own
   reactions stay; their delivery is not a setting.
-- **Q9. Reactions in the writer's export?** *Recommend not in this epic*
-  (D7); a follow-up in `.todo` if he wants it.
+- **Q9. Reactions in the writer's export?** *Settled 2026-11-28.* Yes, in HTML, Markdown and JSON. D7 describes the export layer and its boundary with persona recall.
 - **Q10. Can the writer react to a reaction-only reply's slim line?**
   *Recommend no:* there is nothing there to react to but the reaction.
 
@@ -595,3 +593,21 @@ reaction", deep in a long system prompt with no worked example.
 **No live model calls in this slice.** Okey tests live in VS Code, and the
 live pass (Slice 4) tunes again from his counts.
 
+
+## Addendum 2026-11-29 · One persona reply drawn as several messages
+
+**Decision for #41.** A host or guest can use a line containing only `<prose-minion-split/>` between substantial parts of a final reply. Each part can receive a writer reaction (S1). Copy, Save and Bookmark act on the complete reply (S2). Expression level governs how readily personas split a reply (S3). This instruction also applies when the writer turns off persona reactions. Teach the marker as a way to answer several distinct points. The host and guest prompts teach the same marker. A sync test checks it alongside the part bounds in `PROMPT_BUDGETS`.
+
+### Read the reply once
+
+Extract the existing trailers before interpreting a boundary in the remaining prose. Recognize the reserved marker outside Markdown code fences. In a code fence it is literal text. Register it alongside the other persona frames in `RESERVED_PERSONA_FRAME` so that writer input, attachments and capability evidence cannot create boundaries. The host accepts up to four parts and requires at least 24 UTF-16 code units of trimmed prose in each. It folds short or excess fragments into adjacent prose. A split turn stores the start offsets of parts two through four in the optional `replyPartStarts` array. Offsets refer to the complete, marker-free content, with two newlines between parts. The persisted bounds are fixed so future prompt-budget changes can still read old rooms. A malformed or failed split leaves the writer's reply legible.
+
+The stream and committed renderer use the same boundary rules. A partial marker waits for the rest of its line. The first bubble carries the speaker and model. The last holds the reply footer, including edit offers and widgets. Grouped bubbles share their parent turn's identity. The stored turn, model history, context count, Rewind mark, Branch and recall each represent the reply once. Export draws each part in its original order within that one reply. Reading, copying and exporting prose omit recognized boundary lines.
+
+### React to a part of the reply
+
+Extend a writer's reaction identity to `(turnId, part?, author, reaction)`. An explicit part is its zero-based index within the reply. The host validates that the turn is reactable and the selected part exists. An absent part continues to mean the whole reply, including when an older turn is restored. A persona still reacts to the writer message its reply answered. The same optional part travels through add, remove, delivery and export so a reaction on one part can coexist with the same reaction on another.
+
+The next eligible persona run identifies the selected part in human terms, for example “your second message”. Delivery remains attached to the receiving turn and respects room visibility. Removing the parent in Rewind also removes its part reactions. Keeping a turn in Branch preserves their positions. Session fields for presentation and reaction identity are optional and exact, with `schemaVersion` preserved. The codec must read a real saved room from before either field was introduced. Logs use ids, positions, counts and closed outcomes.
+
+[Settled decisions for #41](../../.todo/features/feature-workshop-persona-split-replies/README.md)

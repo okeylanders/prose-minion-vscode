@@ -1,4 +1,5 @@
 import { AIResourceManager } from '@orchestration/AIResourceManager';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { MessageHandler } from '@/application/handlers/MessageHandler';
 import { ConfigurationHandler } from '@/application/handlers/domain/ConfigurationHandler';
 import { CoreServices } from '@/application/handlers/MessageHandlerContracts';
@@ -723,6 +724,48 @@ describe('MessageHandler assembly', () => {
     expect(
       assembly.services.workshopConversationSettingsService.syncFromSettings
     ).toHaveBeenCalledTimes(1);
+  });
+
+  it('projects each live room’s own pin after catalog refresh and external settings changes', async () => {
+    const first = createTestAssembly();
+    const second = createTestAssembly();
+    const settings = { assistantModel: 'test/setting' };
+    first.platform.settings.get = createFakeSettings(settings).get;
+    second.platform.settings.get = first.platform.settings.get;
+    first.services.workshopSessionService.setPinnedModel({ modelId: 'test/pin' });
+    const postFirst = jest.fn().mockResolvedValue(undefined);
+    const postSecond = jest.fn().mockResolvedValue(undefined);
+    const tabA = createHandler(first, postFirst);
+    const tabB = createHandler(second, postSecond);
+    const previousFetch = global.fetch;
+    const latest = (post: jest.Mock) => post.mock.calls.map(([message]) => message)
+      .filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).pop()?.payload.effectiveModel;
+    try {
+      global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: 'test/setting' }] }) });
+      OpenRouterModels.clearCache();
+      await OpenRouterModels.fetchModels();
+      expect(latest(postFirst)).toMatchObject({ modelId: 'test/pin', pinned: true, available: false });
+      expect(latest(postSecond)).toMatchObject({ modelId: 'test/setting', pinned: false, available: true });
+
+      settings.assistantModel = 'test/new-setting';
+      for (const tab of [tabA, tabB]) {
+        tab.handleConfigurationChange(section => section === 'proseMinion.assistantModel');
+      }
+      expect(latest(postFirst)).toMatchObject({ modelId: 'test/pin', settingModelId: 'test/new-setting' });
+      expect(latest(postSecond)).toMatchObject({ modelId: 'test/new-setting' });
+
+      tabA.dispose();
+      postFirst.mockClear();
+      OpenRouterModels.clearCache();
+      expect(latest(postFirst)).toBeUndefined();
+      expect(latest(postSecond).available).toBeUndefined();
+      // Let the config watcher's scheduled model-data broadcast settle under the fake catalog.
+      await new Promise(resolve => setTimeout(resolve, 75));
+    } finally {
+      tabB.dispose();
+      global.fetch = previousFetch;
+      OpenRouterModels.clearCache();
+    }
   });
 
   it('tells the webview the memory list size changed, and rebuilds no prompt for it (ADR 2026-11-17 D9)', async () => {

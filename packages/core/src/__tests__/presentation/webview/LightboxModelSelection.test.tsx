@@ -246,6 +246,7 @@ describe('reading waits for the selected model to be saved and confirmed (PR #14
     openPicker();
     await settle();
     pick('Expensive new model');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     await settle();
     expect(host.pendingWrites()).toBe(1);
     expect(screen.getByRole('button', { name: /Current model: Expensive new model/ })).not.toBeNull();
@@ -287,6 +288,7 @@ describe('reading waits for the selected model to be saved and confirmed (PR #14
     openPicker();
     await settle();
     pick('Expensive new model');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Done' }));
     await settle();
     // A lens toggle asks again while the selection saves; the host can only price the model it still has.
     // Group C's lenses all off (genre, and Slice 4's lineage and Spark), so a press makes five calls (A, B, D, E and F).

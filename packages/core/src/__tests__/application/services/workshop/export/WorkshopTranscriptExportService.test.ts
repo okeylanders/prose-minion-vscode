@@ -21,7 +21,7 @@ describe('WorkshopTranscriptExportService', () => {
     );
     const disk = files();
     const service = new WorkshopTranscriptExportService(
-      { readRoomLedger: () => turns, readBookmarkedTurnIds: () => new Set<string>() },
+      { readRoomLedger: () => turns, readBookmarkedTurnIds: () => new Set<string>(), readTurnReactionSummaries: () => [] },
       disk,
       () => FIXTURE_EPOCH
     );
@@ -41,7 +41,7 @@ describe('WorkshopTranscriptExportService', () => {
   ] as const)('renders %s to a .%s file', async (format, extension, marker) => {
     const disk = files();
     const service = new WorkshopTranscriptExportService(
-      { readRoomLedger: () => [writerTurn('u-1', { content: 'Hello.' })], readBookmarkedTurnIds: () => new Set<string>() },
+      { readRoomLedger: () => [writerTurn('u-1', { content: 'Hello.' })], readBookmarkedTurnIds: () => new Set<string>(), readTurnReactionSummaries: () => [] },
       disk,
       () => FIXTURE_EPOCH
     );
@@ -62,6 +62,7 @@ describe('WorkshopTranscriptExportService', () => {
     const service = new WorkshopTranscriptExportService(
       {
         readBookmarkedTurnIds: () => new Set<string>(),
+        readTurnReactionSummaries: () => [],
         readRoomLedger: () => [fixtureTurn('s-1', {
           role: 'system',
           kind: 'divider',

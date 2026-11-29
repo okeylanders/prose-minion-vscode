@@ -1,3 +1,4 @@
+import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
@@ -96,9 +97,10 @@ export type WorkshopDirectedRun = WorkshopEditOfferDirectedRun | WorkshopResults
  */
 export interface WorkshopResultsDeliveryRun {
   readonly resultsDelivery: {
+    readonly kind?: 'passage' | 'category';
     readonly frame: (window: CapabilityContextWindow | undefined) => string | undefined;
     readonly markRequestTurn: (turnId: string) => WorkshopTurn | undefined;
-    readonly completion: () => Pick<WorkshopRunCompletionInput, 'notAdopted' | 'passageSearchDelivery'>;
+    readonly completion: () => Pick<WorkshopRunCompletionInput, 'notAdopted' | 'passageSearchDelivery' | 'categorySearchDelivery'>;
   };
   readonly displayText: string;
   readonly message: string;
@@ -253,6 +255,8 @@ export interface WorkshopSliceCompositionDependencies {
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
 export interface WorkshopSliceHostEffects {
+  readEffectiveModel: () => WorkshopEffectiveModel;
+  prepareEffectiveModel?: () => Promise<void>;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (

@@ -348,9 +348,8 @@ export class WordFrequency {
           topAdverbs: lists.adverbs,
           ...(opts.includePosOccurrences ? { occurrences } : {})
         };
-      } catch (e: any) {
-        const msg = e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e);
-        this.log?.(`[WordFrequency] POS tagger initialization failed: ${msg}`);
+      } catch {
+        this.log?.('[WordFrequency] POS tagger initialization failed');
         pos = { mode: 'unavailable' };
       }
     }

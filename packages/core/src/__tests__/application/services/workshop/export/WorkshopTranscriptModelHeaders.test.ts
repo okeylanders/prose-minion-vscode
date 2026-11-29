@@ -270,7 +270,7 @@ describe('what the header label never reaches', () => {
 
     const files = { writeNew: jest.fn(async () => ({ absolutePath: '/x/keeper.md', relativePath: 'keeper.md' })) };
     await new WorkshopTranscriptExportService(
-      { readRoomLedger: () => room, readBookmarkedTurnIds: () => new Set<string>() },
+      { readRoomLedger: () => room, readBookmarkedTurnIds: () => new Set<string>(), readTurnReactionSummaries: () => [] },
       files,
       () => FIXTURE_EPOCH,
       label

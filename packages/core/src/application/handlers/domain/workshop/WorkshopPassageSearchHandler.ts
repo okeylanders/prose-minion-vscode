@@ -1,5 +1,5 @@
 /**
- * Owns a persona's passage-search card (ADR 2026-11-20 D19–D21): the 26th
+ * Owns a persona's paid search cards (Passage and Category, ADR 2026-11-20 D19–D21): the 26th
  * composed route owner.
  *
  * - **Ids in, an answer by `requestId` out.** Every route names the room
@@ -49,7 +49,7 @@ import {
   type WorkshopPassageSearchProgress,
   type WorkshopPassageSearchProgressMessage,
   type WorkshopPassageSearchRefusal,
-  type WorkshopPassageSearchRequest,
+
   type WorkshopPassageSearchResultMessage,
   type WorkshopPassageSearchResultOutcome,
   type WorkshopPassageSearchRunPayload,
@@ -61,15 +61,11 @@ import {
   workshopPassageSearchCountsWords
 } from '@shared/constants/workshopPassageSearchWords';
 import type { PassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
-import type { PassageSearchPlan, PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
-import {
-  workshopPassageSearchEngineRequest,
-  workshopPassageSearchEstimateView
-} from '@/application/services/workshop/passageSearch/WorkshopPassageSearchEngineRequest';
+import type { WorkshopCategorySearchPort } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
+import { planWorkshopPaidSearch, type WorkshopPaidSearchHeld, type WorkshopPaidSearchPlan } from '@handlers/domain/workshop/WorkshopPaidSearchPlan';
+import { workshopCategorySearchCountsWords } from '@shared/constants/workshopCategorySearchWords';
 import type { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';
-import { workshopPassageSearchCounts, workshopPassageSearchView } from '@handlers/domain/workshop/WorkshopPassageSearchResultView';
-import { workshopPassageSearchStatus, type WorkshopPassageSearchWindowCard } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
-import { isWorkshopPassageSearchFullyRead, workshopPassageSearchCoverage } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchCoverage';
+import { workshopPaidSearchRequest, workshopPassageSearchStatus, type WorkshopPaidSearchRequest, type WorkshopPassageSearchWindowCard } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
 import type { WorkshopPassageSearchListing } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { workshopEditOfferAuthorTarget } from '@handlers/domain/workshop/WorkshopEditOfferHandler';
 import type { WorkshopMutationRouteRegistrar } from '@handlers/domain/workshop/WorkshopRouteContracts';
@@ -83,6 +79,7 @@ import {
 
 /** The one engine, the authoritative listing a request is settled against, and the shared report export: built in `extension.ts`. */
 export interface WorkshopPassageSearchPorts {
+  readonly category?: WorkshopCategorySearchPort;
   readonly engine: Pick<PassageSearchEngine, 'plan' | 'run'>;
   readonly listing: WorkshopPassageSearchListing;
   readonly reports: Pick<PassageSearchReportExport, 'save'>;
@@ -94,6 +91,8 @@ export interface WorkshopPassageSearchSession {
   getExcerpt(): Pick<WorkshopExcerpt, 'text'> | undefined;
   getSelectedPersonaId(): WorkshopPersonaId;
   isLivePersonaGuest(personaId: WorkshopPersonaId): boolean;
+  cancelCategorySearch?(turnId: string): WorkshopTurn | undefined;
+  markCategorySearchResultsTurn?(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
   cancelPassageSearch(turnId: string): WorkshopTurn | undefined;
   markPassageSearchResultsTurn(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
 }
@@ -103,7 +102,7 @@ export interface WorkshopPassageSearchEffects {
   markDirty(reason: string): void;
 }
 
-type Card = { readonly turn: WorkshopTurn; readonly card: WorkshopPassageSearchRequest };
+type Card = { readonly turn: WorkshopTurn; readonly card: WorkshopPaidSearchRequest };
 
 const LOG = '[WorkshopPassageSearchHandler]';
 const ID_CHARACTERS = 256;
@@ -177,14 +176,14 @@ export class WorkshopPassageSearchHandler {
     if ('reason' in found) {
       return this.refuse('estimate', payload, found);
     }
-    const planned = await this.plan(found.card);
+    const planned = await this.plan(found);
     if (payload.roomRevision !== this.session.readRoomRevision()) {
       return this.refuse('estimate', payload, { reason: 'room-changed' });
     }
     if ('reason' in planned) {
       return this.refuse('estimate', payload, planned);
     }
-    this.answer('estimate', payload, 'done', { estimate: workshopPassageSearchEstimateView(planned) });
+    this.answer('estimate', payload, 'done', { estimate: planned.estimate });
   }
 
   async handleRun(payload: WorkshopPassageSearchActionPayload): Promise<void> {
@@ -208,9 +207,9 @@ export class WorkshopPassageSearchHandler {
     if (!search) {
       return;
     }
-    let result: PassageSearchResult;
+    let result: WorkshopPaidSearchHeld;
     try {
-      const planned = await this.plan(found.card);
+      const planned = await this.plan(found);
       if (!this.stillOwns(search)) {
         // Another room took the slot's place while the plan was made: this Run is over, and frees only its own slot.
         this.slot.release(search);
@@ -220,11 +219,11 @@ export class WorkshopPassageSearchHandler {
         this.slot.release(search);
         return this.refuse('run', payload, planned);
       }
-      if (planned.planKey !== planKey) {
+      if (planned.estimate.planKey !== planKey) {
         // The price the writer saw no longer holds: the new one is shown, and nothing is sent (D20).
         this.slot.release(search);
         this.log(`run price-changed turn=${payload.turnId}`);
-        return this.answer('run', payload, 'price-changed', { estimate: workshopPassageSearchEstimateView(planned) });
+        return this.answer('run', payload, 'price-changed', { estimate: planned.estimate });
       }
       if (search.controller.signal.aborted) {
         this.slot.release(search);
@@ -233,14 +232,11 @@ export class WorkshopPassageSearchHandler {
       this.log(`run started turn=${payload.turnId} calls=${planned.estimate.calls} files=${planned.estimate.files}`);
       this.answer('run', payload, 'started');
       this.postState();
-      result = await this.ports!.engine.run(planned, {
-        signal: search.controller.signal,
-        onProgress: (progress) => this.reportProgress(search, { done: progress.calls.done, planned: progress.calls.planned, found: progress.found })
-      });
-    } catch (error) {
+      result = await planned.run(search.controller.signal, (progress) => this.reportProgress(search, progress));
+    } catch {
       const owned = this.stillOwns(search);
       this.slot.release(search);
-      this.log(`run failed turn=${payload.turnId} error=${error instanceof Error ? error.name : 'unknown'}`);
+      this.log(`run failed turn=${payload.turnId} reason=search-failed`);
       if (!owned) {
         return this.overtaken(payload);
       }
@@ -256,17 +252,17 @@ export class WorkshopPassageSearchHandler {
       return this.overtaken(payload);
     }
     this.results.hold(payload.turnId, result);
-    const view = workshopPassageSearchView(result, payload.turnId);
-    const counts = workshopPassageSearchCounts(view, result.requests);
-    this.log(`run finished turn=${payload.turnId} ended=${counts.ended} instances=${counts.instances} files=${counts.files} searched=${counts.searched ?? 0} `
-      + `answered=${counts.calls.answered} failed=${counts.calls.failed} cut=${counts.calls.cut} unsent=${counts.calls.unsent} cancelled=${counts.calls.cancelled ?? 0} dropped=${counts.dropped}`);
+    const facts = result.kind === 'passage'
+      ? `instances=${result.counts.instances} files=${result.counts.files} searched=${result.counts.searched ?? 0}`
+      : `words=${result.counts.words} occurrences=${result.counts.occurrences} files=${result.counts.files}`;
+    this.log(`run finished turn=${payload.turnId} kind=${result.kind} ended=${result.counts.ended} ${facts} answered=${result.counts.calls.answered} failed=${result.counts.calls.failed}`);
     // Only a search that read everything it planned is delivered by the host, only into an idle room (D21), and never
     // one whose Stop was acknowledged, whatever its result says: that waits for Send (PR #296 combined re-review).
     const auto = !this.slot.stopAcknowledged(search)
-      && isWorkshopPassageSearchFullyRead(workshopPassageSearchCoverage(view)) && this.room.activeRunLabel() === undefined;
+      && !result.partial && this.room.activeRunLabel() === undefined;
     const sent = auto ? await this.results.deliver(payload.turnId) : undefined;
     this.postState();
-    const words = workshopPassageSearchCountsWords(counts);
+    const words = result.kind === 'passage' ? workshopPassageSearchCountsWords(result.counts) : workshopCategorySearchCountsWords(result.counts);
     this.answer('run', payload, 'finished', {
       message: sent === undefined ? words
         : sent === true ? `${words} The results were sent.`
@@ -289,8 +285,11 @@ export class WorkshopPassageSearchHandler {
     if ('reason' in found) {
       return this.refuse('cancel', payload, found);
     }
-    if (this.session.cancelPassageSearch(payload.turnId)) {
-      this.effects.markDirty('passage search cancelled');
+    const cancelled = 'category' in found.card
+      ? this.session.cancelCategorySearch?.(payload.turnId)
+      : this.session.cancelPassageSearch(payload.turnId);
+    if (cancelled) {
+      this.effects.markDirty('category' in found.card ? 'category search cancelled' : 'passage search cancelled');
       this.postState();
     }
     this.log(`cancel turn=${payload.turnId}`);
@@ -329,9 +328,9 @@ export class WorkshopPassageSearchHandler {
       return this.refuse('open-report', payload, { reason: 'not-held' });
     }
     // One writer for every surface: the report is written from the shared view, which shows no exterior path.
-    const outcome = await this.ports.reports.save(workshopPassageSearchView(held, payload.turnId));
-    this.log(`open-report turn=${payload.turnId} outcome=${outcome.status}`);
-    if (outcome.status !== 'saved') {
+    const saved = await held.openReport().catch(() => false);
+    this.log(`open-report turn=${payload.turnId} outcome=${saved ? 'saved' : 'failed'}`);
+    if (!saved) {
       return this.refuse('open-report', payload, { reason: 'report-failed' });
     }
     this.answer('open-report', payload, 'done');
@@ -346,15 +345,19 @@ export class WorkshopPassageSearchHandler {
       return { reason: 'room-changed' };
     }
     const turn = this.session.readRoomLedger().find((candidate) => candidate.id === payload.turnId);
-    if (!turn?.passageSearchRequest) {
+    const card = workshopPaidSearchRequest(turn);
+    if (!turn || !card) {
       return { reason: 'no-card' };
+    }
+    if ('category' in card && (!this.ports.category || !this.session.cancelCategorySearch || !this.session.markCategorySearchResultsTurn)) {
+      return { reason: 'unavailable', message: 'Category Search isn’t available here.' };
     }
     // Only a search in this room is busy: one begun in a replaced room let go of the slot when the room went.
     const running = this.slot.live();
     if (running && !(besideASearch && running.turnId !== payload.turnId)) {
       return { reason: 'search-running' };
     }
-    return this.statusOf(payload) === 'pending' ? { turn, card: turn.passageSearchRequest } : { reason: 'not-pending' };
+    return this.statusOf(payload) === 'pending' ? { turn, card } : { reason: 'not-pending' };
   }
 
   private statusOf(payload: WorkshopPassageSearchActionPayload) {
@@ -368,14 +371,9 @@ export class WorkshopPassageSearchHandler {
     });
   }
 
-  private async plan(card: WorkshopPassageSearchRequest): Promise<PassageSearchPlan | Refused> {
-    const request = workshopPassageSearchEngineRequest(card, this.session.getExcerpt()?.text);
-    if (request === 'no-excerpt') {
-      return { reason: 'plan-refused', message: 'This room no longer has an excerpt to search.' };
-    }
+  private async plan({ turn, card }: Card): Promise<WorkshopPaidSearchPlan | Refused> {
     try {
-      const outcome = await this.ports!.engine.plan(request);
-      return outcome.kind === 'planned' ? outcome.plan : { reason: 'plan-refused', message: outcome.refusal.message };
+      return await planWorkshopPaidSearch(this.ports!, card, turn.id, this.session.getExcerpt()?.text);
     } catch {
       return { reason: 'search-failed' };
     }
@@ -399,7 +397,7 @@ export class WorkshopPassageSearchHandler {
   /** Whether the operation still holds the slot in the room it began in, and that room still holds its card. */
   private stillOwns(search: RunningSearch): boolean {
     return this.slot.owns(search)
-      && this.session.readRoomLedger().some((turn) => turn.id === search.turnId && turn.passageSearchRequest !== undefined);
+      && this.session.readRoomLedger().some((turn) => turn.id === search.turnId && workshopPaidSearchRequest(turn) !== undefined);
   }
 
   /** A Run whose room or window went while it awaited: it touches nothing; an open window hears that the room changed. */
@@ -449,7 +447,9 @@ export class WorkshopPassageSearchHandler {
   }
 
   private refuse(action: WorkshopPassageSearchAction, payload: WorkshopPassageSearchActionPayload, refused: Refused): void {
-    this.log(`${action} refused turn=${payload.turnId} reason=${refused.reason}`);
+    // A refused IPC can carry an arbitrary string where a turn id belongs.
+    const loggedTurn = /^turn-\d+-(?:assistant|user|system)-\d+$/.test(payload.turnId) ? ` turn=${payload.turnId}` : '';
+    this.log(`${action} refused${loggedTurn} reason=${refused.reason}`);
     this.answer(action, payload, 'refused', { reason: refused.reason, message: refused.message ?? WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS[refused.reason] });
   }
 

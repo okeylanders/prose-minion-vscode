@@ -3,13 +3,24 @@
  */
 
 import * as React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { SettingsOverlay } from '@components/SettingsOverlay';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 type OverlayOverrides = Partial<React.ComponentProps<typeof SettingsOverlay>>;
 
 describe('SettingsOverlay', () => {
   afterEach(cleanup);
+
+  const picker = (label: string) => screen.getByRole('button', { name: new RegExp(`^Browse ${label}`, 'i') });
+  const openPicker = (label: string) => {
+    fireEvent.click(picker(label));
+    return within(screen.getByRole('dialog'));
+  };
 
   const renderOverlay = (overrides: OverlayOverrides = {}) => {
     const onModelChange = jest.fn();
@@ -31,6 +42,7 @@ describe('SettingsOverlay', () => {
         vscode={{ postMessage: jest.fn(), getState: jest.fn(), setState: jest.fn() }}
         modelsSettings={{
           ...emptySettingsHook,
+          requestModelData: jest.fn(),
           settings: {
             assistantModel: 'anthropic/claude-sonnet-5',
             dictionaryModel: 'anthropic/claude-haiku-4.5',
@@ -87,11 +99,10 @@ describe('SettingsOverlay', () => {
   it('surfaces the dedicated Widget Model selection', () => {
     const { onModelChange, updateSetting } = renderOverlay();
 
-    const widgetLabel = screen.getByText('Widget Model').closest('label');
-    const widgetSelect = widgetLabel?.querySelector('select') as HTMLSelectElement;
-    expect(widgetSelect.value).toBe('anthropic/claude-sonnet-5');
-
-    fireEvent.change(widgetSelect, { target: { value: 'anthropic/claude-haiku-4.5' } });
+    expect(picker('Widget Model').textContent).toContain('Claude Sonnet 5');
+    const widget = openPicker('Widget Model');
+    fireEvent.click(widget.getByRole('button', { name: /^Claude Haiku 4.5/ }));
+    fireEvent.click(widget.getByRole('button', { name: 'Done' }));
     expect(onModelChange).toHaveBeenCalledWith('widget', 'anthropic/claude-haiku-4.5');
     const cacheSelect = screen.getByText('Claude Cache Duration').closest('label')?.querySelector('select')!;
     expect(cacheSelect.value).toBe('5m');
@@ -111,14 +122,20 @@ describe('SettingsOverlay', () => {
       modelSelections: { assistant: 'anthropic/claude-sonnet-5', proofread: PROOFREAD }
     });
 
-    const select = screen.getByText('Proofread Model').closest('label')?.querySelector('select') as HTMLSelectElement;
-    expect(select.value).toBe(PROOFREAD);
-    expect([...select.options].some((option) => option.value === '' || /Same as/.test(option.textContent ?? ''))).toBe(false);
+    expect(picker('Proofread Model').textContent).toContain('Proofread placeholder');
+    const proofread = openPicker('Proofread Model');
+    expect(proofread.queryByRole('button', { name: /Same as/ })).toBeNull();
     expect(screen.getByText(/Runs Proofread from the editor’s right-click menu/)).toBeTruthy();
 
-    fireEvent.change(select, { target: { value: 'anthropic/claude-sonnet-5' } });
+    fireEvent.click(proofread.getByRole('button', { name: /^Claude Sonnet 5/ }));
     expect(onModelChange).toHaveBeenCalledWith('proofread', 'anthropic/claude-sonnet-5');
     expect(onFollowModel).not.toHaveBeenCalled();
+  });
+
+  it('explains on the assistant model row that pinned Workshop sessions keep their model', () => {
+    renderOverlay();
+    const row = screen.getByText('Assistant Model (Prose / Dialogue)').closest('.settings-label');
+    expect(row?.textContent).toContain('Pinned Workshop sessions keep their own model.');
   });
 
   /** The Lightbox's own model (Slice 4L): placeholder ids for the Workshop's and the Lightbox's. */
@@ -129,15 +146,12 @@ describe('SettingsOverlay', () => {
       { id: WORKSHOP, label: 'Workshop placeholder' },
       { id: LIGHTBOX, label: 'Lightbox placeholder' }
     ];
-    const lightboxSelect = () =>
-      screen.getByText('Lightbox Model').closest('label')?.querySelector('select') as HTMLSelectElement;
 
     it('shows "Same as Workshop" with the Workshop’s model while the Lightbox has none of its own', () => {
       renderOverlay({ modelOptions, modelSelections: { assistant: WORKSHOP, lightbox: WORKSHOP }, followingModelScopes: ['lightbox'] });
 
-      const select = lightboxSelect();
-      expect(select.value).toBe('');
-      expect(select.selectedOptions[0].textContent).toBe('Same as Workshop (Workshop placeholder)');
+      expect(picker('Lightbox Model').textContent).toBe('Same as Workshop (Workshop placeholder)');
+      expect(openPicker('Lightbox Model').getByRole('button', { name: /^Same as Workshop/ }).getAttribute('aria-pressed')).toBe('true');
       expect(screen.getByText(/uses the Assistant Model above and follows it when it changes/)).toBeTruthy();
     });
 
@@ -146,13 +160,13 @@ describe('SettingsOverlay', () => {
         modelOptions, modelSelections: { assistant: WORKSHOP, lightbox: LIGHTBOX }, followingModelScopes: []
       });
 
-      const select = lightboxSelect();
-      expect(select.value).toBe(LIGHTBOX);
-      fireEvent.change(select, { target: { value: WORKSHOP } });
+      expect(picker('Lightbox Model').textContent).toBe('Lightbox placeholder');
+      const lightbox = openPicker('Lightbox Model');
+      fireEvent.click(lightbox.getByRole('button', { name: /^Workshop placeholder/ }));
       expect(onModelChange).toHaveBeenLastCalledWith('lightbox', WORKSHOP);
       expect(onModelChange).not.toHaveBeenCalledWith('assistant', expect.anything());
 
-      fireEvent.change(select, { target: { value: '' } });
+      fireEvent.click(lightbox.getByRole('button', { name: /^Same as Workshop/ }));
       expect(onFollowModel).toHaveBeenCalledWith('lightbox');
       expect(onModelChange).toHaveBeenCalledTimes(1);
     });
@@ -164,14 +178,12 @@ describe('SettingsOverlay', () => {
         modelSelections: { assistant: WORKSHOP, lightbox: LIGHTBOX, craft: WORKSHOP },
         followingModelScopes: ['craft']
       });
-      const craft = screen.getByText('Craft Flags Model').closest('label')?.querySelector('select') as HTMLSelectElement;
-
-      expect(craft.value).toBe('');
-      expect(craft.selectedOptions[0].textContent).toBe('Same as Workshop (Workshop placeholder)');
-      expect(lightboxSelect().value).toBe(LIGHTBOX);
-      fireEvent.change(craft, { target: { value: CRAFT } });
+      expect(picker('Craft Flags Model').textContent).toBe('Same as Workshop (Workshop placeholder)');
+      expect(picker('Lightbox Model').textContent).toBe('Lightbox placeholder');
+      const craft = openPicker('Craft Flags Model');
+      fireEvent.click(craft.getByRole('button', { name: /^Craft placeholder/ }));
       expect(onModelChange).toHaveBeenLastCalledWith('craft', CRAFT);
-      fireEvent.change(craft, { target: { value: '' } });
+      fireEvent.click(craft.getByRole('button', { name: /^Same as Workshop/ }));
       expect(onFollowModel).toHaveBeenCalledWith('craft');
       expect(onModelChange).not.toHaveBeenCalledWith('lightbox', expect.anything());
     });
@@ -184,13 +196,11 @@ describe('SettingsOverlay', () => {
         modelSelections: { assistant: WORKSHOP, proofread: PROOFREAD, helper: PROOFREAD },
         followingModelScopes: ['helper']
       });
-      const helper = screen.getByText('Helper Model').closest('label')?.querySelector('select') as HTMLSelectElement;
-
-      expect(helper.value).toBe('');
-      expect(helper.selectedOptions[0].textContent).toBe('Same as Proofread (Proofread placeholder)');
-      fireEvent.change(helper, { target: { value: HELPER } });
+      expect(picker('Helper Model').textContent).toBe('Same as Proofread (Proofread placeholder)');
+      const helper = openPicker('Helper Model');
+      fireEvent.click(helper.getByRole('button', { name: /^Helper placeholder/ }));
       expect(onModelChange).toHaveBeenLastCalledWith('helper', HELPER);
-      fireEvent.change(helper, { target: { value: '' } });
+      fireEvent.click(helper.getByRole('button', { name: /^Same as Proofread/ }));
       expect(onFollowModel).toHaveBeenCalledWith('helper');
       expect(onModelChange).not.toHaveBeenCalledWith('proofread', expect.anything());
     });
@@ -198,9 +208,9 @@ describe('SettingsOverlay', () => {
     it('offers no "Same as" choice on a scope that follows nothing', () => {
       renderOverlay({ modelOptions, modelSelections: { assistant: WORKSHOP } });
 
-      const assistant = screen.getByText('Assistant Model (Prose / Dialogue)').closest('label')?.querySelector('select') as HTMLSelectElement;
-      expect([...assistant.options].filter((option) => option.value === '' || /Same as/.test(option.textContent ?? ''))).toEqual([]);
-      expect(assistant.value).toBe(WORKSHOP);
+      expect(picker('Assistant Model').textContent).toBe('Workshop placeholder');
+      const assistant = openPicker('Assistant Model');
+      expect(assistant.queryByRole('button', { name: /^Same as/ })).toBeNull();
     });
   });
 });

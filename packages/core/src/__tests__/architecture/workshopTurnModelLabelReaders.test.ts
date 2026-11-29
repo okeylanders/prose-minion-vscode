@@ -8,6 +8,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import * as ts from 'typescript';
 
 const CORE_SRC = path.resolve(__dirname, '..', '..');
 
@@ -23,7 +24,12 @@ function sourceFiles(directory: string): string[] {
 
 const importers = (module: string) =>
   sourceFiles(CORE_SRC)
-    .filter((file) => new RegExp(`from '[^']*/${module}'`).test(fs.readFileSync(file, 'utf8')))
+    .filter((file) => {
+      const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest);
+      return source.statements.some(statement => ts.isImportDeclaration(statement)
+        && !statement.importClause?.isTypeOnly && ts.isStringLiteral(statement.moduleSpecifier)
+        && statement.moduleSpecifier.text.endsWith('/' + module));
+    })
     .map((file) => path.relative(CORE_SRC, file).split(path.sep).join('/'))
     .sort();
 
@@ -35,9 +41,8 @@ describe('who names a reply’s model in a header', () => {
     ]);
   });
 
-  it('reaches the export only through its Markdown and HTML renderers and the service', () => {
+  it('reaches the export only through its Markdown and HTML renderers', () => {
     expect(importers('WorkshopTranscriptModelHeader')).toEqual([
-      'application/services/workshop/export/WorkshopTranscriptExportService.ts',
       'application/services/workshop/export/WorkshopTranscriptHtml.ts',
       'application/services/workshop/export/WorkshopTranscriptMarkdown.ts'
     ]);

@@ -114,6 +114,14 @@ describe('the Lightbox model setting (Slice 4L): settings sync, both ways', () =
     expect(host.latestModelData('lightbox')).toMatchObject({ selections: { lightbox: LIGHTBOX }, following: ['craft', 'helper', 'passageSearch'] });
   });
 
+  it('the assistant picker shows the setting the room can pin while engine refresh is pending', async () => {
+    const host = await createHosts({ assistantModel: WORKSHOP });
+    host.values.assistantModel = `  ${WORKSHOP_NEXT}  `;
+    expect(host.manager.getResolvedModelSelections().assistant).toBe(WORKSHOP);
+    await host.handlers.workshop.sendModelData();
+    expect(host.latestModelData('workshop')).toMatchObject({ selections: { assistant: WORKSHOP_NEXT } });
+  });
+
   it('reports the shared scope defaults before the model manager has resolved selections', async () => {
     const host = await createHosts({ dictionaryModel: 'custom/dictionary', contextModel: '' });
     jest.spyOn(host.manager, 'getResolvedModelSelections').mockReturnValue({});
