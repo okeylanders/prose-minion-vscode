@@ -12,6 +12,8 @@
  *   <prefix>pill-composer.png           the Workshop composer with a file pill and a Pasted text pill, 900 px
  *   <prefix>pill-composer-narrow.png    the same composer held to 420 px
  *   <prefix>pill-states.png             a paste on its way in, then one the host refused
+ *   <prefix>passage-search-starting.png a running search before its first count
+ *   <prefix>passage-search-progress.png the same search at 1 of 5 calls
  * After only:
  *   after-pill-insert-focus.png         the icon button with keyboard focus
  */
@@ -67,6 +69,12 @@ const session = (pendingMessageAttachments) => ({
   }
 });
 
+/** The progress block with the panel's edge around it. */
+async function clipAround(locator) {
+  const box = await locator.boundingBox();
+  return { x: 0, y: Math.max(0, box.y - 70), width: 380, height: box.height + 110 };
+}
+
 async function sidebar(browser, errors) {
   const pagePath = path.resolve(outDir, `${prefix}sidebar.html`);
   fs.writeFileSync(pagePath, html('style="padding:8px"'));
@@ -89,6 +97,23 @@ async function sidebar(browser, errors) {
   await page.evaluate(() => document.querySelectorAll('*').forEach((element) => { element.scrollTop = 0; }));
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.resolve(outDir, `${prefix}passage-search.png`), fullPage: true });
+
+  // A running search: the estimate answered, Run pressed, then a progress message.
+  const sent = (type) => page.evaluate((wanted) => window.__pmPosted.filter((message) => message.type === wanted).slice(-1)[0]?.payload, type);
+  await page.getByRole('button', { name: 'Estimate' }).click();
+  const planRequest = await sent('passage_search_plan_request');
+  await post(page, { type: 'passage_search_plan', payload: {
+    requestId: planRequest.requestId, status: 'planned', planId: 'plan-1',
+    estimate: { model: 'wonderland/reader-small', files: 5, calls: 5, inputTokens: 21000, outputTokens: 3000, usd: 0.04, organizeAllowance: true, leftOut: { unreadable: 0, unsplittable: 0, empty: 0 } }
+  } });
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const runRequest = await sent('passage_search_run');
+  await page.waitForTimeout(250);
+  const progress = page.locator('.pm-ps-progress');
+  await page.screenshot({ path: path.resolve(outDir, `${prefix}passage-search-starting.png`), clip: await clipAround(progress) });
+  await post(page, { type: 'passage_search_progress', payload: { requestId: runRequest.requestId, calls: { planned: 5, done: 1 }, found: 7 } });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.resolve(outDir, `${prefix}passage-search-progress.png`), clip: await clipAround(progress) });
   await page.close();
 }
 

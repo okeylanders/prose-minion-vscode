@@ -14,7 +14,7 @@ import { SearchTab } from '@components/tabs/SearchTab';
 import { PassageSearchState, usePassageSearch, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { MessageType, PassageSearchEstimateView, PassageSearchResultView } from '@messages';
-import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchEstimateOutdated, passageSearchRunBlocked } from '@utils/passageSearchPanel';
+import { passageSearchAnnouncement, passageSearchEstimateBlocked, passageSearchEstimateOutdated, passageSearchProgressShare, passageSearchRunBlocked } from '@utils/passageSearchPanel';
 import { resetScopeSourceRequests, scopeSourceKindOfReply, settleScopeSourceRequest } from '@utils/scopeSourceRequests';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
@@ -301,6 +301,41 @@ describe('PassageSearchPanel', () => {
       expect(sent(MessageType.PASSAGE_SEARCH_STOP)).toEqual([{ requestId }]);
       expect(screen.getByRole('status').textContent).toContain('Stopping…');
       expect(described(button('Estimate'))).toBe('A search is running. Stop it, or wait for it to finish.');
+    });
+
+    it('draws the progress as a bar under its centered line: calls read of calls planned', () => {
+      const requestId = run();
+      const bar = screen.getByRole('progressbar', { name: 'Passage search progress' });
+      const fill = bar.querySelector<HTMLElement>('.pm-ps-bar-fill')!;
+      // No count yet: the bar only moves.
+      expect(bar.className).toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBeNull();
+      expect(document.querySelector('.pm-ps-progress-line')?.textContent).toBe('Starting the search…');
+
+      act(() => hook.handleProgress(answer(MessageType.PASSAGE_SEARCH_PROGRESS, { requestId, calls: { planned: 5, done: 1 }, found: 7 })));
+      expect(bar.className).not.toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBe('20');
+      expect(fill.style.width).toBe('20%');
+      // The line is drawn for the eye; the live region above says it once.
+      const line = document.querySelector('.pm-ps-progress-line')!;
+      expect(line.textContent).toBe('Reading 1 of 5 · 7 found');
+      expect(line.getAttribute('aria-hidden')).toBe('true');
+
+      fireEvent.click(button('Stop'));
+      expect(bar.className).toContain('is-indeterminate');
+      expect(bar.getAttribute('aria-valuenow')).toBeNull();
+    });
+
+    it('gives the share as a pure rule', () => {
+      const reading = (done: number, planned: number) =>
+        passageSearchProgressShare({ status: 'running', kind: 'search', stopping: false, progress: { calls: { planned, done }, found: 0 } });
+      expect(reading(0, 5)).toBe(0);
+      expect(reading(5, 5)).toBe(1);
+      expect(reading(9, 5)).toBe(1);
+      expect(reading(0, 0)).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'idle' })).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'running', kind: 'search', stopping: false })).toBeUndefined();
+      expect(passageSearchProgressShare({ status: 'running', kind: 'organize', stopping: false, progress: { calls: { planned: 1, done: 0 }, found: 0 } })).toBeUndefined();
     });
 
     it('announces the outcome, with how the run ended', () => {

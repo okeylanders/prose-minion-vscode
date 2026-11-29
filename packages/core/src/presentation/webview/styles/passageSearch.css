@@ -67,20 +67,58 @@
 
 .pm-ps-progress {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
-  margin: 12px 0;
+  margin: 14px 0;
+}
+
+.pm-ps-progress-line {
+  text-align: center;
   font-family: var(--pm-mono);
   font-size: 0.95em;
 }
 
-.pm-ps-spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--pm-border-2);
-  border-top-color: var(--pm-primary);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+/* Calls read of calls planned. */
+.pm-ps-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pm-border-2);
+}
+
+.pm-ps-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pm-primary);
+  transition: width 0.3s ease;
+}
+
+/* No count to draw: a short run of the bar travels its length. */
+.pm-ps-bar.is-indeterminate .pm-ps-bar-fill {
+  position: absolute;
+  width: 35%;
+  animation: pm-ps-bar-travel 1.4s ease-in-out infinite;
+}
+
+@keyframes pm-ps-bar-travel {
+  from { left: -35%; }
+  to { left: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-ps-bar-fill {
+    transition: none;
+  }
+
+  .pm-ps-bar.is-indeterminate .pm-ps-bar-fill {
+    left: 0;
+    width: 100%;
+    opacity: 0.45;
+    animation: none;
+  }
 }
 
 .pm-ps-organize {

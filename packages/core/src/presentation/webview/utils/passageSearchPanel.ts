@@ -49,6 +49,19 @@ export function passageSearchRunBlocked(state: Pick<PanelState, 'plan' | 'run'>)
   return undefined;
 }
 
+/**
+ * How far a running search has read, 0 to 1: calls answered of calls
+ * planned. Undefined when there is no count to draw: before the first
+ * progress, while stopping, and for the organizing pass (one call).
+ */
+export function passageSearchProgressShare(run: PassageSearchState['run']): number | undefined {
+  if (run.status !== 'running' || run.stopping || run.kind !== 'search' || !run.progress) {
+    return undefined;
+  }
+  const { planned, done } = run.progress.calls;
+  return planned > 0 ? Math.min(1, Math.max(0, done / planned)) : undefined;
+}
+
 /** The live region's line: progress while running, else the newest outcome. */
 export function passageSearchAnnouncement(state: PanelState): string {
   if (state.run.status === 'running') {

@@ -37,6 +37,7 @@ import {
   passageSearchAnnouncement,
   passageSearchEstimateBlocked,
   passageSearchEstimateOutdated,
+  passageSearchProgressShare,
   passageSearchReportNotice,
   passageSearchRunBlocked
 } from '@utils/passageSearchPanel';
@@ -53,6 +54,7 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, 
   const estimateBlocked = passageSearchEstimateBlocked(passageSearch);
   const runBlocked = passageSearchRunBlocked(passageSearch);
   const announcement = passageSearchAnnouncement(passageSearch);
+  const progressShare = passageSearchProgressShare(run);
 
   const pressEstimate = React.useCallback(() => {
     if (!estimateBlocked) {
@@ -193,15 +195,26 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, 
       <div className="pm-ps-sr" role="status" aria-live="polite">{announcement}</div>
 
       {running && (
-        <div className="pm-ps-progress" aria-hidden="true">
-          <span className="pm-ps-spinner" />
-          <span>
+        <div className="pm-ps-progress">
+          {/* The words are the live region's above; here they are drawn, centered over the bar. */}
+          <span className="pm-ps-progress-line" aria-hidden="true">
             {run.stopping
               ? 'Stopping…'
               : run.kind === 'organize'
                 ? 'Organizing the results…'
                 : run.progress ? passageSearchProgressLine(run.progress) : 'Starting the search…'}
           </span>
+          {/* Calls read of calls planned. With no count yet, or none to give (stopping, organizing), the bar only moves. */}
+          <div
+            className={`pm-ps-bar${progressShare === undefined ? ' is-indeterminate' : ''}`}
+            role="progressbar"
+            aria-label="Passage search progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressShare === undefined ? undefined : Math.round(progressShare * 100)}
+          >
+            <span className="pm-ps-bar-fill" style={progressShare === undefined ? undefined : { width: `${progressShare * 100}%` }} />
+          </div>
         </div>
       )}
 
