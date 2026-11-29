@@ -22,6 +22,7 @@ export interface WorkshopTurnThreadFrames {
   readonly directive: readonly string[];
   /** A passage search's results, delivered (ADR 2026-11-20 D21): in the directive's place, under its own piece. */
   readonly results?: readonly string[];
+  readonly resultsKind?: 'passage' | 'category';
   /** The edit-offer reminder. */
   readonly reminders: readonly string[];
   /** The `<workshop-trailer-outcomes>` line (ADR 2026-11-17 D14). */
@@ -35,7 +36,7 @@ export function tallyWorkshopThreadFrames(
 ): string[] {
   tally?.add('context.message-attachments', ...frames.attachments);
   tally?.add('room.directive', ...frames.directive);
-  tally?.add('room.passage-search', ...(frames.results ?? []));
+  tally?.add(frames.resultsKind === 'category' ? 'room.category-search' : 'room.passage-search', ...(frames.results ?? []));
   tally?.add('room.reminders', ...frames.reminders);
   tally?.add('room.trailer-outcomes', ...frames.trailerOutcomes);
   return [...frames.attachments, ...frames.directive, ...(frames.results ?? []), ...frames.reminders, ...frames.trailerOutcomes];

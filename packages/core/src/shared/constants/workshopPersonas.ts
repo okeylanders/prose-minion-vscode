@@ -146,6 +146,10 @@ export const WORKSHOP_TODO_STATUS_PROMPT_PATH =
 export const WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH =
   'workshop-personas/passage-search-request.md';
 
+/** A separately billed Category Search that a host or guest can ask the writer to run. */
+export const WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH =
+  'workshop-personas/category-search-request.md';
+
 /** The ask-only highlights trailer, available to hosts and guests with a file-backed excerpt. */
 export const WORKSHOP_HIGHLIGHTS_PROMPT_PATH =
   'workshop-personas/highlights.md';
@@ -296,7 +300,8 @@ export function workshopPersonaSystemPromptPaths(
     // A persona may mark the writer's to-dos, here and in saved sessions (ADR 2026-11-19 D2): host and guest, always.
     // And may ask for a passage search, which only the writer runs (ADR 2026-11-20 D16).
     ...(participant
-      ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
+      ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
+        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
       : []),
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant

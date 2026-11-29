@@ -102,6 +102,7 @@ import {
   PassageSearchScopeFiles,
   ProjectPassageSearchEngine,
   PassageSearchReportExport,
+  ProjectWorkshopCategorySearch,
   liveCatalogReasoning,
   LightboxSetSourcePayload,
   CoreServices,
@@ -527,13 +528,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // scopes through the resolver's authoritative listing and prices a plan from the live catalog; callers own consent.
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
   const passageSearchFacts = liveCatalogFacts(outputChannel);
+  const paidSearchScopes = new PassageSearchScopeFiles({
+    listing: contextResourceResolver,
+    fileSystem: platform.fileSystem,
+    workspace: platform.workspace,
+    editor: editorContext
+  });
   const passageSearchEngine = new ProjectPassageSearchEngine(
-    new PassageSearchScopeFiles({
-      listing: contextResourceResolver,
-      fileSystem: platform.fileSystem,
-      workspace: platform.workspace,
-      editor: editorContext
-    }),
+    paidSearchScopes,
     new PassageSearchService(
       aiResourceManager,
       resourceLoader.getPromptLoader(),
@@ -790,7 +792,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopPassageSearch: {
         engine: passageSearchEngine,
         listing: contextResourceResolver,
-        reports: workshopPassageSearchReports
+        reports: workshopPassageSearchReports,
+        category: new ProjectWorkshopCategorySearch(paidSearchScopes, categorySearchService, workshopPassageSearchReports)
       }
     };
     return coreServices;

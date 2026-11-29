@@ -50,9 +50,9 @@ export function assertWorkshopTrailerOutcomesShape(
   if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')) {
     shapeError(path, 'a record on a persona reply');
   }
-  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'highlights']);
+  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights']);
   if (outcomes.memory === undefined && outcomes.fileEdits === undefined && outcomes.todos === undefined
-    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.highlights === undefined) {
+    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined) {
     shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch and highlights');
   }
   if (outcomes.highlights !== undefined) {
@@ -94,15 +94,16 @@ export function assertWorkshopTrailerOutcomesShape(
   if (outcomes.locations !== undefined) {
     assertLocationsSide(outcomes.locations, `${path}.locations`);
   }
-  if (outcomes.passageSearch !== undefined) {
+  for (const field of ['passageSearch', 'categorySearch'] as const) {
+    if (outcomes[field] === undefined) continue;
     // Passage-search request frames (ADR 2026-11-20 D17; additive): at most one card.
-    const side = exactObject(outcomes.passageSearch, `${path}.passageSearch`, ['cards', 'dropped']);
-    const cards = countAt(side.cards, `${path}.passageSearch.cards`, 0);
+    const side = exactObject(outcomes[field], `${path}.${field}`, ['cards', 'dropped']);
+    const cards = countAt(side.cards, `${path}.${field}.cards`, 0);
     if (cards > 1) {
-      shapeError(`${path}.passageSearch.cards`, 'at most one card');
+      shapeError(`${path}.${field}.cards`, 'at most one card');
     }
-    if (cards + droppedAt(side.dropped, `${path}.passageSearch.dropped`, WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS) === 0) {
-      shapeError(`${path}.passageSearch`, 'at least one frame counted');
+    if (cards + droppedAt(side.dropped, `${path}.${field}.dropped`, WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS) === 0) {
+      shapeError(`${path}.${field}`, 'at least one frame counted');
     }
   }
 }
@@ -181,6 +182,7 @@ export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes):
         }
       }
       : {}),
+    ...(outcomes.categorySearch ? { categorySearch: { cards: outcomes.categorySearch.cards, dropped: outcomes.categorySearch.dropped.map(drop => ({ ...drop })) } } : {}),
     ...(outcomes.passageSearch
       ? { passageSearch: { cards: outcomes.passageSearch.cards, dropped: outcomes.passageSearch.dropped.map((drop) => ({ ...drop })) } }
       : {})

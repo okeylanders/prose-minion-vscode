@@ -1404,9 +1404,9 @@ export class OpenRouterModels {
     if (!live || live.isFallback) {
       return undefined;
     }
-    const prompt = Number(live.pricing?.prompt);
-    const completion = Number(live.pricing?.completion);
-    return Number.isFinite(prompt) && Number.isFinite(completion) && prompt >= 0 && completion >= 0
+    const prompt = this.parsePrice(live.pricing?.prompt);
+    const completion = this.parsePrice(live.pricing?.completion);
+    return prompt !== undefined && completion !== undefined
       ? { promptUsdPerToken: prompt, completionUsdPerToken: completion }
       : undefined;
   }
@@ -1414,8 +1414,11 @@ export class OpenRouterModels {
   /** Live input price alone, for an estimate that excludes output. */
   static getCachedInputPrice(model: string): number | undefined {
     const live = this.findCachedModel(model);
-    const raw: unknown = live?.pricing?.prompt;
-    if (!live || live.isFallback || (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim()))) {
+    return live && !live.isFallback ? this.parsePrice(live.pricing?.prompt) : undefined;
+  }
+
+  private static parsePrice(raw: unknown): number | undefined {
+    if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) {
       return undefined;
     }
     const price = Number(raw);

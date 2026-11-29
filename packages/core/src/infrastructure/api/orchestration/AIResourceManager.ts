@@ -515,10 +515,10 @@ export class AIResourceManager {
     return this.assistantEngine;
   }
 
-  private async captureRunPreferences(
+  async captureRunPreferences(
     scope: ModelScope,
     modelId: string,
-    explicitReasoning: boolean
+    explicitReasoning = false
   ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
     const saved = readModelRunPreferences(this.settings, scope, modelId);
     const cached = getCachedModelRunCapabilities(modelId);

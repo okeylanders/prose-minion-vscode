@@ -20,6 +20,8 @@
  */
 
 import type {
+  WorkshopCategorySearchCounts,
+  WorkshopCategorySearchRequest,
   WorkshopPassageSearchCardView,
   WorkshopPassageSearchCounts,
   WorkshopPassageSearchProgress,
@@ -28,7 +30,10 @@ import type {
   WorkshopTurn
 } from '@messages';
 
-type Turn = Pick<WorkshopTurn, 'id' | 'passageSearchRequest' | 'passageSearchDelivery'>;
+type Turn = Pick<WorkshopTurn, 'id' | 'passageSearchRequest' | 'passageSearchDelivery' | 'categorySearchRequest' | 'categorySearchDelivery'>;
+export type WorkshopPaidSearchRequest = WorkshopPassageSearchRequest | WorkshopCategorySearchRequest;
+export const workshopPaidSearchRequest = (turn: Turn | undefined): WorkshopPaidSearchRequest | undefined =>
+  turn?.passageSearchRequest ?? turn?.categorySearchRequest;
 
 /** What this window is doing for one card. */
 export interface WorkshopPassageSearchWindowFacts {
@@ -41,7 +46,7 @@ export interface WorkshopPassageSearchWindowFacts {
 export interface WorkshopPassageSearchWindowCard {
   readonly running?: { readonly progress?: WorkshopPassageSearchProgress };
   /** The result this window holds: its counts, and whether it read less than it planned (`WorkshopPassageSearchCoverage`). */
-  readonly held?: { readonly counts: WorkshopPassageSearchCounts; readonly partial: boolean };
+  readonly held?: { readonly counts: WorkshopPassageSearchCounts | WorkshopCategorySearchCounts; readonly partial: boolean };
   /** Its results are on their way to the persona now. */
   readonly sending?: boolean;
 }
@@ -52,11 +57,16 @@ export function workshopPassageSearchStatus(
   turnId: string,
   facts: WorkshopPassageSearchWindowFacts
 ): WorkshopPassageSearchStatus | undefined {
-  const card = ledger.find((turn) => turn.id === turnId)?.passageSearchRequest;
+  const card = workshopPaidSearchRequest(ledger.find((turn) => turn.id === turnId));
   if (!card) {
     return undefined;
   }
-  if (workshopPassageSearchReceipt(ledger, turnId)) {
+  const receipt = workshopPaidSearchReceipt(ledger, turnId, 'category' in card ? 'category' : 'passage');
+  return statusOfCard(card, facts, receipt !== undefined);
+}
+
+function statusOfCard(card: WorkshopPaidSearchRequest, facts: WorkshopPassageSearchWindowFacts, delivered: boolean): WorkshopPassageSearchStatus {
+  if (delivered) {
     return 'delivered';
   }
   if (facts.running) {
@@ -69,53 +79,84 @@ export function workshopPassageSearchStatus(
 }
 
 /** The latest receipt naming the card, if any reply in the ledger holds one. */
-export function workshopPassageSearchReceipt(ledger: readonly Turn[], turnId: string): WorkshopTurn['passageSearchDelivery'] {
+export function workshopPaidSearchReceipt(ledger: readonly Turn[], turnId: string, kind: 'passage' | 'category') {
   for (let index = ledger.length - 1; index >= 0; index -= 1) {
-    if (ledger[index].passageSearchDelivery?.cardTurnId === turnId) {
-      return ledger[index].passageSearchDelivery;
+    const receipt = kind === 'passage' ? ledger[index].passageSearchDelivery : ledger[index].categorySearchDelivery;
+    if (receipt?.cardTurnId === turnId) {
+      return receipt;
     }
   }
   return undefined;
 }
 
-/**
- * The card as the webview draws it: its stored fields, and the host's view
- * of its state. Without a window (a caller with no room) it has no view.
- */
-export function workshopPassageSearchRequestForWebview(
-  turn: Turn,
-  room: {
-    readonly ledger: () => readonly Turn[];
-    readonly window: (turnId: string) => WorkshopPassageSearchWindowCard | undefined;
-    readonly authorPresent: boolean;
-  } | undefined
-): WorkshopPassageSearchRequest | undefined {
+type Counts = WorkshopPassageSearchCounts | WorkshopCategorySearchCounts;
+type CardView<C> = Exclude<WorkshopPassageSearchCardView, { status: 'ready' | 'delivered' }>
+  | { status: 'ready'; counts: C; partial: boolean; sending?: true; authorLeft?: true }
+  | { status: 'delivered'; counts: C; shown: number; reportHeld: boolean; authorLeft?: true };
+
+interface CardRoom {
+  readonly ledger: () => readonly Turn[];
+  readonly window: (turnId: string) => WorkshopPassageSearchWindowCard | undefined;
+  readonly authorPresent: boolean;
+}
+
+/** One status projection for both kinds. A delivery receipt is the only proof a send landed. */
+function cardView<C extends Counts>(
+  card: WorkshopPaidSearchRequest,
+  turnId: string,
+  room: CardRoom,
+  receipt: WorkshopTurn['passageSearchDelivery' | 'categorySearchDelivery'],
+  matches: (counts: Counts) => counts is C
+): CardView<C> {
+  const window = room.window(turnId);
+  let view: CardView<C>;
+  const status = statusOfCard(card, { running: Boolean(window?.running), held: Boolean(window?.held) }, Boolean(receipt));
+  if (status === 'delivered' && receipt) {
+    const { cardTurnId: _id, shown, ...counts } = receipt;
+    if (matches(counts)) {
+      return {
+        status: 'delivered', counts: { ...counts, calls: { ...counts.calls } }, shown,
+        reportHeld: window?.held !== undefined, ...(!room.authorPresent && { authorLeft: true })
+      };
+    }
+  }
+  if (status === 'running' && window?.running) {
+    view = { status, ...(window.running.progress && { progress: { ...window.running.progress } }) };
+  } else if (status === 'ready' && window?.held && matches(window.held.counts)) {
+    view = { status, counts: window.held.counts, partial: window.held.partial, ...(window.sending && { sending: true as const }) };
+  } else {
+    view = { status: status === 'cancelled' ? 'cancelled' : 'pending' };
+  }
+  return room.authorPresent ? view : { ...view, authorLeft: true };
+}
+
+export function workshopPassageSearchRequestForWebview(turn: Turn, room: CardRoom | undefined): WorkshopPassageSearchRequest | undefined {
   const card = turn.passageSearchRequest;
   if (!card) {
     return undefined;
   }
-  const stored: WorkshopPassageSearchRequest = {
+  return {
     question: card.question,
     scopes: card.scopes.map((scope) => ({ ...scope })),
-    ...(card.answer ? { answer: card.answer } : {})
+    ...(card.answer && { answer: card.answer }),
+    ...(room && { view: cardView(card, turn.id, room, workshopPaidSearchReceipt(room.ledger(), turn.id, 'passage'),
+      (counts): counts is WorkshopPassageSearchCounts => 'instances' in counts) })
   };
-  if (!room) {
-    return stored;
+}
+
+export function workshopCategorySearchRequestForWebview(turn: Turn, room: CardRoom | undefined): WorkshopCategorySearchRequest | undefined {
+  const card = turn.categorySearchRequest;
+  if (!card) {
+    return undefined;
   }
-  const ledger = room.ledger();
-  const window = room.window(turn.id);
-  const status = workshopPassageSearchStatus(ledger, turn.id, { running: window?.running !== undefined, held: window?.held !== undefined });
-  const receipt = workshopPassageSearchReceipt(ledger, turn.id);
-  let view: WorkshopPassageSearchCardView;
-  if (status === 'delivered' && receipt) {
-    const { cardTurnId: _cardTurnId, shown, ...counts } = receipt;
-    view = { status, counts: { ...counts, calls: { ...counts.calls } }, shown, reportHeld: window?.held !== undefined };
-  } else if (status === 'running') {
-    view = { status, ...(window?.running?.progress ? { progress: { ...window.running.progress } } : {}) };
-  } else if (status === 'ready' && window?.held) {
-    view = { status, counts: window.held.counts, partial: window.held.partial, ...(window.sending ? { sending: true as const } : {}) };
-  } else {
-    view = { status: status === 'cancelled' ? 'cancelled' : 'pending' };
-  }
-  return { ...stored, view: room.authorPresent ? view : { ...view, authorLeft: true } };
+  return {
+    category: card.category,
+    scopes: card.scopes.map((scope) => ({ ...scope })),
+    relevance: card.relevance,
+    ngramMode: card.ngramMode,
+    wordLimit: card.wordLimit,
+    ...(card.answer && { answer: card.answer }),
+    ...(room && { view: cardView(card, turn.id, room, workshopPaidSearchReceipt(room.ledger(), turn.id, 'category'),
+      (counts): counts is WorkshopCategorySearchCounts => 'words' in counts) })
+  };
 }

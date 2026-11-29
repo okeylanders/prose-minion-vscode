@@ -68,7 +68,7 @@ export const workshopReaction = (id: WorkshopReactionId): WorkshopReactionDefini
 
 /** The turn facts the rule reads; the bubble, the ledger and the codec pass the same turn. */
 export type WorkshopReactableTurnFacts = Pick<WorkshopTurn, 'role' | 'kind' | 'participant' | 'artifact'>
-  & Partial<Pick<WorkshopTurn, 'capability' | 'reactionOnly' | 'noMessage' | 'passageSearchResults'>>;
+  & Partial<Pick<WorkshopTurn, 'capability' | 'reactionOnly' | 'noMessage' | 'passageSearchResults' | 'categorySearchResults'>>;
 
 /**
  * A persona reply in the room the writer may react to: a host or guest
@@ -95,7 +95,7 @@ const isWriterRoomMessage = (turn: WorkshopReactableTurnFacts): boolean =>
   && turn.kind === 'message'
   && turn.participant === 'writer'
   && turn.artifact === 'persona_message'
-  && turn.passageSearchResults === undefined;
+  && turn.passageSearchResults === undefined && turn.categorySearchResults === undefined;
 
 /**
  * What `author` may react to (ADR 2026-11-07 D2, Q4, Q10): one rule, read by

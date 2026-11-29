@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { Icon } from '../shared/Icon';
-import { MessageType, CATEGORY_RELEVANCE_OPTIONS, NGRAM_MODE_OPTIONS, MIN_OCCURRENCES_OPTIONS } from '@messages';
+import { MessageType, CATEGORY_WORD_LIMIT_OPTIONS, CATEGORY_RELEVANCE_OPTIONS, NGRAM_MODE_OPTIONS, MIN_OCCURRENCES_OPTIONS } from '@messages';
 import { TextSourceMode } from '@shared/types';
 import { MarkdownRenderer } from '@components/shared/MarkdownRenderer';
 import { ErrorBoundary } from '@components/shared/ErrorBoundary';
@@ -195,7 +195,7 @@ export const CategorySearchPanel: React.FC<CategorySearchPanelProps> = ({
         {/* Word limit selector */}
         <label className="block text-sm font-medium mb-2">Limit to:</label>
         <div className="pm-seg" style={{ marginBottom: '8px' }}>
-          {([20, 50, 75, 100, 250, 350, 500] as const).map((limit) => (
+          {CATEGORY_WORD_LIMIT_OPTIONS.map((limit) => (
             <button
               key={limit}
               className={`pm-seg-btn ${search.categorySearch.wordLimit === limit ? 'active' : ''}`}

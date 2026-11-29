@@ -2,6 +2,7 @@
 
 import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
+import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
   hasWorkshopMemoryProposalText
@@ -91,6 +92,7 @@ export interface WorkshopToolSidePassEvents {
   /** The synthesis's context-paths proposal, checked before completion (ADR 2026-11-19 D27). */
   locations?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyLocationsContext | undefined>;
   /** The synthesis's passage-search request, checked before completion (ADR 2026-11-20 D17). */
+  categorySearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyCategorySearchContext | undefined>;
   passageSearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyPassageSearchContext | undefined>;
   settled: (requestId: string) => void;
 }
@@ -323,6 +325,7 @@ export class RunWorkshopToolSidePass {
       const replyFileEdits = events.fileEdits && await events.fileEdits(synthesis.content, controller.signal);
       const todoStatus = events.todoStatus && await events.todoStatus(synthesis.content);
       const locations = events.locations && await events.locations(synthesis.content, controller.signal);
+      const categorySearch = events.categorySearch && await events.categorySearch(synthesis.content, controller.signal);
       const passageSearch = events.passageSearch && await events.passageSearch(synthesis.content, controller.signal);
       let memorySave: Promise<void> | undefined;
       const synthesisTurn = completeWorkshopRun({
@@ -331,7 +334,7 @@ export class RunWorkshopToolSidePass {
         fileEdits: replyFileEdits,
         todoStatus,
         locations,
-        passageSearch,
+        passageSearch, categorySearch,
         reactionsOpen: events.reactionsOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {
           memorySave = events.memoryAutoSave!(turn, indexes);

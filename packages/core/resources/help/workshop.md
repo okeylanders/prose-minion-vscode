@@ -120,13 +120,21 @@ Ask a persona to list a group's files, such as every chapter. It lists exactly t
 
 Nothing runs when it asks. A card under the reply shows the question, where it would look (a narrowed group with its patterns), and a line such as "23 calls · ≈ $0.42 · model": the number of calls, an estimated price, and the model. The price is an estimate, and it covers the search only; the persona's reply to the results is an ordinary turn. The search runs on the **Passage Search** model from Settings, which follows the Category Search model until you pick one. The persona's own model never reads the files.
 
-Press **Run** to start it, or **Cancel** to turn it down. If the files or the price changed since the card was shown, Run shows the new price and waits for another press. While it runs the card shows progress and **Stop**. A Workshop room runs one passage search at a time. Closing its tab, replacing its session or pressing **Stop** ends the search. Calls already made may still be billed.
+Press **Run** to start it, or **Cancel** to turn it down. If the files or the price changed since the card was shown, Run shows the new price and waits for another press. While it runs the card shows progress and **Stop**. A Workshop room runs one paid search at a time, whether it is Passage Search or Category Search. Closing its tab, replacing its session or pressing **Stop** ends the search. Calls already made may still be billed.
 
 When the search has read every file it planned, in full, and the room is free, the results go to the persona, who replies as on any turn. If a reply was in progress, or a session is being saved or opened, the card waits with **Send to** the persona. A search that did not read everything is never sent for you: one you stopped, one cut short by a changed API key or a provider that refused its calls, or one where a read failed, a reply was cut off, or a read did not fit the model's window and was not sent. The card shows what was found and what was not searched, with **Send partial results to** the persona, **Open report** and **Discard**. If sending fails, the results stay on the card and you can send them again without searching again.
 
 **Open report** saves a Markdown report in prose-minion/reports/ and opens it: what was read, the labels with their counts, and every instance with its file, line and quote. When there are more instances than fit in the persona's message, it is sent an even spread of them and told so; the report has them all. If not even a summary of the results fits in what is left of the persona's conversation, nothing is sent and the card says so; open the report instead.
 
 Each Workshop room can hold up to four results that have not been sent. With four waiting, **Run** on another card says so and searches nothing: send or discard one first. The results stay with their room while its tab is open, even when you switch tabs. A rewind that keeps the card unchanged keeps its results, so they can be sent again; opening a session, even the same one again, or starting a new room drops them. A branch opens its own tab. Unsent results stay in the original tab. After a reload the card can be run again, and a delivered card says the report is no longer held.
+
+## A category search a persona asks for
+
+Ask your host or guest to look for a category such as emotion verbs, or for two- or three-word phrases that convey hesitation. A Category Search model picks possible matches, and Workshop counts the matches in your text. The persona can search this room’s excerpt, configured groups or files in those groups. A request can set relevance, words or phrases, and a maximum number of terms.
+
+The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
+
+When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search.
 
 ## Highlight passages in the excerpt file
 
@@ -148,7 +156,7 @@ The read uses the diagnostics published for that file. When the file is open, th
 
 Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change. Saving the document remains your choice. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
 
-When a persona proposes a memory note, file edit, context-path change or Passage Search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For a Passage Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
+When a persona proposes a memory note, file edit, context-path change or paid search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For Passage Search and Category Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
 
 ## Conversation widgets
 

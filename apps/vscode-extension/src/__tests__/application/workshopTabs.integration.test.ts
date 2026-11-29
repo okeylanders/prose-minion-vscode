@@ -13,6 +13,7 @@ import { AIResourceManager, MessageHandler, MessageType, WorkshopSessionPersiste
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { deferred } from '@/__tests__/application/handlers/domain/lightboxHandlerHarness';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
 /* eslint-enable no-restricted-imports */
 
@@ -1026,6 +1027,93 @@ describe.each([
   });
 
   if (shape === 'single folder') {
+    it('waits for the current Category Search price and sends a partial result only to its room', async () => {
+      const category = 'PRIVATE CATEGORY HESITATION TERMS';
+      const terms = 'hesitate waver pause falter vacillate reconsider delay linger tarry dither stall hover ponder debate mull weigh waffle lingered balk flinch recoil coppershiver'.split(' ');
+      const a = await open('newWorkshopTab', terms.join(' '));
+      const b = await open('newWorkshopTab', 'A kettle warmed the orchard cottage.');
+      const logStart = mockOutputLine.mock.calls.length;
+      const query = 'Find the hesitation terms in this passage.';
+      const directive = '<prose-minion-category-search-results>';
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
+      const pricing = jest.spyOn(OpenRouterModels, 'getCachedPricing').mockReturnValue({
+        promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000002
+      });
+      const calls: Array<{ stream?: boolean; messages: Array<{ role: string; content: string }> }> = [];
+      const sendAction = (panel: typeof a, type: MessageType, requestId: string, turnId: string, planKey?: string) =>
+        panel.send(type, { requestId, turnId, roomRevision: panel.snapshot().roomRevision, ...(planKey && { planKey }) });
+      const result = (panel: typeof a, requestId: string) => panel.posted
+        .filter(message => message.type === MessageType.WORKSHOP_PASSAGE_SEARCH_RESULT)
+        .filter(message => message.payload.requestId === requestId)
+        .at(-1)?.payload;
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offline(url, init);
+          const request = JSON.parse(String(init?.body)) as typeof calls[number];
+          calls.push(request);
+          const evidence = request.messages.filter(message => message.role === 'user').map(message => message.content).join('\n');
+          if (!request.stream) {
+            expect(evidence).toContain(category);
+            return Response.json({ choices: [{ message: { content: JSON.stringify(terms) } }] });
+          }
+          const reply = evidence.includes(directive)
+            ? 'Several of these words communicate hesitation.'
+            : `A category search could help.\n<prose-minion-category-search>\n<category>${category}</category>\n<excerpt/>\n<word-limit>20</word-limit>\n</prose-minion-category-search>`;
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: reply }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        await a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: query });
+        expect(calls).toHaveLength(1);
+        const card = a.snapshot().turns.find(turn => turn.categorySearchRequest)!;
+        expect(card.categorySearchRequest).toMatchObject({ category });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, 'estimated', card.id);
+        const priced = result(a, 'estimated')?.estimate;
+        expect(priced).toMatchObject({ calls: 1, usd: expect.any(Number) });
+        expect(calls).toHaveLength(1);
+        await sendAction(b, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'foreign', card.id, priced!.planKey);
+        expect(result(b, 'foreign')?.outcome).toBe('refused');
+        expect(calls).toHaveLength(1);
+
+        pricing.mockReturnValue({ promptUsdPerToken: 0.000004, completionUsdPerToken: 0.000005 });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'old-price', card.id, priced!.planKey);
+        const changed = result(a, 'old-price');
+        expect(changed?.outcome).toBe('price-changed');
+        expect(changed?.estimate?.planKey).not.toBe(priced!.planKey);
+        expect(changed?.estimate?.usd).toBeGreaterThan(priced!.usd!);
+        expect(calls).toHaveLength(1);
+
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'search', card.id, changed!.estimate!.planKey);
+        expect(result(a, 'search')?.outcome).toBe('finished');
+        expect(calls).toHaveLength(2);
+        expect(a.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view).toMatchObject({
+          status: 'ready', partial: true, counts: { ended: 'word-limit' }
+        });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_SEND, 'send-partial', card.id);
+        expect(result(a, 'send-partial')?.outcome).toBe('done');
+        expect(calls).toHaveLength(3);
+        expect(calls[2].messages.filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .toContain(directive);
+        expect(a.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view).toMatchObject({
+          status: 'delivered', counts: { ended: 'word-limit' }, shown: expect.any(Number)
+        });
+        expect(b.snapshot().turns.every(turn => !turn.categorySearchRequest)).toBe(true);
+        await a.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Category search witness' });
+        const file = [...mockFiles.files.keys()].find(file => file.endsWith('.json') && !file.endsWith('.summary.json')
+          && (mockFiles.json(file) as { title?: string }).title === 'Category search witness')!;
+        expect(mockFiles.json(file)).toMatchObject({ workshop: { turns: expect.arrayContaining([
+          expect.objectContaining({ categorySearchDelivery: expect.objectContaining({ cardTurnId: card.id, ended: 'word-limit' }) })
+        ]) } });
+        const logs = JSON.stringify(mockOutputLine.mock.calls.slice(logStart));
+        expect(logs).not.toContain(category);
+        expect(logs).not.toContain('coppershiver');
+      } finally {
+        fetch.mockImplementation(offline);
+        pricing.mockRestore();
+      }
+    });
+
     it('retains one split turn and delivers a second-part reaction to OpenRouter', async () => {
       const panel = await open('newWorkshopTab', `Two herons crossed the flooded field.\n${WORKSHOP_REPLY_SPLIT_MARKER}\nThey vanished.`);
       const first = 'The first sentence establishes the flooded field clearly.';

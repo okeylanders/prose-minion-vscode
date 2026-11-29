@@ -37,6 +37,7 @@ import {
   workshopTrailerDropReason
 } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerDropReasons';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
+import type { WorkshopCategorySearchDropCode } from '../categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopPassageSearchDropCode } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 
@@ -63,6 +64,7 @@ export interface WorkshopTrailerOutcomesInput {
     readonly patterns: { readonly kept: number; readonly unmatched: number; readonly incomplete: number; readonly refused: number };
   };
   /** The reply's passage-search request frames: the card made, and each frame that became none (ADR 2026-11-20 D17). */
+  readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
 
@@ -95,7 +97,12 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     dropped: tally((input.passageSearch?.drops ?? []).map((code) => workshopTrailerDropReason(code)), WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS)
   };
   const hasPassageSearch = passageSearch.cards > 0 || passageSearch.dropped.length > 0;
-  if (!hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch) {
+  const categorySearch = {
+    cards: input.categorySearch?.cards ?? 0,
+    dropped: tally((input.categorySearch?.drops ?? []).map(code => code === 'malformed' ? code : workshopTrailerDropReason(code)), WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS)
+  };
+  const hasCategorySearch = categorySearch.cards > 0 || categorySearch.dropped.length > 0;
+  if (!hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
     return undefined;
   }
   return {
@@ -103,7 +110,8 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     ...(hasFileEdits ? { fileEdits } : {}),
     ...(hasTodos ? { todos } : {}),
     ...(hasLocations ? { locations } : {}),
-    ...(hasPassageSearch ? { passageSearch } : {})
+    ...(hasPassageSearch ? { passageSearch } : {}),
+    ...(hasCategorySearch ? { categorySearch } : {})
   };
 }
 

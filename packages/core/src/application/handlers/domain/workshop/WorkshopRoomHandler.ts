@@ -548,6 +548,7 @@ export class WorkshopRoomHandler {
       fileEdits: (reply, signal) => this.replyFileEdits(reply, signal), todoStatus: (reply) => this.sliceComposition.replyTodoStatus(reply),
       locations: (reply, signal) => this.replyLocations(reply, signal),
       passageSearch: (reply, signal) => this.sliceComposition.replyPassageSearch(reply, signal),
+      categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
       reactionsOpen: () => this.conversationSettingsService.personaReactionsOpen(),
       settled: (requestId) => this.settleActiveRun(requestId)
     });
@@ -921,6 +922,7 @@ export class WorkshopRoomHandler {
           memoryAutoSavesInRoom: memoryAutoSave.inRoom,
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
+          categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
           highlights: await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
@@ -1383,6 +1385,7 @@ export class WorkshopRoomHandler {
       // A press's directive rides the frames' own slot, last before the message (ADR 2026-11-10 D4).
       directive: directedRun?.frame !== undefined ? [directedRun.frame] : [],
       results: resultsFrame !== undefined ? [resultsFrame] : [],
+      resultsKind: delivery?.kind,
       // The edit-offer reminder rides it too, never with a press and never for a tool (second addendum).
       reminders: this.editOfferReminder(roomReader !== undefined, directedRun !== undefined, excerpt),
       // What became of the persona's last reply's trailers (ADR 2026-11-17 D14, D15): keyed to the ledger's latest
@@ -1540,6 +1543,7 @@ export class WorkshopRoomHandler {
         memoryAutoSavesInRoom: memoryAutoSave.inRoom,
         fileEdits, todoStatus, locations,
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
+        categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
           ? await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,

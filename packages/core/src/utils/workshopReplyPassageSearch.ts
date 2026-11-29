@@ -160,8 +160,23 @@ function scopeKey(scope: WorkshopPassageSearchScopeDraft): string {
 
 /** Decode a frame's inside (between its opening and closing tags). */
 export function decodeWorkshopPassageSearch(inner: string): WorkshopPassageSearchDecode {
-  const bounds = PROMPT_BUDGETS.workshopPassageSearch;
   let question: string | undefined;
+  const fields = decodeWorkshopSearchFields(inner, ['question'], (_name, text) => {
+    if (question !== undefined) return 'repeated-question';
+    question = text.replace(/\s+/g, ' ').trim();
+    if (!question) return 'empty-question';
+    if (question.length > PROMPT_BUDGETS.workshopPassageSearch.questionCharacters) return 'question-too-long';
+  });
+  if (fields.kind === 'rejected') return fields;
+  if (question === undefined) return reject('missing-question');
+  return fields.scopes.length ? { kind: 'request', request: { question, scopes: fields.scopes } } : reject('no-scope');
+}
+
+/** Shared element reader for priced-search requests. Scope syntax and validation live here once. */
+export function decodeWorkshopSearchFields<Fault extends string>(
+  inner: string, scalarNames: readonly string[], readScalar: (name: string, text: string) => Fault | undefined
+): { kind: 'rejected'; fault: WorkshopPassageSearchFault | Fault } | { kind: 'fields'; scopes: WorkshopPassageSearchScopeDraft[] } {
+  const bounds = PROMPT_BUDGETS.workshopPassageSearch;
   const scopes: WorkshopPassageSearchScopeDraft[] = [];
   const seen = new Set<string>();
   let at = 0;
@@ -175,62 +190,51 @@ export function decodeWorkshopPassageSearch(inner: string): WorkshopPassageSearc
     OPENING.lastIndex = at;
     const opening = OPENING.exec(inner);
     if (!opening) {
-      return reject('stray-text');
+      return { kind: 'rejected', fault: 'stray-text' };
     }
     const name = opening[1].toLowerCase();
-    if (!(WORKSHOP_PASSAGE_SEARCH_ELEMENTS as readonly string[]).includes(name)) {
-      return reject('unknown-element');
+    if (!['group', 'path', 'excerpt'].includes(name) && !scalarNames.includes(name)) {
+      return { kind: 'rejected', fault: 'unknown-element' };
     }
     const attribute = attributeOf(name, opening[2]);
     if (attribute === null) {
-      return reject('unknown-attribute');
+      return { kind: 'rejected', fault: 'unknown-attribute' };
     }
     let content = '';
     at += opening[0].length;
     if (opening[3] === '/') {
       if (name !== 'excerpt') {
         // Only the excerpt may close itself; any other reads as text.
-        return reject('stray-text');
+        return { kind: 'rejected', fault: 'stray-text' };
       }
     } else {
       const close = new RegExp(`</${name}\\s*>`, 'i').exec(inner.slice(at));
       if (!close) {
-        return reject('unclosed-element');
+        return { kind: 'rejected', fault: 'unclosed-element' };
       }
       content = inner.slice(at, at + close.index);
       at += close.index + close[0].length;
     }
-    if (name === 'question') {
-      if (question !== undefined) {
-        return reject('repeated-question');
-      }
-      question = content.replace(/\s+/g, ' ').trim();
-      if (question.length === 0) {
-        return reject('empty-question');
-      }
-      if (question.length > bounds.questionCharacters) {
-        return reject('question-too-long');
-      }
+    if (scalarNames.includes(name)) {
+      const fault = readScalar(name, content);
+      if (fault) return { kind: 'rejected', fault };
       continue;
     }
     const scope = scopeOf(name, content.trim(), attribute);
     if (typeof scope === 'string') {
-      return reject(scope);
+      return { kind: 'rejected', fault: scope };
     }
     const key = scopeKey(scope);
     if (seen.has(key)) {
-      return reject('repeated-scope');
+      return { kind: 'rejected', fault: 'repeated-scope' };
     }
     seen.add(key);
     scopes.push(scope);
     if (scopes.length > bounds.scopes) {
-      return reject('too-many-scopes');
+      return { kind: 'rejected', fault: 'too-many-scopes' };
     }
   }
-  if (question === undefined) {
-    return reject('missing-question');
-  }
-  return scopes.length === 0 ? reject('no-scope') : { kind: 'request', request: { question, scopes } };
+  return { kind: 'fields', scopes };
 }
 
 /** One place from its element: `attribute` is the element's own, as written (`group` on a path, `match` on a group). */

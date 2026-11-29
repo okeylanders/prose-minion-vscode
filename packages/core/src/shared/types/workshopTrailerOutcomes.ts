@@ -206,4 +206,5 @@ export interface WorkshopTrailerOutcomes {
   todos?: WorkshopTodoTrailerOutcomes;
   locations?: WorkshopLocationsTrailerOutcomes;
   passageSearch?: WorkshopPassageSearchTrailerOutcomes;
+  categorySearch?: WorkshopPassageSearchTrailerOutcomes;
 }

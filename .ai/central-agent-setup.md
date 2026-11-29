@@ -187,6 +187,7 @@ packages/core/src/
                 ├── locationsProposal.ts
                 ├── highlights.ts
                 ├── passageSearch.ts
+                ├── categorySearch.ts
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```

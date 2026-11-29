@@ -16,6 +16,7 @@ import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './re
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
+import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
 import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
@@ -555,6 +556,9 @@ export interface WorkshopTurn {
    * commit. A card reads as delivered only from this.
    */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
+  categorySearchRequest?: WorkshopCategorySearchRequest;
+  categorySearchResults?: { cardTurnId: string };
+  categorySearchDelivery?: WorkshopCategorySearchDelivery;
   /**
    * A persona reply that held only a reaction (ADR 2026-11-07 R1): the id it
    * reacted with, on the writer message the reply answers. Its content is

@@ -84,7 +84,7 @@ export function assertWorkshopPassageSearchShapes(turn: Record<string, unknown>,
       shapeError(`${at}.question`, 'one line');
     }
     boundedArrayAt(request.scopes, `${at}.scopes`, 1, BOUNDS.scopes, 'places');
-    request.scopes.forEach((item, index) => assertScope(item, `${at}.scopes[${index}]`));
+    request.scopes.forEach((item, index) => assertWorkshopSearchScope(item, `${at}.scopes[${index}]`));
     if (request.answer !== undefined) {
       enumAt(request.answer, `${at}.answer`, ['cancelled']);
     }
@@ -133,7 +133,7 @@ export function assertWorkshopPassageSearchShapes(turn: Record<string, unknown>,
   }
 }
 
-function assertScope(value: unknown, path: string): void {
+export function assertWorkshopSearchScope(value: unknown, path: string): void {
   const kind = (value as { kind?: unknown } | null)?.kind;
   enumAt(kind, `${path}.kind`, ['group', 'file', 'excerpt']);
   if (kind === 'excerpt') {

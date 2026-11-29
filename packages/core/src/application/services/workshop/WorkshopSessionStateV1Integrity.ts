@@ -1,3 +1,4 @@
+import { assertWorkshopCategorySearchLinks } from './categorySearch/WorkshopCategorySearchRecords';
 /**
  * Semantic and referential invariants for structurally valid V1 Workshop state.
  */
@@ -452,6 +453,7 @@ export function validateWorkshopSessionStateV1(
   if (greatestTodoNumber > state.counters.todo) {
     throw new Error('Persisted Workshop task counter trails an existing id');
   }
+  assertWorkshopCategorySearchLinks(state.turns);
   assertWorkshopBookmarkIntegrity(state.bookmarks, state.turns, {
     allowDanglingTurns: options.allowDanglingBookmarks
   });

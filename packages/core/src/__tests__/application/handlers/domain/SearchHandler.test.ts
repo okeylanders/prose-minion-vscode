@@ -93,6 +93,42 @@ describe('SearchHandler', () => {
     });
   });
 
+  it('routes sidebar cancellation to its own invocation and passes per-file text to Category Search', async () => {
+    const files = [{ relative: 'chapter1.md', text: 'First chapter.' }, { relative: 'chapter2.md', text: 'Second chapter.' }];
+    const resolve = jest.fn(async () => ({ text: 'Joined text.', relativePaths: files.map(file => file.relative), files }));
+    const signals: AbortSignal[] = [];
+    const searchSources = jest.fn(async (_input, signal: AbortSignal) => {
+      signals.push(signal);
+      if (!signal.aborted) {
+        await new Promise<void>(done => signal.addEventListener('abort', () => done(), { once: true }));
+      }
+      return {};
+    });
+    const makeHandler = () => {
+      const instance = new SearchHandler({} as never, postMessage, outputChannel as never,
+        { resolve } as never, { searchSources } as never);
+      const routes = new MessageRouter();
+      instance.registerRoutes(routes);
+      return routes;
+    };
+    const one = makeHandler();
+    const two = makeHandler();
+    const request = {
+      type: MessageType.CATEGORY_SEARCH_REQUEST, source: 'webview.search.category',
+      payload: { query: 'scene', source: { mode: 'chapters' } }, timestamp: 1
+    } as const;
+    const stop = { type: MessageType.CANCEL_CATEGORY_SEARCH_REQUEST, source: request.source, payload: { requestId: 'category', domain: 'search' }, timestamp: 2 } as const;
+    const first = one.route(request);
+    const second = two.route(request);
+    await Promise.resolve();
+    expect(resolve).toHaveBeenCalledWith({ mode: 'chapters' }, true);
+    expect(searchSources).toHaveBeenCalledWith({ query: 'scene', files }, expect.any(AbortSignal), expect.any(Function));
+    await one.route(stop);
+    expect(signals.map(signal => signal.aborted)).toEqual([true, false]);
+    await two.route(stop);
+    await Promise.all([first, second]);
+  });
+
   describe('Text source errors', () => {
     it('surfaces unsaved active-file guidance as the user-facing search error', async () => {
       const message = 'Active file is not saved to disk. Save the file first or use selected text instead.';
@@ -123,7 +159,7 @@ describe('SearchHandler', () => {
           }
         })
       );
-      expect(outputChannel.appendLine).toHaveBeenCalledWith(`[SearchHandler] Word search error: ${message}`);
+      expect(outputChannel.appendLine).toHaveBeenCalledWith('[SearchHandler] Word search failed');
     });
   });
 });

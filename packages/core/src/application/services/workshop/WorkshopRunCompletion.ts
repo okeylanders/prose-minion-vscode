@@ -20,6 +20,7 @@ import {
 import {
   isApiKeyNotConfiguredWarning,
   TokenUsage,
+  type WorkshopCategorySearchDelivery,
   type WorkshopPassageSearchDelivery,
   WorkshopTurn,
   WorkshopWidgetRecommendation,
@@ -64,6 +65,7 @@ import {
   type WorkshopReplyTodoStatusContext
 } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
+import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
 import { isAgentRunIncomplete } from '@orchestration/AgentRunContracts';
@@ -188,6 +190,7 @@ export interface WorkshopRunCompletionInput {
   locations?: WorkshopReplyLocationsContext;
   /** The reply's passage-search request, checked before completion (ADR 2026-11-20 D17), for that reply only. Absent, a frame is dropped as not listed. */
   passageSearch?: WorkshopReplyPassageSearchContext;
+  categorySearch?: WorkshopReplyCategorySearchContext;
   /**
    * What a run that is not adopted does with its writer turn (ADR 2026-11-20 D19a): `abandon` (the default) keeps
    * it; `rollback` removes it, where the run is given up and while it is still the active run. Names no feature.
@@ -195,6 +198,7 @@ export interface WorkshopRunCompletionInput {
   notAdopted?: 'abandon' | 'rollback';
   /** The receipt this reply carries when it answers a delivery of search results (D19a): stamped in the reply's own commit. */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
+  categorySearchDelivery?: WorkshopCategorySearchDelivery;
   log: (line: string) => void;
   events: WorkshopRunCompletionEvents;
 }
@@ -263,9 +267,10 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // Settled in the same synchronous step as the commit below, so an open to-do stays open until it lands.
   const todos = settleWorkshopReplyTodoStatus(controls.todoStatus, todoContext, (id) => session.findTodo(id));
   const locations = settleWorkshopReplyLocations(controls.locations, input.locations?.reply === result.content ? input.locations : undefined);
+  const categorySearch = settleWorkshopReplyCategorySearch(controls.categorySearch, input.categorySearch?.reply === result.content ? input.categorySearch : undefined);
   const passageSearch = settleWorkshopReplyPassageSearch(controls.passageSearch, input.passageSearch?.reply === result.content ? input.passageSearch : undefined);
   for (const line of [...memory.logs, ...fileEdits.logs, ...(controls.reaction?.rejections ?? []).map(workshopReplyReactionDropLog), ...todos.logs,
-    ...locations.logs, ...passageSearch.logs]) {
+    ...locations.logs, ...passageSearch.logs, ...categorySearch.logs]) {
     input.log(`${line} (${label})`);
   }
   const reply = controls.rest;
@@ -320,20 +325,20 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
     && target.excerptVersion === session.getExcerptVersion() && session.personaReplyReactionTarget(requestId) ? target : undefined;
   const highlightTarget = highlightChoice?.kind === 'approved' ? highlightChoice : undefined;
   const keepsHighlights = highlightTarget !== undefined && controls.highlights?.set !== undefined;
-  const kinds = { highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch };
+  const kinds = { highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !keepsHighlights,
+    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !trailers.categorySearch && !keepsHighlights,
     ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`
@@ -372,6 +377,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       fileEdits: { proposals: fileEdits.proposals, drops: fileEdits.drops },
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
+      categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
     todos.commit,
@@ -380,7 +386,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     highlightTarget && controls.highlights?.set ? { source: highlightTarget.source, set: controls.highlights.set } : undefined,
     result.serviceTiers,
     result.inferenceCalls,
-    hostWritesDisplay ? undefined : parts.replyPartStarts
+    hostWritesDisplay ? undefined : parts.replyPartStarts,
+    { request: categorySearch.card, delivery: input.categorySearchDelivery }
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

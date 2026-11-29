@@ -18,8 +18,9 @@
  */
 
 import * as React from 'react';
-import { act, render, screen } from '@testing-library/react';
-import { MessageType, type WorkshopPassageSearchCardView, type WorkshopTurn } from '@messages';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MessageType, type WorkshopCategorySearchCardView, type WorkshopCategorySearchCounts, type WorkshopPassageSearchCardView, type WorkshopTurn } from '@messages';
+import { WorkshopTurnBubble } from '@components/workshop/WorkshopTurnBubble';
 import { WorkshopPassageSearchCard } from '@components/workshop/passageSearch/WorkshopPassageSearchCard';
 import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
 import { WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS } from '@shared/constants/workshopPassageSearchWords';
@@ -140,5 +141,116 @@ describe('a pending passage-search card across a room change', () => {
     expect(buttons()).toEqual(['Cancel']);
     expect((screen.getByText('Cancel') as HTMLButtonElement).disabled).toBe(false);
     expect(estimates().map((payload) => payload.roomRevision)).toEqual([6]);
+  });
+});
+
+const CATEGORY_TURN = 'turn-category';
+const categoryCard = (view: WorkshopCategorySearchCardView = { status: 'pending' }): WorkshopTurn => ({
+  ...card(),
+  id: CATEGORY_TURN,
+  passageSearchRequest: undefined,
+  categorySearchRequest: { category: 'emotion verbs', scopes: [{ kind: 'group', group: 'chapters' }],
+    relevance: 'focused', ngramMode: 'bigrams', wordLimit: 100, view }
+});
+const partialCounts: WorkshopCategorySearchCounts = {
+  words: 3, occurrences: 12, files: 2, filesPlanned: 3, filesLeftOut: 1,
+  calls: { planned: 4, answered: 1, failed: 0, cancelled: 1, unsent: 1, cut: 1 }, ended: 'stopped'
+};
+
+describe('the category request uses the same paid-search card and routes', () => {
+  let vscode: ReturnType<typeof createMockVSCode>;
+  const posts = (type: MessageType) => vscode.postMessage.mock.calls
+    .map(([message]) => message).filter((message) => message.type === type).map((message) => message.payload);
+  const result = (payload: Record<string, unknown>) => act(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: {
+      type: MessageType.WORKSHOP_PASSAGE_SEARCH_RESULT, source: 'extension.workshop.passageSearch',
+      payload: { turnId: CATEGORY_TURN, ...payload }
+    } }));
+  });
+  const category = () => within(screen.getByRole('region', { name: 'Category search Jill asked for' }));
+
+  beforeEach(() => {
+    vscode = createMockVSCode();
+    jest.mocked(useVSCodeApi).mockReturnValue(vscode);
+  });
+
+  it('draws the Category request under the persona reply and the delivery as a room line', () => {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- React component.
+    const Bubble = ({ turn }: { turn: WorkshopTurn }) => {
+      const controls = useWorkshopPassageSearchControls({ roomKey: 'room:8', roomRevision: 8, locked: false });
+      return <WorkshopTurnBubble turn={turn} quickActionToolId={null} onQuickAction={jest.fn()}
+        onTalkDirectly={jest.fn()} onCopy={jest.fn()} onSave={jest.fn()} passageSearch={controls} />;
+    };
+    const requested = { ...categoryCard(), kind: 'message', artifact: 'persona_message', timestamp: 10, excerptVersion: 0 } as const;
+    const { rerender } = render(<Bubble turn={requested} />);
+    expect(category().getByText('Category search: emotion verbs')).toBeTruthy();
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE)).toHaveLength(1);
+
+    rerender(<Bubble turn={{ ...requested, id: 'delivery-1', role: 'user', participant: 'writer', categorySearchRequest: undefined,
+      categorySearchResults: { cardTurnId: CATEGORY_TURN }, content: 'Category search finished.' }} />);
+    expect(screen.getByText('Category search finished.').closest('.pm-ws-revision-divider')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Category search Jill asked for' })).toBeNull();
+  });
+
+  it('checks and rechecks the price and requires a fresh Run after a price change', () => {
+    render(<Room ready revision={5} turns={[categoryCard()]} />);
+    expect(category().getByText('Category search: emotion verbs')).toBeTruthy();
+    expect(category().getByText('Where: Draft Chapters & Outlines')).toBeTruthy();
+    expect(category().getByText('Options: focused · bigrams · 100 terms at most')).toBeTruthy();
+    expect(category().queryByRole('button', { name: 'Run' })).toBeNull();
+    const [request] = posts(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE);
+    expect(request).toEqual({ requestId: expect.any(String), roomRevision: 5, turnId: CATEGORY_TURN });
+    result({ requestId: request.requestId, action: 'estimate', outcome: 'refused', message: 'Could not price this search.' });
+    fireEvent.click(category().getByRole('button', { name: 'Check the price again' }));
+    const retry = posts(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE).at(-1);
+    expect(retry.requestId).not.toBe(request.requestId);
+    result({ requestId: retry.requestId, action: 'estimate', outcome: 'done', estimate: estimate('before-price', 0.42) });
+    expect(category().getByText('23 calls · ≈ $0.42 · model/search')).toBeTruthy();
+
+    fireEvent.click(category().getByRole('button', { name: 'Run' }));
+    const [run] = posts(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN);
+    expect(run).toEqual({ requestId: expect.any(String), roomRevision: 5, turnId: CATEGORY_TURN, planKey: 'before-price' });
+    result({ requestId: run.requestId, action: 'run', outcome: 'price-changed', estimate: estimate('after-price', 0.61) });
+    expect(category().getByRole('status').textContent).toContain('The price changed');
+    expect(category().getByText('23 calls · ≈ $0.61 · model/search')).toBeTruthy();
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN)).toHaveLength(1);
+    fireEvent.click(category().getByRole('button', { name: 'Run' }));
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN).at(-1).planKey).toBe('after-price');
+  });
+
+  it('shows a restored run, offers Stop, and uses explicit partial Send and room-bound reports', () => {
+    const { rerender } = render(<Room ready revision={8} turns={[categoryCard({ status: 'running',
+      progress: { done: 1, planned: 4, found: 2 }
+    })]} />);
+    expect(category().getByText('Checking 1 of 4 · 2 found')).toBeTruthy();
+    fireEvent.click(category().getByRole('button', { name: 'Stop' }));
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_STOP)).toEqual([
+      { requestId: expect.any(String), roomRevision: 8, turnId: CATEGORY_TURN }
+    ]);
+
+    rerender(<Room ready revision={8} turns={[categoryCard({ status: 'ready', counts: partialCounts, partial: true })]} />);
+    expect(category().getByText(/3 matching terms and 12 occurrences in 2 files/).textContent).toContain('1 of 3 planned files could not be read.');
+    const coverage = category().getByText(/1 of 4 calls answered in full/).textContent;
+    expect(coverage).toContain('1 reply was cut off, so matches past the cut are missing.');
+    expect(coverage).toContain('1 call was stopped in flight and may still have been charged.');
+    expect(category().queryByRole('button', { name: 'Send to Jill' })).toBeNull();
+    expect(category().getAllByRole('button').map(button => button.textContent))
+      .toEqual(['Send partial results to Jill', 'Open report', 'Discard']);
+    fireEvent.click(category().getByRole('button', { name: 'Send partial results to Jill' }));
+    const [send] = posts(MessageType.WORKSHOP_PASSAGE_SEARCH_SEND);
+    expect(send).toEqual({ requestId: expect.any(String), roomRevision: 8, turnId: CATEGORY_TURN });
+    result({ requestId: send.requestId, action: 'send', outcome: 'done' });
+
+    rerender(<Room ready revision={8} turns={[categoryCard({ status: 'delivered', counts: partialCounts, shown: 2, reportHeld: true })]} />);
+    expect(category().getByText(/Jill was sent 2 of 3 matching terms/)).toBeTruthy();
+    fireEvent.click(category().getByRole('button', { name: 'Open report' }));
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_OPEN_REPORT)).toEqual([
+      { requestId: expect.any(String), roomRevision: 8, turnId: CATEGORY_TURN }
+    ]);
+
+    rerender(<Room ready revision={9} turns={[categoryCard({ status: 'delivered', counts: partialCounts, shown: 2, reportHeld: false })]} />);
+    expect(category().queryByRole('button', { name: 'Open report' })).toBeNull();
+    expect(category().getByText(WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS['not-held'])).toBeTruthy();
+    expect(posts(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE)).toHaveLength(0);
   });
 });
