@@ -15,6 +15,7 @@ import {
 import { partitionContextSources } from '@utils/workshop/contextSources';
 import { modelOptionLabel } from '@utils/modelOptionLabel';
 import { ContextBreakdownSummary } from '@components/shared/ContextBreakdownSummary';
+import { WINDOW_TOKEN_USAGE_LABEL } from '@components/shared/windowTokenUsage';
 
 interface ContextBudgetProps {
   /** Canonical persona id or a namespaced non-persona participant key. */
@@ -242,7 +243,7 @@ export const ContextBudget: React.FC<ContextBudgetProps> = ({
             <dt>This turn</dt>
             <dd>{snapshot.callsThisTurn} {snapshot.callsThisTurn === 1 ? 'call' : 'calls'} · {snapshot.turnProcessedTokens.toLocaleString()} processed</dd>
           </div>
-          <div><dt>This window</dt><dd>{cumulativeProcessedTokens.toLocaleString()} processed</dd></div>
+          <div><dt>{WINDOW_TOKEN_USAGE_LABEL} (this window)</dt><dd>{cumulativeProcessedTokens.toLocaleString()}</dd></div>
           <div>
             <dt>Compression</dt>
             <dd className={compressionValueClass(snapshot.contextCompression)}>{compressionLabel(snapshot.contextCompression)}</dd>

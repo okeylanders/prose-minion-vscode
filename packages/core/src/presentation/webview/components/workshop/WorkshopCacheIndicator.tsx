@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { WorkshopFooterStat } from './WorkshopFooterStat';
 import { Icon } from '@components/shared/Icon';
 import { isMetaMuseCacheEstimateModel } from '@shared/constants/promptCacheEstimates';
 
@@ -41,18 +42,19 @@ export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
   const estimateBasis = isMetaEstimate
     ? `${recipientLabel}'s approximate five-minute cache window, based on the latest completed request. The guideline assumes the prompt was cached; Meta may evict cached content earlier.`
     : `${recipientLabel}'s estimated cache window, based on the latest confirmed cache activity.`;
+  const label = `Est. Cache Time Remaining: ${remaining}`;
+  const metaCaveat = 'Meta does not guarantee the cache window.';
+  const description = `${estimateBasis} Timed conservatively from request start. OpenRouter does not report an expiry; matching content, model, and provider are still required for a hit.`;
   return (
-    <span className="pm-ws-comp-cache-group">
-      <span
-        className={`pm-ws-comp-cache${remainingMs === 0 ? ' pm-ws-comp-cache-expired' : ''}`}
-        title={`${estimateBasis} Timed conservatively from request start. OpenRouter does not report an expiry; matching content, model, and provider are still required for a hit.`}
+    <>
+      <WorkshopFooterStat
+        className={`pm-ws-foot-stat-cache${remainingMs === 0 ? ' is-elapsed' : ''}`}
+        label={label}
+        description={isMetaEstimate ? `${description} ${metaCaveat}` : description}
       >
-        <Icon name="clock" size={12} />
-        Est. Cache Time Remaining: {remaining}
-      </span>
-      {isMetaEstimate && (
-        <span className="pm-ws-comp-cache-note">Meta does not guarantee the cache window.</span>
-      )}
-    </span>
+        <Icon name="clock" size={12} /> {label}
+      </WorkshopFooterStat>
+      {isMetaEstimate && <span className="pm-ws-foot-note">{metaCaveat}</span>}
+    </>
   );
 };

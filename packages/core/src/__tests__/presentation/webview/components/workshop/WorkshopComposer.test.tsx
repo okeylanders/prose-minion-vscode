@@ -21,6 +21,7 @@ describe('WorkshopComposer', () => {
       roomHasMemory: false,
       onAddExcerpt: jest.fn(),
       hasConversation: true,
+      windowStats: { usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 }, openrouter: null },
       recipientLabel: 'Choreography',
       isRunning: false,
       sessionReady: true,
@@ -51,10 +52,40 @@ describe('WorkshopComposer', () => {
     expect((composer as HTMLTextAreaElement).value).toBe('');
   });
 
-  it('places the cache estimate between the plus button and the action buttons', () => {
+  it('puts the clock, token count and balance after Send, in that order', () => {
     renderComposer({ estimatedCacheExpiresAt: Date.now() + 60_000 });
-    const add = screen.getByRole('button', { name: 'Add context' });
-    expect(add.parentElement?.nextElementSibling?.textContent).toContain('Est. Cache Time Remaining:');
+    const buttons = screen.getAllByRole('button');
+    const send = screen.getByRole('button', { name: /Send message to/ });
+    expect(buttons.slice(buttons.indexOf(send) + 1)).toEqual([
+      screen.getByRole('button', { name: /Est. Cache Time Remaining:/ }),
+      screen.getByRole('button', { name: 'Tokens Processed: 5' }),
+      screen.getByRole('button', { name: 'OpenRouter balance: unavailable' })
+    ]);
+  });
+
+  it('reveals the status explanation on focus or hover, pins it on press and dismisses it', () => {
+    renderComposer();
+    const button = screen.getByRole('button', { name: 'Tokens Processed: 5' });
+    const wrapper = button.parentElement!;
+    const tip = document.getElementById(button.getAttribute('aria-describedby')!)!;
+    expect(tip.hidden).toBe(true);
+    fireEvent.mouseEnter(wrapper);
+    expect(screen.getByRole('tooltip')).toBe(tip);
+    expect(tip.textContent).toContain('across all turns, tabs and tools');
+    fireEvent.mouseLeave(wrapper, { relatedTarget: tip });
+    expect(tip.hidden).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tip.hidden).toBe(true);
+    fireEvent.focus(button);
+    expect(tip.hidden).toBe(false);
+    fireEvent.click(button);
+    fireEvent.mouseLeave(wrapper);
+    expect(tip.hidden).toBe(false);
+    fireEvent.click(button);
+    expect(tip.hidden).toBe(true);
+    fireEvent.click(button);
+    fireEvent.blur(button);
+    expect(tip.hidden).toBe(true);
   });
 
   it('displays the Meta note with the current request model cache estimate', () => {
@@ -77,6 +108,8 @@ describe('WorkshopComposer', () => {
 
     const hint = document.querySelector('.pm-ws-composer-hint');
     expect(hint?.textContent).toBe('Enter to send · Shift+Enter for a new line');
+    const input = screen.getByRole('textbox');
+    expect(input.getAttribute('aria-describedby')).toBe(hint?.id);
     // The accent span is the point: the one binding writers must learn.
     expect(hint?.querySelector('.pm-ws-hint-key')?.textContent).toBe('Shift+Enter');
     // Placement contract (composer-messaging v2): the hint is learn-once

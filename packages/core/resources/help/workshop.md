@@ -20,7 +20,9 @@ If two VS Code windows write to the same room checkpoint, the first successful s
 
 If an interrupted write left a closed room locked, run **Reopen Closed Workshop Room…**. When the picker offers **Open a recovery copy**, choose it to continue from the last saved checkpoint in a separate room.
 
-Each reply’s footer shows how many tokens its own turn processed. The header’s cumulative usage and last-request cost cover activity across the whole extension window, including other Workshop tabs.
+Each reply shows the tokens processed for its turn. Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.
+
+When the selected participant has a cache estimate, the footer shows the estimated time remaining. Focus the clock to read how the estimate was made. Press a footer item to keep its explanation open, and press Escape to dismiss it. **Include selected text** sits beside **+** above the footer.
 
 ## Hosts and guests
 

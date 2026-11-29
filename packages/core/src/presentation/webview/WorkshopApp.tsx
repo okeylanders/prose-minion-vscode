@@ -40,7 +40,7 @@ import {
   workshopExcerptTitle
 } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
-import { FullTabHeaderStatus } from '@components/fulltab/FullTabHeaderStatus';
+import { FullTabModelChip } from '@components/fulltab/FullTabHeaderStatus';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
 import { WorkshopRail, WorkshopRailProps, workshopRailTabId } from './components/workshop/WorkshopRail';
 import { WorkshopRailStrip } from './components/workshop/WorkshopRailStrip';
@@ -1163,8 +1163,7 @@ export const WorkshopApp: React.FC = () => {
     </>
   );
 
-  // The persona trigger and Sessions menu are the Workshop's; the model,
-  // processed and balance chips are the shared full-tab status cluster.
+  // Window-wide usage and balance are in the composer footer.
   const headerActions = (
     <>
       <button
@@ -1211,11 +1210,7 @@ export const WorkshopApp: React.FC = () => {
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
-      <FullTabHeaderStatus
-        models={modelsSettings}
-        tokens={tokenTracking}
-        balance={chrome.accountBalance}
-      />
+      <FullTabModelChip models={modelsSettings} />
     </>
   );
 
@@ -1591,6 +1586,11 @@ export const WorkshopApp: React.FC = () => {
           onRemove={standingDirectives.remove}
         />
         <WorkshopComposer
+          windowStats={{
+            usage: tokenTracking.usage,
+            lastRequestCostUsd: tokenTracking.lastRequestCostUsd,
+            openrouter: chrome.accountBalance.openrouter
+          }}
           canMessage={workshop.canMessage && !roomMutationLocked}
           scope={workshop.scope}
           hasExcerpt={hasExcerpt}
