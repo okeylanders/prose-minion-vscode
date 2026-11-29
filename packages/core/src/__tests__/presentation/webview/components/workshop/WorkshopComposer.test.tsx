@@ -53,7 +53,7 @@ describe('WorkshopComposer', () => {
   });
 
   it('puts the clock, token count and balance after Send, in that order', () => {
-    renderComposer({ estimatedCacheExpiresAt: Date.now() + 60_000 });
+    renderComposer({ cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 60_000, cacheRequestModelId: 'openai/gpt-5.6' } });
     const buttons = screen.getAllByRole('button');
     const send = screen.getByRole('button', { name: /Send message to/ });
     expect(buttons.slice(buttons.indexOf(send) + 1)).toEqual([
@@ -88,8 +88,26 @@ describe('WorkshopComposer', () => {
     expect(tip.hidden).toBe(true);
   });
 
+  it('describes a cold send with the passive estimate and still sends on Enter', () => {
+    const { onSend } = renderComposer({ cacheEstimate: {
+      estimatedCacheExpiresAt: Date.now() - 1000, cacheRequestModelId: 'google/gemini-4-neon',
+      coldRead: { usd: 0.45, contextTokens: 150000, modelLabel: 'Gemini 4 Neon' }
+    } });
+    const input = screen.getByRole('textbox');
+    const descriptions = input.getAttribute('aria-describedby')!.split(' ')
+      .map(id => document.getElementById(id)?.textContent);
+    expect(descriptions).toEqual([
+      'Enter to send · Shift+Enter for a new line',
+      'The cache has likely expired; this turn reads the room at full price, ≈ $0.45.'
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(input, { target: { value: 'Continue.' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('Continue.');
+  });
+
   it('displays the Meta note with the current request model cache estimate', () => {
-    renderComposer({ estimatedCacheExpiresAt: Date.now() + 300_000, cacheRequestModelId: 'meta/muse-wonder' });
+    renderComposer({ cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 300_000, cacheRequestModelId: 'meta/muse-wonder' } });
     expect(screen.getByText('Meta does not guarantee the cache window.')).toBeTruthy();
   });
 
@@ -109,7 +127,7 @@ describe('WorkshopComposer', () => {
     const hint = document.querySelector('.pm-ws-composer-hint');
     expect(hint?.textContent).toBe('Enter to send · Shift+Enter for a new line');
     const input = screen.getByRole('textbox');
-    expect(input.getAttribute('aria-describedby')).toBe(hint?.id);
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(hint?.id);
     // The accent span is the point: the one binding writers must learn.
     expect(hint?.querySelector('.pm-ws-hint-key')?.textContent).toBe('Shift+Enter');
     // Placement contract (composer-messaging v2): the hint is learn-once

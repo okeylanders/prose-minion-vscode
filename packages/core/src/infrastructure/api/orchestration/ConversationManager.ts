@@ -260,7 +260,7 @@ export class ConversationManager {
           conversationId,
           context: {
             routingKey: key ?? randomUUID(),
-            restoredCacheEstimate: cache && cache.estimatedCacheExpiresAt > Date.now() ? cache : undefined,
+            restoredCacheEstimate: cache,
             toolName: entry.toolName,
             messages: [
               { role: 'system', content: systemMessage },
@@ -577,8 +577,7 @@ export class ConversationManager {
   getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
     const conversation = conversationId ? this.conversations.get(conversationId) : undefined;
     const cache = conversation?.contextBudget ?? conversation?.restoredCacheEstimate;
-    const estimate = conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId);
-    return estimate && estimate.estimatedCacheExpiresAt > Date.now() ? estimate : undefined;
+    return conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId);
   }
 
   /**

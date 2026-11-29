@@ -428,7 +428,7 @@ describe('ConversationManager', () => {
       }
     );
 
-    it('restores only the future clock, re-exports it unchanged, and clears it with a replacement or unmeasured turn', () => {
+    it('preserves active and expired estimates and clears them with a replacement or unmeasured turn', () => {
       const id = completeConversation(manager);
       const [archive] = manager.exportConversations([{ key: 'host', conversationId: id }]);
       const expiry = Date.now() + 60_000;
@@ -451,11 +451,11 @@ describe('ConversationManager', () => {
       const second = restore(expiry);
       manager.setContextBudget(second, undefined);
       expect(manager.getConversationCacheEstimate(second)).toBeUndefined();
-      const elapsed = restore(Date.now() - 1);
-      expect(manager.getConversationCacheEstimate(elapsed)).toBeUndefined();
+      const expired = { ...clock, estimatedCacheExpiresAt: Date.now() - 1 };
+      const elapsed = restore(expired.estimatedCacheExpiresAt);
+      expect(manager.getConversationCacheEstimate(elapsed)).toEqual(expired);
       const [savedAgain] = manager.exportConversations([{ key: 'host', conversationId: elapsed }]);
-      expect(savedAgain).not.toHaveProperty('estimatedCacheExpiresAt');
-      expect(savedAgain).not.toHaveProperty('cacheRequestModelId');
+      expect(savedAgain).toMatchObject(expired);
     });
 
     it('exports committed non-system history with defensive source copies', () => {

@@ -48,6 +48,7 @@ import {
 import { useWorkshopComposerMentions } from '@hooks/domain/workshop/controllers/useWorkshopComposerMentions';
 import type { WorkshopMentionEdit } from '@utils/workshop/workshopComposerMentions';
 import {
+  LabeledContextBudgetSnapshot,
   ConfiguredResourceEntry,
   ConfiguredResourceRef,
   WORKSHOP_INTERACTION_MODE_LABELS,
@@ -95,8 +96,7 @@ interface WorkshopComposerProps {
   hasConversation: boolean;
   /** Deterministic current-recipient label for visible, accessible composer language. */
   recipientLabel: string;
-  estimatedCacheExpiresAt?: number;
-  cacheRequestModelId?: string;
+  cacheEstimate?: LabeledContextBudgetSnapshot['cacheEstimate'];
   /** A run is streaming — show stop instead of send. */
   isRunning: boolean;
   /** First host snapshot has arrived. */
@@ -149,8 +149,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   hasConversation,
   recipientLabel,
   windowStats,
-  estimatedCacheExpiresAt,
-  cacheRequestModelId,
+  cacheEstimate,
   isRunning,
   sessionReady,
   conversationBehavior,
@@ -172,6 +171,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const addMenuRef = React.useRef<HTMLDivElement>(null);
   const hintId = React.useId();
+  const coldDescriptionId = React.useId();
   const mentionListId = React.useId();
   const composerCaretRef = React.useRef<number | null>(null);
   const mention = useWorkshopComposerMentions({
@@ -332,7 +332,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           onBlur={mention.close}
           onCompositionStart={() => mention.setComposing(true)}
           onCompositionEnd={() => mention.setComposing(false)}
-          aria-describedby={hintId}
+          aria-describedby={`${hintId} ${coldDescriptionId}`}
           aria-autocomplete={mentions ? 'list' : undefined}
           aria-controls={mention.open ? mentionListId : undefined}
           aria-activedescendant={
@@ -481,8 +481,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
       <WorkshopComposerFooter
         {...windowStats}
         hintId={hintId}
-        estimatedExpiresAt={estimatedCacheExpiresAt}
-        cacheRequestModelId={cacheRequestModelId}
+        coldDescriptionId={coldDescriptionId}
+        cacheEstimate={cacheEstimate}
         recipientLabel={recipientLabel}
       />
     </div>

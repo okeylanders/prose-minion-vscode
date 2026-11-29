@@ -1595,8 +1595,27 @@
 [data-pm-surface="workshop"] .pm-ws-foot-stat-cache {
   color: var(--pm-accent-hi);
 }
-[data-pm-surface="workshop"] .pm-ws-foot-stat-cache.is-elapsed {
-  opacity: 0.65;
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cold {
+  align-items: flex-start;
+  color: var(--pm-amber);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.45;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cold svg {
+  flex: none;
+  margin-top: 2px;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+[data-pm-surface="workshop"] .has-cold-line .pm-ws-composer-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 [data-pm-surface="workshop"] .pm-ws-foot-note {
   color: var(--pm-dim);
@@ -1652,6 +1671,12 @@
   }
 }
 @container pm-ws-composer (max-width: 820px) {
+  [data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-pm-surface="workshop"] .has-cold-line .pm-ws-foot-right {
+    justify-content: flex-end;
+  }
   [data-pm-surface="workshop"] .pm-ws-composer-foot {
     grid-template-columns: minmax(0, 1fr) auto;
   }

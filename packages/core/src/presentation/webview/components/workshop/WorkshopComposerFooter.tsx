@@ -1,8 +1,8 @@
 import * as React from 'react';
-import type { OpenRouterBalance, TokenUsage } from '@messages';
+import type { LabeledContextBudgetSnapshot, OpenRouterBalance, TokenUsage } from '@messages';
 import { fullTabBalanceTitle } from '@components/fulltab/FullTabHeaderStatus';
 import { WINDOW_TOKEN_USAGE_LABEL, windowTokenUsageDescription } from '@components/shared/windowTokenUsage';
-import { WorkshopCacheIndicator } from './WorkshopCacheIndicator';
+import { WorkshopCacheIndicator, useCacheRemainingMs } from './WorkshopCacheIndicator';
 import { WorkshopFooterStat } from './WorkshopFooterStat';
 
 export interface WorkshopWindowStats {
@@ -14,23 +14,29 @@ export interface WorkshopWindowStats {
 interface WorkshopComposerFooterProps extends WorkshopWindowStats {
   hintId: string;
   recipientLabel: string;
-  estimatedExpiresAt?: number;
-  cacheRequestModelId?: string;
+  coldDescriptionId: string;
+  cacheEstimate?: LabeledContextBudgetSnapshot['cacheEstimate'];
 }
 
 export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
-  hintId, recipientLabel, estimatedExpiresAt, cacheRequestModelId, usage, lastRequestCostUsd, openrouter
+  hintId, coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
 }) => {
+  const remainingMs = useCacheRemainingMs(cacheEstimate?.estimatedCacheExpiresAt);
+  const expired = remainingMs === 0;
   const total = usage.totalTokens.toLocaleString();
   const [explanation, breakdown] = windowTokenUsageDescription(usage);
   const remaining = openrouter?.credits?.remaining;
   return (
-    <div className="pm-ws-composer-foot">
+    <div className={`pm-ws-composer-foot${expired ? ' has-cold-line' : ''}`}>
+      <span role="status" className="pm-ws-visually-hidden">
+        {expired ? 'The cache has likely expired.' : ''}
+      </span>
       <span className="pm-ws-foot-left">
         <WorkshopCacheIndicator
           recipientLabel={recipientLabel}
-          estimatedExpiresAt={estimatedExpiresAt}
-          cacheRequestModelId={cacheRequestModelId}
+          remainingMs={remainingMs}
+          estimate={cacheEstimate}
+          coldDescriptionId={coldDescriptionId}
         />
       </span>
       <p className="pm-ws-composer-hint" id={hintId}>

@@ -15,7 +15,8 @@ import {
   ConversationNotFoundError,
   ConversationSystemMessageReplacement
 } from './ConversationManager';
-import type { ConversationCacheEstimate } from './ConversationCacheMetadata';
+import { conversationCacheEstimate, type ConversationCacheEstimate } from './ConversationCacheMetadata';
+import { getNonRenewingPromptCacheWindowMs } from '@providers/OpenRouterPromptCachePolicy';
 import { adaptNativeToolCalls } from '@orchestration/AgentNativeToolCalls';
 import {
   AgentCapabilityRejection,
@@ -49,6 +50,7 @@ import {
   AgentContextWindowExceededError,
   assertRequestFitsContext,
   exceedsContextWindow,
+  estimateRequestTokens,
   measureContextWindow,
   withheldEvidenceNotice
 } from '@orchestration/RequestContextPreflight';
@@ -407,6 +409,13 @@ export class AgentRunEngine {
     // selection change during the run must not relabel it (D7; PR #144 F-03).
     const requestedModelId = this.requestModel(runOptions, provider);
     const servedModelIds: string[] = [];
+    let cacheModelId = requestedModelId;
+    let nonRenewingCacheWindowMs = routingKey
+      ? getNonRenewingPromptCacheWindowMs(requestedModelId)
+      : undefined;
+    let firstCacheHit = nonRenewingCacheWindowMs === undefined
+      ? undefined
+      : this.getConversationCacheEstimate(conversationId, requestedModelId);
 
     // Only a model the provider named counts as served (Astra F-01): the
     // observation's modelId falls back to the requested model, and it exists
@@ -426,6 +435,24 @@ export class AgentRunEngine {
         return;
       }
       latestObservation = observation;
+      if (nonRenewingCacheWindowMs !== undefined) {
+        const hit = conversationCacheEstimate(observation.estimatedCacheExpiresAt, observation.cacheRequestModelId);
+        // An observed interval belongs to the retained prefix and the exact requested id.
+        // The provider calculates every candidate expiry from dispatch, even if a response is slow.
+        if (observation.contextCompression === 'applied') {
+          firstCacheHit = undefined;
+        } else if (hit?.cacheRequestModelId === cacheModelId) {
+          const dispatchedAt = hit.estimatedCacheExpiresAt - nonRenewingCacheWindowMs;
+          if (!firstCacheHit || dispatchedAt >= firstCacheHit.estimatedCacheExpiresAt) {
+            firstCacheHit = hit;
+          }
+        }
+        latestObservation = {
+          ...observation,
+          estimatedCacheExpiresAt: firstCacheHit?.estimatedCacheExpiresAt,
+          cacheRequestModelId: firstCacheHit?.cacheRequestModelId
+        };
+      }
       peakPromptTokens = Math.max(peakPromptTokens, observation.promptTokens);
     };
 
@@ -443,6 +470,12 @@ export class AgentRunEngine {
       let messages = currentMessages();
       let nativeCorrections = 0;
       for (;;) {
+        const roundModelId = this.requestModel(runOptions, provider);
+        if (roundModelId !== cacheModelId) {
+          cacheModelId = roundModelId;
+          nonRenewingCacheWindowMs = routingKey ? getNonRenewingPromptCacheWindowMs(cacheModelId) : undefined;
+          firstCacheHit = undefined;
+        }
         const turn = await this.executeTurn(messages, runOptions, capability, provider, routingKey);
         recordServedModel(turn);
         recordObservation(turn.observation);
@@ -789,6 +822,12 @@ export class AgentRunEngine {
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {
     return this.conversationManager.getContextSources(conversationId);
+  }
+
+  /** The preflight estimate of held messages alone, including the system prompt. */
+  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
+    if (!conversationId || !this.conversationManager.hasConversation(conversationId)) return undefined;
+    return estimateRequestTokens(this.conversationManager.getMessages(conversationId));
   }
 
   /** Host-side only: what was recorded when a file was read (Workshop Wayfinding D4). */

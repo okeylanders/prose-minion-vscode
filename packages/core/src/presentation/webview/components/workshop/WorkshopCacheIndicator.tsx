@@ -1,60 +1,80 @@
 import * as React from 'react';
+import type { LabeledContextBudgetSnapshot } from '@messages';
 import { WorkshopFooterStat } from './WorkshopFooterStat';
 import { Icon } from '@components/shared/Icon';
-import { isMetaMuseCacheEstimateModel } from '@shared/constants/promptCacheEstimates';
+import { formatCompactTokens } from '@utils/contextBudget';
+import {
+  GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
+  isGoogleImplicitCacheEstimateModel,
+  isMetaMuseCacheEstimateModel
+} from '@shared/constants/promptCacheEstimates';
+
+/** One clock drives the footer layout, its announcement and the current recipient's countdown. */
+export function useCacheRemainingMs(estimatedExpiresAt?: number): number | undefined {
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    if (estimatedExpiresAt === undefined || !Number.isFinite(estimatedExpiresAt)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      const wait = estimatedExpiresAt - time;
+      if (wait > 0) timer = setTimeout(tick, Math.min(1000, wait));
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [estimatedExpiresAt]);
+  return estimatedExpiresAt === undefined || !Number.isFinite(estimatedExpiresAt)
+    ? undefined : Math.max(0, estimatedExpiresAt - now);
+}
 
 interface WorkshopCacheIndicatorProps {
-  estimatedExpiresAt?: number;
-  cacheRequestModelId?: string;
+  remainingMs?: number;
+  estimate?: LabeledContextBudgetSnapshot['cacheEstimate'];
+  coldDescriptionId: string;
   recipientLabel: string;
 }
 
-/** Quiet wall-clock estimate, scoped by the host to the current recipient. */
 export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
-  estimatedExpiresAt,
-  cacheRequestModelId,
-  recipientLabel
+  remainingMs, estimate, coldDescriptionId, recipientLabel
 }) => {
-  const [now, setNow] = React.useState(Date.now);
-  const syncCacheClock = React.useCallback(() => {
-    setNow(Date.now());
-    if (estimatedExpiresAt === undefined || !Number.isFinite(estimatedExpiresAt)) {
-      return undefined;
-    }
-    const timer = setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (current >= estimatedExpiresAt) {
-        clearInterval(timer);
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [estimatedExpiresAt]);
-  React.useEffect(syncCacheClock, [syncCacheClock]);
+  // A stable description target also serves the textarea while the clock is warm or absent.
+  const emptyDescription = <span id={coldDescriptionId} hidden />;
+  if (remainingMs === undefined || !estimate) return emptyDescription;
 
-  if (estimatedExpiresAt === undefined || !Number.isFinite(estimatedExpiresAt)) {
-    return null;
+  const meta = isMetaMuseCacheEstimateModel(estimate.cacheRequestModelId);
+  let basis = `${recipientLabel}'s estimated cache window, based on the latest confirmed cache activity.`;
+  if (isGoogleImplicitCacheEstimateModel(estimate.cacheRequestModelId)) {
+    basis = `${recipientLabel}'s estimated ${GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS}-second Google cache window starts at the first observed cache read. Later reads do not extend it.`;
+  } else if (meta) {
+    basis = `${recipientLabel}'s approximate five-minute cache window, based on the latest completed request. The guideline assumes the prompt was cached; Meta may evict cached content earlier. Meta does not guarantee the cache window.`;
   }
-  const remainingMs = Math.max(0, estimatedExpiresAt - now);
-  const remaining = remainingMs === 0 ? 'window elapsed'
-    : remainingMs < 60_000 ? '<1 min' : `${Math.ceil(remainingMs / 60_000)} min`;
-  const isMetaEstimate = isMetaMuseCacheEstimateModel(cacheRequestModelId ?? '');
-  const estimateBasis = isMetaEstimate
-    ? `${recipientLabel}'s approximate five-minute cache window, based on the latest completed request. The guideline assumes the prompt was cached; Meta may evict cached content earlier.`
-    : `${recipientLabel}'s estimated cache window, based on the latest confirmed cache activity.`;
-  const label = `Est. Cache Time Remaining: ${remaining}`;
-  const metaCaveat = 'Meta does not guarantee the cache window.';
-  const description = `${estimateBasis} Timed conservatively from request start. OpenRouter does not report an expiry; matching content, model, and provider are still required for a hit.`;
+  const expiryDescription = `${basis} Timed conservatively from request start. OpenRouter does not report an expiry; matching content, model, and provider are still required for a hit.`;
+  const expired = remainingMs === 0;
+  const cold = expired ? estimate.coldRead : undefined;
+  const price = cold && Number.isFinite(cold.usd) && cold.usd >= 0
+    ? `≈ $${cold.usd > 0 && cold.usd < 0.005 ? cold.usd.toPrecision(2) : cold.usd.toFixed(2)}`
+    : undefined;
+  const estimateBasis = cold && price
+    ? `Estimated from this room's context, about ${formatCompactTokens(cold.contextTokens)} tokens, at ${cold.modelLabel}'s Standard input price. `
+    : '';
+  const lead = 'The cache has likely expired; this turn reads the room at full price';
+  const remaining = remainingMs < 60_000 ? '<1 min' : `${Math.ceil(remainingMs / 60_000)} min`;
+  const label = expired ? `${lead}${price ? `, ${price}` : ''}.` : `Est. Cache Time Remaining: ${remaining}`;
+  const description = expired
+    ? `${estimateBasis}A turn that reads files makes more than one call. ${expiryDescription}`
+    : expiryDescription;
   return (
     <>
-      <WorkshopFooterStat
-        className={`pm-ws-foot-stat-cache${remainingMs === 0 ? ' is-elapsed' : ''}`}
-        label={label}
-        description={isMetaEstimate ? `${description} ${metaCaveat}` : description}
-      >
-        <Icon name="clock" size={12} /> {label}
+      {/* Keep the focused button and its open tooltip mounted across expiry. */}
+      <WorkshopFooterStat className={expired ? 'pm-ws-foot-stat-cold' : 'pm-ws-foot-stat-cache'}
+        label={label} description={description}>
+        <Icon name="clock" size={12} /> {expired
+          ? <span id={coldDescriptionId}>{lead}{price && <>, <b>{price}</b></>}.</span>
+          : label}
       </WorkshopFooterStat>
-      {isMetaEstimate && <span className="pm-ws-foot-note">{metaCaveat}</span>}
+      {meta && !expired && <span className="pm-ws-foot-note">Meta does not guarantee the cache window.</span>}
+      {!expired && emptyDescription}
     </>
   );
 };
