@@ -102,7 +102,7 @@ function bridged(transport: Transport) {
     deferRetention: given.finalReply?.deferRetention
   });
   const result = (run: ExecutionResult, conversationId: string | undefined) => analysisResult(run.content, {
-    conversationId: run.conversationId ?? conversationId, finishReason: run.finishReason
+    conversationId: run.conversationId ?? conversationId, finishReason: run.finishReason, inferenceCalls: run.inferenceCalls
   });
   harness.service.startWorkshopPersonaConversation.mockImplementation((async (input: { message: string }, given: never) =>
     result(await engine.runInitial({
@@ -216,6 +216,7 @@ describe.each<Transport>(['streaming', 'non-streaming'])('a press through the re
     const result = await room.press(source);
 
     expect(result).toEqual(expect.objectContaining({ answer: 'answered', outcome: 'none' }));
+    expect(room.ledger().at(-1)?.inferenceCalls).toHaveLength(2);
     const added = room.history().slice(historyBefore.length);
     expect(added.map(([role]) => role)).toEqual(['user', 'assistant', 'user', 'assistant']);
     expect(added[0][1]).toContain('<prose-minion-edit-request kind="fixes">');

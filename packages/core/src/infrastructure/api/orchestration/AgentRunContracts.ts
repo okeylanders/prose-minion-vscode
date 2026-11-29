@@ -3,7 +3,7 @@ import type {
   OpenRouterReasoningOptions,
   OpenRouterWebSearchTool
 } from '@providers/OpenRouterClient';
-import type { InferenceReplySource, InferenceRunModels, InferenceServiceTiers, ModelServiceTier, UrlCitation } from '@messages';
+import type { InferenceCallEvidence, InferenceReplySource, InferenceRunModels, InferenceServiceTiers, ModelServiceTier, UrlCitation } from '@messages';
 
 /** The caller-selected capability surface available to one agent turn. */
 export type CapabilityCatalog =
@@ -134,6 +134,8 @@ export interface CapabilityFulfillment {
   readonly deliveredSources?: readonly CapabilityDeliveredSource[];
   /** Nested provider usage, aggregated into the enclosing turn exactly once. */
   readonly usage?: TokenUsage;
+  /** The same nested calls as usage, with provider evidence per call. */
+  readonly inferenceCalls?: readonly InferenceCallEvidence[];
 }
 
 /** A ledger-owning adapter decides what to publish only after the engine checks the actual evidence request. */
@@ -327,6 +329,7 @@ export type AgentRunReplySource = InferenceReplySource;
 
 export interface ExecutionResult {
   readonly serviceTiers?: InferenceServiceTiers;
+  readonly inferenceCalls?: InferenceCallEvidence[];
   /**
    * Provider content before presentation cleanup or the human truncation
    * footer. Structured-output consumers parse this; visible surfaces use

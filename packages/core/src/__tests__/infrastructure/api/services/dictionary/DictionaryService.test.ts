@@ -4,7 +4,7 @@ jest.mock('p-limit', () => ({
 }));
 
 import { DictionaryService } from '@/infrastructure/api/services/dictionary/DictionaryService';
-import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
+import { AgentRunUnavailableError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
 import { DictionaryUtility } from '@/tools/utility/dictionaryUtility';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -58,9 +58,22 @@ describe('DictionaryService', () => {
       'Provider details: OpenRouter API error 400: temperature is not supported'
     );
     expect(outputChannel.appendLine).toHaveBeenCalledWith(
-      '[DictionaryService] Lookup failed: The selected AI provider is temporarily unavailable. ' +
-      'Try again shortly. | OpenRouter API error 400: temperature is not supported'
+      '[DictionaryService] Lookup outcome=provider-unavailable'
     );
+  });
+
+  it('keeps billed rounds already reported before a nested lookup failed', async () => {
+    const failure = new Error('Interrupted after a correction');
+    const calls = [
+      { purpose: 'reply' as const, billedCostUsd: 0.012 },
+      { purpose: 'correction' as const, calledServiceTier: 'standard' as const }
+    ];
+    recordInferenceCallsOnError(failure, calls);
+    const { service } = await buildLookupService(jest.fn().mockRejectedValue(failure));
+    const result = await service.lookupWordStreaming('threshold', undefined, jest.fn());
+    expect(result.outcome).toBe('failed');
+    expect(result.inferenceCalls).toEqual(calls);
+    expect(result.usage?.costUsd).toBeUndefined();
   });
 
   describe('lookup outcome', () => {
@@ -252,7 +265,7 @@ describe('DictionaryService', () => {
 
     expect(result.content).toBe('Error: Prompt assembly failed');
     expect(outputChannel.appendLine).toHaveBeenCalledWith(
-      '[DictionaryService] Lookup failed: Prompt assembly failed'
+      '[DictionaryService] Lookup outcome=failed'
     );
   });
 
@@ -411,6 +424,30 @@ describe('DictionaryService', () => {
     );
   });
 
+  it('records each parallel block attempt in dispatch order and withholds an incomplete bill', async () => {
+    const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => {
+      const billedCostUsd = toolName.endsWith('pronunciation') ? undefined : 0;
+      if (toolName === 'dictionary-fast-definition') {
+        const error = new Error('Interrupted after dispatch');
+        recordInferenceCallsOnError(error, [{ purpose: 'reply', servedModelId: toolName }]);
+        throw error;
+      }
+      return {
+        content: 'block', usage: { promptTokens: 10, completionTokens: 2, totalTokens: 12, costUsd: billedCostUsd },
+        inferenceCalls: [{ purpose: 'reply', servedModelId: toolName, billedCostUsd }]
+      };
+    });
+    const { service } = await buildLookupService(runInitial);
+    const result = await service.generateParallelDictionary('threshold', undefined, { includeEncyclopedia: false });
+    const names = runInitial.mock.calls.map(([offer]) => offer.toolName);
+    expect(names).toHaveLength(16);
+    expect(names).toContain('dictionary-fast-definition-retry');
+    expect(result.inferenceCalls?.map(call => call.servedModelId)).toEqual(names);
+    expect(result.inferenceCalls?.filter(call => call.billedCostUsd === 0)).toHaveLength(14);
+    expect(result.usage?.requestCount).toBe(16);
+    expect(result.usage?.costUsd).toBeUndefined();
+  });
+
   it.each([
     [true, undefined, 16],
     [false, undefined, 15],
@@ -493,7 +530,7 @@ describe('DictionaryService', () => {
     const paletteRequest = runInitial.mock.calls.find(([call]) => call.toolName === 'dictionary-fast-chromatic-palettes')?.[0];
     const selection = `encyclopedia=${includeEncyclopedia ? 'enabled' : 'disabled'} palettes=${withPalettes ? 'enabled' : 'disabled'}`;
     expect(outputChannel.appendLine).toHaveBeenCalledWith(
-      `\n[DictionaryService] Starting parallel dictionary generation for "plosive" ${selection}`
+      `\n[DictionaryService] Starting parallel dictionary generation: ${selection}`
     );
     expect(outputChannel.appendLine).toHaveBeenCalledWith(expect.stringMatching(
       new RegExp(`^\\[DictionaryService\\] Parallel generation completed: ${totalBlocks}/${totalBlocks} blocks in \\d+ms paletteFences=${Number(withPalettes)}$`)

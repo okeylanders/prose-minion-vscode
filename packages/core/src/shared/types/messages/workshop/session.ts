@@ -6,7 +6,7 @@ import type { WorkshopEditOffer, WorkshopEditOfferAnswer, WorkshopEditOfferReque
 import { MessageEnvelope, MessageType } from '../base';
 import { TokenUsage } from '../tokenUsage';
 import { UrlCitation } from '../citations';
-import type { InferenceServiceTiers, LabeledContextBudgetSnapshot } from '../inferenceContext';
+import type { InferenceCallEvidence, InferenceServiceTiers, LabeledContextBudgetSnapshot } from '../inferenceContext';
 import type { ModelRunPreferences, ModelServiceTier, ModelReasoningEffort } from '../modelRunPreferences';
 import type { ModelScope } from '../configuration';
 import type { WorkshopBookmarkSummary } from './bookmarks';
@@ -446,6 +446,8 @@ export interface WorkshopTurn {
   /** Usage for assistant turns, when the provider reported it. */
   usage?: TokenUsage;
   serviceTiers?: InferenceServiceTiers;
+  /** Completed calls in execution order. Older replies have only aggregate usage. */
+  inferenceCalls?: InferenceCallEvidence[];
   /** Provider-returned web sources; model-authored [n] markers remain ordinary text. */
   citations?: UrlCitation[];
   /** True when the response stopped at the max-token limit (assistant turns). */

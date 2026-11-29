@@ -4,7 +4,7 @@ import {
   OpenRouterClient,
   OpenRouterMessage
 } from '@providers/OpenRouterClient';
-import { AgentRunEngine } from '@orchestration/AgentRunEngine';
+import { AgentRunEngine, inferenceCallsFromError } from '@orchestration/AgentRunEngine';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { ConversationManager } from '@orchestration/ConversationManager';
 
@@ -143,6 +143,10 @@ describe('OpenRouter service tiers', () => {
       expect(bodies.map(body => [body.model, body.service_tier])).toEqual([[model, 'flex'], [model, 'default']]);
       expect(bodies[0].session_id).toBe(bodies[1].session_id);
       expect(result.serviceTiers).toEqual({ requested: 'economy', served: [], unreported: true, standardFallback: 'capacity' });
+      expect(result.inferenceCalls).toEqual([{
+        purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard',
+        standardFallback: 'capacity', promptTokens: 17_000, cachedPromptTokens: 16_225, outputTokens: 10
+      }]);
       expect(engine.getConversationCacheEstimate(result.conversationId, model)).toMatchObject({
         estimatedCacheExpiresAt: expect.any(Number), cacheRequestModelId: model
       });
@@ -270,6 +274,179 @@ describe('OpenRouter service tiers', () => {
       .rejects.toMatchObject({ standardFallback: undefined });
   });
 });
+
+describe('exact inference usage evidence', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => { global.fetch = originalFetch; });
+
+  it.each([false, true])('preserves zero and omits unreported or malformed facts (streaming=%s)', async streaming => {
+    const client = new OpenRouterClient('key', 'placeholder/model');
+    const usage = {
+      cost: 0, prompt_tokens: 18, completion_tokens: 9, total_tokens: 27,
+      prompt_tokens_details: { cached_tokens: 0 },
+      completion_tokens_details: { reasoning_tokens: 4 }
+    };
+    const invalid = { cost: '0.2', costUsd: 0.3, prompt_tokens: '18', completion_tokens: -1,
+      prompt_tokens_details: { cached_tokens: null }, completion_tokens_details: { reasoning_tokens: 1.25 } };
+    for (const raw of [usage, invalid, undefined]) {
+      global.fetch = jest.fn(async () => streaming
+        ? streamingResponse({ choices: [{ delta: { content: 'Reply' } }], usage: raw },
+          { choices: [{ delta: {}, finish_reason: 'stop' }], usage: raw }, '[DONE]')
+        : { ok: true, json: async () => ({
+          choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }], usage: raw
+        }) } as Response) as typeof fetch;
+      const observations = [];
+      if (streaming) {
+        for await (const chunk of client.createStreamingChatCompletion([])) {
+          if (chunk.inferenceUsage !== undefined) {
+            observations.push(chunk.inferenceUsage);
+          }
+        }
+      } else {
+        observations.push((await client.createChatCompletion([])).inferenceUsage);
+      }
+      expect(observations).toEqual([raw === usage ? {
+        billedCostUsd: 0, promptTokens: 18, outputTokens: 9, cachedPromptTokens: 0, reasoningTokens: 4
+      } : {}]);
+    }
+  });
+  /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter response wire fields. */
+  it.each([false, true])('combines complementary SSE accounting fields once (cost first=%s)', async costFirst => {
+    const client = new OpenRouterClient('key', 'placeholder/model');
+    const cost = { cost: 0 };
+    const counts = {
+      prompt_tokens: 20, prompt_tokens_details: { cached_tokens: 12 },
+      completion_tokens: 10, completion_tokens_details: { reasoning_tokens: 4 }
+    };
+    const frames = costFirst ? [cost, { ...counts, cost: null }] : [counts, { ...cost, prompt_tokens: -1 }];
+    global.fetch = jest.fn(async () => streamingResponse(
+      { choices: [{ delta: { content: 'Reply' } }] },
+      ...frames.map(usage => ({ usage })), '[DONE]'
+    ));
+    const receipts = [];
+    for await (const chunk of client.createStreamingChatCompletion([])) {
+      if (chunk.inferenceUsage !== undefined) {
+        expect(chunk.done).toBe(true);
+        receipts.push(chunk.inferenceUsage);
+      }
+    }
+    expect(receipts).toEqual([{
+      billedCostUsd: 0, promptTokens: 20, cachedPromptTokens: 12, outputTokens: 10, reasoningTokens: 4
+    }]);
+  });
+
+  it.each([false, true])('retains a started HTTP rejection in failed run evidence (streaming=%s)', async streaming => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    const request = {
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: 'economy' as const, ...(streaming && { onToken: jest.fn() }) }
+    };
+    const errorResponse = (facts?: Record<string, unknown>) => new Response(JSON.stringify({
+      error: { code: 429, message: 'Rate limited' }, ...facts
+    }), { status: 429 });
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce(errorResponse({
+        model: 'placeholder/actual-model', service_tier: 'flex',
+        usage: { cost: 0, prompt_tokens: 40, prompt_tokens_details: { cached_tokens: 13 } }
+      }))
+      .mockResolvedValueOnce(errorResponse({ choices: [{ finish_reason: 'error' }] }))
+      .mockResolvedValueOnce(errorResponse())
+      .mockResolvedValueOnce(new Response('<html>Unreadable gateway failure</html>', { status: 429 }));
+    const attempted = { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy' };
+    try {
+      for (const evidence of [[{
+        ...attempted, servedModelId: 'placeholder/actual-model', reportedServiceTier: 'economy',
+        billedCostUsd: 0, promptTokens: 40, cachedPromptTokens: 13
+      }], [attempted], undefined, [attempted]]) {
+        await expect(engine.runInitial(request).catch(error => {
+          expect(inferenceCallsFromError(error)).toEqual(evidence);
+          throw error;
+        })).rejects.toMatchObject({ reason: 'rate-limited' });
+      }
+      expect(global.fetch).toHaveBeenCalledTimes(4);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it.each([
+    [false, false], [false, true], [true, false], [true, true]
+  ])('records one interrupted call (abort=%s, usage reported=%s)', async (abort, reported) => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    const controller = new AbortController();
+    const frames = reported ? [
+      { usage: { cost: 0, prompt_tokens: 42, prompt_tokens_details: { cached_tokens: 0 } } },
+      { usage: { cost: null, completion_tokens_details: { reasoning_tokens: 3 } } }
+    ] : [];
+    const body = new ReadableStream<Uint8Array>({
+      pull(stream) {
+        const frame = frames.shift();
+        if (frame) {
+          stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`));
+        } else if (abort) {
+          controller.abort();
+          stream.error(controller.signal.reason);
+        } else {
+          stream.error(new TypeError('Stream disconnected'));
+        }
+      }
+    }, { highWaterMark: 0 });
+    global.fetch = jest.fn(async () => new Response(body));
+    const onToken = jest.fn();
+    const evidence = [{
+      purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy',
+      ...(reported && { billedCostUsd: 0, promptTokens: 42, cachedPromptTokens: 0, reasoningTokens: 3 })
+    }];
+    try {
+      const run = engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken, signal: controller.signal }
+      });
+      if (abort) {
+        const result = await run;
+        expect(result.cancelled).toBe(true);
+        expect(result.inferenceCalls).toEqual(evidence);
+      } else {
+        await expect(run.catch(error => {
+          expect(inferenceCallsFromError(error)).toEqual(evidence);
+          throw error;
+        })).rejects.toThrow('Stream disconnected');
+      }
+      expect(onToken).not.toHaveBeenCalled();
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it('retains a single receipt when a visible stream ends with an accounting error frame', async () => {
+    const model = 'placeholder/model';
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    global.fetch = jest.fn(async () => streamingResponse(
+      { choices: [{ delta: { content: 'Partial reply' } }], usage: { cost: 0.002 } },
+      { error: { code: 429, message: 'Rate limited' }, usage: { prompt_tokens: 42 }, service_tier: 'flex' }
+    ));
+    try {
+      const result = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'economy', onToken: jest.fn() }
+      });
+      expect(result.inferenceCalls).toEqual([{
+        purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy',
+        billedCostUsd: 0.002, promptTokens: 42, reportedServiceTier: 'economy'
+      }]);
+    } finally {
+      engine.dispose();
+    }
+  });
+});
+
+/* eslint-enable @typescript-eslint/naming-convention */
 
 describe('estimated cache window', () => {
   const originalFetch = global.fetch;

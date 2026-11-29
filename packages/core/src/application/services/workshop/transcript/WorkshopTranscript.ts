@@ -19,8 +19,8 @@
  *   reads, persona-run analyses) are collapsed in the thread; they export as a
  *   one-line event naming the request, never the evidence body.
  * - Context-change dividers are context details and stay out entirely, as do
- *   token usage, action buttons, actionable-finding chips, and widget
- *   recommendation chips.
+ *   token usage, per-call billing evidence, action buttons, actionable-finding
+ *   chips, and widget recommendation chips. A fallback notice remains part of the reply.
  * - A turn the writer bookmarked carries `bookmarked: true` when the caller
  *   names its bookmarks (export does; ADR 2026-11-03 D10). The mark is the
  *   only bookmark fact a transcript holds: never an id or a label.

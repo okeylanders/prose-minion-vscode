@@ -25,6 +25,7 @@ import {
   WORKSHOP_GUEST_CAPACITY
 } from '@shared/constants/workshopPersonas';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
+import { assertWorkshopInferenceCalls } from './session/WorkshopInferenceCallRecords';
 import { assertWorkshopTurnModel } from '@/application/services/workshop/WorkshopTurnModel';
 import { contextSourceProvenanceFault } from '@orchestration/ContextSourceRecord';
 import { assertWorkshopBookmarksShape } from '@/application/services/workshop/session/WorkshopBookmarkRecords';
@@ -616,6 +617,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'messageAttachments',
       'usage',
       'serviceTiers',
+      'inferenceCalls',
       'citations',
       'truncated',
       // Model stamps (ADR 2026-11-03 D7; additive, D9).
@@ -696,6 +698,11 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       `${path}.messageAttachments`,
       assertMessageAttachmentSnapshot
     );
+  }
+  if (turn.inferenceCalls !== undefined) {
+    const key = `${path}.inferenceCalls`;
+    if (turn.role !== 'assistant') shapeError(key, 'billing evidence on an assistant turn');
+    assertWorkshopInferenceCalls(turn.inferenceCalls, key);
   }
   if (turn.serviceTiers !== undefined) {
     const key = `${path}.serviceTiers`;

@@ -535,6 +535,113 @@ describe.each([
     }
   });
 
+  if (shape === 'single folder') {
+    it('settles a multi-call receipt from OpenRouter SSE in the originating panel', async () => {
+      const excerptA = 'The private cedar gate was painted blue.';
+      const excerptB = 'The private glass compass pointed backwards.';
+      const questionA = 'Who marked the cedar gate?';
+      const questionB = 'What moved the glass compass?';
+      const questionFree = 'Where did the private compass land?';
+      const questionUnreported = 'Who found the private compass?';
+      const replyA = 'The gate marked a boundary.';
+      const replyB = 'The compass marked a passage.';
+      const replyFree = 'The compass landed under the glass.';
+      const replyUnreported = 'The watchmaker found the compass.';
+      const logStart = mockOutputLine.mock.calls.length;
+      const a = await open('newWorkshopTab', excerptA);
+      const b = await open('newWorkshopTab', excerptB);
+      await a.send(MessageType.RESET_TOKEN_USAGE);
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const aFinalDispatched = deferred<AbortSignal>();
+      const finishA = deferred<void>();
+      const requestsA: string[] = [];
+      const requestsB: string[] = [];
+
+      const completion = (model: string, text: string, cost: number | undefined, finish: 'stop' | 'tool_calls') => {
+        /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter SSE wire fields. */
+        const event = {
+          model,
+          service_tier: 'default',
+          choices: [{ delta: { content: text }, finish_reason: finish }],
+          usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105, cost,
+            prompt_tokens_details: { cached_tokens: 60 }, completion_tokens_details: { reasoning_tokens: 2 } }
+        };
+        /* eslint-enable @typescript-eslint/naming-convention */
+        return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+      };
+
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          const body = String(init?.body);
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter request JSON. */
+          const request = JSON.parse(body) as { model: string; session_id: string };
+          if (body.includes(questionA)) {
+            requestsA.push(request.session_id);
+            // A billed native-call response with no prose takes the existing correction round.
+            if (requestsA.length === 1) return completion(request.model, '', 0.125, 'tool_calls');
+            aFinalDispatched.resolve(init!.signal!);
+            await finishA.promise;
+            return completion(request.model, replyA, 0.25, 'stop');
+          }
+          if (body.includes(questionB)) {
+            requestsB.push(request.session_id);
+            if (body.includes(questionUnreported)) return completion(request.model, replyUnreported, undefined, 'stop');
+            if (body.includes(questionFree)) return completion(request.model, replyFree, 0, 'stop');
+            return completion(request.model, replyB, 0.5, 'stop');
+          }
+          throw new Error('Unexpected test completion request');
+        });
+        const sendingA = a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionA });
+        await waitForModel(aFinalDispatched.promise, sendingA, a);
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionB });
+        expect(a.snapshot().turns.some(turn => turn.content === replyA)).toBe(false);
+        const turnB = b.snapshot().turns.find(turn => turn.content === replyB);
+        expect(turnB?.usage).toMatchObject({
+          costUsd: 0.5, promptTokens: 100, cachedTokens: 60
+        });
+        expect(turnB?.inferenceCalls).toMatchObject([
+          { purpose: 'reply', billedCostUsd: 0.5, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 }
+        ]);
+
+        finishA.resolve();
+        await sendingA;
+        const turnA = a.snapshot().turns.find(turn => turn.content === replyA);
+        expect(turnA?.usage).toMatchObject({
+          costUsd: 0.375, promptTokens: 200, completionTokens: 10, cachedTokens: 120, requestCount: 2
+        });
+        expect(turnA?.inferenceCalls).toMatchObject([
+          { purpose: 'reply', billedCostUsd: 0.125, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 },
+          { purpose: 'correction', billedCostUsd: 0.25, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 }
+        ]);
+        expect(b.snapshot().turns.find(turn => turn.content === replyB)?.usage?.costUsd).toBe(0.5);
+        expect(requestsA).toEqual([requestsA[0], requestsA[0]]);
+        expect(requestsB).toHaveLength(1);
+        expect(requestsB[0]).not.toEqual(requestsA[0]);
+        for (const panel of [a, b]) {
+          const last = panel.posted.filter(message => message.type === MessageType.TOKEN_USAGE_UPDATE).at(-1);
+          expect(last?.payload).toMatchObject({ totals: { totalTokens: 315, costUsd: 0.875 }, lastRequestCostUsd: 0.25 });
+        }
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionFree });
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionUnreported });
+        const free = b.snapshot().turns.find(turn => turn.content === replyFree);
+        const unreported = b.snapshot().turns.find(turn => turn.content === replyUnreported);
+        expect(free?.inferenceCalls).toMatchObject([{ billedCostUsd: 0 }]);
+        expect(unreported?.inferenceCalls).toMatchObject([{ purpose: 'reply', promptTokens: 100 }]);
+        expect(unreported?.inferenceCalls?.[0]).not.toHaveProperty('billedCostUsd');
+        const logs = JSON.stringify(mockOutputLine.mock.calls.slice(logStart));
+        for (const privateValue of [excerptA, excerptB, questionA, questionB, questionFree, questionUnreported,
+          replyA, replyB, replyFree, replyUnreported, requestsA[0], requestsB[0]]) {
+          expect(logs).not.toContain(privateValue);
+        }
+      } finally {
+        finishA.resolve();
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+  }
+
   it('restores the private OpenRouter routing hint and cache clock through saved Workshop rooms and cuts', async () => {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter request JSON.
     type WireRequest = { model: string; session_id: string; messages: unknown[] };

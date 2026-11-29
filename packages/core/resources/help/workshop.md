@@ -28,9 +28,17 @@ If two VS Code windows write to the same room checkpoint, the first successful s
 
 If an interrupted write left a closed room locked, run **Reopen Closed Workshop Room…**. When the picker offers **Open a recovery copy**, choose it to continue from the last saved checkpoint in a separate room.
 
-Each reply shows the tokens processed for its turn. Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.
+Below the composer, **Tokens Processed** totals prompt and completion tokens across every Prose Minion tab and tool in this VS Code window. Sending retained history counts those tokens again. Focus or hover over the count for its prompt and completion split. Focus the OpenRouter balance to see the last request’s price in this window when available.
 
 When the selected participant has a cache estimate, the footer shows the estimated time remaining. Focus the clock to read how the estimate was made. Press a footer item to keep its explanation open, and press Escape to dismiss it. **Include selected text** sits beside **+** above the footer.
+
+## Reply cost and cache usage
+
+A reply’s usage line shows the cost OpenRouter billed for the turn when every call reported a cost. A turn can make several calls to read material and write the reply. The line shows the call count when there is more than one. **Fresh** means prompt tokens read at full input price. **Cached** means prompt tokens that OpenRouter reported reading from cache. Missing cache data leaves those totals unknown.
+
+Focus or hover over the usage line for the calls and their totals, including processed tokens, output, and any reported reasoning tokens. Press to hold the explanation open, or press Escape to dismiss it.
+
+The line shows the service tiers OpenRouter reported. The breakdown identifies a requested tier separately when it differs from the served tier or OpenRouter did not report what served. After an Economy capacity refusal, Workshop can retry the request at Standard and says when it did. The charge is shown only when OpenRouter reports it for every call.
 
 ## Estimated cache time and cold reads
 

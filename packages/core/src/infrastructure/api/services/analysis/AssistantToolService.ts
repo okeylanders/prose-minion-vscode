@@ -39,7 +39,8 @@ import {
 } from '@messages';
 import {
   AgentRunEngine,
-  AgentRunUnavailableError
+  AgentRunUnavailableError,
+  inferenceCallsFromError
 } from '@orchestration/AgentRunEngine';
 import {
   AgentRunOptions,
@@ -463,6 +464,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -473,9 +475,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         'dialogue_analysis',
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -541,6 +545,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -551,9 +556,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -616,6 +623,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -626,9 +634,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         'prose_analysis',
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -702,6 +712,7 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
@@ -780,6 +791,7 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
@@ -855,6 +867,7 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),

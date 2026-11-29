@@ -11,7 +11,7 @@ import {
   InferenceRequestObservation,
   TokenUsage
 } from '@shared/types';
-import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type ModelServiceTier } from '@messages';
+import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type InferenceCallEvidence, type ModelServiceTier } from '@messages';
 import type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRouterChatContracts';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
@@ -118,12 +118,38 @@ function toReasoningRequest(reasoning: OpenRouterReasoningOptions): Record<strin
   return 'maxTokens' in reasoning ? { max_tokens: reasoning.maxTokens, ...exclude } : { effort: reasoning.effort, ...exclude };
 }
 
-/** Reasoning tokens a usage block reports (`completion_tokens_details.reasoning_tokens`), when it reports a whole number of them. */
-function toReasoningTokens(raw: unknown): number | undefined {
-  const field = (value: unknown, key: string): unknown =>
-    (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined);
-  const value = field(field(raw, 'completion_tokens_details'), 'reasoning_tokens');
+export type OpenRouterInferenceUsage = Pick<InferenceCallEvidence,
+  'billedCostUsd' | 'promptTokens' | 'cachedPromptTokens' | 'outputTokens' | 'reasoningTokens'>;
+
+function usageField(value: unknown, key: string): unknown {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined;
+}
+
+function reportedTokenCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+/** Strict wire facts for the receipt, independent of the legacy counters' aliases/defaults. */
+function readInferenceUsage(raw: unknown): OpenRouterInferenceUsage {
+  const cost = usageField(raw, 'cost');
+  const billedCostUsd = typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined;
+  const promptTokens = reportedTokenCount(usageField(raw, 'prompt_tokens'));
+  const cachedPromptTokens = reportedTokenCount(usageField(usageField(raw, 'prompt_tokens_details'), 'cached_tokens'));
+  const outputTokens = reportedTokenCount(usageField(raw, 'completion_tokens'));
+  const reasoningTokens = reportedTokenCount(usageField(usageField(raw, 'completion_tokens_details'), 'reasoning_tokens'));
+  return {
+    ...(billedCostUsd !== undefined && { billedCostUsd }),
+    ...(promptTokens !== undefined && { promptTokens }),
+    ...(cachedPromptTokens !== undefined && { cachedPromptTokens }),
+    ...(outputTokens !== undefined && { outputTokens }),
+    ...(reasoningTokens !== undefined && { reasoningTokens })
+  };
+}
+
+interface OpenRouterInferenceFacts {
+  readonly inferenceUsage: OpenRouterInferenceUsage;
+  readonly servedModelId?: string;
+  readonly servedServiceTier?: ModelServiceTier;
 }
 
 /** A structured provider failure that callers can classify without parsing copy. */
@@ -133,11 +159,28 @@ export class OpenRouterApiError extends Error {
     readonly status?: number,
     readonly errorType?: string,
     readonly retryAfterSeconds?: number,
-    readonly standardFallback?: StandardFallback
+    readonly standardFallback?: StandardFallback,
+    readonly inferenceStarted?: true,
+    readonly inferenceFacts?: OpenRouterInferenceFacts
   ) {
     super(message);
     this.name = 'OpenRouterApiError';
   }
+}
+
+/** A reader failure keeps the physical stream's facts and its cancellation classification. */
+class OpenRouterStreamReadError extends Error {
+  constructor(readonly cause: unknown, readonly inferenceFacts: OpenRouterInferenceFacts) {
+    super(isRecord(cause) && typeof cause.message === 'string' ? cause.message : 'OpenRouter stream interrupted');
+    this.name = isRecord(cause) && typeof cause.name === 'string' ? cause.name : 'Error';
+  }
+}
+
+export function openRouterFailureFacts(error: unknown): OpenRouterInferenceFacts | undefined {
+  if (error instanceof OpenRouterApiError || error instanceof OpenRouterStreamReadError) {
+    return error.inferenceFacts;
+  }
+  return undefined;
 }
 
 type StandardFallback = 'capacity' | 'unsupported';
@@ -299,6 +342,7 @@ export class OpenRouterClient {
      */
     servedModelId?: string;
     servedServiceTier?: ModelServiceTier;
+    inferenceUsage?: OpenRouterInferenceUsage;
     /** Explicit Standard routing with an absent response tier. Cache identity only. */
     standardCacheRoute?: true;
     id?: string;
@@ -331,7 +375,9 @@ export class OpenRouterClient {
     const data = (await response.json()) as OpenRouterResponse & { error?: OpenRouterErrorPayload };
 
     if (data.error) {
-      throw this.toApiError(data.error, undefined, undefined, isPreGenerationEnvelope(data));
+      const preGeneration = isPreGenerationEnvelope(data);
+      const inference = preGeneration ? undefined : this.readInferenceFacts(data);
+      throw this.toApiError(data.error, undefined, undefined, preGeneration, inference);
     }
 
     if (!data.choices || data.choices.length === 0) {
@@ -339,7 +385,8 @@ export class OpenRouterClient {
     }
 
     const usage = this.toTokenUsage(data.usage);
-    const reasoningTokens = toReasoningTokens(data.usage);
+    const inferenceUsage = readInferenceUsage(data.usage);
+    const { reasoningTokens } = inferenceUsage;
     const servedModelId = reportedModelId(data.model);
     const servedServiceTier = reportedServiceTier(data.service_tier);
     const standardCacheRoute = options?.serviceTier === 'standard' && data.service_tier === undefined;
@@ -353,6 +400,7 @@ export class OpenRouterClient {
       content: this.toAssistantContent(data.choices[0].message.content, toolCalls?.length ?? 0),
       finishReason: data.choices[0]?.finish_reason,
       usage,
+      inferenceUsage,
       ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
       citations: this.toUrlCitations(data.choices[0].message.annotations),
       observation: usage ? this.toObservation(
@@ -403,6 +451,7 @@ export class OpenRouterClient {
     /** As for `createChatCompletion`: on content and terminal chunks, once a frame named it. */
     servedModelId?: string;
     servedServiceTier?: ModelServiceTier;
+    inferenceUsage?: OpenRouterInferenceUsage;
     /** Explicit Standard routing with an absent response tier. Cache identity only. */
     standardCacheRoute?: true;
     citations?: UrlCitation[];
@@ -432,17 +481,17 @@ export class OpenRouterClient {
       throw new Error('No response body from OpenRouter API');
     }
 
+    let servedServiceTier: ModelServiceTier | undefined;
+    let inferenceUsage: OpenRouterInferenceUsage = {};
+    let servedModelId: string | undefined;
     const reader = response.body.getReader();
 
     try {
       let finishReason: string | undefined;
       let usage: TokenUsage | undefined;
       let rawServiceTier: unknown;
-      let servedServiceTier: ModelServiceTier | undefined;
       let inferenceStarted = false;
-      let reasoningTokens: number | undefined;
       let responseModel = requestedModel;
-      let servedModelId: string | undefined;
       // Tests and non-browser host adapters may provide a minimal fetch shape
       // without Headers; stream frames still carry the canonical response id.
       let responseId = response.headers?.get('X-Generation-Id') ?? undefined;
@@ -463,7 +512,8 @@ export class OpenRouterClient {
           usage,
           ...(servedServiceTier && { servedServiceTier }),
           ...(standardCacheRoute && { standardCacheRoute: true as const }),
-          ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+          inferenceUsage,
+          ...(inferenceUsage.reasoningTokens !== undefined ? { reasoningTokens: inferenceUsage.reasoningTokens } : {}),
           finishReason,
           ...(servedModelId ? { servedModelId } : {}),
           observation: usage ? this.toObservation(
@@ -489,31 +539,39 @@ export class OpenRouterClient {
         try {
           const parsed = JSON.parse(data);
           inferenceStarted ||= !isPreGenerationEnvelope(parsed);
-          if (parsed.error) {
-            throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted);
-          }
           if (typeof parsed.id === 'string' && parsed.id) {
             responseId = parsed.id;
           }
           const delta = parsed.choices?.[0]?.delta;
           const token = delta?.content || '';
           const finish = parsed.choices?.[0]?.finish_reason;
-          const chunkUsage = this.toTokenUsage(parsed.usage);
+          const priorTier = servedServiceTier;
           if (parsed.service_tier !== undefined) {
             rawServiceTier = parsed.service_tier;
             servedServiceTier = reportedServiceTier(rawServiceTier);
           }
+          const namesNewTier = priorTier !== servedServiceTier;
 
           if (finish) {
             finishReason = finish;
           }
-          if (chunkUsage) usage = chunkUsage;
-          reasoningTokens = toReasoningTokens(parsed.usage) ?? reasoningTokens;
+          if (parsed.usage) {
+            // Providers can send accounting in several partial frames. Only a validated update replaces a known field.
+            inferenceUsage = { ...inferenceUsage, ...readInferenceUsage(parsed.usage) };
+          }
           const chunkModel = reportedModelId(parsed.model);
           const namesNewModel = chunkModel !== undefined && chunkModel !== servedModelId;
           if (chunkModel) {
             responseModel = chunkModel;
             servedModelId = chunkModel;
+          }
+          if (parsed.error) {
+            const inference = inferenceStarted ? { inferenceUsage, servedModelId, servedServiceTier } : undefined;
+            throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted, inference);
+          }
+          const chunkUsage = this.toTokenUsage(parsed.usage);
+          if (chunkUsage) {
+            usage = chunkUsage;
           }
           if (parsed.openrouter_metadata !== undefined) routerMetadata = parsed.openrouter_metadata;
           const chunkCitations = this.toUrlCitations(
@@ -525,12 +583,12 @@ export class OpenRouterClient {
           if (token) {
             // The model rides with the content too, so a stream the provider
             // breaks off after content still says who wrote it (D7).
-            yield { token, done: false, ...(servedModelId ? { servedModelId } : {}) };
-          } else if (namesNewModel) {
+            yield { token, done: false, ...(servedModelId && { servedModelId }), ...(servedServiceTier && { servedServiceTier }) };
+          } else if (namesNewModel || namesNewTier) {
             // A frame that only names the model still reaches the caller at
             // once: a stream that ends or errors before its terminal chunk
             // must not lose it (Astra F-03).
-            yield { token: '', done: false, servedModelId };
+            yield { token: '', done: false, ...(servedModelId && { servedModelId }), ...(servedServiceTier && { servedServiceTier }) };
           }
         } catch (error) {
           if (error instanceof OpenRouterApiError) {
@@ -547,7 +605,10 @@ export class OpenRouterClient {
       if (response.body) {
         await response.body.cancel().catch(() => {});
       }
-      throw error;
+      if (error instanceof OpenRouterApiError) {
+        throw error;
+      }
+      throw new OpenRouterStreamReadError(error, { inferenceUsage, servedModelId, servedServiceTier });
     } finally {
       reader.releaseLock();
     }
@@ -589,23 +650,34 @@ export class OpenRouterClient {
   private async readApiError(response: Response): Promise<OpenRouterApiError> {
     const body = await response.text();
     let payload: OpenRouterErrorPayload | undefined;
-    let preGeneration = false;
+    let parsed: (Partial<OpenRouterResponse> & { error?: OpenRouterErrorPayload }) | undefined;
     try {
-      const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload; choices?: unknown[]; usage?: unknown };
-      payload = parsed.error;
-      preGeneration = isRecord(payload) && isPreGenerationEnvelope(parsed);
+      parsed = JSON.parse(body);
+      payload = isRecord(parsed?.error) ? parsed.error : undefined;
     } catch {
       // Plain-text/HTML gateway bodies are third-party diagnostics. Keep a
       // bounded, one-line excerpt so they cannot flood the Output channel or
       // masquerade as Prose Minion-authored copy in the webview.
     }
+    // An unreadable envelope can't establish that no billable work began.
+    const preGeneration = payload !== undefined && isPreGenerationEnvelope(parsed);
+    const inference = preGeneration ? undefined : this.readInferenceFacts(parsed);
     const retryAfter = Number(response.headers?.get('Retry-After'));
     return this.toApiError(
       payload ?? { message: this.unstructuredErrorBody(body) },
       response.status,
       Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
-      preGeneration
+      preGeneration,
+      inference
     );
+  }
+
+  private readInferenceFacts(data?: Partial<OpenRouterResponse>): OpenRouterInferenceFacts {
+    return {
+      inferenceUsage: readInferenceUsage(data?.usage),
+      servedModelId: reportedModelId(data?.model),
+      servedServiceTier: reportedServiceTier(data?.service_tier)
+    };
   }
 
   private unstructuredErrorBody(body: string): string {
@@ -622,7 +694,8 @@ export class OpenRouterClient {
     payload: OpenRouterErrorPayload,
     fallbackStatus?: number,
     retryAfterSeconds?: number,
-    preGeneration = false
+    preGeneration = false,
+    inference?: OpenRouterInferenceFacts
   ): OpenRouterApiError {
     const payloadStatus = typeof payload.code === 'number' ? payload.code : undefined;
     const status = fallbackStatus && fallbackStatus !== 200 ? fallbackStatus : payloadStatus;
@@ -637,7 +710,9 @@ export class OpenRouterClient {
       status,
       errorType,
       retryAfterSeconds,
-      preGeneration ? standardFallback(status, errorType, payload.metadata?.provider_code) : undefined
+      preGeneration ? standardFallback(status, errorType, payload.metadata?.provider_code) : undefined,
+      inference ? true : undefined,
+      inference
     );
   }
 
