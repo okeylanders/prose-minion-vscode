@@ -2,11 +2,19 @@
 
 ## About this reference
 
-Reference version: 2.16.0
+Reference version: 2.17.0
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+
+## What's new in 2.17.0
+
+Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens a saved copy at that turn in a new tab.
+
+Use **Pin** to keep the model, speed tier and reasoning level with a Workshop session. The model picker shows available choices and prices. The footer shows an estimated cache time where available, and a reply shows its tier, tokens and billed cost when OpenRouter reports them.
+
+Ask a persona to highlight passages in the excerpt's file, read the current Problems for a file or propose a Category Search. Long pastes can be sent as message attachments. A persona can answer in several bubbles, and you can react to each part. See **Earlier turns and saved sessions** in the Workshop help for upgrade and rollback guidance.
 
 ## What's new in 2.16.0
 
