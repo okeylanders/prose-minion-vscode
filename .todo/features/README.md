@@ -63,11 +63,7 @@ Several of these notes still carry their build-time status line (for example
 
 ## 🔨 In flight
 
-| # | What | Who and where | Note |
-|---|---|---|---|
-| 47 | Price, speed and cache: the on-screen design | A Fable session (2026-11-29); the design lands in #47's folder | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
-
-Nothing else is being built. 2.17.0 is on `main`, waiting for its release.
+Nothing is being built right now. 2.17.0 is on `main`, waiting for its release. The Room Controls epic (#42, #47, then #40, #44, #43, #41, #46) is planned for Astra; #47's design is done.
 
 ## ⏳ Not started
 

@@ -11,7 +11,7 @@ You're building the **Workshop Room Controls** epic for the Prose Minion VS Code
 `.todo/epics/epic-workshop-room-controls-2026-11-29/README.md` has the order, the sprint outline and the working rules. Each item's note holds its decisions; the designs sit beside the notes:
 
 - **#42, the pin and the layout:** `.todo/features/feature-workshop-pin-model-to-session/`: `design.md` (Q1–Q8) and `layout.md` (L1–L6). Nothing there is open.
-- **#47, price, speed and cache:** `.todo/features/feature-model-price-speed-and-cache/`: the research, live checks, parts A–C, and its on-screen design once Fable's lands.
+- **#47, price, speed and cache:** `.todo/features/feature-model-price-speed-and-cache/`: the research, live checks, parts A–C, and its on-screen design (`design.md`, with its own D1–D7).
   - **Check its Decisions section before sprint 03.** If any of its seven decisions is still marked open, ask Okey before building the part that depends on it.
 - **#40, #41, #43, #44, #46:** each note's Decisions table is settled.
 

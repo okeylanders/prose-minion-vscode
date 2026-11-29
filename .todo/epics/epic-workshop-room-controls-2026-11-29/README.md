@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 1 | **The header and footer layout** | [#42](../../features/feature-workshop-pin-model-to-session/README.md) | [layout.md](../../features/feature-workshop-pin-model-to-session/layout.md), L1–L6 decided |
 | 2 | **Pin a model to a session** | [#42](../../features/feature-workshop-pin-model-to-session/README.md) | [design.md](../../features/feature-workshop-pin-model-to-session/design.md), PM1–PM3 and Q1–Q8 decided |
-| 3 | **Price, speed and cache, per model** (parts A, B, C) | [#47](../../features/feature-model-price-speed-and-cache/README.md) | Being drawn by Fable (2026-11-29); it lands in #47's folder. Seven decisions open, with leans. |
+| 3 | **Price, speed and cache, per model** (parts A, B, C) | [#47](../../features/feature-model-price-speed-and-cache/README.md) | [design.md](../../features/feature-model-price-speed-and-cache/design.md) (2026-11-29). Open: the note's seven decisions and the design's D1–D7, each with a lean. |
 | 4 | **The writer's name, and a timestamp, on bubbles** | [#40](../../features/feature-workshop-writer-name-on-bubbles/README.md), [#44](../../features/feature-workshop-bubble-timestamps/README.md) | W1–W2, T1–T2 decided |
 | 5 | **Reactions in the transcript export** | [#43](../../features/feature-workshop-reactions-in-export/README.md) | R1–R2 decided |
 | 6 | **A persona's reply as several bubbles** | [#41](../../features/feature-workshop-persona-split-replies/README.md) | S1–S3 decided |
