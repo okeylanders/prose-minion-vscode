@@ -1,7 +1,8 @@
 # Feature #47: Price, Speed and Cache, per Model
 
 **Status:** Proposed. Research and live checks done 2026-11-28; no product
-code changed. Merged with what was going to be #48 (price and speed in the
+code changed. The on-screen design is drawn and waits for Okey's review
+([design.md](design.md), 2026-11-29). Merged with what was going to be #48 (price and speed in the
 model picker) on 2026-11-29.
 **Priority:** High
 **Origin:** Okey, 2026-11-28 and 2026-11-29
@@ -379,6 +380,30 @@ per 1K reasoning tokens.
 - **Keep-warm pings:** the blog says reads don't extend Gemini's cache, and
   whether a ping writes a new entry is untested. Revisit only with a live
   test.
+
+## On-screen design
+
+[design.md](design.md) (2026-11-29) draws the three parts on the Workshop's
+decluttered header and footer. It follows each open decision's lean and
+marks what depends on it. It proposes no product code.
+
+- **Part B:** a bar above the model picker's foot, for the chosen model,
+  with **Speed & price** and **Reasoning**. Picking a card no longer closes
+  the picker; **Done** does.
+- **With the pin (#42):** the tier is a small tag on the header's model
+  chip when it isn't Standard; the reasoning level is in its tooltip.
+- **Part A:** the cold-read line takes the cache clock's place at the
+  footer's left.
+- **Part C:** one usage line on the reply: tier, cost, fresh, cached, for
+  the whole turn.
+
+![The picker](assets/b1-picker-1280.png)
+
+![The cold line](assets/a2-cold-line-1280.png)
+
+![The usage line](assets/c-usage-line-1280.png)
+
+The mockups' source is [`assets/price-speed-cache.html`](assets/price-speed-cache.html).
 
 ## Decisions for Okey
 
