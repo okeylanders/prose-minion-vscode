@@ -19,9 +19,9 @@ export function useWorkshopPassageSearchControls(
     roomKey: options.roomKey,
     ...(options.roomRevision !== undefined ? { roomRevision: options.roomRevision } : {})
   });
-  const { estimates, busy, progress, feedback, requestEstimate, run, stop, cancel, send, discard, openReport } = search;
+  const { estimates, busy, progress, feedback, stopping, requestEstimate, run, stop, cancel, send, discard, openReport } = search;
   return React.useMemo(() => ({
-    estimates, busy, progress, feedback, locked: options.locked,
+    estimates, busy, progress, feedback, stopping, locked: options.locked,
     onEstimate: requestEstimate, onRun: run, onStop: stop, onCancel: cancel, onSend: send, onDiscard: discard, onOpenReport: openReport
-  }), [estimates, busy, progress, feedback, options.locked, requestEstimate, run, stop, cancel, send, discard, openReport]);
+  }), [estimates, busy, progress, feedback, stopping, options.locked, requestEstimate, run, stop, cancel, send, discard, openReport]);
 }

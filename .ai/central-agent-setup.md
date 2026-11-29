@@ -3604,7 +3604,24 @@ A persona's request for a search is **Workshop Passage Search Requests**.
   - The webview never sends a path, a file or report text: open-at-a-line,
     Copy and Save name the held result by id, and the host builds the
     report (`PassageSearchReportExport`).
-  - It persists only the scope choices and the organize toggle.
+  - It persists only the scope choice and the organize toggle.
+  - **Laid out as Category Search is** (S54–S57): the shared `ScopeBox`
+    (one scope at a time), a `ModelSelector` for the `passageSearch`
+    scope, then the question. The payload is unchanged:
+    `passageSearchScopeChoicesOf` (`utils/passageSearchScope.ts`) maps the
+    one choice onto `PassageSearchScopeChoices`, and a test pins each
+    choice's payload. The scope is the hook's own, never the Metrics
+    tab's.
+  - **A scope fill goes to the scope box that asked** (S58–S61, PR #323).
+    The fills and their `sources.*` errors carry no id, so every
+    `ScopeBox` notes each request with its owner and a ticket
+    (`utils/scopeSourceRequests.ts`), and the app router settles each
+    answer to the oldest request of its kind. Passage Search applies only
+    the ticket it still waits for; a late answer changes nothing in any
+    tab. A new scope box needs nothing more; a new way to post one of
+    those requests notes it there first.
+  - **An estimate for a model the scope no longer runs on is dropped**
+    (`passageSearchEstimateOutdated`), wherever the model changed.
 - **One report, one set of words.** `shared/utils/passageSearchReport.ts`
   and `passageSearchWords.ts` say every count, gap and drop for the
   sidebar, the Workshop card and the persona's directive alike. Never

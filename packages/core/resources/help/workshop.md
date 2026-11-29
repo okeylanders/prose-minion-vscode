@@ -44,7 +44,7 @@ You can react to a message with an emoji. The reply's author hears about your re
 
 Select text in the editor, open the Prose Minion submenu and choose **Send to New Workshop Excerpt** to make it the room's excerpt. **Add Selection to Workshop Message** stages a Selected Text pill for just your next message. In the composer, **Include selected text** lets you stage a selection directly. Review the pills before sending. When continuing with a chapter carried into another room, **Continue** re-reads it from file. Use **Re-read from file** to pick up subsequent edits.
 
-Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill to inspect or edit it. Choose **Insert into message** to move its text to the cursor, or send the pill on its own. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
+Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
 
 Click a pill on a sent writer message, including one in **Show earlier turns**, to inspect the copy that went with that message. The sheet shows its source and any cut. **Open current file** opens the file as it is now when the project can identify it. A private instrument message has no attachment copy in the room.
 

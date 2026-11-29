@@ -2426,26 +2426,71 @@
   font-size: 11px;
   color: var(--pm-text);
 }
+/* Pasted text (ADR 2026-11-27): the label opens the sheet, so it is a button that draws as the other pills' label and size do. */
 [data-pm-surface="workshop"] .pm-ws-comp-attachment-paste {
   max-width: 100%;
-  flex-wrap: wrap;
 }
-[data-pm-surface="workshop"] .pm-ws-comp-paste-action {
-  color: var(--pm-text);
-  font: inherit;
-  background: transparent;
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
   border: 0;
-  padding: 2px;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
-[data-pm-surface="workshop"] .pm-ws-comp-paste-action:disabled {
-  color: var(--pm-muted);
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open .pm-ws-comp-attachment-label,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open .pm-ws-comp-attachment-size {
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open:hover:not(:disabled) .pm-ws-comp-attachment-label {
+  color: var(--pm-accent-hi);
+}
+/* A pill's own action (Insert into message), sized as the remove control is. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-action {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pm-surface-2);
+  color: var(--pm-text-2);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-action:hover:not(:disabled) {
+  color: var(--pm-accent-hi);
+  background: var(--pm-accent-soft);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open:disabled,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-action:disabled,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-remove:disabled {
+  color: var(--pm-dim);
   cursor: default;
 }
-[data-pm-surface="workshop"] .pm-ws-comp-paste-action:focus-visible {
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-open:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-action:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-remove:focus-visible {
   outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* A paste on its way in, and one the host refused. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-pending {
+  padding-right: 9px;
+  border-style: dashed;
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-refused {
+  padding-right: 9px;
+  border-color: var(--pm-amber);
+  background: transparent;
+  color: var(--pm-amber);
 }
 [data-pm-surface="workshop"] .pm-ws-comp-attachment-size {
   color: var(--pm-muted);

@@ -1,10 +1,16 @@
 /**
  * PassageSearchPanel - the Search tab's third subtab (ADR 2026-11-20 D15):
- * a search that reads. The writer chooses what to read and asks a question;
- * Estimate shows the calls and the approximate price; Run sends exactly
- * that; Stop keeps what was found.
+ * a search that reads. Laid out as Category Search is: the shared scope box
+ * (one scope at a time, with a Path / Pattern field), the model, then the
+ * question. Estimate shows the calls and the approximate price; Run sends
+ * exactly that; Stop keeps what was found.
  *
- * The panel owns no transport: everything is `usePassageSearch`. Copy and
+ * The panel posts nothing of its own: everything is `usePassageSearch`. The
+ * scope box posts its fill requests as it does in every panel, and tells the
+ * hook each one's ticket, so only the answer still waited for fills the
+ * field. The model is the shared `useModelsSettings`' `passageSearch` scope,
+ * which follows Category Search's until picked. An estimate for a model the
+ * scope no longer runs on is dropped, wherever the model was changed. Copy and
  * Save name the result by id, and the host writes the report (PR #294).
  * The result box says the question it was searched for, since the question
  * field stays free to edit.
@@ -12,9 +18,15 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
-import { PassageSearchScopeControls } from '@components/search/passage/PassageSearchScopeControls';
+import { ModelSelector } from '@components/shared/ModelSelector';
+import { MODEL_FOLLOW_COPY, modelFollowLabel } from '@components/shared/modelFollowing';
+import { ScopeBox } from '@components/shared';
+import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
 import { PassageSearchResult } from '@components/search/passage/PassageSearchResult';
-import { UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
+import { PASSAGE_SEARCH_SOURCE, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
+import { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
+import type { VSCodeAPI } from '../../types/vscode';
+import { MODEL_SCOPE_FOLLOWS, type ModelScope } from '@shared/types';
 import {
   passageSearchEstimateDetails,
   passageSearchEstimateLine,
@@ -25,20 +37,25 @@ import {
 import {
   passageSearchAnnouncement,
   passageSearchEstimateBlocked,
+  passageSearchEstimateOutdated,
+  passageSearchProgressShare,
   passageSearchReportNotice,
   passageSearchRunBlocked
 } from '@utils/passageSearchPanel';
 
 interface PassageSearchPanelProps {
+  vscode: VSCodeAPI;
   passageSearch: UsePassageSearchReturn;
+  modelsSettings: UseModelsSettingsReturn;
 }
 
-export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageSearch }) => {
-  const { question, scopes, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
+export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, passageSearch, modelsSettings }) => {
+  const { question, scope, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
   const running = run.status === 'running';
   const estimateBlocked = passageSearchEstimateBlocked(passageSearch);
   const runBlocked = passageSearchRunBlocked(passageSearch);
   const announcement = passageSearchAnnouncement(passageSearch);
+  const progressShare = passageSearchProgressShare(run);
 
   const pressEstimate = React.useCallback(() => {
     if (!estimateBlocked) {
@@ -52,15 +69,67 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
     }
   }, [runBlocked, passageSearch.runSearch]);
 
+  // An estimate names its model, so a new model drops it.
+  const pickModel = React.useCallback((modelScope: ModelScope, modelId: string) => {
+    passageSearch.dropEstimate();
+    modelsSettings.setModelSelection(modelScope, modelId);
+  }, [modelsSettings.setModelSelection, passageSearch.dropEstimate]);
+
+  const followModel = React.useCallback(() => {
+    passageSearch.dropEstimate();
+    modelsSettings.followModelSelection('passageSearch');
+  }, [modelsSettings.followModelSelection, passageSearch.dropEstimate]);
+
+  // The model as the host last said it (or as just picked here): Settings and the followed Category model move it too.
+  const effectiveModel = modelsSettings.modelSelections.passageSearch;
+  const dropEstimateWhenModelMoved = React.useCallback(() => {
+    if (passageSearchEstimateOutdated(plan, effectiveModel)) {
+      passageSearch.dropEstimate();
+    }
+  }, [effectiveModel, passageSearch.dropEstimate, plan]);
+
+  React.useEffect(() => {
+    dropEstimateWhenModelMoved();
+  }, [dropEstimateWhenModelMoved]);
+
   return (
     <>
-      <PassageSearchScopeControls
-        scopes={scopes}
-        onActiveFile={passageSearch.setActiveFileScope}
-        onSelection={passageSearch.setSelectionScope}
-        onGroup={passageSearch.setGroupScope}
-        onPattern={passageSearch.setPatternScope}
+      {/* Scope + Path/Pattern well, as Category Search draws it */}
+      <ScopeBox
+        mode={scope.mode}
+        pathText={scope.pathText}
+        onModeChange={passageSearch.setScopeMode}
+        onPathTextChange={passageSearch.setScopePathText}
+        vscode={vscode}
+        source={PASSAGE_SEARCH_SOURCE}
+        onSourceRequested={passageSearch.expectScopeSource}
+        disabled={running}
+        pathInputId="pm-passage-search-path-input"
+        scopeAriaLabel="Passage search scope"
       />
+
+      {/* The model, standalone above the question well, as Category Search places its own */}
+      <div style={{ margin: '16px 0' }}>
+        <ModelSelector
+          scope="passageSearch"
+          options={modelsSettings.modelOptions}
+          value={modelsSettings.modelSelections.passageSearch}
+          onChange={pickModel}
+          onOpenBrowser={() => modelsSettings.requestModelData(true)}
+          label="Passage Search Model"
+          disabled={running}
+          follow={{
+            label: modelFollowLabel(
+              'passageSearch',
+              modelsSettings.modelSelections[MODEL_SCOPE_FOLLOWS.passageSearch],
+              [...modelsSettings.categoryModelOptions, ...modelsSettings.modelOptions]
+            ),
+            description: MODEL_FOLLOW_COPY.passageSearch.description,
+            following: modelsSettings.followingModelScopes.includes('passageSearch'),
+            onFollow: followModel
+          }}
+        />
+      </div>
 
       <div className="input-container">
         <label className="block text-sm font-medium mb-2" htmlFor="pm-ps-question">Question</label>
@@ -126,17 +195,17 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
       {/* One polite line for assistive technology: progress while running, then the outcome. */}
       <div className="pm-ps-sr" role="status" aria-live="polite">{announcement}</div>
 
+      {/* The words are the live region's above; here they are drawn, centered over the bar. */}
       {running && (
-        <div className="pm-ps-progress" aria-hidden="true">
-          <span className="pm-ps-spinner" />
-          <span>
-            {run.stopping
-              ? 'Stopping…'
-              : run.kind === 'organize'
-                ? 'Organizing the results…'
-                : run.progress ? passageSearchProgressLine(run.progress) : 'Starting the search…'}
-          </span>
-        </div>
+        <PassageSearchProgressBar
+          lineAnnounced
+          share={progressShare}
+          line={run.stopping
+            ? 'Stopping…'
+            : run.kind === 'organize'
+              ? 'Organizing the results…'
+              : run.progress ? passageSearchProgressLine(run.progress) : 'Starting the search…'}
+        />
       )}
 
       {result && !running && (
@@ -187,7 +256,7 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ passageS
 
       {!result && !running && plan.status === 'none' && !runRefusal && (
         <div className="placeholder-content text-gray-500">
-          No results yet. Choose what to read, ask a question, then Estimate and Run.
+          No results yet. Choose a scope, ask a question, then Estimate and Run.
         </div>
       )}
     </>

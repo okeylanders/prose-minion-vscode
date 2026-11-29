@@ -18,6 +18,7 @@ import {
   type UseWorkshopPassageSearchOptions
 } from '@hooks/domain/workshop/useWorkshopPassageSearch';
 import { WorkshopPassageSearchCard, type WorkshopPassageSearchControls } from '@components/workshop/passageSearch/WorkshopPassageSearchCard';
+import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
 import { WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS } from '@shared/constants/workshopPassageSearchWords';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 
@@ -178,6 +179,132 @@ describe('WorkshopPassageSearchCard', () => {
     expect(names()).toEqual(['Run', 'Cancel']);
     screen.getByText('Run').click();
     expect(shown.onRun).toHaveBeenCalledWith(TURN);
+  });
+
+  it('draws a running search as the sidebar does: its line over a bar of calls read', () => {
+    const { rerender } = render(<WorkshopPassageSearchCard turn={turn({ status: 'running' })} controls={controls()} />);
+    const bar = () => screen.getByRole('progressbar', { name: 'Passage search progress' });
+    // No count yet: the bar only moves.
+    expect(screen.getByText('Starting the search…').className).toBe('pm-ps-progress-line');
+    expect(bar().className).toContain('is-indeterminate');
+    expect(bar().getAttribute('aria-valuenow')).toBeNull();
+
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={controls()} />);
+    expect(bar().getAttribute('aria-valuenow')).toBe('20');
+    expect(bar().querySelector<HTMLElement>('.pm-ps-bar-fill')!.style.width).toBe('20%');
+    // The card has no other live line for progress, so its words stay readable.
+    expect(screen.getByText('Reading 1 of 5 · 7 found').getAttribute('aria-hidden')).toBeNull();
+
+    // A newer count pushed to this window wins over the snapshot's.
+    const pushed = controls({ progress: new Map([[TURN, { done: 4, planned: 5, found: 9 }]]) });
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={pushed} />);
+    expect(bar().getAttribute('aria-valuenow')).toBe('80');
+
+    // The card is busy with its Run for the whole search: the bar still fills (PR #323 re-review).
+    const runBusy = controls({ busy: new Map([[TURN, 'run']]) });
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={runBusy} />);
+    expect(bar().className).not.toContain('is-indeterminate');
+    expect(bar().getAttribute('aria-valuenow')).toBe('20');
+
+    // Stop pressed and not yet settled: no share is claimed, and the line says so.
+    const stopping = controls({ busy: new Map([[TURN, 'run']]), stopping: new Set([TURN]) });
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={stopping} />);
+    expect(bar().className).toContain('is-indeterminate');
+    expect(screen.getByText('Stopping…').className).toBe('pm-ps-progress-line');
+  });
+
+  describe('the card under its real hook (PR #323 re-review)', () => {
+    /** The host's message, delivered as the webview receives it. */
+    const deliver = (message: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: message })); });
+    const progressMessage = (requestId: string, done: number) => ({
+      type: MessageType.WORKSHOP_PASSAGE_SEARCH_PROGRESS, source: 'extension.workshop.passageSearch', timestamp: 3,
+      payload: { requestId, turnId: TURN, done, planned: 5, found: 7 }
+    });
+    let vscode: ReturnType<typeof createMockVSCode>;
+    const posted = (type: MessageType) => vscode.postMessage.mock.calls
+      .map(([message]: [{ type: MessageType; payload: Record<string, unknown> }]) => message)
+      .filter((message) => message.type === type);
+    const last = (type: MessageType) => posted(type).at(-1)!.payload.requestId as string;
+
+    beforeEach(() => {
+      vscode = createMockVSCode();
+      (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+    });
+    const bar = () => screen.getByRole('progressbar', { name: 'Passage search progress' });
+
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
+    function Room({ view }: { view?: WorkshopPassageSearchCardView }) {
+      const drawn = useWorkshopPassageSearchControls({ roomKey: 'room:3', roomRevision: 3, locked: false });
+      return <WorkshopPassageSearchCard turn={turn(view)} controls={drawn} />;
+    }
+
+    /** Price the card, press Run, and let the host say the search started; returns the run's request id. */
+    const started = (): { runId: string; rerender: (view: WorkshopPassageSearchCardView) => void } => {
+      const view = render(<Room />);
+      deliver(result({ requestId: last(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE), estimate: ESTIMATE }));
+      act(() => screen.getByText('Run').click());
+      const runId = last(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN);
+      deliver(result({ requestId: runId, action: 'run', outcome: 'started' }));
+      const rerender = (next: WorkshopPassageSearchCardView) => view.rerender(<Room view={next} />);
+      rerender({ status: 'running' });
+      return { runId, rerender };
+    };
+
+    it('fills the bar from routed progress while the Run is still waited for', () => {
+      const { runId } = started();
+      expect(bar().className).toContain('is-indeterminate');
+      expect(screen.getByText('Starting the search…')).toBeTruthy();
+
+      deliver(progressMessage(runId, 1));
+      expect(screen.getByText('Reading 1 of 5 · 7 found')).toBeTruthy();
+      expect(bar().className).not.toContain('is-indeterminate');
+      expect(bar().getAttribute('aria-valuenow')).toBe('20');
+      deliver(progressMessage(runId, 4));
+      expect(bar().getAttribute('aria-valuenow')).toBe('80');
+      expect(bar().querySelector<HTMLElement>('.pm-ps-bar-fill')!.style.width).toBe('80%');
+    });
+
+    it('only moves once Stop is pressed, until the search ends', () => {
+      const { runId, rerender } = started();
+      deliver(progressMessage(runId, 2));
+      act(() => screen.getByText('Stop').click());
+      expect(posted(MessageType.WORKSHOP_PASSAGE_SEARCH_STOP)).toHaveLength(1);
+      expect(screen.getByText('Stopping…')).toBeTruthy();
+      expect(bar().className).toContain('is-indeterminate');
+      expect(bar().getAttribute('aria-valuenow')).toBeNull();
+      // A read that answers while stopping does not bring the share back.
+      deliver(progressMessage(runId, 3));
+      expect(bar().className).toContain('is-indeterminate');
+
+      deliver(result({ requestId: runId, action: 'run', outcome: 'finished', message: 'Stopped: 7 instances from 3 of 5 reads.' }));
+      rerender({ status: 'ready', counts: { ...counts, ended: 'stopped' }, partial: true });
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe('Stopped: 7 instances from 3 of 5 reads.');
+    });
+
+    it('fills again when the host refuses the Stop', () => {
+      const { runId } = started();
+      deliver(progressMessage(runId, 2));
+      act(() => screen.getByText('Stop').click());
+      expect(bar().className).toContain('is-indeterminate');
+      deliver(result({ requestId: last(MessageType.WORKSHOP_PASSAGE_SEARCH_STOP), action: 'stop', outcome: 'refused', message: 'That search already ended.' }));
+      expect(bar().className).not.toContain('is-indeterminate');
+      expect(bar().getAttribute('aria-valuenow')).toBe('40');
+    });
+
+    it('a search run again after a stopped one starts with no Stop pressed', () => {
+      const { runId, rerender } = started();
+      act(() => screen.getByText('Stop').click());
+      deliver(result({ requestId: runId, action: 'run', outcome: 'finished', message: 'Stopped.' }));
+      rerender({ status: 'pending' });
+      act(() => screen.getByText('Run').click());
+      const again = last(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN);
+      expect(again).not.toBe(runId);
+      deliver(result({ requestId: again, action: 'run', outcome: 'started' }));
+      rerender({ status: 'running' });
+      deliver(progressMessage(again, 1));
+      expect(bar().getAttribute('aria-valuenow')).toBe('20');
+    });
   });
 
   it('draws each state the host derives', () => {
