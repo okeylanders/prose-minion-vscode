@@ -24,8 +24,10 @@ export function describeCraftFlagsPlan(plan: Extract<CraftFlagsRunPlan, { kind: 
       : `Craft Flags reads all ${words} words of ${documentLabel}`;
   const { estimate } = plan;
   const model = estimate.model ? ` to ${modelName(estimate.model)}` : '';
+  const tier = estimate.serviceTier === 'economy' ? ' on Economy' : estimate.serviceTier === 'fast' ? ' on Fast' : '';
   const price = estimate.usd === undefined ? 'price unknown: the model catalog has no live price for it' : formatApproximateUsd(estimate.usd);
-  return `${reads}. That is ${plural(estimate.calls, 'request')}${model} (${price}).`;
+  const fallback = estimate.serviceTier === 'economy' ? ' OpenRouter may charge the Standard price if Economy is busy.' : '';
+  return `${reads}. That is ${plural(estimate.calls, 'request')}${model}${tier} (${price}).${fallback}`;
 }
 
 /** One line for the writer; `documentLabel` is a path or "untitled document", never the text. */

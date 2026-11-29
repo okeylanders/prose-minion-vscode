@@ -120,6 +120,22 @@ describe('the selected model options in the shared browser', () => {
     expect(screen.getByText(/A new speed starts a new cache/)).toBeTruthy();
   });
 
+  it.each(['proofread', 'craft', 'helper'] as const)('keeps %s reasoning owned by the pass while offering speed', scope => {
+    open(scope);
+    answer(read());
+    expect(screen.getByText('This tool manages reasoning for each pass or task.')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'Reasoning' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Fast, 80% more' }));
+    expect(write()).toMatchObject({ scope, preferences: { serviceTier: 'fast' } });
+  });
+
+  it('displays Automatic without selecting Standard when the scope leaves tier unset', () => {
+    open('category');
+    answer(read(), { effective: {} });
+    expect(screen.getByText('Automatic routing is active until you choose a speed.')).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Standard' }).checked).toBe(false);
+  });
+
   it('distinguishes no selectable levels from a model that cannot reason', () => {
     open('lightbox');
     answer(read(), { capabilities: { ...caps, reasoningEfforts: [], supportsReasoning: false } });

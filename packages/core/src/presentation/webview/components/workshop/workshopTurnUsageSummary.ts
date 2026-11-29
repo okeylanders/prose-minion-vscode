@@ -14,7 +14,8 @@ function callUsage(call: InferenceCallEvidence) {
     ? reportedReasoning : undefined;
   return {
     purpose: call.purpose,
-    tier: call.reportedServiceTier ?? call.calledServiceTier,
+    tier: call.reportedServiceTier,
+    requestedTier: call.calledServiceTier,
     cost: amount(call.billedCostUsd),
     fresh: prompt !== undefined && cached !== undefined ? prompt - cached : undefined,
     cached,

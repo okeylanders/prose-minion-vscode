@@ -654,16 +654,20 @@ export class WorkshopSessionPersistenceCoordinator {
   /** Bind a header gesture to the room and model choices that were displayed. */
   setModelPin(
     request: WorkshopSetModelPinMessage['payload'],
-    readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>,
-    runActive: () => boolean
+    readEffectiveModel: () => WorkshopEffectiveModel,
+    runActive: () => boolean,
+    prepareEffectiveModel?: () => Promise<void>
   ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
-      const choice = await readEffectiveModel();
+      await prepareEffectiveModel?.();
       if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
+      // Read the authoritative tuple after metadata work and commit in the
+      // same synchronous step. Another tab does not share this room's queue.
+      const choice = readEffectiveModel();
       if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
         request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
         request.settingReasoningEffort !== choice.settingReasoningEffort ||

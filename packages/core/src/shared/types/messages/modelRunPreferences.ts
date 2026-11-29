@@ -14,6 +14,11 @@ export function isModelReasoningEffort(value: unknown): value is ModelReasoningE
   return MODEL_REASONING_EFFORTS.some(effort => effort === value);
 }
 
+/** These scopes' callers supply their own pass- or task-owned reasoning. */
+export function usesModelReasoningPreference(scope: ModelScope): boolean {
+  return scope !== 'proofread' && scope !== 'craft' && scope !== 'helper';
+}
+
 export interface ModelRunPreferences {
   serviceTier?: ModelServiceTier;
   reasoningEffort?: ModelReasoningEffort;

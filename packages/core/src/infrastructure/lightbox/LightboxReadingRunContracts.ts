@@ -15,6 +15,9 @@ import type {
   LightboxWithheldClaim,
   TokenUsage
 } from '@messages';
+import type { AIResourceManager } from '@orchestration/AIResourceManager';
+import { getModelRunPricing } from '@providers/ModelRunCapabilities';
+import type { ModelServiceTier } from '@messages';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import type { LightboxGroupRequest, LightboxReadingMaterial } from '@/infrastructure/lightbox/LightboxReadingPrompts';
@@ -28,17 +31,19 @@ import type { LightboxOpinionDigest } from '@/infrastructure/lightbox/LightboxOp
 export interface LightboxReadingEngines {
   getEngine(scope: 'lightbox'): Pick<AgentRunEngine, 'runInitial'> | undefined;
   getResolvedModel(scope: 'lightbox'): string | undefined;
+  cachedRunPreferences?: AIResourceManager['cachedRunPreferences'];
+  captureRunPreferences?: AIResourceManager['captureRunPreferences'];
 }
 
 /** The live model catalog, as the estimate reads it. */
 export interface LightboxModelCatalog {
   contextLength(model: string): number | undefined;
-  pricing(model: string): LightboxModelPricing | undefined;
+  pricing(model: string, tier?: ModelServiceTier): LightboxModelPricing | undefined;
 }
 
 export const OPENROUTER_LIGHTBOX_CATALOG: LightboxModelCatalog = {
   contextLength: (model) => OpenRouterModels.getCachedContextLength(model),
-  pricing: (model) => OpenRouterModels.getCachedPricing(model)
+  pricing: getModelRunPricing
 };
 
 /** A board's text as a run reads it. Host-private: never posted. */
@@ -101,6 +106,8 @@ export interface LightboxOpinionPort {
 
 /** What a run is started with beyond its calls. */
 export interface LightboxRunOptions {
+  /** Options and model of the validated press, shared by the deferred Opinion call. */
+  facts?: LightboxModelFacts;
   /** Group F's board; without it, an F call fails with nothing sent. */
   opinion?: LightboxOpinionPort;
 }

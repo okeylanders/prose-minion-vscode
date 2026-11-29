@@ -40,3 +40,25 @@ it('allows the picker to retry an offline catalog and sends the current choice w
     ...address, status: 'stale', preferences: {}
   }) }));
 });
+
+it.each(['proofread', 'craft', 'helper'] as const)('refuses %s reasoning writes while accepting speed', async scope => {
+  const values: Record<string, unknown> = { proofreadModel: id, craftModel: id, helperModel: id };
+  const settings = createFakeSettings(values);
+  settings.update = async (_section, key, value) => { values[key] = value; };
+  const posted = jest.fn().mockResolvedValue(undefined);
+  const route = new ModelRunPreferencesRoute(settings, posted);
+  const address = { scope, modelId: id, requestId: 'preferences-1' };
+  global.fetch = jest.fn(async (url: string) => ({
+    ok: true, json: async () => url.endsWith('/endpoints')
+      ? { data: { endpoints: [{ service_tier: 'default' }, { service_tier: 'flex' }] } }
+      : { data: [{ id, reasoning: { mandatory: true, supported_efforts: ['low', 'high'] } }] }
+  })) as unknown as typeof fetch;
+  await route.handle({ type: MessageType.SET_MODEL_RUN_PREFERENCES, source: 'webview.settings', timestamp: 1,
+    payload: { ...address, preferences: { reasoningEffort: 'high' } } });
+  expect(posted.mock.calls.at(-1)?.[0].payload).toMatchObject({ status: 'stale', preferences: {}, effective: { serviceTier: 'standard' } });
+  expect(values.modelRunPreferences).toBeUndefined();
+  await route.handle({ type: MessageType.SET_MODEL_RUN_PREFERENCES, source: 'webview.settings', timestamp: 2,
+    payload: { ...address, preferences: { serviceTier: 'economy' } } });
+  expect(posted.mock.calls.at(-1)?.[0].payload).toMatchObject({ status: 'ready', effective: { serviceTier: 'economy' } });
+  expect(posted.mock.calls.at(-1)?.[0].payload.effective).not.toHaveProperty('reasoningEffort');
+});

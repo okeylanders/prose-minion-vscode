@@ -133,8 +133,11 @@ export interface InferenceCallEvidence {
 }
 
 export interface InferenceServiceTiers {
-  requested: ModelServiceTier;
+  /** Absent for an automatic request without a named tier. */
+  requested?: ModelServiceTier;
+  /** Tiers reported by OpenRouter. */
   served: ModelServiceTier[];
+  unreported?: true;
   standardFallback?: 'capacity' | 'unsupported';
 }
 
