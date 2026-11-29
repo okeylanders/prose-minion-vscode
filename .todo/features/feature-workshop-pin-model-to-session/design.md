@@ -303,9 +303,9 @@ The pin belongs to the Workshop, not the shared `FullTabHeaderStatus`,
 which the Lightbox also uses. The Workshop would pass the pin in as an
 optional slot beside the chip, so the Lightbox's header is unchanged.
 
-## Open questions for Okey
+## Decisions (Okey, 2026-11-29: the recommendations, taken)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | Does unpinning ask first? | **Only when the setting differs.** That is the one case that changes the model and drops the cache, and PM1 gives no way to pin the old model back. If you'd rather never ask, the fallback is the announcement alone. |
 | Q2 | What does the model chip do in a pinned room? | **Open the browser as today, with the one-line notice.** The choice changes the setting; the room keeps its pin. The alternative is to disable the chip while pinned, which hides the browser from the room that most wants to look at models. When the browser can pin (PM1, later), each row gains "Pin to this session". |
