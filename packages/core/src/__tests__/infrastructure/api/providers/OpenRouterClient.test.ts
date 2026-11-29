@@ -113,8 +113,10 @@ describe('OpenRouter service tiers', () => {
   });
 
   it.each([false, true])('retries a definitive Economy rejection at explicit Standard on the same alias (streaming=%s)', async streaming => {
-    const model = '~example/model:floor';
+    const model = '~google/gemini-4-neon:floor';
     const client = new OpenRouterClient('key', model);
+    const usage = { prompt_tokens: 17_000, completion_tokens: 10, total_tokens: 17_010,
+      prompt_tokens_details: { cached_tokens: 16_225 } };
     const engine = new AgentRunEngine(client, new ConversationManager());
     const bodies: Array<{ model: string; service_tier: string; session_id: string }> = [];
     global.fetch = jest.fn(async (_url, init) => {
@@ -124,8 +126,8 @@ describe('OpenRouter service tiers', () => {
           error: { code: 503, message: 'Capacity', metadata: { error_type: 'provider_overloaded' } }
         }), { status: 503 });
       }
-      return streaming ? streamingResponse({ choices: [{ delta: { content: 'Reply' }, finish_reason: 'stop' }] }, '[DONE]')
-        : { ok: true, json: async () => ({ choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }] }) } as Response;
+      return streaming ? streamingResponse({ usage, choices: [{ delta: { content: 'Reply' }, finish_reason: 'stop' }] }, '[DONE]')
+        : { ok: true, json: async () => ({ usage, choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }] }) } as Response;
     }) as typeof fetch;
     try {
       const result = await engine.runInitial({
@@ -137,6 +139,10 @@ describe('OpenRouter service tiers', () => {
       expect(bodies.map(body => [body.model, body.service_tier])).toEqual([[model, 'flex'], [model, 'default']]);
       expect(bodies[0].session_id).toBe(bodies[1].session_id);
       expect(result.serviceTiers).toEqual({ requested: 'economy', served: [], unreported: true, standardFallback: 'capacity' });
+      expect(engine.getConversationCacheEstimate(result.conversationId, model)).toMatchObject({
+        estimatedCacheExpiresAt: expect.any(Number), cacheRequestModelId: model
+      });
+      expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
     } finally {
       engine.dispose();
     }
@@ -307,6 +313,44 @@ describe('estimated cache window', () => {
       } else {
         expect(observation?.estimatedCacheExpiresAt).toBeUndefined();
       }
+    }
+  });
+
+  it.each([false, true])('uses explicit Standard for cache identity but not receipt attribution (streaming=%s)', async streaming => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const model = '~google/gemini-4-neon:floor';
+    const client = new OpenRouterClient('key', model);
+    const usage = { prompt_tokens: 17_000, completion_tokens: 10, total_tokens: 17_010,
+      prompt_tokens_details: { cached_tokens: 16_225 } };
+    for (const [serviceTier, reported, eligible] of [
+      ['standard', undefined, true], ['standard', 'ultrafast', false], ['standard', null, false],
+      ['economy', undefined, false], ['fast', undefined, false], [undefined, undefined, false]
+    ] as const) {
+      global.fetch = jest.fn(async (_url, init) => {
+        const wire = JSON.parse(init!.body as string);
+        expect(wire.model).toBe(model);
+        expect(wire.service_tier).toBe(serviceTier === 'standard' ? 'default'
+          : serviceTier === 'economy' ? 'flex' : serviceTier === 'fast' ? 'priority' : undefined);
+        const facts = { model: 'google/gemini-4-neon', ...(reported !== undefined && { service_tier: reported }) };
+        return streaming ? streamingResponse(
+          { ...facts, choices: [{ delta: { content: 'Reply' } }] },
+          { usage, choices: [{ delta: {}, finish_reason: 'stop' }] }, '[DONE]')
+          : { ok: true, json: async () => ({ ...facts, usage,
+            choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }] }) } as Response;
+      }) as typeof fetch;
+      const options = { model, serviceTier, routingKey: 'room' };
+      let result;
+      if (streaming) {
+        for await (const chunk of client.createStreamingChatCompletion([], options)) {
+          if (chunk.done) result = chunk;
+        }
+      } else {
+        result = await client.createChatCompletion([], options);
+      }
+      expect(result?.servedServiceTier).toBeUndefined();
+      expect(result?.standardCacheRoute).toBe(eligible ? true : undefined);
+      expect(result?.observation?.estimatedCacheExpiresAt).toBe(eligible ? 1_180_000 : undefined);
+      expect(result?.observation?.cacheRequestModelId).toBe(eligible ? model : undefined);
     }
   });
 
