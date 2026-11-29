@@ -1626,8 +1626,7 @@ export const WorkshopApp: React.FC = () => {
           onAddExcerpt={addExcerptByPaste}
           hasConversation={workshop.chatTarget.kind === 'host' ? workshop.hasHostConversation : true}
           recipientLabel={chatTargetLabel}
-          cacheRequestModelId={effectiveCacheEstimate?.cacheRequestModelId}
-          estimatedCacheExpiresAt={effectiveCacheEstimate?.estimatedCacheExpiresAt}
+          cacheEstimate={effectiveCacheEstimate}
           isRunning={workshop.isRunning}
           sessionReady={workshop.sessionReady}
           conversationBehavior={workshop.conversationBehavior}

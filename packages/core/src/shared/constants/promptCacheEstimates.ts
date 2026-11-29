@@ -12,3 +12,11 @@ const META_MUSE_CACHE_ESTIMATE_MODELS = new Set([
 export function isMetaMuseCacheEstimateModel(model: string): boolean {
   return META_MUSE_CACHE_ESTIMATE_MODELS.has(model.replace(/^~/, '').split(':')[0]);
 }
+
+/** Observed in repeat requests through Vertex and Google AI Studio, 2026-11-29. */
+export const GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS = 180;
+const GOOGLE_IMPLICIT_CACHE_ESTIMATE_MODELS = new Set(['google/gemini-4-neon']);
+
+export function isGoogleImplicitCacheEstimateModel(model: string): boolean {
+  return GOOGLE_IMPLICIT_CACHE_ESTIMATE_MODELS.has(model.replace(/^~/, '').split(':')[0]);
+}

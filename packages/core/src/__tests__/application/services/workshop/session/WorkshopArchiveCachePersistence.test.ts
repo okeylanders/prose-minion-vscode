@@ -71,7 +71,7 @@ describe('durable Workshop archive cache metadata', () => {
     expect(kept).toMatchObject({ routingKey, ...clock, messages: original.conversations[0].messages.slice(0, 2) });
   });
 
-  it('retains an expired timestamp on disk for exact compare while dropping it from the restored countdown', async () => {
+  it('retains expired evidence through a named checkpoint restore', async () => {
     const scripted = new ScriptedWorkshopRoom().start();
     scripted.hostMessage('Where is the workshop?');
     const original = scriptedCheckpoint('expired', scripted);
@@ -84,8 +84,10 @@ describe('durable Workshop archive cache metadata', () => {
     await coordinator.openNamed('expired');
     const [restored] = manager.exportConversations([{ conversationId: session.getHostConversationId()!, key: 'host' }]);
     expect(restored.routingKey).toBe(routingKey);
-    expect(restored).not.toHaveProperty('estimatedCacheExpiresAt');
-    expect(restored).not.toHaveProperty('cacheRequestModelId');
+    expect(restored).toMatchObject({ estimatedCacheExpiresAt: 1, cacheRequestModelId: model });
+    expect(manager.getConversationCacheEstimate(session.getHostConversationId())).toEqual({
+      estimatedCacheExpiresAt: 1, cacheRequestModelId: model
+    });
     expect(await coordinator.unsavedRoomStatus()).toBe('saved');
   });
 

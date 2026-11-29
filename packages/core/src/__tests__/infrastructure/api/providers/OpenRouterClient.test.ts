@@ -107,6 +107,54 @@ describe('estimated cache window', () => {
       cacheRequestModelId: '~openai/gpt-5.6-terra:nitro', measuredAt: 1_060_000 });
   });
 
+  it.each([false, true])('keeps Neon implicit and estimates only observed reads (streaming=%s)', async streaming => {
+    let now = 1_000_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const model = '~google/gemini-4-neon:nitro';
+    const messages = [{ role: 'system' as const, content: 'Retained system' }, { role: 'user' as const, content: 'Read.' }];
+    const options = { routingKey: 'room' };
+    const client = new OpenRouterClient('key', model);
+    for (const kind of ['hit', 'write', 'cold', 'missing', 'compressed'] as const) {
+      const dispatch = now;
+      const usage = kind === 'missing' ? undefined : {
+        prompt_tokens: 17_000, completion_tokens: 10, total_tokens: 17_010,
+        prompt_tokens_details: { cached_tokens: kind === 'hit' || kind === 'compressed' ? 16_225 : 0,
+          cache_write_tokens: kind === 'write' ? 16_225 : 0 }
+      };
+      const facts = { model: 'google/gemini-4-neon', usage,
+        openrouter_metadata: kind === 'compressed' ? { pipeline: [{ type: 'context_compression' }] } : undefined };
+      global.fetch = jest.fn(async (_url, init) => {
+        const body = JSON.parse(init!.body as string);
+        expect(body).toMatchObject({ model, messages, session_id: expect.stringMatching(/^prose-minion:[a-f0-9]{64}$/) });
+        expect(body.cache_control).toBeUndefined();
+        now += 20_000;
+        return streaming ? streamingResponse({ ...facts,
+          choices: [{ delta: { content: 'Reply' }, finish_reason: 'stop' }] }, '[DONE]')
+          : { ok: true, json: async () => ({ ...facts,
+            choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }] }) } as Response;
+      }) as typeof fetch;
+      let observation;
+      if (streaming) {
+        for await (const chunk of client.createStreamingChatCompletion(messages, options)) {
+          if (chunk.done) {
+            observation = chunk.observation;
+          }
+        }
+      } else {
+        observation = (await client.createChatCompletion(messages, options)).observation;
+      }
+      if (kind === 'hit') {
+        expect(observation).toMatchObject({
+          estimatedCacheExpiresAt: dispatch + 180_000,
+          cacheRequestModelId: model,
+          measuredAt: dispatch + 20_000
+        });
+      } else {
+        expect(observation?.estimatedCacheExpiresAt).toBeUndefined();
+      }
+    }
+  });
+
   it.each([
     [false, undefined], [true, undefined], [false, 0], [true, 0], [false, 97_000], [true, 97_000]
   ])('starts the Muse guideline after a completed prompt (streaming=%s, reads=%s)', async (streaming, cachedTokens) => {

@@ -2,6 +2,8 @@ import { createHash } from 'crypto';
 import { ClaudeCacheTtl, coerceClaudeCacheTtl, TokenUsage } from '@messages';
 import {
   isMetaMuseCacheEstimateModel,
+  isGoogleImplicitCacheEstimateModel,
+  GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
   META_MUSE_CACHE_ESTIMATE_SECONDS
 } from '@shared/constants/promptCacheEstimates';
 import type {
@@ -23,6 +25,7 @@ interface OpenRouterPromptCachePolicy {
   readonly prepare: (messages: readonly OpenRouterMessage[], ttl: ClaudeCacheTtl) => PreparedCacheContent;
   readonly ttlSeconds: (ttl: ClaudeCacheTtl) => number | undefined;
   readonly startsEstimate: (usage: TokenUsage) => boolean;
+  readonly retainFirstHit?: boolean;
 }
 
 // OpenRouter's caching guide plus Alibaba endpoint cache-write metadata,
@@ -110,6 +113,13 @@ const PROMPT_CACHE_POLICIES = {
     ttlSeconds: () => META_MUSE_CACHE_ESTIMATE_SECONDS,
     startsEstimate: usage => usage.promptTokens > 0
   },
+  googleImplicit: {
+    supports: isGoogleImplicitCacheEstimateModel,
+    prepare: messages => ({ messages }),
+    ttlSeconds: () => GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
+    startsEstimate: usage => (usage.cachedTokens ?? 0) > 0,
+    retainFirstHit: true
+  },
   native: {
     supports: () => true,
     prepare: messages => ({ messages }),
@@ -131,6 +141,13 @@ export function getOpenRouterPromptCacheTtlSeconds(model: string, ttl?: ClaudeCa
 
 export function shouldStartOpenRouterPromptCacheEstimate(model: string, usage: TokenUsage): boolean {
   return resolvePromptCachePolicy(model).startsEstimate(usage);
+}
+
+/** Duration from the dispatch that first established this policy's observed interval. */
+export function getNonRenewingPromptCacheWindowMs(model: string, ttl?: ClaudeCacheTtl): number | undefined {
+  const policy = resolvePromptCachePolicy(model);
+  const seconds = policy.retainFirstHit ? policy.ttlSeconds(coerceClaudeCacheTtl(ttl)) : undefined;
+  return seconds === undefined ? undefined : seconds * 1000;
 }
 
 /** Translate retained-conversation intent into an outgoing cache request. */

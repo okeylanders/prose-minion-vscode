@@ -12,7 +12,9 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import type { WorkshopConversationMeasure } from '@services/analysis/WorkshopSystemPromptMeasures';
 import { WorkshopSystemPromptMeasures } from '@services/analysis/WorkshopSystemPromptMeasures';
 import { ConversationManager } from '@orchestration/ConversationManager';
+import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { decodeWorkshopPersistedSessionCheckpoint, parseWorkshopPersistedSession } from '@/application/services/workshop/WorkshopPersistedSession';
 import { CONTEXT_BREAKDOWN_PARTS, ContextSourceEntry } from '@shared/types';
 
@@ -215,6 +217,87 @@ describe('the panel projection is display-safe (D8, D9)', () => {
     expect(view.snapshot).toBeUndefined();
     expect(view.cacheEstimate).toEqual(clock);
     expect(JSON.stringify(view)).not.toContain(SECRET);
+  });
+
+  it('prices one read of the retained context from live input pricing alone', async () => {
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: 'google/gemini-4-neon' };
+    OpenRouterModels.clearCache();
+    const fetchModels = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [
+        { id: clock.cacheRequestModelId, name: 'Gemini 4 Neon', pricing: { prompt: '0.000003' } },
+        { id: 'test/empty-price', name: 'Empty price', pricing: { prompt: '' } },
+        { id: 'test/free', name: 'Free model', pricing: { prompt: '0' } }
+      ] })
+    } as Response);
+    const estimateConversationInputTokens = jest.fn();
+    try {
+      await OpenRouterModels.fetchModels();
+      const view = projectWorkshopContextBudget(session('host'), {
+        ...assistant,
+        getConversationCacheEstimate: jest.fn(() => clock),
+        getConversationContextBudget: () => ({ contextTokens: 150_000, callsThisTurn: 3 }),
+        estimateConversationInputTokens
+      } as never, clock.cacheRequestModelId);
+      expect(view.cacheEstimate?.coldRead).toEqual({
+        contextTokens: 150_000,
+        usd: expect.closeTo(0.45),
+        modelLabel: 'Gemini 4 Neon'
+      });
+      expect(estimateConversationInputTokens).not.toHaveBeenCalled();
+      expect(OpenRouterModels.getCachedInputPrice('test/empty-price')).toBeUndefined();
+      expect(OpenRouterModels.getCachedInputPrice('test/free')).toBe(0);
+    } finally {
+      fetchModels.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
+  it.each(['nitro', 'floor'])('retains the expired clock without borrowing the base tariff for :%s', async route => {
+    const base = 'google/gemini-4-neon';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: `${base}:${route}` };
+    OpenRouterModels.clearCache();
+    const fetchModels = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [{ id: base, name: 'Gemini 4 Neon', pricing: { prompt: '0.000003' } }] })
+    } as Response);
+    try {
+      await OpenRouterModels.fetchModels();
+      const view = projectWorkshopContextBudget(session('host'), {
+        ...assistant,
+        getConversationCacheEstimate: () => clock
+      } as never, clock.cacheRequestModelId);
+      expect(view.cacheEstimate).toEqual(clock);
+    } finally {
+      fetchModels.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
+  it('uses the held messages to estimate a restored read and omits cost when live pricing is unknown', () => {
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: 'google/gemini-4-neon' };
+    const readInputPrice = jest.spyOn(OpenRouterModels, 'getCachedInputPrice').mockReturnValue(0.000003);
+    const engine = new AgentRunEngine(undefined, manager);
+    try {
+      const facade = {
+        ...assistant,
+        getConversationCacheEstimate: () => clock,
+        getConversationContextBudget: () => undefined,
+        estimateConversationInputTokens: jest.fn(() => engine.estimateConversationInputTokens(held))
+      };
+      const view = projectWorkshopContextBudget(session('host'), facade as never, clock.cacheRequestModelId);
+      expect(facade.estimateConversationInputTokens).toHaveBeenCalledWith('conversation-host-secret-id');
+      expect(view.cacheEstimate?.coldRead?.contextTokens).toBeGreaterThan(estimateTextTokens(`${SECRET} system prompt`));
+      expect(JSON.stringify(view)).not.toContain(SECRET);
+      readInputPrice.mockReturnValue(undefined);
+      facade.estimateConversationInputTokens.mockClear();
+      const unpriced = projectWorkshopContextBudget(session('host'), facade as never, clock.cacheRequestModelId);
+      expect(unpriced.cacheEstimate).toEqual(clock);
+      expect(facade.estimateConversationInputTokens).not.toHaveBeenCalled();
+    } finally {
+      engine.dispose();
+      readInputPrice.mockRestore();
+    }
   });
 
   it('shows no breakdown for a tool sidecar', () => {

@@ -1065,6 +1065,10 @@ export class AssistantToolService {
     return this.currentAssistantEngine()?.getConversationContextSources(conversationId) ?? [];
   }
 
+  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
+    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId);
+  }
+
   /** Host-side only: the line range and fingerprint recorded for one read-in row (Wayfinding D4). */
   findConversationContextSourceRead(
     conversationId: string | undefined,

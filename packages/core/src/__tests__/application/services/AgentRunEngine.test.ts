@@ -97,13 +97,13 @@ const personaCapability = (fulfill = jest.fn().mockResolvedValue({
 } as unknown as jest.Mocked<AgentCapability<any, any>>);
 
 describe('AgentRunEngine', () => {
-  let client: { createChatCompletion: jest.Mock; createStreamingChatCompletion: jest.Mock };
+  let client: { createChatCompletion: jest.Mock; createStreamingChatCompletion: jest.Mock; setModel: jest.Mock };
   let conversations: ConversationManager;
   let engine: AgentRunEngine;
   let statusCallback: jest.Mock;
 
   beforeEach(() => {
-    client = { createChatCompletion: jest.fn(), createStreamingChatCompletion: jest.fn() };
+    client = { createChatCompletion: jest.fn(), createStreamingChatCompletion: jest.fn(), setModel: jest.fn() };
     conversations = new ConversationManager();
     statusCallback = jest.fn();
     engine = new AgentRunEngine(client as never, conversations, statusCallback);
@@ -349,7 +349,7 @@ describe('AgentRunEngine', () => {
     expect(client.createChatCompletion.mock.calls[2][1]).not.toHaveProperty('claudeCacheTtl');
   });
 
-  it('shows a restored cache estimate only for the selected requested model and only until its saved deadline', () => {
+  it('returns a restored cache estimate for only the matching request identity, even after expiry', () => {
     const time = jest.spyOn(Date, 'now').mockReturnValue(100_000);
     const restoredEngine = new AgentRunEngine(undefined, conversations);
     try {
@@ -369,10 +369,97 @@ describe('AgentRunEngine', () => {
       expect(restoredEngine.getConversationCacheEstimate(copy.conversationId, clock.cacheRequestModelId)).toEqual(clock);
       restoredEngine.setModel(clock.cacheRequestModelId);
       time.mockReturnValue(clock.estimatedCacheExpiresAt);
-      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toBeUndefined();
+      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toEqual(clock);
     } finally {
       restoredEngine.dispose(); time.mockRestore();
     }
+  });
+
+  it.each(['hit', 'cold', 'compressed', 'unreported'])('folds the first Neon hit across rounds with a %s finish', async final => {
+    const model = 'google/gemini-4-neon';
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage,
+        observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: model } })
+      .mockResolvedValueOnce({ content: 'Final reply', usage: final === 'unreported' ? undefined : usage,
+        observation: final === 'unreported' ? undefined : { ...observation, measuredAt: 20_000,
+          ...(final === 'hit' && { estimatedCacheExpiresAt: 199_000, cacheRequestModelId: model }),
+          ...(final === 'compressed' && { contextCompression: 'applied' }) } });
+    const result = await engine.runInitial({ toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(), options: { model } });
+    const cache = engine.getConversationCacheEstimate(result.conversationId, model);
+    expect(cache?.estimatedCacheExpiresAt).toBe(final === 'hit' || final === 'cold' ? 191_000 : undefined);
+    expect(engine.getConversationContextBudget(result.conversationId, model)?.estimatedCacheExpiresAt)
+      .toBe(cache?.estimatedCacheExpiresAt);
+  });
+
+  it('keeps a restored Neon interval until a newly dispatched hit can establish another', async () => {
+    const model = 'google/gemini-4-neon';
+    const roomKey = 'bc09ef62-a940-4458-8484-2fb5355ec954';
+    const [restored] = conversations.importConversations([{
+      entry: { key: 'neon', toolName: 'host', routingKey: roomKey,
+        messages: [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }],
+        contextSources: [], nextArtifactNumber: 0, lastActivity: Date.now(),
+        estimatedCacheExpiresAt: 191_000, cacheRequestModelId: model },
+      systemMessage: 'Restored system'
+    }]);
+    if (restored.status !== 'imported') { throw new Error(restored.reason); }
+
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const continueAt = async (dispatch: number, expected: number, requestedModelId = model, effort: 'low' | 'high' = 'low'): Promise<void> => {
+      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage,
+        observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+          measuredAt: dispatch + 120_000, estimatedCacheExpiresAt: dispatch + 180_000, cacheRequestModelId: requestedModelId } });
+      await engine.continueConversation({
+        conversationId: restored.conversationId, userMessage: 'Continue',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model: requestedModelId, reasoning: { effort } }
+      });
+      expect(engine.getConversationCacheEstimate(restored.conversationId, requestedModelId)?.estimatedCacheExpiresAt).toBe(expected);
+    };
+    await continueAt(150_000, 191_000);
+    await continueAt(165_000, 191_000, model, 'high');
+    await continueAt(191_000, 371_000);
+    await continueAt(200_000, 380_000, `~${model}:nitro`);
+    expect(engine.getConversationCacheEstimate(restored.conversationId, model)).toBeUndefined();
+    expect(client.createChatCompletion.mock.calls.every(([, options]) => options.routingKey === roomKey)).toBe(true);
+
+    const alias = `~${model}:nitro`;
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Other reply', usage,
+      observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+        measuredAt: 240_000, estimatedCacheExpiresAt: 420_000, cacheRequestModelId: alias } });
+    const other = await engine.runInitial({
+      toolName: 'guest', systemMessage: 'Other system', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { model: alias }
+    });
+    expect(engine.getConversationCacheEstimate(other.conversationId, alias)?.estimatedCacheExpiresAt).toBe(420_000);
+    expect(engine.getConversationCacheEstimate(restored.conversationId, alias)?.estimatedCacheExpiresAt).toBe(380_000);
+    expect(client.createChatCompletion.mock.calls.at(-1)?.[1].routingKey).not.toBe(roomKey);
+  });
+
+  it('clears a Neon deadline when a caller allows its default model to change during a capability round', async () => {
+    const neon = 'google/gemini-4-neon';
+    const alias = `~${neon}:nitro`;
+    engine.setModel(neon);
+    const lookup = capability();
+    const originalFulfillment = lookup.fulfill.getMockImplementation()!;
+    lookup.fulfill.mockImplementationOnce(async (...args) => {
+      engine.setModel(alias);
+      return originalFulfillment(...args);
+    });
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: neon, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage,
+        observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: neon } })
+      .mockResolvedValueOnce({ content: 'Cold reply on new route', usage, observation });
+    const result = await engine.runInitial({
+      toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: lookup
+    });
+    expect(engine.getConversationCacheEstimate(result.conversationId, neon)).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, alias)).toBeUndefined();
   });
 
   it.each(['hit', 'miss', 'unreported'])('uses only the final request cache window (%s)', async final => {

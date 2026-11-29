@@ -32,6 +32,12 @@ Each reply shows the tokens processed for its turn. Below the composer, **Tokens
 
 When the selected participant has a cache estimate, the footer shows the estimated time remaining. Focus the clock to read how the estimate was made. Press a footer item to keep its explanation open, and press Escape to dismiss it. **Include selected text** sits beside **+** above the footer.
 
+## Estimated cache time and cold reads
+
+The clock below the composer follows the selected participant and model. For Gemini 4 Neon, a positive cached-token count from OpenRouter starts a three-minute estimate from the beginning of that request. A later hit within the interval keeps the original deadline. OpenRouter can evict cached input earlier.
+
+When an estimated cache window ends, the footer says the cache has likely expired. If the room has a context measure and a live input price, the approximate amount covers one full-price read of that context. A turn that reads additional files can make several calls. You can send immediately or leave the draft in the composer.
+
 ## Hosts and guests
 
 Choose a host when opening the room. Use **Invite guest** beside the participants to bring in a second perspective. Select a participant under **Talking to** to address your next message to them. Use the close button on a guest's chip to dismiss them once a reply finishes.

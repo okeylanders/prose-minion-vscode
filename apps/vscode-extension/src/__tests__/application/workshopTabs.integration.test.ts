@@ -585,7 +585,9 @@ describe.each([
       const expired = jest.spyOn(Date, 'now').mockReturnValue(host.estimatedCacheExpiresAt + 1);
       try {
         await source.send(MessageType.WORKSHOP_REQUEST_SESSION);
-        expect(source.snapshot().contextBudget?.cacheEstimate).toBeUndefined();
+        expect(source.snapshot().contextBudget?.cacheEstimate).toMatchObject({
+          estimatedCacheExpiresAt: host.estimatedCacheExpiresAt, cacheRequestModelId: requests[0].model
+        });
       } finally {
         expired.mockRestore();
       }

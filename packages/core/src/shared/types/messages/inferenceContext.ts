@@ -128,12 +128,23 @@ export interface ContextBudgetSnapshot {
   measuredAt: number;
 }
 
+/** Approximate price for reading the held context once at the model's Standard input rate. */
+export interface WorkshopColdReadEstimate {
+  usd: number;
+  contextTokens: number;
+  modelLabel: string;
+}
+
 /** Safe Workshop projection. Private conversation keys never enter this contract. */
 export interface LabeledContextBudgetSnapshot {
   label: string;
   snapshot?: ContextBudgetSnapshot;
   /** The retained participant’s cache countdown can survive a reload independently of the context meter. */
-  cacheEstimate?: { estimatedCacheExpiresAt: number; cacheRequestModelId: string };
+  cacheEstimate?: {
+    estimatedCacheExpiresAt: number;
+    cacheRequestModelId: string;
+    coldRead?: WorkshopColdReadEstimate;
+  };
   /**
    * The active participant's context-source manifest (Sprint 12 Phase 7):
    * writer-declared entries first, then agent-fetched deliveries in
