@@ -396,6 +396,22 @@ describe('the Workshop session model pin', () => {
     expect(requests()).toHaveLength(0);
   });
 
+  it('asks again for the new setting after another tab invalidates the displayed Unpin choice', () => {
+    sendState(pinnedAndDifferent);
+    fireEvent.click(pin());
+    expect(within(screen.getByRole('dialog')).getByText(/The next reply will use Model B/)).toBeTruthy();
+
+    sendState({ ...pinned, settingModelId: AUTO, settingLabel: 'Auto router' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(requests()).toHaveLength(0);
+
+    fireEvent.click(pin());
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/The next reply will use Auto router/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: AUTO, roomRevision: 1, pinned: false });
+  });
+
   it('shows the unavailable banner only for confirmed removal and offers immediate unpin', () => {
     sendState({ ...pinnedAndDifferent, available: undefined });
     expect(screen.queryByText('Not available')).toBeNull();
