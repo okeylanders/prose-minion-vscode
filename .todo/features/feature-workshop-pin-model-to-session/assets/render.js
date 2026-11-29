@@ -20,6 +20,15 @@ const STATES = {
   s8: '8-cache-clock-and-meter'
 };
 const WIDTHS = [1280, 880, 520];
+const LAYOUT_FRAMES = {
+  l1: '1-before',
+  l2: '2-after',
+  l3: '3-tokens-tooltip',
+  l4: '4-pin-states',
+  l5: '5-footer-variants'
+};
+// The frames worth drawing narrow: before, after and the tooltip.
+const LAYOUT_NARROW = ['l1', 'l2', 'l3'];
 const THEMES = ['dark', 'light'];
 
 (async () => {
@@ -38,6 +47,20 @@ const THEMES = ['dark', 'light'];
       }
       await page.close();
     }
+  }
+  // The header and composer-footer layout (layout.html): each frame, dark,
+  // at each width. No full-page sheets.
+  const layout = `file://${path.join(dir, 'layout.html')}`;
+  for (const width of WIDTHS) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
+    await page.goto(layout);
+    for (const [id, name] of Object.entries(LAYOUT_FRAMES)) {
+      if (width !== 1280 && !LAYOUT_NARROW.includes(id)) {
+        continue;
+      }
+      await page.locator(`#${id}`).screenshot({ path: path.join(dir, `layout-${name}-${width}.png`) });
+    }
+    await page.close();
   }
   await browser.close();
 })();

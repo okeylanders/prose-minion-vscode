@@ -250,6 +250,12 @@ change and is keeping its pin.
 - **Prices:** nothing to redraw in the room today (see "What exists
   today").
 
+> **Layout follow-up (2026-11-29):** [layout.md](layout.md) moves the token
+> count and the balance out of the header and the cache clock out of the
+> composer's row. The pin's states are unchanged; the header around them is
+> roomier. Where the two notes differ on the header's other items, the
+> layout note is the newer.
+
 ## Wide and narrow
 
 | Width | What changes |

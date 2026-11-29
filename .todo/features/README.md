@@ -93,6 +93,7 @@ Nothing else is being built. 2.17.0 is on `main`, waiting for its release.
 | 44 | A timestamp on each bubble | Low | Small; T1–T2 decided. | [bubble timestamps](feature-workshop-bubble-timestamps/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 | 46 | Personas ask for a Category Search (the paid-search card) | Medium | Medium; ADR 2026-11-20 addendum. After the measures epic's scope lift. C1–C3 decided. | [persona category search](feature-workshop-persona-category-search/README.md) |
+| 47 | Price, speed and cache per model: a Google cache policy and clock; Economy · Standard · Fast and reasoning in the model picker; each turn's cost and tier | High | Medium, in three parts (A–C); research and live checks done 2026-11-28/29. Seven decisions open, with leans. | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
