@@ -86,7 +86,18 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "workshop-passage-search-partial": "https://webview.test/ext/assets/workshop-notices/workshop-passage-search-partial.png",
         "todo-status-receipt": "https://webview.test/ext/assets/workshop-notices/todo-status-receipt.png",
         "history-compare": "https://webview.test/ext/assets/workshop-notices/history-compare.png",
-        "context-paths-review": "https://webview.test/ext/assets/workshop-notices/context-paths-review.png"
+        "context-paths-review": "https://webview.test/ext/assets/workshop-notices/context-paths-review.png",
+        "workshop-tabs-menu": "https://webview.test/ext/assets/workshop-notices/workshop-tabs-menu.png",
+        "model-speed-reasoning": "https://webview.test/ext/assets/workshop-notices/model-speed-reasoning.png",
+        "model-pin-header": "https://webview.test/ext/assets/workshop-notices/model-pin-header.png",
+        "reply-usage-breakdown": "https://webview.test/ext/assets/workshop-notices/reply-usage-breakdown.png",
+        "composer-footer-stats": "https://webview.test/ext/assets/workshop-notices/composer-footer-stats.png",
+        "highlights-apply": "https://webview.test/ext/assets/workshop-notices/highlights-apply.png",
+        "highlights-chip": "https://webview.test/ext/assets/workshop-notices/highlights-chip.png",
+        "workshop-category-search-request": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-request.png",
+        "workshop-category-search-partial": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-partial.png",
+        "pasted-text-pill": "https://webview.test/ext/assets/workshop-notices/pasted-text-pill.png",
+        "split-reply-reaction": "https://webview.test/ext/assets/workshop-notices/split-reply-reaction.png"
       }
     };
   </script>

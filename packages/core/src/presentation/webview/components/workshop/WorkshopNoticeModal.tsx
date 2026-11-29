@@ -124,8 +124,293 @@ const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
   {
-    title: 'New: Find a recurring moment with Passage Search',
+    title: 'New: Work in several Workshop tabs',
     tag: 'new',
+    body: (
+      <>
+        Keep two chapters and two conversations side by side. In the sidebar, <b>Workshop</b>{' '}
+        opens your main room or brings its tab forward. Once a Workshop tab is open, <b>+</b>{' '}
+        opens another room with its own excerpt, host, history, and reply in progress. You can
+        send or stop in one room while the other keeps working. <b>New Workshop Tab</b> in the
+        Command Palette does the same.
+      </>
+    ),
+    note: (
+      <>
+        The arrow beside <b>+</b> lists <b>Recent Saved Sessions</b> and{' '}
+        <b>Unsaved Sessions</b>, the closed rooms that still hold work you haven&rsquo;t saved.{' '}
+        <b>Branch from here</b> now opens the saved branch in a new tab. Before you send a
+        selection or a Lightbox tile to the Workshop, focus the tab that should receive it.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'workshop-tabs-menu',
+        alt: 'The sidebar’s Workshop button with + and an arrow beside it. The open menu lists three recent saved sessions, one unsaved room, and Manage',
+        maxWidthPx: 380,
+        ratio: '800 / 754',
+        callouts: [
+          { label: '1', leftPercent: 50.6, topPercent: 3, widthPercent: 8.8, heightPercent: 13.1 },
+          { label: '2', leftPercent: 3.8, topPercent: 17.4, widthPercent: 70.5, heightPercent: 46.3 },
+          { label: '3', leftPercent: 3.8, topPercent: 63.5, widthPercent: 70.5, heightPercent: 26 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: '+', detail: 'open another Workshop tab.' },
+      { label: '2', term: 'Recent Saved Sessions', detail: 'open a named session, or return to the tab that has it.' },
+      { label: '3', term: 'Unsaved Sessions', detail: 'reopen a closed room that still has unsaved work.' }
+    ]
+  },
+  {
+    title: 'New: Pin a model to a session',
+    tag: 'new',
+    body: (
+      <>
+        Open the model chip in the Workshop header and select a model. Under the selected card,{' '}
+        <b>Speed &amp; price</b> offers <b>Economy</b>, <b>Standard</b>, or <b>Fast</b> where the
+        model&rsquo;s providers support them. <b>Reasoning</b> shows the levels the model
+        accepts. Each choice applies at once, and the picker remembers it for that model and
+        tool.
+      </>
+    ),
+    note: (
+      <>
+        Choose <b>Pin</b> beside the model name to keep the model, speed, and reasoning with this
+        session when you save, reopen, rewind, or branch. Other rooms keep following the Workshop
+        setting. Choose <b>Pinned</b> to follow the setting again. A new speed starts a new
+        cache.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'model-speed-reasoning',
+        alt: 'The model picker with Gemini 4 Neon selected. Below it, Speed & price offers Economy, Standard, and Fast, and Reasoning offers Low through Extra high',
+        maxWidthPx: 480,
+        ratio: '1276 / 606',
+        callouts: [
+          { label: '1', leftPercent: 19.6, topPercent: 54.1, widthPercent: 42.6, heightPercent: 13.9 },
+          { label: '2', leftPercent: 19.6, topPercent: 67.3, widthPercent: 40.6, heightPercent: 13.9 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'model-pin-header',
+        alt: 'The Workshop header: the model chip reads Gemini 4 Neon, Economy, and the button beside it reads Pinned',
+        maxWidthPx: 480,
+        ratio: '1164 / 134',
+        callouts: [
+          { label: '3', leftPercent: 82.3, topPercent: 14.6, widthPercent: 16, heightPercent: 69.8 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Speed & price', detail: 'the percentages compare each speed with Standard.' },
+      { label: '2', term: 'Reasoning', detail: 'how much the model thinks before it answers.' },
+      { label: '3', term: 'Pinned', detail: 'this session keeps its model, speed, and reasoning.' }
+    ]
+  },
+  {
+    title: 'New: See what a reply used and cost',
+    tag: 'new',
+    body: (
+      <>
+        A reply&rsquo;s usage line shows the speed tier OpenRouter served, the cost it billed,
+        and how much of the prompt was read <b>fresh</b> at full price or <b>cached</b>. Hover or
+        focus the line for the breakdown by call. A turn that reads files makes several calls.
+        The total appears only when OpenRouter reports a cost for every call.
+      </>
+    ),
+    note: (
+      <>
+        Below the composer, a clock estimates how long the selected participant&rsquo;s cache
+        stays warm. Gemini 4 Neon shows about three minutes after a reported cache hit.{' '}
+        <b>Tokens Processed</b> counts every Prose Minion request in this VS Code window. If
+        Economy capacity is busy, a request can retry at Standard, and the reply says so.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'reply-usage-breakdown',
+        alt: 'Jill’s reply on Gemini 4 Neon. Its usage line reads Economy, a billed cost, two calls, and fresh and cached tokens, with a table of each call open below it. The figures are demo content',
+        maxWidthPx: 480,
+        ratio: '1148 / 504',
+        callouts: [
+          { label: '1', leftPercent: 34.6, topPercent: 16.8, widthPercent: 62.1, heightPercent: 10.2 },
+          { label: '2', leftPercent: 19.2, topPercent: 37.4, widthPercent: 75.6, heightPercent: 34.7 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'composer-footer-stats',
+        alt: 'The Workshop composer. Under it, an estimated cache time of three minutes, Tokens Processed, and the OpenRouter balance',
+        maxWidthPx: 480,
+        ratio: '1176 / 438',
+        callouts: [
+          { label: '3', leftPercent: 1.7, topPercent: 83.2, widthPercent: 44.6, heightPercent: 13.1 },
+          { label: '4', leftPercent: 47, topPercent: 83.3, widthPercent: 51.3, heightPercent: 13 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Usage line', detail: 'tier, billed cost, calls, and fresh and cached input.' },
+      { label: '2', term: 'By call', detail: 'what each call read, wrote, and cost.' },
+      { label: '3', term: 'Est. Cache Time Remaining', detail: 'an estimate of the cache window, never a guarantee.' },
+      { label: '4', term: 'Tokens Processed', detail: 'this window’s total, beside your OpenRouter balance.' }
+    ]
+  },
+  {
+    title: 'New: Highlight passages from the Workshop',
+    tag: 'new',
+    body: (
+      <>
+        With a file as your excerpt, ask a persona to &ldquo;highlight where Alice stops to
+        think, and leave a note on each.&rdquo; Workshop asks before anything is drawn.{' '}
+        <b>Apply highlights</b> keeps the set with the reply and, when the file is open, marks
+        the passages in your editor. <b>Skip</b> discards it. Hover a mark to read its note, or
+        step through the marks in the <b>Problems</b> panel.
+      </>
+    ),
+    note: (
+      <>
+        <b>Show</b> on a saved reply opens the file and redraws its set, and <b>Clear</b>{' '}
+        removes its marks. Sets
+        from several replies can sit together. Highlights never change your text. A persona can
+        also read a file&rsquo;s current Problems, including Proofread and Craft Flags marks. Ask
+        &ldquo;What&rsquo;s marked in the editor for this chapter?&rdquo;
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'highlights-apply',
+        alt: 'A dialog asking Apply Jill’s highlights? It names four highlights for chapter one, with Skip and Apply highlights',
+        maxWidthPx: 460,
+        ratio: '1024 / 452',
+        callouts: [
+          { label: '1', leftPercent: 67.1, topPercent: 67.8, widthPercent: 25.1, heightPercent: 18.6 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'highlights-chip',
+        alt: 'Jill’s reply after the set was kept. Its footer names the set, 4 highlights, with Show and Clear',
+        maxWidthPx: 480,
+        ratio: '1448 / 546',
+        callouts: [
+          { label: '2', leftPercent: 3.2, topPercent: 79.1, widthPercent: 46.3, heightPercent: 13.2 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Apply highlights', detail: 'keep this set with the reply and mark the open file.' },
+      { label: '2', term: 'Show · Clear', detail: 'redraw this reply’s set, or remove its marks.' }
+    ]
+  },
+  {
+    title: 'New: Ask a persona for a Category Search',
+    tag: 'new',
+    body: (
+      <>
+        Ask a host or guest which words carry a category, such as verbs that convey hesitation.
+        The persona proposes a <b>Category Search</b> of the excerpt, your configured groups, or
+        files in them. Its card shows where it will look, the options, the planned calls, and an
+        estimated price. Nothing runs until you choose <b>Run</b>.
+      </>
+    ),
+    note: (
+      <>
+        The Category Search model picks candidate terms, and Prose Minion counts them in your
+        text. A complete search can go straight back to the persona. If you stop it or a batch
+        fails, choose <b>Send partial results</b>, read everything with <b>Open report</b>, or{' '}
+        <b>Discard</b>. A room runs one paid search at a time.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'workshop-category-search-request',
+        alt: 'Jill’s proposed Category Search for verbs that convey hesitation, narrowed to two chapters, with its options, a four-call estimate, Run, and Cancel',
+        maxWidthPx: 480,
+        ratio: '1380 / 456',
+        callouts: [
+          { label: '1', leftPercent: 2.5, topPercent: 76.2, widthPercent: 7.2, heightPercent: 16.4 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'workshop-category-search-partial',
+        alt: 'A stopped Category Search with nine matching terms from three of four calls, and the choices Send partial results to Jill, Open report, and Discard',
+        maxWidthPx: 480,
+        ratio: '1380 / 402',
+        callouts: [
+          { label: '2', leftPercent: 2.5, topPercent: 72.8, widthPercent: 26.2, heightPercent: 18.7 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Run', detail: 'approve the search and estimate on this card.' },
+      { label: '2', term: 'Send partial results', detail: 'let the persona work with what was counted.' }
+    ]
+  },
+  {
+    title: 'New: Pasted text, and replies in parts',
+    tag: 'new',
+    body: (
+      <>
+        Paste 500 characters or more into the composer and the text becomes a{' '}
+        <b>Pasted text</b> pill, leaving your draft as you typed it. Click the pill to read or
+        edit it. Press its clipboard button to put the text into your message, or send the pill
+        on its own. Click an attachment on a sent message to read what went with it.
+      </>
+    ),
+    note: (
+      <>
+        A persona can answer distinct points in separate bubbles, each with its own reaction
+        button. React to one bubble and the persona hears which part you meant. Copy, Bookmark,
+        Rewind, and Branch still act on the whole reply. Messages now show their time, and your
+        preferred name when you have set one.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'pasted-text-pill',
+        alt: 'The Workshop composer with a Pasted text pill of 742 words above a typed question',
+        maxWidthPx: 480,
+        ratio: '1456 / 356',
+        callouts: [
+          { label: '1', leftPercent: 1.4, topPercent: 4.2, widthPercent: 29.8, heightPercent: 19.1 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'split-reply-reaction',
+        alt: 'Jill’s reply in three bubbles. The second bubble carries a heart reaction, and each bubble has its own reaction button',
+        maxWidthPx: 480,
+        ratio: '1448 / 962',
+        callouts: [
+          { label: '2', leftPercent: 85.7, topPercent: 51.4, widthPercent: 6.3, heightPercent: 7.5 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Pasted text', detail: 'goes with your next message as an attachment.' },
+      { label: '2', term: 'Reaction', detail: 'on one bubble of a reply in several parts.' }
+    ]
+  },
+  {
+    title: 'Find a recurring moment with Passage Search',
+    tag: 'primer',
     body: (
       <>
         In the sidebar, open <b>Search → Passage Search</b> and ask a question such as
@@ -171,8 +456,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Run a Passage Search from the Workshop',
-    tag: 'new',
+    title: 'Run a Passage Search from the Workshop',
+    tag: 'primer',
     body: (
       <>
         Ask a persona to trace a gesture or motif across drafts. Its card names the question
@@ -218,8 +503,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Close to-dos across Workshop sessions',
-    tag: 'new',
+    title: 'Close to-dos across Workshop sessions',
+    tag: 'primer',
     body: (
       <>
         After revising a chapter, ask your host or a guest to go through its open to-dos.
@@ -256,8 +541,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Ask what changed in a draft',
-    tag: 'new',
+    title: 'Ask what changed in a draft',
+    tag: 'primer',
     body: (
       <>
         Ask “How has this ending changed since the last commit?” In a trusted Git workspace,
@@ -293,8 +578,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Set up context paths from your folders',
-    tag: 'new',
+    title: 'Set up context paths from your folders',
+    tag: 'primer',
     body: (
       <>
         Open <b>Settings → Context Resource Paths</b> and choose <b>Suggest from my folders</b>.
@@ -1170,7 +1455,7 @@ const PAGES: readonly NoticePage[] = [
       <>
         Workshop asks Claude, and supported Alibaba/Qwen routes, to cache retained
         conversations, so later turns can reuse what the model has already read. Other providers
-        keep their own caching. Once the provider reports cache activity, a clock beside the
+        keep their own caching. Once the provider reports cache activity, a clock below the
         composer estimates how much of the cache window is left. It is an estimate, not a
         promise: the <b>cached</b> count on a reply is what shows real reuse. For Claude, choose a
         five-minute (default) or one-hour cache in Prose Minion Settings under <b>General</b>.
@@ -1187,11 +1472,11 @@ const PAGES: readonly NoticePage[] = [
       {
         kind: 'figure',
         shot: 'composer-cache-clock',
-        alt: 'The Workshop composer, showing Est. Cache Time Remaining: 30 min',
+        alt: 'The Workshop composer. Below it, Est. Cache Time Remaining: 30 min, Tokens Processed, and the OpenRouter balance',
         maxWidthPx: 460,
-        ratio: '1144 / 376',
+        ratio: '1456 / 350',
         callouts: [
-          { label: '1', leftPercent: 35.5, topPercent: 50.3, widthPercent: 36.7, heightPercent: 13.8 }
+          { label: '1', leftPercent: 1.2, topPercent: 78.4, widthPercent: 30.1, heightPercent: 17.4 }
         ]
       },
       {
