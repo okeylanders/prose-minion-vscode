@@ -70,7 +70,7 @@ describe('Workshop cache estimate', () => {
 
   it('describes the first-read Google clock and announces expiry once while prices refresh', () => {
     const model = 'google/gemini-4-neon';
-    const coldRead = { usd: 0.45, contextTokens: 150_000, modelLabel: 'Gemini 4 Neon' };
+    const coldRead: WorkshopColdReadEstimate = { usd: 0.45, contextTokens: 150_000, modelLabel: 'Gemini 4 Neon', serviceTier: 'economy' };
     const { rerender } = render(<Footer recipientLabel="Jill" cacheRequestModelId={model}
       estimatedExpiresAt={180_000} coldRead={coldRead} />);
     const status = screen.getByRole('status');
@@ -82,7 +82,7 @@ describe('Workshop cache estimate', () => {
     act(() => { jest.advanceTimersByTime(180_000); });
     const line = screen.getByRole('button', { name: /full price, ≈ \$0\.45/ });
     expect(document.activeElement).toBe(line);
-    expect(descriptionOf(line)).toContain("about 150K tokens, at Gemini 4 Neon's Standard input price");
+    expect(descriptionOf(line)).toContain("about 150K tokens, at Gemini 4 Neon's Economy input price");
     expect(status.textContent).toBe('The cache has likely expired.');
     const announcement = status.firstChild;
     rerender(<Footer recipientLabel="Jill" cacheRequestModelId={model}

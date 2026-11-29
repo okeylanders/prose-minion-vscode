@@ -1367,6 +1367,15 @@ export class OpenRouterModels {
   private static loading?: Promise<OpenRouterModel[]>;
   private static readonly listeners = new Set<() => void>();
 
+  /** A picker retry may refresh a catalog previously assembled from offline rows. */
+  static retryOfflineCatalog(): void {
+    if (this.cachedModels && !this.live) this.clearCache();
+  }
+
+  static getCatalogGeneration(): number {
+    return this.generation;
+  }
+
   static onCatalogChanged(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -1479,6 +1488,7 @@ export class OpenRouterModels {
   private static async readCatalog(logSink?: LogSink): Promise<{ models: OpenRouterModel[]; live: boolean }> {
     try {
       const response = await fetch(this.API_URL, {
+        signal: AbortSignal.timeout(8000),
         headers: {
           'Content-Type': 'application/json'
         }

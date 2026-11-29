@@ -62,6 +62,7 @@
  * Pure and deterministic: the caller supplies the turns and the clock.
  */
 
+import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { workshopTodoReceiptHeading } from '@shared/constants/workshopTodoStatusWords';
 import { workshopPassageSearchCardTranscriptLine } from '@shared/constants/workshopPassageSearchWords';
 import {
@@ -110,6 +111,7 @@ export interface WorkshopTranscriptReplyEntry {
   privateWith?: string;
   /** The reply stopped at the max-token limit. */
   truncated: boolean;
+  tierNotice?: string;
   /** Provider-returned web sources, de-duplicated by URL. */
   sources: WorkshopTranscriptSource[];
   bookmarked?: true;
@@ -404,6 +406,7 @@ function replyEntry(turn: WorkshopTurn): WorkshopTranscriptReplyEntry | undefine
     content: turn.content,
     ...privateWith(turn),
     truncated: turn.truncated === true,
+    tierNotice: modelTierFallbackNotice(turn.serviceTiers),
     sources
   };
 }

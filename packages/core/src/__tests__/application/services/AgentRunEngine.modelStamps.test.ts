@@ -106,7 +106,7 @@ describe('AgentRunEngine model provenance (Workshop Wayfinding D7)', () => {
     expect(result.models).toEqual({ requestedModelId: 'vendor/model-a', servedModelIds: [] });
   });
 
-  it('keeps the requested model a selection change during the run would relabel', async () => {
+  it('uses the captured model in every round despite a scope selection change', async () => {
     client.createChatCompletion
       .mockResolvedValueOnce({ content: GUIDE_REQUEST, ...served('vendor/model-a') })
       .mockResolvedValueOnce({ content: 'Final reply.', ...served('vendor/model-b') });
@@ -121,6 +121,8 @@ describe('AgentRunEngine model provenance (Workshop Wayfinding D7)', () => {
     });
 
     expect(model).toBe('vendor/model-b');
+    expect(client.createChatCompletion.mock.calls.map(([, options]) => options.model))
+      .toEqual(['vendor/model-a', 'vendor/model-a']);
     expect(result.models).toEqual({
       requestedModelId: 'vendor/model-a',
       servedModelIds: ['vendor/model-a', 'vendor/model-b']

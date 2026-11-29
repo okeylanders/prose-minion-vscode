@@ -50,6 +50,62 @@ describe('a request that names its model (PR #177 F-01)', () => {
   });
 });
 
+describe('OpenRouter service tiers', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => { global.fetch = originalFetch; });
+
+  it.each([false, true])('sends top-level service tiers and reports the served tier (streaming=%s)', async streaming => {
+    const client = new OpenRouterClient('key', 'google/gemini-4-neon');
+    for (const [picked, wire] of [['economy', 'flex'], ['fast', 'priority'], ['standard', undefined]] as const) {
+      const opts = { model: '~google/gemini-4-neon:nitro', serviceTier: picked, routingKey: 'room', reasoning: { effort: 'high' as const } };
+      global.fetch = jest.fn(async (_url, init) => {
+        const body = JSON.parse(init!.body as string);
+        expect(body).toMatchObject({ model: opts.model, reasoning: { effort: 'high' }, session_id: expect.any(String) });
+        expect(body.service_tier).toBe(wire);
+        expect(body.provider).toBeUndefined();
+        return streaming
+          ? streamingResponse({ service_tier: 'default', choices: [{ delta: { content: 'Reply' }, finish_reason: 'stop' }] }, '[DONE]')
+          : { ok: true, json: async () => ({ service_tier: 'default',
+            choices: [{ message: { content: 'Reply' }, finish_reason: 'stop' }] }) } as Response;
+      }) as typeof fetch;
+      let served;
+      if (streaming) {
+        for await (const part of client.createStreamingChatCompletion([], opts)) {
+          served = part.servedServiceTier ?? served;
+        }
+      } else {
+        served = (await client.createChatCompletion([], opts)).servedServiceTier;
+      }
+      expect(served).toBe('standard');
+    }
+  });
+
+  it('classifies documented pre-generation provider overload without inspecting error copy', async () => {
+    const client = new OpenRouterClient('key', 'google/gemini-4-neon');
+    const response = (status: number, errorType: string) => new Response(JSON.stringify({
+      error: { code: status, message: 'Unavailable', metadata: { error_type: errorType } }
+    }), { status });
+    global.fetch = jest.fn().mockResolvedValueOnce(response(503, 'provider_overloaded'))
+      .mockResolvedValueOnce(response(429, 'rate_limit_exceeded'));
+    await expect(client.createChatCompletion([], { serviceTier: 'economy' }))
+      .rejects.toMatchObject({ standardFallback: 'capacity' });
+    await expect(client.createChatCompletion([], { serviceTier: 'economy' }))
+      .rejects.toMatchObject({ standardFallback: undefined });
+  });
+
+  it('classifies a structured stream refusal only before the inference starts', async () => {
+    const refusal = { error: { code: 503, message: 'Capacity', metadata: { error_type: 'flex_capacity_exceeded' } } };
+    const client = new OpenRouterClient('key', 'google/gemini-4-neon');
+    const streamWith = async (...events: unknown[]) => {
+      global.fetch = jest.fn(async () => streamingResponse(...events));
+      for await (const _part of client.createStreamingChatCompletion([], { serviceTier: 'economy' })) { /* drain */ }
+    };
+    await expect(streamWith(refusal)).rejects.toMatchObject({ standardFallback: 'capacity' });
+    await expect(streamWith({ choices: [{ delta: { reasoning: 'Partial reasoning' } }] }, refusal))
+      .rejects.toMatchObject({ standardFallback: undefined });
+  });
+});
+
 describe('estimated cache window', () => {
   const originalFetch = global.fetch;
   afterEach(() => { global.fetch = originalFetch; jest.restoreAllMocks(); });

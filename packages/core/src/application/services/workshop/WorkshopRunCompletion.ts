@@ -375,7 +375,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     todos.commit,
     locations.card,
     { request: passageSearch.card, delivery: input.passageSearchDelivery },
-    highlightTarget && controls.highlights?.set ? { source: highlightTarget.source, set: controls.highlights.set } : undefined
+    highlightTarget && controls.highlights?.set ? { source: highlightTarget.source, set: controls.highlights.set } : undefined,
+    result.serviceTiers
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

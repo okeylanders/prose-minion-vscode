@@ -40,6 +40,8 @@ import {
   SecretsPort
 } from '@handlers/MessageHandlerContracts';
 import { MessageRouter } from '../MessageRouter';
+import { ModelRunPreferencesRoute } from './ModelRunPreferencesRoute';
+import { serializeModelSettingWrite } from '@orchestration/ModelRunPreferences';
 import { ContextPathsSuggestionRoute } from './ContextPathsSuggestionRoute';
 import type { ContextPathSuggestions } from '@/application/services/contextPaths/ContextPathSuggestionService';
 import {
@@ -75,13 +77,15 @@ export class ConfigurationHandler {
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
     /** "Suggest from my folders" (ADR 2026-11-19 D21): its route is registered here when given. */
-    private readonly contextPathSuggestions?: ContextPathSuggestions
+    private readonly contextPathSuggestions?: ContextPathSuggestions,
+    private readonly hasWorkshopConversation?: () => boolean
   ) {}
 
   /**
    * Register message routes for configuration domain
    */
   registerRoutes(router: MessageRouter): void {
+    new ModelRunPreferencesRoute(this.settings, this.postMessage, this.hasWorkshopConversation).registerRoutes(router);
     router.register(MessageType.REQUEST_MODEL_DATA, this.handleRequestModelData.bind(this));
     router.register(MessageType.SET_MODEL_SELECTION, this.handleSetModelSelection.bind(this));
     router.register(MessageType.REQUEST_SETTINGS_DATA, this.handleRequestSettingsData.bind(this));
@@ -307,7 +311,7 @@ export class ConfigurationHandler {
       this.markWebviewOriginatedUpdate(`proseMinion.${configKey}`);
 
 
-      await this.settings.update('proseMinion', configKey, modelId ?? undefined);
+      await serializeModelSettingWrite(this.settings, () => this.settings.update('proseMinion', configKey, modelId ?? undefined));
       this.outputChannel.appendLine(
         `[ConfigurationHandler] Config saved: ${configKey} = ${modelId ?? '(follows)'}`
       );

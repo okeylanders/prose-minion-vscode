@@ -1,5 +1,11 @@
 # Settings
 
+## Setting model run preferences
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.modelRunPreferences | object | {} | Speed tier and reasoning effort chosen in the model picker, saved separately for each scope and model. |
+
 ## Setting assistant model
 
 | Key | Type | Default | Description |

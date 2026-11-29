@@ -1,5 +1,6 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
+import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
@@ -55,7 +56,7 @@ const createRequestId = (type: string) => `${type}-${Date.now()}-${++sidePassReq
 
 export interface WorkshopToolSidePassEvents {
   /** Capture the room model when the host synthesis is ready to begin. */
-  admitSynthesis: () => string | undefined;
+  admitSynthesis: () => WorkshopPersonaAdmission | undefined;
   activatePhase: (
     requestId: string,
     label: string,
@@ -191,7 +192,7 @@ export class RunWorkshopToolSidePass {
       events.sessionChanged();
 
       const model = events.admitSynthesis();
-      if (model === undefined) {
+      if (model === undefined || controller.signal.aborted) {
         return;
       }
 
@@ -276,12 +277,14 @@ export class RunWorkshopToolSidePass {
           sessionChanged: events.sessionChanged
         }
       });
+      const choice = model.options instanceof Promise ? await model.options : model.options;
+      assertWorkshopDispatchAvailable(model, controller.signal);
       const synthesis = hostConversationId
         ? await this.assistantToolService.continueConversation(hostConversationId, hostMessage, {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
-            model,
+            ...choice,
             webResearch: this.webResearchEnabled()
           })
         : await this.assistantToolService.startWorkshopPersonaConversation({
@@ -301,7 +304,7 @@ export class RunWorkshopToolSidePass {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
-            model,
+            ...choice,
             webResearch: this.webResearchEnabled()
           });
       // A reply's memory proposal is settled at completion (ADR 2026-11-04 D6);

@@ -6,6 +6,7 @@
  * `current.json` can never describe a room from two different moments.
  */
 
+import type { WorkshopEffectiveModel } from '@messages';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -653,22 +654,30 @@ export class WorkshopSessionPersistenceCoordinator {
   /** Bind a header gesture to the room and model choices that were displayed. */
   setModelPin(
     request: WorkshopSetModelPinMessage['payload'],
-    readSettingModel: () => string,
+    readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>,
     runActive: () => boolean
   ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
-      const setting = readSettingModel();
-      const pinned = this.session.getPinnedModel();
-      if (typeof request.pinned !== 'boolean' || request.settingModelId !== setting ||
-        request.modelId !== (pinned?.modelId ?? setting)) {
+      const choice = await readEffectiveModel();
+      if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
+      if (runActive()) return 'run-active';
+      if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
+        request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
+        request.settingReasoningEffort !== choice.settingReasoningEffort ||
+        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard') ||
+        (request.settingServiceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard')) {
         return 'model-changed';
       }
-      if (request.pinned && (!setting.trim() || setting.trim() !== setting)) return 'model-changed';
-      if (request.pinned === Boolean(pinned)) return 'unchanged';
-      this.session.setPinnedModel(request.pinned ? { modelId: setting } : undefined);
+      if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
+      if (request.pinned === choice.pinned) return 'unchanged';
+      this.session.setPinnedModel(request.pinned ? {
+        modelId: choice.modelId,
+        serviceTier: choice.serviceTier ?? 'standard',
+        ...(choice.reasoningEffort && { reasoningEffort: choice.reasoningEffort })
+      } : undefined);
       this.markDirty('model-pin');
       return 'updated';
     });

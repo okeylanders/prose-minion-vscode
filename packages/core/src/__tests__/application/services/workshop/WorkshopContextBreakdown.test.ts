@@ -15,6 +15,7 @@ import { ConversationManager } from '@orchestration/ConversationManager';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import * as modelRunCapabilities from '@providers/ModelRunCapabilities';
 import { decodeWorkshopPersistedSessionCheckpoint, parseWorkshopPersistedSession } from '@/application/services/workshop/WorkshopPersistedSession';
 import { CONTEXT_BREAKDOWN_PARTS, ContextSourceEntry } from '@shared/types';
 
@@ -213,7 +214,7 @@ describe('the panel projection is display-safe (D8, D9)', () => {
       getConversationContextBudget: () => undefined,
       getConversationCacheEstimate
     } as never);
-    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', undefined);
+    expect(getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', undefined, undefined);
     expect(view.snapshot).toBeUndefined();
     expect(view.cacheEstimate).toEqual(clock);
     expect(JSON.stringify(view)).not.toContain(SECRET);
@@ -242,7 +243,8 @@ describe('the panel projection is display-safe (D8, D9)', () => {
       expect(view.cacheEstimate?.coldRead).toEqual({
         contextTokens: 150_000,
         usd: expect.closeTo(0.45),
-        modelLabel: 'Gemini 4 Neon'
+        modelLabel: 'Gemini 4 Neon',
+        serviceTier: 'standard'
       });
       expect(estimateConversationInputTokens).not.toHaveBeenCalled();
       expect(OpenRouterModels.getCachedInputPrice('test/empty-price')).toBeUndefined();
@@ -250,6 +252,31 @@ describe('the panel projection is display-safe (D8, D9)', () => {
     } finally {
       fetchModels.mockRestore();
       OpenRouterModels.clearCache();
+    }
+  });
+
+  it('prices the effective tier and withholds the price when only Standard pricing is known', () => {
+    const modelId = 'google/gemini-4-neon';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: modelId, cacheRequestServiceTier: 'economy' };
+    const tierInputPrice = jest.spyOn(modelRunCapabilities, 'getCachedTierInputPrice').mockReturnValue(0.0000015);
+    const standardInputPrice = jest.spyOn(OpenRouterModels, 'getCachedInputPrice').mockReturnValue(0.000003);
+    try {
+      const facade = {
+        ...assistant,
+        getConversationCacheEstimate: jest.fn(() => clock),
+        getConversationContextBudget: jest.fn(() => ({ contextTokens: 150_000 }))
+      };
+      const view = projectWorkshopContextBudget(session('host'), facade as never, modelId, 'economy');
+      expect(facade.getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', modelId, 'economy');
+      expect(facade.getConversationContextBudget).toHaveBeenCalledWith('conversation-host-secret-id', modelId, 'economy');
+      expect(tierInputPrice).toHaveBeenCalledWith(modelId, 'economy');
+      expect(view.cacheEstimate?.coldRead).toMatchObject({ usd: expect.closeTo(0.225), serviceTier: 'economy' });
+      tierInputPrice.mockReturnValue(undefined);
+      expect(projectWorkshopContextBudget(session('host'), facade as never, modelId, 'economy').cacheEstimate).toEqual(clock);
+      expect(standardInputPrice).not.toHaveBeenCalled();
+    } finally {
+      tierInputPrice.mockRestore();
+      standardInputPrice.mockRestore();
     }
   });
 

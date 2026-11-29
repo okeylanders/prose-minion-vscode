@@ -159,6 +159,29 @@
   z-index: 1;
 }
 
+/* --- The header chip: the tier beside the model's name, when it isn't Standard --- */
+[data-pm-surface="workshop"] .pm-ws-model-tier {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--pm-green) 40%, var(--pm-border));
+  border-radius: 5px;
+  color: var(--pm-green);
+  font: 10px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-model-tier-fast {
+  border-color: color-mix(in srgb, var(--pm-blue) 40%, var(--pm-border));
+  color: var(--pm-blue);
+}
+[data-pm-surface="workshop"] .pm-ws-header-actions .pm-ws-model-pin-row .model-selector-trigger {
+  max-width: 290px;
+}
+
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-header-actions .pm-ws-model-pin-row .model-selector-trigger {
+    max-width: 250px;
+  }
+}
+
 [data-pm-surface="workshop"] .pm-ws-persona-trigger {
   display: inline-flex;
   align-items: center;

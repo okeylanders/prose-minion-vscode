@@ -26,6 +26,9 @@ import { ModelScope } from '@shared/types';
 import { SecretStorageService } from '@/infrastructure/secrets/SecretStorageService';
 import { ResourceLoaderService } from './ResourceLoaderService';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
+import type { AgentRunOptions } from './AgentRunContracts';
+import { effectiveModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
+import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
 import { ContextFileCapability } from './capabilities/ContextFileCapability';
@@ -472,7 +475,9 @@ export class AIResourceManager {
         this.statusCallback,
         this.outputChannel,
         this.recordTokenUsage,
-        this.settings
+        this.settings,
+        model,
+        modelId => this.captureRunPreferences(scope, modelId)
       );
 
       this.outputChannel?.appendLine(
@@ -502,10 +507,26 @@ export class AIResourceManager {
         this.outputChannel,
         this.recordTokenUsage,
         this.settings,
-        model
+        model,
+        modelId => this.captureRunPreferences('assistant', modelId)
       );
     }
     return this.assistantEngine;
+  }
+
+  private async captureRunPreferences(
+    scope: ModelScope,
+    modelId: string
+  ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
+    const saved = readModelRunPreferences(this.settings, scope, modelId);
+    const capabilities = await ensureModelRunCapabilities(modelId);
+    const effective = effectiveModelRunPreferences(saved, capabilities);
+    return {
+      serviceTier: effective.serviceTier,
+      reasoning: effective.reasoningEffort === undefined ? undefined : { effort: effective.reasoningEffort },
+      ...(capabilities && saved.serviceTier && saved.serviceTier !== effective.serviceTier
+        && { requestedServiceTier: saved.serviceTier })
+    };
   }
 
   private disposeDisposableResources(): void {

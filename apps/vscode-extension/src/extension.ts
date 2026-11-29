@@ -557,6 +557,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // project resources above remain window-owned (ADR 2026-11-25 D1–D4).
   const windowServices: WindowServices = {
     assistantToolService,
+    hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
     dictionaryHistoryStore,
     contextAssistantService,

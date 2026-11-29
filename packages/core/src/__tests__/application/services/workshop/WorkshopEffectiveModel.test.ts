@@ -1,3 +1,4 @@
+import * as capabilities from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { resolveWorkshopEffectiveModel } from '@/application/services/workshop/WorkshopEffectiveModel';
 
@@ -8,6 +9,7 @@ describe('the model of a Workshop room', () => {
   const response = (data: unknown) => ({ ok: true, json: async () => ({ data }) });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     global.fetch = originalFetch;
     OpenRouterModels.clearCache();
   });
@@ -19,7 +21,7 @@ describe('the model of a Workshop room', () => {
     await OpenRouterModels.fetchModels();
     expect(resolveWorkshopEffectiveModel(pin, setting)).toEqual({
       modelId: pin.modelId, label: 'Saved', settingModelId: setting, settingLabel: 'Current',
-      pinned: true, available: true
+      pinned: true, available: true, serviceTier: 'standard', settingServiceTier: 'standard'
     });
     expect(resolveWorkshopEffectiveModel({ modelId: '~test/saved:nitro' }, setting)).toMatchObject({
       modelId: '~test/saved:nitro', available: true
@@ -30,6 +32,17 @@ describe('the model of a Workshop room', () => {
     expect(resolveWorkshopEffectiveModel({ modelId: 'test/removed' }, setting)).toMatchObject({
       label: 'test/removed', pinned: true, available: false
     });
+  });
+
+  it('resolves each side of the chip independently, including a model-only pin on a mandatory model', () => {
+    jest.spyOn(capabilities, 'getCachedModelRunCapabilities').mockReturnValue({
+      tiers: ['standard', 'economy', 'fast'], percentChange: {}, reducedPrecisionEconomy: false,
+      mandatoryReasoning: true, reasoningEfforts: ['low', 'medium', 'high']
+    });
+    expect(resolveWorkshopEffectiveModel(pin, pin.modelId, { serviceTier: 'economy', reasoningEffort: 'high' }))
+      .toMatchObject({ serviceTier: 'standard', reasoningEffort: 'low', settingServiceTier: 'economy', settingReasoningEffort: 'high' });
+    expect(resolveWorkshopEffectiveModel({ ...pin, serviceTier: 'fast', reasoningEffort: 'medium' }, setting))
+      .toMatchObject({ serviceTier: 'fast', reasoningEffort: 'medium', settingServiceTier: 'standard' });
   });
 
   it('distinguishes a successful empty catalog from a missing, invalid or offline one', async () => {

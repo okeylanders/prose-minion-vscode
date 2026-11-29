@@ -6,7 +6,8 @@ import type { WorkshopEditOffer, WorkshopEditOfferAnswer, WorkshopEditOfferReque
 import { MessageEnvelope, MessageType } from '../base';
 import { TokenUsage } from '../tokenUsage';
 import { UrlCitation } from '../citations';
-import type { LabeledContextBudgetSnapshot } from '../inferenceContext';
+import type { InferenceServiceTiers, LabeledContextBudgetSnapshot } from '../inferenceContext';
+import type { ModelRunPreferences, ModelServiceTier, ModelReasoningEffort } from '../modelRunPreferences';
 import type { ModelScope } from '../configuration';
 import type { WorkshopBookmarkSummary } from './bookmarks';
 import type { WorkshopHighlightPrompt } from './highlights';
@@ -444,6 +445,7 @@ export interface WorkshopTurn {
   timestamp: number;
   /** Usage for assistant turns, when the provider reported it. */
   usage?: TokenUsage;
+  serviceTiers?: InferenceServiceTiers;
   /** Provider-returned web sources; model-authored [n] markers remain ordinary text. */
   citations?: UrlCitation[];
   /** True when the response stopped at the max-token limit (assistant turns). */
@@ -625,11 +627,13 @@ export type WorkshopTurnRewindability =
  * increments are never dropped — the window only bites on reload of a
  * marathon thread.
  */
-export interface WorkshopPinnedModel {
+export interface WorkshopPinnedModel extends ModelRunPreferences {
   modelId: string;
 }
 
-export interface WorkshopSetModelPinMessage extends MessageEnvelope<{
+export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPreferences & {
+  settingServiceTier?: ModelServiceTier;
+  settingReasoningEffort?: ModelReasoningEffort;
   roomRevision: number;
   pinned: boolean;
   /** The model on the chip and the setting shown when the writer acted. */
@@ -1067,7 +1071,9 @@ export interface WorkshopEarlierTurnsMessage extends MessageEnvelope<WorkshopEar
 }
 
 /** Host projection of the model used by the next persona run in this room. */
-export interface WorkshopEffectiveModel {
+export interface WorkshopEffectiveModel extends ModelRunPreferences {
+  settingServiceTier?: ModelServiceTier;
+  settingReasoningEffort?: ModelReasoningEffort;
   modelId: string;
   label: string;
   pinned: boolean;

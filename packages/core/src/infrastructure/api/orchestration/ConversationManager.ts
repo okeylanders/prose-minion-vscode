@@ -90,6 +90,7 @@ export interface ConversationArchiveEntryV1<K extends string = string> {
   routingKey?: string;
   estimatedCacheExpiresAt?: number;
   cacheRequestModelId?: string;
+  cacheRequestServiceTier?: ConversationCacheEstimate['cacheRequestServiceTier'];
   toolName: string;
   messages: ArchivedConversationMessage[];
   lastActivity: number;
@@ -216,7 +217,7 @@ export class ConversationManager {
       return {
         key,
         routingKey: conversation.routingKey,
-        ...conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId),
+        ...conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId, cache?.cacheRequestServiceTier),
         toolName: conversation.toolName,
         messages: conversation.messages.slice(1).map((message) => ({
           role: message.role as ArchivedConversationMessage['role'],
@@ -254,7 +255,7 @@ export class ConversationManager {
         this.validateArchiveEntry(entry, systemMessage);
         const conversationId = this.createConversationId(entry.toolName);
         const key = conversationRoutingKey(entry.routingKey);
-        const cache = key ? conversationCacheEstimate(entry.estimatedCacheExpiresAt, entry.cacheRequestModelId) : undefined;
+        const cache = key ? conversationCacheEstimate(entry.estimatedCacheExpiresAt, entry.cacheRequestModelId, entry.cacheRequestServiceTier) : undefined;
         candidates.push({
           key: entry.key,
           conversationId,
@@ -577,7 +578,7 @@ export class ConversationManager {
   getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
     const conversation = conversationId ? this.conversations.get(conversationId) : undefined;
     const cache = conversation?.contextBudget ?? conversation?.restoredCacheEstimate;
-    return conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId);
+    return conversationCacheEstimate(cache?.estimatedCacheExpiresAt, cache?.cacheRequestModelId, cache?.cacheRequestServiceTier);
   }
 
   /**

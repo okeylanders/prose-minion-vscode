@@ -6,9 +6,9 @@ Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to 
 
 ## Pin a model to a session
 
-Choose **Pin** beside the model name in the Workshop header to keep this session on the model shown. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
+Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
 
-Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. If the setting changes, its name appears under the pinned chip. Choose **Pinned** to follow the setting again. When that would switch models, review the new model in the confirmation. Finish the current reply before changing the pin.
+Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, review the new choice in the confirmation. Finish the current reply before changing the pin.
 
 If the pinned model is no longer available, choose **Unpin** in the notice to use the Workshop setting. Your draft stays in the composer so you can send it when ready.
 

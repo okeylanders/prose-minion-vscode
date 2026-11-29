@@ -5,10 +5,13 @@
  * Cross-reference and counter invariants live in the sibling integrity module.
  */
 
+import { MODEL_SERVICE_TIERS } from '@shared/types/messages/modelRunPreferences';
 import {
   CONTEXT_SOURCE_KINDS,
   WORKSHOP_LIGHTBOX_TILE_LIMITS,
   isHttpUrl,
+  isModelReasoningEffort,
+  isModelServiceTier,
   isWorkshopInteractionMode,
   isWorkshopPersonaExpressionLevel,
   isWorkshopRelationalDepth,
@@ -144,7 +147,13 @@ function assertWorkshopSessionShape(
   );
   if (state.pinnedModel !== undefined) {
     const path = 'Workshop session state.pinnedModel';
-    const pin = exactObject(state.pinnedModel, path, ['modelId']);
+    const pin = exactObject(state.pinnedModel, path, ['modelId'], ['serviceTier', 'reasoningEffort']);
+    if (pin.serviceTier !== undefined && !isModelServiceTier(pin.serviceTier)) {
+      shapeError(`${path}.serviceTier`, 'known service tier');
+    }
+    if (pin.reasoningEffort !== undefined && !isModelReasoningEffort(pin.reasoningEffort)) {
+      shapeError(`${path}.reasoningEffort`, 'known reasoning effort');
+    }
     if (typeof pin.modelId !== 'string' || !pin.modelId.trim() || pin.modelId !== pin.modelId.trim()) {
       shapeError(`${path}.modelId`, 'non-empty trimmed model id');
     }
@@ -606,6 +615,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'actionableFindings',
       'messageAttachments',
       'usage',
+      'serviceTiers',
       'citations',
       'truncated',
       // Model stamps (ADR 2026-11-03 D7; additive, D9).
@@ -686,6 +696,19 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       `${path}.messageAttachments`,
       assertMessageAttachmentSnapshot
     );
+  }
+  if (turn.serviceTiers !== undefined) {
+    const key = `${path}.serviceTiers`;
+    if (turn.role !== 'assistant') shapeError(key, 'a service tier record on an assistant turn');
+    const tiers = exactObject(turn.serviceTiers, key, ['requested', 'served'], ['standardFallback']);
+    enumAt(tiers.requested, `${key}.requested`, MODEL_SERVICE_TIERS);
+    arrayOf(tiers.served, `${key}.served`, (tier, label) => enumAt(tier, label, MODEL_SERVICE_TIERS));
+    if (!Array.isArray(tiers.served) || tiers.served.length === 0 || new Set(tiers.served).size !== tiers.served.length) {
+      shapeError(`${key}.served`, 'one entry per served tier');
+    }
+    if (tiers.standardFallback !== undefined) {
+      enumAt(tiers.standardFallback, `${key}.standardFallback`, ['capacity', 'unsupported']);
+    }
   }
   if (turn.usage !== undefined) {
     assertTokenUsage(turn.usage, `${path}.usage`);

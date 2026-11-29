@@ -6,6 +6,7 @@
  * response envelopes, and cancellation of superseded browser searches.
  */
 
+import type { WorkshopEffectiveModel } from '@messages';
 import { WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 import { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport, WorkshopBranchDraftMessage, WorkshopUiActions } from '@handlers/MessageHandlerContracts';
@@ -95,11 +96,11 @@ export class WorkshopSessionMessageHandler {
   registerRoutes(
     router: MessageRouter,
     registerMutation: WorkshopMutationRouteRegistrar,
-    readSettingModel: () => string
+    readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>
   ): void {
     registerMutation(MessageType.WORKSHOP_REFRESH_CONTEXT_FILES, this.handleRefreshContextFiles.bind(this));
     registerMutation(MessageType.WORKSHOP_SET_MODEL_PIN, (message: WorkshopSetModelPinMessage) =>
-      this.handleSetModelPin(message, readSettingModel));
+      this.handleSetModelPin(message, readEffectiveModel));
     registerMutation(MessageType.WORKSHOP_RESET_SESSION, this.handleResetSession.bind(this), 'new');
     registerMutation(MessageType.WORKSHOP_REWIND_SESSION, this.handleRewindSession.bind(this), 'rewind');
     registerMutation(MessageType.WORKSHOP_BRANCH_SESSION, this.handleBranchSession.bind(this), 'branch');
@@ -129,9 +130,9 @@ export class WorkshopSessionMessageHandler {
     void this.postMessage(result);
   }
 
-  private async handleSetModelPin(message: WorkshopSetModelPinMessage, readSettingModel: () => string): Promise<void> {
+  private async handleSetModelPin(message: WorkshopSetModelPinMessage, readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>): Promise<void> {
     try {
-      const outcome = await this.persistence.setModelPin(message.payload, readSettingModel, () => !!this.options.activeRunLabel());
+      const outcome = await this.persistence.setModelPin(message.payload, readEffectiveModel, () => !!this.options.activeRunLabel());
       if (outcome === 'run-active') {
         this.options.reportError('Wait for the reply to finish before changing the model pin.');
       } else if (outcome === 'model-changed') {

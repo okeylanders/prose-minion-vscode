@@ -1,3 +1,4 @@
+import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
@@ -253,7 +254,7 @@ export interface WorkshopSliceCompositionDependencies {
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
 export interface WorkshopSliceHostEffects {
-  readSettingModel: () => string;
+  readEffectiveModel: () => WorkshopEffectiveModel | Promise<WorkshopEffectiveModel>;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (

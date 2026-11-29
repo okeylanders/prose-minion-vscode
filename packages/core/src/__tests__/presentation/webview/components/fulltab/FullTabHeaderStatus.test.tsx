@@ -8,6 +8,8 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { OpenRouterBalance } from '@messages';
 import {
@@ -17,6 +19,9 @@ import {
   fullTabBalanceTitle
 } from '@components/fulltab/FullTabHeaderStatus';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const okBalance: OpenRouterBalance = {
   status: 'ok',
@@ -178,6 +183,8 @@ describe('FullTabHeaderStatus, the Lightbox model chip (Slice 4L)', () => {
     fireEvent.click(follow);
     expect(props.models.followModelSelection).toHaveBeenCalledWith('lightbox');
     expect(props.models.setModelSelection).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeTruthy();
+    fireEvent.click(within(browser).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

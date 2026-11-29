@@ -617,6 +617,7 @@ export const WorkshopApp: React.FC = () => {
       : undefined;
   const cacheEstimate = workshop.contextBudget?.cacheEstimate;
   const effectiveCacheEstimate = cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+    && (cacheEstimate?.cacheRequestServiceTier ?? 'standard') === (workshop.effectiveModel?.serviceTier ?? 'standard')
     ? cacheEstimate : undefined;
   const unpinUnavailableModel = () => {
     workshop.setModelPinned(false);

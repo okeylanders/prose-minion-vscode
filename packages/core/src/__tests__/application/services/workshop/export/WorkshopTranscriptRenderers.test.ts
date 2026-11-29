@@ -16,6 +16,19 @@ import { FIXTURE_EPOCH, fixtureTurn, representativeRoom, writerTurn } from '@/__
 const transcript = (turns = representativeRoom(), title = 'Dock scene') =>
   projectWorkshopTranscript(turns, { title, exportedAt: FIXTURE_EPOCH });
 
+it('keeps the tier fallback receipt in each export and leaves the reply body verbatim', () => {
+  const room = transcript([fixtureTurn('tier-reply', {
+    content: 'The original reply.',
+    serviceTiers: { requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' }
+  })]);
+  const notice = 'Economy was busy; sent at the standard price.';
+  for (const render of [renderWorkshopTranscriptMarkdown, renderWorkshopTranscriptHtml, renderWorkshopTranscriptJson]) {
+    expect(render(room)).toContain(notice);
+  }
+  const [entry] = JSON.parse(renderWorkshopTranscriptJson(room)).entries;
+  expect(entry.content).toBe('The original reply.');
+});
+
 describe('renderWorkshopTranscriptMarkdown', () => {
   it('heads the document with its title and provenance', () => {
     const markdown = renderWorkshopTranscriptMarkdown(transcript());

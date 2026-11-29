@@ -19,7 +19,7 @@ interface ModelSelectorProps {
   helperText?: string;
   disabled?: boolean;
   /** A chip can describe the model it displays independently of the checked browser choice. */
-  trigger?: { modelLabel: string; detail?: string; leadingIcon?: React.ReactNode };
+  trigger?: { modelLabel: string; detail?: string; leadingIcon?: React.ReactNode; badge?: React.ReactNode };
   browserNotice?: string;
   /**
    * A following scope's way back to no model of its own (Lightbox Slice 4L).
@@ -78,6 +78,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
       >
         {trigger?.leadingIcon}
         <span className="model-selector-current">{triggerLabel}</span>
+        {trigger?.badge}
         <Icon name="chevDown" size={15} />
       </button>
       {helperText && (
@@ -87,7 +88,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         open={browserOpen}
         scope={scope}
         options={options}
-        value={follow?.following ? undefined : selectedValue}
+        value={selectedValue}
         label={label}
         onClose={closeBrowser}
         onSelect={onChange}

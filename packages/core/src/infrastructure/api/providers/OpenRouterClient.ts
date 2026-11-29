@@ -10,7 +10,7 @@ import {
   InferenceRequestObservation,
   TokenUsage
 } from '@shared/types';
-import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl } from '@messages';
+import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type ModelServiceTier } from '@messages';
 import type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRouterChatContracts';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
@@ -47,6 +47,7 @@ export interface OpenRouterCompletionOptions {
    * PR #177 F-01). Absent, the client's own model.
    */
   model?: string;
+  serviceTier?: ModelServiceTier;
 }
 
 /**
@@ -96,6 +97,7 @@ export interface OpenRouterResponse {
     };
   };
   openrouter_metadata?: unknown;
+  service_tier?: unknown;
 }
 
 interface OpenRouterErrorPayload {
@@ -103,6 +105,7 @@ interface OpenRouterErrorPayload {
   message?: unknown;
   metadata?: {
     error_type?: unknown;
+    provider_code?: unknown;
   };
 }
 
@@ -127,11 +130,51 @@ export class OpenRouterApiError extends Error {
     message: string,
     readonly status?: number,
     readonly errorType?: string,
-    readonly retryAfterSeconds?: number
+    readonly retryAfterSeconds?: number,
+    readonly standardFallback?: StandardFallback
   ) {
     super(message);
     this.name = 'OpenRouterApiError';
   }
+}
+
+type StandardFallback = 'capacity' | 'unsupported';
+
+const SERVICE_TIER_REFUSAL_TYPES = new Set(['unsupported_service_tier', 'service_tier_not_supported']);
+const SERVICE_TIER_CAPACITY_TYPES = new Set(['service_tier_capacity_exceeded', 'flex_capacity_exceeded', 'insufficient_capacity']);
+
+function requestServiceTier(tier: ModelServiceTier | undefined): { service_tier?: 'flex' | 'priority' } {
+  if (tier === 'economy') {
+    return { service_tier: 'flex' };
+  }
+  return tier === 'fast' ? { service_tier: 'priority' } : {};
+}
+
+function reportedServiceTier(value: unknown): ModelServiceTier | undefined {
+  switch (value) {
+    case 'default':
+    case 'standard': return 'standard';
+    case 'flex': return 'economy';
+    case 'priority':
+    case 'fast': return 'fast';
+    default: return undefined;
+  }
+}
+
+/** Only a structured, pre-generation tier refusal can authorize a replay. */
+function standardFallback(
+  status: number | undefined, errorType: string | undefined, providerCode: unknown
+): StandardFallback | undefined {
+  const matches = (codes: ReadonlySet<string>) =>
+    (errorType !== undefined && codes.has(errorType)) || (typeof providerCode === 'string' && codes.has(providerCode));
+  if ((status === 400 || status === 422) && matches(SERVICE_TIER_REFUSAL_TYPES)) {
+    return 'unsupported';
+  }
+  if ((status === 503 && errorType === 'provider_overloaded')
+    || ((status === 429 || status === 503) && matches(SERVICE_TIER_CAPACITY_TYPES))) {
+    return 'capacity';
+  }
+  return undefined;
 }
 
 /** Normalize only the material context-compression fact; discard all raw router metadata. */
@@ -191,6 +234,7 @@ export class OpenRouterClient {
      * for context telemetry, and a model stamp must not (ADR 2026-11-03 D7).
      */
     servedModelId?: string;
+    servedServiceTier?: ModelServiceTier;
     id?: string;
     citations?: UrlCitation[];
     /**
@@ -206,6 +250,7 @@ export class OpenRouterClient {
     const response = await this.fetchCompletion({
       model: requestedModel,
       ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
+      ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,
       max_tokens: requestedMaxOutputTokens,
       usage: { include: true },
@@ -220,7 +265,7 @@ export class OpenRouterClient {
     const data = (await response.json()) as OpenRouterResponse & { error?: OpenRouterErrorPayload };
 
     if (data.error) {
-      throw this.toApiError(data.error);
+      throw this.toApiError(data.error, undefined, undefined, !data.usage && !data.choices?.length);
     }
 
     if (!data.choices || data.choices.length === 0) {
@@ -230,9 +275,11 @@ export class OpenRouterClient {
     const usage = this.toTokenUsage(data.usage);
     const reasoningTokens = toReasoningTokens(data.usage);
     const servedModelId = reportedModelId(data.model);
+    const servedServiceTier = reportedServiceTier(data.service_tier);
     const toolCalls = readOpenRouterToolCalls(data.choices[0].message.tool_calls);
     return {
       id: data.id,
+      ...(servedServiceTier && { servedServiceTier }),
       ...(servedModelId ? { servedModelId } : {}),
       ...(toolCalls ? { toolCalls } : {}),
       content: this.toAssistantContent(data.choices[0].message.content, toolCalls?.length ?? 0),
@@ -286,6 +333,7 @@ export class OpenRouterClient {
     observation?: InferenceRequestObservation;
     /** As for `createChatCompletion`: on content and terminal chunks, once a frame named it. */
     servedModelId?: string;
+    servedServiceTier?: ModelServiceTier;
     citations?: UrlCitation[];
     /** On the terminal chunk only: the stream's function calls, stitched whole. */
     toolCalls?: OpenRouterToolCall[];
@@ -297,6 +345,7 @@ export class OpenRouterClient {
       model: requestedModel,
       ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
       stream: true,
+      ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,
       max_tokens: requestedMaxOutputTokens,
       stream_options: { include_usage: true },
@@ -319,6 +368,8 @@ export class OpenRouterClient {
     try {
       let finishReason: string | undefined;
       let usage: TokenUsage | undefined;
+      let servedServiceTier: ModelServiceTier | undefined;
+      let inferenceStarted = false;
       let reasoningTokens: number | undefined;
       let responseModel = requestedModel;
       let servedModelId: string | undefined;
@@ -338,6 +389,7 @@ export class OpenRouterClient {
         done: true,
         id: responseId,
         usage,
+        ...(servedServiceTier && { servedServiceTier }),
         ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
         finishReason,
         ...(servedModelId ? { servedModelId } : {}),
@@ -376,7 +428,7 @@ export class OpenRouterClient {
           try {
             const parsed = JSON.parse(data);
             if (parsed.error) {
-              throw this.toApiError(parsed.error);
+              throw this.toApiError(parsed.error, undefined, undefined, !inferenceStarted && !parsed.usage && !parsed.choices?.length);
             }
             if (typeof parsed.id === 'string' && parsed.id) {
               responseId = parsed.id;
@@ -385,6 +437,8 @@ export class OpenRouterClient {
             const token = delta?.content || '';
             const finish = parsed.choices?.[0]?.finish_reason;
             const chunkUsage = this.toTokenUsage(parsed.usage);
+            inferenceStarted ||= Boolean(token || delta?.tool_calls?.length || delta?.reasoning || delta?.reasoning_content || delta?.reasoning_details?.length || finish || parsed.usage);
+            servedServiceTier = reportedServiceTier(parsed.service_tier) ?? servedServiceTier;
 
             if (finish) {
               finishReason = finish;
@@ -474,9 +528,11 @@ export class OpenRouterClient {
   private async readApiError(response: Response): Promise<OpenRouterApiError> {
     const body = await response.text();
     let payload: OpenRouterErrorPayload | undefined;
+    let preGeneration = false;
     try {
-      const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload };
+      const parsed = JSON.parse(body) as { error?: OpenRouterErrorPayload; choices?: unknown[]; usage?: unknown };
       payload = parsed.error;
+      preGeneration = payload !== undefined && !parsed.choices?.length && !parsed.usage;
     } catch {
       // Plain-text/HTML gateway bodies are third-party diagnostics. Keep a
       // bounded, one-line excerpt so they cannot flood the Output channel or
@@ -486,7 +542,8 @@ export class OpenRouterClient {
     return this.toApiError(
       payload ?? { message: this.unstructuredErrorBody(body) },
       response.status,
-      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+      preGeneration
     );
   }
 
@@ -503,7 +560,8 @@ export class OpenRouterClient {
   private toApiError(
     payload: OpenRouterErrorPayload,
     fallbackStatus?: number,
-    retryAfterSeconds?: number
+    retryAfterSeconds?: number,
+    preGeneration = false
   ): OpenRouterApiError {
     const payloadStatus = typeof payload.code === 'number' ? payload.code : undefined;
     const status = fallbackStatus && fallbackStatus !== 200 ? fallbackStatus : payloadStatus;
@@ -517,7 +575,8 @@ export class OpenRouterClient {
       `OpenRouter API error${status ? ` ${status}` : ''}: ${message}`,
       status,
       errorType,
-      retryAfterSeconds
+      retryAfterSeconds,
+      preGeneration ? standardFallback(status, errorType, payload.metadata?.provider_code) : undefined
     );
   }
 

@@ -24,6 +24,14 @@ Choose the assistant model for the Assistant and Workshop personas. Dictionary, 
 
 Temperature controls variation in generation. Max tokens limits response length. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
 
+## Speed, price and reasoning
+
+In the model picker, select a model and choose **Speed & price** and **Reasoning** below the selected card. Each choice applies immediately. Select **Done** to close the picker. The picker remembers your choices for that model and tool. Returning to the model restores them.
+
+Economy requests a discounted endpoint. Standard uses ordinary routing. Fast requests a priority endpoint at its advertised price. Percentages are approximate. Availability comes from the model’s endpoints. Economy is unavailable on discounted reduced-precision builds. If Economy is busy, a request can run at Standard and cost more. If the endpoint check fails, select **Try again**. The tool uses Standard and the provider’s default reasoning while the choices are unavailable.
+
+Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. In a pinned Workshop room, the picker changes the Workshop setting. The room keeps its pinned model, speed and reasoning until you unpin it.
+
 ## Sidebar appearance and diagnostics
 
 Use the sidebar header to switch its palette, or set Sidebar Theme to follow VS Code. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
