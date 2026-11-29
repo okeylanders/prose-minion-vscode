@@ -376,7 +376,7 @@ describe('the Workshop session model pin', () => {
 
     fireEvent.click(pin());
     fireEvent.click(dialog().getByRole('button', { name: 'Unpin' }));
-    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false });
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false, unpinMode: 'confirmed' });
     await waitFor(() => expect(document.activeElement).toBe(pin()));
   });
 
@@ -409,7 +409,7 @@ describe('the Workshop session model pin', () => {
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/The next reply will use Auto router/)).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Unpin' }));
-    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: AUTO, roomRevision: 1, pinned: false });
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: AUTO, roomRevision: 1, pinned: false, unpinMode: 'confirmed' });
   });
 
   it('shows the unavailable banner only for confirmed removal and offers immediate unpin', () => {
@@ -423,7 +423,7 @@ describe('the Workshop session model pin', () => {
     const unpin = screen.getByRole('button', { name: 'Unpin and use Model B' });
     expect(unpin.closest('[role="alert"]')?.textContent).toContain('OpenRouter no longer offers');
     fireEvent.click(unpin);
-    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false });
+    expect(requests().at(-1)?.payload).toEqual({ modelId: A, settingModelId: B, roomRevision: 1, pinned: false, unpinMode: 'unavailable' });
     expect(screen.queryByRole('dialog', { name: 'Unpin this session?' })).toBeNull();
     expect(document.activeElement).toBe(pin());
   });
@@ -491,5 +491,24 @@ describe('the Workshop session model pin', () => {
       modelId: B, label: 'Model B', pinned: false, settingModelId: B, settingLabel: 'Model B', available: true
     }, { contextBudget });
     expect(screen.queryByText(/Est. Cache Time Remaining/)).toBeNull();
+  });
+
+  it('keeps the tool sidecar clock when the pinned persona uses a different model', () => {
+    sendState(pinned, {
+      participants: {
+        host: { personaId: 'jill', hasConversation: true },
+        personaGuests: [],
+        toolSidecars: [{
+          toolId: 'prose', latestReportTurnId: 'tool-turn', hasConversation: true,
+          availableForDirectFollowUp: true, activeTarget: true
+        }],
+        chatTarget: { kind: 'tool', toolId: 'prose' }
+      },
+      contextBudget: {
+        label: 'Prose context', cacheEstimate: { estimatedCacheExpiresAt: Date.now() + 120_000, cacheRequestModelId: B }
+      }
+    });
+    expect(screen.getByText(/Est. Cache Time Remaining/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pinned to Model A. Unpin this session' })).toBeTruthy();
   });
 });

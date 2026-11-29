@@ -292,6 +292,27 @@ describe('the panel projection is display-safe (D8, D9)', () => {
     }
   });
 
+  it.each(['nitro', 'floor'])('retains the expired clock without borrowing the base tariff for :%s', async route => {
+    const base = 'google/gemini-4-neon';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: `${base}:${route}` };
+    OpenRouterModels.clearCache();
+    const fetchModels = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [{ id: base, name: 'Gemini 4 Neon', pricing: { prompt: '0.000003' } }] })
+    } as Response);
+    try {
+      await OpenRouterModels.fetchModels();
+      const view = projectWorkshopContextBudget(session('host'), {
+        ...assistant,
+        getConversationCacheEstimate: () => clock
+      } as never, clock.cacheRequestModelId);
+      expect(view.cacheEstimate).toEqual(clock);
+    } finally {
+      fetchModels.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
   it('uses the held messages to estimate a restored read and omits cost when live pricing is unknown', () => {
     const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: 'google/gemini-4-neon' };
     const readInputPrice = jest.spyOn(OpenRouterModels, 'getCachedInputPrice').mockReturnValue(0.000003);

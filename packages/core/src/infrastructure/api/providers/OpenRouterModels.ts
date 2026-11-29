@@ -1398,7 +1398,14 @@ export class OpenRouterModels {
   /** Only a complete live response can establish that a model is gone. */
   static getCachedAvailability(model: string): boolean | undefined {
     if (!this.live) return undefined;
-    const row = this.findCachedModel(model);
+    const exact = model.trim();
+    const normalized = exact.replace(/^~/, '');
+    // The picker can name an exact variant such as :free. Only routing
+    // suffixes may borrow availability from the catalog's base id.
+    const routing = /:(?:nitro|floor|exacto)$/;
+    const ids = [exact, exact.replace(routing, ''), normalized, normalized.replace(routing, '')];
+    const row = ids.map(id => this.cachedModels?.find(candidate => candidate.id === id))
+      .find(candidate => candidate !== undefined);
     return row?.isFallback ? undefined : row !== undefined;
   }
 
@@ -1427,6 +1434,11 @@ export class OpenRouterModels {
 
   /** Live input price alone, for an estimate that excludes output. */
   static getCachedInputPrice(model: string): number | undefined {
+    // These routes admit multiple service tiers. A catalog price cannot establish
+    // the input rate of the endpoint that will serve the next request.
+    if (/:(?:nitro|floor)(?=:|$)/.test(model.trim())) {
+      return undefined;
+    }
     const live = this.findCachedModel(model);
     const raw: unknown = live?.pricing?.prompt;
     if (!live || live.isFallback || (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim()))) {
