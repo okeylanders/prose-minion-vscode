@@ -104,10 +104,18 @@ describe('styled-HTML transcript stylesheet', () => {
       '.pm-ws-reaction-corner',
       '.pm-ws-reaction-cluster',
       '.pm-ws-reaction-item-glyph',
+      '.pm-ws-reaction-whole-label',
       '.pm-ws-turn-message-frame > .pm-ws-reaction-corner'
     ]) {
       expect(selectors).toContain(`[data-pm-surface="workshop"] ${rule}`);
     }
+  });
+
+  it('mirrors the rules that group one reply and fit its individual bubbles', () => {
+    const shell = WORKSHOP_TRANSCRIPT_MIRRORED_STYLES.find(layer => layer.source === 'styles/workshop/shell.css');
+    const selectors = topLevelRules(shell?.css ?? '').map(rule => rule.selector);
+    expect(selectors).toContain('[data-pm-surface="workshop"] .pm-ws-turn-reply-group');
+    expect(selectors).toContain('[data-pm-surface="workshop"] .pm-ws-turn-reply-part');
   });
 
   it('carries the Workshop palette tokens the mirrored rules resolve against', () => {

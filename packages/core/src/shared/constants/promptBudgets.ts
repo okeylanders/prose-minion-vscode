@@ -354,6 +354,8 @@ export interface PromptBudgets {
     /** Full results a window holds for its cards, newest kept. */
     heldResults: number;
   }>;
+  readonly workshopReplySplit: Readonly<{ maxParts: number; minPartCharacters: number }>;
+
   readonly workshopTodoStatus: Readonly<{
     /** Changes one reply may make; a frame past them is dropped as `over-cap`. */
     changesPerReply: number;
@@ -1022,6 +1024,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
   workshopThread: { pageTurns: 100, pageBytes: 1024 * 1024, jumpPages: 3 },
   workshopTodos: { items: 12, characters: 12_000, headerAllowanceCharacters: 600 },
+  workshopReplySplit: { maxParts: 4, minPartCharacters: 24 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },

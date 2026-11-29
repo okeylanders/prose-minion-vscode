@@ -42,7 +42,7 @@ export interface WorkshopReactionsState {
 
 export interface WorkshopReactionsActions {
   /** Add (`true`) or remove (`false`) one of the writer's reactions. */
-  setTurnReaction: (turnId: string, reaction: WorkshopReactionId, reacted: boolean) => void;
+  setTurnReaction: (turnId: string, reaction: WorkshopReactionId, reacted: boolean, part?: number) => void;
   /** Hide a persona's reaction (Q6): the host removes it. */
   hideTurnReaction: (
     turnId: string,
@@ -123,8 +123,8 @@ export function useWorkshopReactions({
   }, [vscode]);
 
   const setTurnReaction = React.useCallback(
-    (turnId: string, reaction: WorkshopReactionId, reacted: boolean) => {
-      const payload: WorkshopSetTurnReactionPayload = { turnId, reaction, reacted };
+    (turnId: string, reaction: WorkshopReactionId, reacted: boolean, part?: number) => {
+      const payload: WorkshopSetTurnReactionPayload = { turnId, reaction, reacted, ...(part !== undefined ? { part } : {}) };
       post(MessageType.WORKSHOP_SET_TURN_REACTION, payload);
     },
     [post]

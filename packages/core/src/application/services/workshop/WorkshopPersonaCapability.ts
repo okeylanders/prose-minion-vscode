@@ -591,7 +591,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
           `contextMode=${request.context.mode}`;
       case 'dictionary.lookup':
       case 'dictionary.full-entry':
-        return `word=${JSON.stringify(request.word)}; contextChars=${request.context.length}; purposeChars=${request.purpose.length}`;
+        return `wordChars=${request.word.length}; contextChars=${request.context.length}; purposeChars=${request.purpose.length}`;
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -640,10 +640,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     if (!isWorkshopCapabilityOperation(rejection.operation)) {
       return `reason=${rejection.reason} callMarkers=${rejection.callMarkerCount ?? 1}`;
     }
-    if (workshopCapabilityFamily(rejection.operation) === 'help' || rejection.operation === 'problems.read') {
-      return `operation=${rejection.operation} reason=${rejection.reason}`;
-    }
-    return undefined;
+    return `operation=${rejection.operation} reason=${rejection.reason}`;
   }
 
   inspectionLogContext(): string {

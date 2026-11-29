@@ -211,6 +211,10 @@ export const WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH =
 export const WORKSHOP_REACTIONS_PROMPT_PATH =
   'workshop-personas/reactions.md';
 
+/** Both persona roles can split a reply, independent of permission to react. */
+export const WORKSHOP_REPLY_SPLIT_PROMPT_PATH =
+  'workshop-personas/reply-split.md';
+
 /**
  * The permission to react (ADR 2026-11-07 D5): the trailer, the vocabulary by
  * id and gloss, the moments that invite one, and worked examples (Slice 4a,
@@ -307,6 +311,7 @@ export function workshopPersonaSystemPromptPaths(
     ...(participant && options.personaReactions
       ? [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS[behavior.expressionLevel]]
       : []),
+    ...(participant ? [WORKSHOP_REPLY_SPLIT_PROMPT_PATH] : []),
     ...(behavior.expressionLevel === 'subtle' ? [] : [persona.expressionProfilePath]),
     ...(behavior.expressionLevel === 'amplified' ? [persona.expressionCalibrationPath] : [])
   ];

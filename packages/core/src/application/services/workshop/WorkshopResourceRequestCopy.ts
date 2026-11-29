@@ -51,11 +51,11 @@ export function workshopResourceRequestLogSummary(request: ResourceRequest): str
       // Counts only: a narrowing's patterns never reach the log (S49).
       return `group=${request.group ?? 'all'}; page=${request.page ?? 1}; patterns=${request.match?.length ?? 0}`;
     case 'resource.search':
-      return `group=${request.group ?? 'all'}; query=${JSON.stringify(request.query)}`;
+      return `group=${request.group ?? 'all'}; queryChars=${request.query.length}`;
     case 'resource.read': {
       const lines = `lines=${request.startLine ?? 'default'}-${request.endLine ?? 'default'}`;
       if (request.files.length === 1) {
-        return `group=${request.files[0].group}; path=${JSON.stringify(request.files[0].path)}; ${lines}`;
+        return `group=${request.files[0].group}; files=1; ${lines}`;
       }
       // Counts and groups only: several paths never reach the log.
       const groups = [...new Set(request.files.map((file) => file.group))];

@@ -246,7 +246,7 @@ describe('a persona\'s read of several files', () => {
     const lines = appendLine.mock.calls.map(([line]) => line).join('\n');
     expect(lines).toContain('input=files=3; groups=manuscript,characters; lines=default');
     expect(lines).toContain('read files=3 delivered=3 status=success');
-    expect(lines).toContain('path=n/a');
+    expect(lines).not.toContain('path=');
     expect(lines).not.toMatch(/alice-ch|white-rabbit|Chapter one|Duchess/);
   });
 
@@ -260,7 +260,7 @@ describe('a persona\'s read of several files', () => {
     expect(adapter.statusMessage(one)).toBe('Jill is reading white-rabbit.md…');
     expect(adapter.statusTicker(one)).toBe('Read · characters');
     // A one-path read keeps the log line it has always had.
-    expect(adapter.requestLogSummary(one)).toBe('group=characters; path="white-rabbit.md"; lines=default-default');
+    expect(adapter.requestLogSummary(one)).toBe('group=characters; files=1; lines=default-default');
   });
 
   it('over the call limit, records the read\'s summary on its rejected card', () => {

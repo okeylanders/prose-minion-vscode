@@ -1,3 +1,4 @@
+import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 /**
  * The single Workshop run-completion decision tree, shared by the composer
  * path (WorkshopRoomHandler.executeMessage) and the synthesis leg of the tool
@@ -40,7 +41,6 @@ import {
 import {
   stripWorkshopWidgetRecommendationControl
 } from '@/utils/workshopWidgetRecommendationProtocol';
-import { boundedLogText } from '@/utils/boundedLogText';
 import {
   extractWorkshopReplyControls,
   workshopTrailersOnlyReplyLine
@@ -244,7 +244,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   //
   // The reply's tail has one owner (ADR 2026-11-04 D6, PR #192 F-01): the
   // project-memory frame is split off first, and every other reader takes
-  // the rest; every log takes the redacted copy, never the memory's text.
+  // the rest. Completion diagnostics only record counts and closed outcomes.
   const memoryContext = input.memory ?? WORKSHOP_REPLY_MEMORY_CLOSED;
   const todoContext = input.todoStatus?.reply === result.content ? input.todoStatus : undefined;
   const controls = extractWorkshopReplyControls(result.content, {
@@ -304,19 +304,21 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     input.log(
       `Rejected widget recommendation response (${label}`
       + `${recommendationWidgetId ? `; widget=${recommendationWidgetId}` : ''}; `
-      + `${result.content.length} characters):\n${boundedLogText(controls.redacted)}`
+      + `${result.content.length} characters)`
     );
   }
-  const strippedDisplayContent = widgetRecommendation.outcome !== 'absent'
+  const prose = widgetRecommendation.outcome !== 'absent'
     ? stripWorkshopWidgetRecommendationControl(reply)
     : reply;
+  const parts = session.isPersonaReplyRun(requestId) ? parseWorkshopReplyParts(prose) : { content: prose };
+  const strippedDisplayContent = parts.content;
   // A control-only reply (a widget, a memory proposal, a file edit, or any
   // of them together) leaves no provider prose to show, so completion
   // writes the displayed note itself, and the turn must not be attributed
   // to a model (Astra F-02, completion-stage note; ADR 2026-11-04 D6).
   const { trailers } = controls;
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
-  const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || trailers.memory || trailers.fileEdits
+  const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
     || trailers.locations === true || trailers.passageSearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
@@ -377,7 +379,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     { request: passageSearch.card, delivery: input.passageSearchDelivery },
     highlightTarget && controls.highlights?.set ? { source: highlightTarget.source, set: controls.highlights.set } : undefined,
     result.serviceTiers,
-    result.inferenceCalls
+    result.inferenceCalls,
+    hostWritesDisplay ? undefined : parts.replyPartStarts
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

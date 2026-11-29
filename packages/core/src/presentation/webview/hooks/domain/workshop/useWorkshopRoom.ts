@@ -95,6 +95,7 @@ interface LiveRun {
   requestId: string;
   /** 'streaming' = wire open; 'settled' = complete, awaiting the assistant turn. */
   phase: 'streaming' | 'settled';
+  personaReply?: StreamStartedMessage['payload']['personaReply'];
 }
 
 export interface WorkshopRoomState {
@@ -200,6 +201,7 @@ export interface WorkshopRoomState {
   isStreaming: boolean;
   isBuffering: boolean;
   streamingContent: string;
+  streamingPersonaReply?: LiveRun['personaReply'];
   streamingChunkCount: number;
   streamingElapsedMs: number;
   streamingInitialLatencyMs?: number;
@@ -806,9 +808,12 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
         // A run is in flight (fresh snapshot mid-run, or reload mid-run).
         // Adopt it so incoming chunks attach; pre-reload chunks are gone, but
         // the completed turn arrives whole via WORKSHOP_TURN.
-        if (liveRunRef.current?.requestId !== activeRequestId) {
-          setLiveRun({ requestId: activeRequestId, phase: 'streaming' });
+        const active = liveRunRef.current;
+        if (active?.requestId !== activeRequestId) {
+          setLiveRun({ requestId: activeRequestId, phase: 'streaming', personaReply: session.activePersonaReply });
           streaming.startStreaming();
+        } else if (!active.personaReply && session.activePersonaReply) {
+          setLiveRun({ ...active, personaReply: session.activePersonaReply });
         }
       } else if (liveRunRef.current) {
         // No run in flight: this snapshot is authoritative — drop any live
@@ -839,13 +844,13 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
 
   const handleStreamStarted = React.useCallback(
     (message: StreamStartedMessage) => {
-      const { domain, requestId } = message.payload;
+      const { domain, requestId, personaReply } = message.payload;
       if (domain === 'workshop-context') {
         setWizardRun(requestId);
         return;
       }
       if (domain !== 'workshop') {return;}
-      setLiveRun({ requestId, phase: 'streaming' });
+      setLiveRun({ requestId, phase: 'streaming', personaReply });
       streaming.startStreaming();
     },
     [setLiveRun, streaming]
@@ -864,12 +869,13 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const handleStreamComplete = React.useCallback(
     (message: StreamCompleteMessage) => {
       const { domain, requestId, cancelled } = message.payload;
+      const active = liveRunRef.current;
       if (domain === 'workshop-context') {
         setWizardRun((current) => (current === requestId ? null : current));
         return;
       }
       if (domain !== 'workshop') {return;}
-      if (liveRunRef.current?.requestId !== requestId) {return;}
+      if (active?.requestId !== requestId) {return;}
 
       if (cancelled) {
         // Preempted, reset, or failed — nothing more is coming for this run.
@@ -877,7 +883,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
         streaming.reset();
       } else {
         // Keep the bubble (full buffer) until the assistant turn lands.
-        setLiveRun({ requestId, phase: 'settled' });
+        setLiveRun({ ...active, phase: 'settled' });
         streaming.endStreaming();
       }
     },
@@ -977,6 +983,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     isStreaming: streaming.isStreaming,
     isBuffering: streaming.isBuffering,
     streamingContent: streaming.displayContent,
+    streamingPersonaReply: liveRun?.personaReply,
     streamingChunkCount: streaming.chunkCount,
     streamingElapsedMs: streaming.elapsedMs,
     streamingInitialLatencyMs: streaming.initialLatencyMs,

@@ -57,6 +57,7 @@ export class WorkshopReactionHandler {
       typeof payload?.turnId !== 'string'
       || payload.turnId.length === 0
       || !isWorkshopReactionId(payload.reaction)
+      || (payload.part !== undefined && (!Number.isSafeInteger(payload.part) || payload.part < 0))
       || typeof payload.reacted !== 'boolean'
     ) {
       this.effects.reportError('A reaction change must name a turn, a known reaction and whether to add it');
@@ -64,9 +65,9 @@ export class WorkshopReactionHandler {
     }
     this.apply(
       payload.reacted ? 'add' : 'remove',
-      `turnId=${payload.turnId}, reaction=${payload.reaction}, author=writer`,
+      `turnId=${payload.turnId}, reaction=${payload.reaction}, author=writer${payload.part === undefined ? '' : `, part=${payload.part}`}`,
       message.source,
-      () => this.session.setWriterReaction(payload.turnId, payload.reaction, payload.reacted)
+      () => this.session.setWriterReaction(payload.turnId, payload.reaction, payload.reacted, payload.part)
     );
   }
 
@@ -77,6 +78,7 @@ export class WorkshopReactionHandler {
       typeof payload?.turnId !== 'string'
       || payload.turnId.length === 0
       || !isWorkshopReactionId(payload.reaction)
+      || 'part' in payload
       || !author
     ) {
       this.effects.reportError('Hiding a reaction must name a turn, a known reaction and the persona who gave it');

@@ -64,6 +64,8 @@ Open Conversation settings in the Workshop. **Behavior** sets durable preference
 
 You can react to a message with an emoji. The reply's author hears about your reaction with your next message. A persona can occasionally react to a writer's message. Turn off Workshop persona reactions to disable those responses. Adding a reaction alone makes no model call.
 
+A persona may answer distinct points in separate bubbles. The expression level affects how often it does this. React to an individual bubble to let the persona know which part your reaction was about. Copy, Save, Bookmark, Rewind and Branch use the whole reply. Transcript exports keep its parts together as one reply.
+
 Your preferred address labels your own messages and exports, including earlier turns. Changing it updates the display across Workshop. Turn off About you to keep that profile out of persona prompts while still seeing your name.
 
 ## Excerpts and message attachments

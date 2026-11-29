@@ -14,6 +14,8 @@
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
 import { WorkshopTurnTime } from './WorkshopTurnTime';
+import { WorkshopReplyGroup } from './WorkshopReplyGroup';
+import { workshopReplyParts } from '@/utils/workshopReplyParts';
 import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
@@ -30,7 +32,7 @@ import {
 } from '@messages';
 import { WorkshopQuickActionBar } from './WorkshopQuickActionBar';
 import { WorkshopBookmarkToggle } from './WorkshopBookmarkToggle';
-import { type WorkshopReactionControls } from './reactions/WorkshopTurnReactions';
+import { type WorkshopReactionControls, WorkshopTurnReactionCorner } from './reactions/WorkshopTurnReactions';
 import { WorkshopReactionOnlyLine } from './reactions/WorkshopReactionOnlyLine';
 import { WorkshopWriterMessage } from './reactions/WorkshopWriterMessage';
 import { WorkshopMemoryReceiptLine, WorkshopTurnMemoryCards, workshopSaveToMemoryAction, type WorkshopTurnMemoryControls } from './memory/WorkshopTurnMemory';
@@ -637,6 +639,218 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
     );
   }
 
+  const speaker = turn.personaLabel ?? turn.toolLabel ?? 'Follow-up';
+  const parts = workshopReplyParts(turn.content, turn.replyPartStarts);
+  const split = parts.length > 1;
+  const privateClass = isPrivateInstrumentTurn ? 'pm-ws-turn-private' : undefined;
+  const replyHead = (
+    <>
+      <div className="pm-ws-turn-head">
+        <span className="pm-ws-eyebrow" title={workshopTurnModelTitle(turn.model)}>
+          <Icon name={turn.personaId ? 'person' : 'sparkle'} size={12} />{' '}
+          {speaker}
+          {modelText && <>{' '}<span className="pm-ws-turn-model">· {modelText}</span></>}
+          <WorkshopTurnTime timestamp={turn.timestamp} separated />
+        </span>
+        {isPrivateInstrumentTurn && (
+          <span className="pm-ws-private-thread-label">
+            <Icon name="info" size={11} /> {privateInstrumentLabel}
+          </span>
+        )}
+        <WorkshopTurnUsage turn={turn} />
+      </div>
+      {tierNotice && <p className="pm-ws-turn-fallback"><Icon name="info" size={12} /> {tierNotice}</p>}
+      {turn.truncated && (
+        <p className="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>
+      )}
+      {!turn.capability && turn.analysisInputs && capabilityMetadata.length > 0 && (
+        <div className="pm-ws-capability-artifact pm-ws-analysis-provenance">
+          <div className="pm-ws-eyebrow">Analysis run provenance</div>
+          <ul className="pm-ws-capability-metadata" aria-label="Analysis input provenance">
+            {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+  const replyBody = (
+    <>
+      {turn.capability ? (
+        <details className="pm-ws-capability-artifact">
+          <summary>
+            <span>{capabilityLabel}</span>
+            <span className={`pm-ws-capability-status pm-ws-capability-status-${turn.capability.status}`}>
+              {turn.capability.status}
+            </span>
+          </summary>
+          {capabilityMetadata.length > 0 && (
+            <ul className="pm-ws-capability-metadata" aria-label="Capability metadata">
+              {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
+            </ul>
+          )}
+          <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+        </details>
+      ) : parsedVariations ? (
+        <div className="pm-ws-turn-body">
+          {parsedVariations.intro && (
+            <MarkdownRenderer content={parsedVariations.intro} className="pm-ws-turn-body" />
+          )}
+          <div className="pm-ws-var-stack">
+            {parsedVariations.variations.map((variation, index) => (
+              <div className="pm-ws-var-card" key={`${turn.id}-${index}`}>
+                <div className="pm-ws-var-head">
+                  <span className="pm-ws-var-number">Variation {index + 1}</span>
+                  <span className="pm-ws-pill">{variation.label}</span>
+                </div>
+                <MarkdownRenderer content={variation.content} className="pm-ws-var-text" />
+                <div className="pm-ws-var-actions">
+                  <button
+                    className="pm-ws-var-action"
+                    type="button"
+                    onClick={() => onCopy(variation.content, turn)}
+                  >
+                    <Icon name="copy" size={13} /> Copy
+                  </button>
+                  <button
+                    className="pm-ws-var-action"
+                    type="button"
+                    onClick={() => onSave(variation.content, turn)}
+                  >
+                    <Icon name="save" size={13} /> Save to notes
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : turn.editOfferAnswer ? (
+        <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
+      ) : (
+        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+      )}
+    </>
+  );
+  const replyFoot = (
+    <>
+      {turn.actionableFindings && (
+        <div className="pm-ws-findings" aria-label="Actionable findings">
+          <div className="pm-ws-findings-head">
+            <div className="pm-ws-findings-title">Add a next step</div>
+            {turn.actionableFindings.some((finding) => !promotedFindingKeys.has(finding.key)) && (
+              <button
+                className="pm-ws-findings-add-all"
+                type="button"
+                disabled={findingsStale}
+                title={findingsStale ? 'These findings belong to a superseded excerpt.' : undefined}
+                onClick={() => turn.actionableFindings?.forEach((finding) => {
+                  if (!promotedFindingKeys.has(finding.key)) {
+                    onAddTodo(turn.id, finding.key);
+                  }
+                })}
+              >
+                Add all
+              </button>
+            )}
+          </div>
+          {turn.actionableFindings.map((finding) => {
+            const promoted = promotedFindingKeys.has(finding.key);
+            const disabled = promoted || findingsStale;
+            return (
+              <div className="pm-ws-finding" key={finding.key}>
+                <span>
+                  {finding.priority && (
+                    <span className={`pm-ws-priority pm-ws-priority-${finding.priority}`}>
+                      {finding.priority}
+                    </span>
+                  )}
+                  {finding.text}
+                </span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  title={findingsStale ? 'This finding belongs to a superseded excerpt.' : undefined}
+                  onClick={() => onAddTodo(turn.id, finding.key)}
+                >
+                  <Icon name={promoted ? 'check' : 'plus'} size={12} />
+                  {promoted ? 'Added' : findingsStale ? 'Stale' : 'Add'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {citations.length > 0 && (
+        <div className="pm-ws-turn-citations" aria-label="Web sources">
+          <div className="pm-ws-eyebrow">Web sources</div>
+          <div className="pm-ws-turn-citation-pills">
+            {citations.map((citation, index) => (
+              <a
+                key={citation.url}
+                className="pm-ws-ctx-pill pm-ws-turn-citation-pill"
+                href={citation.url}
+                target="_blank"
+                rel="noreferrer"
+                title={citation.url}
+                aria-label={`Open web source ${index + 1}: ${citationDisplayLabel(citation)}`}
+              >
+                <Icon name="link" size={12} />
+                <span className="pm-ws-turn-citation-number">{index + 1}</span>
+                <span className="pm-ws-ctx-pill-label">{citationDisplayLabel(citation)}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+      {memory && <WorkshopTurnMemoryCards turn={turn} controls={memory} />}
+      {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} />}
+      {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
+      {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
+      {passageSearch && turn.passageSearchRequest && <WorkshopPassageSearchCard turn={turn} controls={passageSearch} />}
+      <div className="pm-ws-turn-actions">
+        <button type="button" aria-label={split ? 'Copy whole reply' : undefined} onClick={() => onCopy(turn.content, turn)}>
+          <Icon name="copy" size={13} /> Copy
+        </button>
+        <button type="button" aria-label={split ? 'Save whole reply to notes' : undefined} onClick={() => onSave(turn.content, turn)}>
+          <Icon name="save" size={13} /> Save to notes
+        </button>
+        {bookmarkAction}
+        {memoryAction}
+        {canTalkDirectly && turn.toolId && (
+          <button type="button" onClick={() => onTalkDirectly(turn.toolId!)}>
+            <Icon name="dialogue" size={13} /> Talk directly to {turn.toolLabel}
+          </button>
+        )}
+        {rewindAction}
+        {branchAction}
+      </div>
+      <WorkshopTurnFoot
+        onHighlightAction={onHighlightAction}
+        turn={turn}
+        offers={editOffers}
+        reactions={reactions}
+        wholeReplyReactionsOnly={split}
+        widgetChip={turn.widgetRecommendation && onOpenWidgetRecommendation && (
+          <button
+            type="button"
+            className="pm-ws-widget-reco"
+            title={`Opens ${workshopWidgetLabel(turn.widgetRecommendation.widgetId)} prefilled — everything stays editable, nothing runs until you say so`}
+            onClick={() => onOpenWidgetRecommendation(
+              turn.widgetRecommendation!,
+              turn.personaLabel,
+              turn.personaId
+            )}
+          >
+            <Icon name={WORKSHOP_WIDGET_ICONS[turn.widgetRecommendation.widgetId]} size={13} />{' '}
+            {workshopWidgetLabel(turn.widgetRecommendation.widgetId)}{' '}
+            <span className="pm-ws-widget-chip-meta">
+              {widgetRecommendationMeta(turn.widgetRecommendation)}
+            </span>
+          </button>
+        )}
+      />
+    </>
+  );
+
   return (
     <>
       {personaRunDivider && (
@@ -644,208 +858,25 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           <span>{personaRunDivider}</span>
         </div>
       )}
-      <div
-        className={`pm-ws-turn pm-ws-turn-assistant${
-          isPrivateInstrumentTurn ? ' pm-ws-turn-private' : ''
-        }`}
-        {...turnIdentity}
-        tabIndex={-1}
-      >
-        <div className="pm-ws-turn-head">
-          <span className="pm-ws-eyebrow" title={workshopTurnModelTitle(turn.model)}>
-            <Icon name={turn.personaId ? 'person' : 'sparkle'} size={12} />{' '}
-            {turn.personaLabel ?? turn.toolLabel ?? 'Follow-up'}
-            {modelText && <>{' '}<span className="pm-ws-turn-model">· {modelText}</span></>}
-            <WorkshopTurnTime timestamp={turn.timestamp} separated />
-          </span>
-          {isPrivateInstrumentTurn && (
-            <span className="pm-ws-private-thread-label">
-              <Icon name="info" size={11} /> {privateInstrumentLabel}
-            </span>
-          )}
-          <WorkshopTurnUsage turn={turn} />
-        </div>
-        {tierNotice && <p className="pm-ws-turn-fallback"><Icon name="info" size={12} /> {tierNotice}</p>}
-        {turn.truncated && (
-          <p className="pm-ws-turn-truncated">Response hit the max-token limit and was truncated.</p>
-        )}
-        {!turn.capability && turn.analysisInputs && capabilityMetadata.length > 0 && (
-          <div className="pm-ws-capability-artifact pm-ws-analysis-provenance">
-            <div className="pm-ws-eyebrow">Analysis run provenance</div>
-            <ul className="pm-ws-capability-metadata" aria-label="Analysis input provenance">
-              {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
-            </ul>
-          </div>
-        )}
-        {turn.capability ? (
-          <details className="pm-ws-capability-artifact">
-            <summary>
-              <span>{capabilityLabel}</span>
-              <span className={`pm-ws-capability-status pm-ws-capability-status-${turn.capability.status}`}>
-                {turn.capability.status}
-              </span>
-            </summary>
-            {capabilityMetadata.length > 0 && (
-              <ul className="pm-ws-capability-metadata" aria-label="Capability metadata">
-                {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
-              </ul>
-            )}
-            <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
-          </details>
-        ) : parsedVariations ? (
-          <div className="pm-ws-turn-body">
-            {parsedVariations.intro && (
-              <MarkdownRenderer content={parsedVariations.intro} className="pm-ws-turn-body" />
-            )}
-            <div className="pm-ws-var-stack">
-              {parsedVariations.variations.map((variation, index) => (
-                <div className="pm-ws-var-card" key={`${turn.id}-${index}`}>
-                  <div className="pm-ws-var-head">
-                    <span className="pm-ws-var-number">Variation {index + 1}</span>
-                    <span className="pm-ws-pill">{variation.label}</span>
-                  </div>
-                  <MarkdownRenderer content={variation.content} className="pm-ws-var-text" />
-                  <div className="pm-ws-var-actions">
-                    <button
-                      className="pm-ws-var-action"
-                      type="button"
-                      onClick={() => onCopy(variation.content, turn)}
-                    >
-                      <Icon name="copy" size={13} /> Copy
-                    </button>
-                    <button
-                      className="pm-ws-var-action"
-                      type="button"
-                      onClick={() => onSave(variation.content, turn)}
-                    >
-                      <Icon name="save" size={13} /> Save to notes
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : turn.editOfferAnswer ? (
-          <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
-        ) : (
-          <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
-        )}
-        {turn.actionableFindings && (
-          <div className="pm-ws-findings" aria-label="Actionable findings">
-            <div className="pm-ws-findings-head">
-              <div className="pm-ws-findings-title">Add a next step</div>
-              {turn.actionableFindings.some((finding) => !promotedFindingKeys.has(finding.key)) && (
-                <button
-                  className="pm-ws-findings-add-all"
-                  type="button"
-                  disabled={findingsStale}
-                  title={findingsStale ? 'These findings belong to a superseded excerpt.' : undefined}
-                  onClick={() => turn.actionableFindings?.forEach((finding) => {
-                    if (!promotedFindingKeys.has(finding.key)) {
-                      onAddTodo(turn.id, finding.key);
-                    }
-                  })}
-                >
-                  Add all
-                </button>
-              )}
-            </div>
-            {turn.actionableFindings.map((finding) => {
-              const promoted = promotedFindingKeys.has(finding.key);
-              const disabled = promoted || findingsStale;
-              return (
-                <div className="pm-ws-finding" key={finding.key}>
-                  <span>
-                    {finding.priority && (
-                      <span className={`pm-ws-priority pm-ws-priority-${finding.priority}`}>
-                        {finding.priority}
-                      </span>
-                    )}
-                    {finding.text}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    title={findingsStale ? 'This finding belongs to a superseded excerpt.' : undefined}
-                    onClick={() => onAddTodo(turn.id, finding.key)}
-                  >
-                    <Icon name={promoted ? 'check' : 'plus'} size={12} />
-                    {promoted ? 'Added' : findingsStale ? 'Stale' : 'Add'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-        {citations.length > 0 && (
-          <div className="pm-ws-turn-citations" aria-label="Web sources">
-            <div className="pm-ws-eyebrow">Web sources</div>
-            <div className="pm-ws-turn-citation-pills">
-              {citations.map((citation, index) => (
-                <a
-                  key={citation.url}
-                  className="pm-ws-ctx-pill pm-ws-turn-citation-pill"
-                  href={citation.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  title={citation.url}
-                  aria-label={`Open web source ${index + 1}: ${citationDisplayLabel(citation)}`}
-                >
-                  <Icon name="link" size={12} />
-                  <span className="pm-ws-turn-citation-number">{index + 1}</span>
-                  <span className="pm-ws-ctx-pill-label">{citationDisplayLabel(citation)}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
-        {memory && <WorkshopTurnMemoryCards turn={turn} controls={memory} />}
-        {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} />}
-        {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
-        {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
-        {passageSearch && turn.passageSearchRequest && <WorkshopPassageSearchCard turn={turn} controls={passageSearch} />}
-        <div className="pm-ws-turn-actions">
-          <button type="button" onClick={() => onCopy(turn.content, turn)}>
-            <Icon name="copy" size={13} /> Copy
-          </button>
-          <button type="button" onClick={() => onSave(turn.content, turn)}>
-            <Icon name="save" size={13} /> Save to notes
-          </button>
-          {bookmarkAction}
-          {memoryAction}
-          {canTalkDirectly && turn.toolId && (
-            <button type="button" onClick={() => onTalkDirectly(turn.toolId!)}>
-              <Icon name="dialogue" size={13} /> Talk directly to {turn.toolLabel}
-            </button>
-          )}
-          {rewindAction}
-          {branchAction}
-        </div>
-        <WorkshopTurnFoot
-          onHighlightAction={onHighlightAction}
-          turn={turn}
-          offers={editOffers}
-          reactions={reactions}
-          widgetChip={turn.widgetRecommendation && onOpenWidgetRecommendation && (
-            <button
-              type="button"
-              className="pm-ws-widget-reco"
-              title={`Opens ${workshopWidgetLabel(turn.widgetRecommendation.widgetId)} prefilled — everything stays editable, nothing runs until you say so`}
-              onClick={() => onOpenWidgetRecommendation(
-                turn.widgetRecommendation!,
-                turn.personaLabel,
-                turn.personaId
-              )}
-            >
-              <Icon name={WORKSHOP_WIDGET_ICONS[turn.widgetRecommendation.widgetId]} size={13} />{' '}
-              {workshopWidgetLabel(turn.widgetRecommendation.widgetId)}{' '}
-              <span className="pm-ws-widget-chip-meta">
-                {widgetRecommendationMeta(turn.widgetRecommendation)}
-              </span>
-            </button>
+      {split ? (
+        <WorkshopReplyGroup parts={parts} speaker={speaker} turnIdentity={turnIdentity} partClassName={privateClass}
+          renderPart={(content, index) => (
+            <>
+              {index === 0 && replyHead}
+              <MarkdownRenderer content={content} className="pm-ws-turn-body" />
+              {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} part={index} />}
+              {index === parts.length - 1 && replyFoot}
+            </>
           )}
         />
-      </div>
+      ) : (
+        <div className={`pm-ws-turn pm-ws-turn-assistant${privateClass ? ` ${privateClass}` : ''}`}
+          {...turnIdentity} tabIndex={-1}>
+          {replyHead}
+          {replyBody}
+          {replyFoot}
+        </div>
+      )}
       {quickActionToolId && (
         <WorkshopQuickActionBar
           toolId={quickActionToolId}

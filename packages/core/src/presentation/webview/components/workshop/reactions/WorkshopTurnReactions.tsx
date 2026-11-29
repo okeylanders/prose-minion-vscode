@@ -45,7 +45,7 @@ export interface WorkshopReactionControls {
   reactionsOf: (turnId: string) => readonly WorkshopTurnReactionSummary[];
   /** True while the room's mutation lock is held. */
   disabled: boolean;
-  onSet: (turnId: string, reaction: WorkshopReactionId, reacted: boolean) => void;
+  onSet: (turnId: string, reaction: WorkshopReactionId, reacted: boolean, part?: number) => void;
   onHide: (turnId: string, reaction: WorkshopReactionId, author: WorkshopHideTurnReactionPayload['author']) => void;
 }
 
@@ -57,6 +57,9 @@ export const NO_TURN_REACTIONS: readonly WorkshopTurnReactionSummary[] = Object.
 export interface WorkshopTurnReactionCornerProps {
   turn: WorkshopTurn;
   controls: WorkshopReactionControls;
+  part?: number;
+  /** Only the stored whole-reply reactions on a split reply. New reactions target its parts. */
+  wholeReplyOnly?: boolean;
 }
 
 const reactionKey = (summary: WorkshopTurnReactionSummary): string => {
@@ -78,11 +81,18 @@ export function workshopReactionClusterOrder(
 const FOCUS_TARGET = 'data-pm-reaction-focus';
 const LOCKED_TITLE = 'Wait for the room to finish before reacting';
 
-export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProps> = ({ turn, controls }) => {
+export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProps> = ({ turn, controls, part, wholeReplyOnly = false }) => {
   // A new snapshot gives every turn with reactions a new list, so its identity marks the host's answer.
   const snapshot = controls.reactionsOf(turn.id);
-  const summaries = workshopReactionClusterOrder(snapshot);
-  const reactable = isWorkshopReactableTurn(turn, WRITER);
+  const summaries = workshopReactionClusterOrder(snapshot.filter(summary => summary.part === part));
+  const reactable = !wholeReplyOnly && isWorkshopReactableTurn(turn, WRITER);
+  const setReaction = (turnId: string, reaction: WorkshopReactionId, reacted: boolean) => {
+    if (part === undefined) {
+      controls.onSet(turnId, reaction, reacted);
+    } else {
+      controls.onSet(turnId, reaction, reacted, part);
+    }
+  };
   const cornerRef = React.useRef<HTMLDivElement>(null);
   // The reaction whose removal was asked for, and where it stood.
   const pendingFocus = React.useRef<{ key: string; index: number } | null>(null);
@@ -94,7 +104,7 @@ export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProp
     const pending = pendingFocus.current;
     pendingFocus.current = null;
     // A snapshot that keeps the reaction is a refusal: nothing to hand on (L4).
-    if (!pending || snapshot.some((summary) => reactionKey(summary) === pending.key)) {
+    if (!pending || snapshot.some((summary) => summary.part === part && reactionKey(summary) === pending.key)) {
       return;
     }
     // Focus went with the reaction only if nothing else has taken it since.
@@ -106,10 +116,10 @@ export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProp
     // The next one now stands at the removed one's index; past the end, the previous one.
     const next = targets && targets.length > 0 ? targets[Math.min(pending.index, targets.length - 1)] : undefined;
     const fallback = next
-      ?? document.getElementById(workshopReactionAddButtonId(turn.id))
+      ?? document.getElementById(workshopReactionAddButtonId(turn.id, part))
       ?? corner?.closest<HTMLElement>('[tabindex="-1"]');
     fallback?.focus();
-  }, [snapshot, turn.id]);
+  }, [snapshot, turn.id, part]);
 
   const remove = (summary: WorkshopTurnReactionSummary, index: number, action: () => void) => {
     if (controls.disabled || removingFrom.current === snapshot) {
@@ -128,7 +138,9 @@ export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProp
   return (
     <div className="pm-ws-reaction-corner" ref={cornerRef}>
       {summaries.length > 0 && (
-        <div className="pm-ws-reaction-cluster" role="group" aria-label="Reactions">
+        <div className="pm-ws-reaction-cluster" role="group"
+          aria-label={wholeReplyOnly ? 'Reactions to the whole reply' : part === undefined ? 'Reactions' : `Reactions to part ${part + 1}`}>
+          {wholeReplyOnly && <span className="pm-ws-reaction-whole-label" aria-hidden="true">Whole reply</span>}
           {summaries.map((summary, index) => {
             const reaction = workshopReaction(summary.reaction);
             const author = summary.author;
@@ -145,7 +157,7 @@ export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProp
                 {...{ [FOCUS_TARGET]: '' }}
                 onClick={() => remove(summary, index, () => {
                   if (author.kind === 'writer') {
-                    controls.onSet(turn.id, summary.reaction, false);
+                    setReaction(turn.id, summary.reaction, false);
                   } else {
                     controls.onHide(turn.id, summary.reaction, author);
                   }
@@ -161,9 +173,10 @@ export const WorkshopTurnReactionCorner: React.FC<WorkshopTurnReactionCornerProp
       {reactable && (
         <WorkshopReactionPalette
           turnId={turn.id}
+          part={part}
           given={given}
           disabled={controls.disabled}
-          onPick={controls.onSet}
+          onPick={setReaction}
         />
       )}
     </div>

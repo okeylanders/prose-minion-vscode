@@ -686,7 +686,7 @@ export class AgentRunEngine {
           this.outputChannel?.appendLine(
             `[AgentRunEngine] Fulfilled ${capability.catalog} capability ${rounds}/${policy.maxCapabilityRounds} ` +
             `(${capability.requestLogSummary(request)}): ${fulfillment.evidence.length} evidence chars; ` +
-            `delivered=${fulfillment.deliveredItems.join(', ') || 'none'}` +
+            `delivered=${fulfillment.deliveredItems.length}` +
             (artifactId ? `; artifactId=${artifactId}` : '')
           );
           last = await runInstructedTurn(last, evidence, 'capability-follow-up');

@@ -15,6 +15,8 @@ import { ResourceReadRequest } from '@orchestration/ResourceReadXmlCodec';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { OpenRouterApiError } from '@providers/OpenRouterClient';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { sanitizeWorkshopReplyForRetention } from '@/utils/workshopReplyControls';
+import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
 
 const stream = async function* (tokens: string[], usage = { promptTokens: 3, completionTokens: 2, totalTokens: 5 }) {
   for (const token of tokens) {
@@ -182,6 +184,22 @@ describe('AgentRunEngine', () => {
       ]);
       throw error;
     })).rejects.toMatchObject({ reason: 'provider-unavailable' });
+  });
+
+  it('retains a split persona reply as one marker-free assistant message', async () => {
+    const first = 'The first idea deserves a patient reading.';
+    const second = 'The second idea needs a steadier rhythm.';
+    const reply = `${first}\n${WORKSHOP_REPLY_SPLIT_MARKER}\n${second}`;
+    client.createChatCompletion.mockResolvedValueOnce({ content: reply });
+    const result = await engine.runInitial({
+      toolName: 'host', systemMessage: 'System', userMessage: 'Two questions.',
+      policy: AGENT_RUN_POLICIES.workshopHost, capability: personaCapability(),
+      options: { retainedAssistantContentSanitizer: sanitizeWorkshopReplyForRetention }
+    });
+    expect(result.content).toBe(reply);
+    expect(conversations.getMessages(result.conversationId!).filter(message => message.role === 'assistant')).toEqual([
+      { role: 'assistant', content: `${first}\n\n${second}` }
+    ]);
   });
 
   it('reports a completed non-streaming request even when its price and usage are unknown', async () => {
@@ -1201,7 +1219,7 @@ describe('AgentRunEngine', () => {
     const logs = output.appendLine.mock.calls.flat().join('\n');
     expect(logs).toContain('Accepted guides capability request: 1 path(s): dialogue.md');
     expect(logs).toContain('Fulfilled guides capability 1/2');
-    expect(logs).toContain('delivered=dialogue.md');
+    expect(logs).toContain('delivered=1');
   });
 
   it('logs the full rejected assistant response only when debug logging is opted in', async () => {

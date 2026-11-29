@@ -2037,7 +2037,7 @@ persona's own reaction:
   named. The model writes the id, never the glyph; sync tests hold the
   prompts' vocabulary to the registry.
 - **Stored on the session** as `reactions`, beside `bookmarks`. An entry's
-  identity is `(turnId, author, reaction)`; a persona's carries `viaTurnId`,
+  identity is `(turnId, part?, author, reaction)`. A writer can select a zero-based part of a split reply. A persona's reaction carries `viaTurnId`,
   the reply that made it.
   - `isWorkshopReactableTurn(turn, author)` is the one rule for what may be
     reacted to, used by the codec, the ledger and the webview. The writer

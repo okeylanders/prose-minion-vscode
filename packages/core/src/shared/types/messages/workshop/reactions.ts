@@ -19,12 +19,14 @@ export type WorkshopTurnReactionAuthor =
   | { kind: 'personaGuest'; personaId: WorkshopPersonaId };
 
 /**
- * One reaction as the session stores it. Identity is the triple
- * `(turnId, author, reaction)`: no minted id.
+ * One reaction as the session stores it. Its identity is
+ * `(turnId, part?, author, reaction)`: no minted id.
  */
 export interface WorkshopTurnReaction {
   /** The turn reacted to. */
   turnId: string;
+  /** Zero-based part of a split persona reply. Absent for a whole-turn reaction. */
+  part?: number;
   reaction: WorkshopReactionId;
   author: WorkshopTurnReactionAuthor;
   /** A persona's reaction only: the reply turn that carried its trailer. */
@@ -33,9 +35,11 @@ export interface WorkshopTurnReaction {
   createdAt: number;
 }
 
-/** A reaction a persona's conversation was told of, by its identity triple (ADR 2026-11-07 D6). */
+/** A reaction a persona's conversation was told of, by its identity (ADR 2026-11-07 D6). */
 export interface WorkshopDeliveredReaction {
   turnId: string;
+  /** Zero-based part of a split persona reply. Absent for a whole-turn reaction. */
+  part?: number;
   author: WorkshopTurnReactionAuthor;
   reaction: WorkshopReactionId;
 }
@@ -62,6 +66,8 @@ export interface WorkshopReactionDelivery {
  */
 export interface WorkshopTurnReactionSummary {
   turnId: string;
+  /** Zero-based part of a split persona reply. Absent for a whole-turn reaction. */
+  part?: number;
   reaction: WorkshopReactionId;
   author: WorkshopTurnReactionAuthor;
   label: string;
@@ -76,6 +82,8 @@ export interface WorkshopTurnReactionSummary {
 /** Add (`true`) or remove (`false`) one of the writer's reactions on a turn. Idempotent. */
 export interface WorkshopSetTurnReactionPayload {
   turnId: string;
+  /** Zero-based part of a split persona reply. Absent for a whole-turn reaction. */
+  part?: number;
   reaction: WorkshopReactionId;
   reacted: boolean;
 }

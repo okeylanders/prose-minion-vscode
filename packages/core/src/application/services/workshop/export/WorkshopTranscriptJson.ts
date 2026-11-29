@@ -10,7 +10,7 @@
  * draw them from.
  */
 
-import type { WorkshopExportReaction, WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
+import { workshopTranscriptReplyParts, type WorkshopExportReaction, type WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 import type { WorkshopTurnModel } from '@messages';
 import {
   WorkshopTranscript,
@@ -52,6 +52,8 @@ export type WorkshopTranscriptJsonEntry =
       participant: 'host' | 'guest' | 'tool';
       content: string;
       privateWith?: string;
+      /** Marker-free bubbles of one reply, in display order; reaction.part indexes this list. */
+      parts?: string[];
       truncated: boolean;
       tierNotice?: string;
       sources: Array<{ url: string; label: string }>;
@@ -112,7 +114,8 @@ function toJsonEntry(
         ...(entry.widget ? { widget: { ...entry.widget } } : {}),
         ...bookmarked(entry)
       };
-    case 'reply':
+    case 'reply': {
+      const parts = workshopTranscriptReplyParts(entry, options);
       return {
         kind: 'reply',
         timestamp,
@@ -121,6 +124,7 @@ function toJsonEntry(
         participant: entry.participant,
         content: entry.content,
         ...(entry.privateWith ? { privateWith: entry.privateWith } : {}),
+        ...(parts.length > 1 && { parts }),
         truncated: entry.truncated,
         ...(entry.tierNotice && { tierNotice: entry.tierNotice }),
         sources: entry.sources.map((source) => ({ ...source })),
@@ -130,6 +134,7 @@ function toJsonEntry(
           fileEdits: entry.fileEdits.map((edit) => ({ path: edit.path, why: edit.why, state: edit.state }))
         } : {})
       };
+    }
   }
 }
 

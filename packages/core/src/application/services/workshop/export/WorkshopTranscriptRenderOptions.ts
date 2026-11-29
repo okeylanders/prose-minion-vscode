@@ -1,3 +1,5 @@
+import type { WorkshopTranscriptReplyEntry } from '@/application/services/workshop/transcript/WorkshopTranscript';
+import { workshopReplyParts } from '@/utils/workshopReplyParts';
 import type { WorkshopTurnReactionSummary } from '@messages';
 import { workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopModelLabelLookup } from '@shared/workshop/workshopTurnModelLabel';
@@ -7,13 +9,31 @@ export interface WorkshopExportReaction {
   reaction: WorkshopReactionId;
   glyph: string;
   author: string;
+  part?: number;
 }
 
 export interface WorkshopTranscriptRenderOptions {
   /** A model's display name; the raw id when it names none. */
   modelLabel?: WorkshopModelLabelLookup;
   writerName?: string;
+  replyPartStartsByTurn?: ReadonlyMap<string, readonly number[]>;
   reactionsByTurn?: ReadonlyMap<string, readonly WorkshopExportReaction[]>;
+}
+
+/** Cut the projected text only while rendering the writer's export. */
+export function workshopTranscriptReplyParts(
+  entry: WorkshopTranscriptReplyEntry,
+  options: WorkshopTranscriptRenderOptions
+): string[] {
+  return workshopReplyParts(entry.content, options.replyPartStartsByTurn?.get(entry.turnId));
+}
+
+export function workshopTranscriptReactions(
+  options: WorkshopTranscriptRenderOptions,
+  turnId: string,
+  part?: number
+): readonly WorkshopExportReaction[] {
+  return options.reactionsByTurn?.get(turnId)?.filter((item) => item.part === part) ?? [];
 }
 
 /** Apply current writer and historical persona labels to the visible reactions on each turn. */
@@ -27,7 +47,8 @@ export function workshopExportReactionsByTurn(
     items.push({
       reaction: summary.reaction,
       glyph: workshopReaction(summary.reaction).glyph,
-      author: summary.author.kind === 'writer' ? writerName ?? 'you' : summary.label
+      author: summary.author.kind === 'writer' ? writerName ?? 'you' : summary.label,
+      ...(summary.part !== undefined && { part: summary.part })
     });
     byTurn.set(summary.turnId, items);
   }

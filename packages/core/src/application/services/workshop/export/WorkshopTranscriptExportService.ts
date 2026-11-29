@@ -121,10 +121,21 @@ export class WorkshopTranscriptExportService {
     const reactionsByTurn = workshopExportReactionsByTurn(
       this.ledger.readTurnReactionSummaries(turns), writerName
     );
+    const replyPartStartsByTurn = new Map<string, readonly number[]>();
+    for (const turn of turns) {
+      if (turn.replyPartStarts) {
+        replyPartStartsByTurn.set(turn.id, turn.replyPartStarts);
+      }
+    }
     const file = await this.files.writeNew(
       workshopTranscriptExportStem(title),
       WORKSHOP_TRANSCRIPT_EXPORT_EXTENSIONS[request.format],
-      RENDERERS[request.format](transcript, { modelLabel: this.modelLabel, writerName, reactionsByTurn })
+      RENDERERS[request.format](transcript, {
+        modelLabel: this.modelLabel,
+        writerName,
+        reactionsByTurn,
+        replyPartStartsByTurn
+      })
     );
     return { format: request.format, title, ...file, messageCount };
   }
