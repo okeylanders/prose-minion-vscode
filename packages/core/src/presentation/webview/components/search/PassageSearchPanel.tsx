@@ -21,6 +21,7 @@ import { Icon } from '@components/shared/Icon';
 import { ModelSelector } from '@components/shared/ModelSelector';
 import { MODEL_FOLLOW_COPY, modelFollowLabel } from '@components/shared/modelFollowing';
 import { ScopeBox } from '@components/shared';
+import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
 import { PassageSearchResult } from '@components/search/passage/PassageSearchResult';
 import { PASSAGE_SEARCH_SOURCE, UsePassageSearchReturn } from '@hooks/domain/usePassageSearch';
 import { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
@@ -194,28 +195,17 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, 
       {/* One polite line for assistive technology: progress while running, then the outcome. */}
       <div className="pm-ps-sr" role="status" aria-live="polite">{announcement}</div>
 
+      {/* The words are the live region's above; here they are drawn, centered over the bar. */}
       {running && (
-        <div className="pm-ps-progress">
-          {/* The words are the live region's above; here they are drawn, centered over the bar. */}
-          <span className="pm-ps-progress-line" aria-hidden="true">
-            {run.stopping
-              ? 'Stopping…'
-              : run.kind === 'organize'
-                ? 'Organizing the results…'
-                : run.progress ? passageSearchProgressLine(run.progress) : 'Starting the search…'}
-          </span>
-          {/* Calls read of calls planned. With no count yet, or none to give (stopping, organizing), the bar only moves. */}
-          <div
-            className={`pm-ps-bar${progressShare === undefined ? ' is-indeterminate' : ''}`}
-            role="progressbar"
-            aria-label="Passage search progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progressShare === undefined ? undefined : Math.round(progressShare * 100)}
-          >
-            <span className="pm-ps-bar-fill" style={progressShare === undefined ? undefined : { width: `${progressShare * 100}%` }} />
-          </div>
-        </div>
+        <PassageSearchProgressBar
+          lineAnnounced
+          share={progressShare}
+          line={run.stopping
+            ? 'Stopping…'
+            : run.kind === 'organize'
+              ? 'Organizing the results…'
+              : run.progress ? passageSearchProgressLine(run.progress) : 'Starting the search…'}
+        />
       )}
 
       {result && !running && (

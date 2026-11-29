@@ -20,6 +20,8 @@
  */
 
 import * as React from 'react';
+import { PassageSearchProgressBar } from '@components/search/passage/PassageSearchProgressBar';
+import { passageSearchCallsShare } from '@utils/passageSearchPanel';
 import type {
   WorkshopPassageSearchAction,
   WorkshopPassageSearchProgress,
@@ -93,6 +95,7 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
   const waiting = controls.busy.get(turn.id);
   const disabled = controls.locked || waiting !== undefined;
   const note = controls.feedback.get(turn.id);
+  const progress = controls.progress.get(turn.id) ?? (view.status === 'running' ? view.progress : undefined);
   const button = (label: string, onClick: () => void, off = disabled) => (
     <button type="button" className="settings-button" onClick={onClick} aria-disabled={off || undefined} disabled={off}>{label}</button>
   );
@@ -103,7 +106,11 @@ export const WorkshopPassageSearchCard: React.FC<{ turn: WorkshopTurn; controls:
       case 'running':
         return (
           <>
-            <div className="pm-cps-applied">{workshopPassageSearchProgressWords(controls.progress.get(turn.id) ?? view.progress)}</div>
+            {/* The sidebar's drawing: the line centered over a bar of calls read. Once Stop is pressed the bar only moves. */}
+            <PassageSearchProgressBar
+              line={workshopPassageSearchProgressWords(progress)}
+              share={waiting === undefined ? passageSearchCallsShare(progress) : undefined}
+            />
             <div className="pm-cps-actions">{button('Stop', () => controls.onStop(turn.id), false)}</div>
           </>
         );

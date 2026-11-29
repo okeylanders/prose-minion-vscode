@@ -49,6 +49,14 @@ export function passageSearchRunBlocked(state: Pick<PanelState, 'plan' | 'run'>)
   return undefined;
 }
 
+/** Calls read of calls planned, 0 to 1; undefined with no calls planned. Shared by the sidebar's panel and the Workshop's card. */
+export function passageSearchCallsShare(calls: { planned: number; done: number } | undefined): number | undefined {
+  if (!calls || !(calls.planned > 0)) {
+    return undefined;
+  }
+  return Math.min(1, Math.max(0, calls.done / calls.planned));
+}
+
 /**
  * How far a running search has read, 0 to 1: calls answered of calls
  * planned. Undefined when there is no count to draw: before the first
@@ -58,8 +66,7 @@ export function passageSearchProgressShare(run: PassageSearchState['run']): numb
   if (run.status !== 'running' || run.stopping || run.kind !== 'search' || !run.progress) {
     return undefined;
   }
-  const { planned, done } = run.progress.calls;
-  return planned > 0 ? Math.min(1, Math.max(0, done / planned)) : undefined;
+  return passageSearchCallsShare(run.progress.calls);
 }
 
 /** The live region's line: progress while running, else the newest outcome. */

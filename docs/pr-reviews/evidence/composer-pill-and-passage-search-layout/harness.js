@@ -16,6 +16,7 @@
  *   <prefix>passage-search-progress.png the same search at 1 of 5 calls
  * After only:
  *   after-pill-insert-focus.png         the icon button with keyboard focus
+ *   after-workshop-card-progress.png    a persona's passage-search card at 1 of 5 calls
  */
 const path = require('path');
 const fs = require('fs');
@@ -52,14 +53,14 @@ const models = {
 
 const filePill = { id: 'ta-1', label: 'down-the-rabbit-hole.md', words: 2140, relativePath: 'chapters/down-the-rabbit-hole.md', configuredResource: { group: 'chapters', path: 'chapters/down-the-rabbit-hole.md' } };
 const pastePill = { id: 'ta-2', label: 'Pasted text', words: 458, pastedText: { truncated: false } };
-const session = (pendingMessageAttachments) => ({
+const session = (pendingMessageAttachments, turns = []) => ({
   type: 'workshop_session_state',
   payload: {
     session: {
       scope: 'open', participantSubjectReady: true, excerptVersion: 0, replacementCount: 0, roomRevision: 1,
       contextRevision: 0, contextAttachments: [], pendingMessageAttachments, widgetConfigs: [],
-      standingDirectives: [], todos: [], bookmarks: [], reactions: [], turns: [],
-      turnRewindability: {}, totalTurns: 0, truncatedTurns: 0, roomHasMemory: true,
+      standingDirectives: [], todos: [], bookmarks: [], reactions: [], turns,
+      turnRewindability: {}, totalTurns: turns.length, truncatedTurns: 0, roomHasMemory: true,
       participants: { host: { personaId: 'jill', hasConversation: true }, toolSidecars: [], personaGuests: [], chatTarget: { kind: 'host' } },
       conversationBehavior: { mode: 'workshop' }
     },
@@ -114,6 +115,40 @@ async function sidebar(browser, errors) {
   await post(page, { type: 'passage_search_progress', payload: { requestId: runRequest.requestId, calls: { planned: 5, done: 1 }, found: 7 } });
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.resolve(outDir, `${prefix}passage-search-progress.png`), clip: await clipAround(progress) });
+  await page.close();
+}
+
+/** A persona's passage-search card while its search runs (after only: the card's bar). */
+async function card(browser, errors) {
+  const pagePath = path.resolve(outDir, `${prefix}workshop.html`);
+  fs.writeFileSync(pagePath, html('data-pm-surface="workshop" data-pm-frame="fulltab"'));
+  const page = await browser.newPage({ viewport: { width: 900, height: 1100 }, deviceScaleFactor: 2 });
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto(`file://${pagePath}`);
+  await page.waitForTimeout(400);
+  const turns = [
+    { id: 'turn-1', role: 'user', kind: 'message', participant: 'writer', artifact: 'persona_message', content: 'How often does the White Rabbit check his watch?', timestamp: 1, excerptVersion: 0 },
+    {
+      id: 'turn-2', role: 'assistant', kind: 'message', participant: 'host', artifact: 'persona_message', personaId: 'jill', personaLabel: 'Jill',
+      content: 'I can look through the chapters for that.', timestamp: 2, excerptVersion: 0,
+      passageSearchRequest: {
+        question: 'Find every time the White Rabbit checks his watch.',
+        scopes: [{ kind: 'group', group: 'chapters' }],
+        view: { status: 'running', progress: { done: 1, planned: 5, found: 7 } }
+      }
+    }
+  ];
+  await post(page, session([], turns));
+  const progress = page.locator('.pm-ps-progress');
+  if (await progress.count()) {
+    await page.waitForTimeout(500);
+    await progress.scrollIntoViewIfNeeded();
+    const box = await progress.boundingBox();
+    await page.screenshot({
+      path: path.resolve(outDir, `${prefix}workshop-card-progress.png`),
+      clip: { x: 0, y: Math.max(0, box.y - 150), width: 900, height: box.height + 250 }
+    });
+  }
   await page.close();
 }
 
@@ -172,6 +207,7 @@ async function composer(browser, errors) {
   const errors = [];
   await sidebar(browser, errors);
   await composer(browser, errors);
+  await card(browser, errors);
   await browser.close();
   if (errors.length > 0) {
     console.error(errors.join('\n'));

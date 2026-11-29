@@ -180,6 +180,31 @@ describe('WorkshopPassageSearchCard', () => {
     expect(shown.onRun).toHaveBeenCalledWith(TURN);
   });
 
+  it('draws a running search as the sidebar does: its line over a bar of calls read', () => {
+    const { rerender } = render(<WorkshopPassageSearchCard turn={turn({ status: 'running' })} controls={controls()} />);
+    const bar = () => screen.getByRole('progressbar', { name: 'Passage search progress' });
+    // No count yet: the bar only moves.
+    expect(screen.getByText('Starting the search…').className).toBe('pm-ps-progress-line');
+    expect(bar().className).toContain('is-indeterminate');
+    expect(bar().getAttribute('aria-valuenow')).toBeNull();
+
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={controls()} />);
+    expect(bar().getAttribute('aria-valuenow')).toBe('20');
+    expect(bar().querySelector<HTMLElement>('.pm-ps-bar-fill')!.style.width).toBe('20%');
+    // The card has no other live line for progress, so its words stay readable.
+    expect(screen.getByText('Reading 1 of 5 · 7 found').getAttribute('aria-hidden')).toBeNull();
+
+    // A newer count pushed to this window wins over the snapshot's.
+    const pushed = controls({ progress: new Map([[TURN, { done: 4, planned: 5, found: 9 }]]) });
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={pushed} />);
+    expect(bar().getAttribute('aria-valuenow')).toBe('80');
+
+    // Stop pressed and not yet answered: no share is claimed.
+    const stopping = controls({ busy: new Map([[TURN, 'stop']]) as never });
+    rerender(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 1, planned: 5, found: 7 } })} controls={stopping} />);
+    expect(bar().className).toContain('is-indeterminate');
+  });
+
   it('draws each state the host derives', () => {
     const drawn = controls({ feedback: new Map([[TURN, 'Stopped: 9 instances from 7 of 23 reads.']]) });
     const { rerender } = render(<WorkshopPassageSearchCard turn={turn({ status: 'running', progress: { done: 7, planned: 23, found: 5 } })} controls={drawn} />);
