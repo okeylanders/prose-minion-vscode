@@ -28,6 +28,7 @@ export interface OpenRouterRequest extends OpenRouterPreparedMessages {
   model: string;
   temperature?: number;
   max_tokens?: number;
+  service_tier?: 'default' | 'flex' | 'priority';
   reasoning?: OpenRouterReasoningOptions;
   usage?: { include: boolean };
 }
@@ -164,7 +165,7 @@ type StandardFallback = 'capacity' | 'unsupported';
 const SERVICE_TIER_REFUSAL_TYPES = new Set(['unsupported_service_tier', 'service_tier_not_supported']);
 const SERVICE_TIER_CAPACITY_TYPES = new Set(['service_tier_capacity_exceeded', 'flex_capacity_exceeded', 'insufficient_capacity']);
 
-function requestServiceTier(tier: ModelServiceTier | undefined): { service_tier?: 'default' | 'flex' | 'priority' } {
+function requestServiceTier(tier: ModelServiceTier | undefined): Pick<OpenRouterRequest, 'service_tier'> {
   if (tier === 'economy') {
     return { service_tier: 'flex' };
   }

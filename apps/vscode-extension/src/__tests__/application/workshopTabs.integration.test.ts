@@ -1054,8 +1054,9 @@ describe.each([
         const effective = () => a.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
           .at(-1)?.payload.effectiveModel;
         const choice = (pinned: boolean) => {
-          const { modelId, settingModelId } = effective()!;
-          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId };
+          const { modelId, settingModelId, serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort } = effective()!;
+          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId,
+            serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort };
         };
         const select = (modelId: string) => b.send(MessageType.SET_MODEL_SELECTION, { scope: 'assistant', modelId });
         const stalePin = choice(true);
@@ -1072,7 +1073,7 @@ describe.each([
         }));
 
         await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
-        expect(a.snapshot().pinnedModel).toEqual({ modelId: second });
+        expect(a.snapshot().pinnedModel).toEqual({ modelId: second, serviceTier: 'standard' });
         await select(first);
         await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
         const staleUnpin = choice(false);
