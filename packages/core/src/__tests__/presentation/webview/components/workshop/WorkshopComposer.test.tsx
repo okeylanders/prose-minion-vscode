@@ -91,7 +91,7 @@ describe('WorkshopComposer', () => {
   it('describes a cold send with the passive estimate and still sends on Enter', () => {
     const { onSend } = renderComposer({ cacheEstimate: {
       estimatedCacheExpiresAt: Date.now() - 1000, cacheRequestModelId: 'google/gemini-4-neon',
-      coldRead: { usd: 0.45, contextTokens: 150000, modelLabel: 'Gemini 4 Neon' }
+      coldRead: { usd: 0.45, contextTokens: 150000, modelLabel: 'Gemini 4 Neon', serviceTier: 'standard' }
     } });
     const input = screen.getByRole('textbox');
     const descriptions = input.getAttribute('aria-describedby')!.split(' ')

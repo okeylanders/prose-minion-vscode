@@ -1486,9 +1486,11 @@ export class OpenRouterModels {
   }
 
   private static async readCatalog(logSink?: LogSink): Promise<{ models: OpenRouterModel[]; live: boolean }> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(this.API_URL, {
-        signal: AbortSignal.timeout(8000),
+        signal: controller.signal,
         headers: {
           'Content-Type': 'application/json'
         }
@@ -1520,6 +1522,8 @@ export class OpenRouterModels {
         context_length: 200000
       }));
       return { models: fallback, live: false };
+    } finally {
+      clearTimeout(timeout);
     }
   }
 

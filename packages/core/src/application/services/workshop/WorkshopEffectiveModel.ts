@@ -35,7 +35,7 @@ export function workshopPersonaAdmission(
 
 /** The endpoint lookup can be the window's first successful live catalog read. */
 export function assertWorkshopDispatchAvailable(admission: WorkshopPersonaAdmission | undefined, signal: AbortSignal): void {
-  signal.throwIfAborted();
+  if (signal.aborted) throw new DOMException('Workshop run cancelled.', 'AbortError');
   if (admission?.pinned && OpenRouterModels.getCachedAvailability(admission.model) === false) {
     const label = OpenRouterModels.getDisplayName(admission.model) ?? admission.model;
     const reason = new AgentRunUnavailableError('provider-unavailable');

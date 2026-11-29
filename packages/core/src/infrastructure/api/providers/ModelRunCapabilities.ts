@@ -114,12 +114,15 @@ export function ensureModelRunCapabilities(modelId: string, retry = false): Prom
   const parts = id.split('/');
   if (parts.length !== 2 || parts.some(part => !part || part === '.' || part === '..')) return Promise.resolve(undefined);
   const read = (async () => {
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const models = await OpenRouterModels.fetchModels();
       const model = models.find(row => row.id === id && !row.isFallback);
       if (!model || generation() !== started) return undefined;
+      timeout = setTimeout(() => controller.abort(), 8000);
       const response = await fetch('https://openrouter.ai/api/v1/models/' + parts.map(encodeURIComponent).join('/') + '/endpoints',
-        { signal: AbortSignal.timeout(8000) });
+        { signal: controller.signal });
       if (!response.ok) return undefined;
       const body = await response.json();
       const rows: unknown = body?.data?.endpoints;
@@ -131,6 +134,7 @@ export function ensureModelRunCapabilities(modelId: string, retry = false): Prom
     } catch {
       return undefined;
     } finally {
+      clearTimeout(timeout);
       if (started === generation()) {
         pending.delete(id);
         if (!readings.has(id)) unavailableUntil.set(id, Date.now() + 30_000);
