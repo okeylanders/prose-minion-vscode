@@ -116,7 +116,10 @@ export const ScopeBox: React.FC<ScopeBoxProps> = ({
     }
     // Each request is noted with its owner as it is posted, so its answer reaches this scope box's owner alone.
     const kind: ScopeSourceKind = newMode;
-    onSourceRequested?.(noteScopeSourceRequest(kind, source));
+    // Noted for every scope box, whether or not its owner wants the ticket: an unnoted request's answer
+    // would settle another scope box's.
+    const ticket = noteScopeSourceRequest(kind, source);
+    onSourceRequested?.(ticket);
     vscode.postMessage({
       type: scopeSourceRequestType(kind),
       source,
