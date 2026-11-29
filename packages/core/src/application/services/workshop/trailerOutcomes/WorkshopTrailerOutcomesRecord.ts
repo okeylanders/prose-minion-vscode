@@ -63,7 +63,7 @@ export interface WorkshopTrailerOutcomesInput {
     readonly drops: readonly WorkshopLocationsDropCode[];
     readonly patterns: { readonly kept: number; readonly unmatched: number; readonly incomplete: number; readonly refused: number };
   };
-  /** The reply's passage-search request frames: the card made, and each frame that became none (ADR 2026-11-20 D17). */
+  /** Paid-search request frames, counted separately by kind. */
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }

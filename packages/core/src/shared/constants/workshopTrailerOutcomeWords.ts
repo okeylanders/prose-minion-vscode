@@ -158,7 +158,9 @@ export function workshopTrailerOutcomeLines(
     }
   }
   for (const [kind, outcome] of [['passage', outcomes.passageSearch], ['category', outcomes.categorySearch]] as const) {
-    if (!outcome) continue;
+    if (!outcome) {
+      continue;
+    }
     const parts = [
       ...(outcome.cards > 0 ? ['shown as a card for the writer to price and run; its results arrive later'] : []),
       ...outcome.dropped.map(droppedFor)

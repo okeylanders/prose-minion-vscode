@@ -28,12 +28,18 @@ export interface WorkshopReplyCategorySearchControl {
 export function decodeWorkshopCategorySearch(inner: string): WorkshopCategorySearchDraft | undefined {
   const values = new Map<string, string>();
   const fields = decodeWorkshopSearchFields(inner, ['category', 'relevance', 'ngram-mode', 'word-limit'], (name, text) => {
-    if (values.has(name) || /[<>]/.test(text)) return 'malformed';
+    if (values.has(name) || /[<>]/.test(text)) {
+      return 'malformed';
+    }
     values.set(name, text.replace(/\s+/g, ' ').trim());
   });
-  if (fields.kind !== 'fields' || fields.scopes.length === 0) return undefined;
+  if (fields.kind !== 'fields' || fields.scopes.length === 0) {
+    return undefined;
+  }
   const category = values.get('category');
-  if (!category || category.length > PROMPT_BUDGETS.workshopPassageSearch.questionCharacters || /[\u0000-\u001f\u007f-\u009f]/u.test(category)) return undefined;
+  if (!category || category.length > PROMPT_BUDGETS.workshopPassageSearch.questionCharacters || /[\u0000-\u001f\u007f-\u009f]/u.test(category)) {
+    return undefined;
+  }
   const relevance = CATEGORY_RELEVANCE_OPTIONS.find(value => value === (values.get('relevance') ?? CATEGORY_SEARCH_DEFAULTS.relevance));
   const ngramMode = NGRAM_MODE_OPTIONS.find(value => value === (values.get('ngram-mode') ?? CATEGORY_SEARCH_DEFAULTS.ngramMode));
   const wordLimit = CATEGORY_WORD_LIMIT_OPTIONS.find(value => String(value) === (values.get('word-limit') ?? String(CATEGORY_SEARCH_DEFAULTS.wordLimit)));
@@ -51,9 +57,13 @@ export function judgeWorkshopReplyCategorySearch(
       continue;
     }
     const decoded = decodeWorkshopCategorySearch(frame.inner ?? '');
-    if (!decoded) result.rejections.push('malformed');
-    else if (result.request) result.rejections.push('extra');
-    else result.request = decoded;
+    if (!decoded) {
+      result.rejections.push('malformed');
+    } else if (result.request) {
+      result.rejections.push('extra');
+    } else {
+      result.request = decoded;
+    }
   }
   return result;
 }

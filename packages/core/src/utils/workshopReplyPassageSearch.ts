@@ -162,13 +162,23 @@ function scopeKey(scope: WorkshopPassageSearchScopeDraft): string {
 export function decodeWorkshopPassageSearch(inner: string): WorkshopPassageSearchDecode {
   let question: string | undefined;
   const fields = decodeWorkshopSearchFields(inner, ['question'], (_name, text) => {
-    if (question !== undefined) return 'repeated-question';
+    if (question !== undefined) {
+      return 'repeated-question';
+    }
     question = text.replace(/\s+/g, ' ').trim();
-    if (!question) return 'empty-question';
-    if (question.length > PROMPT_BUDGETS.workshopPassageSearch.questionCharacters) return 'question-too-long';
+    if (!question) {
+      return 'empty-question';
+    }
+    if (question.length > PROMPT_BUDGETS.workshopPassageSearch.questionCharacters) {
+      return 'question-too-long';
+    }
   });
-  if (fields.kind === 'rejected') return fields;
-  if (question === undefined) return reject('missing-question');
+  if (fields.kind === 'rejected') {
+    return fields;
+  }
+  if (question === undefined) {
+    return reject('missing-question');
+  }
   return fields.scopes.length ? { kind: 'request', request: { question, scopes: fields.scopes } } : reject('no-scope');
 }
 
@@ -217,7 +227,9 @@ export function decodeWorkshopSearchFields<Fault extends string>(
     }
     if (scalarNames.includes(name)) {
       const fault = readScalar(name, content);
-      if (fault) return { kind: 'rejected', fault };
+      if (fault) {
+        return { kind: 'rejected', fault };
+      }
       continue;
     }
     const scope = scopeOf(name, content.trim(), attribute);

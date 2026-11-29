@@ -53,7 +53,7 @@ export function assertWorkshopTrailerOutcomesShape(
   const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights']);
   if (outcomes.memory === undefined && outcomes.fileEdits === undefined && outcomes.todos === undefined
     && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined) {
-    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch and highlights');
+    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch and highlights');
   }
   if (outcomes.highlights !== undefined) {
     const at = `${path}.highlights`;
@@ -95,8 +95,10 @@ export function assertWorkshopTrailerOutcomesShape(
     assertLocationsSide(outcomes.locations, `${path}.locations`);
   }
   for (const field of ['passageSearch', 'categorySearch'] as const) {
-    if (outcomes[field] === undefined) continue;
-    // Passage-search request frames (ADR 2026-11-20 D17; additive): at most one card.
+    if (outcomes[field] === undefined) {
+      continue;
+    }
+    // A paid-search request yields at most one card.
     const side = exactObject(outcomes[field], `${path}.${field}`, ['cards', 'dropped']);
     const cards = countAt(side.cards, `${path}.${field}.cards`, 0);
     if (cards > 1) {

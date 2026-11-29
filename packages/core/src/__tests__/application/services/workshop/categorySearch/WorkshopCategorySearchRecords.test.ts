@@ -2,7 +2,8 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { CATEGORY_SEARCH_DEFAULTS, type WorkshopCategorySearchDelivery, type WorkshopCategorySearchRequest } from '@messages';
 import { decodeWorkshopCategorySearch } from '@/utils/workshopReplyCategorySearch';
-import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
+import { extractWorkshopReplyControls, sanitizeWorkshopReplyForRetention, stripWorkshopReplyTrailersForStreaming } from '@/utils/workshopReplyControls';
+import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
 import { resolveWorkshopReplyCategorySearch, settleWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { parseWorkshopPersistedSession, decodeWorkshopPersistedSessionCheckpoint } from '@/application/services/workshop/WorkshopPersistedSession';
 import { projectWorkshopTranscript } from '@/application/services/workshop/transcript/WorkshopTranscript';
@@ -48,6 +49,19 @@ describe('Category Search trailer and authoritative request', () => {
     for (const malformed of [body, '<category></category><excerpt/>', body + '<path group="chapters">../elsewhere</path>',
       '<category>' + 'x'.repeat(301) + '</category><excerpt/>', '<category><pattern>lights</pattern></category><excerpt/>']) {
       expect(decodeWorkshopCategorySearch(malformed)).toBeUndefined();
+    }
+  });
+
+  it('hides every partial trailer, strips it from retained history and fences both reserved result delimiters', () => {
+    const prose = 'Let me check.';
+    const trailer = frame(body + path);
+    for (let length = 1; length <= trailer.length; length++) {
+      expect(stripWorkshopReplyTrailersForStreaming(prose + '\n' + trailer.slice(0, length)).trim()).toBe(prose);
+    }
+    expect(sanitizeWorkshopReplyForRetention(prose + '\n' + trailer)).toBe(prose);
+    expect(sanitizeWorkshopReplyForRetention(trailer)).toBe('Asked for a category search.');
+    for (const tag of ['prose-minion-category-search', 'prose-minion-category-search-results']) {
+      expect(neutralizeReservedPersonaPromptDelimiters('<' + tag + '>quoted</' + tag + '>')).not.toContain('<');
     }
   });
 

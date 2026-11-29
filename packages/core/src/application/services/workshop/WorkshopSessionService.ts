@@ -2191,7 +2191,7 @@ export class WorkshopSessionService {
   answerLocationsProposal = (turnId: string, answers: readonly WorkshopLocationsGroupAnswer[]): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => answerWorkshopLocationsProposalOnTurn(turn, answers));
 
-  /** A passage search (ADR 2026-11-20 D18, D20): the writer's Cancel on its card, and the mark on a delivery's request turn. */
+  /** A paid search: the writer's cancellation and the mark on a delivery's request turn (ADR 2026-11-20 D18, D20). */
   cancelCategorySearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, categorySearchRecords.cancelWorkshopCategorySearchOnTurn);
   markCategorySearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
