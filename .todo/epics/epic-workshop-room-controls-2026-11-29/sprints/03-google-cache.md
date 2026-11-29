@@ -16,7 +16,7 @@ Let writers see a measured sign of a warm implicit cache and an approximate pric
 
 ## Completion and PR evidence
 
-- [ ] Distinguish the request model and the observed cache read. Once tier routing is enabled in Sprint 04, an unreported tier cannot establish a new tier-qualified clock. Omit dollar amounts when Automatic alias routing cannot establish a single applicable rate.
+- [ ] Distinguish the request model and the observed cache read. Once Sprint 04 adds tier routing, retain a positive read on an explicit Standard attempt even when the response omits its tier. Apply the identity rules in the ADR to all other attempts. Omit dollar amounts when Automatic alias routing cannot establish a single applicable rate.
 - [ ] Test no injection, verified-model admission, absent/zero/positive usage, a later hit within the same window, expiry, identity changes and unaffected existing policies.
 - [ ] Test estimated price and unknown price, announcement and description, and no display without an estimate. Check 1280, 880 and 520px tab layouts, including a wrapped cold line.
 - [ ] Record the provider/model and observed cache read for every Google id added. Use the existing Neon repeat-hit evidence where applicable.
