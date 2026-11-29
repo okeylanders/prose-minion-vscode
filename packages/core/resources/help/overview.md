@@ -26,7 +26,7 @@ Temperature controls variation in generation. Max tokens limits response length.
 
 ## Speed, price and reasoning
 
-In the model picker, select a model and choose **Speed & price** and **Reasoning** below the selected card. Each choice applies immediately. Select **Done** to close the picker. The picker remembers your choices for that model and tool. Returning to the model restores them.
+In the model picker, select a model and choose **Speed & price** and **Reasoning** below the selected card. Each choice applies immediately. Select **Done** to close the picker. The picker remembers your choices for that model and tool. Returning to the model restores them. Each card compares input and output prices per million tokens. **Catalog** marks the published price for that exact model. **Standard** marks a rate shared by its Standard endpoints. If those endpoints disagree, the card shows **pricing unavailable**. The free edition of a model has its own prices and choices.
 
 Economy requests a discounted endpoint. Standard uses ordinary routing. Fast requests a priority endpoint at its advertised price. Percentages are approximate. Availability comes from the model’s endpoints. Economy is unavailable on discounted reduced-precision builds. If Economy is busy, a request can run at Standard and cost more. If the endpoint check fails, select **Try again**. The tool uses Standard and the provider’s default reasoning while the choices are unavailable.
 

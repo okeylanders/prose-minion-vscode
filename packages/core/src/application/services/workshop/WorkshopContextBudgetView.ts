@@ -8,7 +8,7 @@
 
 import type { LabeledContextBudgetSnapshot, ModelServiceTier, WorkshopColdReadEstimate } from '@messages';
 import { projectContextSource } from '@orchestration/ContextSourceRecord';
-import { getCachedTierInputPrice } from '@providers/ModelRunCapabilities';
+import { getModelRunInputPrice } from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
@@ -35,8 +35,7 @@ type ContextBudgetAssistant = Pick<
 function priceColdRead(
   modelId: string, serviceTier: ModelServiceTier, contextTokens: () => number | undefined
 ): WorkshopColdReadEstimate | undefined {
-  const inputPrice = getCachedTierInputPrice(modelId, serviceTier)
-    ?? (serviceTier === 'standard' ? OpenRouterModels.getCachedInputPrice(modelId) : undefined);
+  const inputPrice = getModelRunInputPrice(modelId, serviceTier);
   if (inputPrice === undefined) return undefined;
   const tokens = contextTokens();
   if (tokens === undefined || !Number.isSafeInteger(tokens) || tokens <= 0) return undefined;

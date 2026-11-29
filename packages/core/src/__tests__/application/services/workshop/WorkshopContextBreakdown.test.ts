@@ -255,28 +255,61 @@ describe('the panel projection is display-safe (D8, D9)', () => {
     }
   });
 
-  it('prices the effective tier and withholds the price when only Standard pricing is known', () => {
-    const modelId = 'google/gemini-4-neon';
-    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: modelId, cacheRequestServiceTier: 'economy' };
-    const tierInputPrice = jest.spyOn(modelRunCapabilities, 'getCachedTierInputPrice').mockReturnValue(0.0000015);
-    const standardInputPrice = jest.spyOn(OpenRouterModels, 'getCachedInputPrice').mockReturnValue(0.000003);
+  it('prices only the observed common input rate for the chosen route and retains an unpriced clock on disagreement', async () => {
+    const modelId = 'reader/workshop';
+    const alias = modelId + ':nitro';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: alias, cacheRequestServiceTier: 'standard' as const };
+    const facade = {
+      ...assistant,
+      getConversationCacheEstimate: jest.fn(() => clock),
+      getConversationContextBudget: jest.fn(() => ({ contextTokens: 150_000 }))
+    };
+    const catalog = [{ id: modelId, name: 'Reader', pricing: { prompt: '0.000003', completion: '0.00001' } }];
+    const endpoint = (service_tier: string, prompt: string) => ({ service_tier, pricing: { prompt } });
+    const endpoints = { endpoints: [
+      endpoint('default', '0.000003'), endpoint('default', '0.000002'), endpoint('flex', '0.0000015')
+    ] };
+    const source = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+      ok: true, json: async () => ({ data: String(url).endsWith('/endpoints') ? endpoints : catalog })
+    }) as Response);
+    OpenRouterModels.clearCache();
     try {
-      const facade = {
-        ...assistant,
-        getConversationCacheEstimate: jest.fn(() => clock),
-        getConversationContextBudget: jest.fn(() => ({ contextTokens: 150_000 }))
-      };
-      const view = projectWorkshopContextBudget(session('host'), facade as never, modelId, 'economy');
-      expect(facade.getConversationCacheEstimate).toHaveBeenCalledWith('conversation-host-secret-id', modelId, 'economy');
-      expect(facade.getConversationContextBudget).toHaveBeenCalledWith('conversation-host-secret-id', modelId, 'economy');
-      expect(tierInputPrice).toHaveBeenCalledWith(modelId, 'economy');
-      expect(view.cacheEstimate?.coldRead).toMatchObject({ usd: expect.closeTo(0.225), serviceTier: 'economy' });
-      tierInputPrice.mockReturnValue(undefined);
-      expect(projectWorkshopContextBudget(session('host'), facade as never, modelId, 'economy').cacheEstimate).toEqual(clock);
-      expect(standardInputPrice).not.toHaveBeenCalled();
+      await OpenRouterModels.fetchModels();
+      expect(projectWorkshopContextBudget(session('host'), facade as never, alias, 'standard').cacheEstimate).toEqual(clock);
+      await modelRunCapabilities.ensureModelRunCapabilities(modelId);
+      for (const requested of [modelId, alias]) {
+        const captured = { ...clock, cacheRequestModelId: requested };
+        facade.getConversationCacheEstimate.mockReturnValue(captured);
+        expect(projectWorkshopContextBudget(session('host'), facade as never, requested, 'standard').cacheEstimate).toEqual(captured);
+      }
+      const economy = { ...facade, getConversationCacheEstimate: () => ({ ...clock, cacheRequestServiceTier: 'economy' }) };
+      expect(projectWorkshopContextBudget(session('host'), economy as never, alias, 'economy').cacheEstimate?.coldRead)
+        .toMatchObject({ usd: expect.closeTo(0.225), serviceTier: 'economy' });
+      expect(facade.getConversationContextBudget).toHaveBeenLastCalledWith('conversation-host-secret-id', alias, 'economy');
     } finally {
-      tierInputPrice.mockRestore();
-      standardInputPrice.mockRestore();
+      source.mockRestore();
+      OpenRouterModels.clearCache();
+    }
+  });
+
+  it.each(['nitro', 'floor'])('retains the expired clock without borrowing the base tariff for :%s', async route => {
+    const base = 'google/gemini-4-neon';
+    const clock = { estimatedCacheExpiresAt: 1, cacheRequestModelId: `${base}:${route}` };
+    OpenRouterModels.clearCache();
+    const fetchModels = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [{ id: base, name: 'Gemini 4 Neon', pricing: { prompt: '0.000003' } }] })
+    } as Response);
+    try {
+      await OpenRouterModels.fetchModels();
+      const view = projectWorkshopContextBudget(session('host'), {
+        ...assistant,
+        getConversationCacheEstimate: () => clock
+      } as never, clock.cacheRequestModelId);
+      expect(view.cacheEstimate).toEqual(clock);
+    } finally {
+      fetchModels.mockRestore();
+      OpenRouterModels.clearCache();
     }
   });
 

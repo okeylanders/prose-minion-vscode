@@ -29,7 +29,9 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { PassageSearchPlan, PassageSearchProgress, PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import { PASSAGE_SEARCH_PROMPTS, buildPassageSearchMessage } from '@services/search/passage/PassageSearchMessages';
 import type { PassageSearchOrganizer } from '@services/search/passage/PassageSearchOrganizer';
-import type { PassageSearchModelFacts } from '@services/search/passage/PassageSearchPrices';
+import { ensureModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { liveCatalogFacts, type PassageSearchModelFacts } from '@services/search/passage/PassageSearchPrices';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import {
   PASSAGE_MODEL,
@@ -130,6 +132,28 @@ describe('PassageSearchService.plan', () => {
     expect(prices.facts).toHaveBeenCalledWith(PASSAGE_MODEL);
     expect(plan.estimate).toMatchObject({ model: PASSAGE_MODEL, files: 3, calls: 3 });
     expect(plan.estimate.usd).toBeGreaterThan(0);
+  });
+
+  it('plans without a dollar estimate when the Standard endpoint pool disagrees with itself despite a catalog price', async () => {
+    const { manager, promptLoader, log, runInitial } = createService();
+    const catalog = [{ id: PASSAGE_MODEL, pricing: { prompt: '0.00001', completion: '0.00002' } }];
+    const endpoints = { endpoints: ['0.00001', '0.00003'].map(prompt => ({
+      service_tier: 'default', pricing: { prompt, completion: '0.00002' }
+    })) };
+    const source = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => ({
+      ok: true, json: async () => ({ data: String(url).endsWith('/endpoints') ? endpoints : catalog })
+    }) as Response);
+    OpenRouterModels.clearCache();
+    try {
+      await ensureModelRunCapabilities(PASSAGE_MODEL);
+      const prices = liveCatalogFacts(log as never, async () => ({ serviceTier: 'standard' }));
+      const service = new PassageSearchService(manager as never, promptLoader as never, prices, log as never);
+      expect((await planOf(service)).estimate).not.toHaveProperty('usd');
+      expect(runInitial).not.toHaveBeenCalled();
+    } finally {
+      source.mockRestore();
+      OpenRouterModels.clearCache();
+    }
   });
 
   it('still plans, without a price, when the catalog cannot be read', async () => {
