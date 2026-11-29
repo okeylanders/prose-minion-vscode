@@ -1,8 +1,8 @@
 # Feature #47: Price, Speed and Cache, per Model
 
 **Status:** Proposed. Research and live checks done 2026-11-28; no product
-code changed. The on-screen design is drawn and waits for Okey's review
-([design.md](design.md), 2026-11-29). Merged with what was going to be #48 (price and speed in the
+code changed. The on-screen design is drawn and approved ([design.md](design.md),
+2026-11-29). Okey decided 1–7 and the design's D1–D7 on 2026-11-29. Merged with what was going to be #48 (price and speed in the
 model picker) on 2026-11-29.
 **Priority:** High
 **Origin:** Okey, 2026-11-28 and 2026-11-29
@@ -405,22 +405,19 @@ marks what depends on it. It proposes no product code.
 
 The mockups' source is [`assets/price-speed-cache.html`](assets/price-speed-cache.html).
 
-## Decisions for Okey
+## Decisions (Okey, 2026-11-29)
 
-1. **A cache clock for Google models from a 180 s guideline,** started only
-   by an observed read? Lean: yes, disclosed as an estimate, as Muse's is.
-2. **Google models in part A: a verified list, or every Gemini 2.5+?**
-   Lean: a verified list; checking each costs cents.
-3. **Speed & price and reasoning: saved per scope's model, or global?**
-   Lean: per scope's model now, folded into the pin (#42) when it lands.
-4. **Economy for open-weight models** (reduced-precision hosts)? Lean: leave
-   them out at first.
-5. **Offer Fast before it's been timed?** Lean: time it once, as flex was,
-   before offering it.
-6. **If Economy is busy:** retry at Standard automatically, or fail and ask?
-   Lean: retry once and say so.
-7. **Warn before a turn that will read cold?** Lean: a passive line near the
-   composer, never a confirmation.
+| # | Decision | Notes |
+|---|---|---|
+| 1 | **A cache clock for Google models from a 180 s guideline,** started only by an observed read, and disclosed as an estimate, as Muse's is. | The lean, taken. |
+| 2 | **A verified list of Google models,** not every Gemini 2.5+. | The lean, taken. Checking each costs cents. |
+| 3 | **Speed & price and reasoning are saved per scope's model:** they belong to the scope's choice of that model, so switching away and back restores them. They fold into the pin (#42): a pin holds model, tier and level. | The lean, taken, in the reading the design assumed ([design.md](design.md), "Harder than its lean suggests" 2). |
+| 4 | **No Economy where the discounted endpoint is a reduced-precision build,** read from the endpoint data's quantization field (`fp4`, `fp8`), not a hand-kept list of open-weight models. | The lean, taken, with the design's rule (item 4 there). |
+| 5 | **Offer Fast without timing it first.** | Okey: "don't worry about 5." No timing check gates Fast. |
+| 6 | **If Economy is busy, retry once at Standard and say so.** A turn's price is therefore uncertain at send: the cold line's ≈ price can be exceeded, and the reply says so afterwards. | The lean, taken, with the stated trade-off (design item 3). |
+| 7 | **A cold turn gets a passive line near the composer,** never a confirmation. | The lean, taken. |
+
+The design's own decisions D1–D7 are in [design.md](design.md).
 
 ## Completion criteria
 

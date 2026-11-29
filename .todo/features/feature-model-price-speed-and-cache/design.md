@@ -1,7 +1,7 @@
 # Price, Speed and Cache, per Model: On-screen Design
 
 **Date:** 2026-11-29
-**Status:** Design proposed, for Okey's review. No product code.
+**Status:** Design approved; Okey took the recommendations D1–D7 (2026-11-29). No product code.
 **Feature:** [README](README.md) (#47). Its seven decisions are still open;
 this design follows each one's lean and marks what depends on it.
 **Builds on:** the model pin ([#42 design](../feature-workshop-pin-model-to-session/design.md))
@@ -262,9 +262,9 @@ JILL · Gemini 4 Neon · Nov 28, Saturday 11:10 AM          Economy · $0.011 ·
   [520px](assets/c-usage-line-520.png)). The model's name is still the
   part cut short first; the time is never cut.
 
-## Open questions for Okey
+## Decisions (Okey, 2026-11-29: the recommendations, taken)
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | D1 | Picking a card stops closing the picker, and **Done** closes it. All right? | **Yes.** The bar can't be reached otherwise. The alternative is a second step after choosing, which is one more screen for every model change. |
 | D2 | The tier on the header chip only when it isn't Standard, and the reasoning level in the tooltip only? | **Yes.** |
