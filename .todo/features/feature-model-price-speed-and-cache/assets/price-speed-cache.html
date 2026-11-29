@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Price, speed and cache, per model (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #47, Price, Speed and Cache, per Model.
+
+  Built on the Workshop layout mockup
+  (../../feature-workshop-pin-model-to-session/assets/layout.html): the same
+  linked stylesheets, the pin's rules and the layout's rules, repeated here
+  so this page stands alone. The rules under "PROPOSED: #47" are this
+  note's. Everything under "MOCKUP ONLY" is the page around the frames.
+
+  The text is Alice, never a writer's. The logo is a placeholder tile.
+  Neon's prices are the README's. Other models' percentages are made up for
+  the drawing; design.md says so.
+
+  Render: node .todo/features/feature-model-price-speed-and-cache/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/context.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<style>
+/* ============================================================
+   PROPOSED: the pin (from pin-model.html, unchanged)
+   ============================================================ */
+[data-pm-surface="workshop"] .pm-ws-model-pin-group { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+[data-pm-surface="workshop"] .pm-ws-model-pin-row { display: inline-flex; align-items: stretch; }
+[data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger { border-radius: var(--pm-r-input) 0 0 var(--pm-r-input); }
+[data-pm-surface="workshop"] .pm-ws-model-pin {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: -1px; padding: 0 11px;
+  border: 1px solid var(--pm-border); border-radius: 0 var(--pm-r-input) var(--pm-r-input) 0;
+  background: var(--pm-surface-2); color: var(--pm-muted); font: 500 12.5px var(--pm-sans); white-space: nowrap; cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-model-pinned .model-selector-trigger { border-color: var(--pm-accent-lo); }
+[data-pm-surface="workshop"] .pm-ws-model-pinned .pm-ws-model-pin { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+[data-pm-surface="workshop"] .pm-ws-model-pinned .pm-ws-model-pin svg { color: var(--pm-accent-hi); fill: currentColor; }
+[data-pm-surface="workshop"] .pm-ws-model-pin-note { position: absolute; top: calc(100% + 4px); right: 0; color: var(--pm-dim); font: 10px var(--pm-mono); white-space: nowrap; }
+[data-pm-surface="workshop"] .pm-ws-model-pin-note b { color: var(--pm-muted); font-weight: 400; }
+[data-pm-surface="workshop"] .pm-ws-model-gone .model-selector-trigger,
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin { border-color: color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border)); }
+[data-pm-surface="workshop"] .pm-ws-model-gone .model-selector-trigger > svg:first-child { color: var(--pm-amber); flex-shrink: 0; }
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin { background: color-mix(in srgb, var(--pm-amber) 10%, var(--pm-surface-2)); }
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin svg { color: var(--pm-amber); }
+[data-pm-surface="workshop"] .pm-ws-model-gone .pm-ws-model-pin-note { color: var(--pm-amber); }
+@media (max-width: 1100px) { [data-pm-surface="workshop"] .pm-ws-model-pin-note { position: static; } }
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-model-pin-group { align-items: flex-start; }
+  [data-pm-surface="workshop"] .pm-ws-model-pin-row .model-selector-trigger { max-width: 190px; }
+}
+
+/* ============================================================
+   PROPOSED: the layout. These would go in styles/workshop/shell.css.
+   ============================================================ */
+
+/* The header keeps four things, so the session's name gets more room. */
+[data-pm-surface="workshop"] .pm-ws-header-roomy .pm-ws-sessions-trigger-label {
+  max-width: 320px;
+}
+@media (max-width: 1100px) {
+  [data-pm-surface="workshop"] .pm-ws-header-roomy .pm-ws-sessions-trigger-label { max-width: 240px; }
+}
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-header-roomy .pm-ws-sessions-trigger-label { max-width: 150px; }
+}
+
+/* The composer's footer: the line the hint has to itself today.
+   It answers to the composer's own width, never the tab's, because the rail
+   can be open, a strip or an overlay at the same tab width. */
+[data-pm-surface="workshop"] .pm-ws-composer-wrap {
+  container-type: inline-size;
+  container-name: pm-ws-composer;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 8px 2px 0;
+  font-size: 11px;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot .pm-ws-composer-hint {
+  margin: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-left,
+[data-pm-surface="workshop"] .pm-ws-foot-right {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-right {
+  justify-content: flex-end;
+}
+/* One status item. A button, so it takes keyboard focus and shows its
+   tooltip there; it changes nothing when pressed except to keep the tooltip
+   open. */
+[data-pm-surface="workshop"] .pm-ws-foot-stat {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pm-dim);
+  font: 11px var(--pm-sans);
+  white-space: nowrap;
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat b {
+  color: var(--pm-text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat:hover,
+[data-pm-surface="workshop"] .pm-ws-foot-stat[aria-expanded="true"] {
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cache {
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cache.is-elapsed {
+  opacity: 0.65;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-note {
+  color: var(--pm-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat .pm-ws-balance-dot {
+  width: 6px;
+  height: 6px;
+}
+/* The tooltip: real text, tied to its item with aria-describedby. */
+[data-pm-surface="workshop"] .pm-ws-foot-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(340px, calc(100cqw - 8px));
+  padding: 9px 11px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  color: var(--pm-text-2);
+  font: 12px/1.5 var(--pm-sans);
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-tip small {
+  display: block;
+  margin-top: 5px;
+  color: var(--pm-muted);
+  font: 10.5px/1.5 var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-foot-left .pm-ws-foot-tip {
+  right: auto;
+  left: 0;
+}
+/* The composer row: the toggle sits beside the + button. */
+[data-pm-surface="workshop"] .pm-ws-comp-controls-v2 .pm-ws-comp-right {
+  margin-left: auto;
+}
+
+/* The left and right groups take the space either side of the hint. */
+[data-pm-surface="workshop"] .pm-ws-foot-left,
+[data-pm-surface="workshop"] .pm-ws-foot-right {
+  flex: 1 1 auto;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot .pm-ws-composer-hint {
+  flex: 0 0 auto;
+}
+/* What yields, in order, as the composer narrows. Each is hidden from sight
+   only: the hint stays the textarea's accessible description, and the Meta
+   note stays in the cache clock's tooltip. */
+@container pm-ws-composer (max-width: 1100px) {
+  [data-pm-surface="workshop"] .pm-ws-foot-note {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}
+@container pm-ws-composer (max-width: 820px) {
+  [data-pm-surface="workshop"] .pm-ws-composer-foot .pm-ws-composer-hint {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  [data-pm-surface="workshop"] .pm-ws-foot-left,
+  [data-pm-surface="workshop"] .pm-ws-foot-right {
+    flex: 0 1 auto;
+  }
+}
+/* Narrower than 480px: two rows, the cache clock first. */
+@container pm-ws-composer (max-width: 480px) {
+  [data-pm-surface="workshop"] .pm-ws-composer-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  [data-pm-surface="workshop"] .pm-ws-foot-right {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  [data-pm-surface="workshop"] .pm-ws-foot-tip {
+    right: auto;
+    left: 0;
+  }
+}
+
+
+/* ============================================================
+   PROPOSED: #47. The picker's rules would go in index.css beside
+   .mb-foot (the picker is shared by every surface); the Workshop's
+   in styles/workshop/shell.css.
+   ============================================================ */
+
+/* --- Part B: the chosen model's options, docked above the picker's foot --- */
+.mb-choice {
+  padding: 12px 16px 13px;
+  border-top: 1px solid var(--pm-border);
+  background: var(--pm-surface-2);
+}
+.mb-choice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+.mb-choice-model {
+  color: var(--pm-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.mb-choice-scope {
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mb-choice-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+}
+.mb-choice-row + .mb-choice-row {
+  margin-top: 8px;
+}
+.mb-choice-label {
+  color: var(--pm-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mb-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 8px;
+  background: var(--pm-surface);
+  overflow: hidden;
+}
+.mb-seg-opt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-right: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-text-2);
+  font: 600 12px/30px var(--pm-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mb-seg-opt:last-child {
+  border-right: 0;
+}
+.mb-seg-opt small {
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+}
+.mb-seg-opt[aria-checked="true"] {
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent-hi);
+  box-shadow: inset 0 0 0 1px var(--pm-accent-lo);
+}
+.mb-seg-opt[aria-checked="true"] small {
+  color: var(--pm-accent-hi);
+}
+/* A tier the model doesn't have: shown, said, never pressable. */
+.mb-seg-opt[aria-disabled="true"] {
+  color: var(--pm-dim);
+  cursor: not-allowed;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--pm-border) 45%, transparent) 5px 6px);
+}
+.mb-seg-opt[aria-disabled="true"] small {
+  font-family: var(--pm-sans);
+  font-style: italic;
+}
+.mb-choice-note {
+  grid-column: 2;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.mb-choice-note.is-change {
+  color: var(--pm-amber);
+}
+.mb-choice-quiet {
+  color: var(--pm-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.mb-choice-quiet button {
+  margin-left: 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pm-text);
+  font: 600 11px var(--pm-sans);
+  cursor: pointer;
+}
+.mb-choice-done {
+  margin-left: auto;
+  min-height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--pm-accent-hi), var(--pm-accent-lo));
+  color: #fff;
+  font: 700 12px var(--pm-sans);
+  cursor: pointer;
+}
+/* Later: tier chips on every card, and the filter. */
+.mb-badge.tier {
+  color: var(--pm-green);
+  border-color: color-mix(in srgb, var(--pm-green) 40%, var(--pm-border));
+}
+.mb-badge.tier-fast {
+  color: var(--pm-blue);
+  border-color: color-mix(in srgb, var(--pm-blue) 40%, var(--pm-border));
+}
+@media (max-width: 520px) {
+  .mb-choice-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mb-choice-note {
+    grid-column: 1;
+  }
+}
+
+/* --- The header chip: the tier beside the model's name, when it isn't Standard --- */
+[data-pm-surface="workshop"] .pm-ws-model-tier {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--pm-green) 40%, var(--pm-border));
+  border-radius: 5px;
+  color: var(--pm-green);
+  font: 10px var(--pm-mono);
+}
+[data-pm-surface="workshop"] .pm-ws-model-tier-fast {
+  border-color: color-mix(in srgb, var(--pm-blue) 40%, var(--pm-border));
+  color: var(--pm-blue);
+}
+[data-pm-surface="workshop"] .pm-ws-header-actions .pm-ws-model-pin-row .model-selector-trigger {
+  max-width: 290px;
+}
+
+/* --- Part A: the cold-read line, where the cache clock stands --- */
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cold {
+  align-items: flex-start;
+  color: var(--pm-amber);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.45;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cold svg {
+  flex: none;
+  margin-top: 2px;
+}
+[data-pm-surface="workshop"] .pm-ws-foot-stat-cold b {
+  color: var(--pm-text);
+}
+/* The line is long, so the hint yields to it at every width, and the
+   right group wraps under it when the two don't fit. */
+[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line {
+  flex-wrap: wrap;
+  flex-direction: row;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line .pm-ws-composer-hint {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line .pm-ws-foot-left {
+  flex: 1 1 auto;
+}
+[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line .pm-ws-foot-right {
+  flex: 0 0 auto;
+}
+
+/* --- Part C: the reply's usage line --- */
+[data-pm-surface="workshop"] .pm-ws-turn-time {
+  flex: none;
+  color: var(--pm-dim);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-usage-line {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 2px 6px;
+  margin-left: auto;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-usage-line > span {
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-usage-line > span + span::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--pm-faint);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-usage-line > .pm-ws-usage-tip::before {
+  content: none;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tier {
+  color: var(--pm-green);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tier-fast {
+  color: var(--pm-blue);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tier-fallback {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-cost {
+  color: var(--pm-text-2);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-cached {
+  color: var(--pm-green);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-fallback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pm-amber);
+  font-size: 11.5px;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(400px, 86vw);
+  padding: 9px 11px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  color: var(--pm-text-2);
+  font: 11px/1.6 var(--pm-mono);
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip table {
+  border-collapse: collapse;
+  width: 100%;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th,
+[data-pm-surface="workshop"] .pm-ws-usage-tip td {
+  padding: 1px 0 1px 12px;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th:first-child,
+[data-pm-surface="workshop"] .pm-ws-usage-tip td:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip th {
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip tfoot td {
+  border-top: 1px solid var(--pm-border-2);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-usage-tip p {
+  margin: 6px 0 0;
+  color: var(--pm-muted);
+  font: 11px/1.5 var(--pm-sans);
+}
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body {
+  /* No side padding: each frame is exactly the viewport's width, so the
+     composer's container queries see what a real tab of that width gives. */
+  margin: 0; padding: 24px 0 40px; background: #0d0a08; color: #c9bbab; overflow: auto;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+}
+body.mk-light { background: #d8cfc3; color: #4a3c2f; }
+.mk-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; color: #f3ece1; }
+.mk-light .mk-title { color: #2a2018; }
+.mk-lede { margin: 0 0 22px; max-width: 900px; line-height: 1.55; }
+.mk-frame { margin: 0 0 30px; }
+.mk-title, .mk-lede, .mk-frame > h2, .mk-frame > p, .mk-sub { padding: 0 24px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 4px; }
+.mk-light .mk-frame > h2 { color: #a8431c; }
+.mk-frame > p { margin: 0 0 10px; max-width: 900px; line-height: 1.5; }
+.mk-sub { font: 600 10px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; margin: 14px 0 6px; opacity: .8; }
+.mk-root { position: relative; border: solid #3a2c1f; border-width: 1px 0; overflow: hidden; }
+.mk-light .mk-root { border-color: #b9a892; }
+.mk-root .pm-ws { height: auto; }
+.mk-root .pm-ws-split { flex: none; }
+.mk-root .pm-ws-main { min-height: 0; min-width: 0; }
+.mk-root .pm-ws-thread { flex: none; overflow: visible; padding-top: 20px; padding-bottom: 18px; }
+.mk-root .pm-ws-rail { overflow: hidden; }
+.mk-logo-tile { font: 800 17px/1 Georgia, serif; color: #15110d; letter-spacing: -.04em; }
+.mk-rail-ghost { color: var(--pm-faint); font: 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; }
+.mk-strip-ghost { width: 28px; height: 28px; border: 1px solid var(--pm-border); border-radius: 7px; margin-bottom: 8px; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 1px; }
+.mk-root .tm-backdrop { position: absolute; z-index: 3; padding: 28px 12px; overflow: hidden; }
+.mk-root .mb-list { max-height: none; }
+.mk-modal-stage { min-height: 800px; }
+@media (max-width: 900px) { .mk-modal-stage { min-height: 900px !important; } }
+.mk-bars { display: grid; gap: 14px; padding: 18px 24px; background: var(--pm-bg); }
+.mk-bars .mk-bar { max-width: 560px; border: 1px solid var(--pm-border-2); border-radius: 12px; overflow: hidden; background: var(--pm-surface); }
+.mk-bar-cap { color: var(--pm-muted); font: 600 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; margin: 4px 0 -8px; }
+.mk-tip { position: absolute; z-index: 5; max-width: 330px; padding: 6px 9px; background: #2a2a2a; color: #e8e8e8; border: 1px solid #555; border-radius: 4px; font: 12px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.mk-later { display: inline-block; margin-left: 8px; padding: 1px 7px; border: 1px dashed #ee7d49; border-radius: 999px; color: #ee7d49; font: 600 10px ui-monospace, Menlo, monospace; letter-spacing: .06em; }
+.mk-dep { display: inline-block; margin-left: 8px; padding: 1px 7px; border: 1px solid #6b5a49; border-radius: 999px; color: #c9bbab; font: 600 10px ui-monospace, Menlo, monospace; letter-spacing: .04em; text-transform: none; }
+.mk-light [data-pm-frame="fulltab"] {
+  --pm-bg: #f6f1ea; --pm-bg-grad-top: #efe6d9;
+  --pm-surface: #fffaf3; --pm-surface-2: #f3eadf; --pm-surface-3: #e9dccb; --pm-inset: #f1e8dc;
+  --pm-border: #d9c9b6; --pm-border-2: #c4b09a; --pm-border-soft: #e4d7c6;
+  --pm-text: #2a2018; --pm-text-2: #4a3c2f; --pm-muted: #6b5a49; --pm-dim: #85735f; --pm-faint: #b3a391;
+  --pm-accent: #c8552c; --pm-accent-hi: #b0451c; --pm-accent-lo: #d27650; --pm-accent-soft: rgba(200, 85, 44, 0.12);
+  --pm-blue: #2b6fc0; --pm-green: #2f8a4d; --pm-pink: #b83a7c; --pm-amber: #946400; --pm-red: #c0432c;
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chevDown" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5a2 2 0 0 1 2-2h6v17H4a2 2 0 0 0-2 2z"/><path d="M22 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.200-1.800z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  </defs>
+</svg>
+
+<h1 class="mk-title">Price, speed and cache, per model</h1>
+<p class="mk-lede">Feature #47, on the Workshop&rsquo;s decluttered header and footer. B is the model picker&rsquo;s options for the chosen model. P is how they meet the pin. A is the line where the cache clock stands. C is the reply&rsquo;s usage line. A grey tag names the open decision a frame depends on.</p>
+
+<div id="frames"></div>
+
+<script>
+const icon = (name, size = 15) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const diamond = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L14.5 8 8 14.5 1.5 8 8 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+const SUB = 'chapters/chapter-01.md · v1 · 1,166 words';
+const SESSION = 'Chapter 1 · Polish pass, second read of the fall';
+const MODEL = 'GPT-5.6 Terra';
+const TOKENS = '215,675';
+const BALANCE = '$ 9.90';
+
+const TOKENS_TIP = `Total tokens processed by every Prose Minion request in this VS Code window, across all turns, tabs and tools. It isn&rsquo;t what&rsquo;s cached, and it isn&rsquo;t this room&rsquo;s context.<small>Prompt 201,330 · completion 14,345. Retained history is counted again each time it is sent.</small>`;
+
+/** The model chip. `pin`: undefined (today, no pin) | 'off' | 'on' | 'gone'. */
+function modelChip({ model = MODEL, pin, setting }) {
+  const trigger = (alert) => `
+    <div class="model-selector">
+      <button type="button" class="model-selector-trigger">
+        ${alert ? icon('alert', 14) : ''}<span class="model-selector-current">${model}</span>${icon('chevDown', 15)}
+      </button>
+    </div>`;
+  if (pin === undefined) {
+    return trigger(false);
+  }
+  const pinned = pin !== 'off';
+  const note = pin === 'gone'
+    ? '<span class="pm-ws-model-pin-note">Not available</span>'
+    : pinned && setting ? `<span class="pm-ws-model-pin-note">Workshop setting: <b>${setting}</b></span>` : '';
+  return `
+    <div class="pm-ws-model-pin-group${pinned ? ' pm-ws-model-pinned' : ''}${pin === 'gone' ? ' pm-ws-model-gone' : ''}">
+      <div class="pm-ws-model-pin-row">
+        ${trigger(pin === 'gone')}
+        <button type="button" class="pm-ws-model-pin">${icon('pin', 13)}${pinned ? 'Pinned' : 'Pin'}</button>
+      </div>
+      ${note}
+    </div>`;
+}
+
+/** `status`: true keeps today's token and balance chips in the header. */
+function header({ status, model, pin, setting }) {
+  return `
+  <header class="pm-ws-header${status ? '' : ' pm-ws-header-roomy'}">
+    <div class="pm-ws-brand">
+      <div class="pm-ws-logo"><span class="mk-logo-tile">pm</span></div>
+      <div>
+        <div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion · Assistant</div>
+        <h1 class="pm-ws-title">Workshop</h1>
+        <p class="pm-ws-subtitle">${icon('doc', 12)} ${SUB}</p>
+      </div>
+    </div>
+    <div class="pm-ws-header-actions">
+      <button class="pm-ws-persona-trigger" type="button">${icon('person', 15)} Jill</button>
+      <div class="pm-ws-sessions-menu-wrap">
+        <button class="pm-ws-reset pm-ws-sessions-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          ${icon('book', 14)}<span class="pm-ws-sessions-trigger-label">${SESSION}</span>${icon('chevDown', 13)}
+        </button>
+        <span class="pm-ws-named-save-state" role="status"><span></span>Saved</span>
+      </div>
+      ${modelChip({ model, pin, setting })}
+      ${status ? `
+      <div class="pm-ws-balance"><span class="pm-ws-balance-label">Window tokens</span><span class="pm-ws-balance-val">${TOKENS}</span></div>
+      <div class="pm-ws-balance"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span><span class="pm-ws-balance-label">OpenRouter</span><span class="pm-ws-balance-val">${BALANCE}</span></div>` : ''}
+    </div>
+  </header>`;
+}
+
+const toggle = '<button type="button" role="switch" aria-checked="false" class="pm-ws-comp-pill pm-ws-comp-selected-toggle"><span class="pm-ws-comp-selected-toggle-mark" aria-hidden="true"></span>Include selected text</button>';
+const right = `
+  <div class="pm-ws-comp-right">
+    <button class="pm-ws-comp-pill pm-ws-mode-chip" type="button">${diamond}<span class="pm-ws-mode-chip-label">Balanced</span><span class="pm-ws-mode-chip-sub">AMPLIFIED</span></button>
+    <button class="pm-ws-comp-pill" type="button">${icon('sparkle', 13)} Widgets</button>
+    <button class="pm-ws-comp-pill" type="button">${icon('grid', 13)} Tools</button>
+    <button class="pm-ws-comp-send" type="submit" aria-label="Send message to Jill">${icon('send', 16)}</button>
+  </div>`;
+const hint = '<p class="pm-ws-composer-hint" id="mk-hint">Enter to send · <span class="pm-ws-hint-key">Shift+Enter</span> for a new line</p>';
+const textarea = '<textarea class="pm-ws-comp-input" rows="2" placeholder="Continue with Jill…" aria-label="Message Jill" aria-describedby="mk-hint"></textarea>';
+const add = `<div class="pm-ws-comp-add-wrap"><button class="pm-ws-comp-add" type="button" aria-label="Add context">${icon('plus', 18)}</button></div>`;
+
+/** Today's composer: the cache clock in the row, the hint alone below. */
+const composerBefore = () => `
+  <div class="pm-ws-composer-wrap" style="container-type: normal">
+    <form class="pm-ws-composer">
+      ${textarea}
+      <div class="pm-ws-comp-controls">
+        ${add}
+        <span class="pm-ws-comp-cache-group"><span class="pm-ws-comp-cache">${icon('clock', 12)} Est. Cache Time Remaining: 30 min</span></span>
+        ${toggle}
+        ${right}
+      </div>
+    </form>
+    ${hint}
+  </div>`;
+
+/** The proposed composer. `tip` draws the Tokens Processed tooltip open. */
+const composerAfter = ({ cache = '30 min', tip = false, metaNote = false } = {}) => `
+  <div class="pm-ws-composer-wrap">
+    <form class="pm-ws-composer">
+      ${textarea}
+      <div class="pm-ws-comp-controls pm-ws-comp-controls-v2">
+        ${add}
+        ${toggle}
+        ${right}
+      </div>
+    </form>
+    <div class="pm-ws-composer-foot">
+      <span class="pm-ws-foot-left">
+        ${cache ? `<button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cache" aria-expanded="false">${icon('clock', 12)} Est. Cache Time Remaining: ${cache}</button>` : ''}
+        ${metaNote ? '<span class="pm-ws-foot-note">Meta does not guarantee the cache window.</span>' : ''}
+      </span>
+      ${hint}
+      <span class="pm-ws-foot-right">
+        <button type="button" class="pm-ws-foot-stat${tip ? ' mk-focus' : ''}" aria-expanded="${tip}" aria-describedby="mk-tokens-tip">
+          Tokens Processed <b>${TOKENS}</b>
+          ${tip ? `<span class="pm-ws-foot-tip" role="tooltip" id="mk-tokens-tip">${TOKENS_TIP}</span>` : ''}
+        </button>
+        <button type="button" class="pm-ws-foot-stat" aria-expanded="false"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span>OpenRouter <b>${BALANCE}</b></button>
+      </span>
+    </div>
+  </div>`;
+
+const reply = `
+  <div class="pm-ws-turn pm-ws-turn-assistant">
+    <div class="pm-ws-turn-head">
+      <span class="pm-ws-eyebrow">${icon('person', 12)} Jill <span class="pm-ws-turn-model">· ${MODEL}</span></span>
+      <span class="pm-ws-turn-usage-group"><span class="pm-ws-turn-usage">6,204 processed</span></span>
+    </div>
+    <div class="pm-ws-turn-body"><p>The cupboard list could lose one jar. Orange marmalade does the work alone; the second label slows the fall without adding to it.</p></div>
+  </div>`;
+
+/** The split, with the rail as it stands at this width: open above 900px, a strip at and below. */
+function split(main) {
+  const wide = window.innerWidth > 900;
+  const rail = wide
+    ? '<aside class="pm-ws-rail"><span class="mk-rail-ghost">Session rail</span></aside>'
+    : '<aside class="pm-ws-rail pm-ws-rail-collapsible pm-ws-rail-collapsed"><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span></aside>';
+  return `<div class="pm-ws-split pm-ws-split-collapsible${wide ? '' : ' pm-ws-split-rail-collapsed'}">${rail}<section class="pm-ws-main"><div class="pm-ws-thread">${main.thread}</div>${main.composer}</section></div>`;
+}
+
+const root = (inner) => `<div class="mk-root"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws">${inner}</div></div></div>`;
+const frame = (id, title, lede, body) => `<section class="mk-frame" id="${id}"><h2>${title}</h2><p>${lede}</p>${body}</section>`;
+
+/* ---------- #47's templates ---------- */
+const dep = (text) => `<span class="mk-dep">${text}</span>`;
+const later = '<span class="mk-later">LATER</span>';
+
+/** One option of a segmented control. `state`: 'on' | 'off' | 'none' (not offered). */
+const opt = (label, small, state) => `
+  <button type="button" role="radio" class="mb-seg-opt" aria-checked="${state === 'on'}" ${state === 'none' ? 'aria-disabled="true"' : ''}>
+    ${label}${small ? `<small>${small}</small>` : ''}
+  </button>`;
+const seg = (name, options) => `<div class="mb-seg" role="radiogroup" aria-label="${name}">${options.join('')}</div>`;
+
+/** The chosen model's options. `tiers` and `levels` are arrays of [label, small, state]. */
+function choice({ model, tiers, tierNote, tierNoteChange, levels, levelText, quiet }) {
+  const body = quiet
+    ? `<div class="mb-choice-quiet">${quiet}</div>`
+    : `
+    <div class="mb-choice-row">
+      <span class="mb-choice-label" id="mk-tier">Speed &amp; price</span>
+      ${seg('Speed and price', tiers.map((t) => opt(...t)))}
+      ${tierNote ? `<p class="mb-choice-note${tierNoteChange ? ' is-change' : ''}">${tierNote}</p>` : ''}
+    </div>
+    <div class="mb-choice-row">
+      <span class="mb-choice-label">Reasoning</span>
+      ${levels ? seg('Reasoning', levels.map((l) => opt(...l))) : `<span class="mb-choice-quiet">${levelText}</span>`}
+    </div>`;
+  return `
+  <div class="mb-choice" role="group" aria-label="Options for ${model}">
+    <div class="mb-choice-head"><span class="mb-choice-model">${model}</span><span class="mb-choice-scope">For the Workshop</span></div>
+    ${body}
+  </div>`;
+}
+
+const NEON_TIERS = (on) => [['Economy', '−50%', on === 'e' ? 'on' : 'off'], ['Standard', '', on === 's' ? 'on' : 'off'], ['Fast', '+80%', on === 'f' ? 'on' : 'off']];
+const NEON_LEVELS = (on) => ['Low', 'Medium', 'High', 'Extra high'].map((l) => [l, '', l === on ? 'on' : 'off']);
+
+const card = ({ name, price, badges, desc, selected, chips = '' }) => `
+  <button type="button" class="tm-card mb-card ${selected ? 'selected' : ''}">
+    ${selected ? `<span class="mb-selected" aria-hidden="true">${icon('check', 13)}</span>` : ''}
+    <span class="mb-card-head"><span class="tm-n">${name}</span>
+      <span class="mb-price"><strong>${price[0]}</strong><span>/</span><strong>${price[1]}</strong><em>per 1M</em></span></span>
+    <span class="mb-badges">${badges.map((b) => `<span class="mb-badge${b[1] ? ' ' + b[1] : ''}">${b[0]}</span>`).join('')}${chips}</span>
+    <span class="tm-d mb-desc">${desc}</span>
+  </button>`;
+
+const NEON_CARD = (extra = {}) => card({ name: 'Gemini 4 Neon', price: ['$3.00', '$15.00'], badges: [['Gemini 4'], ['Oct 2026'], ['1M ctx', 'accent'], ['params undisclosed', 'parameter undisclosed']], desc: 'Google&rsquo;s flagship reasoning model, with a long window.', selected: true, ...extra });
+const OPUS_CARD = (extra = {}) => card({ name: 'Claude Opus 5.5', price: ['$5.00', '$25.00'], badges: [['Opus'], ['Sep 2026'], ['500K ctx', 'accent'], ['params undisclosed', 'parameter undisclosed']], desc: 'Anthropic&rsquo;s most capable Opus.', ...extra });
+const DEEPSEEK_CARD = (extra = {}) => card({ name: 'DeepSeek V4.1', price: ['$0.60', '$2.20'], badges: [['DeepSeek'], ['Aug 2026'], ['262K ctx', 'accent'], ['1.2T params']], desc: 'An open-weight reasoning model, served by several hosts.', ...extra });
+
+/** The picker. `filter` and `chips` draw the later pass. */
+function picker({ bar, cards, filter = false }) {
+  return `
+  <div class="tm-backdrop" role="dialog" aria-modal="true" aria-label="Assistant Model browser">
+    <div class="tm mb">
+      <div class="tm-head mb-head">
+        <div><div class="pm-eyebrow">Assistant Model</div><div class="tm-title">Choose a Model</div>
+          <div class="tm-subtitle">Live OpenRouter pricing and context, with curated parameter disclosures.</div></div>
+        <button type="button" class="btn ghost tm-close" aria-label="Close">${icon('x', 16)}</button>
+      </div>
+      <label class="mb-search" aria-label="Search models">${icon('search', 15)}<input type="search" placeholder="Search models, providers, families, sizes..."></label>
+      <div class="mb-pivots" role="tablist" aria-label="Model grouping">
+        <button type="button" class="mb-pivot active">Provider</button><button type="button" class="mb-pivot">Family</button><button type="button" class="mb-pivot">Release date</button>
+      </div>
+      <div class="mb-chips" aria-label="Model groups">
+        <button type="button" class="mb-chip active">All <span>133</span></button><button type="button" class="mb-chip">Google <span>14</span></button><button type="button" class="mb-chip">Anthropic <span>11</span></button><button type="button" class="mb-chip">OpenAI <span>22</span></button>
+        ${filter ? `<button type="button" class="mb-chip" aria-pressed="false" style="margin-left:auto">Has Economy <span>41</span></button>` : ''}
+      </div>
+      <div class="mb-list"><div class="pm-rule-row mb-rule"><span class="pm-eyebrow">Google</span><span class="mb-count">14</span></div><div class="mb-grid">${cards}</div></div>
+      ${bar}
+      <div class="mb-foot"><span class="mb-live-dot"></span><span>OpenRouter</span><span>133 models</span><span>prices per 1M tokens (input / output)</span><button type="button" class="mb-choice-done">Done</button></div>
+    </div>
+  </div>`;
+}
+
+/** The header's model chip with a tier tag. `pin`: 'off' | 'on'. */
+function chip47({ tier, pin, note }) {
+  const pinned = pin === 'on';
+  const tag = tier ? `<span class="pm-ws-model-tier${tier === 'Fast' ? ' pm-ws-model-tier-fast' : ''}">${tier}</span>` : '';
+  return `
+    <div class="pm-ws-model-pin-group${pinned ? ' pm-ws-model-pinned' : ''}">
+      <div class="pm-ws-model-pin-row">
+        <div class="model-selector"><button type="button" class="model-selector-trigger"><span class="model-selector-current">Gemini 4 Neon</span>${tag}${icon('chevDown', 15)}</button></div>
+        <button type="button" class="pm-ws-model-pin">${icon('pin', 13)}${pinned ? 'Pinned' : 'Pin'}</button>
+      </div>
+      ${note ? `<span class="pm-ws-model-pin-note">Workshop setting: <b>${note}</b></span>` : ''}
+    </div>`;
+}
+const header47 = (chip) => `
+  <header class="pm-ws-header pm-ws-header-roomy">
+    <div class="pm-ws-brand"><div class="pm-ws-logo"><span class="mk-logo-tile">pm</span></div>
+      <div><div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion · Assistant</div><h1 class="pm-ws-title">Workshop</h1><p class="pm-ws-subtitle">${icon('doc', 12)} ${SUB}</p></div></div>
+    <div class="pm-ws-header-actions">
+      <button class="pm-ws-persona-trigger" type="button">${icon('person', 15)} Jill</button>
+      <div class="pm-ws-sessions-menu-wrap"><button class="pm-ws-reset pm-ws-sessions-trigger" type="button">${icon('book', 14)}<span class="pm-ws-sessions-trigger-label">${SESSION}</span>${icon('chevDown', 13)}</button>
+        <span class="pm-ws-named-save-state" role="status"><span></span>Saved</span></div>
+      ${chip}
+    </div>
+  </header>`;
+
+/** The composer with the footer's left side in one of three states. */
+function composer47({ left }) {
+  const stats = `
+      <span class="pm-ws-foot-right">
+        <button type="button" class="pm-ws-foot-stat">Tokens Processed <b>${TOKENS}</b></button>
+        <button type="button" class="pm-ws-foot-stat"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span>OpenRouter <b>${BALANCE}</b></button>
+      </span>`;
+  const cold = left.cold !== undefined;
+  const leftHtml = cold
+    ? `<button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cold" id="mk-cold">${icon('clock', 12)}<span>The cache has likely expired; this turn reads the room at full price${left.cold ? `, <b>≈ ${left.cold}</b>` : ''}.</span></button>`
+    : `<button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cache">${icon('clock', 12)} Est. Cache Time Remaining: ${left.clock}</button>`;
+  return `
+  <div class="pm-ws-composer-wrap">
+    <form class="pm-ws-composer">${textarea}<div class="pm-ws-comp-controls pm-ws-comp-controls-v2">${add}${toggle}${right}</div></form>
+    <div class="pm-ws-composer-foot${cold ? ' has-cold-line' : ''}"><span class="pm-ws-foot-left">${leftHtml}</span>${hint}${stats}</div>
+  </div>`;
+}
+
+/** A reply with #44's time and #47's usage line. `usage` is an array of [text, class]. */
+function reply47({ time = 'Nov 28, Saturday 11:10 AM', usage, tip = '', fallback = '', text }) {
+  return `
+  <div class="pm-ws-turn pm-ws-turn-assistant">
+    <div class="pm-ws-turn-head">
+      <span class="pm-ws-eyebrow">${icon('person', 12)} Jill <span class="pm-ws-turn-model">· Gemini 4 Neon</span><time class="pm-ws-turn-time">· ${time}</time></span>
+      <button type="button" class="pm-ws-turn-usage-line${tip ? ' mk-focus' : ''}">${usage.map((u) => `<span class="${u[1] || ''}">${u[0]}</span>`).join('')}${tip}</button>
+    </div>
+    ${fallback ? `<div class="pm-ws-turn-fallback">${icon('info', 12)} ${fallback}</div>` : ''}
+    <div class="pm-ws-turn-body"><p>${text}</p></div>
+  </div>`;
+}
+const T1 = 'The cupboard list could lose one jar. Orange marmalade does the work alone; the second label slows the fall without adding to it.';
+const T2 = 'I read chapter two beside it. The pool of tears repeats the cupboard&rsquo;s trick: a list that slows the scene. Here it earns its length, because Alice is stuck.';
+const T3 = 'The Rabbit&rsquo;s return is the first time someone else sets the pace. I would keep his muttering whole.';
+
+const ROUNDS_TIP = `
+  <span class="pm-ws-usage-tip" role="tooltip">
+    <table>
+      <thead><tr><th>Call</th><th>Fresh</th><th>Cached</th><th>Out</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>1 · asked to read a file</td><td>2,104</td><td>148,210</td><td>612</td><td>$0.019</td></tr>
+        <tr><td>2 · asked to read a file</td><td>9,340</td><td>148,210</td><td>540</td><td>$0.029</td></tr>
+        <tr><td>3 · the reply</td><td>7,912</td><td>157,550</td><td>2,480</td><td>$0.042</td></tr>
+      </tbody>
+      <tfoot><tr><td>3 calls, Economy</td><td>19,356</td><td>453,970</td><td>3,632</td><td>$0.090</td></tr></tfoot>
+    </table>
+    <p>Out includes 1,940 reasoning tokens. Cost is what OpenRouter billed.</p>
+  </span>`;
+
+const frames = [
+  frame('b1', 'B1 · The picker, with the chosen model&rsquo;s options',
+    `A bar docked above the picker&rsquo;s foot, for the model that is checked. It is never at the top: the picker chooses a model first, and these options depend on it. Picking a card no longer closes the picker; <b>Done</b> does. ${dep('decision 3: saved per scope&rsquo;s model')}`,
+    root(`<div class="mk-modal-stage">${header47(chip47({ tier: 'Economy', pin: 'off' }))}</div>`
+      + picker({ cards: NEON_CARD() + OPUS_CARD(), bar: choice({ model: 'Gemini 4 Neon', tiers: NEON_TIERS('e'), levels: NEON_LEVELS('Low') }) }))),
+
+  frame('b2', 'B2 · The bar&rsquo;s states',
+    'The bar alone, for different models and moments. A tier the model doesn&rsquo;t have is shown and said, never hidden.',
+    root(`<div class="mk-bars">
+      <div class="mk-bar-cap">Standard, the default</div>
+      <div class="mk-bar">${choice({ model: 'Gemini 4 Neon', tiers: NEON_TIERS('s'), levels: NEON_LEVELS('Low') })}</div>
+      <div class="mk-bar-cap">Just changed, with a Workshop room open</div>
+      <div class="mk-bar">${choice({ model: 'Gemini 4 Neon', tiers: NEON_TIERS('e'), tierNote: 'A new speed starts a new cache. In an open room, the next turn reads at full price once.', tierNoteChange: true, levels: NEON_LEVELS('Low') })}</div>
+      <div class="mk-bar-cap">A model with Fast only (Anthropic)</div>
+      <div class="mk-bar">${choice({ model: 'Claude Opus 5.5', tiers: [['Economy', 'not offered', 'none'], ['Standard', '', 'on'], ['Fast', '+60%', 'off']], levels: [['Off', '', 'off'], ['Low', '', 'on'], ['Medium', '', 'off'], ['High', '', 'off']] })}</div>
+      <div class="mk-bar-cap">An open-weight model ${dep('decision 4, the lean: Economy left out')}</div>
+      <div class="mk-bar">${choice({ model: 'DeepSeek V4.1', tiers: [['Economy', 'not offered', 'none'], ['Standard', '', 'on'], ['Fast', '+35%', 'off']], tierNote: 'Economy isn&rsquo;t offered for open-weight models yet: their discounted hosts run reduced-precision builds.', levels: [['Low', '', 'on'], ['Medium', '', 'off'], ['High', '', 'off']] })}</div>
+      <div class="mk-bar-cap">The same model ${dep('decision 4, the other answer: Economy with its note')}</div>
+      <div class="mk-bar">${choice({ model: 'DeepSeek V4.1', tiers: [['Economy', '−40%', 'on'], ['Standard', '', 'off'], ['Fast', '+35%', 'off']], tierNote: 'Economy runs this model on a reduced-precision build (fp8). Replies may differ from Standard&rsquo;s.', levels: [['Low', '', 'on'], ['Medium', '', 'off'], ['High', '', 'off']] })}</div>
+      <div class="mk-bar-cap">Fast not yet timed ${dep('decision 5, the lean: time it before offering')}</div>
+      <div class="mk-bar">${choice({ model: 'Gemini 4 Neon', tiers: [['Economy', '−50%', 'off'], ['Standard', '', 'on'], ['Fast', 'not offered yet', 'none']], levels: NEON_LEVELS('Low') })}</div>
+      <div class="mk-bar-cap">A model with one tier and no reasoning</div>
+      <div class="mk-bar">${choice({ model: 'Mistral Small 4', tiers: [['Economy', 'not offered', 'none'], ['Standard', '', 'on'], ['Fast', 'not offered', 'none']], levelText: 'This model doesn&rsquo;t reason.' })}</div>
+      <div class="mk-bar-cap">Checking what the model offers</div>
+      <div class="mk-bar">${choice({ model: 'GPT-6.2 Sol', quiet: 'Checking what this model offers…' })}</div>
+      <div class="mk-bar-cap">The check failed</div>
+      <div class="mk-bar">${choice({ model: 'GPT-6.2 Sol', quiet: 'Couldn&rsquo;t check what this model offers. It runs at Standard, with its own default reasoning. <button type="button">Try again</button>' })}</div>
+    </div>`)),
+
+  frame('b3', `B3 · Tier chips on every card, and the filter ${later}`,
+    'Needs every model&rsquo;s endpoints call (about 130), so it waits for a background pass cached per window. Until a card&rsquo;s tiers are known it shows no chip, never a guess.',
+    root(`<div class="mk-modal-stage" style="min-height:700px"></div>`
+      + picker({ filter: true, cards: NEON_CARD({ chips: '<span class="mb-badge tier">Economy</span><span class="mb-badge tier-fast">Fast</span>' }) + OPUS_CARD({ chips: '<span class="mb-badge tier-fast">Fast</span>' }), bar: choice({ model: 'Gemini 4 Neon', tiers: NEON_TIERS('e'), levels: NEON_LEVELS('Low') }) }))),
+
+  frame('p1', 'P · The header&rsquo;s model chip, on Economy at Low',
+    `The tier shows on the chip when it isn&rsquo;t Standard. The reasoning level is in the tooltip and the accessible name only. A pin is the model, its tier and its level. ${dep('decision 3')}`,
+    '<div class="mk-sub">Unpinned, following the setting</div>'
+    + root(header47(chip47({ tier: 'Economy', pin: 'off' })) + '<div class="mk-tip" style="right:24px; top:64px">Browse assistant model options. Current model: Gemini 4 Neon, Economy, Low reasoning.</div><div style="height:30px"></div>')
+    + '<div class="mk-sub">Pinned</div>'
+    + root(header47(chip47({ tier: 'Economy', pin: 'on' })) + '<div class="mk-tip" style="right:24px; top:64px">This session stays on Gemini 4 Neon, Economy, Low reasoning. Press to unpin and follow the Workshop setting.</div><div style="height:44px"></div>')
+    + '<div class="mk-sub">Pinned, and the setting has moved to Standard at Medium</div>'
+    + root(header47(chip47({ tier: 'Economy', pin: 'on', note: 'Standard · Medium reasoning' })))
+    + '<div class="mk-sub">Standard: no tag</div>'
+    + root(header47(chip47({ pin: 'off' })))),
+
+  frame('a1', 'A · The clock running',
+    `A Google model&rsquo;s clock starts only on an observed cache read, from a 180-second guideline. ${dep('decision 1')}`,
+    root(header47(chip47({ tier: 'Economy', pin: 'off' })) + split({ thread: reply47({ usage: [['Economy', 'pm-ws-usage-tier'], ['$0.011', 'pm-ws-usage-cost'], ['1,963 fresh'], ['16,319 cached', 'pm-ws-usage-cached']], text: T1 }), composer: composer47({ left: { clock: '2 min' } }) }))),
+
+  frame('a2', 'A · The clock has run out: the line',
+    `Passive: it changes nothing, asks nothing, and Send works as ever. It takes the clock&rsquo;s place at the footer&rsquo;s left, and the Enter hint yields to it. ${dep('decision 7: a passive line, never a confirmation')}`,
+    root(header47(chip47({ pin: 'off' })) + split({ thread: reply47({ usage: [['$0.094', 'pm-ws-usage-cost'], ['5,012 fresh'], ['145,300 cached', 'pm-ws-usage-cached']], text: T1 }), composer: composer47({ left: { cold: '$0.45' } }) }))
+    + '<div class="mk-sub">The price isn&rsquo;t known (no live price for the model)</div>'
+    + root(split({ thread: '', composer: composer47({ left: { cold: '' } }) }))),
+
+  frame('c1', 'C · The reply&rsquo;s usage line',
+    'Tier, cost, then fresh split from cached, for the whole turn. It sits where &ldquo;N processed&rdquo; and &ldquo;N cached&rdquo; sit today, beside the model and the time #44 adds.',
+    root(split({ thread:
+      reply47({ time: 'Nov 28, Saturday 11:10 AM', usage: [['Economy', 'pm-ws-usage-tier'], ['$0.011', 'pm-ws-usage-cost'], ['1,963 fresh'], ['16,319 cached', 'pm-ws-usage-cached']], text: T1 })
+      + reply47({ time: 'Nov 28, Saturday 11:14 AM', usage: [['Economy', 'pm-ws-usage-tier'], ['$0.090', 'pm-ws-usage-cost'], ['3 calls'], ['19,356 fresh'], ['453,970 cached', 'pm-ws-usage-cached']], tip: ROUNDS_TIP, text: T2 })
+      + '<div style="height:120px"></div>',
+      composer: '' }))
+    + '<div class="mk-sub">Economy was busy</div>'
+    + root(split({ thread:
+      reply47({ time: 'Nov 30, Monday 2:41 PM', usage: [['Standard', 'pm-ws-usage-tier-fallback'], ['$0.022', 'pm-ws-usage-cost'], ['1,963 fresh'], ['16,319 cached', 'pm-ws-usage-cached']], fallback: 'Economy was busy; sent at the standard price.', text: T3 })
+      + reply47({ time: 'Nov 30, Monday 2:44 PM', usage: [['$0.503', 'pm-ws-usage-cost'], ['150,204 fresh'], ['0 cached']], text: T1 }),
+      composer: '' })))
+];
+
+document.getElementById('frames').innerHTML = frames.join('');
+if (new URLSearchParams(location.search).get('theme') === 'light') {
+  document.body.classList.add('mk-light');
+}
+</script>
+</body>
+</html>
