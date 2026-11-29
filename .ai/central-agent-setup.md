@@ -431,6 +431,7 @@ useMessageRouter({
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |
 | useSettings | ConfigurationHandler | Settings, models, API keys |
+| useModelRunPreferences | ModelRunPreferencesRoute (in ConfigurationHandler) | Per-scope, per-model speed tier and reasoning effort in the model picker |
 | usePublishing | PublishingHandler | Publishing standards |
 | useSelection | UIHandler | Selection/paste operations |
 | useAccountBalance | AccountBalanceHandler | OpenRouter account balance |
@@ -445,7 +446,7 @@ useMessageRouter({
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
-| useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's passage-search card |
+| useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
 - ✅ Same domain boundaries on both sides
@@ -921,8 +922,9 @@ npm run test:watch
 npm run test:tier1
 ```
 
-**Test Inventory** (measured 2026-11-23 on `epic/passage-search-group-match` at `4346d0ef`, Passage Search Slice 5: Workshop Persona Tools and Passage Search, before either goes to `main`):
-- 1,025 suites / 14,529 tests / 60 snapshots (full `npx jest --maxWorkers=25%`)
+**Test Inventory** measured for Workshop Room Controls on 2026-11-29
+
+- 1,068 suites / 15,213 tests / 60 snapshots on the tree merged into the epic at `02e94fad`. [Full CI run](https://github.com/okeylanders/prose-minion-vscode/actions/runs/46276142067)
 - Coverage report saved to `coverage/` (gitignored)
 - Includes `__tests__/architecture/` guards that fail the build on boundary/contract drift
 
@@ -1045,6 +1047,34 @@ while Workshop features are under active development. Follow [ADR
   normalization into a widget-local codec. Widget pills remain session-owned;
   they do not need independent schema versions unless they become separately
   stored or decoded outside a Workshop session.
+
+- Room Controls keeps `schemaVersion: 2`. The turn fields `serviceTiers`
+  (requested and served tiers, including fallback), `inferenceCalls`
+  (per-call usage), and `replyPartStarts` (UTF-16 offsets into the stored
+  reply) are optional, exact, forward-only additions. Read older turns with
+  those fields absent. Test each addition against authentic pre-field named
+  and rolling sessions. The v2.16.0 reader can refuse a newer save that
+  contains these fields. [Released-reader results](.todo/epics/epic-workshop-room-controls-2026-11-29/release-compatibility.md)
+
+### Workshop room model controls
+
+- The picker stores speed tier and reasoning effort in
+  `proseMinion.modelRunPreferences`, keyed by scope and model id.
+  A room without a pin follows the Workshop scope. Pinning copies the
+  effective model id, tier and effort into the session's `pinnedModel`.
+  Rewind retains the room's current pin and Branch copies it. A model-only
+  pin uses Standard and the model's default reasoning. An unavailable pin
+  requires the writer to unpin before sending. [Room controls ADR](docs/adr/2026-11-29-workshop-room-controls.md)
+- Capture the initiating room's model and saved choices before the first
+  await and before stopping the run it replaces. `workshopPersonaAdmission`
+  resolves endpoint capabilities against that snapshot. Recheck cancellation
+  and pinned-model availability before dispatch. Pass the admitted model
+  through `AgentRunOptions.model` and the tier and reasoning through run
+  completion options for every round. Keep the engine feature-neutral.
+- `inferenceCalls` records each physical call once. Preserve provider-reported
+  zeroes and any usage observed before interruption or cancellation. Show a
+  whole-turn bill only when every call reports OpenRouter's billed `usage.cost`.
+  Composer prices and the cache clock are estimates.
 
 ### Workshop tab ownership
 
@@ -2027,6 +2057,15 @@ value means "nothing to report" may be left out.
     with no usable lens is still rejected. Logs carry counts only.
   - The lens validator and the saved lens format are unchanged.
 
+### Workshop split replies
+
+`completeWorkshopRun` extracts trailers before `parseWorkshopReplyParts`
+interprets a standalone `<prose-minion-split/>` outside Markdown code fences
+in a persona reply. Store one turn with marker-free content and the optional
+start offsets of parts two through four. Validate offsets against the stored
+content on load. Reactions may address a part. Copy, Save and Bookmark act
+on the whole reply. [Reply splitting addendum](docs/adr/2026-11-07-workshop-message-reactions.md#addendum-2026-11-29--one-persona-reply-drawn-as-several-messages)
+
 ### Workshop Message Reactions
 
 Follow [ADR 2026-11-07](docs/adr/2026-11-07-workshop-message-reactions.md)
@@ -2505,7 +2544,15 @@ card, or anything that writes `proseMinion.contextPaths.*`:
 
 Follow [ADR 2026-11-20](docs/adr/2026-11-20-passage-search.md) D16–D21 with
 D19a (Passage Search Slice 4) when touching a persona's passage-search
-request, its card, or how its results reach the persona:
+request, its card, or how its results reach the persona. The
+[Category Search addendum](docs/adr/2026-11-20-passage-search.md#addendum-2026-11-29--persona-category-search-requests)
+extends this same card to a persona's Category Search request.
+
+- `WorkshopPaidSearchPlan` adapts each search kind to Estimate and Run.
+  Category Search owns its category, scope options, candidate batches and
+  occurrence evidence. Passage Search owns its question and passage evidence.
+  The writer authorizes either search on the card. The sidebar retains its
+  independent run and cancellation.
 
 - **A persona asks; the writer runs.** A reply ends with at most one
   `<prose-minion-passage-search>`: `<question>` once, then 1 to `scopes` of
@@ -2550,7 +2597,7 @@ request, its card, or how its results reach the persona:
   finds no file of its group is `match-found-nothing`. It reads no file and
   prices nothing. A drop is typed, mapped in `WorkshopTrailerDropReasons`
   and counted on trailer outcomes' `passageSearch` side.
-- **Three optional, exact turn fields** (`WorkshopPassageSearchRecords`; no
+- **Three optional, exact Passage Search turn fields** (`WorkshopPassageSearchRecords`; no
   `schemaVersion` bump; fixture `workshop-session-v2-before-passage-search.json`):
   `passageSearchRequest` on the reply, `passageSearchResults` on a
   delivery's writer-role turn, `passageSearchDelivery` on the persona's
@@ -2563,7 +2610,7 @@ request, its card, or how its results reach the persona:
   and the directive's "Searched:" line, neutralized there. Transcript,
   export and logs stay counts only.
 - **Status is derived, never stored** (`workshopPassageSearchStatus`).
-  `delivered` reads only a `passageSearchDelivery` naming the card: a
+  For Passage Search, `delivered` reads a `passageSearchDelivery` naming the card: a
   request turn with no receipt after it is never delivered. `running` and
   `ready` belong to the initiating room's handler. The webview gets the host's `view`
   (`workshopTurnForWebview`); the receipt never leaves the host.
@@ -2579,7 +2626,9 @@ request, its card, or how its results reach the persona:
   (`passageSearchWords`). A change to the result is a change there.
 - **The price is never skipped.** `ESTIMATE` is a read. `RUN` plans again
   and runs only when the `planKey` equals the one sent; otherwise it
-  answers `price-changed` and sends nothing. One Workshop search per room. The room's handler owns its run slot and holds up to four unsent results.
+  answers `price-changed` and sends nothing. Passage Search and Category Search share one active run per room through
+  `WorkshopPassageSearchRunSlot`. Both use the same `WorkshopPassageSearchResults`
+  holder with four places across the two kinds.
 - **A search and its held result belong to one open room** (PR #296 F3).
   The coordinator announces every room replacement in the step that swaps
   the aggregate (`WorkshopOpenRoomInstance`, `onRoomReplaced`).
@@ -2591,7 +2640,7 @@ request, its card, or how its results reach the persona:
     apart: reopening a named session keeps it. Branch opens a separate tab,
     so the source keeps its searches and held results.
   - A Rewind keeps the instance, and keeps each result whose card the cut
-    left exactly as it was searched (question and scopes, unanswered), so a
+    left unanswered with its original kind, scopes and question or category options, so a
     Rewind that cut only the delivery's reply reads `ready` and Send needs
     no second search (D19). A revision or instance that moved with no word
     drops everything (`WorkshopPassageSearchResults.sync`).
@@ -2622,7 +2671,7 @@ request, its card, or how its results reach the persona:
     whatever the result says.
   - **Every send checks first,** nothing awaited before the dispatch
     (`WorkshopPassageSearchResults.deliver`).
-  - **At most `heldResults` (4) results a window.** One not yet delivered
+  - **At most `heldResults` (4) results per open room.** One not yet delivered
     is never evicted; a Run is refused before anything is planned while
     every place holds one (`results-full`), until Send or Discard frees a
     place (PR #296 F5).

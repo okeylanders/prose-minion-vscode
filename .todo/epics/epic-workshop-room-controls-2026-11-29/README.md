@@ -1,6 +1,6 @@
 # Epic: Workshop Room Controls
 
-**Status:** In design. [Room controls ADR](../../../docs/adr/2026-11-29-workshop-room-controls.md) · [Code and verification runway](runway.md).
+**Status:** Sprints 00–08 integrated in [PR #333](https://github.com/okeylanders/prose-minion-vscode/pull/333). [Room controls ADR](../../../docs/adr/2026-11-29-workshop-room-controls.md) · [Code and verification runway](runway.md).
 **Priority:** High: #47 cuts what a turn costs, by up to half and more.
 **Goal:** A room keeps the model, speed tier and reasoning level the writer chose. Each turn shows what it cost and whether it read the cache. The Workshop's header and footer have room to breathe. Then the bubble conveniences Okey grouped with them.
 
@@ -40,3 +40,12 @@
 ## Kickoff
 
 The prompt is in [kickoff-prompt.md](kickoff-prompt.md).
+
+## Integration review follow-ups
+
+- [Explain the speed used when endpoint discovery fails](../../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md)
+- [Explain missing Fresh input in turn usage](../../tech-debt/2026-11-29-workshop-fresh-input-unreported.md)
+- [Preserve a literal reply marker in quoted writer text](../../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md)
+- [Restore the OpenRouter client file header](../../tech-debt/2026-11-29-openrouter-client-file-docblock.md)
+
+The release check still needs a recorded warm Neon Economy Workshop turn with its billed cost.
