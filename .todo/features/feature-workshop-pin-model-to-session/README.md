@@ -1,7 +1,7 @@
 # Feature: Pin a Model to a Workshop Session
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and approved ([design.md](design.md), 2026-11-28), and so is the header and footer layout ([layout.md](layout.md), 2026-11-29), whose L1–L6 Okey decided as recommended. The pin design's eight open questions in design.md are still open. Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
+**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and approved ([design.md](design.md), 2026-11-28), and so is the header and footer layout ([layout.md](layout.md), 2026-11-29), whose L1–L6 Okey decided as recommended. Okey took the pin design's recommendations Q1–Q8 too (2026-11-29), so nothing in either design is open. Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
@@ -60,8 +60,8 @@
 
 [design.md](design.md) (2026-11-28) has the on-screen design: where the pin
 lives, every state with its copy and accessible names, how each surface
-reads the room's model, and eight open questions with a recommendation
-each. It proposes no product code.
+reads the room's model, and eight decisions (Q1–Q8, Okey took the
+recommendations on 2026-11-29). It proposes no product code.
 
 - **The pin is the right end of the header's model chip.** The chip names
   the room's model in place of the setting.
