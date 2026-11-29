@@ -184,6 +184,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   follow,
   notice,
 }) => {
+  const noticeId = React.useId();
   const [query, setQuery] = React.useState('');
   const [pivot, setPivot] = React.useState<ModelBrowserPivot>('provider');
   const [activeGroup, setActiveGroup] = React.useState('All');
@@ -234,7 +235,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   };
 
   return (
-    <div className="tm-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} onClick={onClose}>
+    <div className="tm-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} aria-describedby={notice ? noticeId : undefined} onClick={onClose}>
       <div className="tm mb" onClick={(event) => event.stopPropagation()}>
         <div className="tm-head mb-head">
           <div>
@@ -247,7 +248,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
           </button>
         </div>
 
-        {notice && <p className="tm-subtitle mb-room-notice">{notice}</p>}
+        {notice && <p id={noticeId} className="tm-subtitle mb-room-notice">{notice}</p>}
 
         <label className="mb-search" aria-label="Search models">
           <Icon name="search" size={15} />

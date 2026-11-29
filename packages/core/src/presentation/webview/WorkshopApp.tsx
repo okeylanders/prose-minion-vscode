@@ -615,8 +615,9 @@ export const WorkshopApp: React.FC = () => {
     : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
       ? 'Wait for the session to be ready.'
       : undefined;
-  const effectiveModelId = workshop.effectiveModel?.modelId
-    ?? modelsSettings.modelSelections.assistant ?? modelsSettings.settings.assistantModel;
+  const cacheEstimate = workshop.contextBudget?.cacheEstimate;
+  const effectiveCacheEstimate = cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+    ? cacheEstimate : undefined;
   const unpinUnavailableModel = () => {
     workshop.setModelPinned(false);
     modelPinRef.current?.focus();
@@ -1624,12 +1625,8 @@ export const WorkshopApp: React.FC = () => {
           onAddExcerpt={addExcerptByPaste}
           hasConversation={workshop.chatTarget.kind === 'host' ? workshop.hasHostConversation : true}
           recipientLabel={chatTargetLabel}
-          cacheRequestModelId={workshop.contextBudget?.cacheEstimate?.cacheRequestModelId}
-          estimatedCacheExpiresAt={
-            workshop.contextBudget?.cacheEstimate?.cacheRequestModelId
-              === effectiveModelId
-              ? workshop.contextBudget?.cacheEstimate?.estimatedCacheExpiresAt : undefined
-          }
+          cacheRequestModelId={effectiveCacheEstimate?.cacheRequestModelId}
+          estimatedCacheExpiresAt={effectiveCacheEstimate?.estimatedCacheExpiresAt}
           isRunning={workshop.isRunning}
           sessionReady={workshop.sessionReady}
           conversationBehavior={workshop.conversationBehavior}

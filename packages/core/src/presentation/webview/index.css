@@ -2905,7 +2905,7 @@ select:focus {
 
 .mb-room-notice {
   margin: 0;
-  padding: 0 20px 12px;
+  padding: 12px 22px 0;
 }
 
 .mb-search {

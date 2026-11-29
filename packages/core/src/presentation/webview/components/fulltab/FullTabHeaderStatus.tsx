@@ -15,7 +15,7 @@ const CHIP_LABELS: Readonly<Record<FullTabModelScope, string>> = {
   lightbox: 'Lightbox Model'
 };
 
-interface FullTabModelChipProps {
+export interface FullTabModelChipProps {
   models: Pick<
     UseModelsSettingsReturn,
     | 'modelOptions'
@@ -30,7 +30,7 @@ interface FullTabModelChipProps {
   selectorOverrides?: Pick<React.ComponentProps<typeof ModelSelector>, 'value' | 'trigger' | 'browserNotice'>;
 }
 
-export interface FullTabHeaderStatusProps extends FullTabModelChipProps {
+export interface FullTabHeaderStatusProps extends Omit<FullTabModelChipProps, 'selectorOverrides'> {
   tokens: Pick<UseTokenTrackingReturn, 'usage' | 'lastRequestCostUsd'>;
   balance: Pick<UseAccountBalanceReturn, 'openrouter'>;
 }

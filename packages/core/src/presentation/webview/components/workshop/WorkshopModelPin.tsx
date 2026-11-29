@@ -1,11 +1,11 @@
 import * as React from 'react';
 import type { WorkshopEffectiveModel } from '@messages';
-import { FullTabModelChip, type FullTabHeaderStatusProps } from '@components/fulltab/FullTabHeaderStatus';
+import { FullTabModelChip, type FullTabModelChipProps } from '@components/fulltab/FullTabHeaderStatus';
 import { Icon } from '@components/shared/Icon';
 import { WorkshopConfirmDialog } from './WorkshopConfirmDialog';
 
 interface WorkshopModelPinProps {
-  models: FullTabHeaderStatusProps['models'];
+  models: FullTabModelChipProps['models'];
   model?: WorkshopEffectiveModel;
   roomRevision: number;
   disabledReason?: string;
@@ -20,6 +20,7 @@ interface UnpinConfirmation {
   settingModelId: string;
 }
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
   models, model, roomRevision, disabledReason, announcement, pinRef, onSetPinned
 }) => {
@@ -88,7 +89,7 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
           type="button"
           className="pm-ws-model-pin"
           aria-label={pinLabel}
-          aria-disabled={Boolean(disabledReason)}
+          aria-disabled={!model || Boolean(disabledReason)}
           aria-describedby={disabledReason ? reasonId : undefined}
           title={disabledReason ?? pinTitle}
           onClick={toggle}
@@ -121,6 +122,7 @@ interface WorkshopModelPinUnavailableProps {
   onUnpin: () => void;
 }
 
+// eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopModelPinUnavailable: React.FC<WorkshopModelPinUnavailableProps> = ({
   model, disabledReason, onUnpin
 }) => {

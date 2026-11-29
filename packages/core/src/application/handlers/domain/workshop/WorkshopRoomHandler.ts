@@ -1284,7 +1284,7 @@ export class WorkshopRoomHandler {
     }
 
     const roomReader = targetPlan.participantOwner;
-    const model = roomReader ? this.admitPersonaModel('workshop.send_message') : undefined;
+    const model = roomReader ? this.admitPersonaModel('workshop.send_message', !!executeOptions?.onModelRefused) : undefined;
     if (roomReader && model === undefined) {
       executeOptions?.onModelRefused?.();
       return { committed: false, refusalReason: 'model-unavailable' };
@@ -1918,11 +1918,12 @@ export class WorkshopRoomHandler {
     return resolveWorkshopEffectiveModel(this.session.getPinnedModel(), this.readSettingModel());
   }
 
-  private admitPersonaModel(source: ErrorSource): string | undefined {
+  private admitPersonaModel(source: ErrorSource, composerSend = false): string | undefined {
     const effective = this.readEffectiveRoomModel();
     if (effective.pinned && effective.available === false) {
       this.refreshModelState();
-      this.sendError(source, `${effective.label} is no longer available. Unpin the model to send again.`);
+      const reason = `This session's pinned model, ${effective.label}, is no longer available. Unpin above to continue.`;
+      this.sendError(source, composerSend ? `Not sent. ${reason} The message is back in the composer.` : reason);
       return undefined;
     }
     const modelId = effective.modelId.trim();
