@@ -165,8 +165,19 @@ describe('Workshop session model pin', () => {
     const unpin = { ...request, pinned: false };
     expect(await coordinator.setModelPin(unpin, projected(session, 'other'), idle)).toBe('model-changed');
     expect(session.getPinnedModel()).toEqual({ modelId, serviceTier: 'standard' });
-    expect(await coordinator.setModelPin({ ...unpin, settingModelId: 'other' }, projected(session, 'other'), idle)).toBe('updated');
+    expect(await coordinator.setModelPin({ ...unpin, settingModelId: 'other', unpinMode: 'confirmed' }, projected(session, 'other'), idle)).toBe('updated');
     await coordinator.flush();
     expect((await store.readCurrent())?.workshop).not.toHaveProperty('pinnedModel');
+  });
+
+  it.each([true, undefined, false])('rechecks recovery Unpin when the latest catalog availability is %s', async available => {
+    const { session, coordinator } = setupCoordinator();
+    await coordinator.initialize();
+    session.setPinnedModel({ modelId });
+    const request = { modelId, settingModelId: 'other', pinned: false, roomRevision: session.readRoomRevision(),
+      unpinMode: 'unavailable' as const };
+    expect(await coordinator.setModelPin(request, () => ({ ...projected(session, 'other')(), available }), idle))
+      .toBe(available === false ? 'updated' : 'unpin-confirmation-required');
+    expect(session.getPinnedModel()).toEqual(available === false ? undefined : { modelId });
   });
 });

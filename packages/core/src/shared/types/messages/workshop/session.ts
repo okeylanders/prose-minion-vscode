@@ -633,6 +633,8 @@ export interface WorkshopPinnedModel extends ModelRunPreferences {
   modelId: string;
 }
 
+export type WorkshopUnpinMode = 'confirmed' | 'unavailable';
+
 export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPreferences & {
   settingServiceTier?: ModelServiceTier;
   settingReasoningEffort?: ModelReasoningEffort;
@@ -641,6 +643,8 @@ export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPref
   /** The model on the chip and the setting shown when the writer acted. */
   modelId: string;
   settingModelId: string;
+  /** Model-changing Unpin requires fresh confirmation or a still-unavailable pin. */
+  unpinMode?: WorkshopUnpinMode;
 }> {
   type: MessageType.WORKSHOP_SET_MODEL_PIN;
 }

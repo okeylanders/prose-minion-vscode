@@ -388,9 +388,12 @@ export class MessageHandler {
         id => readModelRunPreferences(this.platform.settings, 'assistant', id),
         prepareWorkshopModelCapabilities
       );
-      this.disposeModelCapabilitiesListener = onModelRunCapabilitiesChanged(() => this.workshopHandler?.refreshModelState());
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
+    this.disposeModelCapabilitiesListener = onModelRunCapabilitiesChanged(() => {
+      this.workshopHandler?.refreshModelState();
+      void this.configurationHandler.refreshModelBrowserPrices();
+    });
     // Lightbox editor tab (ADR 2026-10-19 D10) — the 13th domain, composed
     // like the others. The shell owns the file picker; the service owns boards.
     this.lightboxHandler = new LightboxHandler(

@@ -12,7 +12,8 @@ describe('live model context windows', () => {
       { id: 'fake/invalid', context_length: 0 }
     ] }) }) as never;
     await OpenRouterModels.fetchModels();
-    expect(OpenRouterModels.getCachedContextLength(' ~anthropic/claude-sonnet-5:extended ')).toBe(1_000_000);
+    expect(OpenRouterModels.getCachedContextLength(' ~anthropic/claude-sonnet-5:floor ')).toBe(1_000_000);
+    expect(OpenRouterModels.getCachedContextLength('~anthropic/claude-sonnet-5:extended')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/fallback')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/invalid')).toBeUndefined();
     expect(OpenRouterModels.getCachedContextLength('fake/unknown')).toBeUndefined();
@@ -20,6 +21,26 @@ describe('live model context windows', () => {
 
   it('leaves an unpopulated catalog unknown rather than assuming a 200K window', () => {
     expect(OpenRouterModels.getCachedContextLength('anthropic/claude-sonnet-5')).toBeUndefined();
+  });
+
+  it('requires exact availability for variants while retaining genuine routing aliases', async () => {
+    const paid = 'inclusionai/ling-3.2-flash';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ data: [{ id: paid }, { id: '~custom/prose' }] })
+    }) as never;
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBeUndefined();
+    await OpenRouterModels.fetchModels();
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBe(false);
+    for (const suffix of [':nitro', ':floor', ':exacto']) {
+      expect(OpenRouterModels.getCachedAvailability('~' + paid + suffix)).toBe(true);
+    }
+    expect(OpenRouterModels.getCachedAvailability('~custom/prose:nitro')).toBe(true);
+    OpenRouterModels.clearCache();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true, json: async () => ({ data: [{ id: paid + ':free' }] })
+    }) as never;
+    await OpenRouterModels.fetchModels();
+    expect(OpenRouterModels.getCachedAvailability(paid + ':free')).toBe(true);
   });
 
   it('prefers literal alias and variant ids over conflicting normalized catalog entries', async () => {

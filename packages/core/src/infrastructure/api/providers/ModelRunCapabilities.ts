@@ -1,5 +1,5 @@
 import { MODEL_REASONING_EFFORTS, MODEL_SERVICE_TIERS, type ModelRunCapabilities, type ModelServiceTier } from '@messages';
-import { OpenRouterModels, type OpenRouterModel } from './OpenRouterModels';
+import { OpenRouterModels, parseOpenRouterTokenPrice, withoutOpenRouterRoutingSuffix, type OpenRouterModel } from './OpenRouterModels';
 
 interface Endpoint {
   service_tier?: unknown;
@@ -21,7 +21,7 @@ const listeners = new Set<() => void>();
 let currentGeneration = -1;
 
 function baseId(modelId: string): string {
-  return modelId.trim().replace(/^~/, '').split(':')[0];
+  return withoutOpenRouterRoutingSuffix(modelId.trim().replace(/^~/, ''));
 }
 
 function generation(): number {
@@ -61,14 +61,35 @@ export function getCachedTierPricing(modelId: string, tier: ModelServiceTier): {
     ? { promptUsdPerToken, completionUsdPerToken } : undefined;
 }
 
-/** A paid estimate uses the selected endpoint's rates. Automatic alias routing can choose a differently priced endpoint. */
-export function getModelRunPricing(modelId: string, tier: ModelServiceTier | undefined): ReturnType<typeof getCachedTierPricing> {
-  const routingAlias = /:(?:floor|nitro)$/i.test(modelId);
-  if (tier) {
-    const endpoint = getCachedTierPricing(modelId, tier);
-    if (endpoint || tier !== 'standard' || routingAlias) return endpoint;
+/** A known endpoint pool can quote only its own common rates, including zero. */
+function pricingSource(modelId: string, tier: ModelServiceTier | undefined): ModelServiceTier | 'catalog' | undefined {
+  const id = modelId.trim();
+  const routed = withoutOpenRouterRoutingSuffix(id) !== id;
+  if (routed && !tier) {
+    return undefined;
   }
-  return routingAlias ? undefined : OpenRouterModels.getCachedPricing(modelId);
+  if (routed || getCachedModelRunCapabilities(id) || (tier && tier !== 'standard')) {
+    return tier ?? 'standard';
+  }
+  return 'catalog';
+}
+
+/** A read-only estimate can use a common input price even when output rates differ. */
+export function getModelRunInputPrice(modelId: string, tier: ModelServiceTier): number | undefined {
+  const source = pricingSource(modelId, tier);
+  if (source === 'catalog') {
+    return OpenRouterModels.getCachedInputPrice(modelId);
+  }
+  return source && getCachedTierInputPrice(modelId, source);
+}
+
+/** A paid estimate needs both rates from the same selected route. */
+export function getModelRunPricing(modelId: string, tier: ModelServiceTier | undefined): ReturnType<typeof getCachedTierPricing> {
+  const source = pricingSource(modelId, tier);
+  if (source === 'catalog') {
+    return OpenRouterModels.getCachedPricing(modelId);
+  }
+  return source && getCachedTierPricing(modelId, source);
 }
 
 function tierOf(row: Endpoint): ModelServiceTier | undefined {
@@ -84,14 +105,8 @@ function tierOf(row: Endpoint): ModelServiceTier | undefined {
   return 'standard';
 }
 
-function rate(value: unknown): number | undefined {
-  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= 0 ? number : undefined;
-}
-
 function commonPrice(rows: Endpoint[], part: 'prompt' | 'completion'): number | undefined {
-  const prices = rows.map(row => rate(row.pricing?.[part]));
+  const prices = rows.map(row => parseOpenRouterTokenPrice(row.pricing?.[part]));
   return prices.every(price => price === prices[0]) ? prices[0] : undefined;
 }
 
