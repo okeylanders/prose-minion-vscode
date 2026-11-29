@@ -9,9 +9,9 @@ Show the writer what OpenRouter billed for each persona turn and how much of the
 
 ## Scope and related files
 
-- Read reported `service_tier` and `usage.cost` in streaming and non-streaming paths. Trace aggregation across native capability and final-reply calls, including fallbacks. Persist optional exact usage details and closed call labels so a restored turn gives the same account. Preserve absent versus zero. Show a whole-turn cost only when every included call has a billed cost. Keep fresh and cached totals unknown when their reports are incomplete.
+- Extend Sprint 04’s response-tier decoding and fallback disclosure with a per-call row and reported `usage.cost` in both transports. Trace aggregation across native capability and final-reply calls, including fallbacks. Persist optional exact usage details and closed call labels so a restored turn gives the same account. Preserve absent versus zero. Show a whole-turn cost only when every included call has a billed cost. Keep fresh and cached totals unknown when their reports are incomplete.
 - Replace the two existing usage badges with tier, billed cost, call count when more than one, fresh input and reported cached input. Format cost under a dollar to three decimals. Put processed and reasoning tokens in the focusable tooltip, with a row per call and a total. Use host-owned call labels with no request text or paths.
-- Show a fallback notice in the reply and transcript export. Report mixed Economy and Standard when calls differed. Omit the tier from an ordinary Standard line. Reserve header space with sprint 06's name and timestamp layout in mind.
+- Preserve Sprint 04’s fallback notice in the reply and transcript. Name mixed served Economy and Standard only when both tiers were observed. Otherwise identify the requested retry and mark the missing observation. Omit the tier from an ordinary Standard line. Reserve header space with sprint 06's name and timestamp layout in mind.
 - Start with `OpenRouterClient.ts`, `AgentRunEngine.ts`, `WorkshopRunCompletion.ts`, Workshop turn usage and codecs, `WorkshopTurnBubble.tsx` and transcript export. Update Workshop help for billed cost, fresh versus cached tokens, call counts and fallback.
 
 ## Completion and PR evidence
