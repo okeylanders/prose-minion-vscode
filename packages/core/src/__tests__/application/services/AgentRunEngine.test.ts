@@ -599,6 +599,21 @@ describe('AgentRunEngine', () => {
     }
   });
 
+  it('does not revive an intermediate served tier when the final stream report is unknown', async () => {
+    const model = 'google/gemini-4-neon';
+    client.createStreamingChatCompletion.mockImplementationOnce(async function* () {
+      yield { token: 'Reply', done: false, servedServiceTier: 'standard' };
+      yield { token: '', done: true, finishReason: 'stop' };
+    });
+    const result = await engine.runInitial({
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: 'fast', onToken: jest.fn() }
+    });
+    expect(result.serviceTiers).toEqual({ requested: 'fast', served: [], unreported: true });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
   it('does not replay a stream that has emitted output', async () => {
     client.createStreamingChatCompletion.mockImplementationOnce(async function* () {
       yield { token: 'Visible prose', done: false };

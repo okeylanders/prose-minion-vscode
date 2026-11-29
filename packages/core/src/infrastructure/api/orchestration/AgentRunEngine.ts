@@ -1124,7 +1124,8 @@ export class AgentRunEngine {
     try {
       for await (const chunk of provider.createStreamingChatCompletion(messages, completionOptions)) {
         servedModelId = chunk.servedModelId ?? servedModelId;
-        servedServiceTier = chunk.servedServiceTier ?? servedServiceTier;
+        // Terminal metadata is authoritative, including an unrecognized or absent tier.
+        servedServiceTier = chunk.done ? chunk.servedServiceTier : chunk.servedServiceTier ?? servedServiceTier;
         if (chunk.done) {
           standardCacheRoute = chunk.standardCacheRoute;
           providerResponseId = chunk.id ?? providerResponseId;

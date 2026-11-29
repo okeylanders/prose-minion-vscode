@@ -148,6 +148,29 @@ describe('OpenRouter service tiers', () => {
     }
   });
 
+  it('does not turn contradictory streamed tier reports into a served tier or cache clock', async () => {
+    const model = '~google/gemini-4-neon:nitro';
+    global.fetch = jest.fn(async () => streamingResponse(
+      { service_tier: 'default', choices: [{ delta: { content: 'Reply' } }] },
+      { service_tier: 'ultrafast', choices: [{ delta: {}, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 17_000, completion_tokens: 10, total_tokens: 17_010,
+          prompt_tokens_details: { cached_tokens: 16_225 } } },
+      '[DONE]'
+    ));
+    const engine = new AgentRunEngine(new OpenRouterClient('key', model), new ConversationManager());
+    try {
+      const result = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model, serviceTier: 'fast', onToken: jest.fn() }
+      });
+      expect(result.serviceTiers).toEqual({ requested: 'fast', served: [], unreported: true });
+      expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+    } finally {
+      engine.dispose();
+    }
+  });
+
   it('classifies documented pre-generation provider overload without inspecting error copy', async () => {
     const client = new OpenRouterClient('key', 'google/gemini-4-neon');
     const response = (status: number, errorType: string) => new Response(JSON.stringify({
