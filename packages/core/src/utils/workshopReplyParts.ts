@@ -1,4 +1,5 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { WORKSHOP_REPLY_SPLIT_SHAPE } from '@shared/constants/workshopReplyParts';
 import { closesFence, parseFenceOpener, type FenceDelimiter } from '@/utils/markdownFences';
 
 export const WORKSHOP_REPLY_SPLIT_MARKER = '<prose-minion-split/>';
@@ -74,7 +75,7 @@ export function parseWorkshopReplyParts(text: string, streaming = false): Worksh
 
 /** Persisted boundaries are additive and can only slice canonical Markdown parts. */
 export function isWorkshopReplyPartStarts(content: string, value: unknown): value is number[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length >= maxParts) {
+  if (!Array.isArray(value) || value.length === 0 || value.length >= WORKSHOP_REPLY_SPLIT_SHAPE.maxParts) {
     return false;
   }
   let prior = 0;
@@ -90,7 +91,7 @@ export function isWorkshopReplyPartStarts(content: string, value: unknown): valu
 }
 
 function isReplyPart(text: string): boolean {
-  return text.length >= minPartCharacters && text === text.trim();
+  return text.length >= WORKSHOP_REPLY_SPLIT_SHAPE.minPartCharacters && text === text.trim();
 }
 
 export function workshopReplyParts(content: string, starts?: readonly number[]): string[] {

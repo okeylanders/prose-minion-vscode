@@ -83,7 +83,9 @@ function targetName(turn: WorkshopTurn, reader: WorkshopCapabilityPrincipal, hos
     ? turn.participant === 'host'
     : turn.participant === 'guest' && turn.personaId === reader.personaId;
   const speaker = own ? 'your' : `${personaName(turn, hostPersonaId)}'s`;
-  if (part === undefined) {return `${speaker} reply`;}
+  if (part === undefined) {
+    return `${speaker} reply`;
+  }
   const ordinal = PART_ORDINALS[part];
   return ordinal ? `${speaker} ${ordinal} message` : `${speaker} message ${part + 1}`;
 }

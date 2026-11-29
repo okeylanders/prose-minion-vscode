@@ -48,12 +48,16 @@ describe('part-level reactions across Workshop session operations', () => {
     const harness = createWorkshopRouteTestHarness({ session: room.session });
     const set = (reacted: boolean, part?: unknown, turnId = reply.id) => harness.router.route(
       message(MessageType.WORKSHOP_SET_TURN_REACTION, { turnId, part, reaction: 'heart', reacted }) as never);
-    for (const part of [undefined, 0, 1, 0]) {await set(true, part);}
+    for (const part of [undefined, 0, 1, 0]) {
+      await set(true, part);
+    }
     expect(room.session.getSnapshot().reactions.map(row => row.part)).toEqual([undefined, 0, 1]);
     await set(false, 0);
     await set(false, 0);
     const plain = room.hostMessage('What about the shelves?');
-    for (const part of [-1, 0.5, 2, '1', null]) {await set(true, part);}
+    for (const part of [-1, 0.5, 2, '1', null]) {
+      await set(true, part);
+    }
     await set(true, 0, plain.id);
     await set(false, 1, plain.id);
     await harness.router.route(message(MessageType.WORKSHOP_HIDE_TURN_REACTION, {
@@ -65,7 +69,9 @@ describe('part-level reactions across Workshop session operations', () => {
 
   it('round-trips two parts with the same emoji in one delivery and does not repeat a removed and re-added part', () => {
     const { room, reply } = splitRoom();
-    for (const part of [0, 1]) {room.session.setWriterReaction(reply.id, 'fire', true, part);}
+    for (const part of [0, 1]) {
+      room.session.setWriterReaction(reply.id, 'fire', true, part);
+    }
     const delivery = room.hostMessage('Where next?');
     expect(delivery.reactionDelivery?.[0].reactions.map(row => row.part)).toEqual([1, 0]);
     const saved = scriptedCheckpoint('two-parts', room);
@@ -119,8 +125,9 @@ describe('part-level reactions across Workshop session operations', () => {
     for (const invalid of [-1, 1.5, 2, 100, null, '0']) {
       for (const field of ['standing', 'delivered']) {
         const raw = JSON.parse(JSON.stringify(original));
-        if (field === 'standing') {raw.workshop.reactions[0].part = invalid;}
-        else {
+        if (field === 'standing') {
+          raw.workshop.reactions[0].part = invalid;
+        } else {
           delete raw.workshop.reactions;
           raw.workshop.turns.at(-1).reactionDelivery[0].reactions[0].part = invalid;
         }
