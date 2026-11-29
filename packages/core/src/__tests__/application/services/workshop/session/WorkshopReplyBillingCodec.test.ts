@@ -60,6 +60,17 @@ it('preserves an observed zero, an unmeasured nested call and fallback evidence 
   expect((await store.readCurrent())?.workshop.turns.at(-1)?.inferenceCalls).toEqual(calls);
 });
 
+it('keeps a direct Automatic call without inventing a requested or served tier', () => {
+  const raw = saved();
+  const automaticCall = { purpose: 'reply', requestedModelId: modelId + ':nitro', billedCostUsd: 0 };
+  raw.workshop.turns.at(-1).inferenceCalls = [automaticCall];
+  const reopened = parseWorkshopPersistedSession(raw);
+  const call = reopened.workshop.turns.at(-1)?.inferenceCalls?.[0];
+  expect(call).toEqual(automaticCall);
+  expect(call).not.toHaveProperty('calledServiceTier');
+  expect(call).not.toHaveProperty('reportedServiceTier');
+});
+
 it.each([null, [], [{}], [{ purpose: 'unknown' }], [{ purpose: 'reply', content: 'text' }],
   [{ purpose: 'capability', requestedModelId: ' ' }], [{ purpose: 'reply', billedCostUsd: -1 }],
   [{ purpose: 'reply', billedCostUsd: Infinity }], [{ purpose: 'reply', promptTokens: 0.5 }],
