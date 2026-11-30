@@ -53,16 +53,13 @@ entries, mirroring `WorkshopTurnBubble` minus its chrome:
 | Context-change divider | **omitted** (context details) |
 | Token usage, action buttons, finding chips, widget recommendation chips | omitted (chrome) |
 
-All three formats render this projection, so the inclusion rule lives once.
+All three formats render this projection, so the inclusion rule lives once. As of 2026-11-29, export also decorates the projected messages with the current writer label and visible reactions. Saved-session recall reads the undecorated projection. [Reactions ADR, D7](2026-11-07-workshop-message-reactions.md#d7-transcripts-and-recall)
 
 ### 3. Three formats, write-once files
 
 - **Markdown** — speaker headings over verbatim bodies; for pasting into
   another agent or notes.
-- **JSON** — `format: "prose-minion.workshop-transcript"`, `formatVersion: 1`;
-  for scripts and agent pipelines. This is a projection, not the session
-  codec: it cannot be opened as a session and carries no host-private state.
-  Bump `formatVersion` only when a field changes meaning or disappears.
+- **JSON** uses `format: "prose-minion.workshop-transcript"` for scripts and agent pipelines. The original document used `formatVersion: 1`. Version 2, adopted for #43, allows a writer entry to name its speaker and a reacted-to message to carry visible reactions. The usual reason for a version change is a field changing meaning or disappearing. Session files retain their independent codec and version.
 - **Styled HTML** — a standalone page styled like the thread (§4, §5).
 
 Files land in `prose-minion/exports/` beside `sessions/` and `reports/`. The

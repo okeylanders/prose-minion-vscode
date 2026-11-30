@@ -49,6 +49,7 @@ import { MessageType, type PassageSearchResultView, type TokenUsage, type Worksh
 import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
+import * as modelCapabilities from '@providers/ModelRunCapabilities';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { PassageSearchModelOrganizer } from '@services/search/passage/PassageSearchModelOrganizer';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
@@ -97,6 +98,7 @@ type QueuedReply = string | (() => Promise<string>);
  */
 function productionEngine(texts: Record<string, string> = LONG_AND_SHORT, replies: QueuedReply[] = [HIT, PASS]) {
   jest.spyOn(OpenRouterModels, 'getCachedContextLength').mockReturnValue(WINDOW);
+  jest.spyOn(modelCapabilities, 'ensureModelRunCapabilities').mockResolvedValue(undefined);
   const queue = [...replies];
   const provider = jest.spyOn(OpenRouterClient.prototype, 'createChatCompletion').mockImplementation(async () => {
     const next = queue.shift();

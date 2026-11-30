@@ -13,6 +13,8 @@ import { AIResourceManager, MessageHandler, MessageType, WorkshopSessionPersiste
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { deferred } from '@/__tests__/application/handlers/domain/lightboxHandlerHarness';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
+import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 /* eslint-enable no-restricted-imports */
 
 /* eslint-disable @typescript-eslint/naming-convention -- these mocks use VS Code's public property names. */
@@ -26,6 +28,7 @@ jest.mock('vscode', () => {
       registerCodeActionsProvider: noop
     },
     CodeActionKind: { QuickFix: 'quickfix' }, RelativePattern: class {}, ViewColumn: { Active: -1 },
+    ConfigurationTarget: { Global: 1 },
     Uri: { file: uri, joinPath: (base: {path: string}, ...parts: string[]) => uri([base.path, ...parts].join('/')) },
     window: {
       createOutputChannel: () => ({ appendLine: mockOutputLine, dispose() {} }), showErrorMessage: jest.fn(),
@@ -533,6 +536,113 @@ describe.each([
     }
   });
 
+  if (shape === 'single folder') {
+    it('settles a multi-call receipt from OpenRouter SSE in the originating panel', async () => {
+      const excerptA = 'The private cedar gate was painted blue.';
+      const excerptB = 'The private glass compass pointed backwards.';
+      const questionA = 'Who marked the cedar gate?';
+      const questionB = 'What moved the glass compass?';
+      const questionFree = 'Where did the private compass land?';
+      const questionUnreported = 'Who found the private compass?';
+      const replyA = 'The gate marked a boundary.';
+      const replyB = 'The compass marked a passage.';
+      const replyFree = 'The compass landed under the glass.';
+      const replyUnreported = 'The watchmaker found the compass.';
+      const logStart = mockOutputLine.mock.calls.length;
+      const a = await open('newWorkshopTab', excerptA);
+      const b = await open('newWorkshopTab', excerptB);
+      await a.send(MessageType.RESET_TOKEN_USAGE);
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const aFinalDispatched = deferred<AbortSignal>();
+      const finishA = deferred<void>();
+      const requestsA: string[] = [];
+      const requestsB: string[] = [];
+
+      const completion = (model: string, text: string, cost: number | undefined, finish: 'stop' | 'tool_calls') => {
+        /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter SSE wire fields. */
+        const event = {
+          model,
+          service_tier: 'default',
+          choices: [{ delta: { content: text }, finish_reason: finish }],
+          usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105, cost,
+            prompt_tokens_details: { cached_tokens: 60 }, completion_tokens_details: { reasoning_tokens: 2 } }
+        };
+        /* eslint-enable @typescript-eslint/naming-convention */
+        return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+      };
+
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          const body = String(init?.body);
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter request JSON. */
+          const request = JSON.parse(body) as { model: string; session_id: string };
+          if (body.includes(questionA)) {
+            requestsA.push(request.session_id);
+            // A billed native-call response with no prose takes the existing correction round.
+            if (requestsA.length === 1) return completion(request.model, '', 0.125, 'tool_calls');
+            aFinalDispatched.resolve(init!.signal!);
+            await finishA.promise;
+            return completion(request.model, replyA, 0.25, 'stop');
+          }
+          if (body.includes(questionB)) {
+            requestsB.push(request.session_id);
+            if (body.includes(questionUnreported)) return completion(request.model, replyUnreported, undefined, 'stop');
+            if (body.includes(questionFree)) return completion(request.model, replyFree, 0, 'stop');
+            return completion(request.model, replyB, 0.5, 'stop');
+          }
+          throw new Error('Unexpected test completion request');
+        });
+        const sendingA = a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionA });
+        await waitForModel(aFinalDispatched.promise, sendingA, a);
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionB });
+        expect(a.snapshot().turns.some(turn => turn.content === replyA)).toBe(false);
+        const turnB = b.snapshot().turns.find(turn => turn.content === replyB);
+        expect(turnB?.usage).toMatchObject({
+          costUsd: 0.5, promptTokens: 100, cachedTokens: 60
+        });
+        expect(turnB?.inferenceCalls).toMatchObject([
+          { purpose: 'reply', billedCostUsd: 0.5, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 }
+        ]);
+
+        finishA.resolve();
+        await sendingA;
+        const turnA = a.snapshot().turns.find(turn => turn.content === replyA);
+        expect(turnA?.usage).toMatchObject({
+          costUsd: 0.375, promptTokens: 200, completionTokens: 10, cachedTokens: 120, requestCount: 2
+        });
+        expect(turnA?.inferenceCalls).toMatchObject([
+          { purpose: 'reply', billedCostUsd: 0.125, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 },
+          { purpose: 'correction', billedCostUsd: 0.25, promptTokens: 100, cachedPromptTokens: 60, outputTokens: 5, reasoningTokens: 2 }
+        ]);
+        expect(b.snapshot().turns.find(turn => turn.content === replyB)?.usage?.costUsd).toBe(0.5);
+        expect(requestsA).toEqual([requestsA[0], requestsA[0]]);
+        expect(requestsB).toHaveLength(1);
+        expect(requestsB[0]).not.toEqual(requestsA[0]);
+        for (const panel of [a, b]) {
+          const last = panel.posted.filter(message => message.type === MessageType.TOKEN_USAGE_UPDATE).at(-1);
+          expect(last?.payload).toMatchObject({ totals: { totalTokens: 315, costUsd: 0.875 }, lastRequestCostUsd: 0.25 });
+        }
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionFree });
+        await b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: questionUnreported });
+        const free = b.snapshot().turns.find(turn => turn.content === replyFree);
+        const unreported = b.snapshot().turns.find(turn => turn.content === replyUnreported);
+        expect(free?.inferenceCalls).toMatchObject([{ billedCostUsd: 0 }]);
+        expect(unreported?.inferenceCalls).toMatchObject([{ purpose: 'reply', promptTokens: 100 }]);
+        expect(unreported?.inferenceCalls?.[0]).not.toHaveProperty('billedCostUsd');
+        const logs = JSON.stringify(mockOutputLine.mock.calls.slice(logStart));
+        for (const privateValue of [excerptA, excerptB, questionA, questionB, questionFree, questionUnreported,
+          replyA, replyB, replyFree, replyUnreported, requestsA[0], requestsB[0]]) {
+          expect(logs).not.toContain(privateValue);
+        }
+      } finally {
+        finishA.resolve();
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+  }
+
   it('restores the private OpenRouter routing hint and cache clock through saved Workshop rooms and cuts', async () => {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter request JSON.
     type WireRequest = { model: string; session_id: string; messages: unknown[] };
@@ -552,7 +662,7 @@ describe.each([
         const request = JSON.parse(String(init?.body)) as WireRequest;
         requests.push(request);
         /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter SSE wire fields. */
-        const event = { model: request.model, choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
+        const event = { model: request.model, service_tier: 'default', choices: [{ delta: { content: 'Wire reply ' + requests.length }, finish_reason: 'stop' }],
           usage: { prompt_tokens: 100, completion_tokens: 5, total_tokens: 105, prompt_tokens_details: { cached_tokens: 50 } } };
         /* eslint-enable @typescript-eslint/naming-convention */
         return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
@@ -583,7 +693,9 @@ describe.each([
       const expired = jest.spyOn(Date, 'now').mockReturnValue(host.estimatedCacheExpiresAt + 1);
       try {
         await source.send(MessageType.WORKSHOP_REQUEST_SESSION);
-        expect(source.snapshot().contextBudget?.cacheEstimate).toBeUndefined();
+        expect(source.snapshot().contextBudget?.cacheEstimate).toMatchObject({
+          estimatedCacheExpiresAt: host.estimatedCacheExpiresAt, cacheRequestModelId: requests[0].model
+        });
       } finally {
         expired.mockRestore();
       }
@@ -913,5 +1025,338 @@ describe.each([
     await b.send(MessageType.WORKSHOP_REQUEST_SESSION);
     expect(b.snapshot().contextAttachments).toEqual([]);
   });
+
+  if (shape === 'single folder') {
+    it('waits for the current Category Search price and sends a partial result only to its room', async () => {
+      const category = 'PRIVATE CATEGORY HESITATION TERMS';
+      const terms = 'hesitate waver pause falter vacillate reconsider delay linger tarry dither stall hover ponder debate mull weigh waffle lingered balk flinch recoil coppershiver'.split(' ');
+      const a = await open('newWorkshopTab', terms.join(' '));
+      const b = await open('newWorkshopTab', 'A kettle warmed the orchard cottage.');
+      const logStart = mockOutputLine.mock.calls.length;
+      const query = 'Find the hesitation terms in this passage.';
+      const directive = '<prose-minion-category-search-results>';
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
+      // The default Category model has a routing suffix whose Automatic
+      // pricing is unknown. Pick a base model to exercise a live price change.
+      const pricedModel = 'openai/gpt-oss-120b';
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) =>
+            section === 'proseMinion' && key === 'categoryModel' ? pricedModel : config.get(key, fallback)
+        } as vscode.WorkspaceConfiguration;
+      });
+      const pricing = jest.spyOn(OpenRouterModels, 'getCachedPricing').mockReturnValue({
+        promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000002
+      });
+      const calls: Array<{ stream?: boolean; messages: Array<{ role: string; content: string }> }> = [];
+      const sendAction = (panel: typeof a, type: MessageType, requestId: string, turnId: string, planKey?: string) =>
+        panel.send(type, { requestId, turnId, roomRevision: panel.snapshot().roomRevision, ...(planKey && { planKey }) });
+      const result = (panel: typeof a, requestId: string) => panel.posted
+        .filter(message => message.type === MessageType.WORKSHOP_PASSAGE_SEARCH_RESULT)
+        .filter(message => message.payload.requestId === requestId)
+        .at(-1)?.payload;
+      try {
+        await Promise.all([...engines].map(manager => manager.refreshModelSelections()));
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offline(url, init);
+          const request = JSON.parse(String(init?.body)) as typeof calls[number];
+          calls.push(request);
+          const evidence = request.messages.filter(message => message.role === 'user').map(message => message.content).join('\n');
+          if (!request.stream) {
+            expect(evidence).toContain(category);
+            return Response.json({ choices: [{ message: { content: JSON.stringify(terms) } }] });
+          }
+          const reply = evidence.includes(directive)
+            ? 'Several of these words communicate hesitation.'
+            : `A category search could help.\n<prose-minion-category-search>\n<category>${category}</category>\n<excerpt/>\n<word-limit>20</word-limit>\n</prose-minion-category-search>`;
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: reply }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        await a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: query });
+        expect(calls).toHaveLength(1);
+        const card = a.snapshot().turns.find(turn => turn.categorySearchRequest)!;
+        expect(card.categorySearchRequest).toMatchObject({ category });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, 'estimated', card.id);
+        const priced = result(a, 'estimated')?.estimate;
+        expect(priced).toMatchObject({ model: pricedModel, calls: 1, usd: expect.any(Number) });
+        expect(calls).toHaveLength(1);
+        await sendAction(b, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'foreign', card.id, priced!.planKey);
+        expect(result(b, 'foreign')?.outcome).toBe('refused');
+        expect(calls).toHaveLength(1);
+
+        pricing.mockReturnValue({ promptUsdPerToken: 0.000004, completionUsdPerToken: 0.000005 });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'old-price', card.id, priced!.planKey);
+        const changed = result(a, 'old-price');
+        expect(changed?.outcome).toBe('price-changed');
+        expect(changed?.estimate?.planKey).not.toBe(priced!.planKey);
+        expect(changed?.estimate?.usd).toBeGreaterThan(priced!.usd!);
+        expect(calls).toHaveLength(1);
+
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, 'search', card.id, changed!.estimate!.planKey);
+        expect(result(a, 'search')?.outcome).toBe('finished');
+        expect(calls).toHaveLength(2);
+        expect(a.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view).toMatchObject({
+          status: 'ready', partial: true, counts: { ended: 'word-limit' }
+        });
+        await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_SEND, 'send-partial', card.id);
+        expect(result(a, 'send-partial')?.outcome).toBe('done');
+        expect(calls).toHaveLength(3);
+        expect(calls[2].messages.filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .toContain(directive);
+        expect(a.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view).toMatchObject({
+          status: 'delivered', counts: { ended: 'word-limit' }, shown: expect.any(Number)
+        });
+        expect(b.snapshot().turns.every(turn => !turn.categorySearchRequest)).toBe(true);
+        await a.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Category search witness' });
+        const file = [...mockFiles.files.keys()].find(file => file.endsWith('.json') && !file.endsWith('.summary.json')
+          && (mockFiles.json(file) as { title?: string }).title === 'Category search witness')!;
+        expect(mockFiles.json(file)).toMatchObject({ workshop: { turns: expect.arrayContaining([
+          expect.objectContaining({ categorySearchDelivery: expect.objectContaining({ cardTurnId: card.id, ended: 'word-limit' }) })
+        ]) } });
+        const logs = JSON.stringify(mockOutputLine.mock.calls.slice(logStart));
+        expect(logs).not.toContain(category);
+        expect(logs).not.toContain('coppershiver');
+      } finally {
+        fetch.mockImplementation(offline);
+        pricing.mockRestore();
+        configuration.mockRestore();
+        await Promise.all([...engines].map(manager => manager.refreshModelSelections()));
+      }
+    });
+
+    it('retains one split turn and delivers a second-part reaction to OpenRouter', async () => {
+      const panel = await open('newWorkshopTab', `Two herons crossed the flooded field.\n${WORKSHOP_REPLY_SPLIT_MARKER}\nThey vanished.`);
+      const first = 'The first sentence establishes the flooded field clearly.';
+      const second = 'The herons give the reader a useful sense of distance.';
+      const split = [first, WORKSHOP_REPLY_SPLIT_MARKER, second].join('\n');
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const logStart = mockOutputLine.mock.calls.length;
+      const requests: Array<Array<{ role: string; content: string }>> = [];
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          requests.push((JSON.parse(String(init?.body)) as { messages: typeof requests[number] }).messages);
+          const reply = requests.length === 1 ? split : 'Keep that sense of distance in the revision.';
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: reply }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, {
+          text: `Read both sentences.\n${WORKSHOP_REPLY_SPLIT_MARKER}\nThis line is writer text.`
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        const replies = panel.snapshot().turns.filter(turn => turn.content.includes(first));
+        expect(replies).toHaveLength(1);
+        const turn = replies[0];
+        expect(turn.content).toContain(second);
+        expect(turn.content).not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        expect(turn.replyPartStarts).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SET_TURN_REACTION, { turnId: turn.id, part: 1, reaction: 'heart', reacted: true });
+        expect(requests).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Split reply witness' });
+        const file = [...mockFiles.files.keys()].find(file =>
+          file.endsWith('.json') && !file.endsWith('.summary.json')
+          && (mockFiles.json(file) as { title?: string }).title === 'Split reply witness')!;
+        const saved = mockFiles.json(file) as {
+          workshop: { retainedHistoryMarks: Array<{ turnId: string }> };
+          conversations: Array<{ key: string; messages: Array<{ role: string; content: string }> }>;
+        };
+        const retained = saved.conversations.find(conversation => conversation.key === 'host')!.messages;
+        expect(retained.map(message => message.role)).toEqual(['user', 'assistant']);
+        expect(retained[1].content).toContain(second);
+        expect(retained[1].content).not.toContain(WORKSHOP_REPLY_SPLIT_MARKER);
+        expect(saved.workshop.retainedHistoryMarks.filter(mark => mark.turnId === turn.id)).toHaveLength(1);
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'How can I strengthen that?' });
+        expect(requests).toHaveLength(2);
+        expect(requests[1].filter(message => message.role === 'user').map(message => message.content).join('\n'))
+          .toContain('your second message');
+        expect(JSON.stringify(mockOutputLine.mock.calls.slice(logStart))).not.toContain(second);
+      } finally {
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+
+    it('delivers a disabled profile’s current name without writing the room or sharing it with OpenRouter', async () => {
+      const firstName = 'Private display name Alder';
+      const secondName = 'Private display name Elm';
+      const bio = 'Private profile biography';
+      const question = 'What is unusual about the first line?';
+      let writerProfile = { enabled: false, preferredAddress: '', bio };
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) =>
+            section === 'proseMinion' && key === 'workshop.writerProfile' ? writerProfile : config.get(key, fallback),
+          update: async (key: string, value: typeof writerProfile) => {
+            if (section === 'proseMinion' && key === 'workshop.writerProfile') writerProfile = value;
+          }
+        } as vscode.WorkspaceConfiguration;
+      });
+      const fetch = jest.mocked(globalThis.fetch);
+      const offlineFetch = fetch.getMockImplementation()!;
+      const requests: string[] = [];
+      const dirty = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'markDirty');
+      try {
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/chat/completions')) return offlineFetch(url, init);
+          requests.push(String(init?.body));
+          /* eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter SSE wire field. */
+          const event = { choices: [{ delta: { content: 'The line starts in motion.' }, finish_reason: 'stop' }] };
+          return new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n');
+        });
+        const panel = await open('newWorkshopTab', 'At midnight the boat began to rock.');
+        const other = await open('newWorkshopTab', 'Three oars lay in the sand.');
+        const profileFrom = (tab: typeof panel) =>
+          tab.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).at(-1)?.payload.writerProfile;
+        const rename = (preferredAddress: string) => panel.send(MessageType.WORKSHOP_SET_CONVERSATION_SETTINGS, {
+          behavior: panel.snapshot().conversationBehavior,
+          writerProfile: { ...writerProfile, preferredAddress }
+        });
+        await rename(firstName);
+        expect(profileFrom(panel)).toEqual({ enabled: false, preferredAddress: firstName, bio });
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: question });
+        await panel.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Display name witness' });
+        await panel.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'settle-before-rename' });
+        const checkpointFiles = [...mockFiles.files.keys()].filter(file => file.includes('/prose-minion/sessions/') && file.endsWith('.json'));
+        expect(checkpointFiles.length).toBeGreaterThan(0);
+        const savedBytes = await Promise.all(checkpointFiles.map(file => mockFiles.readFile(file)));
+        const earlierTurns = panel.snapshot().turns;
+        dirty.mockClear();
+        await rename(secondName);
+        await other.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(profileFrom(panel)?.preferredAddress).toBe(secondName);
+        expect(profileFrom(other)?.preferredAddress).toBe(secondName);
+        expect(panel.snapshot().turns).toEqual(earlierTurns);
+        expect(dirty).not.toHaveBeenCalled();
+        expect(await Promise.all(checkpointFiles.map(file => mockFiles.readFile(file)))).toEqual(savedBytes);
+        // Continue after the rename as well as inspecting the original request.
+        await panel.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'And how does it end?' });
+        expect(requests).toHaveLength(2);
+        expect(requests[0]).toContain(question);
+        for (const request of requests) {
+          for (const privateValue of [firstName, secondName, bio]) expect(request).not.toContain(privateValue);
+        }
+        expect(JSON.stringify(savedBytes.map(bytes => new TextDecoder().decode(bytes)))).not.toContain(firstName);
+      } finally {
+        dirty.mockRestore();
+        configuration.mockRestore();
+        fetch.mockImplementation(offlineFetch);
+      }
+    });
+
+    it('refreshes stale Pin and Unpin choices when another tab changes the Workshop setting', async () => {
+      const first = 'anthropic/claude-sonnet-5';
+      const second = 'openai/gpt-5.6-terra';
+      const third = 'google/gemini-4-neon';
+      const paid = 'inclusionai/ling-3.2-flash';
+      const free = paid + ':free';
+      let catalogIncludesFree = false;
+      let setting = first;
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation(section => ({
+        ...getConfiguration(section),
+        get: (key: string, fallback?: unknown) => section === 'proseMinion' && key === 'assistantModel' ? setting : fallback,
+        inspect: () => undefined,
+        update: async (key: string, value: string) => {
+          if (section === 'proseMinion' && key === 'assistantModel') setting = value;
+        }
+      }) as vscode.WorkspaceConfiguration);
+      const pinArrived = deferred<void>();
+      const admitPin = deferred<void>();
+      const setModelPin = WorkshopSessionPersistenceCoordinator.prototype.setModelPin;
+      const held = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'setModelPin')
+        .mockImplementationOnce(async function (this: WorkshopSessionPersistenceCoordinator, ...args) {
+          pinArrived.resolve();
+          await admitPin.promise;
+          return setModelPin.apply(this, args);
+        });
+      try {
+        const a = await open('newWorkshopTab', 'A boat rocked beside the stairs.');
+        const b = await open('newWorkshopTab', 'A cloud drifted over the orchard.');
+        const effective = () => a.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
+          .at(-1)?.payload.effectiveModel;
+        const choice = (pinned: boolean) => {
+          const { modelId, settingModelId, serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort } = effective()!;
+          return { roomRevision: a.snapshot().roomRevision, pinned, modelId, settingModelId,
+            serviceTier, settingServiceTier, reasoningEffort, settingReasoningEffort };
+        };
+        const select = (modelId: string) => b.send(MessageType.SET_MODEL_SELECTION, { scope: 'assistant', modelId });
+        const stalePin = choice(true);
+        expect(stalePin.modelId).toBe(first);
+        const pin = a.send(MessageType.WORKSHOP_SET_MODEL_PIN, stalePin);
+        await Promise.race([pinArrived.promise, pin.then(() => { throw new Error('Pin did not reach admission'); })]);
+        await select(second);
+        admitPin.resolve();
+        await pin;
+        expect(effective()).toMatchObject({ pinned: false, modelId: second });
+        expect(a.snapshot().roomRevision).toBe(stalePin.roomRevision);
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.ERROR, payload: expect.objectContaining({ message: expect.stringContaining('model choice changed') })
+        }));
+
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
+        expect(a.snapshot().pinnedModel).toEqual({ modelId: second, serviceTier: 'standard' });
+        await select(first);
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        const staleUnpin = { ...choice(false), unpinMode: 'confirmed' };
+        expect(staleUnpin).toMatchObject({ modelId: second, settingModelId: first });
+        await select(third);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, staleUnpin);
+        expect(effective()).toMatchObject({ pinned: true, modelId: second, settingModelId: third });
+        expect(a.snapshot().roomRevision).toBe(staleUnpin.roomRevision);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...choice(false), unpinMode: 'confirmed' });
+        expect(effective()).toMatchObject({ pinned: false, modelId: third });
+        await b.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(b.snapshot().pinnedModel).toBeUndefined();
+
+        fetch.mockImplementation(async (url, init) => {
+          if (!String(url).endsWith('/models')) return offline(url, init);
+          const models = [first, second, third, paid, ...(catalogIncludesFree ? [free] : [])];
+          return Response.json({ data: models.map(id => ({ id, name: id })) });
+        });
+        await select(free);
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, choice(true));
+        await select(paid);
+        await b.send(MessageType.REQUEST_MODEL_DATA, { refresh: true });
+        await a.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(effective()).toMatchObject({ pinned: true, modelId: free, settingModelId: paid, available: false });
+        const beforeRefusal = fetch.mock.calls.length;
+        await a.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Keep this draft.' });
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED, payload: expect.objectContaining({ text: 'Keep this draft.' })
+        }));
+        expect(fetch.mock.calls.slice(beforeRefusal).some(([url]) => String(url).endsWith('/chat/completions'))).toBe(false);
+        const recovery = { ...choice(false), unpinMode: 'unavailable' };
+        catalogIncludesFree = true;
+        await b.send(MessageType.REQUEST_MODEL_DATA, { refresh: true });
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, recovery);
+        expect(effective()).toMatchObject({ pinned: true, modelId: free, settingModelId: paid, available: true });
+        expect(a.posted).toContainEqual(expect.objectContaining({
+          type: MessageType.ERROR, payload: expect.objectContaining({ message: 'Review and confirm the model change before unpinning.' })
+        }));
+        await a.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...choice(false), unpinMode: 'confirmed' });
+        expect(effective()).toMatchObject({ pinned: false, modelId: paid });
+      } finally {
+        admitPin.resolve();
+        held.mockRestore();
+        configuration.mockRestore();
+        fetch.mockImplementation(offline);
+        OpenRouterModels.clearCache();
+      }
+    });
+  }
 
 });

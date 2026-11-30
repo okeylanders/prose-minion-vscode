@@ -17,9 +17,9 @@ describe('a persona capability’s completion log metrics, by family', () => {
   it('names a resource result’s bounds, and none without metadata', () => {
     expect(workshopCapabilityResultLogSummary(result({
       capability: 'resource.search',
-      metadata: { group: 'characters', searchMode: 'catalog', filesScanned: 3, matchCount: 2, bytesScanned: 900 }
+      metadata: { group: 'characters', path: 'private-draft.md', searchMode: 'catalog', filesScanned: 3, matchCount: 2, bytesScanned: 900 }
     }))).toBe(
-      'resourceMetrics=group=characters;path=n/a;lines=n/a-n/a;searchMode=catalog;catalogEntries=n/a;' +
+      'resourceMetrics=group=characters;lines=n/a-n/a;searchMode=catalog;catalogEntries=n/a;' +
         'files=3;matches=2;bytes=900;truncated=false'
     );
     expect(workshopCapabilityResultLogSummary(result({ capability: 'resource.catalog' }))).toBe('resourceMetrics=none');

@@ -39,9 +39,11 @@ import {
 } from '@messages';
 import {
   AgentRunEngine,
-  AgentRunUnavailableError
+  AgentRunUnavailableError,
+  inferenceCallsFromError
 } from '@orchestration/AgentRunEngine';
 import {
+  AgentRunOptions,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
   AnyAgentCapability,
@@ -51,6 +53,7 @@ import {
 import { AGENT_RUN_POLICIES, resolveWorkshopParticipantPolicy } from '@orchestration/AgentRunPolicies';
 import type {
   ConfiguredResourceRef,
+  ModelServiceTier,
   WorkshopConversationBehavior,
   WorkshopExcerpt,
   WorkshopPersonaId,
@@ -90,7 +93,9 @@ import type { OpenRouterWebSearchTool } from '@providers/OpenRouterClient';
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions {
+export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+  /** Model captured by the caller for this persona run. */
+  model?: string;
   /** AbortSignal for cancellation support */
   signal?: AbortSignal;
   /** Callback for streaming tokens (enables streaming mode) */
@@ -459,6 +464,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -469,9 +475,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         'dialogue_analysis',
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -537,6 +545,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -547,9 +556,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -612,6 +623,7 @@ export class AssistantToolService {
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
+          ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
           finishReason: executionResult.finishReason,
           conversationId: executionResult.conversationId,
           model: assistantRunModel(executionResult),
@@ -622,9 +634,11 @@ export class AssistantToolService {
     } catch (error) {
       if (error instanceof AgentRunUnavailableError) throw error;
       // AbortError is now caught in the orchestrator, so this is only for other errors
+      const inferenceCalls = inferenceCallsFromError(error);
       return AnalysisResultFactory.createAnalysisResult(
         'prose_analysis',
-        `Error: ${error instanceof Error ? error.message : String(error)}`
+        `Error: ${error instanceof Error ? error.message : String(error)}`,
+        inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
   }
@@ -673,6 +687,12 @@ export class AssistantToolService {
       policy: AGENT_RUN_POLICIES.workshopHost,
       capability: streamingOptions.capability,
       options: {
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
@@ -692,9 +712,11 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -746,6 +768,12 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(streamingOptions.capability),
       ...(streamingOptions.capability ? { capability: streamingOptions.capability } : {}),
       options: {
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions.signal,
@@ -763,9 +791,11 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -812,13 +842,20 @@ export class AssistantToolService {
       policy: resolveWorkshopParticipantPolicy(capability),
       capability,
       options: {
+        ...(streamingOptions?.model && {
+          model: streamingOptions.model,
+          serviceTier: streamingOptions.serviceTier,
+          requestedServiceTier: streamingOptions.requestedServiceTier,
+          reasoning: streamingOptions.reasoning
+        }),
         temperature: options.temperature,
         maxTokens: options.maxTokens,
         signal: streamingOptions?.signal,
         onCapabilityStatus: this.reportCapabilityStatus,
         onToken: streamingOptions?.onToken,
         tools: webTools,
-        retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
+        retainedAssistantContentSanitizer: streamingOptions?.finalReply?.retained
+          ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
         deferRetention: streamingOptions?.finalReply?.deferRetention,
         contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot())
@@ -831,9 +868,11 @@ export class AssistantToolService {
       {
         usedGuides: executionResult.usedGuides,
         usage: executionResult.usage,
+        ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
         finishReason: executionResult.finishReason,
         conversationId: executionResult.conversationId,
         model: assistantRunModel(executionResult),
+        serviceTiers: executionResult.serviceTiers,
         replySource: executionResult.replySource,
         citations: executionResult.citations,
         ...(webTools ? { webResearchAttached: true as const } : {})
@@ -1047,17 +1086,21 @@ export class AssistantToolService {
     this.currentAssistantEngine()?.discardConversation(conversationId);
   }
 
-  getConversationContextBudget(conversationId: string | undefined): ContextBudgetSnapshot | undefined {
-    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId);
+  getConversationContextBudget(conversationId: string | undefined, model?: string, serviceTier?: ModelServiceTier): ContextBudgetSnapshot | undefined {
+    return this.currentAssistantEngine()?.getConversationContextBudget(conversationId, model, serviceTier);
   }
 
   /** Agent-fetched manifest rows for a retained conversation (Phase 7). */
-  getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
-    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId);
+  getConversationCacheEstimate(conversationId: string | undefined, model?: string, serviceTier?: ModelServiceTier): ConversationCacheEstimate | undefined {
+    return this.currentAssistantEngine()?.getConversationCacheEstimate(conversationId, model, serviceTier);
   }
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {
     return this.currentAssistantEngine()?.getConversationContextSources(conversationId) ?? [];
+  }
+
+  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
+    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId);
   }
 
   /** Host-side only: the line range and fingerprint recorded for one read-in row (Wayfinding D4). */
@@ -1084,9 +1127,9 @@ export class AssistantToolService {
    * The room a retained Workshop conversation has for its next message, were `userMessage` in it: the context
    * preflight's own measure. Undefined for a conversation not yet started, or a model whose window is not known.
    */
-  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string): CapabilityContextWindow | undefined {
+  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string, model?: string): CapabilityContextWindow | undefined {
     return conversationId === undefined ? undefined : this.currentAssistantEngine()?.measureConversationWindow(
-      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens });
+      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }) });
   }
 
   readWorkshopRetainedHistory(conversationId: string): ConversationHistoryCounts | undefined {

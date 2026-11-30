@@ -37,6 +37,18 @@ describe('a passage search\'s delivery, refused before anything is sent', () => 
     driver = await passageSearchRouteDriver();
   });
 
+  it('sizes and sends a directed delivery with the room model', async () => {
+    const { harness } = driver;
+    const model = 'example/pinned';
+    harness.session.setPinnedModel({ modelId: model });
+    const answers = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'key-1' });
+    expect(answers.at(-1)).toMatchObject({ outcome: 'finished' });
+    expect(harness.service.measureWorkshopReplyWindow)
+      .toHaveBeenCalledWith('host-conv', expect.any(String), model);
+    expect(harness.service.continueConversation)
+      .toHaveBeenCalledWith('host-conv', expect.any(String), expect.objectContaining({ model }));
+  });
+
   it('results that do not fit what is left of the conversation record nothing, send nothing, and stay ready with their report', async () => {
     const { harness, search } = driver;
     // A room nearly full: 80 tokens left, so a bound of 40 that not even the summary fits.

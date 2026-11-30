@@ -22,6 +22,16 @@ describe('WordSearchService - Business Logic', () => {
     service = new WordSearchService(mockToolOptions, createFakeFileSystem(), createFakeWorkspace());
   });
 
+  it('counts only within the frozen file and preserves its line labels', () => {
+    const result = service.searchFrozenWords([
+      { relative: 'first.md', absolute: '/first.md', text: 'Last word is cold' },
+      { relative: 'second.md', absolute: '/second.md', text: 'night\nA cold night again' }
+    ], { wordsOrPhrases: ['cold night'], contextWords: 2, clusterWindow: 50, minClusterSize: 2 });
+    expect(result.metrics).toMatchObject({ targets: [{
+      totalOccurrences: 1, perFile: [{ relative: 'second.md', count: 1, occurrences: [{ line: 2 }] }]
+    }] });
+  });
+
   describe('Clustering Algorithm', () => {
     it('should detect cluster when occurrences are within window', async () => {
       // Setup: Text with word "test" appearing 3 times within 50 words

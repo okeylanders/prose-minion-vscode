@@ -8,14 +8,20 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { OpenRouterBalance } from '@messages';
 import {
   FullTabHeaderStatus,
   FullTabHeaderStatusProps,
+  FullTabModelChip,
   fullTabBalanceTitle
 } from '@components/fulltab/FullTabHeaderStatus';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const okBalance: OpenRouterBalance = {
   status: 'ok',
@@ -64,9 +70,10 @@ describe('FullTabHeaderStatus', () => {
   it('shows processed traffic as cost and activity, not context size', () => {
     render(<FullTabHeaderStatus {...makeProps()} />);
 
-    expect(screen.getByText('Window tokens').parentElement?.getAttribute('title')).toBe(
-      'Processed in this VS Code window — prompt 1,200 · completion 345. ' +
-      'Retained history may be processed again across calls.'
+    expect(screen.getByText('Tokens Processed').parentElement?.getAttribute('title')).toBe(
+      'Total tokens processed by every Prose Minion request in this VS Code window, across all turns, tabs and tools. ' +
+      "It isn't what's cached, and it isn't this room's context.\n\n" +
+      'Prompt 1,200 · completion 345. Retained history is counted again each time it is sent.'
     );
   });
 
@@ -77,6 +84,14 @@ describe('FullTabHeaderStatus', () => {
 
     expect(screen.getByText('$ —')).not.toBeNull();
     expect(container.querySelector('.pm-ws-balance-dot-off')).not.toBeNull();
+  });
+
+  it('offers the Workshop model chip on its own', () => {
+    const { container } = render(<FullTabModelChip models={makeProps().models} />);
+
+    expect(container.querySelector('.model-selector')).not.toBeNull();
+    expect(screen.queryByText('Tokens Processed')).toBeNull();
+    expect(screen.queryByText('OpenRouter')).toBeNull();
   });
 
   it('refreshes model data when the model browser opens', () => {
@@ -168,6 +183,8 @@ describe('FullTabHeaderStatus, the Lightbox model chip (Slice 4L)', () => {
     fireEvent.click(follow);
     expect(props.models.followModelSelection).toHaveBeenCalledWith('lightbox');
     expect(props.models.setModelSelection).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeTruthy();
+    fireEvent.click(within(browser).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

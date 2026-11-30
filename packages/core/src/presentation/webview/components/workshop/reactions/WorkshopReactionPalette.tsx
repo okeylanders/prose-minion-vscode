@@ -35,6 +35,7 @@ export const WORKSHOP_REACTION_PALETTE_COLUMNS = 5;
 
 export interface WorkshopReactionPaletteProps {
   turnId: string;
+  part?: number;
   /** The writer's own reactions on this turn. */
   given: ReadonlySet<WorkshopReactionId>;
   /** True while the room's mutation lock is held, as for the bubble's other actions. */
@@ -102,7 +103,11 @@ const ReactionAddIcon: React.FC = () => (
 );
 
 /** The id of a bubble's "Add reaction" button, so its chips can return focus to it. */
-export const workshopReactionAddButtonId = (turnId: string): string => `pm-ws-reaction-add-${turnId}`;
+const reactionTargetId = (turnId: string, part?: number): string =>
+  part === undefined ? turnId : `${turnId}-part-${part}`;
+
+export const workshopReactionAddButtonId = (turnId: string, part?: number): string =>
+  `pm-ws-reaction-add-${reactionTargetId(turnId, part)}`;
 
 /**
  * Where a key moves focus from `index` in the flat order, over groups of
@@ -145,6 +150,7 @@ export function workshopReactionPaletteMove(
 
 export const WorkshopReactionPalette: React.FC<WorkshopReactionPaletteProps> = ({
   turnId,
+  part,
   given,
   disabled = false,
   onPick
@@ -158,7 +164,9 @@ export const WorkshopReactionPalette: React.FC<WorkshopReactionPaletteProps> = (
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const optionRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const paletteRef = React.useRef<HTMLDivElement>(null);
-  const paletteId = `pm-ws-reaction-palette-${turnId}`;
+  const paletteId = `pm-ws-reaction-palette-${reactionTargetId(turnId, part)}`;
+  const addLabel = part === undefined ? 'Add reaction' : `Add reaction to part ${part + 1}`;
+  const dialogLabel = part === undefined ? 'Add a reaction' : `Add a reaction to part ${part + 1}`;
 
   const close = React.useCallback((returnFocus: boolean) => {
     setOpen(false);
@@ -258,14 +266,14 @@ export const WorkshopReactionPalette: React.FC<WorkshopReactionPaletteProps> = (
       <button
         type="button"
         ref={triggerRef}
-        id={workshopReactionAddButtonId(turnId)}
+        id={workshopReactionAddButtonId(turnId, part)}
         className="pm-ws-reaction-add"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? paletteId : undefined}
-        aria-label="Add reaction"
+        aria-label={addLabel}
         aria-disabled={disabled || undefined}
-        title={disabled ? 'Wait for the room to finish before reacting' : 'Add reaction'}
+        title={disabled ? 'Wait for the room to finish before reacting' : addLabel}
         onClick={() => {
           if (disabled) {
             return;
@@ -289,7 +297,7 @@ export const WorkshopReactionPalette: React.FC<WorkshopReactionPaletteProps> = (
           data-placement={placement}
           style={placement === undefined ? { visibility: 'hidden' } : undefined}
           role="dialog"
-          aria-label="Add a reaction"
+          aria-label={dialogLabel}
           onKeyDown={onKeyDown}
           onBlur={onBlur}
         >

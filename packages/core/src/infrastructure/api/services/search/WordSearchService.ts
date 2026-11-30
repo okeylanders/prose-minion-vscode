@@ -23,6 +23,20 @@ import { FileSystem, LogSink, Workspace } from '@/platform';
 import { ToolOptionsProvider } from '../shared/ToolOptionsProvider';
 import { MetricsResult, AnalysisResultFactory } from '@/domain/models/AnalysisResult';
 
+export interface FrozenWordSearchFile {
+  readonly relative: string;
+  readonly absolute?: string;
+  readonly text: string;
+}
+
+interface WordSearchOptions {
+  wordsOrPhrases: string[];
+  contextWords: number;
+  clusterWindow: number;
+  minClusterSize: number;
+  caseSensitive?: boolean;
+}
+
 /**
  * Service wrapper for deterministic word search
  *
@@ -54,122 +68,90 @@ export class WordSearchService {
     text: string,
     files?: string[],
     sourceMode?: string,
-    options?: {
-      wordsOrPhrases: string[];
-      contextWords: number;
-      clusterWindow: number;
-      minClusterSize: number;
-      caseSensitive?: boolean;
-    }
+    options?: WordSearchOptions
   ): Promise<MetricsResult> {
     try {
-      // Get defaults from ToolOptionsProvider
-      const defaults = this.toolOptions.getWordSearchOptions();
-
-      const targetsInput = options?.wordsOrPhrases && options.wordsOrPhrases.length > 0
-        ? options.wordsOrPhrases
-        : [];
-
-      const caseSensitive = options?.caseSensitive ?? defaults.caseSensitive;
-      const contextWords = Number.isFinite(options?.contextWords) ? Math.max(0, Math.floor(options!.contextWords)) : defaults.contextWords;
-      const clusterWindow = Number.isFinite(options?.clusterWindow) ? Math.max(1, Math.floor(options!.clusterWindow)) : defaults.clusterWindow;
-      const minClusterSize = Number.isFinite(options?.minClusterSize) ? Math.max(2, Math.floor(options!.minClusterSize)) : defaults.minClusterSize;
-
-      const normalizedTargets = WordSearchService.prepareTargets(targetsInput, caseSensitive);
-
-      const report: any = {
-        scannedFiles: [],
-        options: { caseSensitive, contextWords, clusterWindow, minClusterSize },
-        targets: [] as any[]
-      };
-
-      // FIX: When in selection mode, search the provided text instead of reading files
-      // In selection mode, files[] contains metadata (where selection came from) but we use the text parameter
-      const useTextMode = sourceMode === 'selection' && text && text.trim().length > 0;
-      const relFiles = useTextMode ? ['[selected text]'] : (Array.isArray(files) ? files : []);
-
-      if (!useTextMode) {
-        // File mode: build scanned files list
-        for (const rel of relFiles) {
-          const resolved = await this.findPathByRelative(rel);
-          const absolutePath = resolved ?? rel;
-          report.scannedFiles.push({ absolute: absolutePath, relative: rel });
-        }
-      } else {
-        // Text mode: single "file" entry for the selection
-        report.scannedFiles.push({ absolute: '[selected text]', relative: '[selected text]' });
+      if (sourceMode === 'selection' && text.trim()) {
+        return this.searchFrozenWords([{ relative: '[selected text]', text }], options);
       }
+      return this.searchFrozenWords(await this.readSearchFiles(files ?? []), options);
+    } catch {
+      this.outputChannel?.appendLine('[WordSearchService] Search failed');
+      return AnalysisResultFactory.createMetricsResult('word_search', { error: 'Unable to read the search files.' });
+    }
+  }
 
-      if (relFiles.length === 0 || normalizedTargets.length === 0) {
-        return AnalysisResultFactory.createMetricsResult('word_search', {
-          ...report,
-          note: normalizedTargets.length === 0 ? 'No valid targets provided.' : 'No files selected.'
-        });
-      }
+  async readSearchFiles(paths: readonly string[]): Promise<FrozenWordSearchFile[]> {
+    const files: FrozenWordSearchFile[] = [];
+    for (const relative of paths) {
+      const absolute = await this.findPathByRelative(relative);
+      const text = absolute ? Buffer.from(await this.fileSystem.readFile(absolute)).toString('utf8') : '';
+      files.push({ relative, absolute, text });
+    }
+    return files;
+  }
 
-      for (const target of normalizedTargets) {
-        const perFile: any[] = [];
-        const allDistances: number[] = [];
-        let totalOccurrences = 0;
-
-        for (const rel of relFiles) {
-          // FIX: In text mode, use the provided text; otherwise read from file
-          let content: string;
-          let filePath: string;
-
-          if (useTextMode) {
-            content = text;
-            filePath = '[selected text]';
-          } else {
-            const resolved = await this.findPathByRelative(rel);
-            if (!resolved) continue;
-            const raw = await this.fileSystem.readFile(resolved);
-            content = Buffer.from(raw).toString('utf8');
-            filePath = resolved;
-          }
-
-          const tokens = WordSearchService.tokenizeContent(content, caseSensitive);
-          if (tokens.length === 0) continue;
-          const lineIndex = WordSearchService.buildLineIndex(content);
-          const occurrences = WordSearchService.findOccurrences(content, tokens, target, { contextWords, lineIndex });
-          if (occurrences.length === 0) continue;
-
-          const distances = WordSearchService.computeDistances(occurrences, target.tokenLength);
-          if (distances.length > 0) allDistances.push(...distances);
-
-          const clusters = WordSearchService.detectClusters(occurrences, { clusterWindow, minClusterSize, tokens, content, contextWords });
-
-          totalOccurrences += occurrences.length;
-          perFile.push({
-            file: filePath,
-            relative: rel,
-            count: occurrences.length,
-            averageGap: WordSearchService.average(distances),
-            occurrences: occurrences.map((occ, idx) => ({ index: idx + 1, line: occ.line, snippet: occ.snippet })),
-            clusters: clusters.map(c => ({ count: c.count, spanWords: c.spanWords, startLine: c.startLine, endLine: c.endLine, snippet: c.snippet }))
-          });
-        }
-
-        perFile.sort((a, b) => a.relative.localeCompare(b.relative));
-        report.targets.push({
-          target: target.label,
-          normalized: target.normalizedTokens.join(' '),
-          totalOccurrences,
-          overallAverageGap: WordSearchService.average(allDistances),
-          filesWithMatches: perFile.length,
-          perFile
-        });
-      }
-
-      return AnalysisResultFactory.createMetricsResult('word_search', report);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.outputChannel?.appendLine(`[WordSearchService] Search error: ${message}`);
-
+  searchFrozenWords(files: readonly FrozenWordSearchFile[], options?: WordSearchOptions): MetricsResult {
+    const defaults = this.toolOptions.getWordSearchOptions();
+    const caseSensitive = options?.caseSensitive ?? defaults.caseSensitive;
+    const contextWords = Number.isFinite(options?.contextWords) ? Math.max(0, Math.floor(options!.contextWords)) : defaults.contextWords;
+    const clusterWindow = Number.isFinite(options?.clusterWindow) ? Math.max(1, Math.floor(options!.clusterWindow)) : defaults.clusterWindow;
+    const minClusterSize = Number.isFinite(options?.minClusterSize) ? Math.max(2, Math.floor(options!.minClusterSize)) : defaults.minClusterSize;
+    const normalizedTargets = WordSearchService.prepareTargets(options?.wordsOrPhrases ?? [], caseSensitive);
+    const report: any = {
+      scannedFiles: files.map(file => ({ absolute: file.absolute ?? file.relative, relative: file.relative })),
+      options: { caseSensitive, contextWords, clusterWindow, minClusterSize },
+      targets: [] as any[]
+    };
+    if (files.length === 0 || normalizedTargets.length === 0) {
       return AnalysisResultFactory.createMetricsResult('word_search', {
-        error: message
+        ...report, note: normalizedTargets.length === 0 ? 'No valid targets provided.' : 'No files selected.'
       });
     }
+    const preparedFiles = files.map(file => ({
+      ...file,
+      tokens: WordSearchService.tokenizeContent(file.text, caseSensitive),
+      lineIndex: WordSearchService.buildLineIndex(file.text)
+    }));
+
+    for (const target of normalizedTargets) {
+      const perFile: any[] = [];
+      const allDistances: number[] = [];
+      let totalOccurrences = 0;
+
+      for (const { relative: rel, absolute, text: content, tokens, lineIndex } of preparedFiles) {
+        if (tokens.length === 0) continue;
+        const occurrences = WordSearchService.findOccurrences(content, tokens, target, { contextWords, lineIndex });
+        if (occurrences.length === 0) continue;
+
+        const distances = WordSearchService.computeDistances(occurrences, target.tokenLength);
+        if (distances.length > 0) allDistances.push(...distances);
+
+        const clusters = WordSearchService.detectClusters(occurrences, { clusterWindow, minClusterSize, tokens, content, contextWords });
+
+        totalOccurrences += occurrences.length;
+        perFile.push({
+          file: absolute ?? rel,
+          relative: rel,
+          count: occurrences.length,
+          averageGap: WordSearchService.average(distances),
+          occurrences: occurrences.map((occ, idx) => ({ index: idx + 1, line: occ.line, snippet: occ.snippet })),
+          clusters: clusters.map(c => ({ count: c.count, spanWords: c.spanWords, startLine: c.startLine, endLine: c.endLine, snippet: c.snippet }))
+        });
+      }
+
+      perFile.sort((a, b) => a.relative.localeCompare(b.relative));
+      report.targets.push({
+        target: target.label,
+        normalized: target.normalizedTokens.join(' '),
+        totalOccurrences,
+        overallAverageGap: WordSearchService.average(allDistances),
+        filesWithMatches: perFile.length,
+        perFile
+      });
+    }
+
+    return AnalysisResultFactory.createMetricsResult('word_search', report);
   }
 
   /**

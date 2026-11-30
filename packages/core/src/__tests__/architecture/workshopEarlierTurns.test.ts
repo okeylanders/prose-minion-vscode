@@ -38,7 +38,8 @@ describe('earlier turns: one projection (D2)', () => {
     expect(count(/widgetConfigLedger\.summariesFor\(/g)).toBe(1);
     const shared = service.slice(service.indexOf('private threadTurnParts('), service.indexOf('readEarlierTurns('));
     expect(shared).toMatch(/\.bubbleRewindability\(/);
-    expect(shared).toMatch(/reactionLedger\.summaries\(/);
+    expect(shared).toMatch(/reactions: \(threadTurns\) => this\.readTurnReactionSummaries\(threadTurns\)/);
+    expect(service).toMatch(/readTurnReactionSummaries\([^)]*\)[^{]*\{[^{]*this\.reactionLedger\.summaries\(/);
     expect(shared).toMatch(/widgetConfigLedger\.summariesFor\(/);
   });
 

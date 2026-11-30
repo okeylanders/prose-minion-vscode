@@ -7,13 +7,13 @@
  *
  * When present it is exact: on a persona reply (`role: 'assistant'`, a host
  * or guest turn), one `{ participant, kind, reactions }` naming that reply's
- * own participant, each reaction `{ turnId, author, reaction }` with a known
- * id, each triple at most once, at most `WORKSHOP_REACTION_DELIVERY_LIMITS`
+ * own participant, each reaction `{ turnId, part?, author, reaction }` with a known
+ * id, each identity at most once, at most `WORKSHOP_REACTION_DELIVERY_LIMITS`
  * of them. It rides
  * the reply, never the writer turn, so a cut that removes the reply removes
  * the record with the history that received it (R3).
  *
- * **A triple whose turn is gone is kept.** The record says what a
+ * **An identity whose turn is gone is kept.** The record says what a
  * conversation was told, as a Project Memory record keeps a memory id the
  * library no longer holds: it is inert (no standing reaction can match it),
  * so it needs no normalization. The rewind transform cannot produce one: a
@@ -33,6 +33,7 @@ import {
 } from '@/application/services/workshop/persistedValidation';
 import {
   assertWorkshopReactionAuthorShape,
+  readWorkshopReactionPart,
   workshopReactionKey
 } from '@/application/services/workshop/session/WorkshopReactionRecords';
 
@@ -77,9 +78,9 @@ export function assertWorkshopReactionDeliveryShape(
     if (delivery.kind === 'update' && delivery.reactions.length === 0) {
       shapeError(`${itemPath}.reactions`, 'at least one reaction on an update');
     }
-    const triples = new Set<string>();
+    const keys = new Set<string>();
     arrayOf(delivery.reactions, `${itemPath}.reactions`, (entry, entryPath) => {
-      const delivered = exactObject(entry, entryPath, ['turnId', 'author', 'reaction']);
+      const delivered = exactObject(entry, entryPath, ['turnId', 'author', 'reaction'], ['part']);
       if (typeof delivered.turnId !== 'string' || delivered.turnId.length === 0) {
         shapeError(`${entryPath}.turnId`, 'non-empty string');
       }
@@ -91,11 +92,12 @@ export function assertWorkshopReactionDeliveryShape(
       if (workshopReactionAuthorKey(author) === own) {
         shapeError(`${entryPath}.author`, 'another participant than the reply\'s own');
       }
-      const triple = workshopReactionKey({ turnId: delivered.turnId, author, reaction: delivered.reaction });
-      if (triples.has(triple)) {
+      const part = readWorkshopReactionPart(delivered.part, `${entryPath}.part`, author);
+      const key = workshopReactionKey({ part, turnId: delivered.turnId, author, reaction: delivered.reaction });
+      if (keys.has(key)) {
         shapeError(entryPath, 'each reaction once per record');
       }
-      triples.add(triple);
+      keys.add(key);
     });
   });
 }
@@ -107,8 +109,9 @@ export function cloneWorkshopReactionDelivery(delivery: WorkshopReactionDelivery
       ? { kind: 'host' }
       : { kind: 'personaGuest', personaId: delivery.participant.personaId },
     kind: delivery.kind,
-    reactions: delivery.reactions.map(({ turnId, author, reaction }) => ({
+    reactions: delivery.reactions.map(({ turnId, part, author, reaction }) => ({
       turnId,
+      ...(part !== undefined && { part }),
       author: author.kind === 'personaGuest' ? { kind: 'personaGuest', personaId: author.personaId } : { kind: author.kind },
       reaction
     }))

@@ -1,5 +1,6 @@
 import {
   AgentRunEngine,
+  inferenceCallsFromError,
   AgentRunUnavailableError
 } from '@orchestration/AgentRunEngine';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
@@ -12,8 +13,10 @@ import { ConversationManager } from '@orchestration/ConversationManager';
 import { ResourceRequestGate } from '@orchestration/capabilities/ResourceRequestGate';
 import { ResourceReadRequest } from '@orchestration/ResourceReadXmlCodec';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
-import { OpenRouterApiError } from '@providers/OpenRouterClient';
+import { OpenRouterApiError, OpenRouterClient } from '@providers/OpenRouterClient';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { sanitizeWorkshopReplyForRetention } from '@/utils/workshopReplyControls';
+import { WORKSHOP_REPLY_SPLIT_MARKER } from '@/utils/workshopReplyParts';
 
 const stream = async function* (tokens: string[], usage = { promptTokens: 3, completionTokens: 2, totalTokens: 5 }) {
   for (const token of tokens) {
@@ -97,13 +100,13 @@ const personaCapability = (fulfill = jest.fn().mockResolvedValue({
 } as unknown as jest.Mocked<AgentCapability<any, any>>);
 
 describe('AgentRunEngine', () => {
-  let client: { createChatCompletion: jest.Mock; createStreamingChatCompletion: jest.Mock };
+  let client: { createChatCompletion: jest.Mock; createStreamingChatCompletion: jest.Mock; setModel: jest.Mock };
   let conversations: ConversationManager;
   let engine: AgentRunEngine;
   let statusCallback: jest.Mock;
 
   beforeEach(() => {
-    client = { createChatCompletion: jest.fn(), createStreamingChatCompletion: jest.fn() };
+    client = { createChatCompletion: jest.fn(), createStreamingChatCompletion: jest.fn(), setModel: jest.fn() };
     conversations = new ConversationManager();
     statusCallback = jest.fn();
     engine = new AgentRunEngine(client as never, conversations, statusCallback);
@@ -136,6 +139,138 @@ describe('AgentRunEngine', () => {
     expect(onRequestUsage).not.toHaveBeenCalled();
   });
 
+  it('preserves nested and correction evidence once in execution order alongside the legacy aggregate', async () => {
+    const model = 'placeholder/model';
+    const dictionary = { purpose: 'reply', requestedModelId: 'placeholder/dictionary', calledServiceTier: 'fast',
+      billedCostUsd: 0.002, promptTokens: 12, outputTokens: 3 };
+    const lookup = personaCapability(jest.fn(async () => ({
+      evidence: 'Dictionary evidence', deliveredItems: ['dictionary.lookup:success'], artifacts: [],
+      usage: { promptTokens: 17, completionTokens: 6, totalTokens: 23, costUsd: 0.002, requestCount: 2 },
+      inferenceCalls: [dictionary]
+    })));
+    const legacyUsage = { promptTokens: 20, completionTokens: 5, totalTokens: 25, costUsd: 0.001 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: PERSONA_REQUEST, usage: legacyUsage,
+        inferenceUsage: { billedCostUsd: 0, promptTokens: 20, outputTokens: 5, reasoningTokens: 2 } })
+      .mockResolvedValueOnce({ content: 'Answer that needs correction', usage: legacyUsage, inferenceUsage: { promptTokens: 24 } })
+      .mockResolvedValueOnce({ content: 'Final', usage: legacyUsage, inferenceUsage: { billedCostUsd: 0.003, cachedPromptTokens: 0 } });
+    const result = await engine.runInitial({
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopHost, capability: lookup,
+      options: { model, serviceTier: 'standard', finalReplyCheck: content => content === 'Final' ? undefined : 'Correct the reply' }
+    });
+    expect(result.usage?.requestCount).toBe(5);
+    expect(result.inferenceCalls).toEqual([
+      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0,
+        promptTokens: 20, outputTokens: 5, reasoningTokens: 2 },
+      { ...dictionary, purpose: 'capability' },
+      { purpose: 'capability' },
+      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', promptTokens: 24 },
+      { purpose: 'correction', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.003, cachedPromptTokens: 0 }
+    ]);
+  });
+
+  it('retains earlier paid evidence and marks an ambiguously failed request with unknown cost', async () => {
+    const model = 'placeholder/model';
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, inferenceUsage: { billedCostUsd: 0.002 } })
+      .mockRejectedValueOnce(new OpenRouterApiError('Connection failed', undefined, 'network'));
+    await expect(engine.runInitial({
+      toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: AGENT_RUN_POLICIES.assistant, capability: capability(), options: { model, serviceTier: 'standard' }
+    }).catch(error => {
+      expect(inferenceCallsFromError(error)).toEqual([
+        { purpose: 'reply', calledServiceTier: 'standard', requestedModelId: model, billedCostUsd: 0.002 },
+        { purpose: 'capability-follow-up', calledServiceTier: 'standard', requestedModelId: model }
+      ]);
+      throw error;
+    })).rejects.toMatchObject({ reason: 'provider-unavailable' });
+  });
+
+  it('retains a split persona reply as one marker-free assistant message', async () => {
+    const first = 'The first idea deserves a patient reading.';
+    const second = 'The second idea needs a steadier rhythm.';
+    const reply = `${first}\n${WORKSHOP_REPLY_SPLIT_MARKER}\n${second}`;
+    client.createChatCompletion.mockResolvedValueOnce({ content: reply });
+    const result = await engine.runInitial({
+      toolName: 'host', systemMessage: 'System', userMessage: 'Two questions.',
+      policy: AGENT_RUN_POLICIES.workshopHost, capability: personaCapability(),
+      options: { retainedAssistantContentSanitizer: sanitizeWorkshopReplyForRetention }
+    });
+    expect(result.content).toBe(reply);
+    expect(conversations.getMessages(result.conversationId!).filter(message => message.role === 'assistant')).toEqual([
+      { role: 'assistant', content: `${first}\n\n${second}` }
+    ]);
+  });
+
+  it('keeps an unpriced nested HTTP attempt in a successful Workshop reply receipt', async () => {
+    const nestedModel = 'placeholder/dictionary';
+    const nested = new AgentRunEngine(new OpenRouterClient('key', nestedModel), new ConversationManager());
+    jest.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      error: { code: 429, message: 'Rate limited' },
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter response wire fields.
+      choices: [{ finish_reason: 'error' }], usage: { prompt_tokens: 12 }
+    }), { status: 429 }));
+    const lookup = personaCapability(jest.fn(async () => {
+      try {
+        await nested.runInitial({
+          toolName: 'dictionary', systemMessage: 'System', userMessage: 'Lookup',
+          policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+          options: { model: nestedModel, serviceTier: 'standard' }
+        });
+        throw new Error('Expected the nested lookup to fail');
+      } catch (error) {
+        expect(error).toMatchObject({ reason: 'rate-limited' });
+        return { evidence: 'No dictionary entry was available', deliveredItems: [], artifacts: [],
+          inferenceCalls: inferenceCallsFromError(error)?.slice() };
+      }
+    }));
+    const model = 'placeholder/model';
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: PERSONA_REQUEST, inferenceUsage: { billedCostUsd: 0.002 } })
+      .mockResolvedValueOnce({ content: 'Final', inferenceUsage: { billedCostUsd: 0.003 } });
+    try {
+      const result = await engine.runInitial({
+        toolName: 'test', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.workshopHost,
+        capability: lookup, options: { model, serviceTier: 'standard' }
+      });
+      expect(result.content).toBe('Final');
+      expect(result.inferenceCalls).toEqual([
+        { purpose: 'reply', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.002 },
+        { purpose: 'capability', requestedModelId: nestedModel, calledServiceTier: 'standard', promptTokens: 12 },
+        { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', billedCostUsd: 0.003 }
+      ]);
+    } finally {
+      nested.dispose();
+    }
+  });
+
+  it.each([false, true])('keeps an unreported Automatic alias attempt tierless in success and uncertainty (streaming=%s)', async streaming => {
+    const model = '~example/model:nitro';
+    const request = {
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: undefined, ...(streaming && { onToken: jest.fn() }) }
+    };
+    const unavailable = new OpenRouterApiError('Connection failed', undefined, 'network');
+    if (streaming) {
+      client.createStreamingChatCompletion
+        .mockImplementationOnce(() => stream(['Reply']))
+        .mockImplementationOnce(async function* () { throw unavailable; });
+    } else {
+      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply' }).mockRejectedValueOnce(unavailable);
+    }
+    const call = { purpose: 'reply', requestedModelId: model };
+    const result = await engine.runInitial(request);
+    expect(result.inferenceCalls).toEqual([call]);
+    expect(result.inferenceCalls?.[0]).not.toHaveProperty('calledServiceTier');
+    expect(result.inferenceCalls?.[0]).not.toHaveProperty('reportedServiceTier');
+    await expect(engine.runInitial(request).catch(error => {
+      expect(inferenceCallsFromError(error)).toEqual([call]);
+      expect(inferenceCallsFromError(error)?.[0]).not.toHaveProperty('calledServiceTier');
+      throw error;
+    })).rejects.toMatchObject({ reason: 'provider-unavailable' });
+  });
+
   it('reports a completed non-streaming request even when its price and usage are unknown', async () => {
     const onRequestUsage = jest.fn();
     engine.setTokenUsageCallback(onRequestUsage);
@@ -158,7 +293,7 @@ describe('AgentRunEngine', () => {
     expect(window).toHaveBeenCalledWith('placeholder/approved-model');
     expect(window).not.toHaveBeenCalledWith('placeholder/engine-model');
     await engine.runInitial({ toolName: 'dictionary', systemMessage: 'System', userMessage: 'Word', policy: AGENT_RUN_POLICIES.dictionary });
-    expect(client.createChatCompletion.mock.calls[1][1]).not.toHaveProperty('model');
+    expect(client.createChatCompletion.mock.calls[1][1].model).toBe('placeholder/engine-model');
   });
 
   it('sends a run\'s reasoning setting through, and returns the reasoning tokens its call reported (2026-10-27)', async () => {
@@ -349,7 +484,7 @@ describe('AgentRunEngine', () => {
     expect(client.createChatCompletion.mock.calls[2][1]).not.toHaveProperty('claudeCacheTtl');
   });
 
-  it('shows a restored cache estimate only for the selected requested model and only until its saved deadline', () => {
+  it('returns a restored cache estimate for only the matching request identity, even after expiry', () => {
     const time = jest.spyOn(Date, 'now').mockReturnValue(100_000);
     const restoredEngine = new AgentRunEngine(undefined, conversations);
     try {
@@ -366,22 +501,279 @@ describe('AgentRunEngine', () => {
       expect(restoredEngine.getConversationContextBudget(copy.conversationId)).toBeUndefined();
       restoredEngine.setModel('openai/gpt-5.4');
       expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toBeUndefined();
+      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId, clock.cacheRequestModelId)).toEqual(clock);
       restoredEngine.setModel(clock.cacheRequestModelId);
       time.mockReturnValue(clock.estimatedCacheExpiresAt);
-      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toBeUndefined();
+      expect(restoredEngine.getConversationCacheEstimate(copy.conversationId)).toEqual(clock);
     } finally {
       restoredEngine.dispose(); time.mockRestore();
     }
+  });
+
+  it.each(['hit', 'cold', 'compressed', 'unreported'])('folds the first Neon hit across rounds with a %s finish', async final => {
+    const model = 'google/gemini-4-neon';
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'standard',
+        observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: model } })
+      .mockResolvedValueOnce({ content: 'Final reply', servedServiceTier: 'standard', usage: final === 'unreported' ? undefined : usage,
+        observation: final === 'unreported' ? undefined : { ...observation, measuredAt: 20_000,
+          ...(final === 'hit' && { estimatedCacheExpiresAt: 199_000, cacheRequestModelId: model }),
+          ...(final === 'compressed' && { contextCompression: 'applied' }) } });
+    const result = await engine.runInitial({ toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(), options: { model } });
+    const cache = engine.getConversationCacheEstimate(result.conversationId, model);
+    expect(cache?.estimatedCacheExpiresAt).toBe(final === 'hit' || final === 'cold' ? 191_000 : undefined);
+    expect(engine.getConversationContextBudget(result.conversationId, model)?.estimatedCacheExpiresAt)
+      .toBe(cache?.estimatedCacheExpiresAt);
+  });
+
+  it('keeps a restored Neon interval until a newly dispatched hit can establish another', async () => {
+    const model = 'google/gemini-4-neon';
+    const roomKey = 'bc09ef62-a940-4458-8484-2fb5355ec954';
+    const [restored] = conversations.importConversations([{
+      entry: { key: 'neon', toolName: 'host', routingKey: roomKey,
+        messages: [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }],
+        contextSources: [], nextArtifactNumber: 0, lastActivity: Date.now(),
+        estimatedCacheExpiresAt: 191_000, cacheRequestModelId: model },
+      systemMessage: 'Restored system'
+    }]);
+    if (restored.status !== 'imported') { throw new Error(restored.reason); }
+
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const continueAt = async (dispatch: number, expected: number, requestedModelId = model, effort: 'low' | 'high' = 'low'): Promise<void> => {
+      client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'standard',
+        observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+          measuredAt: dispatch + 120_000, estimatedCacheExpiresAt: dispatch + 180_000, cacheRequestModelId: requestedModelId } });
+      await engine.continueConversation({
+        conversationId: restored.conversationId, userMessage: 'Continue',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+        options: { model: requestedModelId, reasoning: { effort } }
+      });
+      expect(engine.getConversationCacheEstimate(restored.conversationId, requestedModelId)?.estimatedCacheExpiresAt).toBe(expected);
+    };
+    await continueAt(150_000, 191_000);
+    await continueAt(165_000, 191_000, model, 'high');
+    await continueAt(191_000, 371_000);
+    await continueAt(200_000, 380_000, `~${model}:nitro`);
+    expect(engine.getConversationCacheEstimate(restored.conversationId, model)).toBeUndefined();
+    expect(client.createChatCompletion.mock.calls.every(([, options]) => options.routingKey === roomKey)).toBe(true);
+
+    const alias = `~${model}:nitro`;
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Other reply', usage, servedServiceTier: 'standard',
+      observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+        measuredAt: 240_000, estimatedCacheExpiresAt: 420_000, cacheRequestModelId: alias } });
+    const other = await engine.runInitial({
+      toolName: 'guest', systemMessage: 'Other system', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { model: alias }
+    });
+    expect(engine.getConversationCacheEstimate(other.conversationId, alias)?.estimatedCacheExpiresAt).toBe(420_000);
+    expect(engine.getConversationCacheEstimate(restored.conversationId, alias)?.estimatedCacheExpiresAt).toBe(380_000);
+    expect(client.createChatCompletion.mock.calls.at(-1)?.[1].routingKey).not.toBe(roomKey);
+  });
+
+  it('keeps the Neon cache identity when the scoped default changes during a capability round', async () => {
+    const neon = 'google/gemini-4-neon';
+    const alias = `~${neon}:nitro`;
+    engine.setModel(neon);
+    const lookup = capability();
+    const originalFulfillment = lookup.fulfill.getMockImplementation()!;
+    lookup.fulfill.mockImplementationOnce(async (...args) => {
+      engine.setModel(alias);
+      return originalFulfillment(...args);
+    });
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: neon, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'standard',
+        observation: { ...observation, estimatedCacheExpiresAt: 191_000, cacheRequestModelId: neon } })
+      .mockResolvedValueOnce({ content: 'Cold reply on new route', usage, observation, servedServiceTier: 'standard' });
+    const result = await engine.runInitial({
+      toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: lookup
+    });
+    expect(engine.getConversationCacheEstimate(result.conversationId, neon)?.estimatedCacheExpiresAt).toBe(191_000);
+    expect(engine.getConversationCacheEstimate(result.conversationId, alias)).toBeUndefined();
+    expect(client.createChatCompletion.mock.calls.map(([, options]) => options.model)).toEqual([neon, neon]);
+  });
+
+  it('retries only the refused Economy round, retaining model, reasoning and announced tier facts', async () => {
+    const model = 'google/gemini-4-neon';
+    const reasoning = { effort: 'high' as const };
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+      measuredAt: 10_000, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, servedServiceTier: 'economy', observation })
+      .mockRejectedValueOnce(new OpenRouterApiError('Flex capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity'))
+      .mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'standard', observation });
+    const result = await engine.runInitial({ toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(),
+      options: { model, serviceTier: 'economy', reasoning } });
+    const calls = client.createChatCompletion.mock.calls;
+    expect(calls.map(([, options]) => [options.model, options.serviceTier, options.reasoning]))
+      .toEqual([[model, 'economy', reasoning], [model, 'economy', reasoning], [model, 'standard', reasoning]]);
+    expect(calls[2][0]).toEqual(calls[1][0]);
+    expect(calls[2][1].routingKey).toBe(calls[1][1].routingKey);
+    expect(result.serviceTiers).toEqual({ requested: 'economy', served: ['economy', 'standard'], standardFallback: 'capacity' });
+    expect(result.inferenceCalls).toEqual([
+      { purpose: 'reply', requestedModelId: model, calledServiceTier: 'economy', reportedServiceTier: 'economy' },
+      { purpose: 'capability-follow-up', requestedModelId: model, calledServiceTier: 'standard', reportedServiceTier: 'standard', standardFallback: 'capacity' }
+    ]);
+    expect(engine.getConversationContextBudget(result.conversationId, model, 'economy')?.estimatedCacheExpiresAt).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)?.estimatedCacheExpiresAt).toBe(190_000);
+  });
+
+  it.each([429, 503])('does not retry an ambiguous %s refusal', async status => {
+    client.createChatCompletion.mockRejectedValueOnce(new OpenRouterApiError('Unavailable', status));
+    await expect(engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { serviceTier: 'economy' } })).rejects.toBeDefined();
+    expect(client.createChatCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries an explicitly refused stream once and attributes the completed Standard call', async () => {
+    const model = 'google/gemini-4-neon';
+    const onToken = jest.fn();
+    client.createStreamingChatCompletion
+      .mockImplementationOnce(async function* () {
+        throw new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+      })
+      .mockImplementationOnce(async function* () {
+        yield { token: 'Reply', done: false };
+        yield { token: '', done: true, servedServiceTier: 'standard', finishReason: 'stop' };
+      });
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { model, serviceTier: 'economy', onToken } });
+    expect(client.createStreamingChatCompletion.mock.calls.map(([, options]) => options.serviceTier))
+      .toEqual(['economy', 'standard']);
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(result.serviceTiers).toEqual({ requested: 'economy', served: ['standard'], standardFallback: 'capacity' });
+  });
+
+  it('keeps the original requested tier when capability resolution downgrades to Standard', async () => {
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply' });
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { serviceTier: 'standard', requestedServiceTier: 'fast' } });
+    expect(client.createChatCompletion).toHaveBeenCalledTimes(1);
+    expect(result.serviceTiers).toEqual({ requested: 'fast', served: [], unreported: true, standardFallback: 'unsupported' });
+  });
+
+  it('returns a matching tier’s deadline in both clock readers', async () => {
+    const model = 'google/gemini-4-neon';
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    client.createChatCompletion.mockResolvedValueOnce({ content: 'Reply', usage, servedServiceTier: 'economy',
+      observation: { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown',
+        measuredAt: 10_000, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model } });
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { model, serviceTier: 'economy' } });
+    const budget = engine.getConversationContextBudget(result.conversationId, model, 'economy');
+    expect(budget).toMatchObject({ estimatedCacheExpiresAt: 190_000, cacheRequestServiceTier: 'economy' });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toMatchObject({
+      estimatedCacheExpiresAt: 190_000, cacheRequestServiceTier: 'economy'
+    });
+    expect(engine.getConversationContextBudget(result.conversationId, model)?.estimatedCacheExpiresAt).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
+  it('preserves the first observed explicit-Standard hit through a cold round with no reported tier', async () => {
+    const model = '~google/gemini-4-neon:nitro';
+    const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
+    const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 10_000 };
+    client.createChatCompletion
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, standardCacheRoute: true,
+        observation: { ...observation, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model } })
+      .mockResolvedValueOnce({ content: 'Final reply', usage, standardCacheRoute: true, observation });
+    const result = await engine.runInitial({
+      toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
+      policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(),
+      options: { model, serviceTier: 'standard' }
+    });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)?.estimatedCacheExpiresAt).toBe(190_000);
+    expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, '~google/gemini-4-neon:floor')).toBeUndefined();
+    expect(result.serviceTiers?.served).toBeUndefined();
+  });
+
+  it.each([false, true])('never treats the requested Standard fallback as served when metadata is missing (streaming=%s)', async streaming => {
+    const model = '~google/gemini-4-neon:floor';
+    const capacity = new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+    const controller = new AbortController();
+    if (streaming) {
+      client.createStreamingChatCompletion
+        .mockImplementationOnce(async function* () { throw capacity; })
+        .mockImplementationOnce(() => stream(['Reply']));
+    } else {
+      client.createChatCompletion.mockRejectedValueOnce(capacity).mockResolvedValueOnce({ content: 'Reply' });
+    }
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: {
+        model, serviceTier: 'economy', signal: controller.signal, ...(streaming && { onToken: jest.fn() })
+      } });
+    const calls = (streaming ? client.createStreamingChatCompletion : client.createChatCompletion).mock.calls;
+    expect(calls.map(([, options]) => [options.model, options.serviceTier])).toEqual([[model, 'economy'], [model, 'standard']]);
+    expect(result.serviceTiers).toEqual({ requested: 'economy', served: [], unreported: true, standardFallback: 'capacity' });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
+  it.each([false, true])('does not retry generic 429 or a paid invocation cancelled at refusal (streaming=%s)', async streaming => {
+    for (const cancel of [false, true]) {
+      const controller = new AbortController();
+      const refuse = () => {
+        if (cancel) {
+          controller.abort();
+          throw new OpenRouterApiError('Capacity', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+        }
+        throw new OpenRouterApiError('Rate limited', 429, 'rate_limit_exceeded');
+      };
+      const transport = streaming ? client.createStreamingChatCompletion : client.createChatCompletion;
+      transport.mockClear().mockImplementationOnce(streaming ? async function* () { refuse(); } : async () => refuse());
+      await expect(engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+        policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: {
+          model: '~google/gemini-4-neon:nitro', serviceTier: 'economy', signal: controller.signal, ...(streaming && { onToken: jest.fn() })
+        } })).rejects.toBeDefined();
+      expect(transport).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('does not revive an intermediate served tier when the final stream report is unknown', async () => {
+    const model = 'google/gemini-4-neon';
+    client.createStreamingChatCompletion.mockImplementationOnce(async function* () {
+      yield { token: 'Reply', done: false, servedServiceTier: 'standard' };
+      yield { token: '', done: true, finishReason: 'stop' };
+    });
+    const result = await engine.runInitial({
+      toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources,
+      options: { model, serviceTier: 'fast', onToken: jest.fn() }
+    });
+    expect(result.serviceTiers).toEqual({ requested: 'fast', served: [], unreported: true });
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
+  });
+
+  it('does not replay a stream that has emitted output', async () => {
+    client.createStreamingChatCompletion.mockImplementationOnce(async function* () {
+      yield { token: 'Visible prose', done: false };
+      throw new OpenRouterApiError('Refused', 503, 'flex_capacity_exceeded', undefined, 'capacity');
+    });
+    const onToken = jest.fn();
+    const result = await engine.runInitial({ toolName: 'test', systemMessage: 'System', userMessage: 'Hello',
+      policy: AGENT_RUN_POLICIES.workshopToolWithoutResources, options: { serviceTier: 'economy', onToken } });
+    expect(result.content).toContain('Visible prose');
+    expect(onToken).toHaveBeenCalled();
+    expect(client.createStreamingChatCompletion).toHaveBeenCalledTimes(1);
   });
 
   it.each(['hit', 'miss', 'unreported'])('uses only the final request cache window (%s)', async final => {
     const observation = { modelId: 'anthropic/claude-sonnet-5', promptTokens: 4096, completionTokens: 10,
       totalTokens: 4106, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 0 };
     client.createChatCompletion
-      .mockResolvedValueOnce({ content: GUIDE_REQUEST,
+      .mockResolvedValueOnce({ content: GUIDE_REQUEST, servedServiceTier: 'standard',
         usage: { promptTokens: 4096, completionTokens: 10, totalTokens: 4106, cachedTokens: 4096 },
         observation: { ...observation, estimatedCacheExpiresAt: 300_000, cacheRequestModelId: 'anthropic/claude-sonnet-5' } })
-      .mockResolvedValueOnce({ content: 'Final reply',
+      .mockResolvedValueOnce({ content: 'Final reply', servedServiceTier: 'standard',
         usage: { promptTokens: 4096, completionTokens: 10, totalTokens: 4106, cachedTokens: final === 'hit' ? 4096 : 0 },
         observation: final === 'unreported' ? undefined : { ...observation,
           ...(final === 'hit' ? { estimatedCacheExpiresAt: 301_000, cacheRequestModelId: 'anthropic/claude-sonnet-5' } : {}) } });
@@ -974,7 +1366,7 @@ describe('AgentRunEngine', () => {
     const logs = output.appendLine.mock.calls.flat().join('\n');
     expect(logs).toContain('Accepted guides capability request: 1 path(s): dialogue.md');
     expect(logs).toContain('Fulfilled guides capability 1/2');
-    expect(logs).toContain('delivered=dialogue.md');
+    expect(logs).toContain('delivered=1');
   });
 
   it('logs the full rejected assistant response only when debug logging is opted in', async () => {

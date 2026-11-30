@@ -23,6 +23,7 @@ jest.mock('p-limit', () => ({
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { OpenRouterClient } from '@providers/OpenRouterClient';
+import * as modelCapabilities from '@providers/ModelRunCapabilities';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import {
   QUEEN_CHAPTER,
@@ -87,6 +88,10 @@ describe('AIResourceManager: the passageSearch scope (ADR 2026-11-20 D14)', () =
 });
 
 describe('a Passage Search run through the production manager and engine (D7)', () => {
+  beforeEach(() => {
+    jest.spyOn(modelCapabilities, 'ensureModelRunCapabilities').mockResolvedValue(undefined);
+  });
+
   it('starts no new call once the API key changes, keeps what finished, and ends key-changed', async () => {
     const manager = managerOf({ passageSearchModel: PASSAGE });
     const service = new PassageSearchService(

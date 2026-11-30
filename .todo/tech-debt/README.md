@@ -120,6 +120,10 @@ elsewhere.
 | Medium | [Room context reads stage into whatever room is open when they land](2026-11-18-workshop-room-context-reads-unbound-to-room.md) (picker and catalog reads capture the initiating room) | Fixed on the Workshop tabs epic in [#302](https://github.com/okeylanders/prose-minion-vscode/pull/302) |
 | Medium | [A send refused by the session gate loses its draft](2026-11-18-workshop-gated-send-loses-draft.md) (Round Two close) | Identified |
 | Low | [Earlier turns are re-read whole after every session state](2026-11-18-workshop-earlier-turns-reread-cost.md) (ADR 2026-11-17 Q7) | Deferred |
+| Low | [Explain the speed used when endpoint discovery fails](2026-11-29-workshop-speed-endpoints-unavailable.md) | Identified |
+| Low | [Explain missing Fresh input in turn usage](2026-11-29-workshop-fresh-input-unreported.md) | Identified |
+| Low | [Preserve a literal reply marker in quoted writer text](2026-11-29-workshop-quoted-reply-split-marker.md) | Identified |
+| Low | [Restore the OpenRouter client file header](2026-11-29-openrouter-client-file-docblock.md) | Identified |
 
 ## Review Guidance
 

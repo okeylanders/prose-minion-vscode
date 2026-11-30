@@ -81,6 +81,9 @@ export enum MessageType {
   // Configuration messages
   REQUEST_MODEL_DATA = 'request_model_data',
   MODEL_DATA = 'model_data',
+  REQUEST_MODEL_RUN_PREFERENCES = 'request_model_run_preferences',
+  SET_MODEL_RUN_PREFERENCES = 'set_model_run_preferences',
+  MODEL_RUN_PREFERENCES = 'model_run_preferences',
   SET_MODEL_SELECTION = 'set_model_selection',
 
   // Guide actions
@@ -291,6 +294,7 @@ export enum MessageType {
   WORKSHOP_SAVE_SESSION = 'workshop_save_session',
   WORKSHOP_LIST_SESSIONS = 'workshop_list_sessions',
   WORKSHOP_OPEN_SESSION = 'workshop_open_session',
+  WORKSHOP_SET_MODEL_PIN = 'workshop_set_model_pin',
   WORKSHOP_RENAME_SESSION = 'workshop_rename_session',
   WORKSHOP_DUPLICATE_SESSION = 'workshop_duplicate_session',
   WORKSHOP_REVEAL_SESSION = 'workshop_reveal_session',

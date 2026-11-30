@@ -1,6 +1,9 @@
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { apiKeyFingerprint } from '@orchestration/apiKeyFingerprint';
+import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
+import * as modelCapabilities from '@providers/ModelRunCapabilities';
+import { OpenRouterClient } from '@providers/OpenRouterClient';
 
 describe('AIResourceManager lifecycle', () => {
   it('keeps the assistant engine stable across explicit configuration rebuilds', async () => {
@@ -78,6 +81,46 @@ describe('AIResourceManager lifecycle', () => {
     expect(manager.getEngine('assistant')?.getModel()).toBe(DEFAULT_MODEL_SELECTIONS.assistant);
     expect(manager.getEngine('category')?.getModel()).toBe(DEFAULT_MODEL_SELECTIONS.category);
     manager.dispose();
+  });
+
+  it('captures settings per scope and model before refreshing metadata', async () => {
+    const model = 'google/gemini-4-neon';
+    const capabilities: NonNullable<Awaited<ReturnType<typeof modelCapabilities.ensureModelRunCapabilities>>> = {
+      tiers: ['standard', 'economy', 'fast'], percentChange: {}, reducedPrecisionEconomy: false,
+      mandatoryReasoning: true, reasoningEfforts: ['low', 'high']
+    };
+    let release!: (value: typeof capabilities) => void;
+    const pending = new Promise<typeof capabilities>(resolve => { release = resolve; });
+    const catalog = jest.spyOn(modelCapabilities, 'ensureModelRunCapabilities').mockReturnValue(pending);
+    const complete = jest.spyOn(OpenRouterClient.prototype, 'createChatCompletion').mockResolvedValue({ content: 'Reply' });
+    let preferences = {
+      assistant: { [model]: { serviceTier: 'economy', reasoningEffort: 'high' } },
+      dictionary: { [model]: { serviceTier: 'fast' } }
+    };
+    const manager = new AIResourceManager(
+      { getGuideRegistry: jest.fn(), getGuideLoader: jest.fn() } as never,
+      { getApiKey: jest.fn().mockResolvedValue('key') } as never,
+      { get: jest.fn((_section, key, fallback) => key === 'modelRunPreferences' ? preferences
+        : key === 'assistantModel' || key === 'dictionaryModel' ? model : fallback) } as never,
+      { createProvider: jest.fn() } as never
+    );
+    try {
+      await manager.ensureInitialized();
+      const request = { toolName: 'read', systemMessage: 'System', userMessage: 'Hello', policy: AGENT_RUN_POLICIES.dictionary };
+      const assistant = manager.getEngine('assistant')!.runInitial(request);
+      const dictionary = manager.getEngine('dictionary')!.runInitial(request);
+      preferences = { ...preferences, assistant: { [model]: { serviceTier: 'standard', reasoningEffort: 'low' } } };
+      release(capabilities);
+      await Promise.all([assistant, dictionary]);
+      expect(complete.mock.calls.map(([, options]) => [options?.model, options?.serviceTier, options?.reasoning]))
+        .toEqual([[model, 'economy', { effort: 'high' }], [model, 'fast', { effort: 'low' }]]);
+      await manager.getEngine('assistant')!.runInitial({ ...request, options: { reasoning: { maxTokens: 1234 } } });
+      expect(complete.mock.calls.at(-1)?.[1]).toMatchObject({ serviceTier: 'standard', reasoning: { maxTokens: 1234 } });
+    } finally {
+      manager.dispose();
+      complete.mockRestore();
+      catalog.mockRestore();
+    }
   });
 
   it('fans explicit processed-usage resets out to every live surface', () => {

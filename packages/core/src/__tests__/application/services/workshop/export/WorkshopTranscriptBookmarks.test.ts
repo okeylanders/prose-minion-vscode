@@ -1,7 +1,7 @@
 /**
  * Bookmarks in transcript export (ADR 2026-11-03 D10). The projection marks
  * the turns the writer bookmarked and nothing else; JSON carries
- * `bookmarked: true` with `formatVersion` unchanged; Markdown and HTML show a
+ * `bookmarked: true` within the current export format; Markdown and HTML show a
  * mark, the HTML's in export-only page rules. A bookmark's id and label never
  * reach a transcript. The last case runs the real export route over the live
  * room.
@@ -79,11 +79,10 @@ describe('bookmarks in the transcript export', () => {
     expect(JSON.stringify(transcript())).not.toContain('bookmark');
   });
 
-  it('carries `bookmarked: true` in JSON, with the format version unchanged', () => {
+  it('carries `bookmarked: true` in the current JSON format', () => {
     const document = buildWorkshopTranscriptJsonDocument(transcript(BOOKMARKED));
 
-    expect(document.formatVersion).toBe(1);
-    expect(WORKSHOP_TRANSCRIPT_JSON_FORMAT_VERSION).toBe(1);
+    expect(document.formatVersion).toBe(WORKSHOP_TRANSCRIPT_JSON_FORMAT_VERSION);
     expect(document.entries.map((entry) => entry.bookmarked)).toEqual([
       undefined, true, undefined, true, undefined, true
     ]);
@@ -132,7 +131,7 @@ describe('bookmarks in the transcript export', () => {
 
     const written = harness.transcriptFiles.writeNew.mock.calls[0][2];
     const document = JSON.parse(written);
-    expect(document.formatVersion).toBe(1);
+    expect(document.formatVersion).toBe(WORKSHOP_TRANSCRIPT_JSON_FORMAT_VERSION);
     expect(document.entries.filter((entry: { bookmarked?: true }) => entry.bookmarked)).toEqual([
       expect.objectContaining({ kind: 'reply', speaker: 'Jill', bookmarked: true })
     ]);

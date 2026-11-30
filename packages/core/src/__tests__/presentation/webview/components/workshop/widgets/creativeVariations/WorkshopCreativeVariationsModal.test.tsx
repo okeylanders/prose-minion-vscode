@@ -3,6 +3,8 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   WorkshopCreativeVariationsModal
@@ -14,6 +16,9 @@ import {
   generatedDraft,
   workup
 } from './creativeVariationsFixtures';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const widgetModels: ModelOption[] = [
   { id: 'anthropic/claude-sonnet-5', label: 'Claude Sonnet 5', provider: 'Anthropic' },

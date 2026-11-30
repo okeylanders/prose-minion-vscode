@@ -181,6 +181,8 @@ export class WorkshopAnalysisSidePass {
     content: string;
     conversationId: string;
     usage?: AnalysisResult['usage'];
+    inferenceCalls?: AnalysisResult['inferenceCalls'];
+    serviceTiers?: AnalysisResult['serviceTiers'];
     truncated?: boolean;
     toolId: WorkshopToolId;
     inputProvenance?: WorkshopAnalysisRunResult['inputProvenance'];
@@ -199,7 +201,9 @@ export class WorkshopAnalysisSidePass {
       input.truncated,
       actionableFindings,
       input.inputProvenance,
-      input.model
+      input.model,
+      input.serviceTiers,
+      input.inferenceCalls
     );
     if (completion) {
       // Adoption settles the sidecar completely — its conversation and

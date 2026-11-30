@@ -146,6 +146,10 @@ export const WORKSHOP_TODO_STATUS_PROMPT_PATH =
 export const WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH =
   'workshop-personas/passage-search-request.md';
 
+/** A separately billed Category Search that a host or guest can ask the writer to run. */
+export const WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH =
+  'workshop-personas/category-search-request.md';
+
 /** The ask-only highlights trailer, available to hosts and guests with a file-backed excerpt. */
 export const WORKSHOP_HIGHLIGHTS_PROMPT_PATH =
   'workshop-personas/highlights.md';
@@ -210,6 +214,10 @@ export const WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH =
  */
 export const WORKSHOP_REACTIONS_PROMPT_PATH =
   'workshop-personas/reactions.md';
+
+/** Both persona roles can split a reply, independent of permission to react. */
+export const WORKSHOP_REPLY_SPLIT_PROMPT_PATH =
+  'workshop-personas/reply-split.md';
 
 /**
  * The permission to react (ADR 2026-11-07 D5): the trailer, the vocabulary by
@@ -292,7 +300,8 @@ export function workshopPersonaSystemPromptPaths(
     // A persona may mark the writer's to-dos, here and in saved sessions (ADR 2026-11-19 D2): host and guest, always.
     // And may ask for a passage search, which only the writer runs (ADR 2026-11-20 D16).
     ...(participant
-      ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
+      ? [WORKSHOP_TODO_STATUS_PROMPT_PATH, WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
+        WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH, WORKSHOP_HIGHLIGHTS_PROMPT_PATH]
       : []),
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant
@@ -307,6 +316,7 @@ export function workshopPersonaSystemPromptPaths(
     ...(participant && options.personaReactions
       ? [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS[behavior.expressionLevel]]
       : []),
+    ...(participant ? [WORKSHOP_REPLY_SPLIT_PROMPT_PATH] : []),
     ...(behavior.expressionLevel === 'subtle' ? [] : [persona.expressionProfilePath]),
     ...(behavior.expressionLevel === 'amplified' ? [persona.expressionCalibrationPath] : [])
   ];

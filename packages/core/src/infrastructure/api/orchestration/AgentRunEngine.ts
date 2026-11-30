@@ -1,10 +1,12 @@
 import { LogSink, SettingsStore } from '@/platform';
 import {
+  openRouterFailureFacts,
   OpenRouterApiError,
   OpenRouterClient,
+  type OpenRouterInferenceUsage,
   OpenRouterMessage
 } from '@providers/OpenRouterClient';
-import type { UrlCitation } from '@messages';
+import type { InferenceCallEvidence, InferenceCallPurpose, InferenceServiceTiers, ModelServiceTier, UrlCitation } from '@messages';
 import {
   ConversationArchiveEntryV1,
   ConversationExportTarget,
@@ -15,7 +17,8 @@ import {
   ConversationNotFoundError,
   ConversationSystemMessageReplacement
 } from './ConversationManager';
-import type { ConversationCacheEstimate } from './ConversationCacheMetadata';
+import { conversationCacheEstimate, type ConversationCacheEstimate } from './ConversationCacheMetadata';
+import { getNonRenewingPromptCacheWindowMs } from '@providers/OpenRouterPromptCachePolicy';
 import { adaptNativeToolCalls } from '@orchestration/AgentNativeToolCalls';
 import {
   AgentCapabilityRejection,
@@ -49,6 +52,7 @@ import {
   AgentContextWindowExceededError,
   assertRequestFitsContext,
   exceedsContextWindow,
+  estimateRequestTokens,
   measureContextWindow,
   withheldEvidenceNotice
 } from '@orchestration/RequestContextPreflight';
@@ -64,6 +68,32 @@ const EVIDENCE_KIND = { guides: 'craft guide read', projectContext: 'project res
 export type StatusCallback = (message: string, tickerMessage?: string) => void;
 /** A completed provider request may omit its usage measurements. */
 export type TokenUsageCallback = (usage: TokenUsage | undefined) => void;
+
+const failedRunEvidence = new WeakMap<object, readonly InferenceCallEvidence[]>();
+
+/** Evidence of completed or potentially billed calls before a failed nested run ended. */
+export function inferenceCallsFromError(error: unknown): readonly InferenceCallEvidence[] | undefined {
+  return typeof error === 'object' && error !== null ? failedRunEvidence.get(error) : undefined;
+}
+
+/** Carry observed calls when a caller has to wrap or combine a run failure. */
+export function recordInferenceCallsOnError(error: object, calls: readonly InferenceCallEvidence[]): void {
+  if (calls.length) {
+    failedRunEvidence.set(error, calls);
+  }
+}
+
+/** A rejected request is excluded when the provider's outcome establishes there was no inference. */
+function providerCallCouldHaveRun(error: unknown): boolean {
+  if (error instanceof AgentRunUnavailableError) {
+    return false;
+  }
+  if (!(error instanceof OpenRouterApiError)) {
+    return true;
+  }
+  return error.inferenceStarted === true
+    || (error.standardFallback === undefined && ![400, 401, 402, 403, 404, 413, 422, 429].includes(error.status ?? 0));
+}
 
 export type AgentRunUnavailableReason =
   | 'missing-credentials'
@@ -115,6 +145,9 @@ interface TerminationContext {
   dispose(): void;
 }
 
+type InferenceTurnFacts = Pick<TurnResult,
+  'calledServiceTier' | 'servedModelId' | 'servedServiceTier' | 'standardFallback' | 'inferenceUsage'>;
+
 interface TurnResult {
   readonly content: string;
   readonly providerResponseId?: string;
@@ -127,6 +160,11 @@ interface TurnResult {
   readonly observation?: InferenceRequestObservation;
   /** The model the provider's response named; absent when it named none (D7). */
   readonly servedModelId?: string;
+  readonly calledServiceTier?: ModelServiceTier;
+  readonly servedServiceTier?: ModelServiceTier;
+  readonly inferenceUsage?: OpenRouterInferenceUsage;
+  readonly standardCacheRoute?: true;
+  readonly standardFallback?: InferenceServiceTiers['standardFallback'];
   /** The engine wrote this turn's content in place of an unusable reply. */
   readonly hostFallback?: true;
   readonly cancelled: boolean;
@@ -259,7 +297,8 @@ export class AgentRunEngine {
     private readonly outputChannel?: LogSink,
     private tokenUsageCallback?: TokenUsageCallback,
     private readonly settings?: SettingsStore,
-    initialModel?: string
+    initialModel?: string,
+    private readonly readRunPreferences?: (model: string, explicitReasoning: boolean) => Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>>
   ) {
     this.openRouterClient = openRouterClient;
     this.model = initialModel ?? (
@@ -303,6 +342,7 @@ export class AgentRunEngine {
   async runInitial(request: InitialRunRequest): Promise<ExecutionResult> {
     const provider = this.requireProvider();
     const capability = this.validateCapability(request);
+    const runOptions = this.captureRunOptions(request.options ?? {}, provider);
     const conversationId = this.conversationManager.startConversation(request.toolName, request.systemMessage);
     // Active from creation: the first turn is already committed to reading
     // and committing this conversation, so no between-run replacement may
@@ -318,6 +358,7 @@ export class AgentRunEngine {
     );
 
     try {
+      const options = await runOptions;
       const firstUserMessage = capability
         ? await capability.appendContract(request.userMessage)
         : request.userMessage;
@@ -326,7 +367,7 @@ export class AgentRunEngine {
         firstUserMessage,
         request.policy,
         capability,
-        request.options ?? {},
+        options,
         provider
       );
       retained = retainedRequested && !result.cancelled;
@@ -349,10 +390,12 @@ export class AgentRunEngine {
     }
     const provider = this.requireProvider();
     const capability = this.validateCapability(request);
+    const runOptions = this.captureRunOptions(request.options ?? {}, provider);
     // Active before the first history read; released in the finally so that
     // cancellation and transport failure cannot leak the mark (ADR 2026-07-20).
     this.activeConversationIds.add(request.conversationId);
     try {
+      const options = await runOptions;
       const userMessage = capability?.appendTurnContract
         ? await capability.appendTurnContract(request.userMessage)
         : request.userMessage;
@@ -361,7 +404,7 @@ export class AgentRunEngine {
         userMessage,
         request.policy,
         capability,
-        request.options ?? {},
+        options,
         provider
       );
       if (!result.cancelled) {
@@ -371,6 +414,24 @@ export class AgentRunEngine {
     } finally {
       this.activeConversationIds.delete(request.conversationId);
     }
+  }
+
+  private async captureRunOptions(options: AgentRunOptions, provider: OpenRouterClient): Promise<AgentRunOptions> {
+    const model = this.requestModel(options, provider);
+    const reasoning = options.reasoning ? { ...options.reasoning } : undefined;
+    const captured = { ...options, ...(model && { model }), ...(reasoning && { reasoning }) };
+    const explicitReasoning = Object.prototype.hasOwnProperty.call(options, 'reasoning');
+    const explicitTier = Object.prototype.hasOwnProperty.call(options, 'serviceTier');
+    if (!model || !this.readRunPreferences || (explicitTier && explicitReasoning)) {
+      return captured;
+    }
+    const preferences = await this.readRunPreferences(model, explicitReasoning);
+    return {
+      ...captured,
+      serviceTier: explicitTier ? captured.serviceTier : preferences.serviceTier,
+      requestedServiceTier: explicitTier ? captured.requestedServiceTier : preferences.requestedServiceTier,
+      reasoning: explicitReasoning ? captured.reasoning : preferences.reasoning
+    };
   }
 
   /**
@@ -407,6 +468,17 @@ export class AgentRunEngine {
     // selection change during the run must not relabel it (D7; PR #144 F-03).
     const requestedModelId = this.requestModel(runOptions, provider);
     const servedModelIds: string[] = [];
+    const selectedServiceTier = runOptions.serviceTier;
+    const requestedServiceTier = runOptions.requestedServiceTier ?? selectedServiceTier;
+    const servedServiceTiers = new Set<ModelServiceTier>();
+    const inferenceCalls: InferenceCallEvidence[] = [];
+    let serviceTierUnreported = false;
+    let standardFallback: InferenceServiceTiers['standardFallback'] = selectedServiceTier === 'standard'
+      && requestedServiceTier !== undefined && requestedServiceTier !== selectedServiceTier ? 'unsupported' : undefined;
+    const nonRenewingCacheWindowMs = routingKey ? getNonRenewingPromptCacheWindowMs(requestedModelId) : undefined;
+    let cacheServiceTier: ModelServiceTier | undefined;
+    let measuredTier = false;
+    let firstCacheHit: ConversationCacheEstimate | undefined;
 
     // Only a model the provider named counts as served (Astra F-01): the
     // observation's modelId falls back to the requested model, and it exists
@@ -416,17 +488,87 @@ export class AgentRunEngine {
         servedModelIds.push(turn.servedModelId);
       }
     };
-    const recordObservation = (observation?: InferenceRequestObservation): void => {
+    const recordObservation = (turn: TurnResult): void => {
+      const observation = turn.observation;
+      const actualServiceTier = turn.servedServiceTier ?? (turn.standardCacheRoute ? 'standard' : undefined);
+      if (!measuredTier || actualServiceTier !== cacheServiceTier) {
+        firstCacheHit = !measuredTier && actualServiceTier !== undefined && nonRenewingCacheWindowMs !== undefined
+          ? this.getConversationCacheEstimate(conversationId, requestedModelId, actualServiceTier)
+          : undefined;
+        cacheServiceTier = actualServiceTier;
+        measuredTier = true;
+      }
+      if (!turn.cancelled && turn.finishReason !== AGENT_RUN_INTERRUPTED_FINISH_REASON) {
+        if (turn.servedServiceTier === undefined) {
+          serviceTierUnreported = true;
+        } else {
+          servedServiceTiers.add(turn.servedServiceTier);
+        }
+        standardFallback ??= turn.standardFallback;
+      }
       finalCallMeasured = observation !== undefined;
       if (!observation) {
         // Missing final-call telemetry cannot renew an earlier call's cache.
         if (latestObservation) {
-          latestObservation = { ...latestObservation, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined };
+          latestObservation = { ...latestObservation, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined, cacheRequestServiceTier: undefined };
         }
         return;
       }
-      latestObservation = observation;
+      if (actualServiceTier === undefined) {
+        latestObservation = { ...observation, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined, cacheRequestServiceTier: undefined };
+        peakPromptTokens = Math.max(peakPromptTokens, observation.promptTokens);
+        return;
+      }
+      const cacheTier = actualServiceTier !== 'standard' ? actualServiceTier : undefined;
+      latestObservation = { ...observation, ...(observation.estimatedCacheExpiresAt !== undefined && { cacheRequestServiceTier: cacheTier }) };
+      if (nonRenewingCacheWindowMs !== undefined) {
+        const hit = conversationCacheEstimate(observation.estimatedCacheExpiresAt, observation.cacheRequestModelId, cacheTier);
+        // An observed interval belongs to the retained prefix and the exact requested id.
+        // The provider calculates every candidate expiry from dispatch, even if a response is slow.
+        if (observation.contextCompression === 'applied') {
+          firstCacheHit = undefined;
+        } else if (hit?.cacheRequestModelId === requestedModelId) {
+          const dispatchedAt = hit.estimatedCacheExpiresAt - nonRenewingCacheWindowMs;
+          if (!firstCacheHit || dispatchedAt >= firstCacheHit.estimatedCacheExpiresAt) {
+            firstCacheHit = hit;
+          }
+        }
+        latestObservation = {
+          ...observation,
+          estimatedCacheExpiresAt: firstCacheHit?.estimatedCacheExpiresAt,
+          cacheRequestModelId: firstCacheHit?.cacheRequestModelId,
+          cacheRequestServiceTier: firstCacheHit?.cacheRequestServiceTier
+        };
+      }
       peakPromptTokens = Math.max(peakPromptTokens, observation.promptTokens);
+    };
+
+    const recordInferenceCall = (purpose: InferenceCallPurpose, turn: InferenceTurnFacts): void => {
+      const calledServiceTier = turn.calledServiceTier ?? selectedServiceTier;
+      const fallback = turn.standardFallback ?? (calledServiceTier === 'standard' && requestedServiceTier !== selectedServiceTier
+        ? 'unsupported' : undefined);
+      inferenceCalls.push({
+        purpose,
+        ...(requestedModelId && { requestedModelId }),
+        ...(calledServiceTier && { calledServiceTier }),
+        ...(turn.servedModelId && { servedModelId: turn.servedModelId }),
+        ...(turn.servedServiceTier && { reportedServiceTier: turn.servedServiceTier }),
+        ...(fallback && { standardFallback: fallback }),
+        ...turn.inferenceUsage
+      });
+    };
+
+    const recordNestedCalls = (nested: CapabilityFulfillment): void => {
+      const traced = nested.inferenceCalls ?? [];
+      for (const call of traced) {
+        inferenceCalls.push({ ...call, purpose: 'capability' });
+      }
+      const reportedCount = nested.usage?.requestCount;
+      const count = reportedCount !== undefined && Number.isSafeInteger(reportedCount) && reportedCount > 0
+        ? reportedCount : nested.usage && traced.length === 0 ? 1 : 0;
+      for (let missing = traced.length; missing < count; missing += 1) {
+        inferenceCalls.push({ purpose: 'capability' });
+      }
     };
 
     const currentMessages = (following: OpenRouterMessage[] = []): OpenRouterMessage[] => {
@@ -439,13 +581,18 @@ export class AgentRunEngine {
       }
       return messages;
     };
-    const executeWithNativeCallRecovery = async (): Promise<TurnResult> => {
+    const executeWithNativeCallRecovery = async (purpose: InferenceCallPurpose): Promise<TurnResult> => {
       let messages = currentMessages();
       let nativeCorrections = 0;
       for (;;) {
-        const turn = await this.executeTurn(messages, runOptions, capability, provider, routingKey);
+        const callPurpose = nativeCorrections === 0 ? purpose : 'correction';
+        const turn = await this.executeTurn(messages, runOptions, capability, provider, failedTurn => {
+          // A provider failure can carry exact usage or leave the bill unknown.
+          recordInferenceCall(callPurpose, failedTurn);
+        }, routingKey);
+        recordInferenceCall(callPurpose, turn);
         recordServedModel(turn);
-        recordObservation(turn.observation);
+        recordObservation(turn);
         totalUsage = this.addUsage(totalUsage, turn.usage);
         runCitations = this.mergeUrlCitations(runCitations, turn.citations);
 
@@ -474,13 +621,14 @@ export class AgentRunEngine {
     };
     const runInstructedTurn = async (
       previous: TurnResult,
-      instruction: string
+      instruction: string,
+      purpose: InferenceCallPurpose
     ): Promise<TurnResult> => {
       pendingMessages.push(
         { role: 'assistant', content: this.privateSafe(capability, previous.content) },
         { role: 'user', content: instruction }
       );
-      return executeWithNativeCallRecovery();
+      return executeWithNativeCallRecovery(purpose);
     };
 
     const recoverInvalidRequest = async (last: TurnResult): Promise<TurnResult> => {
@@ -503,13 +651,14 @@ export class AgentRunEngine {
       );
       const recovered = await runInstructedTurn(
         last,
-        capability.invalidRequestInstruction(rejection)
+        capability.invalidRequestInstruction(rejection),
+        'correction'
       );
       return recovered.invalidRequest ? recoverInvalidRequest(recovered) : recovered;
     };
 
     try {
-      let last = await executeWithNativeCallRecovery();
+      let last = await executeWithNativeCallRecovery('reply');
       last = await recoverInvalidRequest(last);
       let rounds = 0;
 
@@ -538,6 +687,7 @@ export class AgentRunEngine {
           const fulfillment = await this.fulfillCapability(capability, request, provider,
             body => currentMessages([call, { role: 'user', content: frame(body) }]), runOptions);
           totalUsage = this.addUsage(totalUsage, fulfillment.usage);
+          recordNestedCalls(fulfillment);
           artifacts.push(...fulfillment.artifacts);
           if (capability.catalog === 'guides') usedGuides.push(...fulfillment.deliveredItems);
           if (capability.catalog === 'projectContext') requestedResources.push(...fulfillment.deliveredItems);
@@ -552,10 +702,10 @@ export class AgentRunEngine {
           this.outputChannel?.appendLine(
             `[AgentRunEngine] Fulfilled ${capability.catalog} capability ${rounds}/${policy.maxCapabilityRounds} ` +
             `(${capability.requestLogSummary(request)}): ${fulfillment.evidence.length} evidence chars; ` +
-            `delivered=${fulfillment.deliveredItems.join(', ') || 'none'}` +
+            `delivered=${fulfillment.deliveredItems.length}` +
             (artifactId ? `; artifactId=${artifactId}` : '')
           );
-          last = await runInstructedTurn(last, evidence);
+          last = await runInstructedTurn(last, evidence, 'capability-follow-up');
           if (policy.retention === 'retain' && fulfillment.deliveredSources?.length) {
             collectedSources.push(...this.toContextSourceEntries(
               fulfillment.deliveredSources,
@@ -573,12 +723,12 @@ export class AgentRunEngine {
           this.outputChannel?.appendLine(
             `[AgentRunEngine] ${policy.id} reached ${policy.maxCapabilityRounds} capability rounds; forcing final response.`
           );
-          last = await runInstructedTurn(last, capability.limitInstruction());
+          last = await runInstructedTurn(last, capability.limitInstruction(), 'correction');
           if (this.needsForcedFinalRetry(last)) {
             this.outputChannel?.appendLine(
               `[AgentRunEngine] ${policy.id} returned another capability call during its forced-final turn; retrying once.`
             );
-            last = await runInstructedTurn(last, capability.limitInstruction());
+            last = await runInstructedTurn(last, capability.limitInstruction(), 'correction');
           }
           last = await recoverInvalidRequest(last);
           if (this.needsForcedFinalRetry(last)) {
@@ -620,7 +770,7 @@ export class AgentRunEngine {
         );
         // The correction request replays the rejected reply; retained history keeps the owner's form of it (PR #252 F-02).
         rejectedFinalReplies.push({ index: pendingMessages.length, content: checked });
-        last = await recoverInvalidRequest(await runInstructedTurn(last, verdict));
+        last = await recoverInvalidRequest(await runInstructedTurn(last, verdict, 'correction'));
       }
 
       let visibleContent = this.toVisibleContent(
@@ -706,6 +856,15 @@ export class AgentRunEngine {
         providerResponseId: last.providerResponseId,
         modelId: latestObservation?.modelId,
         ...(requestedModelId ? { models: { requestedModelId, servedModelIds: [...servedModelIds] } } : {}),
+        ...(inferenceCalls.length && { inferenceCalls }),
+        ...((standardFallback || requestedServiceTier === 'economy' || requestedServiceTier === 'fast'
+          || [...servedServiceTiers].some(tier => tier !== 'standard'))
+          ? { serviceTiers: {
+            ...(requestedServiceTier && { requested: requestedServiceTier }),
+            served: [...servedServiceTiers],
+            ...(serviceTierUnreported ? { unreported: true as const } : {}),
+            ...(standardFallback && { standardFallback })
+          } } : {}),
         // Who wrote the final reply (Astra F-02): only a provider reply may
         // carry a model stamp, decided here rather than from its text.
         replySource: last.hostFallback ? 'host-fallback' : 'provider',
@@ -714,7 +873,11 @@ export class AgentRunEngine {
         ...(finalReplyRejected ? { finalReplyRejected: true } : {})
       };
     } catch (error) {
-      throw this.toUnavailableError(error);
+      const failure = this.toUnavailableError(error);
+      if (typeof failure === 'object' && failure !== null) {
+        recordInferenceCallsOnError(failure, inferenceCalls);
+      }
+      throw failure;
     } finally {
       termination.dispose();
     }
@@ -774,21 +937,29 @@ export class AgentRunEngine {
     return this.conversationManager.importConversations(targets);
   }
 
-  getConversationContextBudget(conversationId: string | undefined): ContextBudgetSnapshot | undefined {
+  getConversationContextBudget(conversationId: string | undefined, effectiveModelId = this.model, serviceTier: ModelServiceTier = 'standard'): ContextBudgetSnapshot | undefined {
     const snapshot = this.conversationManager.getContextBudget(conversationId);
-    if (snapshot?.cacheRequestModelId && snapshot.cacheRequestModelId !== this.model) {
-      return { ...snapshot, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined };
+    if (snapshot?.cacheRequestModelId && (snapshot.cacheRequestModelId !== effectiveModelId
+      || (snapshot.cacheRequestServiceTier ?? 'standard') !== serviceTier)) {
+      return { ...snapshot, estimatedCacheExpiresAt: undefined, cacheRequestModelId: undefined, cacheRequestServiceTier: undefined };
     }
     return snapshot;
   }
 
-  getConversationCacheEstimate(conversationId: string | undefined): ConversationCacheEstimate | undefined {
+  getConversationCacheEstimate(conversationId: string | undefined, effectiveModelId = this.model, serviceTier: ModelServiceTier = 'standard'): ConversationCacheEstimate | undefined {
     const estimate = this.conversationManager.getConversationCacheEstimate(conversationId);
-    return estimate?.cacheRequestModelId === this.model ? estimate : undefined;
+    return estimate?.cacheRequestModelId === effectiveModelId
+      && (estimate.cacheRequestServiceTier ?? 'standard') === serviceTier ? estimate : undefined;
   }
 
   getConversationContextSources(conversationId: string | undefined): ContextSourceEntry[] {
     return this.conversationManager.getContextSources(conversationId);
+  }
+
+  /** The preflight estimate of held messages alone, including the system prompt. */
+  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
+    if (!conversationId || !this.conversationManager.hasConversation(conversationId)) return undefined;
+    return estimateRequestTokens(this.conversationManager.getMessages(conversationId));
   }
 
   /** Host-side only: what was recorded when a file was read (Workshop Wayfinding D4). */
@@ -909,7 +1080,9 @@ export class AgentRunEngine {
       notice = withheldEvidenceNotice(operation, room, 'settle' in ready && ready.indivisible);
     }
     if ('settle' in ready) { return ready.settle(notice); }
-    return notice === undefined ? ready : { evidence: notice, artifacts: [], deliveredItems: [], usage: ready.usage };
+    return notice === undefined ? ready : {
+      evidence: notice, artifacts: [], deliveredItems: [], usage: ready.usage, inferenceCalls: ready.inferenceCalls
+    };
   }
 
   /** The model the next request goes to: the run's pinned model, else the provider's now. */
@@ -922,8 +1095,50 @@ export class AgentRunEngine {
     options: AgentRunOptions,
     capability: AnyAgentCapability | undefined,
     provider: OpenRouterClient,
+    onFailedRequest: (facts: InferenceTurnFacts) => void,
     routingKey?: string
   ): Promise<TurnResult> {
+    try {
+      return await this.executeProviderTurn(messages, options, capability, provider, routingKey);
+    } catch (error) {
+      const refusal = error instanceof OpenRouterApiError ? error.standardFallback : undefined;
+      const retry = options.serviceTier === 'economy' ? refusal
+        : options.serviceTier === 'fast' && refusal === 'unsupported' ? refusal : undefined;
+      if (!retry || this.isAborted(options.signal)) {
+        if (providerCallCouldHaveRun(error)) {
+          onFailedRequest({
+            calledServiceTier: options.serviceTier,
+            ...openRouterFailureFacts(error)
+          });
+        }
+        throw error;
+      }
+      try {
+        const result = await this.executeProviderTurn(messages, { ...options, serviceTier: 'standard' }, capability, provider, routingKey);
+        return { ...result, calledServiceTier: 'standard', standardFallback: retry };
+      } catch (retryError) {
+        if (providerCallCouldHaveRun(retryError)) {
+          onFailedRequest({
+            calledServiceTier: 'standard',
+            standardFallback: retry,
+            ...openRouterFailureFacts(retryError)
+          });
+        }
+        throw retryError;
+      }
+    }
+  }
+
+  private async executeProviderTurn(
+    messages: OpenRouterMessage[],
+    options: AgentRunOptions,
+    capability: AnyAgentCapability | undefined,
+    provider: OpenRouterClient,
+    routingKey?: string
+  ): Promise<TurnResult> {
+    if (this.openRouterClient !== provider) {
+      throw new AgentRunUnavailableError('missing-credentials');
+    }
     const model = this.requestModel(options, provider);
     const contextLength = OpenRouterModels.getCachedContextLength(model);
     if (contextLength !== undefined) {
@@ -947,6 +1162,7 @@ export class AgentRunEngine {
       signal: options.signal,
       tools: options.tools,
       reasoning: options.reasoning,
+      ...(options.serviceTier && { serviceTier: options.serviceTier }),
       ...(options.model ? { model: options.model } : {}),
       ...(routingKey ? {
         routingKey,
@@ -968,7 +1184,10 @@ export class AgentRunEngine {
           usage: response.usage,
           ...(response.reasoningTokens !== undefined ? { reasoningTokens: response.reasoningTokens } : {}),
           observation: response.observation,
+          inferenceUsage: response.inferenceUsage,
           ...(response.servedModelId ? { servedModelId: response.servedModelId } : {}),
+          ...(response.servedServiceTier && { servedServiceTier: response.servedServiceTier }),
+          ...(response.standardCacheRoute && { standardCacheRoute: true as const }),
           citations: response.citations,
           cancelled: this.isAborted(options.signal),
           exactRequest: inspection?.kind === 'request' ? inspection.request : undefined,
@@ -988,6 +1207,9 @@ export class AgentRunEngine {
     let finishReason: string | undefined;
     let observation: InferenceRequestObservation | undefined;
     let servedModelId: string | undefined;
+    let servedServiceTier: ModelServiceTier | undefined;
+    let inferenceUsage: OpenRouterInferenceUsage | undefined;
+    let standardCacheRoute: true | undefined;
     let providerResponseId: string | undefined;
     let citations: UrlCitation[] | undefined;
     let nativeToolCalls: readonly AgentNativeToolCall[] | undefined;
@@ -998,12 +1220,16 @@ export class AgentRunEngine {
     try {
       for await (const chunk of provider.createStreamingChatCompletion(messages, completionOptions)) {
         servedModelId = chunk.servedModelId ?? servedModelId;
+        // Terminal metadata is authoritative, including an unrecognized or absent tier.
+        servedServiceTier = chunk.done ? chunk.servedServiceTier : chunk.servedServiceTier ?? servedServiceTier;
         if (chunk.done) {
+          standardCacheRoute = chunk.standardCacheRoute;
           providerResponseId = chunk.id ?? providerResponseId;
           usage = chunk.usage ?? usage;
           reasoningTokens = chunk.reasoningTokens ?? reasoningTokens;
           finishReason = chunk.finishReason ?? finishReason;
           observation = chunk.observation ?? observation;
+          inferenceUsage = chunk.inferenceUsage ?? inferenceUsage;
           citations = chunk.citations ?? citations;
           nativeToolCalls = chunk.toolCalls ?? nativeToolCalls;
           continue;
@@ -1033,6 +1259,13 @@ export class AgentRunEngine {
         if (classification === 'text') options.onToken(chunk.token);
       }
     } catch (error) {
+      const facts = openRouterFailureFacts(error);
+      if (facts) {
+        inferenceUsage = facts.inferenceUsage;
+        reasoningTokens = inferenceUsage.reasoningTokens;
+        servedModelId = facts.servedModelId ?? servedModelId;
+        servedServiceTier = facts.servedServiceTier;
+      }
       if (this.isAbortError(error)) {
         cancelled = true;
       } else if (
@@ -1092,7 +1325,10 @@ export class AgentRunEngine {
       usage,
       ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
       observation,
+      inferenceUsage,
       ...(servedModelId ? { servedModelId } : {}),
+      ...(servedServiceTier && { servedServiceTier }),
+      ...(standardCacheRoute && { standardCacheRoute }),
       citations,
       cancelled,
       exactRequest,
@@ -1291,7 +1527,8 @@ export class AgentRunEngine {
       ...(observation.estimatedCacheExpiresAt !== undefined
         ? {
           estimatedCacheExpiresAt: observation.estimatedCacheExpiresAt,
-          cacheRequestModelId: observation.cacheRequestModelId
+          cacheRequestModelId: observation.cacheRequestModelId,
+          ...(observation.cacheRequestServiceTier && { cacheRequestServiceTier: observation.cacheRequestServiceTier })
         } : {}),
       measuredAt: observation.measuredAt
     };

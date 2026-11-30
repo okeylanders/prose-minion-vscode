@@ -1,6 +1,8 @@
 /** Focused Sprint 06B use case: isolated tool report, then host synthesis. */
 
+import { assertWorkshopDispatchAvailable, type WorkshopPersonaAdmission } from './WorkshopEffectiveModel';
 import type { WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
+import type { WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import {
   hasWorkshopMemoryProposalText
@@ -44,6 +46,7 @@ import { workshopWriterPreferredAddress } from '@/utils/workshopWriterProfile';
 import { workshopTrailerOutcomeFrames } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesFrame';
 import {
   isApiKeyNotConfiguredWarning,
+  type StreamStartedPayload,
   TokenUsage,
   WorkshopExcerpt,
   WorkshopToolId,
@@ -54,13 +57,15 @@ let sidePassRequestCounter = 0;
 const createRequestId = (type: string) => `${type}-${Date.now()}-${++sidePassRequestCounter}`;
 
 export interface WorkshopToolSidePassEvents {
+  /** Capture the room model when the host synthesis is ready to begin. */
+  admitSynthesis: () => WorkshopPersonaAdmission | undefined;
   activatePhase: (
     requestId: string,
     label: string,
     toolId: WorkshopToolId,
     controller: AbortController
   ) => void;
-  streamStarted: (requestId: string) => void;
+  streamStarted: (requestId: string, personaReply?: StreamStartedPayload['personaReply']) => void;
   streamChunk: (requestId: string, token: string) => void;
   streamCompleted: (
     requestId: string,
@@ -87,6 +92,7 @@ export interface WorkshopToolSidePassEvents {
   /** The synthesis's context-paths proposal, checked before completion (ADR 2026-11-19 D27). */
   locations?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyLocationsContext | undefined>;
   /** The synthesis's passage-search request, checked before completion (ADR 2026-11-20 D17). */
+  categorySearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyCategorySearchContext | undefined>;
   passageSearch?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyPassageSearchContext | undefined>;
   settled: (requestId: string) => void;
 }
@@ -168,6 +174,8 @@ export class RunWorkshopToolSidePass {
         content: result.content,
         conversationId: result.conversationId,
         usage: result.usage,
+        inferenceCalls: result.inferenceCalls,
+        serviceTiers: result.serviceTiers,
         truncated,
         toolId,
         inputProvenance: result.inputProvenance,
@@ -188,6 +196,11 @@ export class RunWorkshopToolSidePass {
       reportAdopted = true;
       events.sessionChanged();
 
+      const model = events.admitSynthesis();
+      if (model === undefined || controller.signal.aborted) {
+        return;
+      }
+
       const writerProfile = this.writerProfileService.getProfile();
       const pendingRoomDelivery = this.roomDelivery.prepare(
         { kind: 'host' },
@@ -206,7 +219,7 @@ export class RunWorkshopToolSidePass {
       currentRequestId = synthesisRequestId;
       events.activatePhase(synthesisRequestId, personaLabel, toolId, controller);
       this.session.beginPersonaSynthesis(synthesisRequestId, completion.turn.id);
-      events.streamStarted(synthesisRequestId);
+      events.streamStarted(synthesisRequestId, { label: personaLabel, modelId: model.model });
       events.status(`Waiting for ${personaLabel} to synthesize ${toolLabel}…`);
 
       const synthesisRequest =
@@ -269,11 +282,14 @@ export class RunWorkshopToolSidePass {
           sessionChanged: events.sessionChanged
         }
       });
+      const choice = model.options instanceof Promise ? await model.options : model.options;
+      assertWorkshopDispatchAvailable(model, controller.signal);
       const synthesis = hostConversationId
         ? await this.assistantToolService.continueConversation(hostConversationId, hostMessage, {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
+            ...choice,
             webResearch: this.webResearchEnabled()
           })
         : await this.assistantToolService.startWorkshopPersonaConversation({
@@ -293,6 +309,7 @@ export class RunWorkshopToolSidePass {
             signal: controller.signal,
             onToken: (token: string) => events.streamChunk(synthesisRequestId, token),
             capability: hostCapability,
+            ...choice,
             webResearch: this.webResearchEnabled()
           });
       // A reply's memory proposal is settled at completion (ADR 2026-11-04 D6);
@@ -308,6 +325,7 @@ export class RunWorkshopToolSidePass {
       const replyFileEdits = events.fileEdits && await events.fileEdits(synthesis.content, controller.signal);
       const todoStatus = events.todoStatus && await events.todoStatus(synthesis.content);
       const locations = events.locations && await events.locations(synthesis.content, controller.signal);
+      const categorySearch = events.categorySearch && await events.categorySearch(synthesis.content, controller.signal);
       const passageSearch = events.passageSearch && await events.passageSearch(synthesis.content, controller.signal);
       let memorySave: Promise<void> | undefined;
       const synthesisTurn = completeWorkshopRun({
@@ -316,7 +334,7 @@ export class RunWorkshopToolSidePass {
         fileEdits: replyFileEdits,
         todoStatus,
         locations,
-        passageSearch,
+        passageSearch, categorySearch,
         reactionsOpen: events.reactionsOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {
           memorySave = events.memoryAutoSave!(turn, indexes);

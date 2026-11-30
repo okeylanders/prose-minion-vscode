@@ -3,8 +3,13 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ModelBrowserModal } from '@components/shared/ModelBrowserModal';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 describe('ModelBrowserModal', () => {
   afterEach(cleanup);
@@ -47,7 +52,7 @@ describe('ModelBrowserModal', () => {
     expect(screen.getByText('params undisclosed').getAttribute('title')).toMatch(/not published/i);
 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '671B' } });
-    expect(screen.getByText('DeepSeek R1')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^DeepSeek R1/ })).toBeTruthy();
     expect(screen.queryByText('Claude Fable 5.1')).toBeNull();
   });
 

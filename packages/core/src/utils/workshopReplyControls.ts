@@ -1,3 +1,5 @@
+import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_REDACTION, WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
+import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 /**
  * The one owner of a Workshop reply's tail (ADR 2026-11-04 D6; PR #192
  * F-01). Pure. It runs first on every persona or tool reply, before any other
@@ -168,6 +170,7 @@ export interface WorkshopTrailerKinds {
   readonly locations?: boolean;
   /** Whether it held a passage-search request frame (ADR 2026-11-20 D16). */
   readonly passageSearch?: boolean;
+  readonly categorySearch?: boolean;
   readonly highlights?: boolean;
 }
 
@@ -187,6 +190,10 @@ export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): stri
   if (kinds.highlights) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, highlights: false });
     return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? 'Proposed highlights.' : `${others.slice(0, -1)}, and proposed highlights.`;
+  }
+  if (kinds.categorySearch) {
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, categorySearch: false });
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE : `${others.slice(0, -1)}, and asked for a category search.`;
   }
   if (kinds.passageSearch) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, passageSearch: false });
@@ -259,6 +266,7 @@ export interface WorkshopReplyControls {
   readonly locations?: WorkshopReplyLocationsControl;
   /** The reply's passage-search request frames, judged (ADR 2026-11-20 D16); absent when it held none. */
   readonly passageSearch?: WorkshopReplyPassageSearchControl;
+  readonly categorySearch?: WorkshopReplyCategorySearchControl;
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The trailer kinds it held, for the host's line (R1). */
   readonly trailers: WorkshopTrailerKinds;
@@ -285,6 +293,7 @@ const TRAILER_TAGS = [
   WORKSHOP_TODO_STATUS_TAG,
   WORKSHOP_LOCATIONS_PROPOSAL_TAG,
   WORKSHOP_PASSAGE_SEARCH_TAG,
+  WORKSHOP_CATEGORY_SEARCH_TAG,
   WORKSHOP_HIGHLIGHTS_TAG
 ] as const;
 
@@ -298,6 +307,7 @@ const REDACTIONS: Readonly<Record<string, string>> = {
   [WORKSHOP_REACTION_TAG]: WORKSHOP_REACTION_REDACTION,
   [WORKSHOP_TODO_STATUS_TAG]: WORKSHOP_TODO_STATUS_REDACTION,
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: WORKSHOP_LOCATIONS_PROPOSAL_REDACTION,
+  [WORKSHOP_CATEGORY_SEARCH_TAG]: WORKSHOP_CATEGORY_SEARCH_REDACTION,
   [WORKSHOP_PASSAGE_SEARCH_TAG]: WORKSHOP_PASSAGE_SEARCH_REDACTION,
   [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION
 };
@@ -323,6 +333,13 @@ export function extractWorkshopReplyControls(
   const todoStatusFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_TODO_STATUS_TAG);
   const locationsFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_LOCATIONS_PROPOSAL_TAG);
   const passageSearchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_PASSAGE_SEARCH_TAG);
+  const categorySearchFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_CATEGORY_SEARCH_TAG);
+  // A reply can ask for one priced search. Keep Passage precedence for a mixed trailer.
+  const categorySearch = judgeWorkshopReplyCategorySearch(categorySearchFrames);
+  if (passageSearchFrames.length && categorySearch.request) {
+    delete categorySearch.request;
+    categorySearch.rejections.push('extra');
+  }
   const highlightsFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_HIGHLIGHTS_TAG);
   // The first well-formed known id: the one the judge keeps whenever it keeps one, read from the text alone.
   const named = reactionFrames
@@ -352,6 +369,7 @@ export function extractWorkshopReplyControls(
       : {}),
     ...(todoStatusFrames.length > 0 ? { todoStatus: judgeWorkshopReplyTodoStatus(todoStatusFrames, options.todoStatus) } : {}),
     ...(locationsFrames.length > 0 ? { locations: judgeWorkshopReplyLocations(locationsFrames) } : {}),
+    ...(categorySearchFrames.length && { categorySearch }),
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
     trailers: {
@@ -361,6 +379,7 @@ export function extractWorkshopReplyControls(
       ...(todoStatusFrames.length > 0 ? { todos: true } : {}),
       ...(locationsFrames.length > 0 ? { locations: true } : {}),
       ...(passageSearchFrames.length > 0 ? { passageSearch: true } : {}),
+      ...(categorySearchFrames.length && { categorySearch: true }),
       ...(highlightsFrames.length > 0 ? { highlights: true } : {})
     }
   };
@@ -409,7 +428,7 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   const { trailers } = controls;
   // An offer-only reply names nothing, so its line is "Replied without a message." (ADR 2026-11-10 addendum).
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
-    || trailers.locations || trailers.passageSearch || controls.highlights)
+    || trailers.locations || trailers.passageSearch || trailers.categorySearch || controls.highlights)
     && controls.rest.trim().length === 0) {
     return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
   }
@@ -495,9 +514,15 @@ function judgeFrame(
  * first (the tail's owner), then the widget control on what is left (D6;
  * `AssistantToolService` hands this to the engine).
  */
-export function sanitizeWorkshopReplyForRetention(reply: string): string {
+export function sanitizeWorkshopReplyForRetention(reply: string, split = true): string {
   const withoutTrailers = retainedWithoutTrailers(reply);
-  return withoutTrailers.hostLine
-    ? withoutTrailers.text
-    : sanitizeWorkshopWidgetRecommendationForRetention(withoutTrailers.text);
+  if (withoutTrailers.hostLine) {
+    return withoutTrailers.text;
+  }
+  const prose = sanitizeWorkshopWidgetRecommendationForRetention(withoutTrailers.text);
+  if (!split) {
+    return prose;
+  }
+  const { content } = parseWorkshopReplyParts(prose);
+  return !content && prose ? workshopTrailersOnlyReplyLine({ memory: false, fileEdits: false }) : content;
 }

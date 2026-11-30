@@ -286,6 +286,8 @@ describe('WorkshopApp: a handed-over Build lens seed and the Workshop\'s open ov
       payload: expect.objectContaining({ scope: 'widget', modelId: 'provider/second-model' })
     }));
     expect(lexicalGravitySheet()).not.toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Widget Model browser' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     pressEscape();
     expect(lexicalGravitySheet()).toBeNull();

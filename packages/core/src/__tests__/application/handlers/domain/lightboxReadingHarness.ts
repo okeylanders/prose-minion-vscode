@@ -26,7 +26,8 @@ import { LightboxService } from '@/infrastructure/lightbox/LightboxService';
 import { LightboxReadingRunner } from '@/infrastructure/lightbox/LightboxReadingRunner';
 import { LightboxContextShelf } from '@/infrastructure/lightbox/LightboxContextShelf';
 import { LightboxWriterBaseline } from '@/infrastructure/lightbox/LightboxWriterBaseline';
-import type { LightboxModelPricing } from '@/infrastructure/lightbox/LightboxRunEstimate';
+import type { LightboxModelCatalog } from '@/infrastructure/lightbox/LightboxReadingRunContracts';
+import type { LightboxModelFacts, LightboxModelPricing } from '@/infrastructure/lightbox/LightboxRunEstimate';
 import type { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
 import { ProseStatsService } from '@services/measurement/ProseStatsService';
 import { StyleFlagsService } from '@services/measurement/StyleFlagsService';
@@ -110,6 +111,8 @@ export const settle = async (): Promise<void> => {
 export interface LightboxReadingHostOptions {
   respond?: (request: InitialRunRequest) => Promise<ExecutionResult> | ExecutionResult;
   engine?: boolean;
+  completion?: () => NonNullable<LightboxModelFacts['completion']>;
+  pricingForTier?: LightboxModelCatalog['pricing'];
   contextLength?: number;
   /** The board's text; the worked examples' chapter by default. */
   text?: string;
@@ -167,13 +170,13 @@ export async function createLightboxReadingHost(options: LightboxReadingHostOpti
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   let tokens = 0;
   const runner = new LightboxReadingRunner(
-    { getEngine: () => (options.engine === false ? undefined : { runInitial }), getResolvedModel: () => model },
+    { getEngine: () => (options.engine === false ? undefined : { runInitial }), getResolvedModel: () => model, cachedRunPreferences: options.completion },
     { loadPrompts },
     { capture: jest.fn(async () => undefined) },
     { present: jest.fn(async () => undefined) },
     log,
     {
-      catalog: { contextLength: () => options.contextLength ?? 200_000, pricing: () => pricing },
+      catalog: { contextLength: () => options.contextLength ?? 200_000, pricing: options.pricingForTier ?? (() => pricing) },
       mintToken: options.mintToken ?? (() => `run-${++tokens}-token`)
     }
   );

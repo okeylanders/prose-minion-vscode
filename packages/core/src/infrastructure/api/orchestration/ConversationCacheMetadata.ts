@@ -1,7 +1,11 @@
+import { isModelServiceTier, type ModelServiceTier } from '@messages';
+
 /** The only provider-cache telemetry that survives a restore, independent of a measured token budget. */
 export interface ConversationCacheEstimate {
   estimatedCacheExpiresAt: number;
   cacheRequestModelId: string;
+  /** Absent on checkpoints from before service tiers, which used Standard. */
+  cacheRequestServiceTier?: ModelServiceTier;
 }
 
 export function conversationRoutingKey(value: unknown): string | undefined {
@@ -10,10 +14,15 @@ export function conversationRoutingKey(value: unknown): string | undefined {
 }
 
 /** Validate persisted hints independently of the wall clock; readers decide if the window is still open. */
-export function conversationCacheEstimate(expiresAt: unknown, model: unknown): ConversationCacheEstimate | undefined {
+export function conversationCacheEstimate(expiresAt: unknown, model: unknown, tier?: unknown): ConversationCacheEstimate | undefined {
   if (typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt) || expiresAt <= 0
-    || typeof model !== 'string' || model.length === 0 || model.length > 256 || /[^!-~]/.test(model)) {
+    || typeof model !== 'string' || model.length === 0 || model.length > 256 || /[^!-~]/.test(model)
+    || (tier !== undefined && !isModelServiceTier(tier))) {
     return undefined;
   }
-  return { estimatedCacheExpiresAt: expiresAt, cacheRequestModelId: model };
+  return {
+    estimatedCacheExpiresAt: expiresAt,
+    cacheRequestModelId: model,
+    ...(tier !== undefined && { cacheRequestServiceTier: tier })
+  };
 }

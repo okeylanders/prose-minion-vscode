@@ -25,6 +25,8 @@ export * from './metrics';
 export * from './search';
 export * from './passageSearch';
 export * from './configuration';
+export * from './modelRunPreferences';
+import type { RequestModelRunPreferencesMessage, SetModelRunPreferencesMessage, ModelRunPreferencesMessage } from './modelRunPreferences';
 export * from './contextPathSuggestions';
 export * from './publishing';
 export * from './sources';
@@ -265,6 +267,7 @@ import {
   WorkshopSaveSessionMessage,
   WorkshopListSessionsMessage,
   WorkshopOpenSessionMessage,
+  WorkshopSetModelPinMessage,
   WorkshopRenameSessionMessage,
   WorkshopDuplicateSessionMessage,
   WorkshopRevealSessionMessage,
@@ -349,6 +352,8 @@ export type WebviewToExtensionMessage =
   | OpenGuideFileMessage
   | OpenDocsFileMessage
   | OpenResourceMessage
+  | RequestModelRunPreferencesMessage
+  | SetModelRunPreferencesMessage
   | RequestModelDataMessage
   | SetModelSelectionMessage
   | RequestPublishingStandardsDataMessage
@@ -463,6 +468,7 @@ export type WebviewToExtensionMessage =
   | WorkshopSaveSessionMessage
   | WorkshopListSessionsMessage
   | WorkshopOpenSessionMessage
+  | WorkshopSetModelPinMessage
   | WorkshopRenameSessionMessage
   | WorkshopDuplicateSessionMessage
   | WorkshopRevealSessionMessage
@@ -517,6 +523,7 @@ export type ExtensionToWebviewMessage =
   | ErrorMessage
   | StatusMessage
   | SelectionUpdatedMessage
+  | ModelRunPreferencesMessage
   | ModelDataMessage
   | ActiveFileMessage
   | ManuscriptGlobsMessage

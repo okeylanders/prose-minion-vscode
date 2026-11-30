@@ -24,10 +24,15 @@ const WORKSHOP_PASSAGE_SEARCH_MODULES = [
 
 /** Every other module of the feature, host and webview. */
 const FEATURE_FILES = [
+  'application/handlers/domain/workshop/WorkshopPaidSearchPlan.ts',
   'application/handlers/domain/workshop/WorkshopPassageSearchHandler.ts',
   'application/handlers/domain/workshop/WorkshopPassageSearchDelivery.ts',
   'application/handlers/domain/workshop/WorkshopPassageSearchResultView.ts',
   'application/handlers/domain/workshop/WorkshopPassageSearchRunSlot.ts',
+  'application/handlers/domain/workshop/WorkshopPaidSearchPlan.ts',
+  'utils/workshopReplyCategorySearch.ts',
+  'shared/types/messages/workshop/categorySearch.ts',
+  'shared/constants/workshopCategorySearchWords.ts',
   'utils/workshopReplyPassageSearch.ts',
   'shared/constants/workshopPassageSearchWords.ts',
   // ADR 2026-11-20 S45: where a card looks, a narrowed group with its patterns, for the card and the directive.
@@ -55,10 +60,14 @@ const relative = (file: string): string => path.relative(SRC_ROOT, file).split(p
 
 describe('Workshop passage search', () => {
   const family = sourceFiles(FAMILY_ROOT);
-  const feature = [...family, ...FEATURE_FILES.map((file) => path.join(SRC_ROOT, file))];
+  const categoryFamily = sourceFiles(path.join(SRC_ROOT, 'application/services/workshop/categorySearch'));
+  const feature = [...family, ...categoryFamily, ...FEATURE_FILES.map((file) => path.join(SRC_ROOT, file))];
 
   it('lists its modules, each under 500 lines', () => {
     expect(family.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_PASSAGE_SEARCH_MODULES);
+    expect(categoryFamily.map(file => path.basename(file)).sort()).toEqual([
+      'WorkshopCategorySearchDirective.ts', 'WorkshopCategorySearchPort.ts', 'WorkshopCategorySearchRecords.ts', 'WorkshopReplyCategorySearch.ts'
+    ]);
     for (const file of feature) {
       expect([relative(file), read(file).split('\n').length <= 500]).toEqual([relative(file), true]);
     }
@@ -105,7 +114,7 @@ describe('Workshop passage search', () => {
 
   it('adds no Workshop branch to the run engine: it names no passage search and no feature frame', () => {
     const engine = read(path.join(SRC_ROOT, 'infrastructure', 'api', 'orchestration', 'AgentRunEngine.ts'));
-    expect(engine).not.toMatch(/passage|resultsDelivery|notAdopted/i);
+    expect(engine).not.toMatch(/passage|category.?search|resultsDelivery|notAdopted/i);
     const measure = read(path.join(SRC_ROOT, 'infrastructure', 'api', 'orchestration', 'ConversationWindowMeasure.ts'));
     expect(measure).not.toMatch(/workshop|passage|persona/i);
   });

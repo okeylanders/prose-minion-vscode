@@ -21,6 +21,8 @@ export interface ResolvedTextSource {
    * Workspace-relative paths included in the resolution.
    */
   relativePaths: string[];
+  /** Per-file text for callers that must preserve source boundaries. */
+  files?: Array<{ relative: string; absolute?: string; text: string }>;
   /**
    * Optional display string for UI/debugging.
    */

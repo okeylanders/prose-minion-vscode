@@ -19,8 +19,8 @@
  *   reads, persona-run analyses) are collapsed in the thread; they export as a
  *   one-line event naming the request, never the evidence body.
  * - Context-change dividers are context details and stay out entirely, as do
- *   token usage, action buttons, actionable-finding chips, and widget
- *   recommendation chips.
+ *   token usage, per-call billing evidence, action buttons, actionable-finding
+ *   chips, and widget recommendation chips. A fallback notice remains part of the reply.
  * - A turn the writer bookmarked carries `bookmarked: true` when the caller
  *   names its bookmarks (export does; ADR 2026-11-03 D10). The mark is the
  *   only bookmark fact a transcript holds: never an id or a label.
@@ -62,6 +62,7 @@
  * Pure and deterministic: the caller supplies the turns and the clock.
  */
 
+import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { workshopTodoReceiptHeading } from '@shared/constants/workshopTodoStatusWords';
 import { workshopPassageSearchCardTranscriptLine } from '@shared/constants/workshopPassageSearchWords';
 import {
@@ -110,6 +111,7 @@ export interface WorkshopTranscriptReplyEntry {
   privateWith?: string;
   /** The reply stopped at the max-token limit. */
   truncated: boolean;
+  tierNotice?: string;
   /** Provider-returned web sources, de-duplicated by URL. */
   sources: WorkshopTranscriptSource[];
   bookmarked?: true;
@@ -200,7 +202,7 @@ export function projectWorkshopTranscript(
     }
     const marked = meta.bookmarkedTurnIds?.has(turn.id) ? { ...entry, bookmarked: true as const } : entry;
     return [...pending.splice(0), withFileEdits(withModel(marked, turn), turn), ...todoReceipt(entry, turn), ...locationsCard(entry, turn),
-      ...passageSearchCard(entry, turn), ...highlightSet(entry, turn)];
+      ...paidSearchCard(entry, turn), ...highlightSet(entry, turn)];
   });
   // A slice whose turns all print nothing still closes the transcript.
   entries.push(...pending);
@@ -297,7 +299,11 @@ function highlightSet(entry: WorkshopTranscriptEntry, turn: WorkshopTurn): Works
 }
 
 /** A reply's passage-search card as one event line that counts its scopes (ADR 2026-11-20 D21): never the question or a path. */
-function passageSearchCard(entry: WorkshopTranscriptEntry, turn: WorkshopTurn): WorkshopTranscriptEventEntry[] {
+function paidSearchCard(entry: WorkshopTranscriptEntry, turn: WorkshopTurn): WorkshopTranscriptEventEntry[] {
+  if (entry.kind === 'reply' && turn.categorySearchRequest) {
+    const scopes = turn.categorySearchRequest.scopes.length;
+    return [{ kind: 'event', turnId: turn.id, timestamp: turn.timestamp, text: `Asked for a category search of ${scopes} ${scopes === 1 ? 'scope' : 'scopes'}.` }];
+  }
   return entry.kind === 'reply' && turn.passageSearchRequest
     ? [{ kind: 'event', turnId: turn.id, timestamp: turn.timestamp, text: workshopPassageSearchCardTranscriptLine(turn.passageSearchRequest.scopes.length) }]
     : [];
@@ -329,7 +335,7 @@ export function projectWorkshopTranscriptTurn(
   ) {
     return event(turn, turn.content);
   }
-  if (turn.editOfferRequest || turn.passageSearchResults) {
+  if (turn.editOfferRequest || turn.passageSearchResults || turn.categorySearchResults) {
     // A press, or a search's results delivered: the writer wrote nothing, so the host's sentence is an
     // event (ADR 2026-11-10 D8; ADR 2026-11-20 D21).
     return event(turn, turn.content);
@@ -404,6 +410,7 @@ function replyEntry(turn: WorkshopTurn): WorkshopTranscriptReplyEntry | undefine
     content: turn.content,
     ...privateWith(turn),
     truncated: turn.truncated === true,
+    tierNotice: modelTierFallbackNotice(turn.serviceTiers),
     sources
   };
 }

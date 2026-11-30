@@ -3,6 +3,8 @@
  */
 
 import * as React from 'react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   WorkshopLexicalGravityModal
@@ -14,6 +16,9 @@ import {
   builtInLexicalGravityLenses
 } from '@/application/services/workshop/widgets/lexicalGravity/LexicalGravityLenses';
 import { ModelOption } from '@shared/types';
+
+jest.mock('@hooks/useVSCodeApi');
+beforeEach(() => jest.mocked(useVSCodeApi).mockReturnValue(createMockVSCode()));
 
 const models: ModelOption[] = [{
   id: 'anthropic/claude-sonnet-5',

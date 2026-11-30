@@ -6,7 +6,7 @@
  * begins the view again, so a re-invited guest's new conversation never
  * inherits what its earlier membership was told. Pure.
  *
- * A reaction removed and re-added is the same triple, so it is in the view
+ * A reaction removed and re-added has the same identity, so it is in the view
  * already and is never announced twice. A cut that removes a reply removes
  * its record, and what it delivered is owed again (R3).
  */

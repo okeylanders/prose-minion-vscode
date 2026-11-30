@@ -1,3 +1,4 @@
+import type { InferenceCallEvidence } from './messages/inferenceContext';
 import type { TokenUsage } from './messages/tokenUsage';
 import type {
   WorkshopPersonaId,
@@ -428,6 +429,8 @@ export interface WorkshopCapabilityResult {
   content?: string;
   metadata?: Record<string, unknown>;
   usage?: TokenUsage;
+  /** Host-only provider reports, carried alongside the evidence shown to the persona. */
+  inferenceCalls?: InferenceCallEvidence[];
   error?: string;
 }
 

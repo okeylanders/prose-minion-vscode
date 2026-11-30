@@ -6,8 +6,10 @@
  * webview however it was stored (PR #187 F-02).
  */
 
-import type { LabeledContextBudgetSnapshot } from '@messages';
+import type { LabeledContextBudgetSnapshot, ModelServiceTier, WorkshopColdReadEstimate } from '@messages';
 import { projectContextSource } from '@orchestration/ContextSourceRecord';
+import { getModelRunInputPrice } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
@@ -26,8 +28,21 @@ type ContextBudgetSession = Pick<
 
 type ContextBudgetAssistant = Pick<
   AssistantToolService,
-  'getConversationCacheEstimate' | 'getConversationContextBudget' | 'getConversationContextSources' | 'measureWorkshopConversation'
+  'getConversationCacheEstimate' | 'getConversationContextBudget' | 'getConversationContextSources'
+  | 'measureWorkshopConversation' | 'estimateConversationInputTokens'
 >;
+
+function priceColdRead(
+  modelId: string, serviceTier: ModelServiceTier, contextTokens: () => number | undefined
+): WorkshopColdReadEstimate | undefined {
+  const inputPrice = getModelRunInputPrice(modelId, serviceTier);
+  if (inputPrice === undefined) return undefined;
+  const tokens = contextTokens();
+  if (tokens === undefined || !Number.isSafeInteger(tokens) || tokens <= 0) return undefined;
+  const usd = tokens * inputPrice;
+  if (!Number.isFinite(usd)) return undefined;
+  return { usd, contextTokens: tokens, modelLabel: OpenRouterModels.getDisplayName(modelId) ?? modelId, serviceTier };
+}
 
 /** The chat target's manifest name and retained conversation; the id never leaves the host. */
 export function workshopChatTargetConversation(
@@ -58,14 +73,23 @@ export function workshopChatTargetConversation(
  */
 export function projectWorkshopContextBudget(
   session: ContextBudgetSession,
-  assistant: ContextBudgetAssistant
+  assistant: ContextBudgetAssistant,
+  personaModelId?: string,
+  personaServiceTier?: ModelServiceTier
 ): LabeledContextBudgetSnapshot {
   const target = session.getChatTarget();
   const { label, conversationId } = workshopChatTargetConversation(session);
   const readIn = assistant.getConversationContextSources(conversationId);
   const sources = [...session.collectWriterSources(target), ...readIn].map(projectContextSource);
-  const snapshot = assistant.getConversationContextBudget(conversationId);
-  const estimate = assistant.getConversationCacheEstimate(conversationId);
+  const modelId = target.kind !== 'tool' ? personaModelId : undefined;
+  const serviceTier = target.kind !== 'tool' ? personaServiceTier : undefined;
+  const snapshot = assistant.getConversationContextBudget(conversationId, modelId, serviceTier);
+  const estimate = assistant.getConversationCacheEstimate(conversationId, modelId, serviceTier);
+  // All retained text becomes input on the next read, including the latest
+  // reply. On restore the provider total is unavailable, but the full held
+  // request can still be measured with the preflight estimate.
+  const coldRead = estimate && priceColdRead(estimate.cacheRequestModelId, estimate.cacheRequestServiceTier ?? 'standard',
+    () => snapshot?.contextTokens ?? assistant.estimateConversationInputTokens(conversationId));
   // Known parts show without a fresh total (after Open, Rewind or a behavior change); the webview
   // then withholds shares and Conversation's remainder (PR #285 F-01).
   const measure = target.kind !== 'tool' ? assistant.measureWorkshopConversation(conversationId) : undefined;
@@ -73,7 +97,10 @@ export function projectWorkshopContextBudget(
     label,
     snapshot,
     ...(estimate && { cacheEstimate: {
-      estimatedCacheExpiresAt: estimate.estimatedCacheExpiresAt, cacheRequestModelId: estimate.cacheRequestModelId
+      estimatedCacheExpiresAt: estimate.estimatedCacheExpiresAt,
+      cacheRequestModelId: estimate.cacheRequestModelId,
+      ...(estimate.cacheRequestServiceTier !== undefined && { cacheRequestServiceTier: estimate.cacheRequestServiceTier }),
+      ...(coldRead && { coldRead })
     } }),
     sources: sources.length > 0 ? sources : undefined,
     ...(measure ? { breakdown: buildWorkshopContextBreakdown(measure, readIn.map(projectContextSource)) } : {})

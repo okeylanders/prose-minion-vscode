@@ -380,6 +380,24 @@ describe('WorkshopConversationSettingsService', () => {
     });
   });
 
+  it('classifies a disabled display name edit separately from simultaneous room settings', async () => {
+    const profile = { ...DEFAULT_WORKSHOP_WRITER_PROFILE, preferredAddress: 'Alder' };
+    await expect(service.applyFromWebview(balanced, profile)).resolves.toEqual({
+      changed: true, deferred: false, profileDisplayOnly: true
+    });
+    expect(assistant.replaceWorkshopConversationSettings).not.toHaveBeenCalled();
+
+    await expect(service.applyFromWebview(analysis, { ...profile, preferredAddress: 'Elm' })).resolves.toEqual({
+      changed: true, deferred: false
+    });
+    expect(assistant.replaceWorkshopConversationSettings).toHaveBeenCalledTimes(1);
+
+    await expect(service.applyFromWebview(analysis, { ...profile, preferredAddress: 'Birch' }, { enabled: true })).resolves.toEqual({
+      changed: true, deferred: false
+    });
+    expect(assistant.replaceWorkshopConversationSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('replaces persona prompts once and persists separately when only the profile changes', async () => {
     session.setExcerpt({ text: 'Excerpt', source: { kind: 'manual' } });
     session.beginPersonaMessage('host-open', 'Start.');

@@ -30,8 +30,8 @@ export class PromptLoader {
     try {
       const content = await this.fileSystem.readFile(fullPath);
       return Buffer.from(content).toString('utf-8');
-    } catch (error) {
-      console.error(`Failed to load prompt: ${promptPath}`, error);
+    } catch {
+      console.error('Failed to load prompt resource');
       throw new Error(`Failed to load prompt: ${promptPath}`);
     }
   }

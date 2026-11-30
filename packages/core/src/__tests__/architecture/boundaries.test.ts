@@ -343,6 +343,7 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: [
       'WORKSHOP_REFRESH_CONTEXT_FILES',
+      'WORKSHOP_SET_MODEL_PIN',
       'WORKSHOP_RESET_SESSION',
       'WORKSHOP_REWIND_SESSION',
       'WORKSHOP_BRANCH_SESSION',
@@ -2501,9 +2502,10 @@ describe('architectural boundaries', () => {
     // Discard and Open report (direct).
     // Reading a sent attachment and opening its current file are both direct.
     // Highlight questions can be answered while the originating Workshop run is waiting.
-    expect(expectedOwnerPairs).toHaveLength(114);
+    // Room Controls adds the session model pin mutation.
+    expect(expectedOwnerPairs).toHaveLength(115);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(58);
+      .toHaveLength(59);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(56);
     expect(duplicateLedgerEntries).toEqual([]);
@@ -3211,6 +3213,7 @@ describe('architectural boundaries', () => {
     expect(messageModules).toEqual([
       'bookmarkBrowser.ts',
       'bookmarks.ts',
+      'categorySearch.ts',
       'context.ts',
       'creativeVariations.ts',
       'editOffers.ts',

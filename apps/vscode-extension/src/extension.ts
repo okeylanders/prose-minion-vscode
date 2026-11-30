@@ -102,6 +102,7 @@ import {
   PassageSearchScopeFiles,
   ProjectPassageSearchEngine,
   PassageSearchReportExport,
+  ProjectWorkshopCategorySearch,
   liveCatalogReasoning,
   LightboxSetSourcePayload,
   CoreServices,
@@ -526,14 +527,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Passage Search (ADR 2026-11-20 D1): the one engine, on the manager-owned `passageSearch` scope. It reads
   // scopes through the resolver's authoritative listing and prices a plan from the live catalog; callers own consent.
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
-  const passageSearchFacts = liveCatalogFacts(outputChannel);
+  const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
+  const paidSearchScopes = new PassageSearchScopeFiles({
+    listing: contextResourceResolver,
+    fileSystem: platform.fileSystem,
+    workspace: platform.workspace,
+    editor: editorContext
+  });
   const passageSearchEngine = new ProjectPassageSearchEngine(
-    new PassageSearchScopeFiles({
-      listing: contextResourceResolver,
-      fileSystem: platform.fileSystem,
-      workspace: platform.workspace,
-      editor: editorContext
-    }),
+    paidSearchScopes,
     new PassageSearchService(
       aiResourceManager,
       resourceLoader.getPromptLoader(),
@@ -557,6 +559,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // project resources above remain window-owned (ADR 2026-11-25 D1–D4).
   const windowServices: WindowServices = {
     assistantToolService,
+    hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
     dictionaryHistoryStore,
     contextAssistantService,
@@ -721,7 +724,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       new WorkshopTranscriptExportStore(platform.fileSystem, platform.workspace),
       Date.now,
       // Model slices name models from the host's catalog (ADR 2026-11-03 D8).
-      (modelId) => OpenRouterModels.getDisplayName(modelId)
+      (modelId) => OpenRouterModels.getDisplayName(modelId),
+      () => workshopWriterProfileService.effectiveSetting().preferredAddress
     );
 
     // The excerpt's authorization on the write path reads a counts-only catalog: no pattern or path in the log (PR #229 N-01).
@@ -788,7 +792,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopPassageSearch: {
         engine: passageSearchEngine,
         listing: contextResourceResolver,
-        reports: workshopPassageSearchReports
+        reports: workshopPassageSearchReports,
+        category: new ProjectWorkshopCategorySearch(paidSearchScopes, categorySearchService, workshopPassageSearchReports)
       }
     };
     return coreServices;

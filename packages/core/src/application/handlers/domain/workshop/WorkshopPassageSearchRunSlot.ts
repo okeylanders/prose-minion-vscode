@@ -1,5 +1,5 @@
 /**
- * The one passage search a Workshop window runs, by operation (ADR
+ * The one paid search (Passage or Category) a Workshop window runs, by operation (ADR
  * 2026-11-20 D20; PR #296 re-review). The route owner
  * (`WorkshopPassageSearchHandler`) holds one.
  *
@@ -55,7 +55,7 @@ export class WorkshopPassageSearchRunSlot {
 
   /** Take the slot for a Run in the room open now; undefined once the window closed. */
   take(turnId: string, requestId: string): WorkshopPassageSearchOperation | undefined {
-    if (this.closed) {
+    if (this.closed || this.live()) {
       return undefined;
     }
     this.minted += 1;

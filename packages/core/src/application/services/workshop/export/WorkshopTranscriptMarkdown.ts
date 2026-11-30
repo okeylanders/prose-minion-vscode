@@ -18,10 +18,8 @@ import {
   workshopTranscriptFileEditLabel
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { describeWorkshopTranscript } from './WorkshopTranscriptDescription';
-import {
-  workshopTranscriptEntryModel,
-  type WorkshopTranscriptRenderOptions
-} from './WorkshopTranscriptModelHeader';
+import { workshopTranscriptEntryModel } from './WorkshopTranscriptModelHeader';
+import { workshopTranscriptReactions, workshopTranscriptReplyParts, type WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
 
 export function renderWorkshopTranscriptMarkdown(
   transcript: WorkshopTranscript,
@@ -49,7 +47,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
     }
     case 'writer': {
       const lines = [
-        `### ${WORKSHOP_TRANSCRIPT_WRITER_LABEL}${
+        `### ${escapeName(options.writerName ?? WORKSHOP_TRANSCRIPT_WRITER_LABEL)}${
           entry.privateWith ? ` · private with ${escapeInline(entry.privateWith)}` : ''
         }${bookmarkSuffix(entry)}`
       ];
@@ -64,6 +62,7 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
       if (entry.content.trim()) {
         lines.push(entry.content);
       }
+      appendReactionLine(lines, options, entry.turnId);
       return lines.join('\n\n');
     }
     case 'reply': {
@@ -76,10 +75,22 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           entry.privateWith ? ' · private' : ''
         }${bookmarkSuffix(entry)}`
       ];
+      if (entry.tierNotice) {
+        lines.push(escapeInline(entry.tierNotice));
+      }
       if (entry.truncated) {
         lines.push('_Response hit the max-token limit and was truncated._');
       }
-      lines.push(entry.content);
+      const parts = workshopTranscriptReplyParts(entry, options);
+      parts.forEach((text, index) => {
+        if (parts.length > 1) {
+          lines.push(`_Part ${index + 1} of ${parts.length}_`);
+        }
+        lines.push(text);
+        if (parts.length > 1) {
+          appendReactionLine(lines, options, entry.turnId, index);
+        }
+      });
       if (entry.sources.length > 0) {
         lines.push([
           '**Sources**',
@@ -98,8 +109,22 @@ function renderEntry(entry: WorkshopTranscriptLine, options: WorkshopTranscriptR
           )
         ].join('\n'));
       }
+      appendReactionLine(lines, options, entry.turnId, undefined, parts.length > 1 ? 'Reactions to the whole reply' : 'Reactions');
       return lines.join('\n\n');
     }
+  }
+}
+
+function appendReactionLine(
+  lines: string[],
+  options: WorkshopTranscriptRenderOptions,
+  turnId: string,
+  part?: number,
+  label = 'Reactions'
+): void {
+  const reactions = workshopTranscriptReactions(options, turnId, part);
+  if (reactions.length) {
+    lines.push(`${label}: ${reactions.map((item) => `${item.glyph} ${escapeName(item.author)}`).join(', ')}`);
   }
 }
 
@@ -113,6 +138,11 @@ function bookmarkSuffix(entry: WorkshopTranscriptEntry): string {
 /** An angle-bracket link destination cannot itself contain angle brackets. */
 function linkDestination(url: string): string {
   return url.replace(/[<>]/g, (character) => encodeURIComponent(character));
+}
+
+/** About you accepts multiline names; Markdown headings and reaction bylines are one line. */
+function escapeName(name: string): string {
+  return escapeInline(name.replace(/[\r\n]+/g, ' '));
 }
 
 /** Backslash-escape the inline syntax a label could accidentally trigger. */

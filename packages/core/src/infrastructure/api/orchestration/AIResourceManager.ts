@@ -23,9 +23,14 @@ import { OpenRouterClient } from '@providers/OpenRouterClient';
 import { AgentRunEngine, StatusCallback, TokenUsageCallback } from './AgentRunEngine';
 import { ConversationManager } from './ConversationManager';
 import { ModelScope } from '@shared/types';
+import type { ModelRunCapabilities, ModelRunPreferences } from '@messages';
 import { SecretStorageService } from '@/infrastructure/secrets/SecretStorageService';
 import { ResourceLoaderService } from './ResourceLoaderService';
 import { resolveModelScopeSelections } from './ModelScopeSelections';
+import type { AgentRunOptions } from './AgentRunContracts';
+import { effectiveScopedModelRunPreferences, readModelRunPreferences } from './ModelRunPreferences';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { apiKeyFingerprint } from './apiKeyFingerprint';
 import { GuideCapability } from './capabilities/GuideCapability';
 import { ContextFileCapability } from './capabilities/ContextFileCapability';
@@ -45,6 +50,18 @@ export interface AIResourceBundle {
   model: string;
   generation: number;
   engine: AgentRunEngine;
+}
+
+function completionPreferences(
+  scope: ModelScope, modelId: string, saved: ModelRunPreferences, capabilities: ModelRunCapabilities | undefined
+): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+  const effective = effectiveScopedModelRunPreferences(scope, modelId, saved, capabilities);
+  return {
+    serviceTier: effective.serviceTier,
+    reasoning: effective.reasoningEffort === undefined ? undefined : { effort: effective.reasoningEffort },
+    ...(capabilities && saved.serviceTier && saved.serviceTier !== effective.serviceTier
+      && { requestedServiceTier: saved.serviceTier })
+  };
 }
 
 const EMPTY_WINDOW_USAGE = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costUsd: 0 };
@@ -472,7 +489,9 @@ export class AIResourceManager {
         this.statusCallback,
         this.outputChannel,
         this.recordTokenUsage,
-        this.settings
+        this.settings,
+        model,
+        (modelId, explicitReasoning) => this.captureRunPreferences(scope, modelId, explicitReasoning)
       );
 
       this.outputChannel?.appendLine(
@@ -502,10 +521,31 @@ export class AIResourceManager {
         this.outputChannel,
         this.recordTokenUsage,
         this.settings,
-        model
+        model,
+        (modelId, explicitReasoning) => this.captureRunPreferences('assistant', modelId, explicitReasoning)
       );
     }
     return this.assistantEngine;
+  }
+
+  async captureRunPreferences(
+    scope: ModelScope,
+    modelId: string,
+    explicitReasoning = false
+  ): Promise<Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'>> {
+    const saved = readModelRunPreferences(this.settings, scope, modelId);
+    const cached = getCachedModelRunCapabilities(modelId);
+    const requiresCapabilities = (saved.serviceTier !== undefined && saved.serviceTier !== 'standard')
+      || (!explicitReasoning && (saved.reasoningEffort !== undefined || OpenRouterModels.getCachedAlwaysReasons(modelId) === true));
+    // With no capability-dependent preference, Standard and provider-default reasoning
+    // are ready locally. Draft Edit's explicit pass policy likewise needs no discovery.
+    const capabilities = cached ?? (requiresCapabilities ? await ensureModelRunCapabilities(modelId) : undefined);
+    return completionPreferences(scope, modelId, saved, capabilities);
+  }
+
+  /** Recheck the options of a priced operation synchronously at its dispatch gate. */
+  cachedRunPreferences(scope: ModelScope, modelId: string): Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+    return completionPreferences(scope, modelId, readModelRunPreferences(this.settings, scope, modelId), getCachedModelRunCapabilities(modelId));
   }
 
   private disposeDisposableResources(): void {

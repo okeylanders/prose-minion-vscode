@@ -19,21 +19,30 @@
 
 import * as React from 'react';
 import type { WorkshopTurn } from '@messages';
+import { WorkshopTurnTime } from '../WorkshopTurnTime';
 import { type WorkshopReactionControls, WorkshopTurnReactionCorner } from './WorkshopTurnReactions';
 
 export interface WorkshopWriterMessageProps {
   turn: WorkshopTurn;
+  writerName?: string;
   reactions?: WorkshopReactionControls;
 }
 
-export const WorkshopWriterMessage: React.FC<WorkshopWriterMessageProps> = ({ turn, reactions }) => {
+export const WorkshopWriterMessage: React.FC<WorkshopWriterMessageProps> = ({ turn, writerName, reactions }) => {
+  const name = writerName?.trim();
   const tapback = reactions !== undefined && reactions.reactionsOf(turn.id).length > 0;
   return (
     <div
       className={`pm-ws-turn-message-frame${tapback ? ' pm-ws-turn-message-frame-tapback' : ''}`}
       data-pm-reaction-tapback={tapback ? '' : undefined}
     >
-      <div className="pm-ws-turn-message">{turn.content}</div>
+      <div className="pm-ws-turn-message">
+        <div className="pm-ws-turn-writer-head">
+          {name && <bdi className="pm-ws-eyebrow pm-ws-turn-writer-name" title={name}>{name}</bdi>}
+          <WorkshopTurnTime timestamp={turn.timestamp} separated={Boolean(name)} />
+        </div>
+        {turn.content}
+      </div>
       {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} />}
     </div>
   );

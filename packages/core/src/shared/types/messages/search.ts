@@ -5,16 +5,19 @@
 
 import { MessageEnvelope, MessageType } from './base';
 import { TextSourceSpec } from '../sources';
+import { CATEGORY_SEARCH_WORD_LIMIT_OPTIONS as CATEGORY_WORD_LIMIT_OPTIONS } from '../../constants/promptBudgets';
 
 // ============================================================================
 // Category Search Types
 // ============================================================================
 
 export type CategoryRelevance = 'broad' | 'focused' | 'specific' | 'synonym';
-export type CategoryWordLimit = 20 | 50 | 75 | 100 | 250 | 350 | 500;
+export { CATEGORY_WORD_LIMIT_OPTIONS };
+export type CategoryWordLimit = typeof CATEGORY_WORD_LIMIT_OPTIONS[number];
 export type NGramMode = 'words' | 'bigrams' | 'trigrams';
 export type MinOccurrences = 1 | 2 | 3 | 4 | 5;
 
+export const CATEGORY_SEARCH_DEFAULTS = { relevance: 'focused', ngramMode: 'words', wordLimit: 50 } as const;
 export const CATEGORY_RELEVANCE_OPTIONS: readonly CategoryRelevance[] = ['broad', 'focused', 'specific', 'synonym'];
 export const NGRAM_MODE_OPTIONS: readonly NGramMode[] = ['words', 'bigrams', 'trigrams'];
 export const MIN_OCCURRENCES_OPTIONS: readonly MinOccurrences[] = [1, 2, 3, 4, 5];
@@ -112,6 +115,8 @@ export interface CategorySearchRequestMessage extends MessageEnvelope<CategorySe
 }
 
 export interface CategorySearchResult {
+  /** Candidate terms in the plan, in sent batches, and in batches that returned a complete answer. */
+  coverage?: { total: number; sent: number; checked: number };
   query: string;
   matchedWords: string[];
   wordSearchResult: WordSearchResult;

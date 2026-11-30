@@ -1,5 +1,5 @@
 /**
- * The results this window holds for its passage-search cards, and their
+ * The results this window holds for both kinds of paid search card, and their
  * delivery to the persona who asked (ADR 2026-11-20 D19a, D21). The route
  * owner (`WorkshopPassageSearchHandler`) holds one.
  *
@@ -44,16 +44,8 @@ import type {
   WorkshopTurn
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { workshopPassageSearchFinishedLine } from '@shared/constants/workshopPassageSearchWords';
-import { workshopPassageSearchPlaceWords } from '@shared/utils/workshopPassageSearchPlaces';
-import type { PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
-import {
-  fitWorkshopPassageSearchDirective,
-  WORKSHOP_PASSAGE_SEARCH_RESULTS_MESSAGE
-} from '@/application/services/workshop/passageSearch/WorkshopPassageSearchDirective';
-import { workshopPassageSearchCounts, workshopPassageSearchView } from '@handlers/domain/workshop/WorkshopPassageSearchResultView';
-import { workshopPassageSearchStatus, type WorkshopPassageSearchWindowCard } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
-import { isWorkshopPassageSearchFullyRead, workshopPassageSearchCoverage } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchCoverage';
+import type { WorkshopPaidSearchHeld } from '@handlers/domain/workshop/WorkshopPaidSearchPlan';
+import { workshopPaidSearchReceipt, workshopPaidSearchRequest, type WorkshopPaidSearchRequest, workshopPassageSearchStatus, type WorkshopPassageSearchWindowCard } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
 import { workshopEditOfferAuthorTarget } from '@handlers/domain/workshop/WorkshopEditOfferHandler';
 import type { WorkshopDirectedRunResult, WorkshopResultsDeliveryRun } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopOpenRoomInstancePort, WorkshopRoomReplacement } from '@/application/services/workshop/WorkshopOpenRoomInstance';
@@ -63,6 +55,7 @@ export interface WorkshopPassageSearchDeliverySession {
   readRoomLedger(): readonly WorkshopTurn[];
   getSelectedPersonaId(): WorkshopPersonaId;
   isLivePersonaGuest(personaId: WorkshopPersonaId): boolean;
+  markCategorySearchResultsTurn?(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
   markPassageSearchResultsTurn(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
 }
 
@@ -76,17 +69,18 @@ export interface WorkshopPassageSearchRoomGate extends WorkshopOpenRoomInstanceP
 }
 
 /** A card as it was searched: what a Rewind must leave unchanged for its result to stay. */
-const cardKey = (card: { readonly question: string; readonly scopes: readonly object[] }): string =>
-  JSON.stringify({ question: card.question, scopes: card.scopes });
+const cardKey = (card: WorkshopPaidSearchRequest): string => 'category' in card
+  ? JSON.stringify([card.category, card.scopes, card.relevance, card.ngramMode, card.wordLimit])
+  : JSON.stringify([card.question, card.scopes]);
 
 export type WorkshopPassageSearchRefused = { readonly reason: WorkshopPassageSearchRefusal; readonly message?: string };
 
 export class WorkshopPassageSearchResults {
   /** By the card's turn, oldest first. */
-  private readonly held = new Map<string, { readonly result: PassageSearchResult; readonly card: string; delivered: boolean }>();
+  private readonly held = new Map<string, { readonly result: WorkshopPaidSearchHeld; readonly card: string; delivered: boolean }>();
   /** The open room the held results belong to, and its revision as last told or seen. */
   private heldIn: { readonly instance: number; readonly revision: number } | undefined;
-  private sendingTurnId: string | undefined;
+  private sending: { readonly turnId: string } | undefined;
   /** The window closed: nothing is held or sent again. */
   private closed = false;
 
@@ -98,6 +92,7 @@ export class WorkshopPassageSearchResults {
 
   /** The coordinator's word that the room was replaced: another room takes every result; a Rewind of this one keeps the cards it left unchanged. */
   roomReplaced(replacement: WorkshopRoomReplacement): void {
+    this.sending = undefined;
     if (replacement.rewound && this.heldIn?.instance === replacement.instance) {
       this.keepCardsStillHeld();
     } else {
@@ -115,12 +110,12 @@ export class WorkshopPassageSearchResults {
     this.heldIn = now;
   }
 
-  hold(turnId: string, result: PassageSearchResult): void {
+  hold(turnId: string, result: WorkshopPaidSearchHeld): void {
     if (this.closed) {
       return;
     }
     this.sync();
-    const card = this.session.readRoomLedger().find((turn) => turn.id === turnId)?.passageSearchRequest;
+    const card = workshopPaidSearchRequest(this.session.readRoomLedger().find((turn) => turn.id === turnId));
     this.held.delete(turnId);
     if (card === undefined) {
       return;
@@ -134,25 +129,26 @@ export class WorkshopPassageSearchResults {
     const ledger = this.session.readRoomLedger();
     let dropped = 0;
     for (const [turnId, entry] of this.held) {
-      const request = ledger.find((turn) => turn.id === turnId)?.passageSearchRequest;
+      const request = workshopPaidSearchRequest(ledger.find((turn) => turn.id === turnId));
       if (!request || request.answer !== undefined || cardKey(request) !== entry.card) {
         this.held.delete(turnId);
         dropped += 1;
         continue;
       }
-      entry.delivered = ledger.some((turn) => turn.passageSearchDelivery?.cardTurnId === turnId);
+      entry.delivered = workshopPaidSearchReceipt(ledger, turnId, entry.result.kind) !== undefined;
     }
     this.log(`room rewound kept=${this.held.size} dropped=${dropped}`);
   }
 
   private dropAll(why: 'room replaced' | 'room replaced unannounced'): void {
+    this.sending = undefined;
     if (this.held.size > 0) {
       this.log(`${why} dropped=${this.held.size}`);
       this.held.clear();
     }
   }
 
-  resultOf(turnId: string): PassageSearchResult | undefined {
+  resultOf(turnId: string): WorkshopPaidSearchHeld | undefined {
     this.sync();
     return this.held.get(turnId)?.result;
   }
@@ -163,8 +159,7 @@ export class WorkshopPassageSearchResults {
     if (!result) {
       return undefined;
     }
-    const view = workshopPassageSearchView(result, turnId);
-    return { counts: workshopPassageSearchCounts(view, result.requests), partial: !isWorkshopPassageSearchFullyRead(workshopPassageSearchCoverage(view)) };
+    return { counts: result.counts, partial: result.partial };
   }
 
   /** Every place holds a result not yet delivered: a new search would have nowhere to go. */
@@ -178,7 +173,7 @@ export class WorkshopPassageSearchResults {
   }
 
   isSending(turnId: string): boolean {
-    return this.sendingTurnId === turnId;
+    return this.sending?.turnId === turnId;
   }
 
   discard(turnId: string): void {
@@ -205,10 +200,10 @@ export class WorkshopPassageSearchResults {
     const ledger = this.session.readRoomLedger();
     const turn = ledger.find((candidate) => candidate.id === turnId);
     const held = this.held.get(turnId);
-    if (!turn?.passageSearchRequest) {
+    if (!turn || !workshopPaidSearchRequest(turn)) {
       return { reason: 'no-card' };
     }
-    if (!held || this.sendingTurnId !== undefined || workshopPassageSearchStatus(ledger, turnId, { running: false, held: true }) !== 'ready') {
+    if (!held || this.sending !== undefined || workshopPassageSearchStatus(ledger, turnId, { running: false, held: true }) !== 'ready') {
       return { reason: 'not-ready' };
     }
     const target = workshopEditOfferAuthorTarget(this.session, turn);
@@ -218,37 +213,46 @@ export class WorkshopPassageSearchResults {
     if (this.room.activeRunLabel() !== undefined) {
       return { reason: 'run-active' };
     }
-    const report = workshopPassageSearchView(held.result, turnId);
-    const counts = workshopPassageSearchCounts(report, held.result.requests);
-    // Where the card looked, a narrowed group with its patterns, as the card says it (S45).
-    const place = workshopPassageSearchPlaceWords(turn.passageSearchRequest.scopes);
+    const result = held.result;
+    const total = result.kind === 'passage' ? result.counts.instances : result.counts.words;
     let shown = 0;
     let fits = true;
-    this.sendingTurnId = turnId;
-    this.log(`delivery started turn=${turnId} author=${target.kind} instances=${counts.instances}`);
+    const sending = { turnId };
+    this.sending = sending;
+    this.log(`delivery started turn=${turnId} author=${target.kind} kind=${result.kind} found=${total}`);
     let ran: WorkshopDirectedRunResult;
     try {
       ran = await this.room.runDirected(target, {
-        displayText: workshopPassageSearchFinishedLine(counts),
-        message: WORKSHOP_PASSAGE_SEARCH_RESULTS_MESSAGE,
+        displayText: result.finishedLine,
+        message: result.message,
         resultsDelivery: {
+          kind: result.kind,
           frame: (window) => {
-            const directive = fitWorkshopPassageSearchDirective(report, window, place);
+            const directive = result.frame(window);
             fits = directive !== undefined;
             shown = directive?.shown ?? 0;
-            this.log(`delivery fitted turn=${turnId} shown=${directive ? directive.shown : 'none'} of=${counts.instances} `
+            this.log(`delivery fitted turn=${turnId} shown=${directive ? directive.shown : 'none'} of=${total} `
               + `summary=${directive?.summary === true} window=${window ? 'known' : 'unknown'}`);
             return directive?.frame;
           },
-          markRequestTurn: (requestTurnId) => this.session.markPassageSearchResultsTurn(requestTurnId, turnId),
+          markRequestTurn: (requestTurnId) => result.kind === 'passage'
+            ? this.session.markPassageSearchResultsTurn(requestTurnId, turnId)
+            : this.session.markCategorySearchResultsTurn?.(requestTurnId, turnId),
           // The receipt rides the adopted reply's own commit; any other outcome rolls the request turn back (D19a).
-          completion: () => ({ notAdopted: 'rollback', passageSearchDelivery: { ...counts, calls: { ...counts.calls }, cardTurnId: turnId, shown } })
+          completion: () => ({
+            notAdopted: 'rollback',
+            ...(result.kind === 'passage'
+              ? { passageSearchDelivery: { ...result.counts, calls: { ...result.counts.calls }, cardTurnId: turnId, shown } }
+              : { categorySearchDelivery: { ...result.counts, calls: { ...result.counts.calls }, cardTurnId: turnId, shown } })
+          })
         }
       });
     } catch {
       ran = { committed: false };
     } finally {
-      this.sendingTurnId = undefined;
+      if (this.sending === sending) {
+        this.sending = undefined;
+      }
     }
     if (!fits) {
       // Nothing was recorded or sent; the result stays with its card, and its report can still be opened (D21; PR #296 F4).
@@ -265,7 +269,7 @@ export class WorkshopPassageSearchResults {
       kept.delivered = true;
     }
     this.evict();
-    this.log(`delivery adopted turn=${turnId} shown=${shown} of=${counts.instances}`);
+    this.log(`delivery adopted turn=${turnId} shown=${shown} of=${total}`);
     return true;
   }
 

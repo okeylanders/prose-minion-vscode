@@ -17,6 +17,7 @@
   "prose-minion.craftFlags": "draft-edit#craft-flags",
   "prose-minion.clearWorkshopHighlights": "workshop#clear-workshop-highlights",
   "prose-minion.clearCraftFlags": "draft-edit#craft-flags",
+  "proseMinion.modelRunPreferences": "overview#speed-price-and-reasoning",
   "proseMinion.assistantModel": "sidebar-tools#assistant",
   "proseMinion.dictionaryModel": "sidebar-tools#dictionary",
   "proseMinion.contextModel": "sidebar-tools#assistant",

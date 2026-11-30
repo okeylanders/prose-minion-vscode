@@ -52,6 +52,7 @@ const SERVICE_ALLOWED_IMPORTS = [
   '@parsers/',
   '@orchestration/',
   '@providers/OpenRouterModels',
+  '@providers/ModelRunCapabilities',
   '@providers/OpenRouterChatContracts',
   '@/tools/shared/prompts',
   '@/platform',
@@ -154,15 +155,15 @@ describe('Passage Search engine', () => {
     expect(read(path.join(SERVICE_DIR, 'PassageSearchService.ts'))).toMatch(/PASSAGE_SEARCH_MODEL_SCOPE = 'passageSearch'/);
   });
 
-  it('sends no reasoning setting, and every call names the plan\'s model', () => {
+  it('uses plan-owned completion preferences, and every call names the plan\'s model', () => {
     const source = read(path.join(SERVICE_DIR, 'PassageSearchService.ts'));
-    expect(source).not.toMatch(/reasoning\s*:/);
+    expect(source).toContain('plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION');
     expect(source).toMatch(/model: plan\.model,/);
     expect(source).toMatch(/policy: AGENT_RUN_POLICIES\.passageSearch/);
     expect(source).toMatch(/temperature: 0,/);
-    // The organizing pass is the other caller of a model: the same policy, the request's model (the plan's or the result's), no reasoning.
+    // The organizing pass is the other caller of a model: the same policy, the request's model (the plan's or the result's), and the captured options.
     const organizer = read(path.join(SERVICE_DIR, 'PassageSearchModelOrganizer.ts'));
-    expect(organizer).not.toMatch(/reasoning\s*:/);
+    expect(organizer).toContain('...completion,');
     expect(organizer).toMatch(/model: request\.model,/);
     expect(organizer).toMatch(/policy: AGENT_RUN_POLICIES\.passageSearch/);
     expect(organizer).toMatch(/temperature: 0,/);

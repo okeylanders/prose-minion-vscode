@@ -72,6 +72,15 @@ export class WorkshopRoomRegistry {
     private readonly log: { appendLine(message: string): void }
   ) {}
 
+  /** Window-wide presence of a live persona conversation, independent of panel focus. */
+  hasWorkshopConversation(): boolean {
+    if (this.shuttingDown) return false;
+    for (const room of this.rooms.values()) {
+      if (room.attached && room.services.workshopSessionService.hasPersonaConversation()) return true;
+    }
+    return false;
+  }
+
   /** A closing room can still own the latest named manuscript. Reattach it before opening a copy from disk. */
   retainedNamedRoom(sessionId: string): string | undefined {
     if (this.shuttingDown) { return undefined; }

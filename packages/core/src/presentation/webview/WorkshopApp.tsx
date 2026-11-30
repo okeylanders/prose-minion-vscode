@@ -23,7 +23,8 @@ import * as React from 'react';
 import { Icon, IconName } from './components/shared/Icon';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { TabErrorFallback } from './components/shared/TabErrorFallback';
-import { StreamingContent } from './components/shared/StreamingContent';
+import { WorkshopStreamingReply } from '@components/workshop/WorkshopStreamingReply';
+import { modelOptionLabel } from '@utils/modelOptionLabel';
 import { ContextSourceEntry, MessageType } from '@shared/types';
 import {
   CopyResultSuccessMessage,
@@ -40,7 +41,7 @@ import {
   workshopExcerptTitle
 } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
-import { FullTabHeaderStatus } from '@components/fulltab/FullTabHeaderStatus';
+import { WorkshopModelPin, WorkshopModelPinUnavailable } from '@components/workshop/WorkshopModelPin';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
 import { WorkshopRail, WorkshopRailProps, workshopRailTabId } from './components/workshop/WorkshopRail';
 import { WorkshopRailStrip } from './components/workshop/WorkshopRailStrip';
@@ -103,6 +104,7 @@ import {
   stripWorkshopWidgetRecommendationControl
 } from '@/utils/workshopWidgetRecommendationProtocol';
 import { stripWorkshopReplyTrailersForStreaming } from '@/utils/workshopReplyControls';
+import { parseWorkshopReplyParts, workshopReplyParts } from '@/utils/workshopReplyParts';
 import { WorkshopNoticeModal } from './components/workshop/WorkshopNoticeModal';
 import { useStartupNotice } from './hooks/domain/useStartupNotice';
 import { WorkshopChooseHostModal } from './components/workshop/WorkshopChooseHostModal';
@@ -579,6 +581,7 @@ export const WorkshopApp: React.FC = () => {
     },
     [vscode]
   );
+  const modelPinRef = React.useRef<HTMLButtonElement>(null);
   const threadErrorRef = React.useRef<ErrorBoundary>(null);
   const composerErrorRef = React.useRef<ErrorBoundary>(null);
 
@@ -588,15 +591,20 @@ export const WorkshopApp: React.FC = () => {
   // array would yank the writer back to the bottom after every bubble action.
   const threadRef = React.useRef<HTMLDivElement>(null);
   const latestTurnId = workshop.turns.at(-1)?.id;
-  const visibleStreamingContent = React.useMemo(
+  const personaStream = workshop.streamingPersonaReply !== undefined;
+  const visibleStreamingReply = React.useMemo(() => {
     // A memory proposal never shows while it streams (PR #200 F-02).
-    () => stripWorkshopWidgetRecommendationControl(stripWorkshopReplyTrailersForStreaming(workshop.streamingContent)),
-    [workshop.streamingContent]
+    const content = stripWorkshopWidgetRecommendationControl(stripWorkshopReplyTrailersForStreaming(workshop.streamingContent));
+    return personaStream ? parseWorkshopReplyParts(content, true) : { content };
+  }, [personaStream, workshop.streamingContent]);
+  const visibleStreamingParts = React.useMemo(
+    () => workshopReplyParts(visibleStreamingReply.content, visibleStreamingReply.replyPartStarts),
+    [visibleStreamingReply]
   );
   useWorkshopThreadAutoscroll({
     threadRef,
     latestTurnId,
-    streamingContent: visibleStreamingContent,
+    streamingContent: visibleStreamingReply.content,
     isRunning: workshop.isRunning,
     errorMessage: workshop.errorMessage
   });
@@ -609,6 +617,22 @@ export const WorkshopApp: React.FC = () => {
   const roomMutationLocked =
     sessionLoading || workshop.isRunning || workshop.wizardRunning ||
     workshopSessions.sessionActionPending !== undefined;
+  const modelPinDisabledReason = workshop.isRunning || workshop.wizardRunning || workshop.submissionPending
+    ? 'Wait for the reply to finish.'
+    : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
+      ? 'Wait for the session to be ready.'
+      : undefined;
+  const cacheEstimate = workshop.contextBudget?.cacheEstimate;
+  // The host checks tool clocks against the tool's own scope.
+  const effectiveCacheEstimate = workshop.chatTarget.kind === 'tool' || (
+    cacheEstimate?.cacheRequestModelId === workshop.effectiveModel?.modelId
+    && (cacheEstimate?.cacheRequestServiceTier ?? 'standard') === (workshop.effectiveModel?.serviceTier ?? 'standard')
+  )
+    ? cacheEstimate : undefined;
+  const unpinUnavailableModel = () => {
+    workshop.setModelPinned(false, 'unavailable');
+    modelPinRef.current?.focus();
+  };
   // Sprint 13A §9: the empty thread's quick starts run against the excerpt,
   // so they need one. The composer's tool button never does: without an
   // excerpt it asks the host to run the tool. A busy room disables both.
@@ -1163,8 +1187,7 @@ export const WorkshopApp: React.FC = () => {
     </>
   );
 
-  // The persona trigger and Sessions menu are the Workshop's; the model,
-  // processed and balance chips are the shared full-tab status cluster.
+  // Window-wide usage and balance are in the composer footer.
   const headerActions = (
     <>
       <button
@@ -1211,10 +1234,14 @@ export const WorkshopApp: React.FC = () => {
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
-      <FullTabHeaderStatus
+      <WorkshopModelPin
         models={modelsSettings}
-        tokens={tokenTracking}
-        balance={chrome.accountBalance}
+        model={workshop.effectiveModel}
+        roomRevision={workshop.roomRevision}
+        disabledReason={modelPinDisabledReason}
+        announcement={workshop.modelPinAnnouncement}
+        pinRef={modelPinRef}
+        onSetPinned={workshop.setModelPinned}
       />
     </>
   );
@@ -1227,6 +1254,11 @@ export const WorkshopApp: React.FC = () => {
   const behindTextSheet = textSheet || pastedText.sheet ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
+      <WorkshopModelPinUnavailable
+        model={workshop.effectiveModel}
+        disabledReason={modelPinDisabledReason}
+        onUnpin={unpinUnavailableModel}
+      />
       {chrome.providerPaused && (
         <ProviderPausedBanner
           availabilityNote="Your Workshop sessions and local context remain available."
@@ -1447,6 +1479,7 @@ export const WorkshopApp: React.FC = () => {
             hiddenTurns={workshop.hiddenTurns}
             earlier={earlierTurns.thread}
             turns={earlierTurns.threadTurns}
+            writerName={workshop.writerProfile.preferredAddress}
             toolSidecars={workshop.toolSidecars}
             todos={workshop.todos}
             currentExcerptVersion={workshop.excerpt?.version ?? 0}
@@ -1498,17 +1531,18 @@ export const WorkshopApp: React.FC = () => {
                 </span>
               </div>
             ) : (
-              <div className="pm-ws-turn pm-ws-turn-assistant pm-ws-turn-live">
-                <StreamingContent
-                  content={visibleStreamingContent}
-                  isStreaming={workshop.isStreaming}
-                  isBuffering={workshop.isBuffering}
-                  chunkCount={workshop.streamingChunkCount}
-                  elapsedMs={workshop.streamingElapsedMs}
-                  initialLatencyMs={workshop.streamingInitialLatencyMs}
-                  chunksPerSecond={workshop.streamingChunksPerSecond}
-                />
-              </div>
+              <WorkshopStreamingReply
+                parts={visibleStreamingParts}
+                speaker={workshop.streamingPersonaReply?.label}
+                modelLabel={workshop.streamingPersonaReply?.modelId
+                  ? modelOptionLabel(modelsSettings.modelOptions, workshop.streamingPersonaReply.modelId) : undefined}
+                isStreaming={workshop.isStreaming}
+                isBuffering={workshop.isBuffering}
+                chunkCount={workshop.streamingChunkCount}
+                elapsedMs={workshop.streamingElapsedMs}
+                initialLatencyMs={workshop.streamingInitialLatencyMs}
+                chunksPerSecond={workshop.streamingChunksPerSecond}
+              />
             )
           )}
 
@@ -1591,6 +1625,11 @@ export const WorkshopApp: React.FC = () => {
           onRemove={standingDirectives.remove}
         />
         <WorkshopComposer
+          windowStats={{
+            usage: tokenTracking.usage,
+            lastRequestCostUsd: tokenTracking.lastRequestCostUsd,
+            openrouter: chrome.accountBalance.openrouter
+          }}
           canMessage={workshop.canMessage && !roomMutationLocked}
           scope={workshop.scope}
           hasExcerpt={hasExcerpt}
@@ -1599,12 +1638,7 @@ export const WorkshopApp: React.FC = () => {
           onAddExcerpt={addExcerptByPaste}
           hasConversation={workshop.chatTarget.kind === 'host' ? workshop.hasHostConversation : true}
           recipientLabel={chatTargetLabel}
-          cacheRequestModelId={workshop.contextBudget?.cacheEstimate?.cacheRequestModelId}
-          estimatedCacheExpiresAt={
-            workshop.contextBudget?.cacheEstimate?.cacheRequestModelId
-              === (modelsSettings.modelSelections.assistant ?? modelsSettings.settings.assistantModel)
-              ? workshop.contextBudget?.cacheEstimate?.estimatedCacheExpiresAt : undefined
-          }
+          cacheEstimate={effectiveCacheEstimate}
           isRunning={workshop.isRunning}
           sessionReady={workshop.sessionReady}
           conversationBehavior={workshop.conversationBehavior}

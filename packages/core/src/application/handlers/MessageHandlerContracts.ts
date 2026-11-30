@@ -151,6 +151,8 @@ export interface CoreServices {
   /** Shared Dictionary-tab lookup history, persisted under prose-minion/history (ADR 2026-10-14). */
   dictionaryHistoryStore: DictionaryHistoryStore;
   contextAssistantService: ContextAssistantService;
+  /** Window-local probe used when a picker changes the Workshop scope's speed. */
+  hasWorkshopConversation?: () => boolean;
   proseStatsService: ProseStatsService;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
@@ -278,6 +280,7 @@ export type WindowServices = Pick<CoreServices,
   | 'dictionaryService'
   | 'dictionaryHistoryStore'
   | 'contextAssistantService'
+  | 'hasWorkshopConversation'
   | 'proseStatsService'
   | 'styleFlagsService'
   | 'wordFrequencyService'

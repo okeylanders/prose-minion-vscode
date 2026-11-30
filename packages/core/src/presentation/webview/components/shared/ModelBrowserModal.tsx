@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ModelOption, ModelParameterConfidence, ModelScope } from '@shared/types';
 import { Icon } from '@components/shared/Icon';
 import { useOverlayDismiss } from '@hooks/useOverlayDismiss';
+import { ModelBrowserOptions } from './ModelBrowserOptions';
 
 type ModelBrowserPivot = 'provider' | 'family' | 'release-date';
 
@@ -28,6 +29,7 @@ interface ModelBrowserModalProps {
   onClose: () => void;
   onSelect: (scope: ModelScope, modelId: string) => void;
   follow?: ModelBrowserFollow;
+  notice?: string;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -181,11 +183,26 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   onClose,
   onSelect,
   follow,
+  notice,
 }) => {
+  const noticeId = React.useId();
   const [query, setQuery] = React.useState('');
   const [pivot, setPivot] = React.useState<ModelBrowserPivot>('provider');
   const [activeGroup, setActiveGroup] = React.useState('All');
-
+  const [picked, setPicked] = React.useState<{ previous?: string; modelId: string }>();
+  const localModelId = picked && picked.previous === value ? picked.modelId : undefined;
+  const selectedId = localModelId ?? value;
+  const following = follow?.following === true && localModelId === undefined;
+  const [changedTier, setChangedTier] = React.useState(false);
+  const noteTierChange = React.useCallback(() => setChangedTier(true), []);
+  React.useEffect(() => {
+    if (!open) {
+      setChangedTier(false);
+    }
+  }, [open]);
+  React.useEffect(() => {
+    setPicked(undefined);
+  }, [open, value]);
   /* The shared overlay stack (PR #150 F-07): Escape closes this browser only
      when it is on top, a handed-over seed sees it as open, and focus returns
      to whatever opened it, in the sidebar, the Workshop header or a sheet. */
@@ -222,17 +239,19 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   const visibleGroups = effectiveActiveGroup === 'All' ? groups : groups.filter(group => group === effectiveActiveGroup);
 
   const selectModel = (modelId: string) => {
+    setPicked({ previous: value, modelId });
     onSelect(scope, modelId);
-    onClose();
   };
 
   const chooseFollow = () => {
+    setPicked(undefined);
     follow?.onFollow();
-    onClose();
   };
 
+  const modelLabel = options.find(option => option.id === selectedId)?.label ?? selectedId;
+
   return (
-    <div className="tm-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} onClick={onClose}>
+    <div className="tm-backdrop mb-backdrop" role="dialog" aria-modal="true" aria-label={`${label} browser`} aria-describedby={notice ? noticeId : undefined} onClick={onClose}>
       <div className="tm mb" onClick={(event) => event.stopPropagation()}>
         <div className="tm-head mb-head">
           <div>
@@ -244,6 +263,8 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
             <Icon name="x" size={16} />
           </button>
         </div>
+
+        {notice && <p id={noticeId} className="tm-subtitle mb-room-notice">{notice}</p>}
 
         <label className="mb-search" aria-label="Search models">
           <Icon name="search" size={15} />
@@ -310,10 +331,11 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
             <div className="mb-grid mb-follow">
               <button
                 type="button"
-                className={`tm-card mb-card ${follow.following ? 'selected' : ''}`}
+                className={`tm-card mb-card ${following ? 'selected' : ''}`}
+                aria-pressed={following}
                 onClick={chooseFollow}
               >
-                {follow.following && (
+                {following && (
                   <span className="mb-selected" aria-hidden="true">
                     <Icon name="check" size={13} />
                   </span>
@@ -339,7 +361,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
                 </div>
                 <div className="mb-grid">
                   {models.map(model => {
-                    const selected = model.id === value;
+                    const selected = !following && model.id === selectedId;
                     const context = formatContext(model.contextLength);
                     const releaseDate = formatReleaseDate(model.releaseDate);
                     const parameterCount = model.parameterCount ?? {
@@ -351,6 +373,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
                         type="button"
                         key={model.id}
                         className={`tm-card mb-card ${selected ? 'selected' : ''}`}
+                        aria-pressed={selected}
                         onClick={() => selectModel(model.id)}
                       >
                         {selected && (
@@ -366,7 +389,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
                                 <strong>{formatPrice(model.pricing.prompt)}</strong>
                                 <span>/</span>
                                 <strong>{formatPrice(model.pricing.completion)}</strong>
-                                <em>per 1M</em>
+                                <em>{model.pricingBasis === 'standard' ? 'Standard' : 'Catalog'} / 1M</em>
                               </>
                             ) : (
                               <>
@@ -401,11 +424,22 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
           })}
         </div>
 
+        {selectedId && modelLabel && (
+          <ModelBrowserOptions
+            key={`${scope}:${selectedId}`}
+            scope={scope}
+            modelId={selectedId}
+            modelLabel={modelLabel}
+            changedTier={changedTier}
+            onTierChanged={noteTierChange}
+          />
+        )}
         <div className="mb-foot">
           <span className="mb-live-dot" />
           <span>OpenRouter</span>
           <span>{options.length} models</span>
           <span>prices per 1M tokens (input / output)</span>
+          <button type="button" className="mb-choice-done" onClick={onClose}>Done</button>
         </div>
       </div>
     </div>

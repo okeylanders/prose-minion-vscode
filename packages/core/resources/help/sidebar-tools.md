@@ -18,7 +18,7 @@ In Search, choose **Word Search**, set the source and enter the words to find. R
 
 ## Category search
 
-In Search, choose **Category Search** and describe a category, such as clothing or verbs of hesitation. The Category Search model identifies words by meaning and the search tools locate their occurrences in your source. N-gram mode determines whether to include phrases. Minimum phrase occurrences filters the phrases considered. You can cancel a search, inspect partial results and export the report.
+In Search, choose **Category Search** and describe a category, such as clothing or verbs of hesitation. The Category Search model identifies words by meaning and the search tools locate their occurrences in your source. N-gram mode determines whether to include phrases. Minimum phrase occurrences filters the phrases considered. You can cancel a search, inspect partial results and export the report. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
 ## Passage search
 
