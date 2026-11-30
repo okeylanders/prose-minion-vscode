@@ -473,7 +473,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 14px;
   min-height: 0;
   /* Tall shots scroll inside the well rather than growing the dialog. Raised
@@ -482,6 +481,19 @@
      scrolling at ordinary editor heights. */
   max-height: min(56vh, 470px);
   overflow: auto;
+}
+/* Center the media with auto margins, never `justify-content: center`. In a
+   short editor pane the shots are taller than the well, and centering an
+   overflowing flex column puts its top above the scroll origin, where no
+   scrolling reaches it: the first call-out was cut off (PR #334 review). Auto
+   margins take up spare room and collapse to zero when there is none, so the
+   media starts at the top and scrolls. `safe center` does the same but is above
+   the Chromium 114 floor. */
+[data-pm-surface="workshop"] .pm-ws-notice-media > :first-child {
+  margin-top: auto;
+}
+[data-pm-surface="workshop"] .pm-ws-notice-media > :last-child {
+  margin-bottom: auto;
 }
 [data-pm-surface="workshop"] .pm-ws-notice-figure {
   position: relative;

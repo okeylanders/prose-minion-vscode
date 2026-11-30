@@ -1,0 +1,47 @@
+{
+  "model": {
+    "modelId": "google/gemini-4-neon",
+    "serviceTier": "economy",
+    "reasoningEffort": "low"
+  },
+  "schemaVersion": 2,
+  "turns": [
+    {
+      "timestamp": 1796081752231,
+      "inferenceCalls": [
+        {
+          "servedModelId": "google/gemini-4-neon",
+          "calledServiceTier": "economy",
+          "reportedServiceTier": "economy",
+          "billedCostUsd": 0.077385,
+          "promptTokens": 49980,
+          "cachedPromptTokens": 0,
+          "outputTokens": 322,
+          "reasoningTokens": 272
+        }
+      ]
+    },
+    {
+      "timestamp": 1796081793678,
+      "inferenceCalls": [
+        {
+          "servedModelId": "google/gemini-4-neon",
+          "calledServiceTier": "economy",
+          "reportedServiceTier": "economy",
+          "billedCostUsd": 0.010754325,
+          "promptTokens": 50649,
+          "cachedPromptTokens": 47931,
+          "outputTokens": 411,
+          "reasoningTokens": 362
+        }
+      ]
+    }
+  ],
+  "cacheEstimates": [
+    {
+      "estimatedCacheExpiresAt": 1796081968398,
+      "cacheRequestModelId": "google/gemini-4-neon",
+      "cacheRequestServiceTier": "economy"
+    }
+  ]
+}
