@@ -96,11 +96,11 @@ Nothing else is being built.
 | 31 | Read Aloud: measured cadence | Medium | Step 2 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md), after 35 ships; R1–R4 decided. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
 | 35 | Personas run the deterministic measures | Medium | Step 1 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md); M1–M3 decided; kickoff prompt ready. | [persona measures](feature-workshop-persona-measures/README.md) |
-| 38 (rest) | Branch from an unsaved room; "Branch in new tab instead" in Rewind's confirm | Medium | Small. Branch still requires a saved room (ADR 2026-09-30, multi-tab amendment). B1 and B2 open, with leans. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
+| 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
-| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 decided (Okey, 2026-11-30). **Fable designs it first**, with a note that the dictionary takes longer but can be more helpful. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
+| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 decided (Okey, 2026-11-30). **Fable is designing it** (2026-11-30), with a note that the dictionary takes longer but can be more helpful. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 

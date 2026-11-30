@@ -1,7 +1,7 @@
 # Feature: Branch or Rewind Into a New Workshop Tab
 
 **Date Identified:** 2026-11-25
-**Status:** Core shipped in 2.17.0 (Workshop tabs Sprint 08, [PR #310](https://github.com/okeylanders/prose-minion-vscode/pull/310)): Branch from here opens the saved branch in a new tab, and the source tab stays (ADR 2026-09-30, multi-tab amendment). Still open: branching from an unsaved room (B1), and "Branch in new tab instead" in Rewind's confirm (B2). B2's chevron is moot now that Branch always opens a new tab.
+**Status:** Core shipped in 2.17.0 (Workshop tabs Sprint 08, [PR #310](https://github.com/okeylanders/prose-minion-vscode/pull/310)): Branch from here opens the saved branch in a new tab, and the source tab stays (ADR 2026-09-30, multi-tab amendment). B1 and B2 decided (Okey, 2026-11-30). Not started: the new tab holds an unsaved room from any source (B1), and Rewind's confirm offers "Branch in new tab instead" (B2).
 **Priority:** Medium
 **Origin:** Okey, 2026-11-25: "Branch|Rewind in new workshop tab"
 
@@ -44,8 +44,10 @@ Branch use (`rewindWorkshopSession`).
 
 ## Idea
 
-1. **What the new tab holds** (B1, Ada's lean): **an unsaved room, from any
+1. **What the new tab holds** (B1, decided): **an unsaved room, from any
    source, saved or not.**
+   - This changes 2.17's Branch, which writes a "— branch" session from a
+     saved room and refuses an unsaved one. Branch then writes no file.
    - It works the same everywhere, and a quick try leaves no "— branch 3"
      file behind.
    - Save makes it a named session when it's worth keeping.
@@ -54,13 +56,11 @@ Branch use (`rewindWorkshopSession`).
    - Because it copies the live room and writes no named file, Branch's
      saved-source checks (saved, file on disk unchanged) don't apply. The
      writer gets the room they see.
-2. **Where it is offered** (B2, Ada's lean). No new button in the row: the
+2. **Where it is offered** (B2, decided). No new button in the row: the
    [row-thinning note](../feature-workshop-bubble-action-row-thinning/README.md)
    says it is already busy.
-   - **"Branch from here" gains a chevron** with two items: "Branch here
-     (saved session)", today's behavior; and "Branch in new tab".
-   - **Ctrl/Cmd-click on Branch** is the shortcut, as a browser opens a
-     link in a new tab. It is never the only way in.
+   - **"Branch from here" stays one button.** It already opens a new tab
+     (2.17), so the chevron and Ctrl/Cmd-click planned here are not needed.
    - **Rewind's confirm gains "Branch in new tab instead".** That is
      exactly "rewind, but keep this one", offered at the moment the writer
      asks to rewind. It replaces the copy that points to Branch today.
@@ -82,12 +82,12 @@ Branch use (`rewindWorkshopSession`).
      memory, like any other tab (D3b). Branch is disabled there today; this
      could work.
 
-## Decisions to make
+## Decisions (Okey, 2026-11-30: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
-| B1 | Is the new tab's room unsaved, or a saved "— branch" session as Branch makes? | Unsaved, from any source; Save when it's worth keeping. Alternative: a saved branch from a saved source and an unsaved one from an unsaved source, which keeps Branch's meaning but gives two behaviors. |
-| B2 | Where is it offered? | A chevron on Branch, Ctrl/Cmd-click as the shortcut, and "Branch in new tab instead" in Rewind's confirm. |
+| B1 | Is the new tab's room unsaved, or a saved "— branch" session as Branch makes? | Unsaved, from any source; Save when it's worth keeping. One behavior everywhere, and no stray "— branch" files. |
+| B2 | Where is it offered? | Branch from here, as today, and "Branch in new tab instead" in Rewind's confirm. No chevron or Ctrl/Cmd-click: Branch already opens a new tab. |
 
 ## Completion Criteria
 
@@ -99,9 +99,8 @@ Branch use (`rewindWorkshopSession`).
 - [ ] Refused while the source is running, with the existing reason (test).
 - [ ] The new tab's room survives a reload and a close and reopen (test,
       through the tabs epic's slot rules).
-- [ ] Rewind's confirm offers "Branch in new tab instead"; the chevron and
-      Ctrl/Cmd-click reach the same operation by keyboard and pointer
-      (tests).
+- [ ] Rewind's confirm offers "Branch in new tab instead", which reaches
+      the same operation as Branch from here (tests).
 - [ ] The tabs ADR and ADR 2026-09-30 D2 are amended. The help section on
       Rewind and Branch explains it.
 - [ ] Logs carry ids and outcomes, never a title or a message.
