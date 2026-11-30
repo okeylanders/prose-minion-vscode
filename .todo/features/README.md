@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-11-29. `main` holds 2.17.0, waiting for its release tag: Workshop tabs (PR #312), and persona highlights with the conveniences patch (PR #322).
+**As of:** 2026-11-30. 2.17.0 goes out today from `release/v2.17.0`, carrying Workshop tabs, persona highlights and the Room Controls epic (PRs #312, #322, #333).
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -56,6 +56,16 @@ criteria.
 | 37 | A session keeps its cache key and cache clock across a reload | 2.17.0 (tabs Sprint 08, PR #310) | [session cache key](feature-workshop-session-cache-key/README.md) |
 | 38 (core) | Branch opens the saved branch in a new tab; the source tab stays | 2.17.0 (tabs Sprint 08, PR #310) | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 39 | Personas highlight the excerpt's file, each with a note | 2.17.0 (PR #322) | [persona highlights](../epics/epic-workshop-persona-highlights/README.md) |
+| 39+ | Personas read a file's Problems, highlights and notes (`problems.read`) | 2.17.0 (highlights epic, PR #322) | [runway](../epics/epic-workshop-persona-highlights/file-problems-runway.md) |
+| 40 | The writer's name on their own bubbles | 2.17.0 (Room Controls, PR #333) | [writer name on bubbles](feature-workshop-writer-name-on-bubbles/README.md) |
+| 41 | A persona's reply as several bubbles, each with its own reactions | 2.17.0 (Room Controls, PR #333) | [split replies](feature-workshop-persona-split-replies/README.md) |
+| 42 | Pin a model to a session (model, tier, reasoning), and the header and footer layout | 2.17.0 (Room Controls, PR #333) | [pin model](feature-workshop-pin-model-to-session/README.md) |
+| 43 | Reactions in the transcript exports (Markdown, HTML, JSON) | 2.17.0 (Room Controls, PR #333) | [reactions in export](feature-workshop-reactions-in-export/README.md) |
+| 44 | A timestamp on each bubble | 2.17.0 (Room Controls, PR #333) | [bubble timestamps](feature-workshop-bubble-timestamps/README.md) |
+| 46 | Personas ask for a Category Search | 2.17.0 (Room Controls, PR #333) | [persona category search](feature-workshop-persona-category-search/README.md) |
+| 47 | Price, speed and cache per model: Economy · Standard · Fast, reasoning per model, the Google cache clock, each reply's cost | 2.17.0 (Room Controls, PR #333) | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
+
+Also in 2.17.0, outside the numbered ideas: Passage Search's sidebar laid out like Category Search (PR #323), Craft Flags requesting reasoning whenever the model supports it, and sends bound to their room.
 
 Several of these notes still carry their build-time status line (for example
 "In the … epic, on `epic/…`"). This table is the truth. They move to
@@ -63,7 +73,11 @@ Several of these notes still carry their build-time status line (for example
 
 ## 🔨 In flight
 
-Nothing is being built right now. 2.17.0 is on `main`, waiting for its release. The Room Controls epic (#42, #47, then #40, #44, #43, #41, #46) is planned for Astra; #47's design is done.
+| What | Status |
+|---|---|
+| The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out today. |
+
+Nothing else is being built.
 
 ## ⏳ Not started
 
@@ -83,14 +97,7 @@ Nothing is being built right now. 2.17.0 is on `main`, waiting for its release. 
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
 | 35 | Personas run the deterministic measures | Medium | Step 1 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md); M1–M3 decided; kickoff prompt ready. | [persona measures](feature-workshop-persona-measures/README.md) |
 | 38 (rest) | Branch from an unsaved room; "Branch in new tab instead" in Rewind's confirm | Medium | Small. Branch still requires a saved room (ADR 2026-09-30, multi-tab amendment). B1 and B2 open, with leans. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
-| 40 | The writer's name on their own bubbles | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; W1–W2 decided. | [writer name on bubbles](feature-workshop-writer-name-on-bubbles/README.md) |
-| 41 | A persona's reply can arrive as several bubbles (react to each) | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Medium; reactions ADR addendum. S1–S3 decided. | [split replies](feature-workshop-persona-split-replies/README.md) |
-| 42 | Pin a model to a session, and the header and footer layout | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md), first. Design done and decided: PM1–PM3, Q1–Q8, L1–L6. | [pin model](feature-workshop-pin-model-to-session/README.md) |
-| 43 | Reactions in the transcript export | Low | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; answers the reactions ADR's Q9. R1–R2 decided. | [reactions in export](feature-workshop-reactions-in-export/README.md) |
-| 44 | A timestamp on each bubble | Low | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Small; T1–T2 decided. | [bubble timestamps](feature-workshop-bubble-timestamps/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
-| 46 | Personas ask for a Category Search (the paid-search card) | Medium | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md). Medium; ADR 2026-11-20 addendum. After the measures epic's scope lift. C1–C3 decided. | [persona category search](feature-workshop-persona-category-search/README.md) |
-| 47 | Price, speed and cache per model: a Google cache policy and clock; Economy · Standard · Fast and reasoning in the model picker; each turn's cost and tier | High | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md), after the pin. Medium, in three parts (A–C); research and live checks done 2026-11-28/29. Decisions 1–7 and the design's D1–D7 decided (2026-11-29); design done. | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
 | 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 decided (Okey, 2026-11-30). **Fable designs it first**, with a note that the dictionary takes longer but can be more helpful. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
@@ -109,6 +116,7 @@ Nothing is being built right now. 2.17.0 is on `main`, waiting for its release. 
 | Item | Priority | Note |
 |---|---|---|
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
+| Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
 | The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
 | A send refused while the room is busy loses its draft | Medium | [gated send loses draft](../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) |
 | Lexical Gravity logs a rejected reply's text | Medium | [LG logs reply text](../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) |
@@ -119,21 +127,23 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 
 ## Suggested next rounds
 
-1. **The Persona Measures epic: 35, then 31.** One epic, two releases. The
-   [plan and kickoff prompt](../epics/epic-persona-measures-2026-11-27/README.md)
-   are ready.
-2. **Bubble polish: 40, 44 and 43.** Small, visible, and none of them
-   touches the session file's format beyond an optional field.
-3. **Round three cleanup:**
-   - **The tabs follow-ups' High item first:** the writer bio still sent
-     after About you is off. A privacy fix, and a 2.17.x patch.
-   - **The CI timing test.** It blocks other people's PRs.
-   - **The draft-loss tech debt** and **the Lexical Gravity log leak.**
-   - **32 (BYOK help)** and **38's rest.**
+1. **A 2.17.x patch: the High follow-up first.** Turning About you off
+   during an import can keep sending the writer bio (tabs review, item 0).
+   With it: the CI timing test that fails unrelated PRs, the Lexical
+   Gravity log leak, and the draft lost when a gated send is refused.
+2. **The Persona Measures epic: 35, then 31.** Planned, with the
+   [kickoff prompt](../epics/epic-persona-measures-2026-11-27/kickoff-prompt.md)
+   ready.
+3. **Everyday Conveniences, round three:** 50 (the Memory modal's settings
+   link), 51 (after Fable's design), 32 (BYOK help, text drafted), 38's
+   rest, and 3 with 18 (session names and summaries, more useful with
+   tabs).
+4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
+   replies).
 
-**After those:** 42 (its design is being drawn), 41, 45 and 46, each its
-own slice; then a context and memory epic (19, 17), the High items that
-have waited longest.
+**Larger, when the time is right:** a context and memory epic (19, 17),
+other providers (5), Lightbox tabs (9's other half), the Markdown editor
+(11) and the research agent (1).
 
 ## Older notes in this folder
 

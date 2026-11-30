@@ -1,7 +1,7 @@
 # Feature: Personas Ask for a Category Search
 
 **Date Identified:** 2026-11-28
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). Medium. An addendum to ADR 2026-11-20 (D16–D21): the persona's paid-search card serves a second kind. Build it after the [Persona Measures](../../epics/epic-persona-measures-2026-11-27/README.md) epic's A1, which lifts the scope type it reuses.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-28. Split from [#35](../feature-workshop-persona-measures/README.md): Category Search isn't deterministic, so it doesn't join `measure.*`.
 

@@ -1,9 +1,6 @@
 # Feature #47: Price, Speed and Cache, per Model
 
-**Status:** Proposed. Research and live checks done 2026-11-28; no product
-code changed. The on-screen design is drawn and approved ([design.md](design.md),
-2026-11-29). Okey decided 1–7 and the design's D1–D7 on 2026-11-29. Merged with what was going to be #48 (price and speed in the
-model picker) on 2026-11-29.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
 **Priority:** High
 **Origin:** Okey, 2026-11-28 and 2026-11-29
 

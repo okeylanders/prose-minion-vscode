@@ -1,7 +1,7 @@
 # Feature: Pin a Model to a Workshop Session
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). The on-screen design is drawn and approved ([design.md](design.md), 2026-11-28), and so is the header and footer layout ([layout.md](layout.md), 2026-11-29), whose L1–L6 Okey decided as recommended. Okey took the pin design's recommendations Q1–Q8 too (2026-11-29), so nothing in either design is open. Next: a short ADR on which model a run uses, and what follows it (window measure, prices, cache clock). Medium.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 

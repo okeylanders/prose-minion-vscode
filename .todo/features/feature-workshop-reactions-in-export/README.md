@@ -1,7 +1,7 @@
 # Feature: Reactions in the Transcript Export
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). Small. Answers ADR 2026-11-07's Q9 and amends its D7.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
 **Priority:** Low
 **Origin:** Okey, 2026-11-27: "Reactions should be present in the rich HTML export 🙂"
 

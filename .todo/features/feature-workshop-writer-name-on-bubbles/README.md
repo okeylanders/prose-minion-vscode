@@ -1,7 +1,7 @@
 # Feature: The Writer's Name on Their Own Bubbles
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). Small. No ADR.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
