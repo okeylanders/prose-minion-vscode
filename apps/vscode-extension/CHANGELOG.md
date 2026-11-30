@@ -25,6 +25,7 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Fixed
 
 - **Passage Search** uses the same scope layout as Category Search. A late file or selection response stays with the search that asked for it. Changing the model clears an out-of-date estimate. The sidebar and Workshop card show progress and distinguish stopping from a search that is still running.
+- The Workshop startup tour no longer cuts off the top of a screenshot in a short editor pane. Scroll the picture to see the rest.
 - A Workshop send stays with the room that started it. If the room changes before the send is accepted, Workshop puts the draft back in the composer.
 - If two VS Code windows try to write the same room checkpoint, Workshop preserves the second window’s edits in a separate recovery session when possible.
 

@@ -2,6 +2,8 @@
  * @jest-environment jsdom
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import * as React from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { WorkshopNoticeModal } from '@components/workshop/WorkshopNoticeModal';
@@ -695,7 +697,7 @@ describe('WorkshopNoticeModal', () => {
     });
 
     it.each([
-      ['Notice 7', ['passage-search-estimate', 'passage-search-results']],
+      ['Notice 7', ['passage-search-scope', 'passage-search-estimate']],
       ['Notice 8', ['workshop-passage-search-proposal', 'workshop-passage-search-partial']],
       ['Notice 9', ['todo-status-receipt']],
       ['Notice 10', ['history-compare']],
@@ -789,6 +791,27 @@ describe('WorkshopNoticeModal', () => {
         '797 / 1217',
         '882 / 446'
       ]);
+    });
+
+    /* jsdom lays nothing out, so the rule is read from the stylesheet. A column
+       that scrolls must not center with `justify-content`: the overflow goes
+       above the scroll origin, and a short editor pane cut off the first
+       call-out (PR #334 review). Auto margins center only the spare room. */
+    it('centers the media with auto margins, so shots taller than the well start at its top', () => {
+      const css = fs.readFileSync(
+        path.resolve(__dirname, '../../../../../presentation/webview/styles/workshop/session.css'),
+        'utf8'
+      );
+      const rule = (selector: string): string => {
+        const start = css.indexOf(`[data-pm-surface="workshop"] ${selector} {`);
+        expect(start).toBeGreaterThanOrEqual(0);
+        return css.slice(start, css.indexOf('}', start));
+      };
+      const media = rule('.pm-ws-notice-media');
+      expect(media).toContain('overflow: auto');
+      expect(media).not.toMatch(/justify-content/);
+      expect(rule('.pm-ws-notice-media > :first-child')).toContain('margin-top: auto');
+      expect(rule('.pm-ws-notice-media > :last-child')).toContain('margin-bottom: auto');
     });
 
     it('shows the Conversation Controller tabs as three captioned thumbnails', () => {

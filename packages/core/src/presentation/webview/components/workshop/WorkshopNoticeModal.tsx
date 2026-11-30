@@ -179,9 +179,9 @@ const PAGES: readonly NoticePage[] = [
     note: (
       <>
         Choose <b>Pin</b> beside the model name to keep the model, speed, and reasoning with this
-        session when you save, reopen, rewind, or branch. Other rooms keep following the Workshop
-        setting. Choose <b>Pinned</b> to follow the setting again. A new speed starts a new
-        cache.
+        session when you save, reopen, rewind, or branch. Rooms without a pin keep following the
+        Workshop setting. Choose <b>Pinned</b> to follow the setting again. A new speed starts a
+        new cache.
       </>
     ),
     wellTitle: 'Where to look',
@@ -229,8 +229,9 @@ const PAGES: readonly NoticePage[] = [
       <>
         Below the composer, a clock estimates how long the selected participant&rsquo;s cache
         stays warm. Gemini 4 Neon shows about three minutes after a reported cache hit.{' '}
-        <b>Tokens Processed</b> counts every Prose Minion request in this VS Code window. If
-        Economy capacity is busy, a request can retry at Standard, and the reply says so.
+        <b>Tokens Processed</b> totals the prompt and completion tokens reported across this VS
+        Code window. If Economy capacity is busy, a request can retry at Standard, and the reply
+        says so.
       </>
     ),
     wellTitle: 'Where to look',
@@ -413,10 +414,11 @@ const PAGES: readonly NoticePage[] = [
     tag: 'primer',
     body: (
       <>
-        In the sidebar, open <b>Search → Passage Search</b> and ask a question such as
-        “Where does the White Rabbit worry about being late?” Choose the active file, a selection,
-        a configured group, or a project path or pattern. Press <b>Estimate</b> to see the
-        number of calls, approximate cost, and model. <b>Run</b> starts the search.
+        In the sidebar, open <b>Search → Passage Search</b>. Choose one <b>Scope</b>:{' '}
+        <b>Active File</b>, <b>Manuscripts</b>, <b>Chapters</b>, or <b>Selection</b>. To read
+        other files, type project paths or patterns in <b>Path / Pattern</b>. Then ask a question
+        such as “Where does the White Rabbit worry about being late?” Press <b>Estimate</b> to
+        see the number of calls, approximate cost, and model. <b>Run</b> starts the search.
       </>
     ),
     note: (
@@ -431,28 +433,30 @@ const PAGES: readonly NoticePage[] = [
     media: [
       {
         kind: 'figure',
-        shot: 'passage-search-estimate',
-        alt: 'A question about the White Rabbit, Organize the results checked, Estimate and Run, and a five-call estimate for four files',
-        maxWidthPx: 440,
-        ratio: '1074 / 584',
+        shot: 'passage-search-scope',
+        alt: 'The Passage Search scope buttons with Manuscripts chosen, a Path / Pattern field showing the chapters pattern, and the Passage Search Model picker',
+        maxWidthPx: 420,
+        ratio: '916 / 570',
         callouts: [
-          { label: '1', leftPercent: 3.9, topPercent: 46.8, widthPercent: 16.2, heightPercent: 14.9 }
+          { label: '1', leftPercent: 4.6, topPercent: 17.2, widthPercent: 90.8, heightPercent: 19.9 },
+          { label: '2', leftPercent: 1.1, topPercent: 78.5, widthPercent: 97.8, heightPercent: 18.9 }
         ]
       },
       {
         kind: 'figure',
-        shot: 'passage-search-results',
-        alt: 'Two passages where the White Rabbit fears being late, each with its quoted line and a link to the chapter',
-        maxWidthPx: 440,
-        ratio: '1014 / 330',
+        shot: 'passage-search-estimate',
+        alt: 'Organize the results checked, Estimate and Run, and a five-call estimate for four files',
+        maxWidthPx: 420,
+        ratio: '876 / 372',
         callouts: [
-          { label: '2', leftPercent: 6.1, topPercent: 10.6, widthPercent: 60.4, heightPercent: 10.6 }
+          { label: '3', leftPercent: 2.3, topPercent: 18.9, widthPercent: 21.8, heightPercent: 27.7 }
         ]
       }
     ],
     legend: [
-      { label: '1', term: 'Estimate', detail: 'check the planned calls and price before running.' },
-      { label: '2', term: 'File and line', detail: 'open the manuscript at the quoted passage.' }
+      { label: '1', term: 'Scope', detail: 'one at a time. Path / Pattern shows what it reads.' },
+      { label: '2', term: 'Passage Search Model', detail: 'follows Category Search until you choose one.' },
+      { label: '3', term: 'Estimate', detail: 'check the planned calls and price before running.' }
     ]
   },
   {
