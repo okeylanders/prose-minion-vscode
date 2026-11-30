@@ -1,6 +1,6 @@
 # Feature #47: Price, Speed and Cache, per Model
 
-**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note.
+**Status:** Shipped in 2.17.0, in the Workshop Room Controls epic (PR #333). The decisions and design below are what was built; the archive pass moves this note. It absorbed what was going to be #48 (price and speed in the model picker) on 2026-11-29.
 **Priority:** High
 **Origin:** Okey, 2026-11-28 and 2026-11-29
 
