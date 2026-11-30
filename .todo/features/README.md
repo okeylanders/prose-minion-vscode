@@ -93,7 +93,7 @@ Nothing is being built right now. 2.17.0 is on `main`, waiting for its release. 
 | 47 | Price, speed and cache per model: a Google cache policy and clock; Economy · Standard · Fast and reasoning in the model picker; each turn's cost and tier | High | In the [Room Controls epic](../epics/epic-workshop-room-controls-2026-11-29/README.md), after the pin. Medium, in three parts (A–C); research and live checks done 2026-11-28/29. Decisions 1–7 and the design's D1–D7 decided (2026-11-29); design done. | [price, speed and cache](feature-model-price-speed-and-cache/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
-| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 open, with leans. Reading to confirm: "the gesture runway report" is the Gesture Dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
+| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 decided (Okey, 2026-11-30). **Fable designs it first**, with a note that the dictionary takes longer but can be more helpful. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
