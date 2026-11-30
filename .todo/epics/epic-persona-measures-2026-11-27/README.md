@@ -85,4 +85,4 @@ The persona grammar for `measure.cadence` is code-coupled (its sync test reads t
 
 ## Kickoff
 
-The prompt for the design sprint is in [kickoff-prompt.md](kickoff-prompt.md).
+The prompt for the design sprint is in [kickoff-prompt.md](kickoff-prompt.md). To run A0 through B2 without stopping for review between sprints, paste [unattended-addendum.md](unattended-addendum.md) after it (Okey, 2026-11-30).
