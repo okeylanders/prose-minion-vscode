@@ -1,7 +1,7 @@
 # Feature: Read Aloud, Measured Cadence for Prose
 
 **Date Identified:** 2026-11-20
-**Status:** Planned as step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md) (2026-11-27): it starts once step 1 (#35) is on `main`. Its data dependency is decided in that epic's ADR. Fable writes the model-facing prompts for the Listen reading and the chapter pass.
+**Status:** Step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md). The engine and `measure.cadence` (B1, B2) are built on `epic/persona-measures-scansion`; B3 is in progress. **Sprint C's design (the sidebar tool and Listen's prompt) awaits Okey's approval** (2026-12-01): see [Design (C)](#design-c). Nothing of C is built.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-20, after a Workshop exchange where reading a line aloud made him add a syllable
 
@@ -107,6 +107,33 @@ trips. Recommended: both, in this order.
    (R1, below). Code measures every sentence; the model picks the spots
    and how many.
 
+## Design (C)
+
+**Status:** proposed 2026-12-01, for Okey's review. No product code.
+
+- [The on-screen design](design.md): every state with its copy and
+  accessible names, and open questions Q1–Q10.
+- [The Listen prompt draft](listen-prompt/README.md): the numbered prompt
+  files, the request and reply shapes, the phrasing fences and one worked
+  example built from the engine's own figures.
+- [The mockups](assets/): one PNG per state, each at 300px and 440px, dark
+  and light.
+
+In short:
+- **Cadence is a fourth tool in the Metrics tab.** It reads the selection
+  or the active file, up to the engine's 64 KiB.
+- **Each word stands over its own beats:** a filled dot for a stressed
+  syllable, a ring for a lighter stress, a small dot for a weak one, and a
+  boxed `?` where the stress isn't known. Twins, sags, breaths and pileups
+  are four overlays with switches.
+- **Listen sits under the measures,** priced before the press. Each claim
+  cites sentence ids and a measure, and says whether the rhythm serves the
+  moment or works against it. Every number on a claim is the host's.
+
+![Measured](assets/03-measured.png)
+
+![A reading: four claims, one lit](assets/09-reading.png)
+
 ## Decisions (Okey, 2026-11-20)
 
 | # | Decision | Notes |
@@ -115,6 +142,9 @@ trips. Recommended: both, in this order.
 | R2 | **The engine and `measure.cadence` first, then the sidebar tool, then the chapter pass.** | Okey, 2026-11-27 (the note's lean). |
 | R3 | **A per-project pronunciation list for names,** small, like Proofread's word list. | Okey, 2026-11-27 (Ada's lean). |
 | R4 | **Readability keeps its heuristic syllable counter** (`estimateSyllables`). Scansion's dictionary counts are its own; switching readability would be a separate change with before-and-after figures pinned. | Okey, 2026-11-27 (Ada's lean). |
+| R5 | **The sidebar tool is called "Cadence"** (working title; the operation is `measure.cadence`). | Okey, 2026-12-01 (Astra's default, Ada's lean). |
+| R6 | **No audio playback for now.** Revisit after a check of the voices in VS Code's webview. | Okey, 2026-12-01 (Astra's default). |
+| R7 | **The chapter pass leans toward a Lightbox lane,** so a passage where the rhythm serves the scene can sit beside one that works against it. Confirmed after C has proved itself. | Okey, 2026-12-01 (Astra's default). |
 
 ## The chapter pass (R1)
 
@@ -140,8 +170,9 @@ trips. Recommended: both, in this order.
 - **Host code checks every pick.** Ids must exist, a named measure must be
   one the table holds, and any quote must be in the text. A pick that
   fails is dropped and counted.
-- **Where it lives:** a Craft Flags category ("cadence", flags only, on the
-  later sentence) or a Lightbox lane. That is still open.
+- **Where it lives:** a Lightbox lane (R7's lean), confirmed after C.
+  The alternative was a Craft Flags category ("cadence", flags only, on
+  the later sentence).
 
 ## Data and dependencies
 
@@ -156,12 +187,6 @@ trips. Recommended: both, in this order.
 
 ## Open questions
 
-- **The name** (settled at the epic's B0). "Read Aloud" suggests the
-  extension speaks. Ada's lean: "Cadence", unless a Play button lands.
-- **Actually reading aloud?** The webview's speech synthesis could play the
-  passage. Voices vary by platform, so check it in VS Code's webview first.
-- **Where the chapter pass lives:** Craft Flags or the Lightbox, once the
-  microscope has proved itself.
 - **"Serves" picks in the editor.** As Craft Flags squiggles, praise may
   read oddly. If it lives there, "serves" picks might show only in a
   summary, not as flags.

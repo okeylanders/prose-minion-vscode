@@ -836,6 +836,18 @@ The `resources/` directory contains:
 
 **Branching**: `sprint/<epic-slug>-<NN>-<sprint-slug>` (e.g., `sprint/epic-message-envelope-01-structure`)
 
+**Release branches** (Okey, 2026-12-01): a release starts as a branch, never ends as one.
+
+- **The next release's branch** (`release/vX.Y.0`, today `release/v2.18.0`) is cut from `main` when the previous release ships.
+- **Epics and features merge into it, not into `main`.**
+  - New epic branches are cut from it, and their PRs target it.
+  - Merging into it is Okey's decision. He can delegate it: for the Persona Measures epic (2026-12-01), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
+- **`main` is what has shipped.**
+  - The release branch merges into `main` when the version is published.
+  - Then the next release's branch is cut.
+- **A patch** (`release/vX.Y.Z`) is cut from `main`, merges into `main`, then `main` merges into the open release branch.
+- **Planning notes** (`.todo/`) still commit to `main`, which is then merged into the open release branch, so that branch always holds them.
+
 ### `.todo` Work Tracking
 
 Use `.todo` as the source of truth for active planned work. Pick the smallest

@@ -16,8 +16,10 @@ criteria.
 3. **ADR first** where the note says so.
 4. **A feature is done when its help section explains it**
    (`packages/core/resources/help/`, mapped in `help/index.json`).
-5. **Branch from `main`, or from the epic branch the note names.** A PR
-   into `main` waits for Okey.
+5. **Branch from the open release branch (`release/v2.18.0`), or from
+   the epic branch the note names.** PRs target the release branch, and
+   merging into it waits for Okey. `main` is what has shipped (AGENTS.md,
+   Release branches).
 6. **Keep this index current.** When an item starts or ships, update its
    row here and the note's `Status` line.
 
@@ -75,9 +77,9 @@ Several of these notes still carry their build-time status line (for example
 
 | What | Status |
 |---|---|
-| The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out 2026-11-30. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` (A0–B2) | Astra, unattended, from 2026-11-30 ([addendum](../epics/epic-persona-measures-2026-11-27/unattended-addendum.md)). Merges each sprint into its epic branch once tests, lint and build pass; never into `main`. Stops before C (31's sidebar tool). |
-| 51's design | Fable, from 2026-11-30, committing to `main`. |
+| The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
+| **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | Both steps ship in 2.18. B3a merged (#341). **Step 1's release PR is open: #342** (`epic/persona-measures` → `release/v2.18.0`, CI green), waiting on the release reviewer session's verdict. B3b (cadence's 64 KiB limit and views) is #343 into the scansion epic; scansion's release PR follows step 1's merge. Astra merges on `Release review: APPROVED`. |
 
 ## ⏳ Not started
 
@@ -93,13 +95,13 @@ Several of these notes still carry their build-time status line (for example
 | 17 | Compaction that keeps the whole history | High | Epic. | [compaction keeps history](feature-workshop-compaction-keeps-history/README.md) |
 | 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
-| 31 (rest) | Read Aloud: the sidebar tool (C) and the chapter pass (D) | Medium | The engine and `measure.cadence` (B1–B2) are in the Persona Measures run. C needs design and Fable's Listen prompt; D's home is open. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
+| 31 (rest) | Cadence: the sidebar tool (C) and the chapter pass (D) | Medium | `measure.cadence` ships in 2.18. **C is designed and awaits Okey's approval** ([design](feature-read-aloud-cadence/design.md), Q1–Q10, plus the [Listen prompt draft](feature-read-aloud-cadence/listen-prompt/README.md)). D leans toward a Lightbox lane (R7), after C. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
 | 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
-| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium; GP1–GP2 decided (Okey, 2026-11-30). **Fable is designing it** (2026-11-30), with a note that the dictionary takes longer but can be more helpful. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
+| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -117,6 +119,7 @@ Several of these notes still carry their build-time status line (for example
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
 | The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
+| The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
 | A send refused while the room is busy loses its draft | Medium | [gated send loses draft](../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) |
 | Lexical Gravity logs a rejected reply's text | Medium | [LG logs reply text](../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) |
 | The stored-file rewrite may not fence a stalled writer | Medium | [stalled writer fence](../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) |
@@ -130,9 +133,9 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    during an import can keep sending the writer bio (tabs review, item 0).
    With it: the CI timing test that fails unrelated PRs, the Lexical
    Gravity log leak, and the draft lost when a gated send is refused.
-2. **The Persona Measures epic: 35, then 31.** A0–B2 running unattended
-   (Astra). Next: review it, merge step 1 to `main` and release, then
-   design 31's sidebar tool (C).
+2. **The Persona Measures epic: 35, then 31.** Review and B3 under way;
+   step 1 then merges into `release/v2.18.0`. After that, Fable designs
+   31's Cadence sidebar tool (C) and writes its Listen prompt.
 3. **Everyday Conveniences, round three:** 50 (the Memory modal's settings
    link), 51 (after Fable's design), 32 (BYOK help, text drafted), 38's
    rest, and 3 with 18 (session names and summaries, more useful with

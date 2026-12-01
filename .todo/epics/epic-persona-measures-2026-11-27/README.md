@@ -1,6 +1,6 @@
 # Epic: Persona Measures, then Scansion
 
-**Status:** Step 1 (A0–A3 and B3a) is prepared on [the measures branch](https://github.com/okeylanders/prose-minion-vscode/tree/epic/persona-measures) for the 2.18 release review. [The scansion branch](https://github.com/okeylanders/prose-minion-vscode/tree/epic/persona-measures-scansion) includes B1’s cadence engine, B2’s Workshop operation and the B3a fixes. C and D await design and Fable’s prompts. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Implementation runway](runway.md) · [Questions for Okey](questions-for-okey.md)
+**Status:** Step one (A0–A3 and B3a) merged into 2.18 through [release PR #342](https://github.com/okeylanders/prose-minion-vscode/pull/342). Cadence (B1, B2 and B3b) is ready for its release review. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Release decisions](questions-for-okey.md)
 **Priority:** Medium
 **Goal:** Personas quote exact numbers instead of estimating them. First the measures Prose Minion already has (step 1), then a measured scansion of the prose: syllables, stress and cadence (step 2).
 **Notes:** [#35 Personas run the deterministic measures](../../features/feature-workshop-persona-measures/README.md) · [#31 Read Aloud: measured cadence](../../features/feature-read-aloud-cadence/README.md)
