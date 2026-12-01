@@ -18,7 +18,7 @@ export interface CadenceSentence {
   readonly pileups: readonly { leftStart: number; leftEnd: number; rightStart: number; rightEnd: number; consonants: number }[];
 }
 
-/** A fallback breaks a known weak run even when the counter gave it zero syllables. */
+/** Only consecutive known weak beats belong to a sag. */
 function weakRuns(words: readonly CadenceWord[]): CadenceSentence['sags'] {
   const runs: { start: number; length: number }[] = [];
   let at = 0;
@@ -88,7 +88,7 @@ export function scanCadenceSource(
     preceding = { id: sentence.id, signature };
     const last = stress.slice(-1);
     let terminal: CadenceSentence['terminal'] = 'none';
-    if (sounded[sounded.length - 1]?.origin === 'fallback' || last === '?') {
+    if (last === '?') {
       terminal = 'unknown';
     } else if (last) {
       terminal = last === '0' ? 'weak' : 'stressed';

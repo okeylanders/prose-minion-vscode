@@ -105,7 +105,9 @@ export function soundCadenceWords(
     const override = overrides.get(key);
     const pronunciation = override ?? chooseVariant(word, dictionary.get(key) ?? []);
     if (!pronunciation) {
-      return { start, end, stress: '?'.repeat(syllable(key)), origin: 'fallback', initial: 0, final: 0 };
+      // A numeral can have several spoken readings even when the spelling heuristic returns zero.
+      const beats = Math.max(1, syllable(key));
+      return { start, end, stress: '?'.repeat(beats), origin: 'fallback', initial: 0, final: 0 };
     }
     const { initial, final } = pronunciation;
     const stress = !override && isLight(word, index, words) ? '0'.repeat(pronunciation.stress.length) : pronunciation.stress;
