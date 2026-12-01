@@ -80,13 +80,24 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "composer-at-mention-pill": "https://webview.test/ext/assets/workshop-notices/composer-at-mention-pill.png",
         "memory-suggest-notes": "https://webview.test/ext/assets/workshop-notices/memory-suggest-notes.png",
         "help-read-card": "https://webview.test/ext/assets/workshop-notices/help-read-card.png",
+        "passage-search-scope": "https://webview.test/ext/assets/workshop-notices/passage-search-scope.png",
         "passage-search-estimate": "https://webview.test/ext/assets/workshop-notices/passage-search-estimate.png",
-        "passage-search-results": "https://webview.test/ext/assets/workshop-notices/passage-search-results.png",
         "workshop-passage-search-proposal": "https://webview.test/ext/assets/workshop-notices/workshop-passage-search-proposal.png",
         "workshop-passage-search-partial": "https://webview.test/ext/assets/workshop-notices/workshop-passage-search-partial.png",
         "todo-status-receipt": "https://webview.test/ext/assets/workshop-notices/todo-status-receipt.png",
         "history-compare": "https://webview.test/ext/assets/workshop-notices/history-compare.png",
-        "context-paths-review": "https://webview.test/ext/assets/workshop-notices/context-paths-review.png"
+        "context-paths-review": "https://webview.test/ext/assets/workshop-notices/context-paths-review.png",
+        "workshop-tabs-menu": "https://webview.test/ext/assets/workshop-notices/workshop-tabs-menu.png",
+        "model-speed-reasoning": "https://webview.test/ext/assets/workshop-notices/model-speed-reasoning.png",
+        "model-pin-header": "https://webview.test/ext/assets/workshop-notices/model-pin-header.png",
+        "reply-usage-breakdown": "https://webview.test/ext/assets/workshop-notices/reply-usage-breakdown.png",
+        "composer-footer-stats": "https://webview.test/ext/assets/workshop-notices/composer-footer-stats.png",
+        "highlights-apply": "https://webview.test/ext/assets/workshop-notices/highlights-apply.png",
+        "highlights-chip": "https://webview.test/ext/assets/workshop-notices/highlights-chip.png",
+        "workshop-category-search-request": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-request.png",
+        "workshop-category-search-partial": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-partial.png",
+        "pasted-text-pill": "https://webview.test/ext/assets/workshop-notices/pasted-text-pill.png",
+        "split-reply-reaction": "https://webview.test/ext/assets/workshop-notices/split-reply-reaction.png"
       }
     };
   </script>

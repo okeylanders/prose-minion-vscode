@@ -2,13 +2,42 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
-## [2.16.0] - Unreleased
+## [2.17.0] - 2026-11-30
 
 ### Added
 
-- **Mark passages from Workshop.** Ask a persona to highlight passages or review a set it proposes for the writing task at hand. Choose **Apply highlights** in the chat to keep the set. Workshop can offer to restore kept highlights when you reopen a saved conversation. **Show** on a saved reply redraws that set.
+- **Work in several Workshop tabs.** Keep chapters and conversations side by side, with their own excerpts, drafts, and replies. Use **+** beside **Workshop** to open another tab. The menu beside it lists recent saved sessions and recoverable closed rooms. Opening a saved session that already has a tab brings it forward. **Branch from here** opens a saved branch in a new tab, so you can keep writing in the original.
+- **Pin a model to a Workshop session.** Choose **Pin** next to the model name to keep the model, speed tier, and reasoning level with that room when you save, reopen, rewind, or branch. The model picker remembers **Speed & price** and **Reasoning** choices per model and tool. Where supported, choose Economy, Standard, or Fast and compare their input and output prices.
+- **See what a Workshop reply used and cost.** A reply can show the speed tier OpenRouter served, fresh and cached input, and the total OpenRouter billed when it reported every call’s cost. An Economy request can retry at Standard when capacity is unavailable. The reply shows the fallback when it occurs. Gemini 4 Neon’s cache clock shows an estimated three-minute window after a reported cache hit.
+- **Mark passages from Workshop.** Ask a persona to highlight passages or review a set it proposes for the writing task at hand. Workshop asks before it draws anything. Choose **Apply highlights** to keep the set. Workshop can offer to restore kept highlights when you reopen a saved conversation. **Show** on a saved reply redraws that set.
 - **Discuss a file’s Problems in Workshop.** Ask a host or guest about the marks on the excerpt or a configured project file. A persona can read the live Problems in this VS Code window, including another Workshop session’s highlights and their notes.
-- **Workshop message attachments.** Paste 500 or more characters to stage an editable Pasted text pill. You can insert it at the cursor or send the attachment on its own. Click a sent attachment in the conversation to read the text that went with that message.
+- **Workshop message attachments.** Paste 500 or more characters to stage an editable **Pasted text** pill. You can insert it at the cursor or send the attachment on its own. Click a sent attachment in the conversation to read the text that went with that message.
+- **Ask a Workshop persona for a Category Search.** Search an excerpt, configured groups, or selected files for words or phrases in a category, such as verbs that convey hesitation. Review the scope and estimated cost before you choose **Run**. Complete results can go straight back to the persona. You choose whether to send partial results or open the full report.
+- **React to a specific part of a reply.** Personas can answer in several bubbles, each with its own reaction controls. Copy, Bookmark, Rewind, and Branch still work on the whole reply. Markdown, HTML, and JSON transcript exports include visible reactions.
+
+### Changed
+
+- The Workshop startup tour opens again after this update. Its first six pages cover Workshop tabs, model pinning, what a reply used and cost, editor highlights, a persona’s Category Search, and pasted text with replies in parts.
+- **Workshop layout.** The cache clock, **Tokens Processed**, and OpenRouter balance sit below the composer. The token count covers activity across this VS Code window. **Include selected text** sits by the attachment button. Message bubbles show local timestamps and use your preferred name when set.
+- **Default models.** Assistant and Conversation Widgets now use Claude Sonnet 5.5, Dictionary uses Claude Haiku 5.5, and Context uses GPT-6.2 Sol. These defaults apply to scopes where you haven’t chosen a model. Lightbox and Craft Flags follow Assistant by default. Sonnet 5.5 and GPT-6.2 Sol always reason, which can affect response time and token use.
+- **Craft Flags** now requests reasoning whenever the model supports it. Choose Light, Standard or Deep. A saved Off setting uses Standard. The cost estimate includes the reasoning budget in its calculation.
+
+### Fixed
+
+- **Passage Search** uses the same scope layout as Category Search. A late file or selection response stays with the search that asked for it. Changing the model clears an out-of-date estimate. The sidebar and Workshop card show progress and distinguish stopping from a search that is still running.
+- The Workshop startup tour no longer cuts off the top of a screenshot in a short editor pane. Scroll the picture to see the rest.
+- A Workshop send stays with the room that started it. If the room changes before the send is accepted, Workshop puts the draft back in the composer.
+- If two VS Code windows try to write the same room checkpoint, Workshop preserves the second window’s edits in a separate recovery session when possible.
+
+### Upgrade notes
+
+- Existing Workshop sessions remain readable. Sessions saved with a model pin, tier or billing details, split replies, Category Search, highlights, a File Problems read, or pasted text may require 2.17.0 or later. Update every installation that opens shared sessions. Before downgrading, back up `prose-minion/sessions/`, including rolling checkpoints, and keep a pre-upgrade copy for use with 2.16.0. Reopen newer saves and secondary Workshop rooms with 2.17.0 or later.
+- JSON transcript exports now use format version 2. This version applies to exported transcripts. Saved Workshop sessions continue to use schema 2.
+
+## [2.16.0] - 2026-11-25
+
+### Added
+
 - **Find moments across a manuscript with Passage Search.** In **Search → Passage Search**, ask a question like “Where does Jasper adjust his glasses?” Search the active file, a selection, configured context groups, or project paths and patterns. Estimate the calls and cost before running. Results show source-checked quotes with file and line links, labels, and counts. Optionally organize them into an analysis with citations, or copy or save the report.
 - **Run a Passage Search from the Workshop.** A persona can propose a search of the room’s excerpt, configured files, or a context group narrowed by patterns. The card shows the scope, model, and estimated cost before you choose **Run**. Complete results can go straight back to the persona. You decide whether to send partial results after a stop or an incomplete search.
 - **Close Workshop to-dos with a persona.** Ask a host or guest to mark to-dos **Done** or **Dismissed** in the current conversation or in saved sessions. A receipt shows each change and offers **Undo** while it still applies.
@@ -17,8 +46,6 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ### Changed
 
-- **Default models.** Assistant and Conversation Widgets now use Claude Sonnet 5.5, Dictionary uses Claude Haiku 5.5, and Context uses GPT-6.2 Sol. These defaults apply to scopes where you haven’t chosen a model. Lightbox and Craft Flags follow Assistant by default. Sonnet 5.5 and GPT-6.2 Sol always reason, which can affect response time and token use.
-- **Craft Flags** now requests reasoning whenever the model supports it. Choose Light, Standard or Deep. A saved Off setting uses Standard. The cost estimate includes the reasoning budget in its calculation.
 - The Workshop startup tour opens again after this update. Its first five pages cover Passage Search in the sidebar and Workshop, closing to-dos, comparing a draft with Git, and setting up context paths.
 - Workshop protects named sessions from overlapping saves. If a window leaves a save unfinished, use **Recover…** on the session’s row in **Sessions**. Available unsaved work is kept in a separate local recovery session.
 

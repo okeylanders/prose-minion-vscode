@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gesture Playground: skip the Gesture Dictionary (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #51, Gesture Playground Can Skip the Gesture
+  Dictionary.
+
+  It links the webview's real stylesheets, in the order index.tsx and
+  WorkshopApp.tsx import them, so the modal is drawn by the product's own
+  rules. Only the rules under "PROPOSED" below are new. Everything under
+  "MOCKUP ONLY" is the page around the frames.
+
+  The text is Alice, never a writer's. The gesture options are made up.
+
+  Render: node .todo/features/feature-gesture-playground-dictionary-toggle/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/components/workshop/standingDirectiveRail.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/components/workshop/widgets/gesturePlayground/gesturePlayground.css">
+<style>
+/* ============================================================
+   PROPOSED: the rules this feature would add to
+   components/workshop/widgets/gesturePlayground/gesturePlayground.css.
+   Nothing else is new.
+   ============================================================ */
+
+/* The toggle: the "Include the full Gesture Dictionary" row's own shape,
+   placed directly above the generate button or buttons. */
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 15px;
+  padding: 9px 11px;
+  border: 1px solid var(--pm-border-soft);
+  border-radius: 8px;
+  background: var(--pm-surface);
+  color: var(--pm-text-2);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--pm-accent);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle > span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle b {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle small {
+  color: var(--pm-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle:has(input:disabled) {
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle:has(input:disabled) b {
+  color: var(--pm-muted);
+}
+/* The button, or the progress panel, sits closer to its toggle. */
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-gen,
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-progress {
+  margin-top: 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-generation-actions {
+  margin-top: -3px;
+}
+/* The one line under the buttons when a menu-only result is on screen and
+   the toggle is on. */
+[data-pm-surface="workshop"] .pm-ws-gesture-seam-left {
+  text-align: left;
+}
+
+/* "Include the full Gesture Dictionary for the room", unavailable. The row
+   stays, the checkbox stays focusable, and the reason stays readable. */
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable input {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable b {
+  color: var(--pm-dim);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable small {
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle input:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share input:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body {
+  margin: 0;
+  padding: 24px 24px 40px;
+  background: #0d0a08;
+  color: #c9bbab;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  overflow: auto;
+}
+.mk-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; color: #f3ece1; }
+.mk-lede { margin: 0 0 22px; max-width: 640px; line-height: 1.55; }
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 {
+  font: 600 11px ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 4px;
+}
+.mk-frame > p { margin: 0 0 10px; max-width: 640px; line-height: 1.5; }
+/* The modal, out of its fixed backdrop so each one can be cropped. */
+.mk-frame .pm-ws-gesture-modal { min-height: 0; max-height: none; }
+.mk-frame .pm-ws-gesture-progress-track > span { animation-play-state: paused; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
+@media (max-width: 500px) {
+  body { padding: 24px; }
+  .mk-title, .mk-lede, .mk-frame > h2, .mk-frame > p { display: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chevDown" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+  </defs>
+</svg>
+
+<h1 class="mk-title">Gesture Playground: skip the Gesture Dictionary</h1>
+<p class="mk-lede">Feature #51. A checkbox above the generate button turns the Gesture Dictionary off for a faster, alternatives-only run. Each frame is the modal drawn by the webview's own stylesheets, scrolled to the part that changes; only the toggle's rules are new.</p>
+
+<div id="frames" data-pm-frame="fulltab" data-pm-surface="workshop"></div>
+
+<script>
+/* The frames are built from a few small templates so a revision changes one
+   place. Nothing here is product code. */
+const icon = (name, size) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+const COPY = {
+  toggleLabel: 'Write the Gesture Dictionary first',
+  toggleNote: 'Takes longer, but can be more helpful. It’s a craft scan of the beat, written before the alternatives.',
+  seamOn: 'one deliberate model call · craft scan + alternatives · commit never re-runs it',
+  seamOff: 'one deliberate model call · alternatives only · commit never re-runs it',
+  regenerateHint: 'Regenerate all will write the Gesture Dictionary too.',
+  shareLabel: 'Include the full Gesture Dictionary for the room',
+  shareNote: 'Delivers it once to every host or guest when this room turn reaches them.',
+  shareReason: 'Not available: this run made alternatives only. To get a Gesture Dictionary, turn on “Write the Gesture Dictionary first” and choose Regenerate all.'
+};
+
+const MENU = [
+  ['The breath', [
+    'She lets the breath go slowly, as if it has been waiting all through the riddle.',
+    'Her shoulders drop before the sigh does.',
+    'She breathes out through her nose and looks at the teapot, not the Hatter.'
+  ]],
+  ['Hands & body', [
+    'She turns her empty cup a quarter round on its saucer.',
+    'She sits back until the chair takes her weight.',
+    'She folds her hands in her lap to keep them from the bread-and-butter.'
+  ]],
+  ['The eyes', [
+    'Her eyes go to the watch in his hand and stay there.',
+    'She looks down the long table at all the unwashed places.'
+  ]]
+];
+
+const head = () => `
+  <header class="pm-ws-gesture-head">
+    <div class="pm-ws-eyebrow pm-ws-gesture-eyebrow">Widget <span class="pm-ws-sb-railtag pm-ws-sb-railtag-oneshot">one-shot · thread-artifact</span></div>
+    <h2>${icon('hand', 17)} Gesture Playground</h2>
+    <p class="pm-ws-gesture-sub">A craft scan and creative menu for one beat. Play freely — <b>nothing touches the conversation until you commit</b>.</p>
+    <button class="pm-ws-modal-close" type="button" aria-label="Close Gesture Playground">${icon('x', 16)}</button>
+  </header>`;
+
+const fields = (locked) => `
+  <label class="pm-ws-gesture-field">
+    <span class="pm-ws-gesture-flabel">Target phrase</span>
+    <input type="text" value="Alice sighed wearily" ${locked ? 'disabled' : ''}>
+  </label>
+  <label class="pm-ws-gesture-field">
+    <span class="pm-ws-gesture-flabel">Character notes <i>optional</i></span>
+    <textarea rows="2" ${locked ? 'disabled' : ''}>Alice, tired of riddles with no answers, still trying to be polite.</textarea>
+  </label>
+  <fieldset class="pm-ws-gesture-sources">
+    <legend class="pm-ws-gesture-flabel">Source material <i>optional</i></legend>
+    <p>Writer instructions and surrounding context still ride with the request. Selected sources add their full host-owned text without asking anyone to copy it here.</p>
+    <span class="pm-ws-gesture-source-limit">1/8 sources selected</span>
+    <div class="pm-ws-gesture-source-list">
+      <label class="pm-ws-gesture-source">
+        <input type="checkbox" checked ${locked ? 'disabled' : ''}>
+        <span><b>Active excerpt — a-mad-tea-party.md</b><small>2,104 words</small></span>
+      </label>
+    </div>
+  </fieldset>`;
+
+const toggle = ({ on, locked, focus }) => `
+  <label class="pm-ws-gesture-dictionary-toggle" data-anchor="toggle">
+    <input type="checkbox" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''} ${focus ? 'class="mk-focus"' : ''} aria-describedby="note">
+    <span>
+      <b>${COPY.toggleLabel}</b>
+      <small id="note">${COPY.toggleNote}</small>
+    </span>
+  </label>`;
+
+const progress = (stage, tokens) => `
+  <div class="pm-ws-gesture-progress">
+    <div class="pm-ws-gesture-progress-copy" role="status" aria-live="polite">
+      <span>${stage}…</span>
+      <strong>~${tokens} estimated visible tokens</strong>
+    </div>
+    <div class="pm-ws-gesture-progress-track" role="progressbar"><span></span></div>
+    <button type="button">Cancel generation</button>
+  </div>`;
+
+const menu = (selected) => `
+  <div class="pm-ws-gesture-menu" data-anchor="menu">
+    ${MENU.map(([heading, options], g) => `
+      <div class="pm-ws-gesture-mgh"><span>${heading}</span><hr></div>
+      ${options.map((option, o) => {
+        const on = selected.includes(`${g}.${o}`);
+        return `<button type="button" class="pm-ws-gesture-opt${on ? ' pm-ws-gesture-opt-selected' : ''}" aria-pressed="${on}">
+          <span class="pm-ws-gesture-opt-bx" aria-hidden="true">${icon('check', 10)}</span><span>${option}</span>
+        </button>`;
+      }).join('')}`).join('')}
+  </div>`;
+
+const actions = () => `
+  <div class="pm-ws-gesture-generation-actions">
+    <button type="button" class="pm-ws-gesture-gen">${icon('sparkle', 13)} More gestures</button>
+    <button type="button" class="pm-ws-gesture-gen pm-ws-gesture-gen-ghost">${icon('refresh', 13)} Regenerate all</button>
+  </div>`;
+
+const dictionary = () => `
+  <div class="pm-ws-gesture-dictionary-shell">
+    <details class="pm-ws-gesture-dictionary">
+      <summary><span>Gesture Dictionary</span><small>The craft scan for this beat</small></summary>
+    </details>
+    <div class="pm-ws-gesture-dictionary-actions">
+      <button type="button">${icon('copy', 11)} Copy</button>
+      <button type="button">${icon('save', 11)} Save</button>
+    </div>
+  </div>`;
+
+const share = ({ available, focus }) => available ? `
+  <label class="pm-ws-gesture-dictionary-share">
+    <input type="checkbox">
+    <span><b>${COPY.shareLabel}</b><small>${COPY.shareNote}</small></span>
+  </label>` : `
+  <label class="pm-ws-gesture-dictionary-share pm-ws-gesture-dictionary-share-unavailable" data-anchor="share">
+    <input type="checkbox" aria-disabled="true" aria-describedby="reason" ${focus ? 'class="mk-focus"' : ''}>
+    <span><b>${COPY.shareLabel}</b><small id="reason">${COPY.shareReason}</small></span>
+  </label>`;
+
+const noteField = () => `
+  <label class="pm-ws-gesture-field">
+    <span class="pm-ws-gesture-flabel">Optional note to the room</span>
+    <input type="text" placeholder="e.g. keep it small">
+  </label>`;
+
+const foot = ({ count, canCommit, locked }) => `
+  <footer class="pm-ws-gesture-foot">
+    <div class="pm-ws-gesture-model">
+      <div class="model-selector">
+        <label class="model-selector-label">Widget Model</label>
+        <button type="button" class="model-selector-trigger" ${locked ? 'disabled' : ''}>
+          <span class="model-selector-current">Claude Sonnet 5.5</span>${icon('chevDown', 15)}
+        </button>
+      </div>
+      ${count === undefined ? '' : `<span class="pm-ws-gesture-count">· ${count} selected</span>`}
+    </div>
+    <button type="button" class="pm-ws-gesture-cancel">Cancel</button>
+    <button type="button" class="pm-ws-gesture-commit" ${canCommit ? '' : 'disabled'}>Commit to thread</button>
+  </footer>`;
+
+const seam = (text, left) =>
+  `<div class="pm-ws-gesture-seam${left ? ' pm-ws-gesture-seam-left' : ''}">${text}</div>`;
+const generate = () =>
+  `<button type="button" class="pm-ws-gesture-gen">${icon('sparkle', 13)} Generate alternatives</button>`;
+
+/* id, the PNG's caption, the modal's height, what the body scrolls to, body, footer */
+const FRAMES = [
+  { id: 's1', title: '1 · Before a run, on (the default)',
+    text: 'Today’s behavior. The toggle sits directly above Generate alternatives.',
+    height: 560, anchor: 'end',
+    body: fields(false) + toggle({ on: true }) + generate() + seam(COPY.seamOn),
+    foot: foot({ canCommit: false }) },
+  { id: 's2', title: '2 · Before a run, off',
+    text: 'Only the checkbox and the line under the button change.',
+    height: 560, anchor: 'end',
+    body: fields(false) + toggle({ on: false }) + generate() + seam(COPY.seamOff),
+    foot: foot({ canCommit: false }) },
+  { id: 's3', title: '3 · Running, with the dictionary',
+    text: 'The toggle stays, locked, above the progress. Stages: preparing, dictionary, alternatives, checking.',
+    height: 560, anchor: 'end',
+    body: fields(true) + toggle({ on: true, locked: true }) + progress('Building the gesture dictionary', '1,240'),
+    foot: foot({ canCommit: false, locked: true }) },
+  { id: 's4', title: '4 · Running, alternatives only',
+    text: 'The dictionary stage never shows. Stages: preparing, alternatives, checking.',
+    height: 560, anchor: 'end',
+    body: fields(true) + toggle({ on: false, locked: true }) + progress('Building creative alternatives', '310'),
+    foot: foot({ canCommit: false, locked: true }) },
+  { id: 's5', title: '5 · Result with a dictionary',
+    text: 'As today, with the toggle above More gestures and Regenerate all.',
+    height: 640, anchor: 'end',
+    body: fields(false) + menu(['0.1', '1.0']) + toggle({ on: true }) + actions() + dictionary() + share({ available: true }) + noteField(),
+    foot: foot({ count: 2, canCommit: true }) },
+  { id: 's6', title: '6 · Result, alternatives only',
+    text: 'No dictionary block. The include option stays in place, unavailable, and says why. More gestures and Regenerate all both work, and Commit is available.',
+    height: 640, anchor: 'end',
+    body: fields(false) + menu(['0.1', '1.0']) + toggle({ on: false }) + actions() + share({ available: false }) + noteField(),
+    foot: foot({ count: 2, canCommit: true }) },
+  { id: 's7', title: '7 · The include option, unavailable, with focus',
+    text: 'It takes focus. Its reason is its description. Space and a click do nothing.',
+    height: 560, anchor: 'end',
+    body: fields(false) + menu(['0.1', '1.0']) + toggle({ on: false }) + actions() + share({ available: false, focus: true }) + noteField(),
+    foot: foot({ count: 2, canCommit: true }) },
+  { id: 's8', title: '8 · Alternatives-only result, toggle turned back on',
+    text: 'Turning the toggle on keeps the result. One line says what Regenerate all will now do.',
+    height: 600, anchor: 'end',
+    body: fields(false) + menu(['0.1', '1.0']) + toggle({ on: true }) + actions() + seam(COPY.regenerateHint, true) + share({ available: false }) + noteField(),
+    foot: foot({ count: 2, canCommit: true }) }
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map((frame) => `
+  <section class="mk-frame">
+    <h2>${frame.title}</h2>
+    <p>${frame.text}</p>
+    <div id="${frame.id}" class="pm-ws-tools-modal pm-ws-modal-sheet pm-ws-gesture-modal" role="dialog" style="height:${frame.height}px" data-scroll="${frame.anchor}">
+      <div class="pm-ws-gesture">${head()}<div class="pm-ws-gesture-body">${frame.body}</div>${frame.foot}</div>
+    </div>
+  </section>`).join('');
+
+/* Each body is scrolled to its end, where the toggle and what follows it are. */
+document.querySelectorAll('[data-scroll="end"] .pm-ws-gesture-body').forEach((body) => {
+  body.scrollTop = body.scrollHeight;
+});
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 # Feature #51: Gesture Playground Can Skip the Gesture Dictionary
 
 **Date Identified:** 2026-11-29
-**Status:** Idea, decided (Okey, 2026-11-30). **Fable designs it first; nothing is built before that design is approved.** Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call.
+**Status:** Designed (Fable, 2026-11-30). **The design awaits Okey's approval; nothing is built before that.** Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29: "Generate gesture runway flag. The gesture runway report can be a little slow; on the widget there should be a flag to turn it on and off."
 
@@ -57,6 +57,27 @@ for Okey's approval of that design. The design covers:
 
 The design goes in this folder (`design.md` and `assets/`, per-state PNGs,
 no full-page sheets), as #42's and #47's did.
+
+## Design
+
+[design.md](design.md) (2026-11-30) has the on-screen design: where the
+checkbox sits, its words and note, every state with its copy and accessible
+names, and nine open questions (Q1–Q9), each with a recommendation. It
+proposes no product code.
+
+- **The checkbox sits directly above the generate button:** "Write the
+  Gesture Dictionary first", with the note "Takes longer, but can be more
+  helpful. It's a craft scan of the beat, written before the alternatives."
+- **Off,** "Include the full Gesture Dictionary for the room" stays in
+  place, unavailable, and its reason says the run made alternatives only.
+- **The code refuses a commit, and More gestures, without a dictionary
+  today.** The build must change the modal's gates, the host's draft
+  validation and the config codec, which is more than this note's Idea
+  section says.
+
+![Before a run, off](assets/2-off-before-run.png)
+
+![Result, alternatives only](assets/6-result-alternatives-only.png)
 
 ## Decisions (Okey, 2026-11-30: Ada's leans, taken)
 
