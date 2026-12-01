@@ -1707,6 +1707,7 @@ export class WorkshopSessionService {
         case 'measure.flags': return 'measure_flags';
         case 'measure.frequency': return 'measure_frequency';
         case 'measure.search': return 'measure_search';
+        case 'measure.cadence': return 'measure_cadence';
         default: return assertNever(input.details.operation);
       }
     })();

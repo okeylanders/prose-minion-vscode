@@ -1,7 +1,4 @@
-import { execFileSync } from 'child_process';
-import { mkdtemp, readFile, rm } from 'fs/promises';
-import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { buildCadenceTestAsset } from './cadenceTestAsset';
 import { createCadenceDictionaryLoader, type CadenceDictionary } from '@/tools/measure/cadence/CadenceDictionary';
 import { parseCadenceOverrides } from '@/tools/measure/cadence/cadencePronunciations';
 import { scanCadenceSource } from '@/tools/measure/cadence/scanCadenceSource';
@@ -9,15 +6,7 @@ import { measureSentences } from '@/tools/measure/measureSentences';
 
 let dictionary: CadenceDictionary;
 beforeAll(async () => {
-  // Use the normal build emitter and runtime reader. A fresh checkout has no staged resources.
-  const directory = await mkdtemp(join(tmpdir(), 'cadence-measures-'));
-  try {
-    const generator = resolve(__dirname, '../../../../../../../apps/vscode-extension/scripts/generate-cadence-table.mjs');
-    execFileSync(process.execPath, [generator, directory]);
-    dictionary = await createCadenceDictionaryLoader(() => readFile(join(directory, 'pronunciations.v1.tsv.gz')))();
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+  dictionary = await createCadenceDictionaryLoader(buildCadenceTestAsset)();
 }, 30000);
 
 function scan(text: string, source = 1, overrides: unknown = {}) {

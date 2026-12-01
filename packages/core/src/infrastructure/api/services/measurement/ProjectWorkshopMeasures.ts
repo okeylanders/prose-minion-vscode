@@ -13,6 +13,7 @@ import { workshopFlagRows, workshopFrequencyRows, workshopSearchRows } from './W
 import { workshopStatsRows, type WorkshopStats } from './WorkshopMeasureStatsRows';
 import type { StandardsService } from '../resources/StandardsService';
 import { WordSearchService } from '../search/WordSearchService';
+import { workshopCadenceRows } from './WorkshopMeasureCadenceRows';
 import type { CadenceService } from './CadenceService';
 import type { ProseStatsService } from './ProseStatsService';
 import type { StyleFlagsService } from './StyleFlagsService';
@@ -80,6 +81,9 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     if (request.capability === 'measure.search' && !WordSearchService.canSearchEveryTarget(request.targets)) {
       return { kind: 'refused', reason: 'Word Search requires a searchable token in every target. No targets were searched.' };
     }
+    if (request.capability === 'measure.cadence' && !this.cadence) {
+      throw new Error('Cadence measurements are unavailable.');
+    }
     const bounded = resolveMarkers(request, context);
     if (bounded.kind === 'refused') {
       return bounded;
@@ -99,7 +103,7 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (resolved.files.every(file => !file.text.trim())) {
         return { kind: 'refused', reason: 'The measurement sources contain no text.' };
       }
-      const measured = await this.rows(request, resolved.files);
+      const measured = await this.rows(request, resolved.files, context.signal);
       if (context.signal.aborted) {
         return cancelled;
       }
@@ -107,11 +111,22 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
         `F${index + 1} · ${measureField(projectScopeDisplayLabel(file.displayPath, file.absolutePath))}`);
       return { kind: 'rows', rows: [...legend, ...measured], sources: resolved.files.length, omitted: resolved.leftOut.length };
     } catch {
+      if (context.signal.aborted) {
+        return cancelled;
+      }
+      if (request.capability === 'measure.cadence') {
+        // The participant records an operation failure. An asset error may contain a host path.
+        throw new Error('Cadence measurements are unavailable.');
+      }
       return { kind: 'refused', reason: 'The measurement could not be completed.' };
     }
   }
 
-  private async rows(request: WorkshopMeasureFirstRequest, files: readonly ProjectScopeFile[]): Promise<string[]> {
+  private async rows(request: WorkshopMeasureFirstRequest, files: readonly ProjectScopeFile[], signal: AbortSignal): Promise<string[]> {
+    if (request.capability === 'measure.cadence') {
+      const scans = await this.cadence!.scan(files, signal);
+      return files.flatMap((file, index) => workshopCadenceRows(file.text, scans[index]));
+    }
     if (request.capability === 'measure.search') {
       const sources = files.map((file, index) => ({ relative: `F${index + 1}`, text: file.text }));
       const search = this.search.searchFrozenWords(sources, { wordsOrPhrases: [...request.targets] });

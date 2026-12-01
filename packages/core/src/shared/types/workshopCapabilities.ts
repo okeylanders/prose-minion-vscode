@@ -10,7 +10,7 @@ import type { ContextPathGroup } from './context';
 import type { ProjectMemoryKind } from './projectMemory';
 
 export const WORKSHOP_MEASURE_OPERATIONS = [
-  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search'
+  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search', 'measure.cadence'
 ] as const;
 
 export type WorkshopMeasureOperation = typeof WORKSHOP_MEASURE_OPERATIONS[number];
@@ -110,6 +110,7 @@ export function workshopCapabilityFamily(
     case 'measure.flags':
     case 'measure.frequency':
     case 'measure.search':
+    case 'measure.cadence':
       return 'measure';
     default: {
       const unhandled: never = operation;
@@ -250,7 +251,7 @@ export type WorkshopMeasureScope =
 
 export type WorkshopMeasureFirstRequest = { scopes: WorkshopMeasureScope[] } & (
   | { capability: 'measure.stats'; view?: 'summary' | 'sentences' }
-  | { capability: 'measure.flags' | 'measure.frequency' }
+  | { capability: 'measure.flags' | 'measure.frequency' | 'measure.cadence' }
   | { capability: 'measure.search'; targets: string[] }
 );
 

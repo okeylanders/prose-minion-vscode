@@ -1,5 +1,6 @@
 import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration';
+import type { CadenceService } from '@services/measurement/CadenceService';
 import { ProjectWorkshopMeasures } from '@services/measurement/ProjectWorkshopMeasures';
 import { ProseStatsService } from '@services/measurement/ProseStatsService';
 import { StyleFlagsService } from '@services/measurement/StyleFlagsService';
@@ -10,7 +11,7 @@ import { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { createFakeFileSystem, createFakeSettings, createFakeWorkspace } from '../../../../mocks/platform';
 
-export function projectWorkshopMeasureHost() {
+export function projectWorkshopMeasureHost(cadence?: Pick<CadenceService, 'scan'>) {
   const secretRoot = '/not-for-the-model';
   const listed: ContextResourceCandidate[] = ['one.md', 'broken.md'].map(relativePath => ({
     group: 'chapters', relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12
@@ -33,6 +34,6 @@ export function projectWorkshopMeasureHost() {
   const options = new ToolOptionsProvider(settings);
   const stats = new ProseStatsService(fileSystem, workspace, logs);
   const measures = new ProjectWorkshopMeasures(resolver, stats, new StyleFlagsService(), new WordFrequencyService(options, logs),
-    new WordSearchService(options, fileSystem, workspace, logs), new StandardsService(secretRoot, fileSystem, settings, logs));
+    new WordSearchService(options, fileSystem, workspace, logs), new StandardsService(secretRoot, fileSystem, settings, logs), cadence);
   return { measures, resolver, stats, logs, listGroupFiles, readFile, editor, secretRoot };
 }

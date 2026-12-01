@@ -73,6 +73,21 @@ describe('the shipped help reference', () => {
     expect(result.content).toContain("Once the persona's reply commits");
   });
 
+  it('finds the cadence measures and reads their units and pronunciation limits', async () => {
+    const { capability } = await realReference();
+    const id = 'workshop#measuring-prose';
+    const search = await capability.fulfill({ capability: 'help.search', query: 'cadence stress pileup' });
+    expect(search.status).toBe('success');
+    expect(search.content).toContain(`- ${id} · Measuring prose`);
+    const { status, content } = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(status).toBe('success');
+    for (const word of ['measure.cadence', 'source-local ID', '**twin**', '**sag**', '**Terminal stress**',
+      '**Breaths**', '**pileup**', 'fallback count with unknown stress', 'proseMinion.cadence.pronunciations',
+      'part-of-speech', 'words spoken in isolation', 'Dialect']) {
+      expect(content).toContain(word);
+    }
+  });
+
   it('finds the instructions for asking a Workshop persona to highlight passages', async () => {
     const { reference, capability } = await realReference();
     const loaded = await reference.load();

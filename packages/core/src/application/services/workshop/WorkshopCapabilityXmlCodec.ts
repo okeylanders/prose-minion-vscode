@@ -247,6 +247,7 @@ export class WorkshopCapabilityXmlCodec {
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return inspectWorkshopMeasureCall(operation, document);
       case 'problems.read':
         return inspectWorkshopProblemsCall(document);
