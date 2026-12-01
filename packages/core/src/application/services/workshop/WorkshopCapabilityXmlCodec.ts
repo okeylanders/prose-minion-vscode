@@ -96,6 +96,8 @@ export type WorkshopCapabilityRejectionReason =
   | 'too-many-sessions'
   | 'duplicate-session'
   | 'invalid-detail'
+  | 'missing-cadence-sentences'
+  | 'invalid-sentence-selection'
   | 'conflicting-detail'
   | 'unknown-persona'
   | 'unknown-source'

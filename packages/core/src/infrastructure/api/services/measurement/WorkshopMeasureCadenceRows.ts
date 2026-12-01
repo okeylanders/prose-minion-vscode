@@ -5,13 +5,13 @@ import type { CadenceSentence } from '@/tools/measure/cadence/scanCadenceSource'
 const limit = PROMPT_BUDGETS.workshopMeasure.textCharacters;
 
 /** Chunk the measured beats themselves. A long pattern must survive across fitted pages, including unknown stress. */
-function appendStress(rows: string[], prefix: string, stress: string): void {
+function appendStress(rows: string[], prefix: string, stress: string, firstPrefix = prefix): void {
   if (!stress.length) {
-    rows.push(`${prefix}: none`);
+    rows.push(`${firstPrefix}: none`);
   }
   for (let at = 0; at < stress.length; at += limit) {
     const end = Math.min(at + limit, stress.length);
-    rows.push(`${prefix} ${at + 1}–${end}: ${stress.slice(at, end)}`);
+    rows.push(`${at === 0 ? firstPrefix : prefix} ${at + 1}–${end}: ${stress.slice(at, end)}`);
   }
 }
 
@@ -61,4 +61,60 @@ export function workshopCadenceRows(text: string, sentences: readonly CadenceSen
     pileups.forEach((pileup, index) => rows.push(`${id} · pileup ${index + 1} [${pileup.leftStart},${pileup.leftEnd}) + [${pileup.rightStart},${pileup.rightEnd}) · consonants ${pileup.consonants}`));
   }
   return rows;
+}
+
+/** One row per sentence for ordinary maps. Longer maps retain every beat in numbered continuations. */
+export function workshopCadenceSentenceRows(sentences: readonly CadenceSentence[]): string[] {
+  const rows: string[] = [];
+  for (const { id, syllables, terminal, twin, sags, breaths, pileups, stress } of sentences) {
+    const header = `${id} · syllables ${syllables} · terminal ${terminal} · twin ${twin ?? 'none'}` +
+      ` · sags ${sags.length} · breaths ${breaths.length} · pileups ${pileups.length}`;
+    if (stress.length <= limit) {
+      rows.push(`${header} · stress: ${stress || 'none'}`);
+    } else {
+      appendStress(rows, `${id} · stress`, stress, `${header} · stress`);
+    }
+  }
+  return rows;
+}
+
+/** Report every source's distribution before its individual twin, sag and pileup evidence. */
+export function workshopCadenceSummaryRows(scans: readonly (readonly CadenceSentence[])[]): string[] {
+  const totals: string[] = [];
+  const outliers: string[] = [];
+  scans.forEach((sentences, sourceIndex) => {
+    const endings = { stressed: 0, weak: 0, unknown: 0, none: 0 };
+    const breathLengths: number[] = [];
+    let syllables = 0;
+    let twins = 0;
+    let sags = 0;
+    let pileups = 0;
+    for (const sentence of sentences) {
+      syllables += sentence.syllables;
+      twins += sentence.twin === null ? 0 : 1;
+      sags += sentence.sags.length;
+      pileups += sentence.pileups.length;
+      endings[sentence.terminal]++;
+      for (const breath of sentence.breaths) {
+        breathLengths.push(breath.syllables);
+      }
+      if (sentence.twin !== null || sentence.sags.length || sentence.pileups.length) {
+        outliers.push(`${sentence.id} · twin ${sentence.twin ?? 'none'} · sags ${sentence.sags.length} · pileups ${sentence.pileups.length}`);
+      }
+    }
+    breathLengths.sort((a, b) => a - b);
+    const count = breathLengths.length;
+    let median = 'none';
+    let longest = 'none';
+    if (count > 0) {
+      const lower = breathLengths[Math.floor((count - 1) / 2)];
+      const upper = breathLengths[Math.floor(count / 2)];
+      median = `${(lower + upper) / 2} syllables`;
+      longest = `${breathLengths[count - 1]} syllables`;
+    }
+    totals.push(`F${sourceIndex + 1} · sentences ${sentences.length} · syllables ${syllables} · twins ${twins} · sags ${sags}` +
+      ` · terminal stressed ${endings.stressed}, weak ${endings.weak}, unknown ${endings.unknown}, none ${endings.none}` +
+      ` · breaths ${count} · median breath ${median} · longest breath ${longest} · pileups ${pileups}`);
+  });
+  return [...totals, ...outliers];
 }

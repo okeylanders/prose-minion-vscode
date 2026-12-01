@@ -58,11 +58,10 @@ const frameOf = (message: string, name: string): string =>
   new RegExp(`<${name}[ >][\\s\\S]*?</${name}>`).exec(message)![0];
 
 describe('WorkshopPersonaCapability context tally (ADR 2026-11-18 D6)', () => {
-  it.each(['measure.frequency', 'measure.cadence'] as const)('tallies only the admitted %s frame, including escaping and metadata, without a Read in row', async operation => {
+  it.each([{ capability: 'measure.frequency' }, { capability: 'measure.cadence' }] as const)('tallies only the admitted $capability frame, including escaping and metadata, without a Read in row', async operation => {
     const { capability, run, tally } = measurePersona({ excerpt: 'Alice & the Hare.' });
     run.mockResolvedValue({ kind: 'rows', sources: 1, omitted: 0, rows: ['<Alice & the Hare>'] });
-    const request = { capability: operation, scopes: [{ kind: 'excerpt' }] } as const;
-    const prepare = () => capability.prepareEvidence({ ...request, scopes: [...request.scopes] });
+    const prepare = () => capability.prepareEvidence({ ...operation, scopes: [{ kind: 'excerpt' }] });
     const refused = await prepare();
     expect(tally.snapshot()).toEqual({});
     expect(refused.settle('The measurement was withheld.').deliveredSources).toEqual([]);

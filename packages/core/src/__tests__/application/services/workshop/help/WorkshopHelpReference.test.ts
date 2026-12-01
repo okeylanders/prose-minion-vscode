@@ -84,6 +84,10 @@ describe('the shipped help reference', () => {
     expect(search.content).toContain(`- ${id} · Measuring prose`);
     const { status, content } = await capability.fulfill({ capability: 'help.read', sections: [id] });
     expect(status).toBe('success');
+    for (const phrase of ['**summary** first', '**sentences**, the default view', 'Ask for **words**',
+      'same sources in the same order', 'median and longest breath', 'one chapter or a shorter passage']) {
+      expect(content).toContain(phrase);
+    }
     for (const word of ['measure.cadence', 'source-local ID', '**twin**', '**sag**', '**Terminal stress**',
       '**Breaths**', '**pileup**', 'fallback count with unknown stress', 'proseMinion.cadence.pronunciations',
       'part-of-speech', 'words spoken in isolation', 'Dialect']) {

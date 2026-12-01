@@ -13,7 +13,8 @@ const excerpt = 'She sat with him. She sat with him.';
 const manuscript = 'She sat with him. “Alice <&>,” the Hare said. Glimfelin, briefly.';
 const changed = 'Steam rose. Steam rose.';
 const first: WorkshopMeasureRequest = {
-  capability: 'measure.cadence', scopes: [{ kind: 'excerpt' }, { kind: 'file', file: { group: 'chapters', path: 'one.md' } }]
+  capability: 'measure.cadence', view: 'words', sentences: ['F1:S1', 'F1:S2', 'F2:S1', 'F2:S2', 'F2:S3'],
+  scopes: [{ kind: 'excerpt' }, { kind: 'file', file: { group: 'chapters', path: 'one.md' } }]
 };
 const windowOf = (freeInputTokens: number) => ({
   contextLength: freeInputTokens, requestTokens: 0, outputTokens: 0, headroomTokens: 0, freeInputTokens
@@ -122,7 +123,7 @@ describe('Workshop cadence continuations', () => {
     expect(next.scan).not.toHaveBeenCalled();
     const freshExpected = directRows(changed);
     const newRows: string[] = [];
-    ask = first;
+    ask = { ...first, sentences: ['F1:S1', 'F1:S2', 'F2:S1', 'F2:S2'] };
     while (newRows.length < freshExpected.length) {
       const { card, rows, evidence } = await page(next, ask, 100_000);
       expect(rows.length).toBeGreaterThan(0);

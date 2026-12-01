@@ -18,6 +18,8 @@ export const WORKSHOP_MEASURE_REJECTED_COPY = {
   limit: 'The measurement request exceeded the shared per-turn capability-call limit.'
 } as const;
 
+export const WORKSHOP_CADENCE_SENTENCES_REQUIRED = 'For the words view, include at least one sentence ID from the same sources.';
+
 export const workshopMeasureRequestSummary = (request: WorkshopMeasureRequest): string => MEASURE_NAMES[request.capability];
 
 /** Only host-defined operation names and counts enter the log. */
