@@ -1,6 +1,6 @@
 # Kickoff prompt: B3, measures for long chapters
 
-Okey, 2026-12-01. For Astra. The same ground rules as [unattended-addendum.md](unattended-addendum.md) apply, with one change: the release branch is now `release/v2.18.0`, and that's Okey's to merge into, not yours. Never open or merge a PR into `release/v2.18.0` or `main`.
+Okey, 2026-12-01. For Astra. The same ground rules as [unattended-addendum.md](unattended-addendum.md) apply, with one change: **you open the release PRs into `release/v2.18.0` yourself, and you merge them once the release reviewer approves.** See "Shipping into 2.18" at the end. Never open or merge a PR into `main`.
 
 ---
 
@@ -74,10 +74,38 @@ Merge B3a into `epic/persona-measures` on green, then merge `epic/persona-measur
 - **The review's findings are B3a's work.** It's `docs/pr-reviews/persona-measures-step-1-release-review.md` on `epic/persona-measures`.
 - **Leave alone:** C, D and the index (`.todo/features/README.md`), as before.
 
-## At the end
+## Shipping into 2.18 (Okey, 2026-12-01)
 
-Leave one comment on B3b's PR:
-- both PRs;
+Both steps ship in 2.18: step 1, then `measure.cadence`. C (the sidebar tool) comes later. Don't wait on Okey for any of this.
+
+**The release reviewer** is a Claude session that checks for open PRs into `release/v2.18.0` every hour. It reviews each one and posts its verdict as a PR comment. The comment's first line is exactly one of:
+- `Release review: APPROVED`
+- `Release review: CHANGES NEEDED`
+
+The ledger follows, with findings ranked P1 (must fix), P2 (should fix) and P3 (minor).
+
+The reviewer never pushes, merges or approves through GitHub's review API, because it works under the same account. Its comment is the approval.
+
+**The loop for each release PR:**
+1. **Open the PR.** Its description lists the sprints it carries, the test counts, and anything you defaulted.
+2. **Keep working while you wait.** Step 1's PR doesn't block B3b.
+3. **On CHANGES NEEDED:** fix every P1 and P2 on the epic branch, with a sprint PR into it, merged on green. The release PR then updates by itself. Reply on the release PR saying what you fixed, finding by finding.
+   - A P3 you leave for later gets a `.todo/tech-debt/` note, named in that reply.
+   - The reviewer reviews again on its next check.
+4. **On APPROVED for the PR's current head commit:** merge it with a **merge commit**.
+   - **Never squash or rebase.** The scansion branch is stacked on step 1's commits. A squash would make them conflict.
+   - Keep both epic branches: restore one if the merge deletes it.
+   - An approval of an earlier commit doesn't count: wait for the next review.
+5. **Record the review** in `docs/pr-reviews/` on the epic branch, with its ledger and your resolutions, as earlier reviews were.
+
+**The order:**
+1. **Step 1:** once B3a is merged into `epic/persona-measures`, open `epic/persona-measures` → `release/v2.18.0`.
+2. **Scansion:** once step 1's PR is merged into the release branch **and** B3b is merged into `epic/persona-measures-scansion`:
+   - merge `release/v2.18.0` into `epic/persona-measures-scansion`, so the PR shows only B1, B2 and B3b;
+   - then open `epic/persona-measures-scansion` → `release/v2.18.0`.
+
+**At the end:** once both are merged, update the epic README's status line. Leave one comment on the scansion PR covering:
+- every PR;
 - the test counts;
-- how many pages the 6,000-word chapter takes in each view;
+- how many pages the 6,000-word chapter takes in each cadence view;
 - anything you defaulted.
