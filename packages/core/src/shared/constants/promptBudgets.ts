@@ -802,6 +802,10 @@ export interface PromptBudgets {
     concurrency: number;
     /** This many provider failures in a row, no call answered between them, stop a run starting calls (`provider-failed`). */
     failureStreak: number;
+    /** Maximum extra dispatches per read, before its terminal outcome counts. */
+    retryAttempts: number;
+    retryBaseMs: number;
+    retryMaxWaitMs: number;
     /** Scopes one request names. */
     scopes: number;
     /** Files one plan reads. */
@@ -828,6 +832,8 @@ export interface PromptBudgets {
     instancesPerCall: number;
     /** Instances one run keeps; past it the run stops starting calls (`instance-limit`). */
     instances: number;
+    /** Incomplete files named in a card, report or directive. */
+    unsearchedFilesShown: number;
     /** Source text shown either side of an instance's quote. */
     contextCharacters: number;
     /** A field over this many times its ask is past the safety ceiling. */
@@ -1311,6 +1317,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     overlapWords: 600,
     concurrency: 4,
     failureStreak: 5,
+    retryAttempts: 2,
+    retryBaseMs: 2_000,
+    retryMaxWaitMs: 30_000,
     scopes: 12,
     files: 200,
     calls: 300,
@@ -1325,6 +1334,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     labelCharacters: 40,
     instancesPerCall: 80,
     instances: 2_000,
+    unsearchedFilesShown: 12,
     contextCharacters: 160,
     safetyMultiple: 4,
     organize: {
