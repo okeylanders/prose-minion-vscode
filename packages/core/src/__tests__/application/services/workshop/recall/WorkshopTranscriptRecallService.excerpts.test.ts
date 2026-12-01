@@ -307,7 +307,7 @@ describe('transcript.read of several sessions (D9)', () => {
   it('spends the byte budget in the order asked, a failed read included (PR 126 F-02)', async () => {
     const { sessions } = corpus;
     const request = { sessions: [sessions.stock, sessions.cliche, sessions.endings].map((sessionId) => ({ sessionId })) };
-    replaceBudgets({ searchSourceBytes: 1 });
+    replaceBudgets({ readSourceBytes: 1 });
     const service = recallOver(corpus);
 
     const cold = readOf(await service.read(request));
