@@ -122,6 +122,16 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (!resolved.files.length) {
         return { kind: 'refused', reason: `No readable sources. Unreadable sources: ${resolved.leftOut.length}.` };
       }
+      if (request.capability === 'measure.cadence') {
+        const bytes = resolved.files.reduce((sum, file) => sum + Buffer.byteLength(file.text, 'utf8'), 0);
+        if (bytes > bounds.cadenceBytes) {
+          return {
+            kind: 'refused',
+            reason: `The sources total ${bytes} UTF-8 bytes. Cadence reads at most ${bounds.cadenceBytes} bytes in total. ` +
+              'Measure one chapter or passage at a time.'
+          };
+        }
+      }
       if (resolved.files.every(file => !file.text.trim())) {
         return { kind: 'refused', reason: 'The measurement sources contain no text.' };
       }
