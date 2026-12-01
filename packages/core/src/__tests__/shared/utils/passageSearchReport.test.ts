@@ -51,6 +51,14 @@ describe('the estimate line', () => {
     ]);
   });
 
+  it('caps changed-file notices on retry estimates at the same display bound as the result', () => {
+    const limit = PROMPT_BUDGETS.passageSearch.unsearchedFilesShown;
+    const changedFiles = Array.from({ length: limit + 2 }, (_, index) => `changed-${index}.md`);
+    const words = passageSearchEstimateDetails({ ...ESTIMATE, changedFiles }).join(' ');
+    expect(words).toContain(`changed-${limit - 1}.md and 2 more`);
+    expect(words).not.toContain(`changed-${limit}.md`);
+  });
+
   it('says when an organizing pass would not read every instance', () => {
     expect(passageSearchOrganizeSample({ read: 400, of: 1240 })).toBe('It would read 400 of 1,240 instances.');
     expect(passageSearchOrganizeSample({ read: 3, of: 3 })).toBeUndefined();
