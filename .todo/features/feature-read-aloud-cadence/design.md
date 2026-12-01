@@ -1,7 +1,7 @@
 # Cadence in the Sidebar: On-screen Design (sprint C)
 
 **Date:** 2026-12-01
-**Status:** Design proposed, for Okey's review. No product code.
+**Status:** Approved by Okey, 2026-12-01, with every recommendation in Q1–Q10 taken. No product code yet.
 **Feature:** [README](README.md) (#31), decisions R1–R7. Epic: [Persona Measures](../../epics/epic-persona-measures-2026-11-27/README.md).
 **Mockups:** [`assets/`](assets/), built on the sidebar's own stylesheets. Each PNG shows one state at 300px and 440px, dark and light.
 **Listen's prompt:** [`listen-prompt/`](listen-prompt/README.md).
@@ -482,9 +482,11 @@ Two things C builds on the host, which aren't the engine's:
 - **scanning a suggested line,** which is one more call to
   `scanCadenceSource` on that sentence.
 
-## Open questions
+## Decisions (Q1–Q10)
 
-| # | Question | My recommendation |
+Okey took every recommendation below on 2026-12-01. The right-hand column is the decision.
+
+| # | Question | Decision |
 |---|---|---|
 | **Q1** | **Where does Cadence live?** | A fourth Metrics tool, with the tool bar wrapping to two rows at 380px and below. |
 | **Q2** | **Does the view follow the selection, or wait for Measure?** And what happens to a reading when the text is measured again? | Wait for Measure: ids stay put while a reading is on screen. A reading over changed text stays, marked as earlier, with its lighting off. |
