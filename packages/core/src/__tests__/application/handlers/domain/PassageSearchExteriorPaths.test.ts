@@ -120,6 +120,8 @@ describe('a file outside the workspace', () => {
     ['file:///private/looking-glass.md', '', 'looking-glass.md'],
     [POSIX, POSIX, 'looking-glass.md'],
     [WINDOWS, WINDOWS, 'looking-glass.md'],
+    [String.raw`C:\Books\chapter #2.md`, '', 'chapter #2.md'],
+    ['', 'C:/Books/chapter #2.md', 'chapter #2.md'],
     ['\\\\server\\share\\tea-party.md', '', 'tea-party.md'],
     ['~/drafts/tea-party.md', '', 'tea-party.md'],
     ['../outside/tea-party.md', '/home/dodgson/outside/tea-party.md', 'tea-party.md'],

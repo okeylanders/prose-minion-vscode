@@ -206,7 +206,7 @@ export class ProjectScopeFiles {
             add(selectedText(editor));
             break;
           case 'group':
-            inReadingOrder(groupFiles(listed, scope, walk)).forEach((file) => add(this.listedFile(file)));
+            inReadingOrder(groupFiles(listed, scope, walk, only !== undefined)).forEach((file) => add(this.listedFile(file)));
             break;
           case 'file':
             add(this.listedFile(configuredFile(listed, scope.file.group, scope.file.path)));
@@ -223,7 +223,7 @@ export class ProjectScopeFiles {
       } catch (error) {
         // A recovery can still verify the other original identities when this scope has disappeared.
         const unavailable = error instanceof Refused
-          && ['no-selection', 'no-active-file', 'unknown-file', 'ambiguous-file', 'match-found-nothing'].includes(error.refusal.reason);
+          && ['no-selection', 'no-active-file', 'unknown-file', 'ambiguous-file'].includes(error.refusal.reason);
         if (!only || !unavailable) throw error;
       }
     }
@@ -306,7 +306,8 @@ export function projectScopeDisplayLabel(label: string, fsPath = ''): string {
   const given = label.trim();
   // A remote editor can supply a URI as its label. Only the last path segment is displayable.
   const uri = given || fsPath.trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(uri)) {
+  const drivePath = /^[a-z]:(?:\\|\/(?!\/))/i.test(uri);
+  if (!drivePath && /^[a-z][a-z0-9+.-]*:/i.test(uri)) {
     try {
       const name = lastSegment(new URL(uri).pathname);
       return name || 'Untitled';
@@ -354,7 +355,8 @@ function selectedText(selection: ActiveSelectionInfo | undefined): NamedFile {
 function groupFiles(
   listed: readonly ContextResourceCandidate[],
   scope: Extract<ProjectScope, { kind: 'group' }>,
-  walk: ContextGroupPatternWalk | undefined
+  walk: ContextGroupPatternWalk | undefined,
+  recovering: boolean
 ): readonly ContextResourceCandidate[] {
   if (scope.match === undefined) {
     return listed.filter((file) => file.group === scope.group);
@@ -365,7 +367,9 @@ function groupFiles(
     throw new Refused({ reason: 'catalog-unreadable' });
   }
   // Settlement's rule, again at every plan: a pattern that now finds nothing never quietly narrows the search (S53).
-  if (narrowed.patterns.some((pattern) => pattern.files === 0)) {
+  // A fresh search must cover each named pattern. A recovery intersects the completed walk with the
+  // missing identities from the original search and reports each identity that disappeared.
+  if (!recovering && narrowed.patterns.some((pattern) => pattern.files === 0)) {
     throw new Refused({ reason: 'match-found-nothing' });
   }
   return narrowed.files;
