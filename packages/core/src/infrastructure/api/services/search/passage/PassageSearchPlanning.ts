@@ -53,6 +53,7 @@ export interface PassageSearchPlanInput {
   /** Files the caller already left out (unreadable as text). */
   readonly leftOut: readonly PassageSearchLeftOutFile[];
   readonly facts: PassageSearchModelFacts;
+  readonly retry?: PassageSearchPlan['retry'];
 }
 
 export type PassageSearchBounds = typeof PROMPT_BUDGETS.passageSearch;
@@ -76,7 +77,7 @@ interface CallPlan {
 }
 
 export function buildPassageSearchPlan(input: PassageSearchPlanInput, bounds: PassageSearchBounds = PROMPT_BUDGETS.passageSearch): PassageSearchPlanned {
-  const calls = fittedCallPlan(input, bounds);
+  const calls = input.retry ? retryCallPlan(input, input.retry, bounds) : fittedCallPlan(input, bounds);
   if (!calls) {
     return { kind: 'model-too-small' };
   }
@@ -92,12 +93,13 @@ export function buildPassageSearchPlan(input: PassageSearchPlanInput, bounds: Pa
     readOutputTokens: bounds.outputTokens,
     ...(input.organize ? { organizeOutputTokens: bounds.organize.outputTokens } : {})
   };
-  const files = calls.files.map((file, index): PassageSearchPlanFile => ({ ...file, key: `f${index + 1}`, sha256: sha256(file.text) }));
+  const files = input.retry?.original.files ?? calls.files.map((file, index): PassageSearchPlanFile => ({ ...file, key: `f${index + 1}`, sha256: sha256(file.text) }));
   const leftOut = [...input.leftOut, ...calls.leftOut];
   const estimate = estimateOf(input, calls, leftOut, bounds);
   return {
     kind: 'planned',
     plan: {
+      ...(input.retry ? { retry: input.retry } : {}),
       planKey: planKeyOf(input, calls, files, leftOut, estimate, ceilings),
       model: input.model,
       completion: input.facts.completion,
@@ -110,6 +112,24 @@ export function buildPassageSearchPlan(input: PassageSearchPlanInput, bounds: Pa
       chunks: calls.chunks,
       estimate
     }
+  };
+}
+
+/** Measure only the authorized holes. Their indices and offsets refer to the original frozen files. */
+function retryCallPlan(input: PassageSearchPlanInput, retry: NonNullable<PassageSearchPlan['retry']>, bounds: PassageSearchBounds): CallPlan | undefined {
+  const { files, chunkWords } = retry.original;
+  const chunks = retry.indices.map(index => retry.original.chunks[index]);
+  const tokens = chunks.map(chunk => estimateRequestTokens(passageSearchMessages(
+    input.systemMessage, input.question, files[chunk.file].text.slice(chunk.start, chunk.end)
+  )));
+  const largestRequest = Math.max(0, ...tokens);
+  if (input.facts.contextLength !== undefined && largestRequest + bounds.outputTokens > Math.floor(input.facts.contextLength / 2)) {
+    return undefined;
+  }
+  return {
+    files: [...new Set(chunks.map(chunk => files[chunk.file]))],
+    chunks, chunkWords, leftOut: [], largestRequest,
+    inputTokens: tokens.reduce((sum, count) => sum + count, 0)
   };
 }
 
@@ -171,6 +191,7 @@ function estimateOf(
   const count = (reason: keyof PassageSearchLeftOut): number => leftOut.filter((file) => file.reason === reason).length;
   return {
     model: input.model,
+    ...(input.retry?.changedFiles.length ? { changedFiles: input.retry.changedFiles } : {}),
     files: calls.files.length,
     calls: reads.calls + (organize ? 1 : 0),
     inputTokens,
@@ -193,6 +214,8 @@ function planKeyOf(
   const pricing = input.facts.pricing;
   return sha256(JSON.stringify({
     version: 2,
+    // Ordinary plans keep their original keys. Recovery also binds the parent and skipped-file notice.
+    ...(input.retry ? { parent: input.retry.original.planKey, indices: input.retry.indices, changed: input.retry.changedFiles } : {}),
     completion: input.facts.completion,
     model: input.model,
     question: input.question,

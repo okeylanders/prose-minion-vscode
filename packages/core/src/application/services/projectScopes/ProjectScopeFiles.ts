@@ -122,26 +122,40 @@ export class ProjectScopeFiles {
   async resolve(
     scopes: readonly ProjectScope[],
     snapshot: ProjectScopeEditorSnapshot,
-    limits: ProjectScopeReadLimits = this.ports.limits
+    limits: ProjectScopeReadLimits = this.ports.limits,
+    /** Revalidate only these previously authorized identities, omitting sources that disappeared or grew. */
+    onlyIdentities?: ReadonlySet<string>
   ): Promise<ProjectScopeFilesOutcome> {
     const refusal = projectScopeRefusal(scopes, limits.scopes);
     if (refusal) return { kind: 'refused', refusal };
     const maxFiles = Math.min(limits.files, this.ports.limits.files);
     const maxBytes = Math.min(limits.fileBytes, this.ports.limits.fileBytes);
     try {
-      const named = await this.name(scopes, snapshot.editor);
+      const named = await this.name(scopes, snapshot.editor, onlyIdentities);
       if (named.length > maxFiles) {
         throw new Refused({ reason: 'too-many-files', count: named.length, limit: maxFiles });
       }
-      const sizes = await Promise.all(named.map((file) => this.sizeOf(file)));
+      const sizes = await Promise.all(named.map(async (file) => {
+        try {
+          return await this.sizeOf(file);
+        } catch (error) {
+          if (onlyIdentities && error instanceof Refused) return Infinity;
+          throw error;
+        }
+      }));
       const tooLarge = sizes.filter((size) => size > maxBytes);
-      if (tooLarge.length > 0) {
+      if (!onlyIdentities && tooLarge.length > 0) {
         throw new Refused({ reason: 'file-too-large', count: tooLarge.length, largestBytes: Math.max(...tooLarge), limit: maxBytes });
       }
       const files: ProjectScopeFile[] = [];
       const leftOut: UnreadableFile[] = [];
-      for (const file of named) {
-        const text = file.text ?? await this.read(file.absolutePath!, maxBytes);
+      for (const [index, file] of named.entries()) {
+        // In a recovery, missing, grown and unreadable identities are reported to the caller.
+        if (sizes[index] > maxBytes) {
+          leftOut.push({ identity: file.identity, reason: 'unreadable' });
+          continue;
+        }
+        const text = file.text ?? await this.read(file.absolutePath!, maxBytes, !!onlyIdentities);
         if (text === undefined) {
           leftOut.push({ identity: file.identity, reason: 'unreadable' });
           continue;
@@ -165,7 +179,7 @@ export class ProjectScopeFiles {
   }
 
   /** Every file the scopes name, in reading order, each once. Reads no file. */
-  private async name(scopes: readonly ProjectScope[], editor: ActiveSelectionInfo | undefined): Promise<NamedFile[]> {
+  private async name(scopes: readonly ProjectScope[], editor: ActiveSelectionInfo | undefined, only?: ReadonlySet<string>): Promise<NamedFile[]> {
     const groups = [...new Set(scopes.flatMap((scope): ContextPathGroup[] =>
       scope.kind === 'group' ? [scope.group] : scope.kind === 'file' ? [scope.file.group] : []))];
     // One listing for the plan, asked only when a scope needs it.
@@ -178,32 +192,39 @@ export class ProjectScopeFiles {
       : undefined;
     const named = new Map<string, NamedFile>();
     const add = (file: NamedFile): void => {
-      if (!named.has(file.identity)) {
+      if ((!only || only.has(file.identity)) && !named.has(file.identity)) {
         named.set(file.identity, file);
       }
     };
     for (const [index, scope] of scopes.entries()) {
-      switch (scope.kind) {
-        case 'active-file':
-          add(activeFile(editor));
-          break;
-        case 'selection':
-          add(selectedText(editor));
-          break;
-        case 'group':
-          inReadingOrder(groupFiles(listed, scope, walk)).forEach((file) => add(this.listedFile(file)));
-          break;
-        case 'file':
-          add(this.listedFile(configuredFile(listed, scope.file.group, scope.file.path)));
-          break;
-        case 'pattern': {
-          const matched = await this.listed(() => this.ports.listing.listPatternFiles([scope.pattern.trim()]));
-          inReadingOrder(matched).forEach((file) => add(this.listedFile(file)));
-          break;
+      try {
+        switch (scope.kind) {
+          case 'active-file':
+            add(activeFile(editor));
+            break;
+          case 'selection':
+            add(selectedText(editor));
+            break;
+          case 'group':
+            inReadingOrder(groupFiles(listed, scope, walk)).forEach((file) => add(this.listedFile(file)));
+            break;
+          case 'file':
+            add(this.listedFile(configuredFile(listed, scope.file.group, scope.file.path)));
+            break;
+          case 'pattern': {
+            const matched = await this.listed(() => this.ports.listing.listPatternFiles([scope.pattern.trim()]));
+            inReadingOrder(matched).forEach((file) => add(this.listedFile(file)));
+            break;
+          }
+          case 'text':
+            add({ identity: `text\u0000${index}`, displayPath: scope.label, text: scope.text, lineOffset: 0, lines: 'text' });
+            break;
         }
-        case 'text':
-          add({ identity: `text\u0000${index}`, displayPath: scope.label, text: scope.text, lineOffset: 0, lines: 'text' });
-          break;
+      } catch (error) {
+        // A recovery can still verify the other original identities when this scope has disappeared.
+        const unavailable = error instanceof Refused
+          && ['no-selection', 'no-active-file', 'unknown-file', 'ambiguous-file', 'match-found-nothing'].includes(error.refusal.reason);
+        if (!only || !unavailable) throw error;
       }
     }
     return [...named.values()];
@@ -246,7 +267,7 @@ export class ProjectScopeFiles {
   }
 
   /** The file as strict UTF-8 text, a byte-order mark set aside; undefined when it cannot be read as text. */
-  private async read(absolutePath: string, maxBytes: number): Promise<string | undefined> {
+  private async read(absolutePath: string, maxBytes: number, omitOversize: boolean): Promise<string | undefined> {
     let bytes: Uint8Array;
     try {
       bytes = await this.ports.fileSystem.readFile(absolutePath);
@@ -255,6 +276,7 @@ export class ProjectScopeFiles {
     }
     // The size was checked from the listing; a file that grew since is refused by the bound, not read past it.
     if (bytes.byteLength > maxBytes) {
+      if (omitOversize) return undefined;
       throw new Refused({ reason: 'file-too-large', count: 1, largestBytes: bytes.byteLength, limit: maxBytes });
     }
     try {
@@ -282,6 +304,16 @@ function isExteriorPath(label: string): boolean {
  */
 export function projectScopeDisplayLabel(label: string, fsPath = ''): string {
   const given = label.trim();
+  // A remote editor can supply a URI as its label. Only the last path segment is displayable.
+  const uri = given || fsPath.trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(uri)) {
+    try {
+      const name = lastSegment(new URL(uri).pathname);
+      return name || 'Untitled';
+    } catch {
+      return 'Untitled';
+    }
+  }
   if (given.length > 0 && given !== fsPath.trim() && !isExteriorPath(given)) {
     return given;
   }

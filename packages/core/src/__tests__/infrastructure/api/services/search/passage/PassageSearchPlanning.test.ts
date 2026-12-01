@@ -15,6 +15,7 @@ import {
   RABBIT_CHAPTER,
   SYSTEM_MESSAGE,
   fillerParagraph,
+  resultOf,
   sourceFile
 } from '@/__tests__/infrastructure/api/services/search/passage/passageSearchFixtures';
 
@@ -72,6 +73,22 @@ describe('buildPassageSearchPlan', () => {
       reads: { calls: 2, inputTokens, outputTokens },
       leftOut: { unreadable: 0, unsplittable: 0, empty: 0 }
     });
+  });
+
+  it('prices only missing ranges and binds the live price, parent plan and skipped-file notice', () => {
+    const original = planOf(inputOf({ organize: true }));
+    const retry = { original, previous: resultOf([]), indices: [1], changedFiles: ['chapter-one.md'] };
+    const plan = planOf(inputOf({ retry }));
+    const tokens = estimateRequestTokens(passageSearchMessages(SYSTEM_MESSAGE, QUESTION, QUEEN_CHAPTER));
+    expect(plan.chunks).toEqual([original.chunks[1]]);
+    expect(plan.estimate).toMatchObject({ files: 1, calls: 1, inputTokens: tokens, outputTokens: bounds.typicalOutputTokens, changedFiles: retry.changedFiles });
+    expect(plan.estimate).not.toHaveProperty('organize');
+    expect(planOf(inputOf({ retry })).planKey).toBe(plan.planKey);
+    for (const repriced of [
+      inputOf({ retry, facts: { pricing: { ...PRICING, promptUsdPerToken: 0 } } }),
+      inputOf({ retry: { ...retry, original: { ...original, planKey: 'another' } } }),
+      inputOf({ retry: { ...retry, changedFiles: [] } })
+    ]) expect(planOf(repriced).planKey).not.toBe(plan.planKey);
   });
 
   it('adds the organizing pass as an allowance: one more call, its tokens apart from the reads', () => {

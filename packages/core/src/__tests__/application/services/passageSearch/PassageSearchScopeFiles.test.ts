@@ -99,6 +99,22 @@ describe('ProjectScopeFiles', () => {
       candidate('characters', 'cast/alice.md')
     ];
 
+    it('checks current scope membership and size before rereading only the requested identities', async () => {
+      const files = [
+        candidate('chapters', 'unchanged.md'), candidate('chapters', 'complete.md'),
+        candidate('chapters', 'grown.md', '/book', bounds.fileBytes + 1)
+      ];
+      const host = createHost({ listed: files });
+      const wanted = new Set(['/book/unchanged.md', '/book/grown.md', '/book/removed.md']);
+      const result = await host.scopeFiles.resolve([
+        { kind: 'file', file: { group: 'chapters', path: 'removed.md' } }, { kind: 'group', group: 'chapters' }
+      ], host.scopeFiles.editorNow(), bounds, wanted);
+      expect(result).toMatchObject({
+        kind: 'files', files: [{ identity: '/book/unchanged.md' }], leftOut: [{ identity: '/book/grown.md', reason: 'unreadable' }]
+      });
+      expect(host.readFile.mock.calls).toEqual([['/book/unchanged.md']]);
+    });
+
     it('asks for one listing per plan, naming every group a scope needs', async () => {
       const host = createHost({ listed });
       await filesOf(host, [{ kind: 'group', group: 'chapters' }, { kind: 'file', file: { group: 'characters', path: 'cast/alice.md' } }, { kind: 'group', group: 'chapters' }]);
