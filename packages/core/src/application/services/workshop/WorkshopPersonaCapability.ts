@@ -284,8 +284,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
     measures?: WorkshopMeasurePort
   ) {
     const selections = turn.selectedTexts ?? [];
+    const clip = turn.excerpt?.truncation;
     this.measureCapability = new WorkshopMeasureCapability(measures, {
-      excerpt: turn.excerpt?.text, selectedTexts: selections.map(item => item.content), signal: turn.signal
+      excerpt: turn.excerpt?.text,
+      ...(clip ? { excerptTruncation: { pinnedWords: clip.pinnedWords, totalWords: clip.totalWords } } : {}),
+      selectedTexts: selections.map(item => item.content), signal: turn.signal
     }, selections.flatMap(({ truncation }, index) => truncation ? [{
       selection: index + 1, keptWords: truncation.keptWords, totalWords: truncation.totalWords
     }] : []));

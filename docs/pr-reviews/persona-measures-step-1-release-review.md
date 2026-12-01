@@ -14,14 +14,14 @@ Status legend: **Open** = act before release, or decide to defer · **Deferred**
 
 | ID | Sev | Title | Where | Status |
 |---|---|---|---|---|
-| P2-1 | P2 | A head-slice excerpt is measured as if it were whole; no clipping note | `packages/core/src/application/services/workshop/WorkshopPersonaCapability.ts:288` | Open |
-| P2-2 | P2 | The fixed 24-row page cap, not the window, makes long sentence tables unreachable within one turn | `packages/core/src/application/services/workshop/measure/WorkshopMeasureCapability.ts:108` | Open |
-| P2-3 | P2 | Typical manuscripts exceed the 32-file / 64 KiB limits, and the refusal drops the count | `packages/core/src/infrastructure/api/services/measurement/ProjectWorkshopMeasures.ts:92` | Open |
-| P3-1 | P3 | The pause splitter ignores `…` (U+2026) but splits `...`, and splits decimals | `packages/core/src/tools/measure/measureSentences.ts:42` | Open |
-| P3-2 | P3 | An excerpt and its own file (or excerpt and Selected Text) are counted twice | `packages/core/src/infrastructure/api/services/measurement/ProjectWorkshopMeasures.ts:33` | Open |
-| P3-3 | P3 | The shared resolver's scope cap rose from 12 to 14 for every caller | `apps/vscode-extension/src/extension.ts:539` | Open |
-| P3-4 | P3 | Multi-root parity: the Metrics tab merges same-named files across roots; measures don't | `packages/core/src/infrastructure/text/TextSourceResolver.ts:96,127` | Open |
-| P3-5 | P3 | The help says a measurement "incurs no extra model charge" | `packages/core/resources/help/workshop.md:183` | Open |
+| P2-1 | P2 | A head-slice excerpt is measured as if it were whole; no clipping note | `packages/core/src/application/services/workshop/WorkshopPersonaCapability.ts:288` | **Addressed** · Clipped excerpts keep pinned and original word counts on each page and in published receipts. The receipt points to the full file. |
+| P2-2 | P2 | The fixed 24-row page cap, not the window, makes long sentence tables unreachable within one turn | `packages/core/src/application/services/workshop/measure/WorkshopMeasureCapability.ts:108` | **Addressed** · Raised the candidate page ceiling to 200 while keeping both token windows. The chapter regression follows each emitted continuation. |
+| P2-3 | P2 | Typical manuscripts exceed the 32-file / 64 KiB limits, and the refusal drops the count | `packages/core/src/infrastructure/api/services/measurement/ProjectWorkshopMeasures.ts:92` | **Addressed** · Counting reads admit 100 sources and 1 MiB per source. Limit refusals report counts or bytes and explain how to narrow the call. |
+| P3-1 | P3 | The pause splitter ignores `…` (U+2026) but splits `...`, and splits decimals | `packages/core/src/tools/measure/measureSentences.ts:42` | **Addressed** · Literal pause tests cover Unicode ellipsis, ASCII double hyphens and decimal points with original offsets. |
+| P3-2 | P3 | An excerpt and its own file (or excerpt and Selected Text) are counted twice | `packages/core/src/infrastructure/api/services/measurement/ProjectWorkshopMeasures.ts:33` | **Addressed** · The grammar and help describe overlap among pinned text, attached selections and catalog files. |
+| P3-3 | P3 | The shared resolver's scope cap rose from 12 to 14 for every caller | `apps/vscode-extension/src/extension.ts:539` | **Addressed** · The shared scope cap defaults to 12. Caller policy handles Selected Text expansion inside measurements. |
+| P3-4 | P3 | Multi-root parity: the Metrics tab merges same-named files across roots; measures don't | `packages/core/src/infrastructure/text/TextSourceResolver.ts:96,127` | **Addressed** · Okey kept root-aware measurement identity. Ada recorded the independent [Metrics follow-up](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.18.0/.todo/tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md). |
+| P3-5 | P3 | The help says a measurement "incurs no extra model charge" | `packages/core/resources/help/workshop.md:183` | **Addressed** · The grammar and help distinguish local computation from input tokens on a later model call. |
 
 ## Verification
 

@@ -895,9 +895,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     analysisRunsPerTurn: 2
   },
   workshopMeasure: {
-    scopes: 8, files: 32, fileBytes: 64 * 1024,
+    scopes: 8, files: 100, fileBytes: 1024 * 1024,
     targets: 8, targetCharacters: 120,
-    rows: 24, unknownWindowTokens: 1200, textCharacters: 160
+    rows: 200, unknownWindowTokens: 1200, textCharacters: 160
   },
   workshopResource: {
     queryCharacters: 200,

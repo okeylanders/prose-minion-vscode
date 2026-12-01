@@ -32,6 +32,42 @@ describe('measured sentence ids, source offsets and spoken pauses', () => {
     expect(measureSentences('; — ;', 1)[0].pauses).toEqual([]);
   });
 
+  it('places a breath at either spelling of an ellipsis', () => {
+    const prose = 'She paused… then went on.';
+    const [sentence] = measureSentences(prose, 1);
+    expect(sentence.pauses).toEqual([{ start: 0, end: 10, words: 2 }, { start: 12, end: 24, words: 3 }]);
+    for (const text of [prose, 'She paused... then went on.']) {
+      expect(measureSentences(text, 1).flatMap(row => row.pauses.map(({ start, end }) => text.slice(start, end))))
+        .toEqual(['She paused', 'then went on']);
+    }
+  });
+
+  it('places a breath at contiguous ASCII hyphens and keeps a single hyphen in a compound', () => {
+    const text = 'A tea-cup--then---nothing.';
+    expect(measureSentences(text, 2)).toEqual([{
+      id: 'F2:S1', start: 0, end: 26, words: 2,
+      pauses: [{ start: 0, end: 9, words: 2 }, { start: 11, end: 15, words: 1 }, { start: 18, end: 25, words: 1 }]
+    }]);
+  });
+
+  it('keeps a decimal point inside the same sentence and breath, preserving source offsets and the final stop', () => {
+    const text = 'Tea: 3.5 cups. Set it down.';
+    expect(measureSentences(text, 3)).toEqual([
+      { id: 'F3:S1', start: 0, end: 14, words: 3, pauses: [{ start: 0, end: 13, words: 3 }] },
+      { id: 'F3:S2', start: 14, end: 27, words: 3, pauses: [{ start: 15, end: 26, words: 3 }] }
+    ]);
+    expect(measureSentenceRows(text, 3)[0]).toContain('Tea: 3.5 cups.');
+  });
+
+  it('protects every point between consecutive numeric components and leaves a real ellipsis after them intact', () => {
+    const text = '𐐀. 1.2.34 cats... End.';
+    expect(measureSentences(text, 1).map(({ start, end, pauses }) => [start, end, pauses])).toEqual([
+      [0, 3, [{ start: 0, end: 2, words: 1 }]],
+      [3, 18, [{ start: 4, end: 15, words: 2 }]],
+      [18, 23, [{ start: 19, end: 22, words: 1 }]]
+    ]);
+  });
+
   it('presents the full word count even when the quote ends at the character ceiling', () => {
     const limit = PROMPT_BUDGETS.workshopMeasure.textCharacters;
     const prefix = '𐐀'.repeat(limit - 1);

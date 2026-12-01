@@ -9,7 +9,7 @@ import { PASSAGE_SEARCH_ENDINGS, PASSAGE_SEARCH_REFUSALS, type PassageSearchRefu
 import { describePassageSearchEnding, describePassageSearchLeftOut, passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
-import type { ProjectScope, ProjectScopeFaultReason } from '@/application/services/projectScopes/ProjectScope';
+import type { ProjectScope, ProjectScopeFault } from '@/application/services/projectScopes/ProjectScope';
 import type { ProjectScopeEditorSnapshot, ProjectScopeFilesOutcome } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 const bounds = PROMPT_BUDGETS.passageSearch;
@@ -56,7 +56,7 @@ describe('ProjectPassageSearchEngine.plan', () => {
     const outcome = await engine.plan(request({ question: `  ${QUESTION}\n`, organize: true }));
     expect(outcome).toEqual({ kind: 'planned', plan: { planKey: 'key' } });
     expect(order).toEqual(['editor', 'model', 'files']);
-    expect(resolve).toHaveBeenCalledWith([GROUP], editorNow.mock.results[0].value);
+    expect(resolve).toHaveBeenCalledWith([GROUP], editorNow.mock.results[0].value, bounds);
     expect(service.plan).toHaveBeenCalledWith({
       model: 'placeholder/passage-model',
       question: QUESTION,
@@ -102,11 +102,14 @@ describe('ProjectPassageSearchEngine.plan', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
-  it.each<ProjectScopeFaultReason>([
-    'too-many-files', 'file-too-large', 'unknown-file', 'ambiguous-file', 'no-selection', 'no-active-file', 'catalog-unreadable'
-  ])('passes on the scope reader\'s %s', async (reason) => {
-    const { engine, service } = createEngine({ resolved: { kind: 'refused', refusal: { reason, count: 3 } } });
-    expect(await refusalOf(engine, request())).toBe(reason);
+  it.each<ProjectScopeFault>([
+    { reason: 'too-many-files', count: bounds.files + 1, limit: bounds.files },
+    { reason: 'file-too-large', count: 3, largestBytes: bounds.fileBytes + 1, limit: bounds.fileBytes },
+    { reason: 'unknown-file' }, { reason: 'ambiguous-file' }, { reason: 'no-selection' },
+    { reason: 'no-active-file' }, { reason: 'catalog-unreadable' }
+  ])("passes on the scope reader's $reason", async (refusal) => {
+    const { engine, service } = createEngine({ resolved: { kind: 'refused', refusal } });
+    expect(await refusalOf(engine, request())).toBe(refusal.reason);
     expect(service.plan).not.toHaveBeenCalled();
   });
 

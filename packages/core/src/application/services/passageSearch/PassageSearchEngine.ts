@@ -17,6 +17,7 @@
  * Logs carry counts and closed reasons only (D22).
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { LogSink } from '@/platform';
 import type {
   PassageSearchPlan,
@@ -66,7 +67,7 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
     if (!model) {
       return this.refused(passageSearchRefusal('no-key'), request);
     }
-    const resolved = await this.scopeFiles.resolve(request.scopes, editor);
+    const resolved = await this.scopeFiles.resolve(request.scopes, editor, PROMPT_BUDGETS.passageSearch);
     if (resolved.kind === 'refused') {
       const { reason, count } = resolved.refusal;
       return this.refused(passageSearchRefusal(reason, count), request);

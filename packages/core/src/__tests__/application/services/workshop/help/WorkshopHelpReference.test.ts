@@ -70,6 +70,9 @@ describe('the shipped help reference', () => {
     expect(result.content).toContain('pause lengths in words');
     expect(result.content).toContain('Phrases and clusters stay within their source');
     expect(result.content).toContain('Each page uses the original measurement');
+    expect(result.content).toContain('Those counts cover the retained portion');
+    expect(result.content).toContain('catalog path in place of the excerpt');
+    expect(result.content).toContain('the shared words count again');
     expect(result.content).toContain("Once the persona's reply commits");
   });
 

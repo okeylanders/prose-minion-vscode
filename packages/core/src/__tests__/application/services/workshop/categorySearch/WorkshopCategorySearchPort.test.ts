@@ -1,3 +1,4 @@
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';
 import { formatCategorySearchAsMarkdown } from '@shared/utils/categorySearchReport';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
@@ -40,7 +41,7 @@ it('resolves only the scoped input and prices without dispatch, and binds omitte
   expect(await port.plan(card, undefined)).toMatchObject({ reason: 'plan-refused' });
   expect(files.resolve).not.toHaveBeenCalled();
   const first = await port.plan(card, 'Storm rain');
-  expect(files.resolve).toHaveBeenCalledWith([{ kind: 'text', label: 'Excerpt', text: 'Storm rain' }], { editor: undefined });
+  expect(files.resolve).toHaveBeenCalledWith([{ kind: 'text', label: 'Excerpt', text: 'Storm rain' }], { editor: undefined }, PROMPT_BUDGETS.passageSearch);
   expect(service.plan).toHaveBeenCalledWith(expect.objectContaining({
     files: [{ identity: 'excerpt', relative: 'Excerpt', text: 'Storm rain' }]
   }));
