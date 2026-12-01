@@ -28,7 +28,8 @@ A persona can't measure a long text to the end.
    - Pass the truncation into `WorkshopMeasureContext`. Give the result the same line, metadata and `partial` status a clipped Selected Text gets, and point to `<path>` for the whole file.
    - **Test:** add the case to `WorkshopMeasureSelectionExtent.test.ts`.
 3. **P2-3: the file limits, and a refusal that says them.**
-   - **Default (Okey may change it):** raise `workshopMeasure.files` to 100 and `fileBytes` to 1 MiB, enough for a 40-chapter group or a one-file manuscript. These measures are linear and run locally, and the Metrics tab already reads that much on the host.
+   - **Decided (Okey, 2026-12-01): for the counting measures** (`stats`, `flags`, `frequency`, `search`), raise `workshopMeasure.files` to 100 and `fileBytes` to 1 MiB. That's enough for a 40-chapter group or a one-file manuscript. These measures are linear and run locally, and the Metrics tab already reads that much on the host.
+   - **Not for cadence.** Scansion is never run over a whole novel. B3b gives `measure.cadence` its own, smaller bound. Until then, nothing on this branch reaches cadence.
    - Whatever the limits are, the refusal states the count and the limit, and suggests `match` ("41 files; a measurement reads at most 32. Narrow the group with match.").
    - The grammar and the help state the limits, held by the sync test.
    - Time a 1 MiB manuscript through `measure.frequency` (the tagger) and record it in the PR.
@@ -55,6 +56,7 @@ Merge B3a into `epic/persona-measures` on green, then merge `epic/persona-measur
 
   Decide the exact flag rule in the ADR amendment, and take a default if it's a judgment call. Don't invent thresholds the scan doesn't already have.
 - **`sentences`, the default:** one compact row per sentence: its id, syllables, terminal stress, twin, and the sentence's stress map (chunked as now), plus counts of sags, breaths and pileups. No per-word rows.
+- **Cadence's own bound (Okey, 2026-12-01: never a whole novel).** Add it first in B3b, before the views, because merging B3a raises the shared limits. A cadence call reads at most **64 KiB in total** across all its scopes, which is about 11,000 words: one long chapter. It is not 64 KiB per file. Put it in `PROMPT_BUDGETS.workshopMeasure` (for example `cadenceBytes`), checked after the scopes resolve. The refusal states the total and the bound, and suggests one chapter or passage at a time. The grammar and the help say it, held by the sync test.
 - **`words`:** today's full rows, given only for sentence ids the call names (`<sentence>`, repeatable, bounded in `PROMPT_BUDGETS`). Leaving them out is a refusal in host words.
 - **The grammar** teaches the order: a chapter's `summary` first, then `sentences` or `words` for the ids the persona means to cite.
 - **The help section** says the same.
