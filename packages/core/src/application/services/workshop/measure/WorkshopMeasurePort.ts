@@ -1,10 +1,9 @@
 import type { WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabilities';
-import type { WorkshopExcerptTruncation } from '@messages';
 
 /** Immutable values supplied by the participant turn. A selected body comes only from its actual send. */
 export interface WorkshopMeasureContext {
   readonly excerpt?: string;
-  readonly excerptTruncation?: Readonly<WorkshopExcerptTruncation>;
+  readonly excerptTruncation?: { readonly pinnedWords: number; readonly totalWords: number };
   readonly selectedTexts: readonly string[];
   readonly signal: AbortSignal;
 }
