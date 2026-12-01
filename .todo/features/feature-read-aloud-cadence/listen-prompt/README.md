@@ -1,7 +1,7 @@
 # Cadence: the Listen prompt (draft)
 
 **Date:** 2026-12-01
-**Status:** Draft, for Okey's review with [the design](../design.md). No product code.
+**Status:** Draft, approved by Okey with [the design](../design.md) on 2026-12-01. No product code yet.
 **Becomes:** `packages/core/resources/system-prompts/cadence-listen/`, as the numbered files here.
 
 | File | What it is |
@@ -81,7 +81,7 @@ frame theirs:
 | `stance` | `serves` or `works-against` | Whether the rhythm does the moment's work. |
 | `reading` | text | What the rhythm does to the moment, and why. |
 | `suggestion` | text or `null` | Only with `works-against`: one way it could go, as a possibility. |
-| `line` | text or `null` | Only beside a `suggestion`: wording for one cited sentence. **The host measures it** and draws its marks ([design Q6](../design.md#open-questions)). |
+| `line` | text or `null` | Only beside a `suggestion`: wording for one cited sentence. **The host measures it** and draws its marks ([design Q6](../design.md#decisions-q1q10)). |
 
 Read through `parseModelJson`, and `salvageModelJson` at the output ceiling:
 the claims that finished are kept, and the view says the reply was cut off.
@@ -181,7 +181,7 @@ Never in the prompt, and still in `PROMPT_BUDGETS.cadence.listen`:
 | Key | Meaning | Proposed |
 |---|---|---|
 | `claimsCeiling` | Claims kept; the rest are dropped and counted | 12 |
-| `passageWords` | The most Listen reads ([design Q4](../design.md#open-questions)) | 1,500 |
+| `passageWords` | The most Listen reads ([design Q4](../design.md#decisions-q1q10)) | 1,500 |
 | `outputTokens` | The reply's ceiling | 3,000 |
 | `typicalOutputTokens` | The reply the estimate prices | 700 |
 

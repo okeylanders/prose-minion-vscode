@@ -1,7 +1,7 @@
 # Feature: Read Aloud, Measured Cadence for Prose
 
 **Date Identified:** 2026-11-20
-**Status:** Step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md). The engine and `measure.cadence` (B1, B2) are built on `epic/persona-measures-scansion`; B3 is in progress. **Sprint C's design (the sidebar tool and Listen's prompt) awaits Okey's approval** (2026-12-01): see [Design (C)](#design-c). Nothing of C is built.
+**Status:** Step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md). The engine and `measure.cadence` (B1, B2) are built on `epic/persona-measures-scansion`; B3 is in progress. **Okey approved sprint C's design (the sidebar tool and Listen's prompt) on 2026-12-01,** with every recommendation in its Q1–Q10 taken: see [Design (C)](#design-c). Nothing of C is built.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-20, after a Workshop exchange where reading a line aloud made him add a syllable
 
@@ -109,10 +109,10 @@ trips. Recommended: both, in this order.
 
 ## Design (C)
 
-**Status:** proposed 2026-12-01, for Okey's review. No product code.
+**Status:** approved by Okey, 2026-12-01. No product code yet.
 
 - [The on-screen design](design.md): every state with its copy and
-  accessible names, and open questions Q1–Q10.
+  accessible names, and decisions Q1–Q10.
 - [The Listen prompt draft](listen-prompt/README.md): the numbered prompt
   files, the request and reply shapes, the phrasing fences and one worked
   example built from the engine's own figures.
