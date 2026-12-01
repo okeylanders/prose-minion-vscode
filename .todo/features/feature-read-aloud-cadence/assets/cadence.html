@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cadence in the sidebar (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #31, sprint C: Cadence, a Metrics tool in the
+  sidebar, and its paid Listen reading.
+
+  It links the sidebar's real stylesheets, so the tab bars, boxes, buttons,
+  the estimate line and the progress bar are drawn by the product's own
+  rules. The sidebar follows the VS Code theme by default
+  ([data-pm-theme="follow"]); the two wrappers below stand in for VS Code's
+  Dark Modern and Light Modern variables. Only the rules under "PROPOSED"
+  are new. Everything under "MOCKUP ONLY" is the page around the frames.
+
+  The passage is made up, with Alice-style names. Its figures are the
+  engine's: scanCadenceSource on epic/persona-measures-scansion (6cdd6fa9),
+  embedded below as DATA. The logo is a placeholder tile.
+
+  Render: node .todo/features/feature-read-aloud-cadence/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/passageSearch.css">
+<style>
+/* ============================================================
+   PROPOSED: the rules Cadence would add (styles/cadence.css).
+   Plain CSS on the sidebar's tokens, which follow the VS Code
+   theme. Nothing above the Chromium 114 floor.
+   ============================================================ */
+
+/* Four Metrics tools do not fit one row of a narrow sidebar: two rows of two. */
+@media (max-width: 380px) {
+  .pm-seg.pm-seg-four { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
+.frame.narrow .pm-seg.pm-seg-four { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } /* mockup: frames are not viewports */
+
+/* The source box: what was read, said in one line. */
+.pm-cad-source-line {
+  margin: 10px 0 0;
+  font: 11.5px var(--pm-mono);
+  color: var(--pm-muted);
+  overflow-wrap: anywhere;
+}
+.pm-cad-source-line b { color: var(--pm-text); font-weight: 600; }
+.pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
+
+/* The measured view. Prose reads as prose, so the words are sans. */
+.pm-cad-view { padding: 14px; }
+.pm-cad-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pm-cad-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-head p { margin: 3px 0 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }
+
+.pm-cad-note {
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pm-text-2);
+}
+.pm-cad-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground, var(--pm-link));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The key: every mark with its word, and the four overlays as switches. */
+.pm-cad-key { margin-top: 10px; border-top: 1px solid var(--pm-border-soft); padding-top: 8px; }
+.pm-cad-key summary { cursor: pointer; font: 500 10.5px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-key ul { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--pm-text-2); }
+.pm-cad-key li, .pm-cad-key label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pm-cad-key input { margin: 0; accent-color: var(--pm-primary); }
+.pm-cad-key .pm-cad-limits { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--pm-muted); }
+.pm-cad-key .pm-cad-b { height: 14px; }
+
+/* Sentences. */
+.pm-cad-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.pm-cad-s {
+  position: relative;
+  padding: 8px 8px 6px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--pm-r-input) var(--pm-r-input) 0;
+}
+.pm-cad-s + .pm-cad-s { margin-top: 4px; }
+.pm-cad-s-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-id {
+  min-width: 26px;
+  padding: 1px 5px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 4px;
+  background: var(--pm-surface);
+  color: var(--pm-text);
+  font: 600 11px var(--pm-mono);
+  cursor: pointer;
+}
+.pm-cad-id:focus-visible, .pm-cad-word:focus-visible, .pm-cad-claim-show:focus-visible, .pm-cad-syl:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-ring));
+  outline-offset: 1px;
+}
+.pm-cad-end { display: inline-flex; align-items: center; gap: 4px; }
+.pm-cad-tag { padding: 0 5px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); color: var(--pm-text-2); white-space: nowrap; }
+
+/* A twin pair shares a double rule down its left edge, and each names the other. */
+.pm-cad-s.is-twin { border-left: 3px double var(--pm-text-2); border-radius: 0; }
+.pm-cad-s.is-twin + .pm-cad-s.is-twin { margin-top: 0; }
+
+/* The line: each word stands over its own beats, and words wrap as words. */
+.pm-cad-line { margin: 7px 0 0; font: 14px/1.2 var(--pm-sans); color: var(--pm-text); }
+.pm-cad-w { display: inline-flex; flex-direction: column; align-items: center; margin: 0 0.14em 7px; vertical-align: top; }
+.pm-cad-wt { white-space: nowrap; }
+.pm-cad-word { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* Beats. Shape and size carry the meaning; colour only repeats it. */
+.pm-cad-b { display: inline-flex; align-items: stretch; justify-content: center; height: 16px; }
+.pm-cad-b u { display: inline-flex; align-items: center; justify-content: center; min-width: 11px; border-bottom: 2px solid transparent; text-decoration: none; }
+.pm-cad-b i { display: block; box-sizing: border-box; flex: none; }
+.pm-cad-b .b1 { width: 8px; height: 8px; border-radius: 50%; background: var(--pm-text); }
+.pm-cad-b .b2 { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--pm-text); }
+.pm-cad-b .b0 { width: 4px; height: 4px; border-radius: 50%; background: var(--pm-muted); }
+.pm-cad-b .bq { width: 10px; height: 12px; border: 1px dashed var(--pm-text-2); border-radius: 3px; color: var(--pm-text); font: 700 9px/10px var(--pm-mono); font-style: normal; text-align: center; }
+
+/* Unknown stress: the word is dotted, and its beats are question marks. */
+.pm-cad-w.is-unknown .pm-cad-wt { text-decoration: underline dotted; text-underline-offset: 3px; }
+/* From the project's list: a plain underline, and the key says so. */
+.pm-cad-w.is-project .pm-cad-wt { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* A sag: a rule under the run of weak beats, beat by beat. */
+.pm-cad-b u.in-sag { border-bottom-color: var(--pm-text); }
+
+/* A pileup: an undertie between the two words whose consonants meet. */
+.pm-cad-tie { display: inline-block; width: 12px; height: 6px; margin: 13px -0.34em 0; vertical-align: top; border: 1.5px solid var(--pm-text-2); border-top: 0; border-radius: 0 0 8px 8px; box-sizing: border-box; }
+.pm-cad-tie.heavy { border-width: 2.5px; border-color: var(--pm-text); }
+
+/* A breath ends: a short stroke after the last beat before the pause. */
+.pm-cad-w.breath-end .pm-cad-b::after { content: ""; margin: 2px 0 2px 4px; border-right: 1.5px solid var(--pm-muted); }
+/* Breath lengths, drawn to scale, for a sentence with more than one. */
+.pm-cad-breaths { display: flex; gap: 2px; margin: 0 0 2px; }
+.pm-cad-breaths span { min-width: 18px; padding: 1px 0; border: 1px solid var(--pm-border-2); border-radius: 3px; text-align: center; font: 10px var(--pm-mono); color: var(--pm-muted); }
+
+/* A sentence a claim cites, and the one lit now. */
+.pm-cad-ref { padding: 0 5px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); background: none; color: var(--pm-text-2); font: 11px var(--pm-mono); cursor: pointer; white-space: nowrap; }
+.pm-cad-s.is-lit { border-left: 3px solid var(--pm-primary); background: color-mix(in srgb, var(--pm-primary) 11%, transparent); }
+.pm-cad-s.is-lit .pm-cad-id, .pm-cad-claim.is-lit .pm-cad-id { background: var(--pm-primary); border-color: var(--pm-primary); color: var(--pm-primary-text); }
+
+/* The pronunciation sheet, inline under the sentence that holds the word. */
+.pm-cad-sheet { margin: 4px 0 8px; padding: 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-card); background: var(--pm-surface); }
+.pm-cad-sheet h4 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-sheet p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
+.pm-cad-sheet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--pm-text-2); }
+.pm-cad-step { width: 24px; height: 24px; padding: 0; border: 1px solid var(--pm-border-2); border-radius: 4px; background: var(--pm-inset); color: var(--pm-text); font: 600 13px var(--pm-mono); cursor: pointer; }
+.pm-cad-syl { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); color: var(--pm-text); font: 12px var(--pm-sans); cursor: pointer; }
+.pm-cad-sheet .pm-ps-actions .btn { padding: 7px 12px; }
+.pm-cad-names { margin: 10px 0 0; border-top: 1px solid var(--pm-border-soft); padding-top: 8px; font-size: 12px; color: var(--pm-text-2); }
+.pm-cad-names summary { cursor: pointer; font: 500 10.5px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-names ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.pm-cad-names li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
+.pm-cad-names li span:first-child { font-weight: 600; color: var(--pm-text); }
+
+/* Listen. */
+.pm-cad-listen .model-selector { margin: 10px 0 0; }
+.pm-cad-claims-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.pm-cad-claims-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-claims-head p { margin: 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-claims { margin: 10px 0 0; padding: 0; list-style: none; }
+.pm-cad-claim { padding: 9px 10px; border: 1px solid var(--pm-border); border-left-width: 3px; border-radius: var(--pm-r-input); background: var(--pm-surface); }
+.pm-cad-claim + .pm-cad-claim { margin-top: 8px; }
+/* Stance: the words say it; the mark and the edge repeat it. Solid for serves, dashed for works against. */
+.pm-cad-claim.serves { border-left-style: solid; border-left-color: var(--vscode-testing-iconPassed, var(--pm-green)); }
+.pm-cad-claim.against { border-left-style: dashed; border-left-color: var(--vscode-editorWarning-foreground, var(--pm-amber)); }
+.pm-cad-claim.is-lit { box-shadow: 0 0 0 1px var(--pm-primary); }
+.pm-cad-claim-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.pm-cad-claim-show { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--pm-text); font: 600 12.5px var(--pm-sans); cursor: pointer; text-align: left; }
+.pm-cad-stance-mark { width: 9px; height: 9px; transform: rotate(45deg); box-sizing: border-box; flex: none; }
+.serves .pm-cad-stance-mark { background: var(--vscode-testing-iconPassed, var(--pm-green)); }
+.against .pm-cad-stance-mark { border: 2px solid var(--vscode-editorWarning-foreground, var(--pm-amber)); }
+.pm-cad-chips { display: inline-flex; gap: 4px; }
+.pm-cad-measure { margin: 7px 0 0; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-measure b { color: var(--pm-text-2); font-weight: 600; }
+.pm-cad-claim p.pm-cad-moment, .pm-cad-claim p.pm-cad-reading { margin: 6px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); }
+.pm-cad-moment b { color: var(--pm-text); }
+.pm-cad-reading { color: var(--pm-text) !important; }
+.pm-cad-suggest { margin: 8px 0 0; padding: 7px 9px; border-radius: var(--pm-r-input); background: var(--pm-inset); }
+.pm-cad-suggest > span { font: 500 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-suggest > p { margin: 4px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); }
+.pm-cad-suggest .pm-cad-line { margin-top: 8px; font-size: 13.5px; }
+.pm-cad-suggest .pm-cad-measured { margin: 0; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-filter { margin-top: 10px; }
+.pm-cad-filter .pm-seg-btn { padding: 6px 4px; font-size: 12px; }
+.pm-cad-alert { border-left-color: var(--vscode-editorError-foreground, var(--pm-red)); }
+.pm-cad-quiet { padding: 18px 12px; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--pm-muted); }
+.pm-cad-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13px; }
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames, the stand-ins for
+   VS Code's theme variables, and Tailwind's few utilities.
+   ============================================================ */
+html, body { margin: 0; background: #6b6b6b; }
+body { padding: 24px; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+#root { height: auto; overflow: visible; }
+.state { display: inline-flex; align-items: flex-start; gap: 14px; padding: 14px; margin: 0 0 28px; background: #6b6b6b; }
+.frame-wrap { display: flex; flex-direction: column; gap: 6px; }
+.frame-cap { font: 600 11px ui-monospace, Menlo, monospace; color: #f2f2f2; }
+.frame { border-radius: 4px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.frame .app-container { height: auto; overflow: visible; }
+.frame .app-main { overflow: visible; }
+.vsc-dark {
+  --vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc; --vscode-descriptionForeground: #9d9d9d;
+  --vscode-disabledForeground: #7d7d7d; --vscode-button-background: #0078d4; --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: #026ec1; --vscode-button-secondaryBackground: #313131; --vscode-button-secondaryForeground: #cccccc;
+  --vscode-textLink-foreground: #4daafc; --vscode-focusBorder: #0078d4; --vscode-testing-iconPassed: #73c991;
+  --vscode-editorWarning-foreground: #cca700; --vscode-editorError-foreground: #f14c4c;
+}
+.vsc-light {
+  --vscode-editor-background: #ffffff; --vscode-foreground: #3b3b3b; --vscode-descriptionForeground: #616161;
+  --vscode-disabledForeground: #8a8a8a; --vscode-button-background: #005fb8; --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: #0258a8; --vscode-button-secondaryBackground: #e5e5e5; --vscode-button-secondaryForeground: #3b3b3b;
+  --vscode-textLink-foreground: #005fb8; --vscode-focusBorder: #005fb8; --vscode-testing-iconPassed: #388a34;
+  --vscode-editorWarning-foreground: #bf8803; --vscode-editorError-foreground: #e51400;
+}
+.frame .mb-4 { margin-bottom: 16px; }
+.frame .field-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+.frame .pm-logo { font: 700 15px ui-monospace, monospace; color: #e0673a; }
+.frame .pm-tab-icon svg { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.frame .model-selector-label { display: block; margin-bottom: 6px; }
+.focus-demo { outline: 2px solid var(--vscode-focusBorder); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const DATA = {"a":{"text":"The Rabbit set the saucer down. The Hatter pushed the letter back. Nobody spoke. Alice looked at the Duchess of Quillaby’s cramped script, and at the corner of the envelope, where the wax had cracked across the seal. It was addressed to her. “You could open it,” said the Hatter, “or you could not.” She opened it.","sentences":[{"id":"F1:S1","start":0,"end":31,"syllables":8,"stress":"01010101","twin":null,"sags":[],"terminal":"stressed","words":[{"start":0,"end":3,"stress":"0","origin":"dictionary","text":"The"},{"start":4,"end":10,"stress":"10","origin":"dictionary","text":"Rabbit"},{"start":11,"end":14,"stress":"1","origin":"dictionary","text":"set"},{"start":15,"end":18,"stress":"0","origin":"dictionary","text":"the"},{"start":19,"end":25,"stress":"10","origin":"dictionary","text":"saucer"},{"start":26,"end":30,"stress":"1","origin":"dictionary","text":"down"}],"breaths":[{"start":0,"end":30,"syllables":8}],"pileups":[]},{"id":"F1:S2","start":31,"end":66,"syllables":8,"stress":"01010101","twin":"F1:S1","sags":[],"terminal":"stressed","words":[{"start":32,"end":35,"stress":"0","origin":"dictionary","text":"The"},{"start":36,"end":42,"stress":"10","origin":"dictionary","text":"Hatter"},{"start":43,"end":49,"stress":"1","origin":"dictionary","text":"pushed"},{"start":50,"end":53,"stress":"0","origin":"dictionary","text":"the"},{"start":54,"end":60,"stress":"10","origin":"dictionary","text":"letter"},{"start":61,"end":65,"stress":"1","origin":"dictionary","text":"back"}],"breaths":[{"start":32,"end":65,"syllables":8}],"pileups":[{"leftEnd":49,"consonants":3}]},{"id":"F1:S3","start":66,"end":80,"syllables":4,"stress":"1221","twin":null,"sags":[],"terminal":"stressed","words":[{"start":67,"end":73,"stress":"122","origin":"dictionary","text":"Nobody"},{"start":74,"end":79,"stress":"1","origin":"dictionary","text":"spoke"}],"breaths":[{"start":67,"end":79,"syllables":4}],"pileups":[]},{"id":"F1:S4","start":80,"end":216,"syllables":32,"stress":"10100100???110001000102101010001","twin":null,"sags":[{"start":14,"length":3},{"start":18,"length":3},{"start":29,"length":3}],"terminal":"stressed","words":[{"start":81,"end":86,"stress":"10","origin":"dictionary","text":"Alice"},{"start":87,"end":93,"stress":"1","origin":"dictionary","text":"looked"},{"start":94,"end":96,"stress":"0","origin":"dictionary","text":"at"},{"start":97,"end":100,"stress":"0","origin":"dictionary","text":"the"},{"start":101,"end":108,"stress":"10","origin":"dictionary","text":"Duchess"},{"start":109,"end":111,"stress":"0","origin":"dictionary","text":"of"},{"start":112,"end":122,"stress":"???","origin":"fallback","text":"Quillaby’s"},{"start":123,"end":130,"stress":"1","origin":"dictionary","text":"cramped"},{"start":131,"end":137,"stress":"1","origin":"dictionary","text":"script"},{"start":139,"end":142,"stress":"0","origin":"dictionary","text":"and"},{"start":143,"end":145,"stress":"0","origin":"dictionary","text":"at"},{"start":146,"end":149,"stress":"0","origin":"dictionary","text":"the"},{"start":150,"end":156,"stress":"10","origin":"dictionary","text":"corner"},{"start":157,"end":159,"stress":"0","origin":"dictionary","text":"of"},{"start":160,"end":163,"stress":"0","origin":"dictionary","text":"the"},{"start":164,"end":172,"stress":"102","origin":"dictionary","text":"envelope"},{"start":174,"end":179,"stress":"1","origin":"dictionary","text":"where"},{"start":180,"end":183,"stress":"0","origin":"dictionary","text":"the"},{"start":184,"end":187,"stress":"1","origin":"dictionary","text":"wax"},{"start":188,"end":191,"stress":"0","origin":"dictionary","text":"had"},{"start":192,"end":199,"stress":"1","origin":"dictionary","text":"cracked"},{"start":200,"end":206,"stress":"00","origin":"dictionary","text":"across"},{"start":207,"end":210,"stress":"0","origin":"dictionary","text":"the"},{"start":211,"end":215,"stress":"1","origin":"dictionary","text":"seal"}],"breaths":[{"start":81,"end":137,"syllables":13},{"start":139,"end":172,"syllables":10},{"start":174,"end":215,"syllables":9}],"pileups":[{"leftEnd":130,"consonants":6},{"leftEnd":187,"consonants":3},{"leftEnd":191,"consonants":3}]},{"id":"F1:S5","start":216,"end":241,"syllables":6,"stress":"000100","twin":null,"sags":[{"start":1,"length":3}],"terminal":"weak","words":[{"start":217,"end":219,"stress":"0","origin":"dictionary","text":"It"},{"start":220,"end":223,"stress":"0","origin":"dictionary","text":"was"},{"start":224,"end":233,"stress":"01","origin":"dictionary","text":"addressed"},{"start":234,"end":236,"stress":"0","origin":"dictionary","text":"to"},{"start":237,"end":240,"stress":"0","origin":"dictionary","text":"her"}],"breaths":[{"start":217,"end":240,"syllables":6}],"pileups":[{"leftEnd":233,"consonants":3}]},{"id":"F1:S6","start":241,"end":299,"syllables":13,"stress":"0010010100001","twin":null,"sags":[{"start":9,"length":4}],"terminal":"stressed","words":[{"start":243,"end":246,"stress":"0","origin":"dictionary","text":"You"},{"start":247,"end":252,"stress":"0","origin":"dictionary","text":"could"},{"start":253,"end":257,"stress":"10","origin":"dictionary","text":"open"},{"start":258,"end":260,"stress":"0","origin":"dictionary","text":"it"},{"start":263,"end":267,"stress":"1","origin":"dictionary","text":"said"},{"start":268,"end":271,"stress":"0","origin":"dictionary","text":"the"},{"start":272,"end":278,"stress":"10","origin":"dictionary","text":"Hatter"},{"start":281,"end":283,"stress":"0","origin":"dictionary","text":"or"},{"start":284,"end":287,"stress":"0","origin":"dictionary","text":"you"},{"start":288,"end":293,"stress":"0","origin":"dictionary","text":"could"},{"start":294,"end":297,"stress":"1","origin":"dictionary","text":"not"}],"breaths":[{"start":242,"end":260,"syllables":5},{"start":263,"end":278,"syllables":4},{"start":280,"end":297,"syllables":4}],"pileups":[]},{"id":"F1:S7","start":299,"end":314,"syllables":4,"stress":"0100","twin":null,"sags":[],"terminal":"weak","words":[{"start":300,"end":303,"stress":"0","origin":"dictionary","text":"She"},{"start":304,"end":310,"stress":"10","origin":"dictionary","text":"opened"},{"start":311,"end":313,"stress":"0","origin":"dictionary","text":"it"}],"breaths":[{"start":300,"end":313,"syllables":4}],"pileups":[]}]},"c":{"text":"The Rabbit set the saucer down. The Hatter pushed the letter back. Nobody spoke. Alice looked at the Duchess of Quillaby’s cramped script, and at the corner of the envelope, where the wax had cracked across the seal. It was addressed to her. “You could open it,” said the Hatter, “or you could not.” She opened it.","sentences":[{"id":"F1:S1","start":0,"end":31,"syllables":8,"stress":"01010101","twin":null,"sags":[],"terminal":"stressed","words":[{"start":0,"end":3,"stress":"0","origin":"dictionary","text":"The"},{"start":4,"end":10,"stress":"10","origin":"dictionary","text":"Rabbit"},{"start":11,"end":14,"stress":"1","origin":"dictionary","text":"set"},{"start":15,"end":18,"stress":"0","origin":"dictionary","text":"the"},{"start":19,"end":25,"stress":"10","origin":"dictionary","text":"saucer"},{"start":26,"end":30,"stress":"1","origin":"dictionary","text":"down"}],"breaths":[{"start":0,"end":30,"syllables":8}],"pileups":[]},{"id":"F1:S2","start":31,"end":66,"syllables":8,"stress":"01010101","twin":"F1:S1","sags":[],"terminal":"stressed","words":[{"start":32,"end":35,"stress":"0","origin":"dictionary","text":"The"},{"start":36,"end":42,"stress":"10","origin":"dictionary","text":"Hatter"},{"start":43,"end":49,"stress":"1","origin":"dictionary","text":"pushed"},{"start":50,"end":53,"stress":"0","origin":"dictionary","text":"the"},{"start":54,"end":60,"stress":"10","origin":"dictionary","text":"letter"},{"start":61,"end":65,"stress":"1","origin":"dictionary","text":"back"}],"breaths":[{"start":32,"end":65,"syllables":8}],"pileups":[{"leftEnd":49,"consonants":3}]},{"id":"F1:S3","start":66,"end":80,"syllables":4,"stress":"1221","twin":null,"sags":[],"terminal":"stressed","words":[{"start":67,"end":73,"stress":"122","origin":"dictionary","text":"Nobody"},{"start":74,"end":79,"stress":"1","origin":"dictionary","text":"spoke"}],"breaths":[{"start":67,"end":79,"syllables":4}],"pileups":[]},{"id":"F1:S4","start":80,"end":216,"syllables":32,"stress":"10100100100110001000102101010001","twin":null,"sags":[{"start":14,"length":3},{"start":18,"length":3},{"start":29,"length":3}],"terminal":"stressed","words":[{"start":81,"end":86,"stress":"10","origin":"dictionary","text":"Alice"},{"start":87,"end":93,"stress":"1","origin":"dictionary","text":"looked"},{"start":94,"end":96,"stress":"0","origin":"dictionary","text":"at"},{"start":97,"end":100,"stress":"0","origin":"dictionary","text":"the"},{"start":101,"end":108,"stress":"10","origin":"dictionary","text":"Duchess"},{"start":109,"end":111,"stress":"0","origin":"dictionary","text":"of"},{"start":112,"end":122,"stress":"100","origin":"project","text":"Quillaby’s"},{"start":123,"end":130,"stress":"1","origin":"dictionary","text":"cramped"},{"start":131,"end":137,"stress":"1","origin":"dictionary","text":"script"},{"start":139,"end":142,"stress":"0","origin":"dictionary","text":"and"},{"start":143,"end":145,"stress":"0","origin":"dictionary","text":"at"},{"start":146,"end":149,"stress":"0","origin":"dictionary","text":"the"},{"start":150,"end":156,"stress":"10","origin":"dictionary","text":"corner"},{"start":157,"end":159,"stress":"0","origin":"dictionary","text":"of"},{"start":160,"end":163,"stress":"0","origin":"dictionary","text":"the"},{"start":164,"end":172,"stress":"102","origin":"dictionary","text":"envelope"},{"start":174,"end":179,"stress":"1","origin":"dictionary","text":"where"},{"start":180,"end":183,"stress":"0","origin":"dictionary","text":"the"},{"start":184,"end":187,"stress":"1","origin":"dictionary","text":"wax"},{"start":188,"end":191,"stress":"0","origin":"dictionary","text":"had"},{"start":192,"end":199,"stress":"1","origin":"dictionary","text":"cracked"},{"start":200,"end":206,"stress":"00","origin":"dictionary","text":"across"},{"start":207,"end":210,"stress":"0","origin":"dictionary","text":"the"},{"start":211,"end":215,"stress":"1","origin":"dictionary","text":"seal"}],"breaths":[{"start":81,"end":137,"syllables":13},{"start":139,"end":172,"syllables":10},{"start":174,"end":215,"syllables":9}],"pileups":[{"leftEnd":111,"consonants":3},{"leftEnd":122,"consonants":3},{"leftEnd":130,"consonants":6},{"leftEnd":187,"consonants":3},{"leftEnd":191,"consonants":3}]},{"id":"F1:S5","start":216,"end":241,"syllables":6,"stress":"000100","twin":null,"sags":[{"start":1,"length":3}],"terminal":"weak","words":[{"start":217,"end":219,"stress":"0","origin":"dictionary","text":"It"},{"start":220,"end":223,"stress":"0","origin":"dictionary","text":"was"},{"start":224,"end":233,"stress":"01","origin":"dictionary","text":"addressed"},{"start":234,"end":236,"stress":"0","origin":"dictionary","text":"to"},{"start":237,"end":240,"stress":"0","origin":"dictionary","text":"her"}],"breaths":[{"start":217,"end":240,"syllables":6}],"pileups":[{"leftEnd":233,"consonants":3}]},{"id":"F1:S6","start":241,"end":299,"syllables":13,"stress":"0010010100001","twin":null,"sags":[{"start":9,"length":4}],"terminal":"stressed","words":[{"start":243,"end":246,"stress":"0","origin":"dictionary","text":"You"},{"start":247,"end":252,"stress":"0","origin":"dictionary","text":"could"},{"start":253,"end":257,"stress":"10","origin":"dictionary","text":"open"},{"start":258,"end":260,"stress":"0","origin":"dictionary","text":"it"},{"start":263,"end":267,"stress":"1","origin":"dictionary","text":"said"},{"start":268,"end":271,"stress":"0","origin":"dictionary","text":"the"},{"start":272,"end":278,"stress":"10","origin":"dictionary","text":"Hatter"},{"start":281,"end":283,"stress":"0","origin":"dictionary","text":"or"},{"start":284,"end":287,"stress":"0","origin":"dictionary","text":"you"},{"start":288,"end":293,"stress":"0","origin":"dictionary","text":"could"},{"start":294,"end":297,"stress":"1","origin":"dictionary","text":"not"}],"breaths":[{"start":242,"end":260,"syllables":5},{"start":263,"end":278,"syllables":4},{"start":280,"end":297,"syllables":4}],"pileups":[]},{"id":"F1:S7","start":299,"end":314,"syllables":4,"stress":"0100","twin":null,"sags":[],"terminal":"weak","words":[{"start":300,"end":303,"stress":"0","origin":"dictionary","text":"She"},{"start":304,"end":310,"stress":"10","origin":"dictionary","text":"opened"},{"start":311,"end":313,"stress":"0","origin":"dictionary","text":"it"}],"breaths":[{"start":300,"end":313,"syllables":4}],"pileups":[]}]},"line":{"text":"It was addressed to her. Her name was on the front. The letter had her name on it. The name on it was hers.","sentences":[{"id":"F1:S2","start":24,"end":51,"syllables":6,"stress":"011001","twin":null,"sags":[],"terminal":"stressed","words":[{"start":25,"end":28,"stress":"0","origin":"dictionary","text":"Her"},{"start":29,"end":33,"stress":"1","origin":"dictionary","text":"name"},{"start":34,"end":37,"stress":"1","origin":"dictionary","text":"was"},{"start":38,"end":40,"stress":"0","origin":"dictionary","text":"on"},{"start":41,"end":44,"stress":"0","origin":"dictionary","text":"the"},{"start":45,"end":50,"stress":"1","origin":"dictionary","text":"front"}],"breaths":[{"start":25,"end":50,"syllables":6}],"pileups":[]}]}};
+
+// ---------- the measured view, drawn from the engine's own records ----------
+const short = id => id.replace(/^F\d+:/, '');
+const BEAT = { '0': 'b0', '1': 'b1', '2': 'b2', '?': 'bq' };
+const beat = (b, extra = '') => `<u class="${extra}"><i class="${BEAT[b]}">${b === '?' ? '?' : ''}</i></u>`;
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function line(sentence, text, opts = {}) {
+  let at = 0;
+  const sagAt = n => sentence.sags.find(g => n >= g.start && n < g.start + g.length);
+  const breathEnds = new Set(sentence.breaths.slice(0, -1).map(b => b.end));
+  const pile = new Map(sentence.pileups.map(p => [p.leftEnd, p]));
+  let html = '';
+  sentence.words.forEach((w, i) => {
+    const next = sentence.words[i + 1];
+    const lead = i === 0 ? text.slice(sentence.start, w.start).trim() : (text.slice(sentence.words[i - 1].end, w.start).match(/[“‘(]+$/) || [''])[0];
+    const gap = text.slice(w.end, next ? next.start : sentence.end);
+    const trail = next ? (gap.match(/^[^\s“‘(]+/) || [''])[0] : gap.trim();
+    const marks = [...w.stress].map(b => { at++; return { b, sag: sagAt(at), n: at }; });
+    const all = marks.length && marks.every(m => m.sag);
+    const first = all && marks[0].n === marks[0].sag.start;
+    const last = all && marks[marks.length - 1].n === marks[0].sag.start + marks[0].sag.length - 1;
+    const cls = ['pm-cad-w', w.origin === 'fallback' ? 'is-unknown' : '', w.origin === 'project' ? 'is-project' : '',
+      [...breathEnds].some(e => e === w.end) ? 'breath-end' : ''].join(' ');
+    const word = w.origin === 'fallback' || opts.wordButtons
+      ? `<button type="button" class="pm-cad-word${opts.focus === w.text ? ' focus-demo' : ''}">${esc(w.text)}</button>` : esc(w.text);
+    html += `<span class="${cls}"><span class="pm-cad-wt">${esc(lead)}${word}${esc(trail)}</span>` +
+      `<span class="pm-cad-b" aria-hidden="true">` + marks.map(m => beat(m.b, m.sag ? 'in-sag' : '')).join('') + `</span></span>`;
+    const p = pile.get(w.end);
+    if (p) html += `<span class="pm-cad-tie ${p.consonants >= 5 ? 'heavy' : ''}" aria-hidden="true" title="${p.consonants} consonants meet"></span>`;
+  });
+  return `<p class="pm-cad-line">${html}</p>`;
+}
+
+const END = {
+  stressed: `ends ${beat('1')} stressed`, weak: `ends ${beat('0')} weak`, unknown: `ending ${beat('?')} not known`, none: 'no syllables'
+};
+
+function sentenceBlock(s, all, text, o = {}) {
+  const twinOf = s.twin ? short(s.twin) : null;
+  const twinned = all.find(x => x.twin === s.id);
+  const refs = (o.refs || {})[short(s.id)] || [];
+  const tags = [
+    twinOf ? `<span class="pm-cad-tag">= twin of ${twinOf}</span>` : '',
+    twinned ? `<span class="pm-cad-tag">= twin: ${short(twinned.id)}</span>` : '',
+    s.sags.length ? `<span class="pm-cad-tag">${s.sags.length === 1 ? 'sag' : s.sags.length + ' sags'}</span>` : '',
+    s.pileups.length ? `<span class="pm-cad-tag">${s.pileups.length === 1 ? 'pileup' : s.pileups.length + ' pileups'}</span>` : '',
+    ...refs.map(r => `<button type="button" class="pm-cad-ref">${r.stance === 'serves' ? 'serves' : 'works against'} · claim ${r.n}</button>`)
+  ].join('');
+  const breaths = s.breaths.length > 1
+    ? `<div class="pm-cad-breaths" aria-hidden="true">${s.breaths.map(b => `<span style="flex:${b.syllables}">${b.syllables}</span>`).join('')}</div>` : '';
+  const lit = (o.lit || []).includes(short(s.id));
+  return `<li class="pm-cad-s ${twinOf || twinned ? 'is-twin' : ''} ${lit ? 'is-lit' : ''}">
+    <div class="pm-cad-s-head"><button type="button" class="pm-cad-id">${short(s.id)}</button>
+      <span>${s.syllables} syllables</span><span class="pm-cad-end">${END[s.terminal]}</span>${tags}</div>
+    ${line(s, text, o)}${breaths}${o.sheetAfter === short(s.id) ? o.sheet : ''}</li>`;
+}
+
+const KEY = (open = true) => `<details class="pm-cad-key" ${open ? 'open' : ''}><summary>Key</summary>
+  <ul>
+    <li><span class="pm-cad-b">${beat('1')}</span> stressed</li>
+    <li><span class="pm-cad-b">${beat('2')}</span> lighter stress</li>
+    <li><span class="pm-cad-b">${beat('0')}</span> weak</li>
+    <li><span class="pm-cad-b">${beat('?')}</span> not known</li>
+  </ul>
+  <ul>
+    <li><label><input type="checkbox" checked> <span class="pm-cad-b">${beat('0','in-sag')}${beat('0','in-sag')}${beat('0','in-sag')}</span> Sags</label></li>
+    <li><label><input type="checkbox" checked> <span>a<span class="pm-cad-tie" style="margin-top:9px"></span>b</span> Pileups</label></li>
+    <li><label><input type="checkbox" checked> <span class="pm-cad-breaths" style="margin:0"><span>5</span><span>4</span></span> Breaths</label></li>
+    <li><label><input type="checkbox" checked> <span style="border-left:3px double var(--pm-text-2);height:12px"></span> Twins</label></li>
+  </ul>
+  <p class="pm-cad-limits">Stress is how a word is said alone. Speech shifts it, and dialects differ.</p>
+</details>`;
+
+function view(set, o = {}) {
+  const ss = DATA[set].sentences, text = DATA[set].text;
+  const syll = ss.reduce((n, s) => n + s.syllables, 0);
+  const unknown = ss.flatMap(s => s.words.filter(w => w.origin === 'fallback'));
+  const project = ss.flatMap(s => s.words.filter(w => w.origin === 'project'));
+  const note = unknown.length
+    ? `<p class="pm-cad-note">1 word has no known stress: <b>${unknown[0].text}</b>. It is counted, and its beats show as <span class="pm-cad-b">${beat('?')}</span>. <button type="button" class="pm-cad-link">Say how it’s stressed</button></p>` : '';
+  const names = project.length ? `<details class="pm-cad-names" open><summary>Pronunciations in this project (1)</summary>
+      <ul><li><span>Quillaby</span><span class="pm-cad-b">${beat('1')}${beat('0')}${beat('0')}</span>
+      <button type="button" class="pm-cad-link">Edit</button><button type="button" class="pm-cad-link">Remove</button></li></ul></details>` : '';
+  return `<div class="result-box pm-cad-view">
+    <div class="pm-cad-head"><div><h3>tea-party.md · lines 41–47</h3><p>${ss.length} sentences · ${syll} syllables · 58 words</p></div>
+      <button type="button" class="icon-button" aria-label="Copy the measures as text">⧉</button></div>
+    ${note}${KEY(o.keyOpen !== false)}
+    <ol class="pm-cad-list" ${o.only ? `start="${o.only[0]}"` : ''}>${ss.filter((s, i) => !o.only || (i + 1 >= o.only[0] && i + 1 <= o.only[1])).map(s => sentenceBlock(s, ss, text, o)).join('')}</ol>${names}
+  </div>`;
+}
+
+// ---------- the tool's fixed parts ----------
+const HEADER = `<header class="app-header pm-header"><div class="pm-brand"><div class="pm-logo">PM</div>
+  <div class="app-title"><h1 class="pm-title">Prose Minion</h1><p class="pm-subtitle">AI-powered writing assistance</p></div></div></header>
+  <div class="pm-tabs" role="tablist" aria-label="Main navigation">${['Assistant', 'Search', 'Metrics', 'Dictionary'].map(t =>
+    `<button class="pm-tab ${t === 'Metrics' ? 'active' : ''}" role="tab"><span class="pm-tab-icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/></svg></span><span class="pm-tab-label">${t}</span></button>`).join('')}</div>`;
+const TOOLS = `<h2>Prose Metrics</h2><div class="pm-seg pm-seg-four mb-4" role="tablist" aria-label="Metrics tools">${['Prose Statistics', 'Style Flags', 'Word Frequency', 'Cadence'].map(t =>
+  `<button class="pm-seg-btn ${t === 'Cadence' ? 'active' : ''}" role="tab"><span class="pm-tab-label">${t}</span></button>`).join('')}</div>`;
+const source = (o = {}) => `<div class="input-container">
+  <span class="field-label">Read:</span>
+  <div class="pm-seg" role="tablist" aria-label="What Cadence reads">
+    <button class="pm-seg-btn ${o.file ? '' : 'active'}" role="tab">Selection</button>
+    <button class="pm-seg-btn ${o.file ? 'active' : ''}" role="tab">Active File</button></div>
+  ${o.line || ''}
+  <div class="pm-ps-actions"><button type="button" class="btn btn-primary" ${o.busy ? 'aria-disabled="true"' : ''}>${o.busy ? 'Measuring…' : o.again ? 'Measure again' : 'Measure'}</button></div>
+  ${o.after || ''}</div>`;
+const SRC = `<p class="pm-cad-source-line"><b>tea-party.md</b> · lines 41–47 · 58 words selected</p>`;
+const MODEL = `<div class="model-selector"><label class="model-selector-label pm-field-label">Listen Model</label>
+  <button type="button" class="model-selector-trigger"><span class="model-selector-current">Claude Sonnet 5</span><span>⌄</span></button>
+  <p class="model-selector-helper" style="margin:6px 0 0;font-size:11.5px;color:var(--pm-muted)">Following the Workshop model.</p></div>`;
+const listen = (inner, o = {}) => `<div class="input-container pm-cad-listen">
+  <span class="field-label">Listen</span>
+  <p class="pm-cad-hint" style="margin-top:0">A model reads the passage beside these measures, and says where the rhythm serves the moment and where it works against it.</p>
+  ${o.noModel ? '' : MODEL}${inner}</div>`;
+const PRICE = `<div class="pm-ps-estimate"><p class="pm-ps-estimate-line">≈ $0.02 · 1 call</p>
+  <p class="pm-ps-meta">Sends the passage and its measures: 7 sentences, 58 words.</p></div>`;
+const LISTEN_PRICED = listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-primary">Listen</button></div>${PRICE}`);
+
+// ---------- claims ----------
+const CLAIMS = [
+{"sentences":["S1","S2"],"stance":"serves","host":"<b>Twin</b> · S2 matches S1 · 8 syllables each","who":"The Rabbit and the Hatter","moment":"The Rabbit sets the saucer down, and the Hatter answers by pushing the letter back across the table.","reading":"The second sentence repeats the first beat for beat, so the two gestures read as a move and its reply, each as careful as the other.","suggestion":null},
+{"sentences":["S4"],"stance":"serves","host":"<b>Pileup</b> · cramped + script · 6 consonants","who":"Alice","moment":"Alice studies the handwriting on the envelope before she takes in anything else.","reading":"The consonants crowd where cramped meets script, and the mouth slows there as her eye slows on the tight hand.","suggestion":null},
+{"sentences":["S5"],"stance":"works-against","host":"<b>Ending</b> · weak","who":"Alice","moment":"Alice learns the letter is meant for her, the fact the scene turns on.","reading":"The sentence starts on a run of weak beats and falls away after its only stress, so the news arrives quietly and the word that names her passes without weight.","suggestion":"The sentence could close on a stressed word that says whose letter it is.","line":"Her name was on the front."},
+{"sentences":["S6","S7"],"stance":"serves","host":"<b>Syllables</b> · S6 13 · S7 4","who":"Alice","moment":"The Hatter lays out the choice at his leisure, and Alice makes it at once.","reading":"His offer takes its time across its pauses, and her answer is over almost as it starts, which makes the choice sound already made.","suggestion":null},
+{"sentences":["S3"],"stance":"serves","host":"<b>Ending</b> · stressed","who":"The narration","moment":"The table goes quiet after the two gestures.","reading":"The sentence is brief and closes on a stress, so the silence comes down like a lid.","suggestion":null},
+{"sentences":["S4"],"stance":"serves","host":"<b>Breaths</b> · 13 · 10 · 9 syllables","who":"Alice","moment":"Her eye travels from the handwriting to the corner to the broken seal.","reading":"Each breath is a little shorter than the one before, and the look narrows as it goes.","suggestion":null},
+{"sentences":["S4"],"stance":"works-against","host":"<b>Sags</b> · and at the · corner of the · across the","who":"Alice","moment":"The look reaches the cracked wax, the detail that says the letter has been opened before.","reading":"Weak beats run under the approach to the envelope, and the look loses its grip just before it arrives at the crack.","suggestion":null},
+{"sentences":["S6"],"stance":"works-against","host":"<b>Sag</b> · 4 weak beats · Hatter or you could","who":"The Hatter","moment":"The Hatter dangles the refusal as if it cost him nothing.","reading":"A run of weak beats carries the second half of his offer, and the refusal slides past before its last word lands.","suggestion":"The second half could give the refusal a stressed word of its own before the close."}
+];
+function claim(c, n, o = {}) {
+  const lit = o.litClaim === n;
+  const suggest = c.suggestion ? `<div class="pm-cad-suggest"><span>One way it could go</span><p>${c.suggestion}</p>${c.line && !o.noLine
+    ? line(DATA.line.sentences[0], DATA.line.text) + `<p class="pm-cad-measured">6 syllables · ${END.stressed} · measured by Prose Minion</p>` : ''}</div>` : '';
+  return `<li class="pm-cad-claim ${c.stance === 'serves' ? 'serves' : 'against'} ${lit ? 'is-lit' : ''}">
+    <div class="pm-cad-claim-head"><button type="button" class="pm-cad-claim-show" aria-pressed="${lit}"><span class="pm-cad-stance-mark"></span>${c.stance === 'serves' ? 'Serves the moment' : 'Works against the moment'}</button>
+      <span class="pm-cad-chips">${c.sentences.map(s => `<button type="button" class="pm-cad-id">${s}</button>`).join('')}</span></div>
+    <p class="pm-cad-measure">${c.host}</p>
+    <p class="pm-cad-moment"><b>${c.who}.</b> ${c.moment}</p>
+    <p class="pm-cad-reading">${c.reading}</p>${suggest}</li>`;
+}
+function claims(list, o = {}) {
+  const serves = list.filter(c => c.stance === 'serves').length, against = list.length - serves;
+  const filter = o.filter ? `<div class="pm-seg pm-cad-filter" role="tablist" aria-label="Show claims">
+    <button class="pm-seg-btn active" role="tab">All ${list.length}</button><button class="pm-seg-btn" role="tab">Serves ${serves}</button><button class="pm-seg-btn" role="tab">Works against ${against}</button></div>` : '';
+  return `<div class="result-box pm-cad-view"><div class="pm-cad-claims-head"><h3>${list.length} ${list.length === 1 ? 'claim' : 'claims'}</h3>
+    <p>${serves} ${serves === 1 ? 'serves' : 'serve'} · ${against} ${against === 1 ? 'works' : 'work'} against · Claude Sonnet 5</p></div>
+    ${o.above || ''}${filter}<ol class="pm-cad-claims">${list.map((c, i) => claim(c, i + 1, o)).join('')}</ol></div>`;
+}
+const refsOf = list => { const r = {}; list.forEach((c, i) => c.sentences.forEach(s => (r[s] = r[s] || []).push({ n: i + 1, stance: c.stance }))); return r; };
+const FEW = CLAIMS.slice(0, 4);
+
+const SHEET = `<div class="pm-cad-sheet" role="group" aria-label="How Quillaby is stressed">
+  <h4>How is Quillaby said?</h4>
+  <p>Press a syllable to change its stress. This also covers Quillaby’s.</p>
+  <div class="pm-cad-sheet-row"><span>Syllables</span><button type="button" class="pm-cad-step" aria-label="One syllable fewer">−</button><b>3</b><button type="button" class="pm-cad-step" aria-label="One syllable more">+</button></div>
+  <div class="pm-cad-sheet-row">
+    <button type="button" class="pm-cad-syl focus-demo"><span class="pm-cad-b">${beat('1')}</span>stressed</button>
+    <button type="button" class="pm-cad-syl"><span class="pm-cad-b">${beat('0')}</span>weak</button>
+    <button type="button" class="pm-cad-syl"><span class="pm-cad-b">${beat('0')}</span>weak</button></div>
+  <div class="pm-ps-actions"><button type="button" class="btn btn-primary">Save for this project</button><button type="button" class="btn btn-secondary">Cancel</button></div>
+  <p>Kept in this workspace’s settings, and used every time Cadence measures.</p></div>`;
+
+// ---------- the states ----------
+const STATES = [
+  ['s1', 'Empty', () => HEADER_ON + TOOLS + source({ after: `<p class="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>` }) +
+    `<div class="pm-cad-quiet"><b>Nothing measured yet.</b>Select a passage in the editor, then Measure. Cadence shows each sentence’s syllables and stress, and where the rhythm repeats, sags or crowds.</div>`],
+  ['s2', 'Measuring', () => TOOLS + source({ busy: true, line: SRC }) +
+    `<div class="pm-ps-progress"><div class="pm-ps-progress-line">Loading the pronunciation table…</div><div class="pm-ps-bar is-indeterminate"><span class="pm-ps-bar-fill"></span></div></div>`],
+  ['s3', 'Measured', () => TOOLS + source({ again: true, line: SRC }) + view('a')],
+  ['s4', 'Saying how a word is stressed', () => TOOLS + view('a', { keyOpen: false, sheetAfter: 'S4', sheet: SHEET, focus: 'Quillaby’s', only: [3, 5] })],
+  ['s5', 'A pronunciation saved', () => TOOLS + view('c', { keyOpen: false, only: [3, 5] })],
+  ['s6', 'Over the limit', () => TOOLS + source({ file: true, line: `<p class="pm-cad-source-line"><b>the-long-tale.md</b> · the whole file</p>`,
+    after: `<p class="pm-ps-refusal" role="alert">This file is too long to measure at once: about 14,200 words. Cadence reads up to about 11,000 words (64 KiB) at a time. Select one chapter or one passage, then Measure.</p>` }) +
+    `<div class="pm-cad-quiet"><b>Nothing measured.</b>Nothing was read, and nothing was sent anywhere.</div>`],
+  ['s7', 'Listen, priced', () => LISTEN_PRICED],
+  ['s8', 'Listening', () => listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-primary" aria-disabled="true">Listen</button><button type="button" class="btn btn-secondary">Stop</button></div>
+    <div class="pm-ps-progress"><div class="pm-ps-progress-line">Listening…</div><div class="pm-ps-bar is-indeterminate"><span class="pm-ps-bar-fill"></span></div></div>`)],
+  ['s9', 'A reading', () => view('a', { keyOpen: false, refs: refsOf(FEW), lit: ['S5'] }) +
+    listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-secondary">Listen again</button></div>${PRICE}`, { noModel: true }) + claims(FEW, { litClaim: 3 })],
+  ['s10', 'No claims', () => listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-secondary">Listen again</button></div>${PRICE}`, { noModel: true }) +
+    `<div class="result-box pm-cad-view"><div class="pm-cad-claims-head"><h3>No claims</h3><p>Claude Sonnet 5</p></div>
+     <div class="pm-cad-quiet" role="status">The reading found no place in this passage where the rhythm stands out, for the moment or against it. That is a common answer: most sentences are simply sentences.</div></div>`],
+  ['s11', 'The most claims', () => claims(CLAIMS, { filter: true, noLine: true })],
+  ['s12', 'Failed', () => listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-primary">Listen again</button></div>
+    <p class="pm-ps-refusal pm-cad-alert" role="alert">The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.</p>${PRICE}`, { noModel: true })],
+  ['s13', 'Cut off', () => claims(FEW.slice(0, 2), { above: `<p class="pm-ps-refusal" role="status">The reply was cut off at its length limit. 2 claims were read whole. Anything after them is missing.</p>` })],
+  ['s14', 'Too long for Listen', () => listen(`<div class="pm-ps-actions"><button type="button" class="btn btn-primary" aria-disabled="true">Listen</button></div>
+    <p class="pm-ps-refusal">Listen reads a passage of up to about 1,500 words. This one is about 4,300. The measures above cover all of it. Select a shorter passage to hear a reading.</p>`, { noModel: true })]
+];
+let HEADER_ON = HEADER;
+
+const params = new URLSearchParams(location.search);
+const only = params.get('state');
+const FRAMES = [[300, 'dark'], [300, 'light'], [440, 'dark'], [440, 'light']];
+document.getElementById('root').innerHTML = STATES.filter(s => !only || s[0] === only).map(([id, title, body]) =>
+  `<div><section class="state" id="${id}" aria-label="${title}">${FRAMES.map(([w, theme]) =>
+    `<div class="frame-wrap"><div class="frame-cap">${title} · ${w}px · ${theme}</div>
+      <div class="frame vsc-${theme} ${w < 381 ? 'narrow' : ''}" style="width:${w}px"><div class="app-container" data-pm-theme="follow">
+        ${id === 's1' ? '' : ''}<main class="app-main" style="${id === 's1' ? 'padding:0' : ''}">${id === 's1'
+          ? HEADER + `<div style="padding:16px"><div class="tab-content">${body().replace(HEADER, '')}</div></div>`
+          : `<div class="tab-content" style="padding-top:0">${body()}</div>`}</main></div></div></div>`).join('')}</section></div>`).join('');
+</script>
+</body>
+</html>
