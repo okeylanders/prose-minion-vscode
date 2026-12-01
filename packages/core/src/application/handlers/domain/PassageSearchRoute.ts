@@ -3,22 +3,14 @@
  * `SearchHandler`, which registers it; split out so the handler holds only
  * the registration.
  *
- * - **Callers own consent, and this is the sidebar's.** A plan request is
- *   priced and held under a host-minted `planId`; nothing is sent to a model
- *   until Run names that id. One plan is held, the newest. Run with any
- *   other id is refused (`plan-expired`) and nothing is sent.
- * - **One run at a time.** Progress and the result are posted by the run's
- *   own `requestId`. Stop aborts; the engine returns what was found and
- *   starts no further call (D12a), and that result is posted.
- * - **The newest result is held** under a `resultId`, for open-instance and
- *   for organizing a result whose reads were cut short. The webview names an
- *   instance by number, never a path: the file and line are read here.
- * - **Organize these results** is its own two-step press: price the pass
- *   over the held result, then make exactly that pass.
- * - **Copy and Save name the held result by id** (PR #294). The report is
- *   written here from the host's own snapshot (`PassageSearchReportExport`);
- *   no report text comes from the webview.
- * - **A disposed webview's search is stopped,** and nothing more is posted.
+ * The newest estimate has a host-minted planId. Run spends it once. A retry
+ * also names the held resultId. The host rechecks its missing chunks and price
+ * under the run slot, then dispatches only if the plan key still matches.
+ *
+ * Report export, open-instance, retries and organizing use the host's held
+ * result. Only ids and the instance number come from the webview. A new result
+ * replaces its predecessor. Stop returns partial work and disposal aborts the
+ * run without posting a result.
  *
  * Logs carry ids, counts and fault kinds only (D22): never the question, a
  * quote, a note, a label, a path or a pattern. A thrown error's message is
@@ -39,6 +31,7 @@ import {
   PassageSearchStopMessage
 } from '@messages';
 import type { FileSystem, LogSink, ShellService, Workspace } from '@/platform';
+import type { PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
 import type { PassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 import type { PassageSearchPlan, PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import type { PassageSearchOrganizePlan } from '@services/search/passage/PassageSearchOrganizer';
@@ -66,6 +59,9 @@ export const PASSAGE_SEARCH_ROUTE_WORDS = {
   'plan-expired': 'That estimate is no longer current, so nothing was sent. Estimate again, then run.',
   busy: 'A passage search is already running. Stop it, or wait for it to finish.',
   'run-failed': 'The search failed before it could finish, and nothing was kept. Try again.',
+  'price-changed': 'The retry estimate changed, so nothing was sent. Estimate the failed reads again.',
+  'retry-failed': 'The retry could not finish. Your earlier results are still available.',
+  'retry-stopped': 'Stopped before retrying. Your earlier results are still available.',
   'result-expired': 'These results are no longer held. Run the search again.',
   'cannot-organize': 'These results cannot be organized.',
   'organize-failed': 'The results could not be organized. They are as they were.',
@@ -89,6 +85,7 @@ export interface PassageSearchRouteDeps {
 }
 
 interface HeldResult {
+  readonly request: PassageSearchRequest;
   readonly resultId: string;
   readonly result: PassageSearchResult;
   /** The display-safe snapshot the webview was sent, and the one a report is written from. */
@@ -110,7 +107,7 @@ export class PassageSearchRoute {
   private minted = 0;
   /** Counts plan requests, so only the newest one's plan is held. */
   private planRequests = 0;
-  private plan?: { readonly planId: string; readonly plan: PassageSearchPlan };
+  private plan?: { readonly planId: string; readonly plan: PassageSearchPlan; readonly request: PassageSearchRequest; readonly resultId?: string };
   private running?: { readonly requestId: string; readonly controller: AbortController };
   private held?: HeldResult;
   private organizePlan?: { readonly organizePlanId: string; readonly resultId: string; readonly plan: PassageSearchOrganizePlan };
@@ -162,14 +159,20 @@ export class PassageSearchRoute {
     // A new plan request drops the old plan, before anything awaits.
     const order = ++this.planRequests;
     this.plan = undefined;
-    const request = passageSearchRequestOf(payload);
+    // A retry names only the host-held result. Ignore any question or scopes sent alongside it.
+    const retry = 'resultId' in payload ? this.held : undefined;
+    if ('resultId' in payload && (!retry || retry.resultId !== payload.resultId)) {
+      this.refusePlan(requestId, 'result-expired');
+      return;
+    }
+    const request = retry ? retry.request : passageSearchRequestOf(payload);
     if (!request) {
       this.refusePlan(requestId, 'malformed');
       return;
     }
     let outcome;
     try {
-      outcome = await this.deps.engine.plan(request);
+      outcome = retry ? await this.deps.engine.planRetry(retry.result, request) : await this.deps.engine.plan(request);
     } catch (error) {
       this.outputChannel.appendLine(`${LOG} Planning failed (${faultKindOf(error)}).`);
       this.refusePlan(requestId, 'plan-failed');
@@ -177,6 +180,10 @@ export class PassageSearchRoute {
     }
     if (order !== this.planRequests) {
       this.refusePlan(requestId, 'superseded');
+      return;
+    }
+    if (retry && this.held !== retry) {
+      this.refusePlan(requestId, 'result-expired');
       return;
     }
     if (outcome.kind === 'refused') {
@@ -191,7 +198,7 @@ export class PassageSearchRoute {
       return;
     }
     const planId = this.mint('plan');
-    this.plan = { planId, plan: outcome.plan };
+    this.plan = { planId, plan: outcome.plan, request, resultId: retry?.resultId };
     const { estimate } = outcome.plan;
     this.outputChannel.appendLine(`${LOG} Plan ${planId} held: ${estimate.files} file(s), ${estimate.calls} call(s).`);
     this.send({
@@ -212,20 +219,41 @@ export class PassageSearchRoute {
       return;
     }
     const held = this.plan;
-    if (!held || held.planId !== payload.planId) {
+    const retry = this.held;
+    if (!held || held.planId !== payload.planId || held.resultId !== payload.resultId || (held.resultId && held.resultId !== retry?.resultId)) {
       this.refuseRun(requestId, 'plan-expired');
       return;
     }
     // The plan is spent whether the run finishes or is stopped, and an estimate still being made is not this run's.
     this.plan = undefined;
     this.planRequests += 1;
-    this.held = undefined;
+    if (!held.resultId) {
+      this.held = undefined;
+    }
     this.organizePlan = undefined;
     const controller = new AbortController();
     this.running = { requestId, controller };
     this.outputChannel.appendLine(`${LOG} Run of plan ${held.planId} started: ${held.plan.estimate.calls} call(s).`);
     try {
-      const result = await this.deps.engine.run(held.plan, {
+      let plan = held.plan;
+      if (held.resultId && retry) {
+        // Own the run slot while rechecking the sources and price. Stop may arrive during either.
+        const current = await this.deps.engine.planRetry(retry.result, held.request);
+        if (controller.signal.aborted) {
+          this.refuseRun(requestId, 'retry-stopped');
+          return;
+        }
+        if (current.kind === 'refused') {
+          this.send({ type: MessageType.PASSAGE_SEARCH_RESULT, payload: { requestId, status: 'refused', ...current.refusal } });
+          return;
+        }
+        if (current.plan.planKey !== plan.planKey) {
+          this.refuseRun(requestId, 'price-changed');
+          return;
+        }
+        plan = current.plan;
+      }
+      const result = await this.deps.engine.run(plan, {
         signal: controller.signal,
         onProgress: (progress) => {
           if (this.disposed) {
@@ -237,10 +265,10 @@ export class PassageSearchRoute {
           });
         }
       });
-      this.finish(requestId, result);
+      this.finish(requestId, result, held.request, !!held.resultId);
     } catch (error) {
       this.outputChannel.appendLine(`${LOG} Run failed (${faultKindOf(error)}).`);
-      this.refuseRun(requestId, 'run-failed');
+      this.refuseRun(requestId, held.resultId ? 'retry-failed' : 'run-failed');
     } finally {
       this.running = undefined;
     }
@@ -362,7 +390,7 @@ export class PassageSearchRoute {
     this.outputChannel.appendLine(`${LOG} Organizing pass ${priced.organizePlanId} started.`);
     try {
       const organized = await this.deps.engine.organize(held.result, priced.plan, { signal: controller.signal });
-      this.finish(requestId, organized);
+      this.finish(requestId, organized, held.request, held.canOrganize);
     } catch (error) {
       this.outputChannel.appendLine(`${LOG} Organizing failed (${faultKindOf(error)}).`);
       this.refuseRun(requestId, 'organize-failed');
@@ -404,14 +432,16 @@ export class PassageSearchRoute {
   }
 
   /** Hold the result as the newest, and post it. Nothing is held or posted for a view that is gone. */
-  private finish(requestId: string, result: PassageSearchResult): void {
+  private finish(requestId: string, result: PassageSearchResult, request: PassageSearchRequest, offerOrganize = false): void {
     if (this.disposed) {
       return;
     }
-    const canOrganize = this.canOrganize(result);
+    // A merge invalidates any earlier analysis. Offer a fresh pass even if all reads now answered.
+    const canOrganize = (offerOrganize || passageSearchReadsCutShort(result)) && result.instances.length > 0
+      && !result.analysis && this.deps.engine.organizerAvailable();
     const resultId = this.mint('result');
     const view = passageSearchResultView(result, resultId, canOrganize);
-    this.held = { resultId, result, view, canOrganize };
+    this.held = { resultId, result, view, canOrganize, request };
     this.outputChannel.appendLine(
       `${LOG} Result ${resultId} held (${result.ended}): ${result.instances.length} instance(s), ` +
       `${result.calls.answered} of ${result.calls.planned} call(s) answered, ${result.calls.unsent} unsent, ${result.calls.tooLarge} too large, ${result.requests} request(s), ` +
@@ -421,16 +451,6 @@ export class PassageSearchRoute {
       type: MessageType.PASSAGE_SEARCH_RESULT,
       payload: { requestId, status: 'finished', result: view }
     });
-  }
-
-  /**
-   * Whether "Organize these results" may be offered (D12a, D15): the reads
-   * were cut short, an instance was found, no analysis exists, and the
-   * engine has an organizer. Nothing is priced or probed to decide it, so a
-   * result whose key changed keeps the action.
-   */
-  private canOrganize(result: PassageSearchResult): boolean {
-    return passageSearchReadsCutShort(result) && result.instances.length > 0 && !result.analysis && this.deps.engine.organizerAvailable();
   }
 
   private mint(kind: string): string {
