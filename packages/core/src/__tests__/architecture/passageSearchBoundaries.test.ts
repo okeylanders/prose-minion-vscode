@@ -30,6 +30,8 @@ const PASSAGE_SEARCH_MODULES = {
     'PassageSearchPassUsage.ts',
     'PassageSearchPlanning.ts',
     'PassageSearchPrices.ts',
+    'PassageSearchReadRun.ts',
+    'PassageSearchRecovery.ts',
     'PassageSearchRefusals.ts',
     'PassageSearchReplyCodec.ts',
     'PassageSearchService.ts',
