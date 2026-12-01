@@ -1,7 +1,7 @@
 # Feature #51: Gesture Playground Can Skip the Gesture Dictionary
 
 **Date Identified:** 2026-11-29
-**Status:** Designed (Fable, 2026-11-30). **The design awaits Okey's approval; nothing is built before that.** Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call.
+**Status:** Designed (Fable, 2026-11-30) and approved (Okey, 2026-12-01, with Fable's recommendations on Q1–Q9). Ready to build. Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29: "Generate gesture runway flag. The gesture runway report can be a little slow; on the widget there should be a flag to turn it on and off."
 
@@ -86,9 +86,25 @@ proposes no product code.
 | GP1 | On or off by default, and remembered how? | On by default (today's behavior), remembered per window. |
 | GP2 | Where does it sit? | Beside Generate, as a checkbox, with a note that generating the Gesture Dictionary takes longer but can be more helpful. Fable's design sets the exact words. |
 
+### The design's questions (Okey, 2026-12-01: Fable's recommendations, taken)
+
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Does the result say a run made alternatives only? | Yes, once, in the reason on the unavailable include option. No badge or banner. |
+| Q2 | Does a draft made with the toggle off remember that when reopened? | No new field. It reopens with no dictionary, which says so. The toggle stays a preference for the window. |
+| Q3 | What does "More gestures follows the toggle" mean? | It works without a dictionary and never writes one. It sends the dictionary on screen when there is one, whatever the toggle says. Only Regenerate all reads the toggle. |
+| Q4 | Should the token count leave the live region, so each stage is announced once? | Yes, for both kinds of run. |
+| Q5 | What does the last stage say on an alternatives-only run? | "Checking the alternatives". A run with the dictionary keeps "Validating the craft scan". |
+| Q6 | Does changing the toggle discard the result on screen? | No. It's a preference for the next run. |
+| Q7 | Do the note's words wait for the live comparison? | Ship these words. If the comparison shows thinner alternatives without the dictionary, the second sentence becomes "Without it, the alternatives may be thinner." |
+| Q8 | Does the header's line change? | No. It describes the widget, not this run. |
+| Q9 | Is the toggle locked during a run? | Yes, as every field in the modal is. |
+
+**The build's largest change** (found by the design): Commit and More gestures must work without a dictionary, because today both refuse to run without one.
+
 ## Completion Criteria
 
-- [ ] Fable's design is approved by Okey before the build starts.
+- [x] Fable's design is approved by Okey before the build starts (2026-12-01).
 - [ ] With the toggle off, Generate sends the menu-only request, and the
       draft has an empty dictionary; with it on, nothing changes (tests).
 - [ ] "Include the dictionary in the commit" is unavailable with no
