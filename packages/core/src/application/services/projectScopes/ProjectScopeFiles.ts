@@ -42,12 +42,9 @@ import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration
 import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
 import type { ActiveSelectionInfo, EditorContext, FileSystem, Workspace } from '@/platform';
 import { compareNaturalPaths } from '@/utils/naturalOrder';
-import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ContextPathGroup } from '@shared/types/context';
-import type { PassageSearchRefusal, PassageSearchSourceFile } from '@services/search/passage/PassageSearchContracts';
-import type { PassageSearchLeftOutFile } from '@services/search/passage/PassageSearchPlanning';
-import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
-import type { PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { ProjectScopeFile } from '@shared/types/projectScopeFile';
+import { projectScopeRefusal, type ProjectScope, type ProjectScopeFault, type ProjectScopeFaultReason } from '@/application/services/projectScopes/ProjectScope';
 import {
   narrowContextGroup,
   walkContextGroupPatterns,
@@ -61,26 +58,37 @@ import {
  * scan fails; the pattern walk a narrowed group is checked by reports an
  * incomplete walk per pattern (S43).
  */
-export interface PassageSearchFileListing extends ContextGroupPatternMatcher {
+export interface ProjectScopeFileListing extends ContextGroupPatternMatcher {
   listGroupFiles(groups: ContextPathGroup[]): Promise<ContextResourceCandidate[]>;
   listPatternFiles(patterns: readonly string[]): Promise<ContextResourceCandidate[]>;
 }
 
-export interface PassageSearchScopeFilesPorts {
-  readonly listing: PassageSearchFileListing;
+export interface ProjectScopeReadLimits {
+  readonly files: number;
+  readonly fileBytes: number;
+}
+
+export interface ProjectScopeFilesPorts {
+  readonly limits: ProjectScopeReadLimits & { readonly scopes: number };
+  readonly listing: ProjectScopeFileListing;
   readonly fileSystem: Pick<FileSystem, 'readFile' | 'stat'>;
   readonly workspace: Pick<Workspace, 'workspaceFolders'>;
   readonly editor: Pick<EditorContext, 'currentSelection'>;
 }
 
 /** The current editor as it stood at one moment: its document and selection, or no editor at all. */
-export interface PassageSearchEditorSnapshot {
+export interface ProjectScopeEditorSnapshot {
   readonly editor: ActiveSelectionInfo | undefined;
 }
 
-export type PassageSearchScopeFilesOutcome =
-  | { readonly kind: 'files'; readonly files: readonly PassageSearchSourceFile[]; readonly leftOut: readonly PassageSearchLeftOutFile[] }
-  | { readonly kind: 'refused'; readonly refusal: PassageSearchRefusal };
+export type ProjectScopeFilesOutcome =
+  | { readonly kind: 'files'; readonly files: readonly ProjectScopeFile[]; readonly leftOut: readonly UnreadableFile[] }
+  | { readonly kind: 'refused'; readonly refusal: ProjectScopeFault };
+
+interface UnreadableFile {
+  readonly identity: string;
+  readonly reason: 'unreadable';
+}
 
 /** A file named by a scope, before it is read. */
 interface NamedFile {
@@ -96,36 +104,46 @@ interface NamedFile {
 }
 
 class Refused extends Error {
-  constructor(readonly refusal: PassageSearchRefusal) {
-    super(refusal.reason);
+  readonly refusal: ProjectScopeFault;
+
+  constructor(reason: ProjectScopeFaultReason, count?: number) {
+    super(reason);
+    this.refusal = { reason, count };
   }
 }
 
-export class PassageSearchScopeFiles {
-  constructor(private readonly ports: PassageSearchScopeFilesPorts) {}
+export class ProjectScopeFiles {
+  constructor(private readonly ports: ProjectScopeFilesPorts) {}
 
   /** The current editor, now. Synchronous: a caller takes it before it awaits anything, and hands it to `resolve`. */
-  editorNow(): PassageSearchEditorSnapshot {
+  editorNow(): ProjectScopeEditorSnapshot {
     const editor = this.ports.editor.currentSelection();
     return { editor: editor ? { ...editor } : undefined };
   }
 
-  async resolve(scopes: readonly PassageSearchScope[], snapshot: PassageSearchEditorSnapshot): Promise<PassageSearchScopeFilesOutcome> {
+  async resolve(
+    scopes: readonly ProjectScope[],
+    snapshot: ProjectScopeEditorSnapshot,
+    limits: ProjectScopeReadLimits = this.ports.limits
+  ): Promise<ProjectScopeFilesOutcome> {
+    const refusal = projectScopeRefusal(scopes, this.ports.limits.scopes);
+    if (refusal) return { kind: 'refused', refusal };
+    const maxFiles = Math.min(limits.files, this.ports.limits.files);
+    const maxBytes = Math.min(limits.fileBytes, this.ports.limits.fileBytes);
     try {
       const named = await this.name(scopes, snapshot.editor);
-      const bounds = PROMPT_BUDGETS.passageSearch;
-      if (named.length > bounds.files) {
-        throw new Refused(passageSearchRefusal('too-many-files', named.length));
+      if (named.length > maxFiles) {
+        throw new Refused('too-many-files', named.length);
       }
       const sizes = await Promise.all(named.map((file) => this.sizeOf(file)));
-      const tooLarge = sizes.filter((size) => size > bounds.fileBytes).length;
+      const tooLarge = sizes.filter((size) => size > maxBytes).length;
       if (tooLarge > 0) {
-        throw new Refused(passageSearchRefusal('file-too-large', tooLarge));
+        throw new Refused('file-too-large', tooLarge);
       }
-      const files: PassageSearchSourceFile[] = [];
-      const leftOut: PassageSearchLeftOutFile[] = [];
+      const files: ProjectScopeFile[] = [];
+      const leftOut: UnreadableFile[] = [];
       for (const file of named) {
-        const text = file.text ?? await this.read(file.absolutePath!, bounds.fileBytes);
+        const text = file.text ?? await this.read(file.absolutePath!, maxBytes);
         if (text === undefined) {
           leftOut.push({ identity: file.identity, reason: 'unreadable' });
           continue;
@@ -149,7 +167,7 @@ export class PassageSearchScopeFiles {
   }
 
   /** Every file the scopes name, in reading order, each once. Reads no file. */
-  private async name(scopes: readonly PassageSearchScope[], editor: ActiveSelectionInfo | undefined): Promise<NamedFile[]> {
+  private async name(scopes: readonly ProjectScope[], editor: ActiveSelectionInfo | undefined): Promise<NamedFile[]> {
     const groups = [...new Set(scopes.flatMap((scope): ContextPathGroup[] =>
       scope.kind === 'group' ? [scope.group] : scope.kind === 'file' ? [scope.file.group] : []))];
     // One listing for the plan, asked only when a scope needs it.
@@ -197,7 +215,7 @@ export class PassageSearchScopeFiles {
     try {
       return await read();
     } catch {
-      throw new Refused(passageSearchRefusal('catalog-unreadable'));
+      throw new Refused('catalog-unreadable');
     }
   }
 
@@ -225,7 +243,7 @@ export class PassageSearchScopeFiles {
       return (await this.ports.fileSystem.stat(file.absolutePath!)).size;
     } catch {
       // Only the active file is sized here: one that cannot be stat'ed is no file to read.
-      throw new Refused(passageSearchRefusal('no-active-file'));
+      throw new Refused('no-active-file');
     }
   }
 
@@ -239,7 +257,7 @@ export class PassageSearchScopeFiles {
     }
     // The size was checked from the listing; a file that grew since is refused by the bound, not read past it.
     if (bytes.byteLength > maxBytes) {
-      throw new Refused(passageSearchRefusal('file-too-large', 1));
+      throw new Refused('file-too-large', 1);
     }
     try {
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -264,7 +282,7 @@ function isExteriorPath(label: string): boolean {
  * workspace-relative label is kept as it is. The file is still opened
  * through the host-held result.
  */
-export function passageSearchDisplayLabel(label: string, fsPath = ''): string {
+export function projectScopeDisplayLabel(label: string, fsPath = ''): string {
   const given = label.trim();
   if (given.length > 0 && given !== fsPath.trim() && !isExteriorPath(given)) {
     return given;
@@ -275,11 +293,11 @@ export function passageSearchDisplayLabel(label: string, fsPath = ''): string {
 function activeFile(editor: ActiveSelectionInfo | undefined): NamedFile {
   // An untitled document has no file to read; its text can be searched as a selection.
   if (!editor || editor.uriString.startsWith('untitled:') || editor.fsPath.trim().length === 0) {
-    throw new Refused(passageSearchRefusal('no-active-file'));
+    throw new Refused('no-active-file');
   }
   return {
     identity: hostFileIdentity(editor.fsPath),
-    displayPath: passageSearchDisplayLabel(editor.relativePath, editor.fsPath),
+    displayPath: projectScopeDisplayLabel(editor.relativePath, editor.fsPath),
     absolutePath: editor.fsPath,
     lineOffset: 0,
     lines: 'document'
@@ -288,13 +306,13 @@ function activeFile(editor: ActiveSelectionInfo | undefined): NamedFile {
 
 function selectedText(selection: ActiveSelectionInfo | undefined): NamedFile {
   if (!selection || selection.isEmpty || selection.text.length === 0) {
-    throw new Refused(passageSearchRefusal('no-selection'));
+    throw new Refused('no-selection');
   }
   const saved = selection.fsPath.trim().length > 0 && !selection.uriString.startsWith('untitled:');
   return {
     // Apart from its whole file: a selection is its own text, with its own lines.
     identity: `selection\u0000${selection.uriString}`,
-    displayPath: passageSearchDisplayLabel(selection.relativePath, selection.fsPath),
+    displayPath: projectScopeDisplayLabel(selection.relativePath, selection.fsPath),
     ...(saved ? { absolutePath: selection.fsPath } : {}),
     text: selection.text,
     lineOffset: selection.startLine !== undefined ? selection.startLine - 1 : 0,
@@ -305,7 +323,7 @@ function selectedText(selection: ActiveSelectionInfo | undefined): NamedFile {
 /** A group's files, narrowed by its patterns when it has them; a walk that did not complete refuses the plan, never reading fewer files. */
 function groupFiles(
   listed: readonly ContextResourceCandidate[],
-  scope: Extract<PassageSearchScope, { kind: 'group' }>,
+  scope: Extract<ProjectScope, { kind: 'group' }>,
   walk: ContextGroupPatternWalk | undefined
 ): readonly ContextResourceCandidate[] {
   if (scope.match === undefined) {
@@ -314,11 +332,11 @@ function groupFiles(
   // Never widened: a narrowing with no walk behind it reads nothing.
   const narrowed = walk ? narrowContextGroup(listed, { group: scope.group, patterns: scope.match }, walk) : { kind: 'incomplete' as const };
   if (narrowed.kind === 'incomplete') {
-    throw new Refused(passageSearchRefusal('catalog-unreadable'));
+    throw new Refused('catalog-unreadable');
   }
   // Settlement's rule, again at every plan: a pattern that now finds nothing never quietly narrows the search (S53).
   if (narrowed.patterns.some((pattern) => pattern.files === 0)) {
-    throw new Refused(passageSearchRefusal('match-found-nothing'));
+    throw new Refused('match-found-nothing');
   }
   return narrowed.files;
 }
@@ -336,10 +354,10 @@ function configuredFile(listed: readonly ContextResourceCandidate[], group: Cont
   const folded = resourcePath.toLowerCase();
   const matches = exact.length > 0 ? exact : inGroup.filter((file) => file.relativePath.toLowerCase() === folded);
   if (matches.length === 0) {
-    throw new Refused(passageSearchRefusal('unknown-file'));
+    throw new Refused('unknown-file');
   }
   if (matches.length > 1) {
-    throw new Refused(passageSearchRefusal('ambiguous-file'));
+    throw new Refused('ambiguous-file');
   }
   return matches[0];
 }

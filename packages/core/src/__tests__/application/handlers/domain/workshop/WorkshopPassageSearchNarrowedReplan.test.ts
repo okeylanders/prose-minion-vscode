@@ -14,12 +14,13 @@ jest.mock('p-limit', () => ({
   default: () => (fn: () => Promise<unknown>) => fn()
 }));
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { MessageType } from '@messages';
 import { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { aliceProject } from '../../../services/contextPaths/aliceProject';
 import { QUESTION, searchFrame } from './passageSearchRouteFixtures';
@@ -37,7 +38,8 @@ function realPorts() {
   const prompts = { loadPrompts: jest.fn(async (names: string[]) => `SYSTEM ${names.join(' + ')}`) };
   const prices = { facts: jest.fn(async () => ({ pricing: { promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000004 } })) };
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
-  const scopeFiles = new PassageSearchScopeFiles({
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: resolver,
     fileSystem: { readFile: async () => new TextEncoder().encode('The Rabbit looked at his watch.'), stat: alice.fileSystem.stat },
     workspace: alice.workspace,

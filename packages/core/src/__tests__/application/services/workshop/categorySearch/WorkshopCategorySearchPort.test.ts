@@ -4,7 +4,7 @@ import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
 import type { WorkshopCategorySearchRequest } from '@messages';
 import type { CategorySearchPlan, CategorySearchRunResult } from '@services/search/CategorySearchService';
 import { ProjectWorkshopCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
-import type { PassageSearchScopeFilesOutcome } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import type { ProjectScopeFilesOutcome } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 const card: WorkshopCategorySearchRequest = {
   category: 'weather', scopes: [{ kind: 'excerpt' }], wordLimit: 50, ngramMode: 'words', relevance: 'focused'
@@ -27,7 +27,7 @@ const report: CategorySearchRunResult = {
 
 function setup() {
   const file = { identity: 'excerpt', displayPath: 'Excerpt', text: 'Storm rain', lineOffset: 0, lines: 'text' as const };
-  const resolved: PassageSearchScopeFilesOutcome = { kind: 'files', files: [file], leftOut: [] };
+  const resolved: ProjectScopeFilesOutcome = { kind: 'files', files: [file], leftOut: [] };
   const files = { editorNow: jest.fn(() => ({ editor: undefined })), resolve: jest.fn(async () => resolved) };
   const service = { plan: jest.fn().mockResolvedValue({ kind: 'planned', plan }), run: jest.fn().mockResolvedValue(report) };
   const reports = { openCategory: jest.fn().mockResolvedValue(true) };
