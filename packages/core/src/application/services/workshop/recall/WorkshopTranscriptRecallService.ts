@@ -83,7 +83,7 @@ import type {
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 
 export const WORKSHOP_TRANSCRIPT_RECALL_LIMITS = Object.freeze({
-  /** Documents kept warm between calls: one full newest-first scan and some reads. */
+  /** Documents kept warm between calls. */
   maximumCachedDocuments: 64,
   /** Cached text, in UTF-16 code units (about 64 MB). */
   maximumCachedCharacters: 32 * 1024 * 1024,
@@ -270,7 +270,7 @@ export class WorkshopTranscriptRecallService {
    * Read one to `readSessions` sessions in the order asked (D9), each from
    * its own ranges or from turn 1. Packing into fair shares is the
    * renderer's job, because only it knows what the text costs. Cold reads
-   * spend `searchSourceBytes` in request order, a failed one charged as in
+   * spend `readSourceBytes` in request order, a failed one charged as in
    * search; an unknown, live, unreadable, or unaffordable session is
    * reported in its place. Throws on a request the codec would refuse.
    */
@@ -284,7 +284,7 @@ export class WorkshopTranscriptRecallService {
         const summary = corpus.sessions.find((session) => session.sessionId === sessionId);
         return summary ? [{ index, summary }] : [];
       });
-      const loaded = await this.loader.loadAll(listed.map(({ summary }) => summary), budgets.searchSourceBytes, corpus.scope, signal);
+      const loaded = await this.loader.loadAll(listed.map(({ summary }) => summary), budgets.readSourceBytes, corpus.scope, signal);
       const outcomes = new Map(listed.map(({ index, summary }, order) => [index, { summary, outcome: loaded.outcomes[order] }]));
       const sessions = planned.map((wanted, index): WorkshopRecallSessionRead => {
         const found = outcomes.get(index);
@@ -326,7 +326,7 @@ export class WorkshopTranscriptRecallService {
       if (!summary) {
         return { kind: 'unknown-session' };
       }
-      const loaded = await this.loader.loadAll([summary], PROMPT_BUDGETS.workshopTranscriptRecall.searchSourceBytes, corpus.scope, signal);
+      const loaded = await this.loader.loadAll([summary], PROMPT_BUDGETS.workshopTranscriptRecall.readSourceBytes, corpus.scope, signal);
       const document = loaded.documents[0];
       if (!document) {
         return { kind: 'unreadable' };
@@ -354,7 +354,7 @@ export class WorkshopTranscriptRecallService {
         return chosen.unknown;
       }
       const { candidates, scanned } = chosen;
-      const loaded = await this.loader.loadAll(scanned, budgets.searchSourceBytes, corpus.scope, signal);
+      const loaded = await this.loader.loadAll(scanned, budgets.readSourceBytes, corpus.scope, signal);
       const status = request.status ?? 'open';
       const selected = selectWorkshopRecallTodos(loaded.documents, { status, source: request.source }, budgets.todoItems);
       const bounds: WorkshopRecallTodosBounds = {
@@ -402,7 +402,7 @@ export class WorkshopTranscriptRecallService {
         sessions: corpus.sessions,
         listingTruncated: corpus.listingTruncated,
         load: (sessions: readonly WorkshopRecallSessionSummary[]) =>
-          this.loader.loadAll(sessions, PROMPT_BUDGETS.workshopTranscriptRecall.searchSourceBytes, corpus.scope, signal),
+          this.loader.loadAll(sessions, PROMPT_BUDGETS.workshopTranscriptRecall.readSourceBytes, corpus.scope, signal),
         ...(this.liveRoom ? { liveRoom: this.liveRoom } : {}),
         ...(request.reader ? { reader: request.reader } : {})
       };

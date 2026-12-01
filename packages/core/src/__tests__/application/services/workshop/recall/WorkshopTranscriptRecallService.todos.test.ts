@@ -286,7 +286,7 @@ describe('to-do bounds and failures', () => {
   });
 
   it('stops cold reads at the byte budget, newest first, and reads cached sessions free', async () => {
-    replaceBudgets({ searchSourceBytes: 1 });
+    replaceBudgets({ readSourceBytes: 1 });
     const service = recallOver(corpus);
 
     const cold = listed(await service.todos({}));
@@ -312,7 +312,7 @@ describe('to-do bounds and failures', () => {
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
     corpus.fs.files.set(namedFile(corpus.sessionIds[2]), new TextEncoder().encode('{"schemaVersion": 99}'));
-    replaceBudgets({ searchSourceBytes: 1 });
+    replaceBudgets({ readSourceBytes: 1 });
 
     const result = listed(await recallOver(corpus).todos({}));
 

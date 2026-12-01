@@ -9,7 +9,7 @@
  *   from the listing (no file read to choose them) and the shared reads.
  * - **Order of work,** as `transcript.todos` does it: choose sessions, cap
  *   them at `<recent>` (else `bookmarkSessions`), read them within
- *   `searchSourceBytes`, then filter the bookmarks and bound them at
+ *   `readSourceBytes`, then filter the bookmarks and bound them at
  *   `bookmarkItems`.
  * - **One bookmark** by its qualified ref, its source checked: an open-room
  *   ref names the room open now or is stale; a saved ref names a saved
@@ -50,7 +50,7 @@ export interface WorkshopRecallBookmarkCorpus {
   /** Recallable saved sessions, newest first, the open room excluded. */
   readonly sessions: readonly WorkshopRecallSessionSummary[];
   readonly listingTruncated: boolean;
-  /** The shared cold reads, within `searchSourceBytes`, under the opened scope. */
+  /** The shared cold reads, within `readSourceBytes`, under the opened scope. */
   load(sessions: readonly WorkshopRecallSessionSummary[]): Promise<WorkshopRecallLoadedDocuments>;
   /** Absent where the host wired no open room. */
   readonly liveRoom?: WorkshopLiveRoomBookmarks;

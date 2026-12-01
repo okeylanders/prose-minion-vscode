@@ -65,7 +65,7 @@ const MAXIMUM_SEARCH_INDEX_BYTES = 64 * 1024;
 
 export const WORKSHOP_SESSION_STORE_LIMITS = Object.freeze({
   /** Keep one noisy workspace directory from making browser open unbounded. */
-  maximumFiles: 200,
+  maximumFiles: 500,
   /** Session JSON is user-owned input; do not eagerly parse an arbitrary blob. */
   maximumFileBytes: 5 * 1024 * 1024,
   /**
