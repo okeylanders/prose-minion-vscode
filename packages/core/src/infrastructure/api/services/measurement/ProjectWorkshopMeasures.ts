@@ -3,7 +3,8 @@ import type { ProjectScopeFiles } from '@/application/services/projectScopes/Pro
 import type { WorkshopMeasureContext, WorkshopMeasureOutcome, WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ProjectScopeFile } from '@shared/types/projectScopeFile';
-import type { WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabilities';
+import { workshopCadenceSentenceSelectionFault, type WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabilities';
+import { WORKSHOP_CADENCE_SENTENCES_REQUIRED } from '@/application/services/workshop/measure/WorkshopMeasureCopy';
 import type { WordSearchResult } from '@messages';
 import { measureSentenceRows } from '@/tools/measure/measureSentences';
 import type { ProseStatsOutput } from '@/tools/measure/passageProseStats';
@@ -13,7 +14,7 @@ import { workshopFlagRows, workshopFrequencyRows, workshopSearchRows } from './W
 import { workshopStatsRows, type WorkshopStats } from './WorkshopMeasureStatsRows';
 import type { StandardsService } from '../resources/StandardsService';
 import { WordSearchService } from '../search/WordSearchService';
-import { workshopCadenceRows } from './WorkshopMeasureCadenceRows';
+import { workshopCadenceRows, workshopCadenceSentenceRows, workshopCadenceSummaryRows } from './WorkshopMeasureCadenceRows';
 import type { CadenceService } from './CadenceService';
 import type { ProseStatsService } from './ProseStatsService';
 import type { StyleFlagsService } from './StyleFlagsService';
@@ -32,6 +33,14 @@ function scopeRefusal(fault: ProjectScopeFault): Extract<WorkshopMeasureOutcome,
     default:
       return { kind: 'refused', reason: `Measurement scope refused (${fault.reason}).` };
   }
+}
+
+function cadenceByteRefusal(observedSize: string): Extract<WorkshopMeasureOutcome, { kind: 'refused' }> {
+  return {
+    kind: 'refused',
+    reason: `${observedSize} Cadence reads at most ${PROMPT_BUDGETS.workshopMeasure.cadenceBytes} bytes in total. ` +
+      'Measure one chapter or passage at a time.'
+  };
 }
 
 function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopMeasureContext):
@@ -73,8 +82,15 @@ function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopM
   if (attached.length > bounds.files) {
     return scopeRefusal({ reason: 'too-many-files', count: attached.length, limit: bounds.files });
   }
-  const oversized = attached.map(scope => Buffer.byteLength(scope.text, 'utf8')).filter(size => size > bounds.fileBytes);
+  const attachedSizes = attached.map(scope => Buffer.byteLength(scope.text, 'utf8'));
+  const oversized = attachedSizes.filter(size => size > bounds.fileBytes);
   if (oversized.length) {
+    if (request.capability === 'measure.cadence') {
+      const bytes = attachedSizes.reduce((sum, size) => sum + size, 0);
+      return cadenceByteRefusal(attached.length === scopes.length
+        ? `The sources total ${bytes} UTF-8 bytes.`
+        : `The supplied text alone totals ${bytes} UTF-8 bytes.`);
+    }
     return scopeRefusal({ reason: 'file-too-large', count: oversized.length, largestBytes: Math.max(...oversized), limit: bounds.fileBytes });
   }
   return { kind: 'scopes', scopes };
@@ -100,8 +116,15 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     if (request.capability === 'measure.search' && !WordSearchService.canSearchEveryTarget(request.targets)) {
       return { kind: 'refused', reason: 'Word Search requires a searchable token in every target. No targets were searched.' };
     }
-    if (request.capability === 'measure.cadence' && !this.cadence) {
-      throw new Error('Cadence measurements are unavailable.');
+    if (request.capability === 'measure.cadence') {
+      const selectionFault = workshopCadenceSentenceSelectionFault(request.view, request.sentences);
+      if (selectionFault) {
+        return { kind: 'refused', reason: selectionFault === 'missing-cadence-sentences'
+          ? WORKSHOP_CADENCE_SENTENCES_REQUIRED : 'The sentence selection is invalid for this cadence view.' };
+      }
+      if (!this.cadence) {
+        throw new Error('Cadence measurements are unavailable.');
+      }
     }
     const bounded = resolveMarkers(request, context);
     if (bounded.kind === 'refused') {
@@ -117,6 +140,10 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
         return cancelled;
       }
       if (resolved.kind === 'refused') {
+        if (request.capability === 'measure.cadence' && resolved.refusal.reason === 'file-too-large') {
+          // The reader stopped at its per-file safety check; the full readable-text total is unknown.
+          return cadenceByteRefusal(`A source was sized at ${resolved.refusal.largestBytes} bytes.`);
+        }
         return scopeRefusal(resolved.refusal);
       }
       if (!resolved.files.length) {
@@ -125,11 +152,7 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (request.capability === 'measure.cadence') {
         const bytes = resolved.files.reduce((sum, file) => sum + Buffer.byteLength(file.text, 'utf8'), 0);
         if (bytes > bounds.cadenceBytes) {
-          return {
-            kind: 'refused',
-            reason: `The sources total ${bytes} UTF-8 bytes. Cadence reads at most ${bounds.cadenceBytes} bytes in total. ` +
-              'Measure one chapter or passage at a time.'
-          };
+          return cadenceByteRefusal(`The sources total ${bytes} UTF-8 bytes.`);
         }
       }
       if (resolved.files.every(file => !file.text.trim())) {
@@ -138,6 +161,9 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       const measured = await this.rows(request, resolved.files, context.signal);
       if (context.signal.aborted) {
         return cancelled;
+      }
+      if (!Array.isArray(measured)) {
+        return measured;
       }
       const legend = resolved.files.map((file, index) =>
         `F${index + 1} · ${measureField(projectScopeDisplayLabel(file.displayPath, file.absolutePath))}`);
@@ -154,10 +180,23 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     }
   }
 
-  private async rows(request: WorkshopMeasureFirstRequest, files: readonly ProjectScopeFile[], signal: AbortSignal): Promise<string[]> {
+  private async rows(request: WorkshopMeasureFirstRequest, files: readonly ProjectScopeFile[], signal: AbortSignal):
+    Promise<string[] | Extract<WorkshopMeasureOutcome, { kind: 'refused' }>> {
     if (request.capability === 'measure.cadence') {
       const scans = await this.cadence!.scan(files, signal);
-      return files.flatMap((file, index) => workshopCadenceRows(file.text, scans[index]));
+      if (request.view === 'summary') {
+        return workshopCadenceSummaryRows(scans);
+      }
+      if (request.view !== 'words') {
+        return scans.flatMap(workshopCadenceSentenceRows);
+      }
+      // A words request is a fresh measurement. Confirm every requested id before publishing any rows.
+      const requested = new Set(request.sentences);
+      const selected = scans.map(sentences => sentences.filter(sentence => requested.has(sentence.id)));
+      if (selected.reduce((count, sentences) => count + sentences.length, 0) !== requested.size) {
+        return { kind: 'refused', reason: 'A requested sentence ID is unavailable in these scopes. Run the sentences view on these scopes again.' };
+      }
+      return files.flatMap((file, index) => workshopCadenceRows(file.text, selected[index]));
     }
     if (request.capability === 'measure.search') {
       const sources = files.map((file, index) => ({ relative: `F${index + 1}`, text: file.text }));

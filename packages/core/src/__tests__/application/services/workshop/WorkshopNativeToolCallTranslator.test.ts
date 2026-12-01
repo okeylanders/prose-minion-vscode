@@ -9,6 +9,7 @@ import {
   WorkshopCapabilityXmlCodec
 } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { parseWorkshopCapabilityXmlDocument } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   WORKSHOP_CAPABILITY_OPERATIONS,
   type WorkshopCapabilityOperation
@@ -150,7 +151,7 @@ describe('the Workshop\'s native tool-call translator', () => {
       ['<group match="">chapters</group>', 'unsafe-match'],
       ['<selection/>', 'unexpected-field'],
       ['<pattern>Drafts/*.md</pattern>', 'unexpected-field'],
-      ['<excerpt/><view>sentences</view>', 'unexpected-field'],
+      ['<excerpt/><view>details</view>', 'invalid-detail'],
       ['<excerpt/><target>tea</target>', 'unexpected-field'],
       [`<excerpt/><cursor>${cursor}</cursor>`, 'invalid-cursor']
     ])('rejects %s as %s', (fields, reason) => {
@@ -162,6 +163,44 @@ describe('the Workshop\'s native tool-call translator', () => {
         .toMatchObject({ kind: 'invalid', reason: 'unsafe-match' });
       expect(translate('measure.cadence', { scopes: [{ pattern: 'Drafts/*.md' }] }))
         .toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+    });
+
+    it.each(['summary', 'sentences'])('accepts the %s view with scope alone', view => {
+      const request = { kind: 'request', request: { capability: 'measure.cadence', scopes: [{ kind: 'excerpt' }], view } };
+      expect(inspect(`<view>${view}</view><excerpt/>`)).toEqual(request);
+      expect(decode('measure.cadence', { excerpt: '', view })).toEqual(request);
+    });
+
+    it('decodes the maximum distinct sentence IDs in XML and native forms and rejects one more', () => {
+      const limit = PROMPT_BUDGETS.workshopMeasure.cadenceSentences;
+      const sentences = Array.from({ length: limit }, (_, i) => `F2:S${limit - i}`);
+      const xml = (ids: string[]) => '<excerpt/>' + ids.map(id => `<sentence>${id}</sentence>`).join('') + '<view>words</view>';
+      const request = { kind: 'request', request: { capability: 'measure.cadence', scopes: [{ kind: 'excerpt' }], view: 'words', sentences } };
+      expect(inspect(xml(sentences))).toEqual(request);
+      expect(decode('measure.cadence', { view: 'words', excerpt: '', sentences })).toEqual(request);
+      expect(decode('measure.cadence', { view: 'words', excerpt: '', sentence: sentences[0] }))
+        .toEqual(inspect(xml(sentences.slice(0, 1))));
+      const extra = [...sentences, 'F1:S1'];
+      expect(inspect(xml(extra))).toMatchObject({ kind: 'invalid', reason: 'oversized-input' });
+      expect(decode('measure.cadence', { excerpt: '', view: 'words', sentences: extra })).toEqual(inspect(xml(extra)));
+    });
+
+    it.each([
+      ['<view>words</view>', 'missing-cadence-sentences'],
+      ['<sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>summary</view><sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>sentences</view><sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>words</view><sentence>F1:S2</sentence><sentence>F1:S2</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F01:S1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S0</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>f1:s1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F9007199254740992:S1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S9007199254740992</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S1-3</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence/>', 'invalid-sentence-selection'],
+      [`<view>words</view><sentence>F1:S1</sentence><cursor>${cursor}</cursor>`, 'invalid-cursor']
+    ])('rejects a malformed cadence selection %s as %s', (fields, reason) => {
+      expect(inspect('<excerpt/>' + fields)).toMatchObject({ kind: 'invalid', reason });
     });
   });
 

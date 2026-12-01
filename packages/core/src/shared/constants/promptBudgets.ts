@@ -39,6 +39,7 @@ export interface PromptBudgets {
     files: number;
     fileBytes: number;
     cadenceBytes: number;
+    cadenceSentences: number;
     targets: number;
     targetCharacters: number;
     rows: number;
@@ -898,7 +899,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,
     targets: 8, targetCharacters: 120,
-    cadenceBytes: 64 * 1024,
+    cadenceBytes: 64 * 1024, cadenceSentences: 8,
     rows: 200, unknownWindowTokens: 1200, textCharacters: 160
   },
   workshopResource: {

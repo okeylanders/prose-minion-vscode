@@ -82,6 +82,7 @@ import type { WorkshopMessageAttachment } from './WorkshopSessionRecords';
 import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import {
+  WORKSHOP_CADENCE_SENTENCES_REQUIRED,
   WORKSHOP_MEASURE_EVIDENCE_FRAMING,
   WORKSHOP_MEASURE_REJECTED_COPY,
   workshopMeasureRequestLogSummary,
@@ -729,7 +730,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     return this.recordRejectedAttempt(
       operation,
       requestSummary,
-      copy.invalid,
+      rejection.reason === 'missing-cadence-sentences' ? WORKSHOP_CADENCE_SENTENCES_REQUIRED : copy.invalid,
       rejection.reason,
       {
         rejectionReason: rejection.reason,
@@ -861,6 +862,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       : undefined;
     return [
       `Your Workshop capability request was rejected (${rejection.reason}).${field}`,
+      ...(rejection.reason === 'missing-cadence-sentences' ? [WORKSHOP_CADENCE_SENTENCES_REQUIRED] : []),
       ...(multipleCalls ? [multipleCalls] : []),
       'Do not claim that the capability ran. Either send one corrected bare XML call using the documented closed schema, or answer honestly without it.'
     ].join(' ');

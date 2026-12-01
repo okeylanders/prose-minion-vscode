@@ -3,7 +3,8 @@ import type { WorkshopCapabilityRejectionReason } from '../WorkshopCapabilityXml
 import type { WorkshopCapabilityXmlCall, WorkshopCapabilityXmlField, WorkshopCapabilityXmlFieldPolicy } from '../WorkshopCapabilityXmlDocument';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isContextPathGroup } from '@shared/types/context';
-import { WORKSHOP_MEASURE_OPERATIONS, type WorkshopMeasureOperation, type WorkshopMeasureScope, type WorkshopMeasureRequest } from '@shared/types/workshopCapabilities';
+import { WORKSHOP_MEASURE_OPERATIONS, workshopCadenceSentenceSelectionFault, type WorkshopCadenceView,
+  type WorkshopMeasureOperation, type WorkshopMeasureScope, type WorkshopMeasureRequest } from '@shared/types/workshopCapabilities';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 
 const limits = PROMPT_BUDGETS.workshopMeasure;
@@ -11,7 +12,8 @@ const measureOperations: ReadonlySet<string | undefined> = new Set(WORKSHOP_MEAS
 
 export const WORKSHOP_MEASURE_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy = {
   repeatable: (operation, field) => (measureOperations.has(operation) && (field === 'group' || field === 'path'))
-    || (operation === 'measure.search' && field === 'target'),
+    || (operation === 'measure.search' && field === 'target')
+    || (operation === 'measure.cadence' && field === 'sentence'),
   attributes: (operation, field) => {
     if (!measureOperations.has(operation)) { return []; }
     if (field === 'group') { return ['match']; }
@@ -39,6 +41,8 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
   }
   const scopes: WorkshopMeasureScope[] = [];
   const targets: string[] = [];
+  const sentences: string[] = [];
+  let cadenceView: WorkshopCadenceView | undefined;
   let view: 'summary' | 'sentences' | undefined;
   for (const element of call.elements) {
     const { name, value } = element;
@@ -46,6 +50,12 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
       if (!value) { return reject('empty-field', name); }
       if (targets.length >= limits.targets || value.length > limits.targetCharacters) { return reject('oversized-input', name); }
       targets.push(value);
+    } else if (name === 'sentence' && operation === 'measure.cadence') {
+      if (sentences.length >= limits.cadenceSentences) { return reject('oversized-input', name); }
+      sentences.push(value);
+    } else if (name === 'view' && operation === 'measure.cadence') {
+      if (value !== 'summary' && value !== 'sentences' && value !== 'words') { return reject('invalid-detail', name); }
+      cadenceView = value;
     } else if (name === 'view' && operation === 'measure.stats') {
       if (value !== 'summary' && value !== 'sentences') { return reject('invalid-detail', name); }
       view = value;
@@ -57,6 +67,14 @@ export function inspectWorkshopMeasureCall(operation: WorkshopMeasureOperation,
     }
   }
   if (!scopes.length) { return reject('missing-field', 'scope'); }
+  if (operation === 'measure.cadence') {
+    const selection = sentences.length ? sentences : undefined;
+    const fault = workshopCadenceSentenceSelectionFault(cadenceView, selection);
+    if (fault) { return reject(fault, 'sentence'); }
+    return { kind: 'request', request: {
+      capability: operation, scopes, ...(cadenceView ? { view: cadenceView } : {}), ...(selection ? { sentences: selection } : {})
+    } };
+  }
   if (operation === 'measure.search') {
     if (!targets.length) { return reject('missing-field', 'target'); }
     return { kind: 'request', request: { capability: operation, scopes, targets } };

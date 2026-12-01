@@ -31,8 +31,9 @@ function room(readAsset: (() => Promise<Uint8Array>) | null = async () => table)
   return { ...persona, host };
 }
 
-const fileScan = (catalogPath: string): WorkshopMeasureRequest => ({
-  capability: 'measure.cadence', scopes: [{ kind: 'file', file: { group: 'chapters', path: catalogPath } }]
+const fileScan = (catalogPath: string, view?: 'words'): WorkshopMeasureRequest => ({
+  capability: 'measure.cadence', scopes: [{ kind: 'file', file: { group: 'chapters', path: catalogPath } }],
+  ...(view ? { view, sentences: ['F1:S1'] } : {})
 });
 const guestCards = (session: WorkshopSessionService) =>
   new WorkshopRoomDeliveryService(session).prepareJoinSnapshot(guest, 'invitation').filter(turn => turn.capability);
@@ -63,11 +64,11 @@ function expectLogs(context: ReturnType<typeof room>, expected: string[]) {
 const emptyCounts = 'sources=n/a;omitted=n/a;rows=n/a;shown=n/a';
 
 describe('measured cadence in a committed Workshop room', () => {
-  it('tallies the admitted frame once and publishes the exact successful rows to the joining guest, including after reopen', async () => {
+  it.each([undefined, 'words'] as const)('tallies the admitted %s view once and publishes its exact rows to the joining guest, including after reopen', async view => {
     const context = room();
     const { capability, session, tally } = context;
     const record = jest.spyOn(tally, 'add');
-    const prepared = await capability.prepareEvidence(fileScan(path));
+    const prepared = await capability.prepareEvidence(fileScan(path, view));
     expect(tally.snapshot()).toEqual({});
     expect(session.readRoomLedger().filter(turn => turn.capability)).toEqual([]);
 
@@ -91,7 +92,11 @@ describe('measured cadence in a committed Workshop room', () => {
       capability: { operation: 'measure.cadence', status: 'success', publishedWithTurnId: reply.id, invokedBy: { kind: 'host' } }
     });
     expect(card.content).toContain('F1:S1 · syllables 4');
-    expect(card.content).toContain(name);
+    if (view === 'words') {
+      expect(card.content).toContain(name);
+    } else {
+      expect(card.content).not.toContain(name);
+    }
     const ledgerCard = session.readRoomLedger().find(turn => turn.id === card.id)!;
     expect(card.content).toBe(ledgerCard.content);
     expect(guestCards(reopen(session))).toEqual(shared);
@@ -101,6 +106,21 @@ describe('measured cadence in a committed Workshop room', () => {
       completion('success', `sources=1;omitted=0;rows=${rows};shown=${rows}`),
       completion('rejected', emptyCounts)
     ]);
+  });
+
+  it('explains a missing sentence selection in both the model correction and the private receipt', () => {
+    const context = room();
+    const { capability, session } = context;
+    const rejection = capability.inspectRequest('<prose-minion-tool-call name="measure.cadence"><excerpt/><view>words</view></prose-minion-tool-call>');
+    if (rejection.kind !== 'invalid') { throw new Error('The words view requires an explicit sentence selection'); }
+    const correction = 'For the words view, include at least one sentence ID from the same sources.';
+    expect(capability.invalidRequestInstruction(rejection)).toContain(correction);
+    expect(capability.handleInvalidRequest(rejection)).toHaveLength(1);
+    const card = session.readRoomLedger().at(-1)!;
+    expect(card.capability?.status).toBe('rejected');
+    expect(card.content).toContain(correction);
+    expect(context.run).not.toHaveBeenCalled();
+    expect(guestCards(session)).toEqual([]);
   });
 
   it('keeps a settled result private when its run is superseded before the reply commits', async () => {

@@ -5,7 +5,7 @@ import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectS
 import { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 import { createCadenceDictionaryLoader, type CadenceDictionary } from '@/tools/measure/cadence/CadenceDictionary';
 import { parseCadenceOverrides } from '@/tools/measure/cadence/cadencePronunciations';
-import { scanCadenceSource } from '@/tools/measure/cadence/scanCadenceSource';
+import { scanCadenceSource, type CadenceSentence } from '@/tools/measure/cadence/scanCadenceSource';
 import { measureField } from '@/tools/measure/measureField';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
@@ -37,7 +37,7 @@ beforeAll(async () => {
   dictionary = await createCadenceDictionaryLoader(async () => bytes)();
 }, 30000);
 
-function participant() {
+function participant(pinned = excerpt) {
   const root = '/private-story';
   const project = aliceProject({
     roots: { [root]: paths },
@@ -62,7 +62,7 @@ function participant() {
   const adapter = new ProjectWorkshopMeasures(resolver, new ProseStatsService(fileSystem, workspace),
     new StyleFlagsService(), new WordFrequencyService(options), new WordSearchService(options, fileSystem, workspace),
     new StandardsService(root, fileSystem, settings), cadence);
-  const persona = measurePersona({ excerpt, selectedTexts: [{ content: selected }] });
+  const persona = measurePersona({ excerpt: pinned, selectedTexts: [{ content: selected }] });
   persona.run.mockImplementation(adapter.run.bind(adapter));
   return { ...persona, read, readAsset, narrow, editor, root };
 }
@@ -88,17 +88,30 @@ async function collectRows(persona: ReturnType<typeof participant>, first: strin
     rows.push(...lines.filter(line => /^F\d+(?::S\d+)? ·/.test(line)));
     call = lines.find(line => line.startsWith('<prose-minion-tool-call'));
   }
-  return rows;
+  return { rows, calls: seen.size };
+}
+
+function requestCadence(fields: string, scopes = scopeXml): string {
+  return `<prose-minion-tool-call name="measure.cadence">${scopes}${fields}</prose-minion-tool-call>`;
+}
+
+function wordsView(ids: readonly string[]): string {
+  return '<view>words</view>' + ids.map(id => `<sentence>${id}</sentence>`).join('');
+}
+
+function scanSources(texts: readonly string[] = [excerpt, selected, chapterOne, chapterTwo]) {
+  return texts.map((text, i) => scanCadenceSource(text, i + 1, dictionary, parseCadenceOverrides(projectNames)));
 }
 
 it('publishes the actual B1 measurements with the same source and sentence ids as stats over the combined scope', async () => {
   const persona = participant();
-  const stats = await collectRows(persona,
+  const { rows: stats } = await collectRows(persona,
     `<prose-minion-tool-call name="measure.stats">${scopeXml}<view>sentences</view></prose-minion-tool-call>`);
   expect(persona.readAsset).not.toHaveBeenCalled();
   persona.read.mockClear();
   persona.narrow.mockClear();
-  const rows = await collectRows(persona, `<prose-minion-tool-call name="measure.cadence">${scopeXml}</prose-minion-tool-call>`);
+  const ids = ['F1:S1', 'F2:S1', 'F3:S1', 'F3:S2', 'F4:S1'];
+  const { rows } = await collectRows(persona, requestCadence(wordsView(ids)));
   expect(persona.run).toHaveBeenCalledTimes(2); // Continuations read the snapshot.
   expect(persona.readAsset).toHaveBeenCalledTimes(1);
   expect(persona.read.mock.calls.map(([path]) => path)).toEqual(paths.slice(0, 2).map(path => persona.root + '/' + path));
@@ -108,8 +121,7 @@ it('publishes the actual B1 measurements with the same source and sentence ids a
 
   const expected = [excerpt, selected, chapterOne, chapterTwo].flatMap((text, i) =>
     scanCadenceSource(text, i + 1, dictionary, parseCadenceOverrides(projectNames)).map(sentence => ({ text, sentence })));
-  const ids = expected.map(({ sentence }) => sentence.id);
-  expect(ids).toEqual(['F1:S1', 'F2:S1', 'F3:S1', 'F3:S2', 'F4:S1']);
+  expect(expected.map(({ sentence }) => sentence.id)).toEqual(ids);
   expect(stats.filter(row => row.includes(' · words ')).map(row => row.split(' · ')[0])).toEqual(ids);
   expect(rows.filter(row => /^F\d+:S\d+ · syllables/.test(row)).map(row => row.split(' · ')[0])).toEqual(ids);
   expect(expected[3].sentence.twin).toBe('F3:S1');
@@ -145,6 +157,73 @@ it('publishes the actual B1 measurements with the same source and sentence ids a
   }
 });
 
+it('returns exactly three selected word tables in scan order in one call, and refuses an unknown id as a unit', async () => {
+  const persona = participant();
+  const { rows, calls } = await collectRows(persona, requestCadence(wordsView(['F4:S1', 'F1:S1', 'F3:S2'])));
+  expect(calls).toBe(1);
+  expect(rows.filter(row => row.includes(' · span [')).map(row => row.split(' · ')[0]))
+    .toEqual(['F1:S1', 'F3:S2', 'F4:S1']);
+  expect(rows).toContain('F3:S2 · syllables 2 · terminal weak · twin F3:S1 · span [6,13)');
+  expect(rows.join('\n')).not.toMatch(/^F(?:2:S1|3:S1) ·/m);
+  const decoded = persona.capability.inspectRequest(requestCadence(wordsView(['F1:S1', 'F1:S99'])));
+  if (decoded.kind !== 'request') {
+    throw new Error('A syntactically valid ID must reach the resolved source check.');
+  }
+  await persona.capability.fulfill(decoded.request, knownWindow);
+  const refusal = persona.session.readRoomLedger().at(-1)!;
+  expect(refusal.capability?.status).toBe('rejected');
+  expect(refusal.content).toContain('A requested sentence ID is unavailable in these scopes.');
+  expect(refusal.content).not.toMatch(/^F1:S1 ·/m);
+});
+
+it('defaults to a compact row for every scanned sentence with all figures and no word detail', async () => {
+  const persona = participant();
+  const expected = scanSources().flat().map(row =>
+    `${row.id} · syllables ${row.syllables} · terminal ${row.terminal} · twin ${row.twin ?? 'none'} · ` +
+    `sags ${row.sags.length} · breaths ${row.breaths.length} · pileups ${row.pileups.length} · stress: ${row.stress || 'none'}`);
+  for (const view of ['', '<view>sentences</view>']) {
+    const { rows } = await collectRows(persona, requestCadence(view));
+    expect(rows.filter(row => /^F\d+:S/.test(row))).toEqual(expected);
+  }
+});
+
+function sourceSummary(id: string, scanned: readonly CadenceSentence[], median: number | null, longest: number | null): string {
+  const counts = (count: (sentence: CadenceSentence) => number) => scanned.reduce((sum, row) => sum + count(row), 0);
+  const terminalMix = (['stressed', 'weak', 'unknown', 'none'] as const)
+    .map(kind => `${kind} ${scanned.filter(row => row.terminal === kind).length}`).join(', ');
+  const length = (n: number | null) => n === null ? 'none' : `${n} syllables`;
+  return `${id} · sentences ${scanned.length} · syllables ${counts(row => row.syllables)} · ` +
+    `twins ${scanned.filter(row => row.twin !== null).length} · sags ${counts(row => row.sags.length)} · terminal ${terminalMix} · ` +
+    `breaths ${counts(row => row.breaths.length)} · median breath ${length(median)} · longest breath ${length(longest)} · pileups ${counts(row => row.pileups.length)}`;
+}
+
+it('summarizes each resolved source, then lists every sentence the scanner flags in scan order', async () => {
+  const persona = participant();
+  const { rows } = await collectRows(persona, requestCadence('<view>summary</view>'));
+  const sources = scanSources();
+  // The four sources have breath lengths [2,5], [3], [2,2] and [2] respectively.
+  const summary = [
+    sourceSummary('F1', sources[0], 3.5, 5), sourceSummary('F2', sources[1], 3, 3),
+    sourceSummary('F3', sources[2], 2, 2), sourceSummary('F4', sources[3], 2, 2)
+  ];
+  const flagged = sources.flat().filter(row => row.twin !== null || row.sags.length || row.pileups.length);
+  expect(flagged.map(row => row.id)).toEqual(['F1:S1', 'F3:S2']);
+  expect(rows.filter(row => row.includes(' · sentences ') || /^F\d+:S/.test(row))).toEqual([
+    ...summary, ...flagged.map(row => `${row.id} · twin ${row.twin ?? 'none'} · sags ${row.sags.length} · pileups ${row.pileups.length}`)
+  ]);
+});
+
+it.each([
+  ['Cold…cold stone--cold stone tea.', [1, 2, 3], 2, 3],
+  ['; ;', [], null, null],
+  ['Hmm.', [0], 0, 0]
+] as const)('reports the actual median and longest breath for “%s”', async (text, breathLengths, median, longest) => {
+  const { rows } = await collectRows(participant(text), requestCadence('<view>summary</view>', '<excerpt/>'));
+  const [scanned] = scanSources([text]);
+  expect(scanned.flatMap(row => row.breaths.map(breath => breath.syllables))).toEqual(breathLengths);
+  expect(rows).toContain(sourceSummary('F1', scanned, median, longest));
+});
+
 it('returns local measurements to the next provider call without issuing an inference for the scan', async () => {
   const persona = participant();
   const provider = { createChatCompletion: jest.fn()
@@ -163,7 +242,7 @@ it('returns local measurements to the next provider call without issuing an infe
     expect(persona.readAsset).toHaveBeenCalledTimes(1);
     const evidence = provider.createChatCompletion.mock.calls[1][0].at(-1).content;
     expect(evidence).toContain('F1:S1 · syllables 3 · terminal unknown');
-    expect(evidence).toContain('F1:S1 · stress 1–3: ???');
+    expect(evidence).toContain('sags 0 · breaths 1 · pileups 0 · stress: ???');
   } finally {
     engine.dispose();
   }

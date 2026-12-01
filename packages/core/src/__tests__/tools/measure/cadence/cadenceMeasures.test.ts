@@ -93,3 +93,16 @@ it('uses nineteen dictionary syllables on the passage whose readability heuristi
   const text = 'Every different family gathered. Every family listened.';
   expect(scan(text).map(sentence => sentence.syllables)).toEqual([11, 8]);
 });
+
+it('keeps Unicode ellipsis and double-hyphen breaths separate while measuring a decimal inside one breath', () => {
+  const text = 'Cold…stone--tea. Cold 3.5 stone.';
+  const [dashes, decimal] = scan(text);
+  expect(dashes).toMatchObject({
+    id: 'F1:S1', syllables: 3, stress: '111', pileups: [],
+    breaths: [{ start: 0, end: 4, syllables: 1 }, { start: 5, end: 10, syllables: 1 }, { start: 12, end: 15, syllables: 1 }]
+  });
+  expect(decimal).toMatchObject({
+    id: 'F1:S2', syllables: 2, stress: '11', pileups: [],
+    breaths: [{ start: 17, end: 31, syllables: 2 }]
+  });
+});
