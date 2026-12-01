@@ -111,6 +111,8 @@ trips. Recommended: both, in this order.
 
 **Status:** approved by Okey, 2026-12-01. No product code yet.
 
+**Build:** [c-kickoff-prompt.md](c-kickoff-prompt.md), for Astra. Sprints C0–C4 run on `epic/cadence-sidebar`, which is cut from `release/v2.18.0` after B3c. The epic's PR goes into `release/v2.18.0` through the release reviewer loop.
+
 - [The on-screen design](design.md): every state with its copy and
   accessible names, and decisions Q1–Q10.
 - [The Listen prompt draft](listen-prompt/README.md): the numbered prompt
