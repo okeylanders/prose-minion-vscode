@@ -16,8 +16,10 @@ criteria.
 3. **ADR first** where the note says so.
 4. **A feature is done when its help section explains it**
    (`packages/core/resources/help/`, mapped in `help/index.json`).
-5. **Branch from `main`, or from the epic branch the note names.** A PR
-   into `main` waits for Okey.
+5. **Branch from the open release branch (`release/v2.18.0`), or from
+   the epic branch the note names.** PRs target the release branch, and
+   merging into it waits for Okey. `main` is what has shipped (AGENTS.md,
+   Release branches).
 6. **Keep this index current.** When an item starts or ships, update its
    row here and the note's `Status` line.
 
@@ -75,8 +77,9 @@ Several of these notes still carry their build-time status line (for example
 
 | What | Status |
 |---|---|
-| The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out 2026-11-30. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` (A0–B2) | Done by Astra in six merged PRs (#335–#340); 15,374 tests pass. Step 1 (`epic/persona-measures`) awaits release review; `epic/persona-measures-scansion` branches from it. Stopped before C. [Questions](https://github.com/okeylanders/prose-minion-vscode/blob/epic/persona-measures-scansion/.todo/epics/epic-persona-measures-2026-11-27/questions-for-okey.md) |
+| The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
+| **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | A0–B2 done by Astra (#335–#340; 15,374 tests). An independent release review of step 1 is running (Opus, 2026-12-01). Next, B3: a cross-turn resume for long chapters on step 1, then cadence's summary, sentences and words views ([prompt](../epics/epic-persona-measures-2026-11-27/b3-kickoff-prompt.md)). Step 1 then merges into `release/v2.18.0`. |
 | 51's design | Fable, from 2026-11-30, committing to `main`. |
 
 ## ⏳ Not started
@@ -130,9 +133,9 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    during an import can keep sending the writer bio (tabs review, item 0).
    With it: the CI timing test that fails unrelated PRs, the Lexical
    Gravity log leak, and the draft lost when a gated send is refused.
-2. **The Persona Measures epic: 35, then 31.** A0–B2 running unattended
-   (Astra). Next: review it, merge step 1 to `main` and release, then
-   design 31's sidebar tool (C).
+2. **The Persona Measures epic: 35, then 31.** Review and B3 under way;
+   step 1 then merges into `release/v2.18.0`. After that, Fable designs
+   31's Cadence sidebar tool (C) and writes its Listen prompt.
 3. **Everyday Conveniences, round three:** 50 (the Memory modal's settings
    link), 51 (after Fable's design), 32 (BYOK help, text drafted), 38's
    rest, and 3 with 18 (session names and summaries, more useful with

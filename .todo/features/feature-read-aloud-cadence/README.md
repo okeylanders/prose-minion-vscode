@@ -115,6 +115,9 @@ trips. Recommended: both, in this order.
 | R2 | **The engine and `measure.cadence` first, then the sidebar tool, then the chapter pass.** | Okey, 2026-11-27 (the note's lean). |
 | R3 | **A per-project pronunciation list for names,** small, like Proofread's word list. | Okey, 2026-11-27 (Ada's lean). |
 | R4 | **Readability keeps its heuristic syllable counter** (`estimateSyllables`). Scansion's dictionary counts are its own; switching readability would be a separate change with before-and-after figures pinned. | Okey, 2026-11-27 (Ada's lean). |
+| R5 | **The sidebar tool is called "Cadence"** (working title; the operation is `measure.cadence`). | Okey, 2026-12-01 (Astra's default, Ada's lean). |
+| R6 | **No audio playback for now.** Revisit after a check of the voices in VS Code's webview. | Okey, 2026-12-01 (Astra's default). |
+| R7 | **The chapter pass leans toward a Lightbox lane,** so a passage where the rhythm serves the scene can sit beside one that works against it. Confirmed after C has proved itself. | Okey, 2026-12-01 (Astra's default). |
 
 ## The chapter pass (R1)
 
@@ -140,8 +143,9 @@ trips. Recommended: both, in this order.
 - **Host code checks every pick.** Ids must exist, a named measure must be
   one the table holds, and any quote must be in the text. A pick that
   fails is dropped and counted.
-- **Where it lives:** a Craft Flags category ("cadence", flags only, on the
-  later sentence) or a Lightbox lane. That is still open.
+- **Where it lives:** a Lightbox lane (R7's lean), confirmed after C.
+  The alternative was a Craft Flags category ("cadence", flags only, on
+  the later sentence).
 
 ## Data and dependencies
 
@@ -156,12 +160,6 @@ trips. Recommended: both, in this order.
 
 ## Open questions
 
-- **The name** (settled at the epic's B0). "Read Aloud" suggests the
-  extension speaks. Ada's lean: "Cadence", unless a Play button lands.
-- **Actually reading aloud?** The webview's speech synthesis could play the
-  passage. Voices vary by platform, so check it in VS Code's webview first.
-- **Where the chapter pass lives:** Craft Flags or the Lightbox, once the
-  microscope has proved itself.
 - **"Serves" picks in the editor.** As Craft Flags squiggles, praise may
   read oddly. If it lives there, "serves" picks might show only in a
   summary, not as flags.
