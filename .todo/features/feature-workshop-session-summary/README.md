@@ -1,7 +1,7 @@
 # Feature: A Searchable Summary for Each Workshop Session
 
 **Date Identified:** 2026-11-11
-**Status:** Idea. Small to medium: one session field, the search index, recall's catalog, and a helper task.
+**Status:** Idea. Small to medium: one session field, the search index, recall's catalog, and a helper task. Okey added what a summary holds on 2026-12-01: topics discussed and changes performed.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-11
 
@@ -56,6 +56,21 @@ one by one.
 - **Provenance.** The field records who wrote it (writer, compaction or
   helper), so the "never overwrite the writer" rule is checkable, and the
   row can say "Summary drafted by the helper".
+
+## What a summary holds (Okey, 2026-12-01)
+
+> A note for the session summaries, when generating the summary (and/or what should go in there for the helper), topics discussed and changes performed.
+
+- **Two parts:**
+  - **Topics discussed:** what the conversation was about.
+  - **Changes performed:** what the session actually changed.
+- **Changes come from the ledger, not the model's memory.** The host lists them from the session's own records, and the helper (or compaction) only words them:
+  - file edits applied (`fileEditProposals` in `applied`, with paths);
+  - to-dos added, completed or dismissed;
+  - project memories saved or updated;
+  - searches that ran.
+- **Topics are the model's to write,** from the projected turns.
+- **The helper task's input carries both:** the turns for topics, and the host's list of changes. A worked example shows each part, and its sync test holds the format to the codec.
 
 ## Open questions
 

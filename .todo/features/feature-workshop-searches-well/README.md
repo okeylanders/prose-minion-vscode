@@ -1,0 +1,42 @@
+# Feature #57: A "Searched" Well Beside "Read In"
+
+**Date Identified:** 2026-12-01
+**Status:** Idea, still forming (Okey: "I'm still thinking about this"). S1–S4 open.
+**Priority:** Low
+**Origin:** Okey, 2026-12-01: "we should have another well below the read in, that lists the searches the model has done. … passage search, session search, and (maybe) the deterministic tool calls that we are doing now. Not file/catalog searches."
+
+## What exists
+
+- **The Read in well** (`WorkshopReadInPanel.tsx`, `WorkshopReadInLines.tsx`) lists what each persona read, from the room's manifest: file reads and file history. Each row has its time and a "superseded" mark when a later read replaced it.
+- **Searches don't appear there:**
+  - Passage Search and Category Search are cards in the thread;
+  - `transcript.search` and the `measure.*` results are capability cards in their turn;
+  - measures add no manifest row (Persona Measures ADR).
+
+## Idea
+
+- **A "Searched" well under Read in, with one row per search a persona ran:**
+  - its kind: Passage Search, Category Search, Session search, or a measure;
+  - what it asked (the question, the category or the query) and its scope;
+  - when, by whom ("by Jill"), and what it found (counts);
+  - pressing a row jumps to its card or turn.
+- **Not file or catalog searches** (`resource.search`, `resource.catalog`), as Okey said.
+- **Read from the ledger,** like Read in: no new session field.
+
+## Open questions
+
+| # | Question | Ada's lean |
+|---|---|---|
+| S1 | Which kinds? | Passage Search, Category Search and session search first; measures as a second step if the well stays useful. |
+| S2 | Grouped by kind, or in time order? | Time order, like Read in. Each row shows its kind. |
+| S3 | Does a paid search the writer never ran (a card left un-run) appear? | No. Only searches that ran. |
+| S4 | Show what it asked in full, or a short form? | One line, cut with an ellipsis; the full text is on the card. |
+
+## Completion criteria
+
+To be written once Okey settles S1–S4.
+
+## Related files
+
+- `packages/core/src/presentation/webview/components/workshop/WorkshopReadInPanel.tsx`, `WorkshopReadInLines.tsx`
+- `packages/core/src/application/services/workshop/passageSearch/`, `recall/`, `measure/`
