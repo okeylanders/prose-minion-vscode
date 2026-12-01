@@ -65,8 +65,10 @@ export interface PromptBudgets {
     turnRanges: number;
     catalogSessions: number;
     searchSessions: number;
-    /** Cold parsing per call; cached documents cost nothing. */
+    /** Cold parsing for transcript.search. Cached documents cost nothing. */
     searchSourceBytes: number;
+    /** Cold parsing for the other recall reads. */
+    readSourceBytes: number;
     searchHits: number;
     searchHitsPerSession: number;
     snippetCharacters: number;
@@ -906,8 +908,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     turnSelectionCharacters: 200,
     turnRanges: 10,
     catalogSessions: 50,
-    searchSessions: 50,
-    searchSourceBytes: 64 * 1024 * 1024,
+    searchSessions: 200,
+    searchSourceBytes: 256 * 1024 * 1024,
+    readSourceBytes: 64 * 1024 * 1024,
     searchHits: 20,
     searchHitsPerSession: 5,
     snippetCharacters: 280,

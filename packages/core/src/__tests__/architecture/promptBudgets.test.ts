@@ -216,15 +216,16 @@ describe('prompt budgets', () => {
     });
   });
 
-  it('pins the Session Recall starting budgets (ADR 2026-10-05 §5; to-dos and reads, D11; bookmarks, ADR 2026-11-05 D3)', () => {
+  it('pins the Session Recall budgets (ADR 2026-10-05 §5; to-dos and reads, D11; bookmarks, ADR 2026-11-05 D3)', () => {
     expect(PROMPT_BUDGETS.workshopTranscriptRecall).toEqual({
       queryCharacters: 200,
       sessionIdCharacters: 100,
       turnSelectionCharacters: 200,
       turnRanges: 10,
       catalogSessions: 50,
-      searchSessions: 50,
-      searchSourceBytes: 64 * 1024 * 1024,
+      searchSessions: 200,
+      searchSourceBytes: 256 * 1024 * 1024,
+      readSourceBytes: 64 * 1024 * 1024,
       searchHits: 20,
       searchHitsPerSession: 5,
       snippetCharacters: 280,

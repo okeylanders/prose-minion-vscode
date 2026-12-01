@@ -100,7 +100,7 @@ export interface WorkshopRecallScanBounds {
   /**
    * Charged for cold reads that produced no document. A failed read reports
    * no size, so each is charged the most it can have cost. Together with
-   * `parsedBytes` it spends `searchSourceBytes`.
+   * `parsedBytes` it spends the call's cold-read budget.
    */
   readonly unreadableBytesCharged: number;
   readonly cacheHits: number;
@@ -158,7 +158,7 @@ export interface WorkshopRecallReadRequest {
 export type WorkshopRecallSessionRead =
   | Omit<WorkshopRecallUnknownSession, 'available'>
   | { readonly outcome: 'unreadable'; readonly sessionId: string; readonly title: string }
-  /** Earlier cold reads in this call spent `searchSourceBytes`. */
+  /** Earlier cold reads in this call spent `readSourceBytes`. */
   | { readonly outcome: 'not-read-by-byte-budget'; readonly sessionId: string; readonly title: string }
   | {
       readonly outcome: 'read';
@@ -173,7 +173,7 @@ export type WorkshopRecallSessionRead =
     };
 
 export interface WorkshopRecallReadBounds extends WorkshopRecallScanBounds {
-  /** Named sessions left unread because earlier cold reads spent `searchSourceBytes`. */
+  /** Named sessions left unread because earlier cold reads spent `readSourceBytes`. */
   readonly notReadByByteBudget: number;
 }
 
