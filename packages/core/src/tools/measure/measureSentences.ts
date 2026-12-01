@@ -33,14 +33,19 @@ function pauseWithin(text: string, start: number, end: number): MeasurePause | u
   return first === undefined ? undefined : { start: first, end: last, words };
 }
 
-/** Use the sentence counter's boundaries verbatim, including speech tags and leading whitespace. */
+/** Use the prose-stats boundary rule, protecting decimal points for the measurement table.
+ * A single UTF-16 code unit stands for each protected dot during both boundary walks.
+ * All measurements and quoted slices use the original source.
+ */
 export function measureSentences(text: string, sourceOrdinal: number): MeasuredSentence[] {
-  return proseSentenceSpans(text).map(({ start, end }, index) => {
+  const boundaryText = text.replace(/(?<=\p{Nd})\.(?=\p{Nd})/gu, '·');
+  return proseSentenceSpans(boundaryText).map(({ start, end }, index) => {
     const sentence = text.slice(start, end);
     const pauses: MeasurePause[] = [];
     let from = start;
-    const stops = /[,;–—.!?]+/gu;
-    for (let stop = stops.exec(sentence); stop; stop = stops.exec(sentence)) {
+    const marks = boundaryText.slice(start, end);
+    const stops = /[,;…–—.!?]+|-{2,}/gu;
+    for (let stop = stops.exec(marks); stop; stop = stops.exec(marks)) {
       const boundary = start + stop.index;
       const pause = pauseWithin(text, from, boundary);
       if (pause) {

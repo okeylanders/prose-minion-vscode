@@ -20,6 +20,7 @@ interface ClippedSelection {
 }
 
 interface Measurement {
+  readonly clippedExcerpt?: WorkshopMeasureContext['excerptTruncation'];
   readonly clippedSelections: readonly ClippedSelection[];
   readonly id: string;
   readonly operation: WorkshopMeasureOperation;
@@ -59,7 +60,8 @@ export class WorkshopMeasureCapability {
       }
       page = held;
     } else {
-      if (request.scopes.some(scope => scope.kind === 'excerpt') && !this.context.excerpt?.trim()) {
+      const usesExcerpt = request.scopes.some(scope => scope.kind === 'excerpt');
+      if (usesExcerpt && !this.context.excerpt?.trim()) {
         return { ...header, status: 'rejected', error: 'This room has no excerpt to measure.' };
       }
       const usesSelections = request.scopes.some(scope => scope.kind === 'selectedText');
@@ -71,13 +73,16 @@ export class WorkshopMeasureCapability {
       if (this.context.signal.aborted) return { ...header, status: 'cancelled', error: 'Measurement cancelled.' };
       if (outcome.kind === 'refused') return { ...header, status: 'rejected', error: outcome.reason };
       const measurement = {
-        id: randomUUID(), operation: capability, table: outcome, clippedSelections: usesSelections ? this.clippedSelections : []
+        id: randomUUID(), operation: capability, table: outcome,
+        clippedExcerpt: usesExcerpt ? this.context.excerptTruncation : undefined,
+        clippedSelections: usesSelections ? this.clippedSelections : []
       };
       page = { measurement, offset: 0 };
     }
 
     const { measurement, offset } = page;
     const { rows, sources, omitted } = measurement.table;
+    const { clippedExcerpt, clippedSelections } = measurement;
     const remaining = rows.length - offset;
     const render = (count: number) => {
       const end = offset + count;
@@ -85,7 +90,11 @@ export class WorkshopMeasureCapability {
       const lines = [
         rows.length ? `Rows ${offset + 1}–${end} of ${rows.length}.` : 'No result rows.',
         `Sources measured: ${sources}. Unreadable sources omitted: ${omitted}.`,
-        ...measurement.clippedSelections.map(clip =>
+        ...(clippedExcerpt ? [
+          `The excerpt contributes only its pinned slice (the first ${clippedExcerpt.pinnedWords} of ${clippedExcerpt.totalWords} words). ` +
+            'To measure the whole file, use its catalog <path> alone.'
+        ] : []),
+        ...clippedSelections.map(clip =>
           `Selected Text ${clip.selection} was clipped. These totals include only its attached slice (${clip.keptWords} of ${clip.totalWords} words).`),
         ...rows.slice(offset, end)
       ];
@@ -94,11 +103,12 @@ export class WorkshopMeasureCapability {
       }
       const result: WorkshopCapabilityResult = {
         ...header,
-        status: more || omitted || measurement.clippedSelections.length ? 'partial' : 'success',
+        status: more || omitted || clippedExcerpt || clippedSelections.length ? 'partial' : 'success',
         content: lines.join('\n'),
         metadata: {
           sources, omitted, rows: rows.length, shown: count,
-          ...(measurement.clippedSelections.length ? { clippedSelections: measurement.clippedSelections } : {})
+          ...(clippedExcerpt ? { clippedExcerpt } : {}),
+          ...(clippedSelections.length ? { clippedSelections } : {})
         }
       };
       return { size: count, outcome: result, tokens: evidenceTokens(result) };

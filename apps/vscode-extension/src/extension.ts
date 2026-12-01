@@ -531,13 +531,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
   const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
   const projectScopeFiles = new ProjectScopeFiles({
-    // Paid requests validate their own scope counts before resolution. A measure's
-    // selectedText marker expands to individual, already-sent attachment bodies.
-    limits: {
-      files: PROMPT_BUDGETS.passageSearch.files,
-      fileBytes: PROMPT_BUDGETS.passageSearch.fileBytes,
-      scopes: Math.max(PROMPT_BUDGETS.passageSearch.scopes, PROMPT_BUDGETS.workshopMeasure.scopes - 1 + PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage)
-    },
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: contextResourceResolver,
     fileSystem: platform.fileSystem,
     workspace: platform.workspace,

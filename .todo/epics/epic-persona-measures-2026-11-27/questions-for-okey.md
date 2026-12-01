@@ -1,7 +1,9 @@
-# Questions for Okey
+# Decisions from Okey
 
-| Decision for your review | Default taken | Where applied |
-|---|---|---|
-| What should the eventual sidebar tool be called? | Use “Cadence” as the working title. The published operation is `measure.cadence`. | B2 help and the C plan. |
-| Where should the chapter pass live? | Prefer a Lightbox lane so a passage where the rhythm serves the scene can sit beside one that works against it. Revisit after C. | D planning only. R1 leaves the choice and count of passages with the model. |
-| Should the sidebar play audio? | Defer playback pending a VS Code webview voice check. | C planning only. |
+Okey accepted all three defaults on 2026-12-01. These are R5–R7 in [the Cadence feature brief](https://github.com/okeylanders/prose-minion-vscode/blob/4b03d70ca/.todo/features/feature-read-aloud-cadence/README.md).
+
+| Decision | Outcome | Where it applies |
+| --- | --- | --- |
+| R5 · Sidebar name | Cadence. The Workshop operation is `measure.cadence`. | C sidebar and B2 grammar. |
+| R6 · Audio playback | Defer playback. Revisit after checking the voices available in the VS Code webview. | C planning. |
+| R7 · Chapter pass | Lean toward a Lightbox lane. Confirm the home after C has proved itself. | D planning. R1 leaves passage choice and count with the model. |

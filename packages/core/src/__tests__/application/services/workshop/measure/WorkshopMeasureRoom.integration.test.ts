@@ -1,10 +1,66 @@
 import { projectWorkshopJoinSnapshotTurns } from '@/application/services/workshop/WorkshopRoomDeliveryService';
+import { AgentRunEngine } from '@orchestration/AgentRunEngine';
+import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
+import { ConversationManager } from '@orchestration/ConversationManager';
+import type { OpenRouterMessage } from '@providers/OpenRouterChatContracts';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { projectWorkshopMeasureHost } from '@/__tests__/infrastructure/api/services/measurement/projectWorkshopMeasureHost';
 import { measurePersona } from './workshopMeasurePersonaFixture';
 
 describe('real measurements in a Workshop room', () => {
+  it('reads all 280 sentences of a 4,200-word chapter through a single 200k-window Workshop turn', async () => {
+    const sentences = Array.from({ length: 280 }, (_, index) =>
+      `At dawn the curious hare carried parcel ${index + 1} through the garden and waited for Alice.`);
+    const chapter = sentences.join(' ');
+    expect(chapter.split(/\s+/)).toHaveLength(4200);
+    const host = projectWorkshopMeasureHost();
+    host.readFile.mockResolvedValue(Buffer.from(chapter));
+    const { capability, run, session, log } = measurePersona();
+    run.mockImplementation(host.measures.run.bind(host.measures));
+
+    const pageFrames: string[] = [];
+    const first = '<prose-minion-tool-call name="measure.stats"><path group="chapters">one.md</path><view>sentences</view></prose-minion-tool-call>';
+    // The model double copies only a continuation it actually received as evidence.
+    const createChatCompletion = jest.fn(async (messages: OpenRouterMessage[]) => {
+      const evidence = messages[messages.length - 1].content;
+      pageFrames.push(evidence);
+      const hint = /&lt;prose-minion-tool-call name="measure.stats"&gt;&lt;cursor&gt;[^&]+&lt;\/cursor&gt;&lt;\/prose-minion-tool-call&gt;/.exec(evidence);
+      return { content: hint ? hint[0].replace(/&lt;/g, '<').replace(/&gt;/g, '>') : 'Finished the chapter.' };
+    }).mockResolvedValueOnce({ content: first });
+    const modelWindow = jest.spyOn(OpenRouterModels, 'getCachedContextLength').mockReturnValue(200_000);
+    const reads = jest.spyOn(capability, 'prepareEvidence');
+    const engine = new AgentRunEngine({ createChatCompletion } as never, new ConversationManager(), undefined, log);
+    try {
+      const result = await engine.runInitial({ toolName: 'host', systemMessage: 'Workshop', userMessage: 'Count every sentence.',
+        policy: AGENT_RUN_POLICIES.workshopHost, capability });
+      expect(result.content).toBe('Finished the chapter.');
+      const pages = session.readRoomLedger().filter(turn => turn.capability);
+      expect(pages.map(page => page.capability?.status)).toEqual(['partial', 'success']);
+      expect(pages.map(page => page.capability?.metadata?.shown)).toEqual([200, 81]);
+      expect(pages.map(page => page.capability?.metadata?.rows)).toEqual([281, 281]);
+      expect(pages[0].content).toContain('Rows 1–200 of 281.');
+      expect(pages[1].content).toContain('Rows 201–281 of 281.');
+      expect(pages[1].content).not.toContain('<cursor>');
+      const idsAndWordCounts = pages.flatMap(page => [...page.content.matchAll(/^F1:S(\d+) · words (\d+) ·/gm)]
+        .map(match => [Number(match[1]), Number(match[2])]));
+      expect(idsAndWordCounts).toEqual(sentences.map((_, index) => [index + 1, 15]));
+      expect(host.readFile).toHaveBeenCalledTimes(1);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledTimes(2);
+      expect(pageFrames).toHaveLength(2);
+      for (const [index, frame] of pageFrames.entries()) {
+        const window = reads.mock.calls[index][1]!;
+        expect(window.contextLength).toBe(200_000);
+        expect(estimateTextTokens(frame)).toBeLessThanOrEqual(Math.floor(window.freeInputTokens / 2));
+      }
+    } finally {
+      engine.dispose();
+      modelWindow.mockRestore();
+    }
+  });
+
   it('fits quoted rows, follows the frozen table, and shares admitted pages with the next guest on commit', async () => {
     const host = projectWorkshopMeasureHost();
     const term = 'TeacupPrivate';
