@@ -1,3 +1,4 @@
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { createHash } from 'crypto';
 import type {
   CategorySearchResult, WorkshopCategorySearchCounts, WorkshopCategorySearchRequest,
@@ -47,7 +48,7 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
   async plan(card: WorkshopCategorySearchRequest, excerpt: string | undefined): Promise<WorkshopCategorySearchPlan | Refusal> {
     const scopes = workshopPaidSearchScopes(card.scopes, excerpt);
     if (scopes === 'no-excerpt') return { reason: 'plan-refused', message: 'This room has no excerpt to search.' };
-    const resolved = await this.files.resolve(scopes, this.files.editorNow());
+    const resolved = await this.files.resolve(scopes, this.files.editorNow(), PROMPT_BUDGETS.passageSearch);
     if (resolved.kind === 'refused') {
       const { reason, count } = resolved.refusal;
       return { reason: 'plan-refused', message: passageSearchRefusal(reason, count).message };

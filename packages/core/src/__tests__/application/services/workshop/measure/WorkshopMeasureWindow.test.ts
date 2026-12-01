@@ -23,7 +23,7 @@ function resume(result: Pick<WorkshopCapabilityResult, 'content'>) {
 
 describe('frozen measure result pages', () => {
   it('follows complete hints over every row in order after the source changes', async () => {
-    const rows = Array.from({ length: 56 }, (_, i) => `F1:S${i + 1} “<Alice> & the Hare”`);
+    const rows = Array.from({ length: 2 * PROMPT_BUDGETS.workshopMeasure.rows + 8 }, (_, i) => `F1:S${i + 1} “<Alice> & the Hare”`);
     const run = jest.fn(async () => ({ kind: 'rows' as const, rows: [...rows], sources: 1, omitted: 0 }));
     const reader = new WorkshopMeasureCapability({ run }, room);
     let page = await reader.fulfill(first, windowOf(100_000));
@@ -95,7 +95,7 @@ describe('frozen measure result pages', () => {
 
   it('cancels an in-flight read and refuses further work, including continuations already in hand', async () => {
     const controller = new AbortController();
-    const outcome = { kind: 'rows' as const, sources: 1, omitted: 0, rows: Array.from({ length: 30 }, () => 'Private row') };
+    const outcome = { kind: 'rows' as const, sources: 1, omitted: 0, rows: Array.from({ length: PROMPT_BUDGETS.workshopMeasure.rows + 1 }, () => 'Private row') };
     let finish!: (result: typeof outcome) => void;
     const pending = new Promise<typeof outcome>(resolve => { finish = resolve; });
     const run = jest.fn().mockResolvedValueOnce(outcome).mockReturnValueOnce(pending);

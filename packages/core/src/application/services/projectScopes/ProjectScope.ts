@@ -28,10 +28,11 @@ export type ProjectScopeFaultReason =
   | 'unsafe-pattern' | 'no-selection' | 'no-active-file' | 'catalog-unreadable'
   | 'match-found-nothing' | 'too-many-files' | 'file-too-large';
 
-export interface ProjectScopeFault {
-  readonly reason: ProjectScopeFaultReason;
-  readonly count?: number;
-}
+/** Counts and byte sizes may cross into a measure's refusal. Project names and paths stay with the reader. */
+export type ProjectScopeFault =
+  | { readonly reason: 'too-many-scopes' | 'too-many-files'; readonly count: number; readonly limit: number }
+  | { readonly reason: 'file-too-large'; readonly count: number; readonly limit: number; readonly largestBytes: number }
+  | { readonly reason: Exclude<ProjectScopeFaultReason, 'too-many-scopes' | 'too-many-files' | 'file-too-large'>; readonly count?: number };
 
 /** Check raw scope form before any host read. A group narrowing is checked regardless of its origin. */
 export function projectScopeRefusal(scopes: readonly ProjectScope[], maxScopes: number): ProjectScopeFault | undefined {
@@ -39,7 +40,7 @@ export function projectScopeRefusal(scopes: readonly ProjectScope[], maxScopes: 
     return { reason: 'no-scope' };
   }
   if (scopes.length > maxScopes) {
-    return { reason: 'too-many-scopes', count: scopes.length };
+    return { reason: 'too-many-scopes', count: scopes.length, limit: maxScopes };
   }
   for (const scope of scopes) {
     switch (scope.kind) {

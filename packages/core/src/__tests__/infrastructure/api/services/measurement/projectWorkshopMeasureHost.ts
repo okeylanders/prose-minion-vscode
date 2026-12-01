@@ -26,8 +26,7 @@ export function projectWorkshopMeasureHost(cadence?: Pick<CadenceService, 'scan'
   const fileSystem = createFakeFileSystem({ readFile });
   const workspace = createFakeWorkspace();
   const editor = { currentSelection: jest.fn(() => { throw new Error('live editor read'); }) };
-  const limits = PROMPT_BUDGETS.workshopMeasure;
-  const resolver = new ProjectScopeFiles({ limits: { ...PROMPT_BUDGETS.passageSearch, scopes: limits.files + limits.scopes },
+  const resolver = new ProjectScopeFiles({ limits: PROMPT_BUDGETS.passageSearch,
     fileSystem, workspace, editor, listing: { listGroupFiles, listPatternFiles: jest.fn(), matchPatterns: jest.fn() } });
   const settings = createFakeSettings(Object.fromEntries([['wordSearch.caseSensitive', true], ['publishingStandards.preset', 'genre:absent']]));
   const logs = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };

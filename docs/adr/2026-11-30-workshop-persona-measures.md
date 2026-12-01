@@ -63,3 +63,11 @@ B2 displays each sentence's id, syllable total, stress map, twin predecessor, we
 | Pronunciation setting | One map per workspace, up to 128 entries, 64 characters per word and 32 phonemes per entry. A workspace window can represent a multi-root project. |
 | Phonetic measures | Three weak beats and three boundary consonants are descriptive thresholds. Secondary stress counts as stressed. Unknowns remain explicit. |
 | Future surfaces | “Cadence” as a working title, playback deferred, Lightbox as the default home for D pending C. [Owner questions](../../.todo/epics/epic-persona-measures-2026-11-27/questions-for-okey.md) |
+
+## B3a amendment · 2026-12-01
+
+For the four counting operations, admit at most 100 resolved sources and 1 MiB (1,048,576 UTF-8 bytes) per source. Count excerpt and attached selections separately even when the same passage is also present in a catalog file. File identity still deduplicates overlapping catalog scopes. Refusals include the measured quantity, the limit and guidance for narrowing the request. The shared resolver defaults to 12 scopes. Each caller supplies its own policy; the measures adapter allows for Selected Text expansion after validating the eight wire scopes.
+
+Fit at most 200 complete rows per call. This ceiling bounds the work of a fit probe while giving a known large window room for a chapter. The escaped evidence and continuation still must fit half the available window; an unknown window keeps its 1,200-token allowance. A clipped pinned excerpt carries its pinned and total word counts on each delivered page, including the committed receipt. Use its catalog path for the full source. A measurement runs locally, and the delivered evidence adds input tokens to the subsequent model call.
+
+Pause boundaries include U+2026 and ASCII double hyphens. A dot between digits does not end a measured sentence or breath. Stats sentence tables and cadence use the same source-local offsets and IDs. The shared Metrics and persisted Lightbox sentence rules retain their historical treatment of decimals.

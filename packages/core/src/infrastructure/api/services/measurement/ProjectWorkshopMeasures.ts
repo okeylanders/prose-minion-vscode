@@ -1,4 +1,4 @@
-import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
+import type { ProjectScope, ProjectScopeFault } from '@/application/services/projectScopes/ProjectScope';
 import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { WorkshopMeasureContext, WorkshopMeasureOutcome, WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -19,11 +19,29 @@ import type { ProseStatsService } from './ProseStatsService';
 import type { StyleFlagsService } from './StyleFlagsService';
 import type { WordFrequencyService } from './WordFrequencyService';
 
+function scopeRefusal(fault: ProjectScopeFault): Extract<WorkshopMeasureOutcome, { kind: 'refused' }> {
+  switch (fault.reason) {
+    case 'too-many-files':
+      return { kind: 'refused', reason: `${fault.count} files or text sources were requested. A measurement reads at most ${fault.limit}. Narrow the group with match or request fewer sources.` };
+    case 'file-too-large': {
+      const subject = fault.count === 1 ? '1 source exceeds' : `${fault.count} sources exceed`;
+      return { kind: 'refused', reason: `${subject} the per-source limit of ${fault.limit} UTF-8 bytes. The largest is ${fault.largestBytes} bytes. Use a shorter passage or narrow the group with match.` };
+    }
+    case 'too-many-scopes':
+      return { kind: 'refused', reason: `${fault.count} scopes were requested. This measurement accepts at most ${fault.limit}. Request fewer scopes.` };
+    default:
+      return { kind: 'refused', reason: `Measurement scope refused (${fault.reason}).` };
+  }
+}
+
 function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopMeasureContext):
   | { kind: 'scopes'; scopes: ProjectScope[] } | Extract<WorkshopMeasureOutcome, { kind: 'refused' }> {
   const bounds = PROMPT_BUDGETS.workshopMeasure;
-  if (!request.scopes.length || request.scopes.length > bounds.scopes) {
-    return { kind: 'refused', reason: 'Invalid number of measurement scopes.' };
+  if (!request.scopes.length) {
+    return { kind: 'refused', reason: 'No measurement scopes were requested. Include at least one scope.' };
+  }
+  if (request.scopes.length > bounds.scopes) {
+    return scopeRefusal({ reason: 'too-many-scopes', count: request.scopes.length, limit: bounds.scopes });
   }
   const scopes: ProjectScope[] = [];
   for (const scope of request.scopes) {
@@ -39,7 +57,7 @@ function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopM
           return { kind: 'refused', reason: 'No Selected Text is available from this message.' };
         }
         if (context.selectedTexts.length > bounds.files) {
-          return { kind: 'refused', reason: 'Too many Selected Text sources.' };
+          return scopeRefusal({ reason: 'too-many-files', count: context.selectedTexts.length, limit: bounds.files });
         }
         context.selectedTexts.forEach((text, index) => scopes.push({ kind: 'text', label: `Selected Text ${index + 1}`, text }));
         break;
@@ -53,10 +71,11 @@ function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopM
   }
   const attached = scopes.filter(scope => scope.kind === 'text');
   if (attached.length > bounds.files) {
-    return { kind: 'refused', reason: 'Too many text sources.' };
+    return scopeRefusal({ reason: 'too-many-files', count: attached.length, limit: bounds.files });
   }
-  if (attached.some(scope => Buffer.byteLength(scope.text, 'utf8') > bounds.fileBytes)) {
-    return { kind: 'refused', reason: 'A text source exceeds the measurement byte limit.' };
+  const oversized = attached.map(scope => Buffer.byteLength(scope.text, 'utf8')).filter(size => size > bounds.fileBytes);
+  if (oversized.length) {
+    return scopeRefusal({ reason: 'file-too-large', count: oversized.length, largestBytes: Math.max(...oversized), limit: bounds.fileBytes });
   }
   return { kind: 'scopes', scopes };
 }
@@ -90,12 +109,15 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     }
     try {
       // All text comes from the writer's turn. This caller has no authority to sample the live editor.
-      const resolved = await this.resolver.resolve(bounded.scopes, { editor: undefined }, PROMPT_BUDGETS.workshopMeasure);
+      const bounds = PROMPT_BUDGETS.workshopMeasure;
+      // One public marker can represent every Selected Text attached to this message.
+      const extraSelections = request.scopes.some(scope => scope.kind === 'selectedText') ? context.selectedTexts.length - 1 : 0;
+      const resolved = await this.resolver.resolve(bounded.scopes, { editor: undefined }, { ...bounds, scopes: bounds.scopes + extraSelections });
       if (context.signal.aborted) {
         return cancelled;
       }
       if (resolved.kind === 'refused') {
-        return { kind: 'refused', reason: `Measurement scope refused (${resolved.refusal.reason}).` };
+        return scopeRefusal(resolved.refusal);
       }
       if (!resolved.files.length) {
         return { kind: 'refused', reason: `No readable sources. Unreadable sources: ${resolved.leftOut.length}.` };

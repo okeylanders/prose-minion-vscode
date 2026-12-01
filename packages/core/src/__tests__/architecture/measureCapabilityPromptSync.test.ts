@@ -10,6 +10,8 @@ import {
 import { workshopSystemPromptSectionPart } from '@services/analysis/WorkshopPersonaSystemPrompt';
 
 const prompt = readFileSync(resolve(__dirname, '../../../resources/system-prompts', WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH), 'utf8');
+const help = readFileSync(resolve(__dirname, '../../../resources/help/workshop.md'), 'utf8')
+  .split('## Measuring prose\n')[1].split('\n## ')[0];
 const codec = new WorkshopCapabilityXmlCodec();
 const limits = PROMPT_BUDGETS.workshopMeasure;
 const inspect = (fields: string, operation = 'measure.stats') =>
@@ -32,6 +34,7 @@ describe('measure grammar', () => {
     ]);
     const publishedLimits = [
       `up to ${limits.rows} complete rows`,
+      `up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`,
       `up to ${limits.scopes} scope elements`,
       `up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`
     ];
@@ -40,6 +43,16 @@ describe('measure grammar', () => {
       expect(prose).toContain(phrase);
     }
     expect(publishedLimits.reduce((remaining, phrase) => remaining.replace(phrase, ''), prose)).not.toMatch(/\d/);
+  });
+
+  it('gives hosts and writers the same counting bounds, separate text sources and input costs', () => {
+    for (const instructions of [prompt, help]) {
+      expect(instructions).toContain(`up to ${limits.rows} complete rows`);
+      expect(instructions).toContain(`up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`);
+      expect(instructions).toContain('runs locally without a separate model call');
+      expect(instructions).toContain('adds billable input');
+      expect(instructions).toContain('each Selected Text are independent sources');
+    }
   });
 
   it('decodes every native worked example with the mixed scopes in the order taught', () => {

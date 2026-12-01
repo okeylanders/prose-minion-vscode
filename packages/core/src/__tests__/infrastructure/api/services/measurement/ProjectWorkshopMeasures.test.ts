@@ -6,6 +6,7 @@ import type { WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabili
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { projectWorkshopMeasureHost as host } from './projectWorkshopMeasureHost';
 
+const limits = PROMPT_BUDGETS.workshopMeasure;
 const context = { signal: new AbortController().signal, excerpt: 'Alice ran', selectedTexts: ['after the Rabbit.', 'Alice followed.'] };
 
 describe('ProjectWorkshopMeasures', () => {
@@ -26,9 +27,15 @@ describe('ProjectWorkshopMeasures', () => {
   });
 
   it.each([
-    { count: 1, bytes: PROMPT_BUDGETS.workshopMeasure.fileBytes + 1, reason: 'file-too-large' },
-    { count: PROMPT_BUDGETS.workshopMeasure.files + 1, bytes: 1, reason: 'too-many-files' }
-  ])('refuses a group over the measure $reason bound before reading, while the paid caller reads the same group', async ({ count, bytes, reason }) => {
+    {
+      count: 1, bytes: limits.fileBytes + 1,
+      reason: `1 source exceeds the per-source limit of ${limits.fileBytes} UTF-8 bytes. The largest is ${limits.fileBytes + 1} bytes. Use a shorter passage or narrow the group with match.`
+    },
+    {
+      count: limits.files + 1, bytes: 1,
+      reason: `${limits.files + 1} files or text sources were requested. A measurement reads at most ${limits.files}. Narrow the group with match or request fewer sources.`
+    }
+  ])('refuses $count sources of $bytes bytes before reading, while the paid caller reads the same group', async ({ count, bytes, reason }) => {
     const { measures, resolver, secretRoot, listGroupFiles, readFile } = host();
     const scopes = [{ kind: 'group' as const, group: 'chapters' as const }];
     const listed = Array.from({ length: count }, (_, index) => ({
@@ -39,7 +46,7 @@ describe('ProjectWorkshopMeasures', () => {
     readFile.mockResolvedValue(Buffer.alloc(bytes, 65));
 
     await expect(measures.run({ capability: 'measure.flags', scopes }, context))
-      .resolves.toEqual({ kind: 'refused', reason: `Measurement scope refused (${reason}).` });
+      .resolves.toEqual({ kind: 'refused', reason });
     expect(readFile).not.toHaveBeenCalled();
     const ordinary = await resolver.resolve(scopes, { editor: undefined });
     expect(ordinary.kind === 'files' && ordinary.files.length).toBe(count);
@@ -55,11 +62,51 @@ describe('ProjectWorkshopMeasures', () => {
     readFile.mockResolvedValue(Buffer.alloc(limit + 1, 65));
     const analyze = jest.spyOn(stats, 'analyze');
     await expect(measures.run({ capability: 'measure.stats', scopes }, context))
-      .resolves.toEqual({ kind: 'refused', reason: 'Measurement scope refused (file-too-large).' });
+      .resolves.toEqual({ kind: 'refused', reason: `1 source exceeds the per-source limit of ${limit} UTF-8 bytes. The largest is ${limit + 1} bytes. Use a shorter passage or narrow the group with match.` });
     expect(readFile).toHaveBeenCalledTimes(1);
     expect(analyze).not.toHaveBeenCalled();
     const ordinary = await resolver.resolve(scopes, { editor: undefined });
     expect(ordinary.kind === 'files' && ordinary.files[0].text.length).toBe(limit + 1);
+  });
+
+  it('admits exactly 100 catalog files, including a manuscript exactly 1 MiB in UTF-8', async () => {
+    const { measures, secretRoot, listGroupFiles, readFile } = host();
+    const atLimit = 'é' + ' '.repeat(limits.fileBytes - 6) + 'Tea.';
+    expect(Buffer.byteLength(atLimit, 'utf8')).toBe(limits.fileBytes);
+    listGroupFiles.mockResolvedValue(Array.from({ length: 100 }, (_, i) => ({
+      group: 'chapters', relativePath: `chapter-${i}.md`, workspaceFolderPath: secretRoot,
+      absolutePath: `${secretRoot}/chapter-${i}.md`, sizeBytes: i === 0 ? 1024 * 1024 : 4
+    })));
+    readFile.mockImplementation(async path => Buffer.from(path.endsWith('chapter-0.md') ? atLimit : 'Tea.'));
+    const result = await measures.run({ capability: 'measure.search', scopes: [{ kind: 'group', group: 'chapters' }], targets: ['Tea'] }, context);
+    expect(result).toMatchObject({ kind: 'rows', sources: 100, omitted: 0, rows: expect.arrayContaining(['Tea: 100 occurrences in 100 sources']) });
+    expect(readFile).toHaveBeenCalledTimes(100);
+  });
+
+  it('refuses oversized by-value sources before listing, with their count, largest UTF-8 size and a remedy', async () => {
+    const { measures, listGroupFiles, readFile, logs } = host();
+    const request: WorkshopMeasureFirstRequest = { capability: 'measure.flags', scopes: [{ kind: 'group', group: 'chapters' }, { kind: 'selectedText' }] };
+    const text = 'é'.repeat(limits.fileBytes / 2);
+    const result = await measures.run(request, { ...context, selectedTexts: [text + 'x', text + 'abc'] });
+    expect(result).toEqual({ kind: 'refused', reason: `2 sources exceed the per-source limit of ${limits.fileBytes} UTF-8 bytes. The largest is ${limits.fileBytes + 3} bytes. Use a shorter passage or narrow the group with match.` });
+    expect(listGroupFiles).not.toHaveBeenCalled();
+    expect(readFile).not.toHaveBeenCalled();
+    expect(logs.appendLine).not.toHaveBeenCalled();
+  });
+
+  it('keeps the eight public scopes and allows one Selected Text marker to expand to all seven attachments', async () => {
+    const { measures, resolver, listGroupFiles } = host();
+    const file = { kind: 'file' as const, file: { group: 'chapters' as const, path: 'one.md' } };
+    const selectedTexts = Array.from({ length: 7 }, (_, i) => `Selection ${i}.`);
+    const scopes: WorkshopMeasureFirstRequest['scopes'] = [{ kind: 'selectedText' }, ...Array(7).fill(file)];
+    const resolve = jest.spyOn(resolver, 'resolve');
+    expect(await measures.run({ capability: 'measure.stats', view: 'sentences', scopes }, { ...context, selectedTexts }))
+      .toMatchObject({ kind: 'rows', sources: 8 });
+    expect(resolve.mock.calls[0][0]).toHaveLength(14);
+    expect(resolve.mock.calls[0][2]?.scopes).toBe(14);
+    expect(await measures.run({ capability: 'measure.flags', scopes: [...scopes, file] }, { ...context, selectedTexts }))
+      .toEqual({ kind: 'refused', reason: '9 scopes were requested. This measurement accepts at most 8. Request fewer scopes.' });
+    expect(listGroupFiles).toHaveBeenCalledTimes(1);
   });
 
   it('measures XML and native group/file/group scopes in the same order with the same sentence ids', async () => {

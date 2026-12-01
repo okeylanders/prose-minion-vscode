@@ -44,7 +44,7 @@ import type { ActiveSelectionInfo, EditorContext, FileSystem, Workspace } from '
 import { compareNaturalPaths } from '@/utils/naturalOrder';
 import type { ContextPathGroup } from '@shared/types/context';
 import type { ProjectScopeFile } from '@shared/types/projectScopeFile';
-import { projectScopeRefusal, type ProjectScope, type ProjectScopeFault, type ProjectScopeFaultReason } from '@/application/services/projectScopes/ProjectScope';
+import { projectScopeRefusal, type ProjectScope, type ProjectScopeFault } from '@/application/services/projectScopes/ProjectScope';
 import {
   narrowContextGroup,
   walkContextGroupPatterns,
@@ -64,12 +64,13 @@ export interface ProjectScopeFileListing extends ContextGroupPatternMatcher {
 }
 
 export interface ProjectScopeReadLimits {
+  readonly scopes: number;
   readonly files: number;
   readonly fileBytes: number;
 }
 
 export interface ProjectScopeFilesPorts {
-  readonly limits: ProjectScopeReadLimits & { readonly scopes: number };
+  readonly limits: ProjectScopeReadLimits;
   readonly listing: ProjectScopeFileListing;
   readonly fileSystem: Pick<FileSystem, 'readFile' | 'stat'>;
   readonly workspace: Pick<Workspace, 'workspaceFolders'>;
@@ -104,11 +105,8 @@ interface NamedFile {
 }
 
 class Refused extends Error {
-  readonly refusal: ProjectScopeFault;
-
-  constructor(reason: ProjectScopeFaultReason, count?: number) {
-    super(reason);
-    this.refusal = { reason, count };
+  constructor(readonly refusal: ProjectScopeFault) {
+    super(refusal.reason);
   }
 }
 
@@ -126,19 +124,19 @@ export class ProjectScopeFiles {
     snapshot: ProjectScopeEditorSnapshot,
     limits: ProjectScopeReadLimits = this.ports.limits
   ): Promise<ProjectScopeFilesOutcome> {
-    const refusal = projectScopeRefusal(scopes, this.ports.limits.scopes);
+    const refusal = projectScopeRefusal(scopes, limits.scopes);
     if (refusal) return { kind: 'refused', refusal };
     const maxFiles = Math.min(limits.files, this.ports.limits.files);
     const maxBytes = Math.min(limits.fileBytes, this.ports.limits.fileBytes);
     try {
       const named = await this.name(scopes, snapshot.editor);
       if (named.length > maxFiles) {
-        throw new Refused('too-many-files', named.length);
+        throw new Refused({ reason: 'too-many-files', count: named.length, limit: maxFiles });
       }
       const sizes = await Promise.all(named.map((file) => this.sizeOf(file)));
-      const tooLarge = sizes.filter((size) => size > maxBytes).length;
-      if (tooLarge > 0) {
-        throw new Refused('file-too-large', tooLarge);
+      const tooLarge = sizes.filter((size) => size > maxBytes);
+      if (tooLarge.length > 0) {
+        throw new Refused({ reason: 'file-too-large', count: tooLarge.length, largestBytes: Math.max(...tooLarge), limit: maxBytes });
       }
       const files: ProjectScopeFile[] = [];
       const leftOut: UnreadableFile[] = [];
@@ -215,7 +213,7 @@ export class ProjectScopeFiles {
     try {
       return await read();
     } catch {
-      throw new Refused('catalog-unreadable');
+      throw new Refused({ reason: 'catalog-unreadable' });
     }
   }
 
@@ -243,7 +241,7 @@ export class ProjectScopeFiles {
       return (await this.ports.fileSystem.stat(file.absolutePath!)).size;
     } catch {
       // Only the active file is sized here: one that cannot be stat'ed is no file to read.
-      throw new Refused('no-active-file');
+      throw new Refused({ reason: 'no-active-file' });
     }
   }
 
@@ -257,7 +255,7 @@ export class ProjectScopeFiles {
     }
     // The size was checked from the listing; a file that grew since is refused by the bound, not read past it.
     if (bytes.byteLength > maxBytes) {
-      throw new Refused('file-too-large', 1);
+      throw new Refused({ reason: 'file-too-large', count: 1, largestBytes: bytes.byteLength, limit: maxBytes });
     }
     try {
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -293,7 +291,7 @@ export function projectScopeDisplayLabel(label: string, fsPath = ''): string {
 function activeFile(editor: ActiveSelectionInfo | undefined): NamedFile {
   // An untitled document has no file to read; its text can be searched as a selection.
   if (!editor || editor.uriString.startsWith('untitled:') || editor.fsPath.trim().length === 0) {
-    throw new Refused('no-active-file');
+    throw new Refused({ reason: 'no-active-file' });
   }
   return {
     identity: hostFileIdentity(editor.fsPath),
@@ -306,7 +304,7 @@ function activeFile(editor: ActiveSelectionInfo | undefined): NamedFile {
 
 function selectedText(selection: ActiveSelectionInfo | undefined): NamedFile {
   if (!selection || selection.isEmpty || selection.text.length === 0) {
-    throw new Refused('no-selection');
+    throw new Refused({ reason: 'no-selection' });
   }
   const saved = selection.fsPath.trim().length > 0 && !selection.uriString.startsWith('untitled:');
   return {
@@ -332,11 +330,11 @@ function groupFiles(
   // Never widened: a narrowing with no walk behind it reads nothing.
   const narrowed = walk ? narrowContextGroup(listed, { group: scope.group, patterns: scope.match }, walk) : { kind: 'incomplete' as const };
   if (narrowed.kind === 'incomplete') {
-    throw new Refused('catalog-unreadable');
+    throw new Refused({ reason: 'catalog-unreadable' });
   }
   // Settlement's rule, again at every plan: a pattern that now finds nothing never quietly narrows the search (S53).
   if (narrowed.patterns.some((pattern) => pattern.files === 0)) {
-    throw new Refused('match-found-nothing');
+    throw new Refused({ reason: 'match-found-nothing' });
   }
   return narrowed.files;
 }
@@ -354,10 +352,10 @@ function configuredFile(listed: readonly ContextResourceCandidate[], group: Cont
   const folded = resourcePath.toLowerCase();
   const matches = exact.length > 0 ? exact : inGroup.filter((file) => file.relativePath.toLowerCase() === folded);
   if (matches.length === 0) {
-    throw new Refused('unknown-file');
+    throw new Refused({ reason: 'unknown-file' });
   }
   if (matches.length > 1) {
-    throw new Refused('ambiguous-file');
+    throw new Refused({ reason: 'ambiguous-file' });
   }
   return matches[0];
 }
