@@ -48,6 +48,8 @@ export interface PassageSearchEstimateView {
   usd?: number;
   /** The figures include an allowance for organizing the results. */
   organizeAllowance: boolean;
+  /** Display labels of sources skipped when pricing a retry. */
+  changedFiles?: readonly string[];
   leftOut: PassageSearchLeftOutView;
   /** Host words for the files left out; absent when none were. */
   leftOutMessage?: string;
@@ -55,12 +57,12 @@ export interface PassageSearchEstimateView {
 
 // Plan
 
-export interface PassageSearchPlanRequestPayload {
+export type PassageSearchPlanRequestPayload = {
   requestId: string;
   question: string;
   scopes: PassageSearchScopeChoices;
   organize: boolean;
-}
+} | { requestId: string; resultId: string };
 
 export interface PassageSearchPlanRequestMessage extends MessageEnvelope<PassageSearchPlanRequestPayload> {
   type: MessageType.PASSAGE_SEARCH_PLAN_REQUEST;
@@ -80,6 +82,8 @@ export interface PassageSearchPlanMessage extends MessageEnvelope<PassageSearchP
 export interface PassageSearchRunPayload {
   requestId: string;
   planId: string;
+  /** Required for a retry. The id ties the estimate to the result on screen. */
+  resultId?: string;
 }
 
 export interface PassageSearchRunMessage extends MessageEnvelope<PassageSearchRunPayload> {
@@ -116,6 +120,20 @@ export type PassageSearchDropReasonView = 'quote-not-found' | 'quote-ambiguous' 
  * lost its API key before it answered.
  */
 export type PassageSearchAnalysisMissingView = 'failed' | 'malformed' | 'cut' | 'no-room' | 'nothing-kept' | 'stopped' | 'key-changed';
+
+/** Each unanswered chunk contributes one of these reasons. No provider-supplied text crosses the boundary. */
+export const PASSAGE_SEARCH_UNSEARCHED_REASONS = [
+  'rate-limited', 'provider-unavailable', 'provider-error', 'unreadable-reply', 'too-large', 'stopped', 'not-sent'
+] as const;
+export type PassageSearchUnsearchedReason = typeof PASSAGE_SEARCH_UNSEARCHED_REASONS[number];
+export type PassageSearchUnsearchedReasons = Partial<Record<PassageSearchUnsearchedReason, number>>;
+
+export interface PassageSearchUnsearchedFileView {
+  label: string;
+  searched: 'partial' | 'none';
+  chunks: { planned: number; answered: number };
+  reasons: PassageSearchUnsearchedReasons;
+}
 
 /** Files by how much of each the answered calls covered. */
 export interface PassageSearchFilesSearchedView {
@@ -174,8 +192,8 @@ export interface PassageSearchResultView {
   overLimit: number;
   /**
    * `answered`, `failed`, `cancelled`, `unsent` and `tooLarge` add up to `planned`. A cancelled call was sent and
-   * stopped in flight; an unsent one never started; a `tooLarge` one did not fit the model's window and was not
-   * sent. `dispatched` is how many were sent: `answered`, `failed` and `cancelled` together.
+   * stopped in flight. An unsent chunk had no final dispatch. A `tooLarge` chunk failed preflight.
+   * `dispatched` counts all read attempts sent, including retries.
    */
   calls: { planned: number; answered: number; failed: number; cut: number; cancelled: number; unsent: number; tooLarge: number; dispatched: number };
   files: {
@@ -183,6 +201,8 @@ export interface PassageSearchResultView {
     planned: number;
     /** How many of them were searched in full, in part, and not at all. */
     searched: PassageSearchFilesSearchedView;
+    /** Display-safe labels and outcomes of unanswered chunks, in plan order. */
+    unsearched?: PassageSearchUnsearchedFileView[];
     withInstances: number;
     leftOut: PassageSearchLeftOutView;
   };

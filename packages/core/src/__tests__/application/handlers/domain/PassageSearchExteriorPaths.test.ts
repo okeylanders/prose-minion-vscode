@@ -116,6 +116,8 @@ describe('a file outside the workspace', () => {
     ['chapters/alice-ch1.md', '', 'chapters/alice-ch1.md'],
     ['book/chapters/alice-ch1.md', '/work/book/chapters/alice-ch1.md', 'book/chapters/alice-ch1.md'],
     ['Selected text', '', 'Selected text'],
+    ['vscode-remote://ssh-remote+book/private/looking-glass.md?x=secret#fragment', '', 'looking-glass.md'],
+    ['file:///private/looking-glass.md', '', 'looking-glass.md'],
     [POSIX, POSIX, 'looking-glass.md'],
     [WINDOWS, WINDOWS, 'looking-glass.md'],
     ['\\\\server\\share\\tea-party.md', '', 'tea-party.md'],
