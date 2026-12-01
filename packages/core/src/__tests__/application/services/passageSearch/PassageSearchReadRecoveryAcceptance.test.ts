@@ -1,4 +1,5 @@
 /** Run an incomplete search and two priced recoveries through the same host paths the callers use. */
+import { workshopPassageSearchCounts, workshopPassageSearchView } from '@/application/handlers/domain/workshop/WorkshopPassageSearchResultView';
 import { passageSearchResultView } from '@/application/handlers/domain/PassageSearchViews';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
@@ -24,7 +25,13 @@ const later = 'The second watch rang.';
 const changedFileQuote = 'The red watch ticked.';
 const fullFileQuote = 'The brass watch stopped.';
 
-function recoveryHost() {
+function originalReplies(userMessage: string, recovering: boolean): string {
+  const quotes = [overlap, later, changedFileQuote, fullFileQuote].filter(quote => userMessage.includes(quote));
+  const unreadable = !recovering && (quotes.includes(later) || quotes.includes(changedFileQuote));
+  return unreadable ? 'unreadable' : replyOf(...quotes.map(quote => ({ quote })));
+}
+
+function recoveryHost(answer = originalReplies) {
   const half = Math.ceil(PROMPT_BUDGETS.passageSearch.chunkWords * 0.6);
   const chapters = new Map([
     ['/book/chapters/1.md', `${fillerParagraph('First', half)} ${overlap}\n\n${later} ${fillerParagraph('Second', half)}`],
@@ -48,10 +55,8 @@ function recoveryHost() {
 
   let recovering = false;
   const runInitial = jest.fn(async ({ userMessage }: { userMessage: string }) => {
-    const quotes = [overlap, later, changedFileQuote, fullFileQuote].filter(quote => userMessage.includes(quote));
-    const unreadable = !recovering && (quotes.includes(later) || quotes.includes(changedFileQuote));
     return {
-      content: unreadable ? 'unreadable' : replyOf(...quotes.map(quote => ({ quote }))),
+      content: answer(userMessage, recovering),
       usage: { promptTokens: 10, completionTokens: 2, totalTokens: 12, costUsd: 0.01 },
       usedGuides: [], requestedResources: [], artifacts: [], finishReason: 'stop', cancelled: false
     };
@@ -128,5 +133,73 @@ it('reprices only missing reads, keeps changed files partial, and merges overlap
     expect(log.appendLine.mock.calls.flat().join('\n')).not.toMatch(/\.md|silver watch|White Rabbit/i);
   } finally {
     jest.useRealTimers();
+  }
+});
+
+it('rebuilds chained overlaps and equal-start ties in original chunk order after recovering an earlier read (PR #347)', async () => {
+  const first = { quote: 'Alice lifted the lantern', note: 'She raises the light.' };
+  const middle = { quote: 'the lantern and searched', note: 'Middle candidate note.' };
+  const last = { quote: 'searched the room', note: 'Last candidate note.' };
+  const earlyTie = { quote: 'The clock chimed', note: 'Earlier chunk wins this tie.' };
+  const lateTie = { quote: 'The clock chimed twice.', note: 'Later chunk loses this tie.' };
+  const { engine, chapters, runInitial, log, beginRecovery } = recoveryHost((message, recovering) => {
+    if (message.includes('First1')) {
+      if (!recovering) {
+        throw new Error('First read failed.');
+      }
+      return replyOf(first, earlyTie);
+    }
+    return replyOf(middle, last, lateTie);
+  });
+  const half = Math.ceil(PROMPT_BUDGETS.passageSearch.chunkWords * 0.6);
+  const sharedText = 'Alice lifted the lantern and searched the room. The clock chimed twice.';
+  chapters.clear();
+  chapters.set('/book/chapters/overlap.md',
+    `${fillerParagraph('First', half)} ${sharedText}\n\n${fillerParagraph('Second', half)}`);
+  const original = planned(await engine.plan(request));
+  expect(original.chunks).toHaveLength(2);
+  for (const chunk of original.chunks) {
+    expect(original.files[0].text.slice(chunk.start, chunk.end)).toContain(sharedText);
+  }
+
+  // B overlaps C, so only B and the later chunk's clock quote can be shown yet.
+  const partial = await engine.run(original);
+  expect(partial.calls).toMatchObject({ planned: 2, answered: 1, failed: 1 });
+  expect(partial.instances.map(i => i.quote)).toEqual([middle.quote, lateTie.quote]);
+  expect(partial.dropped.duplicate).toBe(1);
+  const partialView = workshopPassageSearchView(partial, 'partial');
+  expect(partialView).not.toHaveProperty('recovery');
+  expect(JSON.stringify(partialView)).not.toContain(last.note);
+  expect(formatPassageSearchReport(partialView)).not.toContain(last.note);
+  expect(JSON.stringify(workshopPassageSearchCounts(partialView, partial.requests))).not.toContain(last.note);
+
+  beginRecovery();
+  const priced = planned(await engine.planRetry(partial, request));
+  expect(priced.chunks).toEqual([original.chunks[0]]);
+  const recovered = await engine.run(priced);
+  expect(runInitial).toHaveBeenCalledTimes(3);
+  expect(recovered.calls).toMatchObject({ planned: 2, answered: 2, failed: 0, dispatched: 3 });
+  expect(recovered.files.searched.full).toBe(1);
+  expect(recovered).not.toHaveProperty('recovery');
+
+  // A displaces B but ends before C. The other tie belongs to original chunk 0, recovered last.
+  const visible = passageSearchResultView(recovered, 'complete', false);
+  expect(visible.instances.map(({ number, quote, note }) => ({ number, quote, note }))).toEqual([
+    { number: 1, ...first }, { number: 2, ...last }, { number: 3, ...earlyTie }
+  ]);
+  expect(visible.labels).toEqual([{ label: 'checks its watch', count: 3, files: 1 }]);
+  expect(visible.dropped.duplicate).toBe(2);
+  const report = formatPassageSearchReport(visible);
+  for (const discarded of [middle, lateTie]) {
+    expect(JSON.stringify(visible)).not.toContain(discarded.note);
+    expect(report).not.toContain(discarded.note);
+  }
+  const receipt = workshopPassageSearchCounts(visible, recovered.requests);
+  expect(receipt).toMatchObject({ instances: 3, dropped: 2, requests: 3 });
+  const logs = log.appendLine.mock.calls.flat().join('\n');
+  for (const candidate of [first, middle, last, earlyTie, lateTie]) {
+    expect(JSON.stringify(receipt)).not.toContain(candidate.note);
+    expect(logs).not.toContain(candidate.note);
+    expect(logs).not.toContain(candidate.quote);
   }
 });
