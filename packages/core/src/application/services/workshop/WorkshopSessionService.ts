@@ -15,6 +15,7 @@
 
 import {
   ContextSourceEntry,
+  type PassageSearchUnsearchedReasons,
   WorkshopChatTarget,
   WorkshopActionableFinding,
   WorkshopConversationBehavior,
@@ -2204,8 +2205,8 @@ export class WorkshopSessionService {
 
   cancelPassageSearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, passageSearchRecords.cancelWorkshopPassageSearchOnTurn);
-  markPassageSearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
-    this.turnLedger.update(turnId, (turn) => passageSearchRecords.markWorkshopPassageSearchResultsTurn(turn, cardTurnId));
+  markPassageSearchResultsTurn = (turnId: string, cardTurnId: string, reasons?: PassageSearchUnsearchedReasons): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, (turn) => passageSearchRecords.markWorkshopPassageSearchResultsTurn(turn, cardTurnId, reasons));
 
   setTodoStatusChangeStates = (turnId: string, settle: todoRows.WorkshopTodoStatusChangeSettlement): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => todoRows.settleWorkshopTodoStatusChanges(turn, settle));

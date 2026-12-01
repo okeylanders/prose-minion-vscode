@@ -20,6 +20,7 @@
  */
 
 import type {
+  PassageSearchUnsearchedFileView,
   WorkshopCategorySearchCounts,
   WorkshopCategorySearchRequest,
   WorkshopPassageSearchCardView,
@@ -46,7 +47,7 @@ export interface WorkshopPassageSearchWindowFacts {
 export interface WorkshopPassageSearchWindowCard {
   readonly running?: { readonly progress?: WorkshopPassageSearchProgress };
   /** The result this window holds: its counts, and whether it read less than it planned (`WorkshopPassageSearchCoverage`). */
-  readonly held?: { readonly counts: WorkshopPassageSearchCounts | WorkshopCategorySearchCounts; readonly partial: boolean };
+  readonly held?: { readonly counts: WorkshopPassageSearchCounts | WorkshopCategorySearchCounts; readonly partial: boolean; readonly unsearched?: PassageSearchUnsearchedFileView[] };
   /** Its results are on their way to the persona now. */
   readonly sending?: boolean;
 }
@@ -91,8 +92,8 @@ export function workshopPaidSearchReceipt(ledger: readonly Turn[], turnId: strin
 
 type Counts = WorkshopPassageSearchCounts | WorkshopCategorySearchCounts;
 type CardView<C> = Exclude<WorkshopPassageSearchCardView, { status: 'ready' | 'delivered' }>
-  | { status: 'ready'; counts: C; partial: boolean; sending?: true; authorLeft?: true }
-  | { status: 'delivered'; counts: C; shown: number; reportHeld: boolean; authorLeft?: true };
+  | { status: 'ready'; counts: C; partial: boolean; sending?: true; authorLeft?: true; unsearched?: PassageSearchUnsearchedFileView[] }
+  | { status: 'delivered'; counts: C; shown: number; reportHeld: boolean; authorLeft?: true; unsearched?: PassageSearchUnsearchedFileView[] };
 
 interface CardRoom {
   readonly ledger: () => readonly Turn[];
@@ -109,6 +110,7 @@ function cardView<C extends Counts>(
   matches: (counts: Counts) => counts is C
 ): CardView<C> {
   const window = room.window(turnId);
+  const unsearched = !('category' in card) && window?.held?.unsearched;
   let view: CardView<C>;
   const status = statusOfCard(card, { running: Boolean(window?.running), held: Boolean(window?.held) }, Boolean(receipt));
   if (status === 'delivered' && receipt) {
@@ -116,14 +118,14 @@ function cardView<C extends Counts>(
     if (matches(counts)) {
       return {
         status: 'delivered', counts: { ...counts, calls: { ...counts.calls } }, shown,
-        reportHeld: window?.held !== undefined, ...(!room.authorPresent && { authorLeft: true })
+        ...(unsearched && { unsearched }), reportHeld: window?.held !== undefined, ...(!room.authorPresent && { authorLeft: true })
       };
     }
   }
   if (status === 'running' && window?.running) {
     view = { status, ...(window.running.progress && { progress: { ...window.running.progress } }) };
   } else if (status === 'ready' && window?.held && matches(window.held.counts)) {
-    view = { status, counts: window.held.counts, partial: window.held.partial, ...(window.sending && { sending: true as const }) };
+    view = { status, counts: window.held.counts, partial: window.held.partial, ...(unsearched && { unsearched }), ...(window.sending && { sending: true as const }) };
   } else {
     view = { status: status === 'cancelled' ? 'cancelled' : 'pending' };
   }

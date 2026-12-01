@@ -2,27 +2,15 @@
  * usePassageSearch - the Search tab's Passage Search subtab (ADR 2026-11-20
  * D15), mirrored on the host by `PassageSearchRoute`.
  *
- * - **Two steps, both correlated.** Estimate asks for a plan; Run names the
- *   host's `planId`. Each request carries an id minted here, the host echoes
- *   it, and only the answer still waited for is taken.
- * - **An estimate is for exactly what was asked.** Changing the question, a
- *   scope or the organize toggle drops the shown plan, and stops waiting for
- *   one still on its way.
- * - **Text never leaves the webview** but the question, the path or pattern
- *   field and the scope choices. An instance is opened by its number, and a
- *   report is copied or saved by the result's id: the host writes it.
- * - **One scope at a time, in the shared `ScopeBox`** (Category Search's
- *   layout). The choice is this hook's own, never the Metrics tab's. What is
- *   sent is still `PassageSearchScopeChoices`: `passageSearchScopeChoicesOf`
- *   holds the mapping.
- * - **The scope box's fills are this hook's own.** Every scope box notes
- *   each fill request with its owner and a ticket (`scopeSourceRequests`);
- *   the app router settles each answer to the request it answers, and gives
- *   this hook only its own. The hook applies the one whose ticket it still
- *   waits for, and only while the field shows the mode's own scope: a late
- *   answer, or one for a mode since left, changes nothing here or in any
- *   other tab. A fill never replaces what the writer typed, so it never
- *   changes what an estimate was for.
+ * Estimate and Run have separate, correlated requests. Edits invalidate the
+ * search estimate. A retry names the held result only and requires its own
+ * estimate. One estimate is current on the host, so pricing a new search
+ * drops a retry offer and vice versa.
+ *
+ * The shared ScopeBox has its own choice, fill owner and ticket here.
+ * Only the latest matching ticket may fill a field that still follows its
+ * source. Typed fields and estimates survive late fills.
+ *
  * - **Only UI preferences persist:** the scope choice and the "Organize the
  *   results" toggle. The question, the plan and the result are never put in
  *   `setState`.
@@ -105,6 +93,8 @@ export interface PassageSearchState {
   organize: boolean;
   plan: PassageSearchPlanState;
   run: PassageSearchRunState;
+  /** The estimate for missing reads of the result on screen. */
+  retryOffer: PassageSearchPlanState;
   /** The newest result the host answered with. */
   result?: PassageSearchResultView;
   /** Why the last Run or organizing run was refused, in host words. */
@@ -133,6 +123,8 @@ export interface PassageSearchActions {
   setOrganize: (on: boolean) => void;
   requestEstimate: () => void;
   runSearch: () => void;
+  requestRetryEstimate: () => void;
+  runRetry: () => void;
   stopSearch: () => void;
   openInstance: (instance: number) => void;
   requestOrganizeEstimate: () => void;
@@ -180,6 +172,7 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
   const awaitedScopeSource = React.useRef<number | undefined>(undefined);
   const [organize, setOrganizeState] = React.useState<boolean>(() => persisted?.passageSearchOrganize !== false);
   const [plan, setPlan] = React.useState<PassageSearchPlanState>(NO_PLAN);
+  const [retryOffer, setRetryOffer] = React.useState<PassageSearchPlanState>(NO_PLAN);
   const [run, setRun] = React.useState<PassageSearchRunState>(IDLE);
   const [result, setResult] = React.useState<PassageSearchResultView | undefined>(undefined);
   const [runRefusal, setRunRefusal] = React.useState<string | undefined>(undefined);
@@ -191,6 +184,7 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
   const idPrefix = React.useRef(`ps-${Math.random().toString(36).slice(2, 10)}`);
   const minted = React.useRef(0);
   const pendingPlan = React.useRef<string | undefined>(undefined);
+  const pendingRetryPlan = React.useRef<string | undefined>(undefined);
   const pendingRun = React.useRef<string | undefined>(undefined);
   const pendingOrganizePlan = React.useRef<string | undefined>(undefined);
   const pendingOpen = React.useRef<string | undefined>(undefined);
@@ -209,6 +203,11 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
   const dropPlan = React.useCallback(() => {
     pendingPlan.current = undefined;
     setPlan((current) => (current.status === 'none' ? current : NO_PLAN));
+  }, []);
+
+  const dropRetryOffer = React.useCallback(() => {
+    pendingRetryPlan.current = undefined;
+    setRetryOffer(NO_PLAN);
   }, []);
 
   const setQuestion = React.useCallback((next: string) => {
@@ -262,6 +261,7 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     }
     const requestId = mint();
     pendingPlan.current = requestId;
+    dropRetryOffer();
     setPlan({ status: 'estimating' });
     setRunRefusal(undefined);
     // The field shows what will be read: the active file or the group's patterns as they are at this press.
@@ -270,36 +270,61 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
       post(scopeSourceRequestType(scope.mode), {});
     }
     post(MessageType.PASSAGE_SEARCH_PLAN_REQUEST, { requestId, question, scopes, organize });
-  }, [mint, organize, post, question, scope, scopes]);
+  }, [dropRetryOffer, mint, organize, post, question, scope, scopes]);
+
+  const requestRetryEstimate = React.useCallback(() => {
+    if (!result?.files.unsearched?.length || pendingRun.current !== undefined) {
+      return;
+    }
+    const requestId = mint();
+    dropPlan();
+    pendingRetryPlan.current = requestId;
+    setRetryOffer({ status: 'estimating' });
+    setRunRefusal(undefined);
+    post(MessageType.PASSAGE_SEARCH_PLAN_REQUEST, { requestId, resultId: result.resultId });
+  }, [dropPlan, mint, post, result]);
 
   const handlePlan = React.useCallback((message: PassageSearchPlanMessage) => {
     const payload = message.payload;
-    if (!payload || pendingPlan.current === undefined || payload.requestId !== pendingPlan.current) {
+    if (!payload?.requestId) {
       return;
     }
-    pendingPlan.current = undefined;
-    setPlan(payload.status === 'planned'
+    const state: PassageSearchPlanState = payload.status === 'planned'
       ? { status: 'planned', planId: payload.planId, estimate: payload.estimate }
-      : { status: 'refused', message: payload.message });
+      : { status: 'refused', message: payload.message };
+    if (pendingRetryPlan.current === payload.requestId) {
+      pendingRetryPlan.current = undefined;
+      setRetryOffer(state);
+    } else if (pendingPlan.current === payload.requestId) {
+      pendingPlan.current = undefined;
+      setPlan(state);
+    }
   }, []);
 
-  const runSearch = React.useCallback(() => {
-    if (plan.status !== 'planned' || pendingRun.current !== undefined) {
+  const startRun = React.useCallback((offer: PassageSearchPlanState, resultId?: string) => {
+    if (offer.status !== 'planned' || pendingRun.current !== undefined) {
       return;
     }
     const requestId = mint();
     pendingRun.current = requestId;
     pendingOrganizePlan.current = undefined;
-    // The plan is spent by the run; a second search is estimated again.
-    setPlan(NO_PLAN);
+    dropPlan();
+    dropRetryOffer();
     setRun({ status: 'running', kind: 'search', stopping: false });
     setRunRefusal(undefined);
     setOpenRefusal(undefined);
     setReportOutcome(undefined);
     pendingReport.current = undefined;
     setOrganizeOffer(NO_OFFER);
-    post(MessageType.PASSAGE_SEARCH_RUN, { requestId, planId: plan.planId });
-  }, [mint, plan, post]);
+    post(MessageType.PASSAGE_SEARCH_RUN, { requestId, planId: offer.planId, ...(resultId ? { resultId } : {}) });
+  }, [dropPlan, dropRetryOffer, mint, post]);
+
+  const runSearch = React.useCallback(() => startRun(plan), [plan, startRun]);
+  const runRetry = React.useCallback(() => {
+    if (result) {
+      startRun(retryOffer, result.resultId);
+    }
+  }, [result, retryOffer, startRun]);
 
   const stopSearch = React.useCallback(() => {
     const requestId = pendingRun.current;
@@ -388,11 +413,12 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     }
     const requestId = mint();
     pendingRun.current = requestId;
+    dropRetryOffer();
     setRun({ status: 'running', kind: 'organize', stopping: false });
     setRunRefusal(undefined);
     setOrganizeOffer(NO_OFFER);
     post(MessageType.PASSAGE_SEARCH_ORGANIZE_RUN, { requestId, resultId: result.resultId, organizePlanId: organizeOffer.organizePlanId });
-  }, [mint, organizeOffer, post, result]);
+  }, [dropRetryOffer, mint, organizeOffer, post, result]);
 
   const requestReport = React.useCallback((type: MessageType.PASSAGE_SEARCH_COPY_REPORT | MessageType.PASSAGE_SEARCH_SAVE_REPORT) => {
     if (!result) {
@@ -431,6 +457,7 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     run,
     result,
     runRefusal,
+    retryOffer,
     organizeOffer,
     openRefusal,
     reportOutcome,
@@ -446,6 +473,8 @@ export const usePassageSearch = (): UsePassageSearchReturn => {
     setOrganize,
     requestEstimate,
     runSearch,
+    requestRetryEstimate,
+    runRetry,
     stopSearch,
     openInstance,
     requestOrganizeEstimate,

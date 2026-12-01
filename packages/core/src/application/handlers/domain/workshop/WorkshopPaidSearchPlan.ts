@@ -1,5 +1,6 @@
 /** The two paid searches share a plan, run and held result lifecycle. Each engine owns its requests and evidence. */
-import type { WorkshopPassageSearchEstimateView, WorkshopPassageSearchCounts, WorkshopPassageSearchProgress } from '@messages';
+import type { PassageSearchUnsearchedFileView, WorkshopPassageSearchEstimateView, WorkshopPassageSearchCounts, WorkshopPassageSearchProgress } from '@messages';
+import type { PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import type { WorkshopCategorySearchHeldResult } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
 import type { WorkshopPaidSearchRequest } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
@@ -12,8 +13,10 @@ import { workshopPassageSearchPlaceWords } from '@shared/utils/workshopPassageSe
 import type { WorkshopPassageSearchRefused } from '@handlers/domain/workshop/WorkshopPassageSearchDelivery';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 
-interface PassageHeldResult {
+export interface PassageHeldResult {
+  readonly source: PassageSearchResult;
   kind: 'passage';
+  unsearched?: PassageSearchUnsearchedFileView[];
   counts: WorkshopPassageSearchCounts;
   partial: boolean;
   finishedLine: string;
@@ -33,7 +36,8 @@ export async function planWorkshopPaidSearch(
   ports: WorkshopPassageSearchPorts,
   card: WorkshopPaidSearchRequest,
   turnId: string,
-  excerpt: string | undefined
+  excerpt: string | undefined,
+  previous?: PassageHeldResult
 ): Promise<WorkshopPaidSearchPlan | WorkshopPassageSearchRefused> {
   if ('category' in card) {
     if (!ports.category) {
@@ -48,11 +52,11 @@ export async function planWorkshopPaidSearch(
       run: async (signal, progress) => ({ ...await plan.run(signal, progress), kind: 'category' })
     };
   }
-  const request = workshopPassageSearchEngineRequest(card, excerpt);
+  const request = workshopPassageSearchEngineRequest(card, excerpt, previous !== undefined);
   if (request === 'no-excerpt') {
     return { reason: 'plan-refused', message: 'This room no longer has an excerpt to search.' };
   }
-  const outcome = await ports.engine.plan(request);
+  const outcome = previous ? await ports.engine.planRetry(previous.source, request) : await ports.engine.plan(request);
   if (outcome.kind !== 'planned') {
     return { reason: 'plan-refused', message: outcome.refusal.message };
   }
@@ -68,6 +72,8 @@ export async function planWorkshopPaidSearch(
       const counts = workshopPassageSearchCounts(report, result.requests);
       return {
         kind: 'passage',
+        source: result,
+        ...(report.files.unsearched && { unsearched: report.files.unsearched }),
         counts,
         partial: !isWorkshopPassageSearchFullyRead(workshopPassageSearchCoverage(report)),
         finishedLine: workshopPassageSearchFinishedLine(counts),

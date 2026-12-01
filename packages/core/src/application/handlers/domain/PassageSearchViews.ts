@@ -13,7 +13,8 @@
 import type {
   PassageSearchEstimateView,
   PassageSearchOrganizeEstimateView,
-  PassageSearchResultView
+  PassageSearchResultView,
+  PassageSearchUnsearchedFileView
 } from '@messages';
 import { CONTEXT_PATH_GROUPS, type ContextPathGroup } from '@shared/types/context';
 import type { PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
@@ -91,6 +92,7 @@ export function passageSearchEstimateView(estimate: PassageSearchEstimate): Pass
     outputTokens: estimate.outputTokens,
     ...(estimate.usd !== undefined ? { usd: estimate.usd } : {}),
     organizeAllowance: estimate.organize !== undefined,
+    ...(estimate.changedFiles?.length ? { changedFiles: estimate.changedFiles.map(label => projectScopeDisplayLabel(label)) } : {}),
     leftOut: { ...estimate.leftOut },
     ...(leftOutMessage ? { leftOutMessage } : {})
   };
@@ -115,6 +117,12 @@ export function passageSearchReadsCutShort(result: PassageSearchResult): boolean
 export function passageSearchResultView(result: PassageSearchResult, resultId: string, canOrganize: boolean): PassageSearchResultView {
   const labels = new Map(result.labels.map((label) => [label.key, label.label]));
   const files = new Map(result.files.planned.map((file) => [file.key, file]));
+  const unsearched = result.files.planned.flatMap((file): PassageSearchUnsearchedFileView[] => file.searched === 'full' ? [] : [{
+    label: projectScopeDisplayLabel(file.displayPath, file.absolutePath),
+    searched: file.searched,
+    chunks: { planned: file.chunks.planned, answered: file.chunks.answered },
+    reasons: { ...file.reasons }
+  }]);
   const endedMessage = describePassageSearchEnding(result.ended);
   const leftOutMessage = describePassageSearchLeftOut(result.files.leftOut);
   return {
@@ -160,6 +168,7 @@ export function passageSearchResultView(result: PassageSearchResult, resultId: s
     files: {
       planned: result.files.planned.length,
       searched: { ...result.files.searched },
+      ...(unsearched.length > 0 && { unsearched }),
       withInstances: result.files.planned.filter((file) => file.instances > 0).length,
       leftOut: { ...result.files.leftOut }
     },

@@ -7,6 +7,8 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { PASSAGE_SEARCH_ENDINGS, PASSAGE_SEARCH_REFUSALS, type PassageSearchRefusalReason } from '@services/search/passage/PassageSearchContracts';
 import { describePassageSearchEnding, describePassageSearchLeftOut, passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
+import { buildPassageSearchPlan } from '@services/search/passage/PassageSearchPlanning';
+import { resultOf, instanceOf } from '@/__tests__/infrastructure/api/services/search/passage/passageSearchFixtures';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
 import type { ProjectScope, ProjectScopeFault } from '@/application/services/projectScopes/ProjectScope';
@@ -126,6 +128,47 @@ describe('ProjectPassageSearchEngine.plan', () => {
     const logged = log.appendLine.mock.calls.map(([line]) => String(line)).join('\n');
     expect(logged).toContain('unsafe-pattern');
     expect(logged).not.toMatch(/secret|Cat|\.md/);
+  });
+});
+
+describe('ProjectPassageSearchEngine.planRetry', () => {
+  function held() {
+    const built = buildPassageSearchPlan({
+      files: [{ ...FILE, displayPath: '/book/1.md' }], leftOut: [], question: QUESTION, model: 'original-model',
+      systemMessage: 'Find quotes.', facts: {}, organize: false
+    });
+    if (built.kind !== 'planned') {
+      throw new Error('Expected a plan');
+    }
+    return resultOf([], {
+      question: QUESTION, recovery: { plan: built.plan, candidates: [] },
+      reads: [{ outcome: 'failed', reason: 'provider-error', admitted: true, cut: false }]
+    });
+  }
+
+  it('refuses a changed selection line origin and shows only the safe label', async () => {
+    const { engine, service } = createEngine({ resolved: { kind: 'files', files: [{ ...FILE, lineOffset: 2 }], leftOut: [] } });
+    const outcome = await engine.planRetry(held(), request());
+    expect(outcome).toMatchObject({ kind: 'refused', refusal: { reason: 'source-changed', message: expect.stringMatching(/changed since the search.*1\.md/i) } });
+    expect(JSON.stringify(outcome)).not.toContain('/book/');
+    expect(service.plan).not.toHaveBeenCalled();
+    expect(service.run).not.toHaveBeenCalled();
+  });
+
+  it('uses the held model and question when pricing verified ranges', async () => {
+    const { engine, service } = createEngine({ model: 'new-model' });
+    await engine.planRetry(held(), request());
+    expect(service.plan).toHaveBeenCalledWith(expect.objectContaining({
+      model: 'original-model', question: QUESTION, organize: false, retry: expect.objectContaining({ indices: [0] })
+    }));
+  });
+
+  it('refuses more paid reads once the result has reached the instance limit', async () => {
+    const { engine, resolve, service } = createEngine();
+    const result = { ...held(), instances: Array.from({ length: bounds.instances }, (_, index) => instanceOf(index + 1)) };
+    expect(await engine.planRetry(result, request())).toMatchObject({ kind: 'refused', refusal: { reason: 'instance-limit-reached' } });
+    expect(resolve).not.toHaveBeenCalled();
+    expect(service.plan).not.toHaveBeenCalled();
   });
 });
 

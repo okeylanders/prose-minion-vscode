@@ -58,6 +58,8 @@ async function searchPlan(service: PassageSearchService): Promise<PassageSearchP
 /** A second engine, as the manager holds one after the key is replaced. */
 const replacementEngine = () => ({ runInitial: jest.fn(async () => ({ ...PASS, usage: USAGE, cancelled: false, finishReason: 'stop' })), isProviderAvailable: jest.fn(() => true), getModel: jest.fn(() => PASSAGE_MODEL) });
 
+afterEach(() => { jest.useRealTimers(); });
+
 describe('The pass goes out only on the engine the run holds (PR #295 P1)', () => {
   it('sends nothing on a replacement engine when the key is rotated while the pass is being prepared', async () => {
     const host = createHost([TOOK, NONE, PASS]);
@@ -271,25 +273,33 @@ describe('One usage total over the reads and the pass (PR #295 P2)', () => {
     expect(first.calls).toMatchObject({ answered: 1, failed: 1 });
     expect(first.usage).toStrictEqual({ promptTokens: 100, completionTokens: 20, totalTokens: 120, requestCount: 2 });
     // One read comes back unreadable, with the usage the provider reported: counted, and its cost known.
-    const unreadable = createHost([TOOK, ok('not json at all')]);
-    const second = await unreadable.service.run(plan.plan);
+    jest.useFakeTimers();
+    const unreadable = createHost([TOOK, ok('not json at all'), ok('not json at all')]);
+    const running = unreadable.service.run(plan.plan);
+    await jest.runAllTimersAsync();
+    const second = await running;
     expect(second.calls).toMatchObject({ answered: 1, failed: 1 });
-    expect(second.usage).toStrictEqual({ promptTokens: 200, completionTokens: 40, totalTokens: 240, requestCount: 2, costUsd: 0.002 });
+    expect(second.usage).toStrictEqual({ promptTokens: 300, completionTokens: 60, totalTokens: 360, requestCount: 3, costUsd: 0.003 });
   });
 
   it('counts the same requests inline and afterwards when no read reported usage (re-review)', async () => {
-    // One valid unmetered read, one malformed unmetered reply, then a metered pass: three requests either way.
-    const host = createHost([{ ...TOOK, ...UNMETERED }, { ...ok('not json at all'), ...UNMETERED }, PASS]);
-    const inline = await host.service.run(await searchPlan(host.service));
+    // One valid unmetered read, two malformed unmetered replies, then a metered pass: four requests either way.
+    jest.useFakeTimers();
+    const host = createHost([{ ...TOOK, ...UNMETERED }, ...Array(2).fill({ ...ok('not json at all'), ...UNMETERED }), PASS]);
+    const running = host.service.run(await searchPlan(host.service));
+    await jest.runAllTimersAsync();
+    const inline = await running;
     expect(inline.calls).toMatchObject({ answered: 1, failed: 1, cancelled: 0, unsent: 0 });
-    expect(inline.usage).toStrictEqual({ promptTokens: 100, completionTokens: 20, totalTokens: 120, requestCount: 3 });
+    expect(inline.usage).toStrictEqual({ promptTokens: 100, completionTokens: 20, totalTokens: 120, requestCount: 4 });
 
-    const reads = createHost([{ ...TOOK, ...UNMETERED }, { ...ok('not json at all'), ...UNMETERED }]);
+    const reads = createHost([{ ...TOOK, ...UNMETERED }, ...Array(2).fill({ ...ok('not json at all'), ...UNMETERED })]);
     const plain = await reads.service.plan({ model: PASSAGE_MODEL, question: QUESTION, organize: false, files: FILES });
     if (plain.kind !== 'planned') {
       throw new Error('expected a plan');
     }
-    const unorganized = await reads.service.run(plain.plan);
+    const runningReads = reads.service.run(plain.plan);
+    await jest.runAllTimersAsync();
+    const unorganized = await runningReads;
     expect(unorganized).not.toHaveProperty('usage');
     const later = createHost([PASS]);
     const explicit = await later.service.organize(unorganized, await planOf(later.organizer, unorganized));

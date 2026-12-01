@@ -12,8 +12,11 @@ import type {
   PassageSearchEstimateView,
   PassageSearchInstanceView,
   PassageSearchOrganizeEstimateView,
-  PassageSearchResultView
+  PassageSearchResultView,
+  PassageSearchUnsearchedFileView
 } from '@messages';
+import { PASSAGE_SEARCH_UNSEARCHED_REASONS } from '@shared/types/messages/passageSearch';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 
 const number = (value: number): string => value.toLocaleString('en-US');
@@ -26,10 +29,30 @@ export function passageSearchEstimateLine(estimate: Pick<PassageSearchEstimateVi
   return `${plural(estimate.calls, 'call')} · ${priceOf(estimate.usd)} · ${estimate.model}`;
 }
 
+export const PASSAGE_SEARCH_RETRY_COST_NOTE = 'Failed reads may be retried and add to the cost.';
+
+export function passageSearchRetryLabel(missingReads: number, estimate?: Pick<PassageSearchEstimateView, 'calls' | 'usd'>): string {
+  return estimate
+    ? `Retry failed reads: ${plural(estimate.calls, 'read')} · ${priceOf(estimate.usd)}`
+    : `Retry failed reads: estimate the price for ${plural(missingReads, 'missing read')}`;
+}
+
+export function passageSearchChangedFilesLine(files?: readonly string[]): string | undefined {
+  if (!files?.length) {
+    return undefined;
+  }
+  const shown = files.slice(0, PROMPT_BUDGETS.passageSearch.unsearchedFilesShown);
+  const extra = files.length - shown.length;
+  return `Changed since the search and excluded from this retry: ${shown.join(', ')}${extra ? ` and ${number(extra)} more` : ''}.`;
+}
+
 /** What stands under the estimate line: what will be read, the allowance when there is one, and files left out. */
 export function passageSearchEstimateDetails(estimate: PassageSearchEstimateView): string[] {
+  const changed = passageSearchChangedFilesLine(estimate.changedFiles);
   return [
     `${plural(estimate.files, 'file')} to read. The price is an estimate, not a limit.`,
+    PASSAGE_SEARCH_RETRY_COST_NOTE,
+    ...(changed ? [changed] : []),
     ...(estimate.organizeAllowance ? ['It includes an allowance for organizing the results.'] : []),
     ...(estimate.leftOutMessage ? [estimate.leftOutMessage] : [])
   ];
@@ -70,12 +93,17 @@ export function passageSearchCites(cites: readonly number[]): string {
   return `[${cites.map((cite) => `#${cite}`).join(', ')}]`;
 }
 
+/** More attempts went out than chunks with a dispatched final outcome (automatic or explicit retries). */
+function hadEarlierAttempts(calls: PassageSearchResultView['calls']): boolean {
+  return calls.dispatched > calls.answered + calls.failed + calls.cancelled;
+}
+
 /** What the reads covered: "Read 23 files in 23 calls." or how many of the planned calls were answered. */
 export function passageSearchReadLine(result: Pick<PassageSearchResultView, 'calls' | 'files'>): string {
   const { calls } = result;
   return calls.answered === calls.planned
-    ? `Read ${plural(result.files.planned, 'file')} in ${plural(calls.planned, 'call')}.`
-    : `${number(calls.answered)} of ${plural(calls.planned, 'call')} answered, over ${number(filesSearched(result.files))} of ${plural(result.files.planned, 'file')}.`;
+    ? `Read ${plural(result.files.planned, 'file')} in ${plural(calls.dispatched, 'call')}.`
+    : `${number(calls.answered)} of ${plural(calls.planned, hadEarlierAttempts(calls) ? 'planned read' : 'call')} answered, over ${number(filesSearched(result.files))} of ${plural(result.files.planned, 'file')}.`;
 }
 
 /** Why a started organizing pass left no analysis, or how much of the list an analysis read; undefined when neither applies. */
@@ -117,17 +145,37 @@ export function passageSearchCoverageLines(result: Pick<PassageSearchResultView,
     [searched.none, `${number(searched.none)} of ${plural(planned, 'file')} ${searched.none === 1 ? 'was' : 'were'} not searched.`],
     [searched.partial, `${number(searched.partial)} of ${plural(planned, 'file')} ${searched.partial === 1 ? 'was' : 'were'} searched only in part.`],
     [calls.cancelled, `${plural(calls.cancelled, 'call was', 'calls were')} stopped in flight, so the text they cover was not searched; they may still have been charged.`],
-    [calls.unsent, `${plural(calls.unsent, 'call was', 'calls were')} not made, so the text they cover was not searched.`],
+    [calls.unsent, hadEarlierAttempts(calls)
+      ? `${plural(calls.unsent, 'read')} ended before the next attempt could be sent.`
+      : `${plural(calls.unsent, 'call was', 'calls were')} not made, so the text they cover was not searched.`],
     [calls.tooLarge, passageSearchTooLargeLine(calls.tooLarge)],
     [calls.failed, `${plural(calls.failed, 'call')} failed, so the text ${calls.failed === 1 ? 'it covers' : 'they cover'} was not searched.`],
     [calls.cut, `${plural(calls.cut, 'reply was', 'replies were')} cut off at the length limit; the instances finished before the cut are kept.`]
   ] as const).flatMap(([count, line]) => (count > 0 ? [line] : []));
 }
 
+/** Name incomplete files in reading order and preserve the number of reads lost to each reason. */
+export function passageSearchUnsearchedLines(files: readonly PassageSearchUnsearchedFileView[] = []): string[] {
+  const shown = files.slice(0, PROMPT_BUDGETS.passageSearch.unsearchedFilesShown);
+  const lines = shown.map(({ label, searched, chunks, reasons }) => {
+    const coverage = searched === 'none' ? 'Not searched' : 'Searched in part';
+    const reads = searched === 'partial' ? `, ${number(chunks.answered)} of ${plural(chunks.planned, 'read')}` : '';
+    const why = PASSAGE_SEARCH_UNSEARCHED_REASONS.flatMap(reason => {
+      const count = reasons[reason] ?? 0;
+      return count > 0 ? [`${count > 1 ? number(count) + ' ' : ''}${reason.replace(/-/g, ' ')}`] : [];
+    });
+    return `${coverage}: ${label.replace(/\s+/g, ' ').trim()}${reads}${why.length ? ` (${why.join(', ')})` : ''}.`;
+  });
+  if (files.length > shown.length) {
+    lines.push(`… and ${number(files.length - shown.length)} more.`);
+  }
+  return lines;
+}
+
 /** What is missing from the result and why, one line each; empty when nothing is. */
 export function passageSearchMissingLines(result: PassageSearchResultView): string[] {
   const { dropped } = result;
-  const lines: string[] = passageSearchCoverageLines(result);
+  const lines = [...passageSearchCoverageLines(result), ...passageSearchUnsearchedLines(result.files.unsearched)];
   const add = (count: number, line: string) => {
     if (count > 0) {
       lines.push(line);

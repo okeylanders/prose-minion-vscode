@@ -482,6 +482,33 @@ describe('PassageSearchPanel', () => {
     });
   });
 
+  it('prices only the held result at the first retry press and names the read count and price before Run', () => {
+    finish({
+      ...RESULT,
+      calls: { planned: 3, answered: 1, failed: 2, cancelled: 0, unsent: 0, tooLarge: 0, cut: 0, dispatched: 3 },
+      files: {
+        ...RESULT.files,
+        unsearched: [{ label: 'late.md', searched: 'partial', chunks: { planned: 3, answered: 1 }, reasons: { 'rate-limited': 2 } }]
+      }
+    });
+    // The sidebar model for a new search may differ; this retry uses the held result's model.
+    models.modelSelections.passageSearch = 'different/model';
+    view.rerender(<Harness />);
+    fireEvent.click(button(/Retry failed reads: estimate the price for 2 missing reads/));
+    const estimateRequest = sent(MessageType.PASSAGE_SEARCH_PLAN_REQUEST).slice(-1)[0];
+    expect(estimateRequest).toEqual({ requestId: expect.any(String), resultId: RESULT.resultId });
+    act(() => hook.handlePlan(answer(MessageType.PASSAGE_SEARCH_PLAN, {
+      requestId: estimateRequest.requestId, status: 'planned', planId: 'retry-offer',
+      estimate: { ...ESTIMATE, calls: 1, usd: 0.03, changedFiles: ['draft.md'] }
+    })));
+    expect(screen.getByText(/Changed since the search.*draft.md/)).toBeTruthy();
+    expect(sent(MessageType.PASSAGE_SEARCH_RUN)).toHaveLength(1);
+    fireEvent.click(button(/Retry failed reads: 1 read · ≈ \$0.03/));
+    expect(sent(MessageType.PASSAGE_SEARCH_RUN)[1]).toEqual({
+      requestId: expect.any(String), planId: 'retry-offer', resultId: RESULT.resultId
+    });
+  });
+
   describe('organize these results', () => {
     const organizeEstimate = { model: 'test/reader', calls: 1, inputTokens: 900, outputTokens: 1200, usd: 0.03, instances: { read: 400, of: 1240 } };
 

@@ -2657,6 +2657,12 @@ extends this same card to a persona's Category Search request.
   answers `price-changed` and sends nothing. Passage Search and Category Search share one active run per room through
   `WorkshopPassageSearchRunSlot`. Both use the same `WorkshopPassageSearchResults`
   holder with four places across the two kinds.
+- A ready, undelivered Passage Search card can price and run its missing
+  reads in that same slot and result place. Confirm the plan key at Run.
+  Apply the usual fully-read send rule to the merged result. The bounded
+  list of incomplete files uses the same words in the card, report and
+  directive (`passageSearchWords`). Neutralize labels in persona evidence.
+  The optional exact receipt field records reason counts only.
 - **A search and its held result belong to one open room** (PR #296 F3).
   The coordinator announces every room replacement in the step that swaps
   the aggregate (`WorkshopOpenRoomInstance`, `onRoomReplaced`).
@@ -3650,7 +3656,8 @@ A persona's request for a search is **Workshop Passage Search Requests**.
 - **Stopping.** Stop, a key change (the held engine's
   `isProviderAvailable()`, read at each admission, when the reads settle
   and before the pass), and `failureStreak` provider errors in a row all
-  stop starting calls and keep what was found. None of them starts the
+  stop starting calls and keep what was found. Count each exhausted chunk
+  once toward the streak. None of these endings starts the
   organizing pass.
 - **What a failed call was** is one classifier, `PassageSearchCallFailures`,
   for reads and the pass alike.
@@ -3661,12 +3668,27 @@ A persona's request for a search is **Workshop Passage Search Requests**.
   - A call that returned keeps the usage the provider reported, even when
     its reply is unusable: unreadable, cut off, stopped in flight, or (for
     the pass) nothing kept. Never record known usage as unknown (PR #297).
+  - A rate limit or unavailable provider can be retried twice. A rate limit
+    sets a run-wide admission deadline. Interrupt waits on Stop and check
+    the key before another dispatch. Retry an unparseable or structurally
+    incomplete reply once at temperature zero. See the retry bounds in
+    `PROMPT_BUDGETS.passageSearch`.
+  - `calls.dispatched` counts read attempts, including retries. Every
+    dispatched attempt contributes exactly one usage entry, known or
+    unknown. A chunk stopped during backoff ends `unsent`.
   - The classifier reads thrown calls only.
   - `answered + failed + cancelled + unsent + tooLarge = planned`.
     `requests` counts every dispatched call, reads and passes, retries
     included.
   - A new engine reason must be placed: the classifier's test has a
     `Record` over the reasons.
+- For each incomplete file, project its display label, read counts and closed
+  reasons. `shared/utils/passageSearchWords.ts` renders the bounded list.
+  Logs, the Workshop transcript and its export retain counts only.
+- **Retry failed reads** estimates the missing chunks of a held result.
+  Confirm the current file identity, text, line origin and chunk boundaries before
+  retrying. Report changed files. Merge checked instances in reading
+  order under the original limit, rebuild numbering and clear analysis.
 - **The organizing pass (P1)** reads only checked instances.
   - It goes out on the run's own engine, fitted to its bound by an exact
     walk.

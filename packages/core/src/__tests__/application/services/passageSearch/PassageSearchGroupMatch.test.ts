@@ -99,6 +99,24 @@ describe('a narrowed group, planned by the engine', () => {
     expect(setup.readFile).not.toHaveBeenCalled();
   });
 
+  it('recovers the remaining authorized file when another original pattern now finds none', async () => {
+    const before = engineOver();
+    const scopes = [narrowed('Drafts/chapter-1.md', 'Drafts/chapter-4.1.md')];
+    before.runInitial.mockRejectedValue(new Error('provider error'));
+    const held = await before.searchEngine.run(await planOf(before, scopes));
+    const request = { question: QUESTION, scopes, organize: false };
+    const now = engineOver(BOOK.filter(path => path !== 'Drafts/chapter-1.md'));
+    const retry = await now.searchEngine.planRetry(held, request);
+    expect(retry).toMatchObject({ kind: 'planned', plan: { estimate: { calls: 1, changedFiles: ['Drafts/chapter-1.md'] } } });
+    expect(now.readFile.mock.calls).toEqual([['/alice/Drafts/chapter-4.1.md']]);
+
+    const incomplete = engineOver(BOOK, { failingGlobs: ['Drafts/chapter-1.md'] });
+    expect(await incomplete.searchEngine.planRetry(held, request)).toMatchObject({
+      kind: 'refused', refusal: { reason: 'catalog-unreadable' }
+    });
+    expect(incomplete.readFile).not.toHaveBeenCalled();
+  });
+
   it('refuses an incomplete walk as catalog-unreadable, never fewer files', async () => {
     const setup = engineOver(BOOK, { failingGlobs: ['Drafts/chapter-1*.md'] });
     expect(await refusalOf(setup, [narrowed('Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md')])).toBe('catalog-unreadable');

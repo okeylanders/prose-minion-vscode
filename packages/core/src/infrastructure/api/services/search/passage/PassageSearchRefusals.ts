@@ -40,6 +40,12 @@ function wordsFor(reason: PassageSearchRefusalReason, count: number, organizing:
       return 'Choose something to search.';
     case 'too-many-scopes':
       return `${plural(count, 'place')} were named; Passage Search takes up to ${number(bounds.scopes)} at once.`;
+    case 'source-changed':
+      return 'The missing files changed since the search or can no longer be read. Start a new search to read their current text.';
+    case 'instance-limit-reached':
+      return 'These results already reached the instance limit. Start a narrower search to read the remaining text.';
+    case 'nothing-to-retry':
+      return 'There are no missing reads to retry in this result.';
     case 'no-files':
       return 'Nothing to search: nothing you chose holds text Passage Search can read.';
     case 'too-many-files':

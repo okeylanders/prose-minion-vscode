@@ -26,6 +26,8 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { CONTEXT_PATH_GROUPS } from '@shared/types';
 import {
+  PASSAGE_SEARCH_UNSEARCHED_REASONS,
+  type PassageSearchUnsearchedReasons,
   WORKSHOP_PASSAGE_SEARCH_ENDINGS,
   type WorkshopPassageSearchDelivery,
   type WorkshopPassageSearchRequest,
@@ -64,6 +66,18 @@ function countAt(value: unknown, path: string): number {
   return value as number;
 }
 
+function assertUnsearchedReasons(value: unknown, path: string): void {
+  if (value === undefined) {
+    return;
+  }
+  const reasons = exactObject(value, path, [], PASSAGE_SEARCH_UNSEARCHED_REASONS);
+  for (const [reason, count] of Object.entries(reasons)) {
+    if (countAt(count, `${path}.${reason}`) === 0) {
+      shapeError(`${path}.${reason}`, 'a positive count');
+    }
+  }
+}
+
 function turnIdAt(value: unknown, path: string): void {
   boundedStringAt(value, path, TURN_ID_CHARACTERS, false);
 }
@@ -94,7 +108,9 @@ export function assertWorkshopPassageSearchShapes(turn: Record<string, unknown>,
     if (turn.role !== 'user' || turn.participant !== 'writer') {
       shapeError(at, 'a writer turn');
     }
-    turnIdAt(exactObject(turn.passageSearchResults, at, ['cardTurnId']).cardTurnId, `${at}.cardTurnId`);
+    const mark = exactObject(turn.passageSearchResults, at, ['cardTurnId'], ['unsearchedReasons']);
+    turnIdAt(mark.cardTurnId, `${at}.cardTurnId`);
+    assertUnsearchedReasons(mark.unsearchedReasons, `${at}.unsearchedReasons`);
   }
   if (turn.passageSearchDelivery !== undefined) {
     const at = `${path}.passageSearchDelivery`;
@@ -103,7 +119,8 @@ export function assertWorkshopPassageSearchShapes(turn: Record<string, unknown>,
     }
     // `searched` is additive: a receipt from before files searched were kept apart from files with an instance holds none.
     const delivery = exactObject(turn.passageSearchDelivery, at,
-      ['cardTurnId', 'instances', 'files', 'labels', 'dropped', 'calls', 'ended', 'organized', 'shown'], ['searched', 'filesPlanned', 'requests']);
+      ['cardTurnId', 'instances', 'files', 'labels', 'dropped', 'calls', 'ended', 'organized', 'shown'], ['searched', 'filesPlanned', 'requests', 'unsearchedReasons']);
+    assertUnsearchedReasons(delivery.unsearchedReasons, `${at}.unsearchedReasons`);
     turnIdAt(delivery.cardTurnId, `${at}.cardTurnId`);
     const instances = countAt(delivery.instances, `${at}.instances`);
     for (const key of ['files', 'labels', 'dropped'] as const) {
@@ -182,7 +199,7 @@ export function cloneWorkshopPassageSearchRequest(request: WorkshopPassageSearch
 }
 
 export function cloneWorkshopPassageSearchDelivery(delivery: WorkshopPassageSearchDelivery): WorkshopPassageSearchDelivery {
-  return { ...delivery, calls: { ...delivery.calls } };
+  return { ...delivery, calls: { ...delivery.calls }, ...(delivery.unsearchedReasons && { unsearchedReasons: { ...delivery.unsearchedReasons } }) };
 }
 
 /** In the reply's own commit (D17, D19a): the card it carried, and the receipt when it answers a delivery. Persona replies only. */
@@ -199,9 +216,9 @@ export function stampWorkshopPassageSearchOnReply(turn: WorkshopTurn, persona: b
 }
 
 /** Mark the writer-role turn a results delivery recorded (D18). */
-export function markWorkshopPassageSearchResultsTurn(turn: WorkshopTurn, cardTurnId: string): void {
+export function markWorkshopPassageSearchResultsTurn(turn: WorkshopTurn, cardTurnId: string, reasons?: PassageSearchUnsearchedReasons): void {
   if (turn.role === 'user' && turn.participant === 'writer') {
-    turn.passageSearchResults = { cardTurnId };
+    turn.passageSearchResults = { cardTurnId, ...(reasons && { unsearchedReasons: { ...reasons } }) };
   }
 }
 

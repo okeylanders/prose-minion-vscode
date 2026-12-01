@@ -26,15 +26,16 @@ export const WORKSHOP_PASSAGE_SEARCH_EXCERPT_LABEL = 'Excerpt';
 /** The engine's request for a card; `no-excerpt` when the card names the excerpt and the room has none now. */
 export function workshopPassageSearchEngineRequest(
   card: Pick<WorkshopPassageSearchRequest, 'question' | 'scopes'>,
-  excerptText: string | undefined
+  excerptText: string | undefined,
+  recovering = false
 ): PassageSearchRequest | 'no-excerpt' {
-  const scopes = workshopPaidSearchScopes(card.scopes, excerptText);
+  const scopes = workshopPaidSearchScopes(card.scopes, excerptText, recovering);
   return scopes === 'no-excerpt' ? scopes : { question: card.question, scopes, organize: true };
 }
 
 /** Translate only authorized card scopes. The host resolves each catalog identity when pricing. */
 export function workshopPaidSearchScopes(
-  stored: WorkshopPassageSearchRequest['scopes'], excerptText: string | undefined
+  stored: WorkshopPassageSearchRequest['scopes'], excerptText: string | undefined, recovering = false
 ): ProjectScope[] | 'no-excerpt' {
   const scopes: ProjectScope[] = [];
   for (const scope of stored) {
@@ -43,8 +44,10 @@ export function workshopPaidSearchScopes(
       scopes.push({ kind: 'group', group: scope.group, ...(scope.match ? { match: [...scope.match] } : {}) });
     } else if (scope.kind === 'file') {
       scopes.push({ kind: 'file', file: { group: scope.group, path: scope.path } });
-    } else if (excerptText !== undefined && excerptText.trim().length > 0) {
-      scopes.push({ kind: 'text', label: WORKSHOP_PASSAGE_SEARCH_EXCERPT_LABEL, text: excerptText });
+    } else if (recovering || excerptText?.trim()) {
+      // Text scopes are identified by position. An empty slot lets recovery mark the excerpt
+      // changed while still checking the missing reads of the card's other sources.
+      scopes.push({ kind: 'text', label: WORKSHOP_PASSAGE_SEARCH_EXCERPT_LABEL, text: excerptText ?? '' });
     } else {
       return 'no-excerpt';
     }
@@ -63,6 +66,7 @@ export function workshopPassageSearchEstimateView(plan: PassageSearchPlan): Work
     model: estimate.model,
     ...(estimate.usd !== undefined ? { usd: estimate.usd } : {}),
     ...(leftOut ? { leftOut } : {}),
+    ...(estimate.changedFiles && { changedFiles: estimate.changedFiles }),
     organizes: estimate.organize !== undefined
   };
 }

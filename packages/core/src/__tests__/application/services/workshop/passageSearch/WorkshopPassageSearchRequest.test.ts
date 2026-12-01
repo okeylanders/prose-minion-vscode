@@ -289,6 +289,23 @@ describe('the session codec', () => {
     expect(turns.find((turn) => turn.passageSearchResults)?.passageSearchResults).toEqual({ cardTurnId: 't-1' });
   });
 
+  it('round-trips aggregate missing reasons and rejects file labels, unknown reasons and invalid counts', () => {
+    const checkpoint = (reasons: unknown, receipt: boolean) => withTurns(turns => {
+      if (receipt) {
+        reply(turns).passageSearchDelivery = { ...delivery, unsearchedReasons: reasons };
+      } else {
+        writer(turns).passageSearchResults = { cardTurnId: 't-1', unsearchedReasons: reasons };
+      }
+    });
+    for (const receipt of [false, true]) {
+      const stored = checkpoint({ 'provider-error': 1, stopped: 2 }, receipt);
+      expect(JSON.stringify(parseWorkshopPersistedSession(JSON.parse(stored)))).toBe(stored);
+      for (const bad of [null, [], { 'private.md': 1 }, { stopped: '2' }, { stopped: 0 }, { stopped: -1 }, { stopped: 0.5 }]) {
+        expect(() => decodeWorkshopPersistedSessionCheckpoint(JSON.parse(checkpoint(bad, receipt)))).toThrow();
+      }
+    }
+  });
+
   it('reads a receipt with its cancelled calls kept apart, and one from before they were', () => {
     for (const calls of [{ ...delivery.calls, cancelled: 2 }, delivery.calls]) {
       const stored = withTurns((turns) => { reply(turns).passageSearchDelivery = { ...delivery, calls }; });
