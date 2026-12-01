@@ -60,7 +60,8 @@ describe('capability family names', () => {
     ['measure.stats', undefined, 'Prose Measures'],
     ['measure.flags', undefined, 'Prose Measures'],
     ['measure.frequency', undefined, 'Prose Measures'],
-    ['measure.search', undefined, 'Prose Measures']
+    ['measure.search', undefined, 'Prose Measures'],
+    ['measure.cadence', undefined, 'Prose Measures']
   ] as const)('names a %s artifact (tool %s) as %s', (operation, toolId, family) => {
     const turn = recordArtifact(operation, toolId);
 

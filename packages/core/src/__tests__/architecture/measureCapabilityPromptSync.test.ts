@@ -25,11 +25,21 @@ describe('measure grammar', () => {
       { kind: 'request', request: { capability: 'measure.frequency', scopes: [{ kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }] } },
       { kind: 'request', request: { capability: 'measure.search', scopes: [
         { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }, { kind: 'excerpt' }
-      ], targets: ['just', 'white rabbit'] } }
+      ], targets: ['just', 'white rabbit'] } },
+      { kind: 'request', request: { capability: 'measure.cadence', scopes: [
+        { kind: 'excerpt' }, { kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }
+      ] } }
     ]);
-    expect(prompt).toContain(`up to ${limits.rows} complete rows`);
-    expect(prompt).toContain(`up to ${limits.scopes} scope elements`);
-    expect(prompt).toContain(`up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`);
+    const publishedLimits = [
+      `up to ${limits.rows} complete rows`,
+      `up to ${limits.scopes} scope elements`,
+      `up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`
+    ];
+    const prose = prompt.replace(/```[\s\S]*?```/g, '');
+    for (const phrase of publishedLimits) {
+      expect(prose).toContain(phrase);
+    }
+    expect(publishedLimits.reduce((remaining, phrase) => remaining.replace(phrase, ''), prose)).not.toMatch(/\d/);
   });
 
   it('decodes every native worked example with the mixed scopes in the order taught', () => {
@@ -40,6 +50,24 @@ describe('measure grammar', () => {
     expect(codec.inspect(translated.envelope)).toEqual(inspect(
       '<group>chapters</group><path group="characters">Notes/Alice.md</path>' +
       '<group match="Drafts/*.md">manuscript</group><view>sentences</view>'));
+  });
+
+  it('accepts ordered native cadence scopes and only a host cursor on a continuation', () => {
+    const operation = 'measure.cadence';
+    const translated = translateWorkshopNativeToolCall({
+      name: 'measure_cadence',
+      arguments: JSON.stringify({ scopes: [{ excerpt: '' }, { group: { text: 'chapters', match: 'Drafts/*.md' } }] })
+    });
+    if (translated.kind !== 'translated') { throw new Error(translated.fault); }
+    const cadenceExample = /```xml\n(<prose-minion-tool-call name="measure\.cadence">[^\n]+)\n```/.exec(prompt)![1];
+    expect(codec.inspect(translated.envelope)).toEqual(codec.inspect(cadenceExample));
+    expect(inspect(`<cursor>${cursor}</cursor>`, operation)).toEqual({
+      kind: 'request', request: { capability: operation, cursor }
+    });
+    for (const fields of ['<excerpt/><view>sentences</view>', '<excerpt/><target>tea</target>',
+      '<selection/>', '<group match="">chapters</group>', `<excerpt/><cursor>${cursor}</cursor>`]) {
+      expect(inspect(fields, operation)).toMatchObject({ kind: 'invalid', operation });
+    }
   });
 
   it('teaches participants the grammar once and accounts for the section as tool use', () => {

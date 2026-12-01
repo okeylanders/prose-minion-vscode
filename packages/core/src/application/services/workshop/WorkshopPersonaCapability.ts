@@ -528,6 +528,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         // The framed result is tallied at admission. A manifest row would count it twice.
         return [];
       case 'problems.read':
@@ -580,6 +581,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return `${persona} is running ${workshopMeasureRequestSummary(request).toLowerCase()}…`;
       case 'problems.read':
         return `${persona} is checking the file’s current Problems…`;
@@ -626,6 +628,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestSummary(request);
       case 'problems.read':
         return 'File Problems';
@@ -673,6 +676,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestLogSummary(request);
       case 'problems.read':
         return `target=${request.file.kind}; start=${request.start ?? 1}`;
@@ -946,6 +950,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return this.measureCapability.fulfill(request, window, result =>
           estimateTextTokens(this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls)), stageReadDelivery);
       case 'problems.read':
@@ -1175,6 +1180,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestSummary(request);
       case 'problems.read':
         return 'Current file Problems';

@@ -5,7 +5,8 @@ const MEASURE_NAMES: Record<WorkshopMeasureRequest['capability'], string> = {
   'measure.stats': 'Prose statistics',
   'measure.flags': 'Style flags',
   'measure.frequency': 'Word frequency',
-  'measure.search': 'Word search'
+  'measure.search': 'Word search',
+  'measure.cadence': 'Cadence scan'
 };
 
 export const WORKSHOP_MEASURE_EVIDENCE_FRAMING =

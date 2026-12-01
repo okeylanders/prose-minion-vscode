@@ -192,6 +192,7 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'measure_flags',
   'measure_frequency',
   'measure_search',
+  'measure_cadence',
   'excerpt_revision',
   'context_change',
   'standing_directive_change',
