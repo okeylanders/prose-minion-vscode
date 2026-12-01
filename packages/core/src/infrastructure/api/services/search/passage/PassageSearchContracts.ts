@@ -7,6 +7,7 @@
  * fields outward itself.
  */
 
+import type { PassageSearchFound } from '@services/search/passage/PassageSearchInstances';
 import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import type { PassageSearchUnsearchedReason, PassageSearchUnsearchedReasons } from '@shared/types/messages/passageSearch';
 import type { TokenUsage } from '@messages';
@@ -250,8 +251,12 @@ export type PassageSearchAnalysisMissing = (typeof PASSAGE_SEARCH_ANALYSIS_MISSI
 
 /** Typed, and honest about what is missing (D11). Nothing here is a model's count. */
 export interface PassageSearchResult {
-  /** Frozen original sources, held only while some planned reads remain unanswered. */
-  readonly sourcePlan?: PassageSearchPlan;
+  /**
+   * Live recovery evidence, retained only while another read can be made. Each original chunk contributes
+   * at most one accepted reply, bounded by responseCharacters. Repeated failures add no candidates.
+   * Keep the original ranges and their tie order, including overlaps filtered from the numbered result.
+   */
+  readonly recovery?: { readonly plan: PassageSearchPlan; readonly candidates: readonly PassageSearchFound[] };
   readonly question: string;
   readonly model: string;
   readonly instances: readonly PassageSearchInstance[];

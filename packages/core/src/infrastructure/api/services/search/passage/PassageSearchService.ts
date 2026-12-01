@@ -84,7 +84,7 @@ import {
 import { buildPassageSearchPlan, type PassageSearchLeftOutFile } from '@services/search/passage/PassageSearchPlanning';
 import { AUTOMATIC_PASSAGE_COMPLETION, type PassageSearchCompletion, type PassageSearchModelFacts, type PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
 import { passageSearchPriorUsages, withPassageSearchPass } from '@services/search/passage/PassageSearchPassUsage';
-import { passageSearchHeldMoments } from '@services/search/passage/PassageSearchRecovery';
+import { passageSearchRecoveredReads } from '@services/search/passage/PassageSearchRecovery';
 import { refusedPlan } from '@services/search/passage/PassageSearchRefusals';
 import { PassageSearchReadRun, passageSearchReadCounts, passageSearchReadCoverage } from '@services/search/passage/PassageSearchReadRun';
 import { readPassageSearchReply } from '@services/search/passage/PassageSearchReplyCodec';
@@ -106,7 +106,6 @@ export interface PassageSearchPlanRequest {
 /** What a run counts as it goes; one object, so every call's turn sees the others'. */
 interface RunTally {
   readonly found: PassageSearchFound[];
-  readonly prior: readonly PassageSearchFound[];
   readonly dropped: Record<PassageSearchDropReason, number>;
   readonly repairs: Map<string, number>;
   ignoredFields: number;
@@ -162,15 +161,19 @@ export class PassageSearchService {
     const bounds = PROMPT_BUDGETS.passageSearch;
     await this.aiResourceManager.ensureInitialized();
     const engine = this.aiResourceManager.getEngine(PASSAGE_SEARCH_MODEL_SCOPE);
+    const original = plan.retry?.original ?? plan;
+    const prior = plan.retry?.previous;
+    if (prior && !prior.recovery) {
+      throw new Error('Missing original recovery candidates.');
+    }
     const tally: RunTally = {
-      found: [],
-      prior: plan.retry ? passageSearchHeldMoments(plan.retry.previous, plan.retry.original) : [],
+      found: [...(prior?.recovery?.candidates ?? [])],
       // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the closed drop reasons.
-      dropped: { 'quote-not-found': 0, 'quote-ambiguous': 0, malformed: 0, duplicate: 0 },
+      dropped: prior ? { ...prior.dropped } : { 'quote-not-found': 0, 'quote-ambiguous': 0, malformed: 0, duplicate: 0 },
       repairs: new Map(),
       ignoredFields: 0,
       notesClipped: 0,
-      moments: plan.retry?.previous.instances.length ?? 0
+      moments: prior?.instances.length ?? 0
     };
     const run = new PassageSearchReadRun(engine, options.signal);
     let done = 0;
@@ -202,9 +205,10 @@ export class PassageSearchService {
     // Every read may have been admitted before the key changed, so no later call was there to refuse:
     // the engine the run holds says whether its credentials were retired (PR #293 F2).
     run.keyChanged ||= run.providerRetired();
-    const merged = mergePassageSearchInstances(plan.files, tally.found, bounds.instances, bounds.contextCharacters);
-    const files = passageSearchReadCoverage(plan, merged.files, run.reads);
-    const calls = passageSearchReadCounts(run.reads, run.usages.length);
+    const merged = mergePassageSearchInstances(original.files, tally.found, bounds.instances, bounds.contextCharacters);
+    const outcomes = plan.retry ? passageSearchRecoveredReads(plan.retry, run.reads) : run.reads;
+    const files = passageSearchReadCoverage(original, merged.files, outcomes);
+    const calls = passageSearchReadCounts(outcomes, (prior?.calls.dispatched ?? 0) + run.usages.length);
     const ended: PassageSearchEnded = run.keyChanged
       ? 'key-changed'
       : options.signal?.aborted
@@ -212,7 +216,8 @@ export class PassageSearchService {
         : run.providerFailed
           ? 'provider-failed'
           : run.limitReached && (calls.unsent > 0 || merged.overLimit > 0) ? 'instance-limit' : 'complete';
-    const usage = sumTokenUsage(run.usages);
+    const usage = sumTokenUsage(prior ? [...passageSearchPriorUsages(prior), ...run.usages] : run.usages);
+    const recoverable = calls.answered < calls.planned && merged.instances.length < bounds.instances;
     const reads: PassageSearchResult = {
       question: plan.question,
       model: plan.model,
@@ -221,7 +226,8 @@ export class PassageSearchService {
       dropped: { ...tally.dropped, duplicate: merged.duplicates },
       overLimit: merged.overLimit,
       calls,
-      reads: run.reads,
+      reads: outcomes,
+      ...(recoverable ? { recovery: { plan: original, candidates: tally.found } } : {}),
       files: {
         planned: files,
         searched: {
@@ -229,11 +235,11 @@ export class PassageSearchService {
           partial: files.filter((file) => file.searched === 'partial').length,
           none: files.filter((file) => file.searched === 'none').length
         },
-        leftOut: plan.estimate.leftOut
+        leftOut: original.estimate.leftOut
       },
       ended,
       // Every read that went out, metered or not; a pass adds its own (PR #295 re-review of ceb26a9a).
-      requests: run.usages.length,
+      requests: (prior?.requests ?? 0) + run.usages.length,
       ...(usage ? { usage } : {})
     };
     const result = plan.organize && engine
@@ -308,7 +314,7 @@ export class PassageSearchService {
     const chunk = plan.chunks[index];
     const file = plan.files[chunk.file];
     const reply = readPassageSearchReply(result.rawContent ?? result.content, result.finishReason === 'length');
-    const anchored = anchorPassageSearchInstances(file, chunk, reply.instances, index);
+    const anchored = anchorPassageSearchInstances(file, chunk, reply.instances, plan.retry?.indices[index] ?? index);
     tally.dropped.malformed += reply.malformed;
     tally.dropped['quote-not-found'] += anchored.notFound;
     tally.dropped['quote-ambiguous'] += anchored.ambiguous;
@@ -316,7 +322,7 @@ export class PassageSearchService {
     tally.notesClipped += reply.notesClipped;
     reply.repairs.forEach((kind) => tally.repairs.set(kind, (tally.repairs.get(kind) ?? 0) + 1));
     tally.found.push(...anchored.found);
-    tally.moments = countPassageSearchMoments(tally.prior.length ? [...tally.prior, ...tally.found] : tally.found);
+    tally.moments = countPassageSearchMoments(tally.found);
     return reply.cut;
   }
 

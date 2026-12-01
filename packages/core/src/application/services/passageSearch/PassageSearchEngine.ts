@@ -31,7 +31,7 @@ import type { PassageSearchOrganizePlan, PassageSearchOrganizePlanOutcome } from
 import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import type { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
-import { mergePassageSearchRecovery, passageSearchRetry } from '@services/search/passage/PassageSearchRecovery';
+import { passageSearchRetry } from '@services/search/passage/PassageSearchRecovery';
 import { projectScopeDisplayLabel, type ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 export interface PassageSearchEngine {
@@ -64,12 +64,15 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
   }
 
   planRetry(result: PassageSearchResult, request: PassageSearchRequest): Promise<PassageSearchPlanOutcome> {
-    const original = result.sourcePlan;
-    if (!original || result.reads?.length !== original.chunks.length || !result.reads.some(read => read.outcome !== 'answered')) {
+    if (!result.reads?.some(read => read.outcome !== 'answered')) {
       return Promise.resolve(this.refused(passageSearchRefusal('nothing-to-retry'), request));
     }
     if (result.instances.length >= PROMPT_BUDGETS.passageSearch.instances) {
       return Promise.resolve(this.refused(passageSearchRefusal('instance-limit-reached'), request));
+    }
+    const original = result.recovery?.plan;
+    if (!original || result.reads.length !== original.chunks.length) {
+      return Promise.resolve(this.refused(passageSearchRefusal('nothing-to-retry'), request));
     }
     return this.price(request, { original, previous: result });
   }
@@ -116,12 +119,8 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
     });
   }
 
-  async run(plan: PassageSearchPlan, options?: PassageSearchRunOptions): Promise<PassageSearchResult> {
-    const result = await this.service.run(plan, options);
-    if (plan.retry) {
-      return mergePassageSearchRecovery(plan.retry, result);
-    }
-    return result.reads?.some(read => read.outcome !== 'answered') ? { ...result, sourcePlan: plan } : result;
+  run(plan: PassageSearchPlan, options?: PassageSearchRunOptions): Promise<PassageSearchResult> {
+    return this.service.run(plan, options);
   }
 
   organizerAvailable(): boolean {

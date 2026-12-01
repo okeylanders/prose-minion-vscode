@@ -141,7 +141,7 @@ describe('ProjectPassageSearchEngine.planRetry', () => {
       throw new Error('Expected a plan');
     }
     return resultOf([], {
-      question: QUESTION, sourcePlan: built.plan,
+      question: QUESTION, recovery: { plan: built.plan, candidates: [] },
       reads: [{ outcome: 'failed', reason: 'provider-error', admitted: true, cut: false }]
     });
   }
