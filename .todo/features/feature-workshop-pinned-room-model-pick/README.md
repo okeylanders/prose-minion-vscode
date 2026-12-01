@@ -1,0 +1,40 @@
+# Feature #52: Picking a Model in a Pinned Room Changes the Room's Model
+
+**Date Identified:** 2026-12-01
+**Status:** Idea. Small. Leans below; P1 and P2 open.
+**Priority:** Medium
+**Origin:** Okey, 2026-12-01: "when clicking to change a model in the workshop tab. If that tab has the model pinned, the change is ignored. The user has to remember to unpin before changing. … It's confusing."
+
+## What happens today (2.17, Room Controls)
+
+- The room's model chip opens the model picker for the Workshop scope (`WorkshopModelPin.tsx`).
+- **In a pinned room, a pick changes the Workshop setting, and the room stays on its pin.** The picker says so in a notice: "This session is pinned to {model}. A choice here changes the Workshop model setting; this session keeps its pin."
+  - That followed #42's design, but in practice the pick looks ignored, since the room's model doesn't move.
+- To change a pinned room's model, the writer has to unpin, pick, then pin again.
+
+## Idea (Ada's lean)
+
+- **In a pinned room, a pick re-pins the room to the chosen model,** copying its speed and reasoning as pinning does (`pinnedModel`; ADR 2026-11-29). **The Workshop setting is left alone.**
+- **The picker's notice says what a pick does:** "This session is pinned. A choice here changes this session's model; the Workshop setting stays {setting}."
+- **An unpinned room is unchanged:** a pick changes the Workshop setting, as today.
+- A model change starts a new cache. The picker already says so for a speed change; say it for a model change in a pinned room too.
+
+## Open questions
+
+| # | Question | Ada's lean |
+|---|---|---|
+| P1 | In a pinned room, does a pick re-pin the room, ask each time, or unpin and change the setting? | Re-pin. The pin means "this room's model"; the picker should change what the chip shows. Asking every time adds a step to the common case. |
+| P2 | Does a pick in a pinned room also change the Workshop setting? | No. That's what Settings and unpinned rooms are for. |
+
+## Completion criteria
+
+- [ ] A pick in a pinned room changes the room's pinned model, speed and reasoning, and the Workshop setting doesn't change (tests).
+- [ ] A pick in an unpinned room changes the Workshop setting, as today (test).
+- [ ] The notice's words match what a pick does (test).
+- [ ] The help section on pinning is updated.
+
+## Related files
+
+- `packages/core/src/presentation/webview/components/workshop/WorkshopModelPin.tsx`
+- `docs/adr/2026-11-29-workshop-room-controls.md`
+- [#42 Pin a model to a session](../feature-workshop-pin-model-to-session/README.md)
