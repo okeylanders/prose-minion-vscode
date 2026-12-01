@@ -134,6 +134,32 @@ describe('the Workshop\'s native tool-call translator', () => {
     });
   });
 
+  it('expands an ordered native scope list into XML siblings and leaves validation to the same codec', () => {
+    const cursor = 'e1209657-80f8-4671-884c-db1d4f48ce5b.25';
+    expect(decode('measure.flags', { scopes: [{ excerpt: '' }, { selectedText: '' }] }))
+      .toMatchObject({ kind: 'request', request: { scopes: [{ kind: 'excerpt' }, { kind: 'selectedText' }] } });
+    expect(decode('measure.search', { scopes: [{ group: { text: 'chapters', match: '../outside' } }], targets: ['tea'] }))
+      .toMatchObject({ kind: 'invalid', reason: 'unsafe-match' });
+    expect(decode('measure.stats', { scopes: [{ excerpt: '' }], cursor })).toMatchObject({ kind: 'invalid', reason: 'invalid-cursor' });
+    expect(decode('measure.stats', { scopes: [{ path: { group: 'chapters', text: 'A&B.md' } }] }))
+      .toMatchObject({ kind: 'request', request: { scopes: [{ kind: 'file', file: { group: 'chapters', path: 'A&B.md' } }] } });
+  });
+
+  it.each([
+    ['measure.flags', { scopes: [] }, 'empty-list'],
+    ['measure.flags', { scopes: null }, 'unmappable-value'],
+    ['measure.flags', { scopes: [{}] }, 'unmappable-value'],
+    ['measure.flags', { scopes: [{ excerpt: '', selectedText: '' }] }, 'unmappable-value'],
+    ['measure.stats', { scopes: [{ group: { text: 'chapters', match: null } }] }, 'unmappable-value'],
+    ['measure.stats', { scopes: [{ groups: 'chapters' }] }, 'unmapped-argument'],
+    ['measure.stats', { scopes: [{ path: { text: 'a', path: 'b', group: 'chapters' } }] }, 'duplicate-argument'],
+    ['measure.stats', { scopes: [{ excerpt: '' }], paths: [] }, 'duplicate-argument'],
+    ['measure.stats', { scopes: [{ group: 'chapters' }], selectedText: '' }, 'duplicate-argument'],
+    ['resource.read', { scopes: [{ excerpt: '' }] }, 'unmapped-argument']
+  ])('refuses malformed or conflicting ordered arguments for %s', (name, args, fault) => {
+    expect(translate(name as string, args)).toEqual({ kind: 'untranslatable', fault });
+  });
+
   it('escapes attribute values the same way', () => {
     const translation = translate('transcript.read', { session: { session: SESSION, turns: '1-3" injected="x"><y>' } });
     if (translation.kind !== 'translated') {throw new Error('expected a translation');}

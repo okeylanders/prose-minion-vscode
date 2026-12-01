@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { translateWorkshopNativeToolCall } from '@/application/services/workshop/WorkshopNativeToolCallTranslator';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
@@ -28,6 +29,16 @@ describe('measure grammar', () => {
     ]);
     expect(prompt).toContain(`up to ${limits.scopes} scope elements`);
     expect(prompt).toContain(`up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`);
+  });
+
+  it('decodes every native worked example with the mixed scopes in the order taught', () => {
+    const examples = [...prompt.matchAll(/```json\n([\s\S]*?)\n```/g)];
+    expect(examples).toHaveLength(1);
+    const translated = translateWorkshopNativeToolCall({ name: 'measure.stats', arguments: examples[0][1] });
+    if (translated.kind !== 'translated') { throw new Error(translated.fault); }
+    expect(codec.inspect(translated.envelope)).toEqual(inspect(
+      '<group>chapters</group><path group="characters">Notes/Alice.md</path>' +
+      '<group match="Drafts/*.md">manuscript</group><view>sentences</view>'));
   });
 
   it('teaches participants the grammar once and accounts for the section as tool use', () => {
