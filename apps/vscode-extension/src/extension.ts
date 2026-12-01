@@ -30,6 +30,7 @@ import {
   StandardsService,
   ToolOptionsProvider,
   ProseStatsService,
+  CadenceService,
   ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
@@ -123,6 +124,7 @@ import { VsCodeSettingsStore } from './platform/vscode/VsCodeSettingsStore';
 import { VsCodeFileSystem } from './platform/vscode/VsCodeFileSystem';
 import { VsCodeWorkspace } from './platform/vscode/VsCodeWorkspace';
 import { VsCodeShellService } from './platform/vscode/VsCodeShellService';
+import { readWorkspaceCadencePronunciations } from './platform/vscode/workspaceCadencePronunciations';
 import { VsCodeFileHistory } from './platform/vscode/VsCodeFileHistory';
 import {
   ADD_SELECTION_TO_WORKSHOP_MESSAGE_COMMAND,
@@ -543,8 +545,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     workspace: platform.workspace,
     editor: editorContext
   });
+  const cadence = new CadenceService(
+    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v1.tsv.gz')),
+    readWorkspaceCadencePronunciations
+  );
   const workshopMeasures = new ProjectWorkshopMeasures(
-    projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService
+    projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence
   );
   const passageSearchEngine = new ProjectPassageSearchEngine(
     projectScopeFiles,

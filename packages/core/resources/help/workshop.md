@@ -189,3 +189,17 @@ If a long selection was clipped when attached, its result says how many words we
 - **Word search** finds occurrences in context and groups nearby matches. It follows your Word Search settings for case sensitivity, surrounding words and clusters. Phrases and clusters stay within their source.
 
 The persona can continue through a long table in the same turn. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.
+
+## Project pronunciations
+
+To give a character's name your pronunciation, open **Preferences: Open Workspace Settings (JSON)** and add the following property to the workspace settings object. All folders in that workspace share the same list. An edit takes effect on the next cadence measurement.
+
+```json
+{
+  "proseMinion.cadence.pronunciations": {"Dinah":"D AY1 N AH0"}
+}
+```
+
+Write one name per entry. Separate CMU ARPABET phonemes with spaces. Mark each vowel with **0** for unstressed, **1** for primary stress or **2** for secondary stress. The example gives *Dinah* two syllables, stressed on the first. The first 128 entries are considered, up to 64 characters per name and 32 phonemes per pronunciation. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
+
+Cadence uses the project entry first, then the dictionary. If both lack the word, a fallback estimates its syllable count and marks its stress unknown. Dictionary stress describes a word spoken in isolation. A speaker's dialect, the surrounding words and the way a line is delivered can change what you hear.

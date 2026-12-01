@@ -1,5 +1,6 @@
 const path = require('path');
 const TsconfigPathsPlugin = require('tsconfig-paths-webpack-plugin');
+const { NormalModuleReplacementPlugin } = require('webpack');
 
 // Shared @prose-minion/core lives one level up in the monorepo. Module resolution for
 // every `@`-alias (incl. `@prose-minion/core` itself) is DERIVED from the single
@@ -9,6 +10,17 @@ const TsconfigPathsPlugin = require('tsconfig-paths-webpack-plugin');
 // transpiles core as first-party.
 const CORE_SRC = path.resolve(__dirname, '../../packages/core/src');
 const BASE_TSCONFIG = path.resolve(__dirname, '../../tsconfig.base.json');
+
+// Check module requests and their resolved paths, including transitive imports and aliases.
+// Only the resource generator reads the raw CMU data. Only the host scans pronunciation.
+function forbidModule(pattern, reason) {
+  return new NormalModuleReplacementPlugin(pattern, ({ request }) => {
+    throw new Error(reason + ' Unexpected import: ' + request);
+  });
+}
+const rawDictionary = /(?:^|[\\/])cmu-pronouncing-dictionary(?:[\\/]|$)/;
+const rawDictionaryReason = 'The source dictionary belongs in the resource generator.';
+
 const watchPollOverride = Number(process.env.PM_WATCH_POLL);
 const usePollingWatch = process.platform === 'darwin'
   || (Number.isSafeInteger(watchPollOverride) && watchPollOverride > 0);
@@ -28,6 +40,7 @@ const DEVELOPMENT_WATCH_OPTIONS = {
 
 const extensionConfig = {
   target: 'node',
+  plugins: [forbidModule(rawDictionary, rawDictionaryReason)],
   mode: 'none',
   entry: './src/extension.ts',
   output: {
@@ -67,6 +80,10 @@ const extensionConfig = {
 
 const webviewConfig = {
   target: 'web',
+  plugins: [
+    forbidModule(rawDictionary, rawDictionaryReason),
+    forbidModule(/(?:^|[\\/])(?:tools[\\/]measure[\\/]cadence|syllable)(?:[\\/]|$)/, 'Cadence scanning belongs in the extension host.')
+  ],
   mode: 'none',
   entry: path.resolve(CORE_SRC, 'presentation/webview/index.tsx'),
   output: {

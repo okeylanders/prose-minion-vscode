@@ -623,10 +623,16 @@ describe('app-shell provider assembly', () => {
     const room = source.indexOf('const createRoomServices');
     const adapter = source.indexOf('const workshopMeasures = new ProjectWorkshopMeasures(');
     const bundle = source.indexOf('const windowServices: WindowServices = {');
-    expect(adapter).toBeGreaterThan(-1);
+    const cadence = source.indexOf('const cadence = new CadenceService(');
+    expect(source.match(/\bnew CadenceService\s*\(/g)).toHaveLength(1);
+    expect(cadence).toBeGreaterThan(-1);
+    expect(adapter).toBeGreaterThan(cadence);
+    expect(source.slice(cadence, adapter)).toMatch(
+      /\(\) => platform\.fileSystem\.readFile\(path\.join\(context\.extensionPath, 'resources', 'cadence', 'pronunciations\.v1\.tsv\.gz'\)\),\s*readWorkspaceCadencePronunciations/
+    );
     expect(bundle).toBeGreaterThan(adapter);
     expect(source.slice(adapter, source.indexOf(');', adapter))).toMatch(
-      /projectScopeFiles,\s*proseStatsService,\s*styleFlagsService,\s*wordFrequencyService,\s*wordSearchService,\s*standardsService\s*$/
+      /projectScopeFiles,\s*proseStatsService,\s*styleFlagsService,\s*wordFrequencyService,\s*wordSearchService,\s*standardsService,\s*cadence\s*$/
     );
     expect(room).toBeGreaterThan(bundle);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*workshopMeasures,?$/m);

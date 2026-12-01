@@ -31,6 +31,7 @@
   "proseMinion.proofread.fixReview": "draft-edit#proofread",
   "proseMinion.proofread.spellingConvention": "draft-edit#proofread",
   "proseMinion.proofread.wordList": "draft-edit#proofread",
+  "proseMinion.cadence.pronunciations": "workshop#project-pronunciations",
   "proseMinion.proofread.reasoning": "draft-edit#proofread",
   "proseMinion.categoryModel": "sidebar-tools#category-search",
   "proseMinion.passageSearchModel": "sidebar-tools#passage-search",

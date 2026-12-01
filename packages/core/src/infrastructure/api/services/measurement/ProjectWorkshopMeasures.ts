@@ -13,6 +13,7 @@ import { workshopFlagRows, workshopFrequencyRows, workshopSearchRows } from './W
 import { workshopStatsRows, type WorkshopStats } from './WorkshopMeasureStatsRows';
 import type { StandardsService } from '../resources/StandardsService';
 import { WordSearchService } from '../search/WordSearchService';
+import type { CadenceService } from './CadenceService';
 import type { ProseStatsService } from './ProseStatsService';
 import type { StyleFlagsService } from './StyleFlagsService';
 import type { WordFrequencyService } from './WordFrequencyService';
@@ -67,7 +68,8 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     private readonly flags: Pick<StyleFlagsService, 'analyze'>,
     private readonly frequency: Pick<WordFrequencyService, 'analyze'>,
     private readonly search: Pick<WordSearchService, 'searchFrozenWords'>,
-    private readonly standards: Pick<StandardsService, 'enrichWithStandards'>
+    private readonly standards: Pick<StandardsService, 'enrichWithStandards'>,
+    private readonly cadence?: Pick<CadenceService, 'scan'>
   ) {}
 
   async run(request: WorkshopMeasureFirstRequest, context: WorkshopMeasureContext): Promise<WorkshopMeasureOutcome> {
