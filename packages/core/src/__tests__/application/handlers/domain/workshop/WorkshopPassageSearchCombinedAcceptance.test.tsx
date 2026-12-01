@@ -203,6 +203,8 @@ describe('a persona\'s passage search where one read is refused by the engine\'s
     const posted = harness.posted(MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.session.turns as WorkshopTurn[];
     const card = drawn(posted.find((turn) => turn.id === driver.card.id)!);
     expect(card).toContain('Send partial results to Jill');
+    expect(card).toContain('Not searched: chapters/long.md (too large).');
+    expect(card).toContain('Retry failed reads: estimate the price for 1 missing read');
     expect(card).toContain(CARD_WORDS.replace(/'/g, '&#x27;'));
 
     // The shared report: the same counts, and the file not searched; no usage or charge for the refused read.
@@ -240,6 +242,52 @@ describe('a persona\'s passage search where one read is refused by the engine\'s
     }));
     expect(drawn(receiptCard)).toContain(CARD_WORDS.replace(/'/g, '&#x27;'));
     expect(turns.find((turn) => turn.passageSearchResults)?.content).toBe(RESULTS_LINE);
+  });
+
+  it('can still price missing chapter reads after the card’s excerpt is cleared', async () => {
+    const engine = productionEngine();
+    const driver = await passageSearchRouteDriver({ passageSearch: engine.ports }, undefined,
+      `<prose-minion-passage-search>\n<question>${QUESTION}</question>\n<excerpt/>\n<group>chapters</group>\n</prose-minion-passage-search>`);
+    const session = driver.harness.session;
+    const excerpt = jest.spyOn(session, 'getExcerpt').mockReturnValue({ ...session.getExcerpt()!, text: LONG });
+    const [original] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE);
+    await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: original.estimate.planKey });
+    expect(await driver.view()).toMatchObject({ status: 'ready', counts: { calls: { tooLarge: 2 } } });
+    excerpt.mockReturnValue(undefined);
+    const [retry] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, { retryFailed: true });
+    expect(retry).toMatchObject({ outcome: 'done', estimate: { calls: 1, files: 1, changedFiles: ['Excerpt'] } });
+    expect(engine.provider).toHaveBeenCalledTimes(2);
+  });
+
+  it('prices the missing chapter, shares the run slot and sends the merged result once it is fully read', async () => {
+    const { engine, driver } = await searchedToReady();
+    const retry = { retryFailed: true };
+    const [priced] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, retry);
+    expect(priced).toMatchObject({ outcome: 'done', estimate: { calls: 1, files: 1, organizes: false } });
+    expect(engine.provider).toHaveBeenCalledTimes(2);
+
+    engine.prices.facts.mockResolvedValue({ pricing: { promptUsdPerToken: 0.01, completionUsdPerToken: 0.02 } });
+    const [changed] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { ...retry, planKey: priced.estimate.planKey });
+    expect(changed).toMatchObject({ outcome: 'price-changed', estimate: { calls: 1 } });
+    expect(engine.provider).toHaveBeenCalledTimes(2);
+
+    jest.spyOn(OpenRouterModels, 'getCachedContextLength').mockReturnValue(1_000_000);
+    const read = held<string>();
+    engine.provider.mockImplementationOnce(async () => ({ content: await read.enter(), finishReason: 'stop', usage: METERED }) as never);
+    const { running } = await driver.act(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { ...retry, planKey: changed.estimate.planKey });
+    await read.reached;
+    expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { ...retry, planKey: changed.estimate.planKey }))[0].reason).toBe('search-running');
+    expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_SEND))[0].reason).toBe('search-running');
+    expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_DISCARD))[0].reason).toBe('not-ready');
+    expect(driver.requestTurns()).toHaveLength(0);
+    read.resolve(replyOf());
+    await running;
+    expect(engine.provider).toHaveBeenCalledTimes(3);
+    expect(await driver.view()).toMatchObject({ status: 'delivered', counts: {
+      instances: 1, searched: 2, organized: false, requests: 3, calls: { planned: 2, answered: 2, tooLarge: 0 }
+    } });
+    expect(driver.requestTurns()).toHaveLength(1);
+    expect((await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, retry))[0].reason).toBe('not-ready');
   });
 
   it('sent into a conversation where only the compact summary fits, the directive still says the file was not searched', async () => {

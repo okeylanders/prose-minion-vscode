@@ -129,6 +129,33 @@ describe('a pending passage-search card across a room change', () => {
     expect(estimates()).toHaveLength(2);
   });
 
+  it('prices missing reads from a ready card and asks for fresh consent when their price changes', () => {
+    const counts = { instances: 1, files: 1, labels: 1, dropped: 0, calls: {
+      planned: 4, answered: 2, failed: 2, cut: 0, unsent: 0
+    }, ended: 'complete' as const, organized: true };
+    const { rerender } = render(<Room ready revision={5} turns={[card()]} />);
+    answer({ requestId: estimates()[0].requestId, outcome: 'done', estimate: estimate('original', 0.42) });
+    rerender(<Room ready revision={5} turns={[card({ status: 'ready', counts, partial: true, unsearched: [
+      { label: 'chapter.md', searched: 'partial', chunks: { planned: 4, answered: 2 }, reasons: { stopped: 2 } }
+    ] })]} />);
+    expect(screen.getByText(/Searched in part: chapter.md/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Retry failed reads.*price for 2 missing reads/ }));
+    expect(estimates()[1]).toMatchObject({ turnId: TURN, retryFailed: true });
+    const runs = () => vscode.postMessage.mock.calls.map(([message]) => message)
+      .filter(message => message.type === MessageType.WORKSHOP_PASSAGE_SEARCH_RUN);
+    expect(runs()).toHaveLength(0);
+    const price = { ...estimate('retry-1', 0.11), calls: 1, changedFiles: ['changed.md'] };
+    answer({ requestId: estimates()[1].requestId, outcome: 'done', estimate: price });
+    expect(screen.getByText(/Changed since the search.*changed.md/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Retry failed reads.*1 read.*0.11/ }));
+    expect(runs()[0].payload).toMatchObject({ planKey: 'retry-1', retryFailed: true });
+    answer({ requestId: runs()[0].payload.requestId, action: 'run', outcome: 'price-changed',
+      estimate: { ...price, planKey: 'retry-2', usd: 0.13 } });
+    expect(runs()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /Retry failed reads.*1 read.*0.13/ }));
+    expect(runs()[1].payload).toMatchObject({ planKey: 'retry-2', retryFailed: true });
+  });
+
   it('a new room drops the last room\'s waits, so its card is never stuck on a press it made there', () => {
     const { rerender } = render(<Room ready revision={5} turns={[card({ status: 'ready', counts: {
       instances: 2, files: 1, labels: 1, dropped: 0, calls: { planned: 4, answered: 2, failed: 0, cut: 0, unsent: 1, cancelled: 1 }, ended: 'stopped', organized: false
