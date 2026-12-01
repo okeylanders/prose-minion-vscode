@@ -1,7 +1,7 @@
 import type { WorkshopAnalysisSidePass } from '@/application/services/workshop/WorkshopAnalysisSidePass';
 import type { WorkshopResourceSources } from '@/application/services/workshop/WorkshopResourceCapability';
 import type { WorkshopTranscriptRecallPort } from '@/application/services/workshop/recall/WorkshopTranscriptRecallCapability';
-import { WorkshopPersonaCapabilityFactory } from '@/application/services/workshop/WorkshopPersonaCapability';
+import { WorkshopPersonaCapabilityFactory, type WorkshopPersonaCapabilityTurn } from '@/application/services/workshop/WorkshopPersonaCapability';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import { offProjectMemory } from '../memory/projectMemoryTestPorts';
@@ -13,7 +13,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import type { DictionaryService } from '@services/dictionary/DictionaryService';
 
 /** A real participant and ledger; the port is the boundary to the deterministic services. */
-export function measurePersona(options: { excerpt?: string; selectedTexts?: string[] } = {}) {
+export function measurePersona(options: { excerpt?: string; selectedTexts?: WorkshopPersonaCapabilityTurn['selectedTexts'] } = {}) {
   const session = new WorkshopSessionService(() => 7);
   if (options.excerpt) {
     session.setExcerpt({ text: options.excerpt, source: { kind: 'manual' } });

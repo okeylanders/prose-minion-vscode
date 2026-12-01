@@ -9,7 +9,7 @@ describe('Workshop measurements through the participant capability', () => {
     const term = 'hidden-search-term';
     const selected = 'The Hare watched the <clock>.';
     const example = '<writer-example>secret & quick</writer-example>';
-    const { capability, run, session, log } = measurePersona({ selectedTexts: [selected] });
+    const { capability, run, session, log } = measurePersona({ selectedTexts: [{ content: selected }] });
     run.mockResolvedValue({ kind: 'rows', sources: 2, omitted: 0, rows: [example] });
     const call = `<prose-minion-tool-call name="measure.search"><selectedText/><path group="chapters">${path}</path><target>${term}</target></prose-minion-tool-call>`;
     const native = { name: 'measure_flags', arguments: JSON.stringify({ selectedText: '' }) };

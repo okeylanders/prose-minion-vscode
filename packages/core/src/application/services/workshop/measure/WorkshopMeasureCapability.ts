@@ -10,7 +10,15 @@ import { fitWorkshopReadToWindow, workshopReadEvidenceTokens } from '../reads/Wo
 import { workshopMeasureRequestSummary } from './WorkshopMeasureCopy';
 import type { WorkshopMeasureContext, WorkshopMeasureOutcome, WorkshopMeasurePort } from './WorkshopMeasurePort';
 
+/** Ordinal among this message's Selected Text attachments. Only the retained word counts enter a receipt. */
+interface ClippedSelection {
+  readonly selection: number;
+  readonly keptWords: number;
+  readonly totalWords: number;
+}
+
 interface Measurement {
+  readonly clippedSelections: readonly ClippedSelection[];
   readonly id: string;
   readonly operation: WorkshopMeasureOperation;
   readonly table: Extract<WorkshopMeasureOutcome, { kind: 'rows' }>;
@@ -25,7 +33,11 @@ interface Continuation {
 export class WorkshopMeasureCapability {
   private readonly continuations = new Map<string, Continuation>();
 
-  constructor(private readonly port: WorkshopMeasurePort | undefined, private readonly context: WorkshopMeasureContext) {}
+  constructor(
+    private readonly port: WorkshopMeasurePort | undefined,
+    private readonly context: WorkshopMeasureContext,
+    private readonly clippedSelections: readonly ClippedSelection[] = []
+  ) {}
 
   async fulfill(
     request: WorkshopMeasureRequest,
@@ -47,14 +59,18 @@ export class WorkshopMeasureCapability {
       if (request.scopes.some(scope => scope.kind === 'excerpt') && !this.context.excerpt?.trim()) {
         return { ...header, status: 'rejected', error: 'This room has no excerpt to measure.' };
       }
-      if (request.scopes.some(scope => scope.kind === 'selectedText') && !this.context.selectedTexts.length) {
+      const usesSelections = request.scopes.some(scope => scope.kind === 'selectedText');
+      if (usesSelections && !this.context.selectedTexts.length) {
         return { ...header, status: 'rejected', error: 'This message has no Selected Text attachment.' };
       }
       if (!this.port) return { ...header, status: 'failed', error: 'The measurement services are unavailable.' };
       const outcome = await this.port.run(request, this.context);
       if (this.context.signal.aborted) return { ...header, status: 'cancelled', error: 'Measurement cancelled.' };
       if (outcome.kind === 'refused') return { ...header, status: 'rejected', error: outcome.reason };
-      page = { measurement: { id: randomUUID(), operation: capability, table: outcome }, offset: 0 };
+      const measurement = {
+        id: randomUUID(), operation: capability, table: outcome, clippedSelections: usesSelections ? this.clippedSelections : []
+      };
+      page = { measurement, offset: 0 };
     }
 
     const { measurement, offset } = page;
@@ -66,6 +82,8 @@ export class WorkshopMeasureCapability {
       const lines = [
         rows.length ? `Rows ${offset + 1}–${end} of ${rows.length}.` : 'No result rows.',
         `Sources measured: ${sources}. Unreadable sources omitted: ${omitted}.`,
+        ...measurement.clippedSelections.map(clip =>
+          `Selected Text ${clip.selection} was clipped. These totals include only its attached slice (${clip.keptWords} of ${clip.totalWords} words).`),
         ...rows.slice(offset, end)
       ];
       if (more) {
@@ -73,9 +91,12 @@ export class WorkshopMeasureCapability {
       }
       const result: WorkshopCapabilityResult = {
         ...header,
-        status: more || omitted ? 'partial' : 'success',
+        status: more || omitted || measurement.clippedSelections.length ? 'partial' : 'success',
         content: lines.join('\n'),
-        metadata: { sources, omitted, rows: rows.length, shown: count }
+        metadata: {
+          sources, omitted, rows: rows.length, shown: count,
+          ...(measurement.clippedSelections.length ? { clippedSelections: measurement.clippedSelections } : {})
+        }
       };
       return { size: count, outcome: result, tokens: evidenceTokens(result) };
     };

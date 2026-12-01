@@ -78,6 +78,7 @@ import {
   WorkshopLocationsCapability,
   type WorkshopLocationsPorts
 } from '@/application/services/workshop/locations/WorkshopLocationsCapability';
+import type { WorkshopMessageAttachment } from './WorkshopSessionRecords';
 import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import {
@@ -185,7 +186,7 @@ export interface WorkshopPersonaCapabilityTurn {
    */
   excerpt?: WorkshopExcerpt;
   /** Selected Text bodies attached to the writer message that started this turn, in attachment order. */
-  selectedTexts?: readonly string[];
+  selectedTexts?: ReadonlyArray<Pick<WorkshopMessageAttachment, 'content' | 'truncation'>>;
   /**
    * The session's current excerpt revision, which is what correlates a late
    * artifact to its run. Deliberately NOT derived from `excerpt`: a shelved
@@ -282,9 +283,12 @@ export class WorkshopPersonaCapability implements AgentCapability<
     problems?: WorkshopProblemsPorts,
     measures?: WorkshopMeasurePort
   ) {
+    const selections = turn.selectedTexts ?? [];
     this.measureCapability = new WorkshopMeasureCapability(measures, {
-      excerpt: turn.excerpt?.text, selectedTexts: turn.selectedTexts ?? [], signal: turn.signal
-    });
+      excerpt: turn.excerpt?.text, selectedTexts: selections.map(item => item.content), signal: turn.signal
+    }, selections.flatMap(({ truncation }, index) => truncation ? [{
+      selection: index + 1, keptWords: truncation.keptWords, totalWords: truncation.totalWords
+    }] : []));
     this.resourceCapability = new WorkshopResourceCapability(
       resourceProviderFactory,
       outputChannel,
