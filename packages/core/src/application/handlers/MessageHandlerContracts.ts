@@ -50,6 +50,7 @@ import type { WorkshopTranscriptRecallService } from '@/application/services/wor
 import type { EditorSelectionSnapshots } from '@/application/services/workshop/selection/EditorSelectionSnapshots';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import type { DictionaryService } from '@services/dictionary/DictionaryService';
+import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import type { ProseStatsService } from '@services/measurement/ProseStatsService';
 import type { StyleFlagsService } from '@services/measurement/StyleFlagsService';
 import type { WordFrequencyService } from '@services/measurement/WordFrequencyService';
@@ -154,6 +155,7 @@ export interface CoreServices {
   /** Window-local probe used when a picker changes the Workshop scope's speed. */
   hasWorkshopConversation?: () => boolean;
   proseStatsService: ProseStatsService;
+  workshopMeasures: WorkshopMeasurePort;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
   wordSearchService: WordSearchService;
@@ -282,6 +284,7 @@ export type WindowServices = Pick<CoreServices,
   | 'contextAssistantService'
   | 'hasWorkshopConversation'
   | 'proseStatsService'
+  | 'workshopMeasures'
   | 'styleFlagsService'
   | 'wordFrequencyService'
   | 'wordSearchService'

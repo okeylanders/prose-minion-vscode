@@ -161,7 +161,7 @@ describe('Passage Search engine', () => {
     }
     const resolver = root.match(/const (\w+) = new ProjectScopeFiles\(/)?.[1];
     expect(resolver).toBeDefined();
-    for (const caller of ['ProjectPassageSearchEngine', 'ProjectWorkshopCategorySearch']) {
+    for (const caller of ['ProjectPassageSearchEngine', 'ProjectWorkshopCategorySearch', 'ProjectWorkshopMeasures']) {
       expect(root).toMatch(new RegExp(`new ${caller}\\(\\s*${resolver},`));
     }
     expect(root).toMatch(/const windowServices: WindowServices = \{[^}]*?\bpassageSearchEngine\b/);

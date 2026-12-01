@@ -45,6 +45,13 @@ export interface WorkshopNativeCallFieldRule {
 }
 
 const TEXT: WorkshopNativeCallFieldRule = {};
+const MEASURE_FIELDS = {
+  cursor: TEXT,
+  excerpt: TEXT,
+  selectedText: TEXT,
+  group: { repeatable: true, plural: 'groups', attributes: ['match'] },
+  path: { repeatable: true, plural: 'paths', attributes: ['group'] }
+};
 const DICTIONARY_FIELDS = { word: TEXT, context: TEXT, purpose: TEXT };
 
 /**
@@ -99,6 +106,10 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'lens.read': { lens: TEXT, section: { repeatable: true, plural: 'sections' } },
   'history.log': { group: TEXT, path: TEXT, page: TEXT },
   'history.diff': { group: TEXT, path: TEXT, from: TEXT, to: TEXT, startChange: TEXT, current: TEXT },
+  'measure.stats': { ...MEASURE_FIELDS, view: TEXT },
+  'measure.flags': MEASURE_FIELDS,
+  'measure.frequency': MEASURE_FIELDS,
+  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' } },
   'problems.read': { group: TEXT, path: TEXT, start: TEXT },
   'locations.current': {},
   'locations.folders': { page: TEXT },

@@ -12,6 +12,7 @@ import {
 } from '@messages';
 import {
   WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD,
+  WORKSHOP_MEASURE_OPERATIONS,
   WorkshopCapabilityArtifactDetails,
   WorkshopCapabilityOperation,
   WorkshopCapabilityPrincipal
@@ -42,7 +43,9 @@ const PUBLISHABLE_CAPABILITY_OPERATIONS: ReadonlySet<WorkshopCapabilityOperation
   'memory.read',
   // A diff is published with the reply that used it, as a file read is
   // (ADR 2026-11-19 D15); the log stays private discovery.
-  'history.diff'
+  'history.diff',
+  // Every measurement, including a word search, is evidence for the room (M1).
+  ...WORKSHOP_MEASURE_OPERATIONS
 ]);
 
 /**

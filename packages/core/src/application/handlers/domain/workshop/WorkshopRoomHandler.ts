@@ -1457,6 +1457,7 @@ export class WorkshopRoomHandler {
           owner: participantOwner,
           conversationId,
           roomDeliveredThrough: workshopRoomDeliveredThrough(roomDelivery),
+          selectedTexts: messageAttachments.filter(attachment => attachment.selectedText).map(attachment => attachment.content),
           excerpt,
           excerptVersion: this.session.getExcerptVersion(),
           signal: controller.signal,

@@ -269,11 +269,14 @@ describe('Workshop routes — Selected Text', () => {
       expect(input.message).toContain(ALICE_TEXT);
       expect(input.message).toContain('at lines 40–44');
       expect(input.message).not.toContain(OTHER_TEXT);
+      expect(harness.capabilityFactory.create).toHaveBeenLastCalledWith(expect.objectContaining({ selectedTexts: [ALICE_TEXT] }));
       expect(writerTurns()[0].messageAttachments).toEqual([
         expect.objectContaining({ selectedText: { snapshotId: 'snap-1', startLine: 40, endLine: 44 } })
       ]);
       expect(pending()).toEqual([]);
       expect(errors()).toEqual([]);
+      await send('Now consider the excerpt.');
+      expect(harness.capabilityFactory.create).toHaveBeenLastCalledWith(expect.objectContaining({ selectedTexts: [] }));
     });
 
     it('sends nothing and keeps the draft when the snapshot was evicted', async () => {

@@ -110,9 +110,8 @@ export class StandardsService {
         comparison: { items },
         publishingFormat
       };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      this.outputChannel?.appendLine(`[StandardsService] Standards enrichment failed: ${msg}`);
+    } catch {
+      this.outputChannel?.appendLine('[StandardsService] Standards enrichment failed');
       return stats;
     }
   }

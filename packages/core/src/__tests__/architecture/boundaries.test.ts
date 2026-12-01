@@ -1324,6 +1324,13 @@ const WORKSHOP_LENS_MODULES = [
   'WorkshopLensRenderer.ts',
   'WorkshopLensXmlCodec.ts'
 ];
+const WORKSHOP_MEASURE_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'measure');
+const WORKSHOP_MEASURE_MODULES = [
+  'WorkshopMeasureCapability.ts',
+  'WorkshopMeasureCopy.ts',
+  'WorkshopMeasurePort.ts',
+  'WorkshopMeasureXmlCodec.ts'
+];
 const WORKSHOP_HELP_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'help');
 const WORKSHOP_HELP_MODULES = [
   'WorkshopHelpCapability.ts',
@@ -1401,6 +1408,7 @@ const WORKSHOP_CAPABILITY_BOUNDARY = [
   ...collectSourceFiles(WORKSHOP_LENS_ROOT),
   ...collectSourceFiles(WORKSHOP_HELP_ROOT),
   ...collectSourceFiles(WORKSHOP_HISTORY_ROOT),
+  ...collectSourceFiles(WORKSHOP_MEASURE_ROOT),
   ...collectSourceFiles(WORKSHOP_LOCATIONS_ROOT),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTextSearch.ts')
 ];
@@ -1412,7 +1420,7 @@ const HOST_OR_PRESENTATION_IMPORT = /(?:from\s+['"](?:vscode|react|@providers\/)
 // service is too: one instance owns the document cache and its generations
 // (ADR 2026-10-05 §5, §9).
 const FORBIDDEN_INFRASTRUCTURE_CONSTRUCTION = new RegExp(
-  String.raw`\bnew\s+(TextSourceResolver|CategorySearchService|AccountBalanceService|OpenRouterAccountClient|PublishingStandardsRepository|WorkshopSessionService|WorkshopRoomDeliveryService|WorkshopSessionPersistenceCoordinator|WorkshopSessionStore|WorkshopTranscriptRecallService|WorkshopHelpReference|ProjectMemoryLibrary|ProjectMemoryStore|WorkshopPinnedContextStore|DictionaryHistoryStore|LightboxService|LightboxReadingRunner|LightboxContextShelf|LightboxBoardStore|LightboxBoardLibrary)\b`
+  String.raw`\bnew\s+(TextSourceResolver|CategorySearchService|ProjectWorkshopMeasures|AccountBalanceService|OpenRouterAccountClient|PublishingStandardsRepository|WorkshopSessionService|WorkshopRoomDeliveryService|WorkshopSessionPersistenceCoordinator|WorkshopSessionStore|WorkshopTranscriptRecallService|WorkshopHelpReference|ProjectMemoryLibrary|ProjectMemoryStore|WorkshopPinnedContextStore|DictionaryHistoryStore|LightboxService|LightboxReadingRunner|LightboxContextShelf|LightboxBoardStore|LightboxBoardLibrary)\b`
 );
 
 /**
@@ -2149,6 +2157,37 @@ describe('architectural boundaries', () => {
       .map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
   });
 
+  it('keeps persona measures on the read-only port and the shared protocol (ADR 2026-11-30 D2)', () => {
+    const files = collectSourceFiles(WORKSHOP_MEASURE_ROOT);
+    expect(files.map(file => path.relative(WORKSHOP_MEASURE_ROOT, file)).sort()).toEqual(WORKSHOP_MEASURE_MODULES);
+    expect(WORKSHOP_CAPABILITY_BOUNDARY).toEqual(expect.arrayContaining(files));
+    // Each dependency is explicit. The family cannot reach a sibling's executor,
+    // the paid provider, the sidebar's handlers, or the measurement implementation.
+    const shared = new Set([
+      'crypto', // Host-issued continuation ids.
+      '@shared/constants/promptBudgets',
+      '@shared/types/context',
+      '@shared/types/workshopCapabilities',
+      '@/application/services/ContextGroupNarrowing',
+      '@/utils/configuredResourcePath',
+      '../reads/WorkshopReadWindowFit'
+    ]);
+    const protocolTypes = new Set([
+      '@orchestration/AgentRunContracts',
+      '../WorkshopCapabilityXmlCodec',
+      '../WorkshopCapabilityXmlDocument'
+    ]);
+    for (const file of files) {
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.split('\n').length).toBeLessThanOrEqual(500);
+      const outside = moduleImports(file, source).filter(({ module, typeOnly }) => {
+        if (shared.has(module) || (typeOnly && protocolTypes.has(module))) return false;
+        return !WORKSHOP_MEASURE_MODULES.some(own => module + '.ts' === './' + own);
+      });
+      expect(outside.map(({ module }) => `${path.basename(file)} -> ${module}`)).toEqual([]);
+    }
+  });
+
   it('keeps the history family read-only, off recall, memory and lens, and under 500 lines (ADR 2026-11-19 D11)', () => {
     const files = collectSourceFiles(WORKSHOP_HISTORY_ROOT);
     // Every module the family has is listed, so a new one joins on purpose.
@@ -2845,7 +2884,7 @@ describe('architectural boundaries', () => {
   it('keeps the native tool-call adapter a seam: the engine and the provider name no capability, and only the Workshop translates', () => {
     const api = path.join(SRC_ROOT, 'infrastructure', 'api');
     const read = (...segments: string[]): string => fs.readFileSync(path.join(api, ...segments), 'utf8');
-    const operations = /['"`](?:dictionary|analysis|resource|transcript|memory)\.[a-z-]+['"`]/;
+    const operations = /['"`](?:dictionary|analysis|resource|transcript|memory|measure)\.[a-z-]+['"`]/;
     const translator = 'application/services/workshop/WorkshopNativeToolCallTranslator.ts';
 
     // The seam's own modules know no feature at all: no Workshop word, no operation name, no application import.
