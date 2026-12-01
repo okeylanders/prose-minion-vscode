@@ -79,7 +79,7 @@ Several of these notes still carry their build-time status line (for example
 |---|---|
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | Both steps ship in 2.18. B3a merged (#341). **Step 1's release PR is open: #342** (`epic/persona-measures` → `release/v2.18.0`, CI green), waiting on the release reviewer session's verdict. B3b (cadence's 64 KiB limit and views) is #343 into the scansion epic; scansion's release PR follows step 1's merge. Astra merges on `Release review: APPROVED`. |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | **Step 1 is in `release/v2.18.0`** (#342, merged 2026-12-01 after the release reviewer approved it). Scansion's release PR is #345: the reviewer asked for changes on 2026-12-01 (C-1, P2: numerals count as zero syllables; three P3s). Astra fixes and merges on approval. |
 
 ## ⏳ Not started
 
