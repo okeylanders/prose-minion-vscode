@@ -189,5 +189,28 @@ When the pinned excerpt or a Selected Text attachment was clipped, the report sa
 - **Prose statistics** gives the totals and readability measures. It uses the publishing standard in Settings when a genre comparison is available. Ask for the sentence table to see each line's source and sentence ID, excerpt, word count and pause lengths in words. A comma, semicolon, en dash, em dash, double hyphen, ellipsis or sentence-ending mark can end a pause unit. A hyphenated word stays together. The sentence table keeps decimal numbers together. The summary follows Metrics and counts a decimal point as a sentence boundary, so its sentence count can be higher.
 - **Style flags** gives the types detected with their counts and examples. **Word frequency** gives ranked counts and the lists enabled in your frequency settings, such as parts of speech and repeated word pairs.
 - **Word search** finds occurrences in context and groups nearby matches. It follows your Word Search settings for case sensitivity, surrounding words and clusters. Phrases and clusters stay within their source.
+- **Cadence** measures syllables and stress. Ask “Do these sentences end on the same beat?” or “Where do the consonants bunch up?” The persona can run `measure.cadence` on the same sources as the sentence table. Each sentence keeps its source-local ID, so you can match the counts to the passage across pages.
+
+For a chapter, ask for the **summary** first. It gives totals for sentences, syllables, twins, sags and pileups in each source, counts by terminal stress, and the median and longest breath in syllables. It then lists each sentence that has a twin, a sag or a pileup. Cadence accepts up to 64 KiB total across all source texts (UTF-8). If the sources together exceed that limit, ask for one chapter or a shorter passage.
+
+Use **sentences**, the default view, for the compact stress map, syllable count, ending, twin and counts of sags, breaths and pileups per sentence. Ask for **words** to see the individual word pronunciations, sag positions, breath lengths and consonant pileups for specific lines. Use the same sources in the same order and name 1 to 8 sentence IDs from the scan. After an edit or a change of source order, ask for a fresh scan before following up on a sentence ID.
+
+Read a cadence row from left to right. The syllable total includes estimated syllables in unfamiliar words. In the stress map, **0** is weak, **1** is primary stress, **2** is secondary stress, and **?** marks an estimated syllable with unknown stress. A **twin** names the preceding sentence in that source when both stress maps are fully known and have the same syllable count and stressed positions. Primary and secondary stress both count as stressed here. A **sag** gives the start and length of a run of at least three known weak syllables. **Terminal stress** tells whether the last beat is stressed, weak, unknown or absent. **Breaths** count syllables between pauses. A **pileup** gives the number of consonant sounds where two adjacent words meet in the same breath, at least one from each word and at least three in total.
+
+A project pronunciation in `proseMinion.cadence.pronunciations` takes precedence. For dictionary words, the part-of-speech tagger can soften function words or select an attested pronunciation for a noun or verb such as *record*. An unfamiliar word gets a fallback count with unknown stress. Each such word contributes at least one beat. For example, **1984** contributes one **?**, and **3.5** contributes two, one for each group of digits. Reading a number aloud can take more syllables. Dictionary entries describe words spoken in isolation. Dialect and emphasis can change a reading. See **Project pronunciations** for the Workspace Settings example.
 
 The persona can continue through a long table in the same turn. A page holds up to 200 complete rows and may be shorter to fit the available conversation window. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.
+
+## Project pronunciations
+
+To give a character's name your pronunciation, open **Preferences: Open Workspace Settings (JSON)** and add the following property to the workspace settings object. All folders in that workspace share the same list. An edit takes effect on the next cadence measurement.
+
+```json
+{
+  "proseMinion.cadence.pronunciations": {"Dinah":"D AY1 N AH0"}
+}
+```
+
+Write one name per entry. Separate CMU ARPABET phonemes with spaces. Mark each vowel with **0** for unstressed, **1** for primary stress or **2** for secondary stress. The example gives *Dinah* two syllables, stressed on the first. The first 128 entries are considered, up to 64 characters per name and 32 phonemes per pronunciation. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
+
+Cadence uses the project entry first, then the dictionary. If both lack the word, a fallback estimates its syllable count and marks its stress unknown. Dictionary stress describes a word spoken in isolation. A speaker's dialect, the surrounding words and the way a line is delivered can change what you hear.

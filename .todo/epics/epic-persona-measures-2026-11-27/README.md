@@ -1,6 +1,6 @@
 # Epic: Persona Measures, then Scansion
 
-**Status:** Step 1 (A0–A3 and B3a) prepared on `epic/persona-measures` for the 2.18 release review. Scansion follows on its own epic. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Implementation runway](runway.md) · [Questions for Okey](questions-for-okey.md)
+**Status:** Step one (A0–A3 and B3a) merged into 2.18 through [release PR #342](https://github.com/okeylanders/prose-minion-vscode/pull/342). Cadence (B1, B2 and B3b) is ready for its release review. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Release decisions](questions-for-okey.md)
 **Priority:** Medium
 **Goal:** Personas quote exact numbers instead of estimating them. First the measures Prose Minion already has (step 1), then a measured scansion of the prose: syllables, stress and cadence (step 2).
 **Notes:** [#35 Personas run the deterministic measures](../../features/feature-workshop-persona-measures/README.md) · [#31 Read Aloud: measured cadence](../../features/feature-read-aloud-cadence/README.md)
@@ -22,6 +22,7 @@
 | **[A1 · Scope lift](sprint-a1.md)** | Move `PassageSearchScope` and its resolver (`application/services/passageSearch/PassageSearchRequest.ts`, `PassageSearchScopeFiles.ts`) to a neutral home (for example `application/services/projectScopes/`). Move Passage Search and Workshop Category Search onto it. Preserve their behavioral assertions and update the closed ownership guards. |
 | **[A2 · The family](sprint-a2.md)** | Adds the plumbing every family needs: <ul><li>the operations in `WORKSHOP_CAPABILITY_OPERATIONS`, every family switch and `WORKSHOP_NATIVE_CALL_FIELDS`;</li><li>a codec;</li><li>a grammar prompt held by a sync test;</li><li>a tool-use prompt path in `WORKSHOP_TOOL_USE_PROMPT_PATHS`;</li><li>the result frame tallied in the context breakdown;</li><li>a help section;</li><li>results published to the room on commit (M1);</li><li>a narrow port into the measurement services, built in `extension.ts` and placed in `CoreServices`.</li></ul> |
 | **[A3 · Measures and scansion's groundwork](sprint-a3.md)** | Adds `measure.stats` (against the Settings standard, M2), `measure.flags`, `measure.frequency` and `measure.search`, each matching what the Metrics and Search tabs report. Also builds the groundwork step 2 stands on (M3): <ul><li>**results by sentence, with host-assigned sentence ids;**</li><li>**a pause splitter** (the stretches between commas, dashes, semicolons and stops), counted in words for now;</li><li>**window fitting and continuations sized for long per-sentence tables.**</li></ul> `measure.stats` offers a per-sentence view as their first user. |
+| **B3a · Counting release fixes** | Admits manuscript-sized sources, fits chapter tables to the window, and reports the extent of clipped excerpts. [Resolution ledger](../../../docs/pr-reviews/persona-measures-step-1-release-review.md) |
 
 ## Step 2: Scansion (#31)
 
@@ -30,6 +31,7 @@
 | **Branch after A3** | Cut the scansion epic directly from A3. Recheck package licenses at install in B1. |
 | **[B1 · The engine](sprint-b1.md)** | Builds the pronunciation side: <ul><li>a compact table built at build time from `cmu-pronouncing-dictionary`, loaded lazily on the extension host and never in the webview, with the bundle size recorded in the PR;</li><li>`syllable` as the fallback counter, with unknown stress never guessed;</li><li>function words demoted through the tagger, and heteronyms stressed by part of speech;</li><li>the per-project pronunciation list (R3);</li><li>the measures: twin cadences, sags, terminal stress, breath length in syllables (on A3's pause splitter) and consonant pileups.</li></ul> |
 | **[B2 · `measure.cadence`](sprint-b2.md)** | A fifth operation in the family, on A3's sentence ids and tables. Scansion runs locally. The delivered rows add to the conversation’s input. |
+| **B3b · Cadence for a chapter** | Caps one scan at 64 KiB total. Summary reports flagged sentences, the default sentence table shows every stress map, and the words view expands named IDs. [ADR amendment](../../../docs/adr/2026-11-30-workshop-persona-measures.md) |
 | **C · The sidebar tool** | Shows the measured view at once. **Listen** adds the model's reading, with its price shown first. |
 | **D · The chapter pass (later)** | The model picks the places and how many (R1); host code checks every pick. R7 leans toward a Lightbox lane, to be confirmed after C. |
 
@@ -61,7 +63,7 @@ The persona grammar for `measure.cadence` is code-coupled (its sync test reads t
 
 Okey accepted the sidebar name Cadence, deferred playback and chose a provisional Lightbox lane for the chapter pass after C. [R5–R7](questions-for-okey.md)
 
-Cross-turn resume using a sentence start and a source fingerprint remains a follow-up. The 4,200-word test chapter produced 280 sentences and a source legend. In a 200k-token window the host delivered all 281 rows in two calls (200 and 81), from one file read. An opaque cursor continues only its original turn’s immutable snapshot. Revisit durable resume if a representative chapter still exhausts the shared turn budget.
+Cross-turn resume using a sentence start and a source fingerprint remains a follow-up. The 4,200-word test chapter produced 280 sentences and a source legend. In a 200k-token window the host delivered all 281 rows in two calls (200 and 81), from one file read. An opaque cursor continues only its original turn’s immutable snapshot. Revisit durable resume if a representative chapter still exhausts the shared turn budget. B3b’s 6,000-word, 550-sentence fixture took three calls for the summary, three for the complete sentence view, and one for word detail on three selected IDs. All seven calls fit in one 15-call turn on the same 200k-token window.
 
 ## Completion criteria
 

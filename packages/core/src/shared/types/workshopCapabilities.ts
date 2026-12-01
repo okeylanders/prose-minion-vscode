@@ -8,9 +8,11 @@ import type {
 } from '@messages';
 import type { ContextPathGroup } from './context';
 import type { ProjectMemoryKind } from './projectMemory';
+import type { WorkshopCadenceView } from './workshopCadence';
+export { workshopCadenceSentenceSelectionFault, type WorkshopCadenceView } from './workshopCadence';
 
 export const WORKSHOP_MEASURE_OPERATIONS = [
-  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search'
+  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search', 'measure.cadence'
 ] as const;
 
 export type WorkshopMeasureOperation = typeof WORKSHOP_MEASURE_OPERATIONS[number];
@@ -110,6 +112,7 @@ export function workshopCapabilityFamily(
     case 'measure.flags':
     case 'measure.frequency':
     case 'measure.search':
+    case 'measure.cadence':
       return 'measure';
     default: {
       const unhandled: never = operation;
@@ -251,6 +254,7 @@ export type WorkshopMeasureScope =
 export type WorkshopMeasureFirstRequest = { scopes: WorkshopMeasureScope[] } & (
   | { capability: 'measure.stats'; view?: 'summary' | 'sentences' }
   | { capability: 'measure.flags' | 'measure.frequency' }
+  | { capability: 'measure.cadence'; view?: WorkshopCadenceView; sentences?: string[] }
   | { capability: 'measure.search'; targets: string[] }
 );
 

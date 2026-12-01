@@ -96,6 +96,8 @@ export type WorkshopCapabilityRejectionReason =
   | 'too-many-sessions'
   | 'duplicate-session'
   | 'invalid-detail'
+  | 'missing-cadence-sentences'
+  | 'invalid-sentence-selection'
   | 'conflicting-detail'
   | 'unknown-persona'
   | 'unknown-source'
@@ -247,6 +249,7 @@ export class WorkshopCapabilityXmlCodec {
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return inspectWorkshopMeasureCall(operation, document);
       case 'problems.read':
         return inspectWorkshopProblemsCall(document);

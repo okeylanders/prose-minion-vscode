@@ -82,6 +82,7 @@ import type { WorkshopMessageAttachment } from './WorkshopSessionRecords';
 import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
 import {
+  WORKSHOP_CADENCE_SENTENCES_REQUIRED,
   WORKSHOP_MEASURE_EVIDENCE_FRAMING,
   WORKSHOP_MEASURE_REJECTED_COPY,
   workshopMeasureRequestLogSummary,
@@ -531,6 +532,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         // The framed result is tallied at admission. A manifest row would count it twice.
         return [];
       case 'problems.read':
@@ -583,6 +585,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return `${persona} is running ${workshopMeasureRequestSummary(request).toLowerCase()}…`;
       case 'problems.read':
         return `${persona} is checking the file’s current Problems…`;
@@ -629,6 +632,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestSummary(request);
       case 'problems.read':
         return 'File Problems';
@@ -676,6 +680,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestLogSummary(request);
       case 'problems.read':
         return `target=${request.file.kind}; start=${request.start ?? 1}`;
@@ -725,7 +730,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
     return this.recordRejectedAttempt(
       operation,
       requestSummary,
-      copy.invalid,
+      rejection.reason === 'missing-cadence-sentences' ? WORKSHOP_CADENCE_SENTENCES_REQUIRED : copy.invalid,
       rejection.reason,
       {
         rejectionReason: rejection.reason,
@@ -857,6 +862,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       : undefined;
     return [
       `Your Workshop capability request was rejected (${rejection.reason}).${field}`,
+      ...(rejection.reason === 'missing-cadence-sentences' ? [WORKSHOP_CADENCE_SENTENCES_REQUIRED] : []),
       ...(multipleCalls ? [multipleCalls] : []),
       'Do not claim that the capability ran. Either send one corrected bare XML call using the documented closed schema, or answer honestly without it.'
     ].join(' ');
@@ -949,6 +955,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return this.measureCapability.fulfill(request, window, result =>
           estimateTextTokens(this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls)), stageReadDelivery);
       case 'problems.read':
@@ -1178,6 +1185,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.flags':
       case 'measure.frequency':
       case 'measure.search':
+      case 'measure.cadence':
         return workshopMeasureRequestSummary(request);
       case 'problems.read':
         return 'Current file Problems';

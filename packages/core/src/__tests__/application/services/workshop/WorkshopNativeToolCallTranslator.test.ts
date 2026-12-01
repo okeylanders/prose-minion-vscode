@@ -9,6 +9,7 @@ import {
   WorkshopCapabilityXmlCodec
 } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { parseWorkshopCapabilityXmlDocument } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   WORKSHOP_CAPABILITY_OPERATIONS,
   type WorkshopCapabilityOperation
@@ -94,6 +95,18 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     args: { paths: [{ group: 'chapters', path: 'Drafts/Tea.md' }], targets: ['just', 'white rabbit'] },
     request: { scopes: [{ kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }], targets: ['just', 'white rabbit'] }
   },
+  'measure.cadence': {
+    args: { scopes: [
+      { group: { text: 'chapters', match: 'Drafts/*.md' } },
+      { path: { group: 'chapters', text: 'Drafts/Tea.md' } },
+      { group: 'characters' }
+    ] },
+    request: { scopes: [
+      { kind: 'group', group: 'chapters', match: ['Drafts/*.md'] },
+      { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } },
+      { kind: 'group', group: 'characters' }
+    ] }
+  },
   'problems.read': {
     args: { group: 'chapters', path: 'Drafts/Looking-Glass.md', start: 17 },
     request: { file: { kind: 'configured', group: 'chapters', path: 'Drafts/Looking-Glass.md' }, start: 17 }
@@ -118,6 +131,77 @@ describe('the Workshop\'s native tool-call translator', () => {
     for (const name of ['', 'web_search', 'openrouter:web_search', 'transcript', 'transcript.catalog.extra', 'file.write', 'constructor']) {
       expect(translate(name, {})).toEqual({ kind: 'untranslatable', fault: 'unknown-name' });
     }
+  });
+
+  describe('cadence scope grammar', () => {
+    const inspect = (fields: string) => codec.inspect(`<prose-minion-tool-call name="measure.cadence">${fields}</prose-minion-tool-call>`);
+    const cursor = 'e1209657-80f8-4671-884c-db1d4f48ce5b.25';
+
+    it('decodes ordered native scopes and a continuation exactly as written XML', () => {
+      const fields = '<group match="Drafts/*.md">chapters</group><path group="chapters">Drafts/Tea.md</path><group>characters</group>';
+      expect(inspect(fields)).toEqual(decode('measure_cadence', EVERY_OPERATION['measure.cadence'].args));
+      expect(inspect(`<cursor>${cursor}</cursor>`)).toEqual({ kind: 'request', request: { capability: 'measure.cadence', cursor } });
+      expect(decode('measure.cadence', { cursor })).toEqual(inspect(`<cursor>${cursor}</cursor>`));
+      expect(decode('measure.cadence', { scopes: [{ excerpt: '' }], cursor }))
+        .toMatchObject({ kind: 'invalid', reason: 'invalid-cursor' });
+    });
+
+    it.each([
+      ['<group extra="yes">chapters</group>', 'field-attributes'],
+      ['<group match="">chapters</group>', 'unsafe-match'],
+      ['<selection/>', 'unexpected-field'],
+      ['<pattern>Drafts/*.md</pattern>', 'unexpected-field'],
+      ['<excerpt/><view>details</view>', 'invalid-detail'],
+      ['<excerpt/><target>tea</target>', 'unexpected-field'],
+      [`<excerpt/><cursor>${cursor}</cursor>`, 'invalid-cursor']
+    ])('rejects %s as %s', (fields, reason) => {
+      expect(inspect(fields)).toMatchObject({ kind: 'invalid', operation: 'measure.cadence', reason });
+    });
+
+    it('preserves an empty native narrowing for rejection and refuses unmapped native scopes', () => {
+      expect(decode('measure.cadence', { group: { text: 'chapters', match: '' } }))
+        .toMatchObject({ kind: 'invalid', reason: 'unsafe-match' });
+      expect(translate('measure.cadence', { scopes: [{ pattern: 'Drafts/*.md' }] }))
+        .toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+    });
+
+    it.each(['summary', 'sentences'])('accepts the %s view with scope alone', view => {
+      const request = { kind: 'request', request: { capability: 'measure.cadence', scopes: [{ kind: 'excerpt' }], view } };
+      expect(inspect(`<view>${view}</view><excerpt/>`)).toEqual(request);
+      expect(decode('measure.cadence', { excerpt: '', view })).toEqual(request);
+    });
+
+    it('decodes the maximum distinct sentence IDs in XML and native forms and rejects one more', () => {
+      const limit = PROMPT_BUDGETS.workshopMeasure.cadenceSentences;
+      const sentences = Array.from({ length: limit }, (_, i) => `F2:S${limit - i}`);
+      const xml = (ids: string[]) => '<excerpt/>' + ids.map(id => `<sentence>${id}</sentence>`).join('') + '<view>words</view>';
+      const request = { kind: 'request', request: { capability: 'measure.cadence', scopes: [{ kind: 'excerpt' }], view: 'words', sentences } };
+      expect(inspect(xml(sentences))).toEqual(request);
+      expect(decode('measure.cadence', { view: 'words', excerpt: '', sentences })).toEqual(request);
+      expect(decode('measure.cadence', { view: 'words', excerpt: '', sentence: sentences[0] }))
+        .toEqual(inspect(xml(sentences.slice(0, 1))));
+      const extra = [...sentences, 'F1:S1'];
+      expect(inspect(xml(extra))).toMatchObject({ kind: 'invalid', reason: 'oversized-input' });
+      expect(decode('measure.cadence', { excerpt: '', view: 'words', sentences: extra })).toEqual(inspect(xml(extra)));
+    });
+
+    it.each([
+      ['<view>words</view>', 'missing-cadence-sentences'],
+      ['<sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>summary</view><sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>sentences</view><sentence>F1:S1</sentence>', 'unexpected-field'],
+      ['<view>words</view><sentence>F1:S2</sentence><sentence>F1:S2</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F01:S1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S0</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>f1:s1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F9007199254740992:S1</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S9007199254740992</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence>F1:S1-3</sentence>', 'invalid-sentence-selection'],
+      ['<view>words</view><sentence/>', 'invalid-sentence-selection'],
+      [`<view>words</view><sentence>F1:S1</sentence><cursor>${cursor}</cursor>`, 'invalid-cursor']
+    ])('rejects a malformed cadence selection %s as %s', (fields, reason) => {
+      expect(inspect('<excerpt/>' + fields)).toMatchObject({ kind: 'invalid', reason });
+    });
   });
 
   it('escapes every value, so an argument can never add a field, close the call or open another', () => {

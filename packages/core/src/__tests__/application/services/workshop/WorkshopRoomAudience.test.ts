@@ -106,6 +106,9 @@ describe('workshopTurnAudience', () => {
     ['measure.flags', 'measure_flags', 'success', true],
     ['measure.frequency', 'measure_frequency', 'partial', true],
     ['measure.search', 'measure_search', 'success', true],
+    ['measure.cadence', 'measure_cadence', 'success', true],
+    ['measure.cadence', 'measure_cadence', 'partial', true],
+    ['measure.cadence', 'measure_cadence', 'cancelled', false],
     ['measure.stats', 'measure_stats', 'rejected', false],
     ['measure.search', 'measure_search', 'cancelled', false],
     ['measure.flags', 'measure_flags', 'failed', false]

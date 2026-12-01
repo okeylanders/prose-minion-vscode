@@ -18,6 +18,7 @@ const codec = new WorkshopCapabilityXmlCodec();
 const limits = PROMPT_BUDGETS.workshopMeasure;
 const inspect = (fields: string, operation = 'measure.stats') =>
   codec.inspect(`<prose-minion-tool-call name="${operation}">${fields}</prose-minion-tool-call>`);
+const cadenceScopes = [{ kind: 'excerpt' }, { kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }];
 const cursor = 'e1209657-80f8-4671-884c-db1d4f48ce5b.25';
 
 describe('measure grammar', () => {
@@ -29,15 +30,31 @@ describe('measure grammar', () => {
       { kind: 'request', request: { capability: 'measure.frequency', scopes: [{ kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }] } },
       { kind: 'request', request: { capability: 'measure.search', scopes: [
         { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }, { kind: 'excerpt' }
-      ], targets: ['just', 'white rabbit'] } }
+      ], targets: ['just', 'white rabbit'] } },
+      { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'summary' } },
+      { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes } },
+      { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'words', sentences: ['F1:S2', 'F2:S1'] } }
     ]);
-    expect(prompt).toContain(`up to ${limits.scopes} scope elements`);
-    expect(prompt).toContain(`up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`);
+    const publishedLimits = [
+      `up to ${limits.rows} complete rows`,
+      `up to ${limits.cadenceBytes / 1024} KiB total across all source texts (UTF-8)`,
+      `1 to ${limits.cadenceSentences} sentence IDs`,
+      `up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`,
+      `up to ${limits.scopes} scope elements`,
+      `up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`
+    ];
+    const prose = prompt.replace(/```[\s\S]*?```/g, '');
+    for (const phrase of publishedLimits) {
+      expect(prose).toContain(phrase);
+    }
+    expect(publishedLimits.reduce((remaining, phrase) => remaining.replace(phrase, ''), prose)).not.toMatch(/\d/);
   });
 
   it('gives hosts and writers the same counting bounds, separate text sources and input costs', () => {
     for (const instructions of [prompt, help]) {
       expect(instructions).toContain(`up to ${limits.rows} complete rows`);
+      expect(instructions).toContain(`up to ${limits.cadenceBytes / 1024} KiB total across all source texts (UTF-8)`);
+      expect(instructions).toContain(`1 to ${limits.cadenceSentences} sentence IDs`);
       expect(instructions).toContain(`up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`);
       expect(instructions).toContain('runs locally without a separate model call');
       expect(instructions).toContain('adds billable input');
@@ -57,12 +74,40 @@ describe('measure grammar', () => {
 
   it('decodes every native worked example with the mixed scopes in the order taught', () => {
     const examples = [...prompt.matchAll(/```json\n([\s\S]*?)\n```/g)];
-    expect(examples).toHaveLength(1);
+    expect(examples).toHaveLength(2);
     const translated = translateWorkshopNativeToolCall({ name: 'measure.stats', arguments: examples[0][1] });
     if (translated.kind !== 'translated') { throw new Error(translated.fault); }
     expect(codec.inspect(translated.envelope)).toEqual(inspect(
       '<group>chapters</group><path group="characters">Notes/Alice.md</path>' +
       '<group match="Drafts/*.md">manuscript</group><view>sentences</view>'));
+    const words = translateWorkshopNativeToolCall({ name: 'measure_cadence', arguments: examples[1][1] });
+    if (words.kind !== 'translated') { throw new Error(words.fault); }
+    expect(codec.inspect(words.envelope)).toEqual({
+      kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'words', sentences: ['F1:S2', 'F2:S1'] }
+    });
+  });
+
+  it('accepts ordered native cadence scopes and only a host cursor on a continuation', () => {
+    const operation = 'measure.cadence';
+    const translated = translateWorkshopNativeToolCall({
+      name: 'measure_cadence',
+      arguments: JSON.stringify({ scopes: [{ excerpt: '' }, { group: { text: 'chapters', match: 'Drafts/*.md' } }] })
+    });
+    if (translated.kind !== 'translated') { throw new Error(translated.fault); }
+    expect(codec.inspect(translated.envelope)).toEqual({
+      kind: 'request', request: { capability: operation, scopes: cadenceScopes }
+    });
+    expect(inspect('<excerpt/><view>sentences</view>', operation)).toEqual({
+      kind: 'request', request: { capability: operation, scopes: [{ kind: 'excerpt' }], view: 'sentences' }
+    });
+    expect(inspect(`<cursor>${cursor}</cursor>`, operation)).toEqual({
+      kind: 'request', request: { capability: operation, cursor }
+    });
+    for (const fields of ['<excerpt/><view>all</view>', '<excerpt/><target>tea</target>',
+      '<excerpt/><view>words</view>', '<excerpt/><view>summary</view><sentence>F1:S2</sentence>',
+      '<selection/>', '<group match="">chapters</group>', `<excerpt/><cursor>${cursor}</cursor>`]) {
+      expect(inspect(fields, operation)).toMatchObject({ kind: 'invalid', operation });
+    }
   });
 
   it('teaches participants the grammar once and accounts for the section as tool use', () => {

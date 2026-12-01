@@ -302,6 +302,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         case 'measure.flags':
         case 'measure.frequency':
         case 'measure.search':
+        case 'measure.cadence':
           return 'measure results';
         case 'resource.catalog':
         case 'resource.search':
