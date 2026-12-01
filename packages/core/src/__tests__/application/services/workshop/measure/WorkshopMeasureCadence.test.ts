@@ -213,6 +213,12 @@ it('summarizes each resolved source, then lists every sentence the scanner flags
   ]);
 });
 
+it('includes unknown numeral beats in the source totals shown to the persona', async () => {
+  const { rows } = await collectRows(participant('In 1984 she paid 3.5 pounds.'), requestCadence('<view>summary</view>', '<excerpt/>'));
+  expect(rows).toContain('F1 · sentences 1 · syllables 7 · twins 0 · sags 0 · terminal stressed 1, weak 0, unknown 0, none 0' +
+    ' · breaths 1 · median breath 7 syllables · longest breath 7 syllables · pileups 0');
+});
+
 it.each([
   ['Cold…cold stone--cold stone tea.', [1, 2, 3], 2, 3],
   ['; ;', [], null, null],

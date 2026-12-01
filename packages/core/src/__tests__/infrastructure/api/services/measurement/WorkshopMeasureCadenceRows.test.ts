@@ -48,6 +48,13 @@ describe('bounded cadence evidence', () => {
     expect(rows).toContain('F2:S1 · words 1 · unknown-stress words 1 · unknown syllable beats 0 · sags 0 · breaths 1 · pileups 0');
     expect(rows).toContain('F2:S1 · word 1 [0,1) · fallback · syllables 0 · text: X · stress: none');
   });
+
+  it('shows the unknown beat of a numeral in the words view', () => {
+    const rows = workshopCadenceRows('1984', [singleWord('1984', '?')]);
+    expect(rows).toContain('F2:S1 · syllables 1 · terminal unknown · twin none · span [0,4)');
+    expect(rows).toContain('F2:S1 · words 1 · unknown-stress words 1 · unknown syllable beats 1 · sags 0 · breaths 1 · pileups 0');
+    expect(rows).toContain('F2:S1 · word 1 [0,4) · fallback · syllables 1 · text: 1984 · stress: ?');
+  });
 });
 
 describe('cadence views', () => {

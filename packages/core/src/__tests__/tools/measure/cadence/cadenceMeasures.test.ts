@@ -89,6 +89,21 @@ it('counts an all-consonant entry at each eligible boundary, with no invented te
   expect(alone).toMatchObject({ syllables: 0, stress: '', terminal: 'none', twin: null });
 });
 
+it('keeps every numeral token in the word, breath and sentence counts as an unknown beat', () => {
+  const text = 'In 1984 she paid 3.5 pounds.';
+  const source = scan(text);
+  expect(source).toHaveLength(1);
+  const [sentence] = source;
+  expect(sentence.words.map(word => [text.slice(word.start, word.end), word.stress, word.origin])).toEqual([
+    ['In', '0', 'dictionary'], ['1984', '?', 'fallback'], ['she', '0', 'dictionary'], ['paid', '1', 'dictionary'],
+    ['3', '?', 'fallback'], ['5', '?', 'fallback'], ['pounds', '1', 'dictionary']
+  ]);
+  expect(sentence).toMatchObject({
+    stress: '0?01??1', syllables: 7, terminal: 'stressed', twin: null, sags: [], pileups: [],
+    breaths: [{ start: 0, end: text.length - 1, syllables: 7 }]
+  });
+});
+
 it('uses nineteen dictionary syllables on the passage whose readability heuristic counts twenty-one', () => {
   const text = 'Every different family gathered. Every family listened.';
   expect(scan(text).map(sentence => sentence.syllables)).toEqual([11, 8]);
@@ -102,7 +117,7 @@ it('keeps Unicode ellipsis and double-hyphen breaths separate while measuring a 
     breaths: [{ start: 0, end: 4, syllables: 1 }, { start: 5, end: 10, syllables: 1 }, { start: 12, end: 15, syllables: 1 }]
   });
   expect(decimal).toMatchObject({
-    id: 'F1:S2', syllables: 2, stress: '11', pileups: [],
-    breaths: [{ start: 17, end: 31, syllables: 2 }]
+    id: 'F1:S2', syllables: 4, stress: '1??1', pileups: [],
+    breaths: [{ start: 17, end: 31, syllables: 4 }]
   });
 });
