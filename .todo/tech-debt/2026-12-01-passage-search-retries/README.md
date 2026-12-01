@@ -1,9 +1,9 @@
 # Tech debt: Passage Search reads fail without a retry, and the skipped files aren't named
 
 **Date:** 2026-12-01
-**Status:** Open. Okey may have his local Codex build it on a branch from `release/v2.18.0`, with its PR into that branch.
+**Status:** Open. Astra builds it in its own thread from [kickoff-prompt.md](kickoff-prompt.md) (Okey, 2026-12-01): one sprint, `sprint/passage-search-reliability`, with its PR into `release/v2.18.0` through the release reviewer loop.
 **Priority:** Medium
-**Found in:** the thread "Files dropping on read timeout" (2026-12-01). A search's card read "ended complete, 13 failed" out of 22 reads. That thread wrote the build prompt; Okey has the file.
+**Found in:** the thread "Files dropping on read timeout" (2026-12-01). A search's card read "ended complete, 13 failed" out of 22 reads. That thread wrote the build prompt, kept here as [kickoff-prompt.md](kickoff-prompt.md), with a new header for the release branch.
 
 ## Problem
 
