@@ -18,26 +18,30 @@ A persona can't measure a long text to the end.
 
 ## B3a, on `epic/persona-measures` (step 1, which ships in 2.18)
 
-**A cross-turn resume for every measure operation whose rows run by sentence.** That's `measure.stats` with `view` sentences today. Check the others, and include any that can outrun a turn in practice.
+**Revised 2026-12-01 after the independent release review** (`docs/pr-reviews/persona-measures-step-1-release-review.md` on `epic/persona-measures`). Okey takes its fixes, so B3a is now the review's findings. The cross-turn resume moves to a follow-up.
 
-1. **An initial call can name where to start,** by host sentence id (for example `<from>F1:S120</from>`). It's the same idea as `resource.read`'s `startLine` and `history.diff`'s `startChange`.
-2. **A changed text is detected, never misnumbered.**
-   - The resume call carries the measured text's fingerprint, as `history.diff`'s `<current>` does.
-   - If the text changed since, the answer says so in host words and asks the persona to start again from the first sentence.
-   - For several sources, decide in the ADR amendment whether there's one fingerprint per source or one for all, and say why.
-3. **Every page that has more says how to go on in both cases:**
-   - within this turn, the cursor call, as today;
-   - in a later turn, the complete resume call.
+1. **P2-2: let the window bound a page, not a fixed 24 rows.** Today `fitWorkshopReadToWindow(..., Math.min(remaining, bounds.rows), ...)` stops at `PROMPT_BUDGETS.workshopMeasure.rows` (24) however much room is left. That cap, not the window, is what makes a long sentence table unreachable.
+   - Raise the cap substantially. The review suggests 200. Alternatively, derive it from the window, keeping `unknownWindowTokens` as the bound when the window is unknown. Pick one and say why in the ADR amendment.
+   - Change the prompt's "up to 24 complete rows" sentence and its sync test together.
+   - **Test:** the review's 280-sentence chapter (about 4,200 words, made-up text) reads in one to three calls with a 200k-token window.
+2. **P2-1: a truncated excerpt says so.** `WorkshopExcerpt.truncation` (`{ pinnedWords, totalWords }`) never reaches the measure context (`WorkshopPersonaCapability.ts:288`), so `<excerpt/>` measures a head slice as if it were the whole file.
+   - Pass the truncation into `WorkshopMeasureContext`. Give the result the same line, metadata and `partial` status a clipped Selected Text gets, and point to `<path>` for the whole file.
+   - **Test:** add the case to `WorkshopMeasureSelectionExtent.test.ts`.
+3. **P2-3: the file limits, and a refusal that says them.**
+   - **Default (Okey may change it):** raise `workshopMeasure.files` to 100 and `fileBytes` to 1 MiB, enough for a 40-chapter group or a one-file manuscript. These measures are linear and run locally, and the Metrics tab already reads that much on the host.
+   - Whatever the limits are, the refusal states the count and the limit, and suggests `match` ("41 files; a measurement reads at most 32. Narrow the group with match.").
+   - The grammar and the help state the limits, held by the sync test.
+   - Time a 1 MiB manuscript through `measure.frequency` (the tagger) and record it in the PR.
+4. **P3-1: the pause splitter** splits at `…` (U+2026) as it does at `...`, splits at `--`, and never splits a `.` between digits. Pin each with a literal case in `measureSentences.test.ts`. B1's breath lengths sit on these spans, so expect cadence figures to move when this merges into the scansion branch. Update its pinned figures there deliberately.
+5. **P3-2 and P3-5: help and grammar wording.**
+   - The excerpt and Selected Text are separate sources and can overlap a file the call also names.
+   - A measurement runs locally with no separate model call, but its result adds to the conversation's input. Replace "incurs no extra model charge".
+6. **P3-3:** add `scopes` to `ProjectScopeReadLimits`, so each caller states its own scope cap and the shared resolver's default stays at 12.
+7. **P3-4:** no change. Ada records the Metrics tab's multi-root merge as tech debt.
 
-   Both must decode exactly as written through the codec, alone and together. Extend `measureCapabilityPromptSync.test.ts` and the native-call tests to follow every hint to the end.
-4. **The grammar prompt** teaches the resume form. Its numbers come from `PROMPT_BUDGETS`.
-5. **Update:** the ADR (an amendment section), the help section, and `WORKSHOP_NATIVE_CALL_FIELDS` for any new field.
+Mark each finding Addressed in the review's ledger, in the same PR.
 
-**Tests:**
-- Use a made-up chapter of about 6,000 words (Alice-style names, never real writing).
-- Its sentence view is read to the last sentence across two turns, with no row repeated or skipped.
-- An edit between the turns is refused with the restart line.
-- The numbers match a single full read.
+**The cross-turn resume (`<from>` plus a fingerprint) is deferred.** With the window bounding pages, one admissible source fits in a few calls. Record it as a follow-up in the epic README. Build it only if a measured case still can't finish in a turn, and say whether you saw one.
 
 Merge B3a into `epic/persona-measures` on green, then merge `epic/persona-measures` into `epic/persona-measures-scansion`.
 
@@ -52,13 +56,12 @@ Merge B3a into `epic/persona-measures` on green, then merge `epic/persona-measur
   Decide the exact flag rule in the ADR amendment, and take a default if it's a judgment call. Don't invent thresholds the scan doesn't already have.
 - **`sentences`, the default:** one compact row per sentence: its id, syllables, terminal stress, twin, and the sentence's stress map (chunked as now), plus counts of sags, breaths and pileups. No per-word rows.
 - **`words`:** today's full rows, given only for sentence ids the call names (`<sentence>`, repeatable, bounded in `PROMPT_BUDGETS`). Leaving them out is a refusal in host words.
-- **The resume:** B3a's resume works for `summary` and `sentences`.
 - **The grammar** teaches the order: a chapter's `summary` first, then `sentences` or `words` for the ids the persona means to cite.
 - **The help section** says the same.
 
 **Tests:**
 - On the same 6,000-word chapter, `summary` fits in a few pages.
-- `sentences` resumes across turns to the end.
+- `sentences` reads to the end within one turn, with the window bounding pages (B3a's change), or says plainly where it stopped.
 - `words` for three ids comes back in one call.
 - Every figure in every view equals the full scan's.
 - Logs carry counts only.
@@ -66,9 +69,7 @@ Merge B3a into `epic/persona-measures` on green, then merge `epic/persona-measur
 ## Also
 
 - **Mark `questions-for-okey.md` decided.** Okey took all three defaults on 2026-12-01: the name "Cadence", no playback for now, and the chapter pass leaning toward a Lightbox lane after C. #31's note on `main` records them as R5–R7.
-- **An independent release review of step 1** is being written to `docs/pr-reviews/persona-measures-step-1-release-review.md` on `epic/persona-measures`.
-  - Don't act on its findings unless Okey sends them to you.
-  - If it lands while you work, rebase onto it. It only adds that one file.
+- **The review's findings are B3a's work.** It's `docs/pr-reviews/persona-measures-step-1-release-review.md` on `epic/persona-measures`.
 - **Leave alone:** C, D and the index (`.todo/features/README.md`), as before.
 
 ## At the end
