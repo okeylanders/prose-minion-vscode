@@ -107,7 +107,8 @@ Build Cadence as **a fourth tool in the Metrics tab** (Q1). Its tool bar wraps t
 
 ## Shipping
 
-- Once C4 is merged into `epic/cadence-sidebar`, open **`epic/cadence-sidebar` → `release/v2.18.0`**.
+- Once C4 is merged into `epic/cadence-sidebar`, **merge `release/v2.18.0` into the epic first.** Other work lands in the release branch while C runs: B3c, and a Passage Search reliability fix. Resolve any conflict on the epic, and run the full checks again.
+- Then open **`epic/cadence-sidebar` → `release/v2.18.0`**.
 - The release reviewer session reviews it. Its comment starts with `Release review: APPROVED` or `Release review: CHANGES NEEDED`.
   - Fix every P1 and P2 on the epic, with sprint PRs merged on green, and reply finding by finding.
   - File any P3 you leave as tech debt.
