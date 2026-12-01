@@ -79,7 +79,7 @@ Several of these notes still carry their build-time status line (for example
 |---|---|
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | **Step 1 is in `release/v2.18.0`** (#342, merged 2026-12-01 after the release reviewer approved it). Scansion's release PR is #345: the reviewer asked for changes on 2026-12-01 (C-1, P2: numerals count as zero syllables; three P3s). Astra fixes and merges on approval. |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` | **Step 1 is in `release/v2.18.0`** (#342). **Scansion is approved** (#345, C-1 fixed); Astra merges it. Next, B3c, before 2.18 ships ([prompt](../epics/epic-persona-measures-2026-11-27/b3c-kickoff-prompt.md)): possessives and hyphenated compounds look up their parts; oversized cadence files are refused before reading; the summary flags only twins, sags and pileups of 5+ consonants. B3c's PR goes into `release/v2.18.0` through the same reviewer loop. |
 
 ## ⏳ Not started
 
