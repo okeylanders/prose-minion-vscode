@@ -15,7 +15,8 @@
  */
 
 import type { WorkshopPassageSearchEstimateView, WorkshopPassageSearchRequest } from '@messages';
-import type { PassageSearchRequest, PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
 import type { PassageSearchPlan } from '@services/search/passage/PassageSearchContracts';
 import { describePassageSearchLeftOut } from '@services/search/passage/PassageSearchRefusals';
 
@@ -34,8 +35,8 @@ export function workshopPassageSearchEngineRequest(
 /** Translate only authorized card scopes. The host resolves each catalog identity when pricing. */
 export function workshopPaidSearchScopes(
   stored: WorkshopPassageSearchRequest['scopes'], excerptText: string | undefined
-): PassageSearchScope[] | 'no-excerpt' {
-  const scopes: PassageSearchScope[] = [];
+): ProjectScope[] | 'no-excerpt' {
+  const scopes: ProjectScope[] = [];
   for (const scope of stored) {
     if (scope.kind === 'group') {
       // A narrowed group stays a group (S43): the engine reads only its files the patterns find.

@@ -54,7 +54,7 @@ import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { PassageSearchModelOrganizer } from '@services/search/passage/PassageSearchModelOrganizer';
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { parseWorkshopSessionStateV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
 import { projectWorkshopTranscript } from '@/application/services/workshop/transcript/WorkshopTranscript';
@@ -123,7 +123,8 @@ function productionEngine(texts: Record<string, string> = LONG_AND_SHORT, replie
     group: 'chapters', relativePath: absolutePath.replace('/book/', ''), workspaceFolderPath: '/book', absolutePath, sizeBytes: text.length
   }));
   const listing = { listGroupFiles: jest.fn(async () => listed), listPatternFiles: jest.fn(async () => []), matchPatterns: jest.fn(async () => undefined) };
-  const scopeFiles = new PassageSearchScopeFiles({
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing,
     fileSystem: {
       readFile: jest.fn(async (filePath: string) => new TextEncoder().encode(texts[filePath])),

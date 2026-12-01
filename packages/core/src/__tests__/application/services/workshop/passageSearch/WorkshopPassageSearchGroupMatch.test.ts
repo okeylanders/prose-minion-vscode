@@ -36,7 +36,7 @@ import { aliceProject, type AliceProjectOptions } from '../../contextPaths/alice
 import { aliceResult } from '@/__tests__/application/handlers/domain/workshop/passageSearchRouteFixtures';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { WorkshopResourceCapability } from '@/application/services/workshop/WorkshopResourceCapability';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { LogSink } from '@/platform';
 
 const FIXTURE = JSON.stringify(require('../../../../fixtures/workshop-session-v2-before-group-match.json'));
@@ -248,7 +248,8 @@ describe('an escaped name reads the same in the trailer and in resource.catalog 
       { requestId: 'host-1', personaId: 'jill', signal: new AbortController().signal });
     const inventory = await capability.fulfill(fromCall.kind === 'request' ? fromCall.request as never : (undefined as never));
     const listed = (inventory.content ?? '').split('\n').filter((line) => line.startsWith('- [')).map((line) => /`([^`]+)`/.exec(line)![1]);
-    const scopeFiles = new PassageSearchScopeFiles({
+    const scopeFiles = new ProjectScopeFiles({
+      limits: PROMPT_BUDGETS.passageSearch,
       listing: resolver,
       fileSystem: { readFile: async () => new TextEncoder().encode('Alice sewed a quilt.'), stat: alice.fileSystem.stat },
       workspace: alice.workspace,

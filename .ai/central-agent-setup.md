@@ -3577,7 +3577,9 @@ engine behind it, or anything that reads, prices or organizes its results.
 A persona's request for a search is **Workshop Passage Search Requests**.
 
 - **One engine, callers own consent (P3).** `PassageSearchEngine`
-  (`application/services/passageSearch/`) resolves scopes;
+  (`application/services/passageSearch/`) resolves scopes through the window's
+  `ProjectScopeFiles` (`application/services/projectScopes/`), shared with the
+  Workshop Category Search card;
   `PassageSearchService` (`infrastructure/api/services/search/passage/`)
   does the model work. It is built once in `extension.ts`, in
   `CoreServices`. It asks the writer nothing.
@@ -3605,7 +3607,7 @@ A persona's request for a search is **Workshop Passage Search Requests**.
     match; a failed scan refuses.
   - Active file and selection read the *current* editor once, at the top
     of `plan`. An exterior file shows its name only
-    (`passageSearchDisplayLabel`).
+    (`projectScopeDisplayLabel`).
 - **Quotes, not offsets.** Each call returns quoted instances.
   - `anchorQuote` places each in its own chunk. Unanchored and ambiguous
     quotes are dropped and counted.
