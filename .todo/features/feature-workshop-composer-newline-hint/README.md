@@ -1,7 +1,7 @@
 # Feature #54: The Composer's Newline Hint Shows Above the Buttons
 
 **Date Identified:** 2026-12-01
-**Status:** Idea. Small. N1 open.
+**Status:** Idea, decided (Okey, 2026-12-01). Small.
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "The alt(command)+enter for new line should probably come back and go above the widgets|tools|send button."
 
@@ -21,16 +21,16 @@
 - It stays the textarea's description (`aria-describedby`).
 - The footer line keeps the cache clock, tokens and balance.
 
-## Open question
+## Decisions (Okey, 2026-12-01: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | N1 | Should Alt/Option+Enter also make a new line, as Okey remembers it? | Yes, as a second newline key beside Shift+Enter, so muscle memory from other apps works. The hint names both ("Shift+Enter or ⌥+Enter for a new line"). Cmd/Ctrl+Enter keeps sending. |
 
 ## Completion criteria
 
 - [ ] The hint shows above the buttons at every width and in every cache state (tests and a screenshot).
-- [ ] Shift+Enter makes a new line, and N1's decision is held by a key test.
+- [ ] Shift+Enter and Alt/Option+Enter make a new line, Enter and Cmd/Ctrl+Enter send, and the hint names both newline keys (key tests).
 - [ ] The textarea's description is unchanged (test).
 
 ## Related files
