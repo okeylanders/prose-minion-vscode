@@ -1,7 +1,7 @@
 # Feature: Read Aloud, Measured Cadence for Prose
 
 **Date Identified:** 2026-11-20
-**Status:** Planned as step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md) (2026-11-27): it starts once step 1 (#35) is on `main`. Its data dependency is decided in that epic's ADR. Fable writes the model-facing prompts for the Listen reading and the chapter pass.
+**Status:** Step 2 of the [Persona Measures epic](../../epics/epic-persona-measures-2026-11-27/README.md). The engine and `measure.cadence` (B1, B2) are built on `epic/persona-measures-scansion`; B3 is in progress. **Sprint C's design (the sidebar tool and Listen's prompt) awaits Okey's approval** (2026-12-01): see [Design (C)](#design-c). Nothing of C is built.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-20, after a Workshop exchange where reading a line aloud made him add a syllable
 
@@ -106,6 +106,33 @@ trips. Recommended: both, in this order.
 3. **Later: a chapter pass where the model chooses what to highlight**
    (R1, below). Code measures every sentence; the model picks the spots
    and how many.
+
+## Design (C)
+
+**Status:** proposed 2026-12-01, for Okey's review. No product code.
+
+- [The on-screen design](design.md): every state with its copy and
+  accessible names, and open questions Q1–Q10.
+- [The Listen prompt draft](listen-prompt/README.md): the numbered prompt
+  files, the request and reply shapes, the phrasing fences and one worked
+  example built from the engine's own figures.
+- [The mockups](assets/): one PNG per state, each at 300px and 440px, dark
+  and light.
+
+In short:
+- **Cadence is a fourth tool in the Metrics tab.** It reads the selection
+  or the active file, up to the engine's 64 KiB.
+- **Each word stands over its own beats:** a filled dot for a stressed
+  syllable, a ring for a lighter stress, a small dot for a weak one, and a
+  boxed `?` where the stress isn't known. Twins, sags, breaths and pileups
+  are four overlays with switches.
+- **Listen sits under the measures,** priced before the press. Each claim
+  cites sentence ids and a measure, and says whether the rhythm serves the
+  moment or works against it. Every number on a claim is the host's.
+
+![Measured](assets/03-measured.png)
+
+![A reading: four claims, one lit](assets/09-reading.png)
 
 ## Decisions (Okey, 2026-11-20)
 
