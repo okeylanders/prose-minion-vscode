@@ -76,7 +76,7 @@ Several of these notes still carry their build-time status line (for example
 | What | Status |
 |---|---|
 | The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out 2026-11-30. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` (A0–B2) | Astra, unattended, from 2026-11-30 ([addendum](../epics/epic-persona-measures-2026-11-27/unattended-addendum.md)). Merges each sprint into its epic branch once tests, lint and build pass; never into `main`. Stops before C (31's sidebar tool). |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` (A0–B2) | Done by Astra in six merged PRs (#335–#340); 15,374 tests pass. Step 1 (`epic/persona-measures`) awaits release review; `epic/persona-measures-scansion` branches from it. Stopped before C. [Questions](https://github.com/okeylanders/prose-minion-vscode/blob/epic/persona-measures-scansion/.todo/epics/epic-persona-measures-2026-11-27/questions-for-okey.md) |
 | 51's design | Fable, from 2026-11-30, committing to `main`. |
 
 ## ⏳ Not started
