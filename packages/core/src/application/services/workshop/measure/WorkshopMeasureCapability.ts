@@ -6,7 +6,9 @@ import type {
   WorkshopMeasureOperation,
   WorkshopMeasureRequest
 } from '@shared/types/workshopCapabilities';
-import { fitWorkshopReadToWindow, workshopReadEvidenceTokens } from '../reads/WorkshopReadWindowFit';
+import {
+  acceptWorkshopReadDelivery, fitWorkshopReadToWindow, workshopReadEvidenceTokens, type StageWorkshopReadDelivery
+} from '../reads/WorkshopReadWindowFit';
 import { workshopMeasureRequestSummary } from './WorkshopMeasureCopy';
 import type { WorkshopMeasureContext, WorkshopMeasureOutcome, WorkshopMeasurePort } from './WorkshopMeasurePort';
 
@@ -42,7 +44,8 @@ export class WorkshopMeasureCapability {
   async fulfill(
     request: WorkshopMeasureRequest,
     window?: CapabilityContextWindow,
-    evidenceTokens: (result: WorkshopCapabilityResult) => number = workshopReadEvidenceTokens
+    evidenceTokens: (result: WorkshopCapabilityResult) => number = workshopReadEvidenceTokens,
+    stageDelivery: StageWorkshopReadDelivery = acceptWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
     const capability = request.capability;
     const header = { capability, requestSummary: workshopMeasureRequestSummary(request) };
@@ -106,7 +109,8 @@ export class WorkshopMeasureCapability {
     if (!fit) return { ...header, status: 'rejected', error: 'There is too little context space for a complete measurement row.' };
     const next = offset + fit.size;
     if (next < rows.length) {
-      this.continuations.set(`${measurement.id}.${next + 1}`, { measurement, offset: next });
+      // The row number is predictable once a snapshot is known. Only a delivered page grants its next row.
+      stageDelivery(() => this.continuations.set(`${measurement.id}.${next + 1}`, { measurement, offset: next }));
     }
     return fit.outcome;
   }

@@ -5,11 +5,12 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ProjectScopeFile } from '@shared/types/projectScopeFile';
 import type { WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabilities';
 import type { WordSearchResult } from '@messages';
-import type { ComparisonItem } from '@/application/services/StandardsComparisonService';
-import { proseSentenceSpans } from '@/tools/measure/passageProseStats';
-import type { StyleFlagsOutput } from '@/tools/measure/styleFlags';
-import type { WordFrequencyOutput } from '@/tools/measure/wordFrequency';
-import { countWords } from '@/utils/textUtils';
+import { measureSentenceRows } from '@/tools/measure/measureSentences';
+import type { ProseStatsOutput } from '@/tools/measure/passageProseStats';
+import { projectScopeDisplayLabel } from '@/application/services/projectScopes/ProjectScopeFiles';
+import { measureField } from '@/tools/measure/measureField';
+import { workshopFlagRows, workshopFrequencyRows, workshopSearchRows } from './WorkshopMeasureResultRows';
+import { workshopStatsRows, type WorkshopStats } from './WorkshopMeasureStatsRows';
 import type { StandardsService } from '../resources/StandardsService';
 import { WordSearchService } from '../search/WordSearchService';
 import type { ProseStatsService } from './ProseStatsService';
@@ -96,8 +97,13 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
       if (resolved.files.every(file => !file.text.trim())) {
         return { kind: 'refused', reason: 'The measurement sources contain no text.' };
       }
-      const rows = await this.rows(request, resolved.files);
-      return context.signal.aborted ? cancelled : { kind: 'rows', rows, sources: resolved.files.length, omitted: resolved.leftOut.length };
+      const measured = await this.rows(request, resolved.files);
+      if (context.signal.aborted) {
+        return cancelled;
+      }
+      const legend = resolved.files.map((file, index) =>
+        `F${index + 1} · ${measureField(projectScopeDisplayLabel(file.displayPath, file.absolutePath))}`);
+      return { kind: 'rows', rows: [...legend, ...measured], sources: resolved.files.length, omitted: resolved.leftOut.length };
     } catch {
       return { kind: 'refused', reason: 'The measurement could not be completed.' };
     }
@@ -107,41 +113,32 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     if (request.capability === 'measure.search') {
       const sources = files.map((file, index) => ({ relative: `F${index + 1}`, text: file.text }));
       const search = this.search.searchFrozenWords(sources, { wordsOrPhrases: [...request.targets] });
-      const targets: WordSearchResult['targets'] = search.metrics.targets;
-      return targets.map(target => `${target.target}: ${target.totalOccurrences} occurrences in ${target.filesWithMatches} sources`);
+      return workshopSearchRows(search.metrics as WordSearchResult);
+    }
+    if (request.capability === 'measure.stats' && request.view === 'sentences') {
+      return files.flatMap((file, index) => measureSentenceRows(file.text, index + 1));
     }
     const text = files.map(file => file.text).join('\n\n').trim();
     switch (request.capability) {
       case 'measure.stats': {
-        if (request.view === 'sentences') {
-          return files.flatMap((file, index) => proseSentenceSpans(file.text).map((span, sentence) =>
-            `F${index + 1}:S${sentence + 1} · words ${countWords(file.text.slice(span.start, span.end))}`));
+        const stats: WorkshopStats = this.stats.analyze({ text });
+        const chapterScope = request.scopes.every(scope => scope.kind === 'group' && (scope.group === 'chapters' || scope.group === 'manuscript'));
+        if (chapterScope) {
+          // The sidebar adds the same chapter metrics before asking for the Settings standard.
+          const chapters = files.map((file, index) => ({
+            path: `F${index + 1}`,
+            stats: this.stats.analyze({ text: file.text }) as ProseStatsOutput
+          }));
+          stats.perChapterStats = chapters;
+          stats.chapterCount = chapters.length;
+          stats.averageChapterLength = Math.round(chapters.reduce((sum, chapter) => sum + chapter.stats.wordCount, 0) / chapters.length);
         }
-        const base = this.stats.analyze({ text });
-        const enriched = await this.standards.enrichWithStandards(base);
-        const items: ComparisonItem[] = enriched.comparison?.items ?? [];
-        return [`Words: ${enriched.wordCount}`, `Sentences: ${enriched.sentenceCount}`, `Paragraphs: ${enriched.paragraphCount}`,
-          ...items.map(item => `${item.label}: ${item.value} (${item.status})`)];
+        return workshopStatsRows(await this.standards.enrichWithStandards(stats));
       }
-      case 'measure.flags': {
-        const result: StyleFlagsOutput = this.flags.analyze(text);
-        return result.flags.map(flag => `${flag.type}: ${flag.count}`);
-      }
-      case 'measure.frequency': {
-        const result: WordFrequencyOutput = this.frequency.analyze(text);
-        return [`Total words: ${result.totalWords}`, `Unique words: ${result.uniqueWords}`,
-          ...result.topWords.map(entry => `${boundedText(entry.word)}: ${entry.count}`)];
-      }
+      case 'measure.flags':
+        return workshopFlagRows(this.flags.analyze(text));
+      case 'measure.frequency':
+        return workshopFrequencyRows(this.frequency.analyze(text));
     }
   }
-}
-
-/** Bound free prose without splitting a Unicode code point. */
-function boundedText(text: string): string {
-  const limit = PROMPT_BUDGETS.workshopMeasure.textCharacters;
-  if (text.length <= limit) {
-    return text;
-  }
-  const characters = Array.from(text);
-  return characters.length > limit ? characters.slice(0, limit - 1).join('') + '…' : text;
 }

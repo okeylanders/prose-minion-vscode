@@ -1,46 +1,12 @@
 import { translateWorkshopNativeToolCall } from '@/application/services/workshop/WorkshopNativeToolCallTranslator';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
-import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration';
-import { ProjectWorkshopMeasures } from '@services/measurement/ProjectWorkshopMeasures';
-import { ProseStatsService } from '@services/measurement/ProseStatsService';
-import { StyleFlagsService } from '@services/measurement/StyleFlagsService';
-import { WordFrequencyService } from '@services/measurement/WordFrequencyService';
-import { StandardsService } from '@services/resources/StandardsService';
-import { WordSearchService } from '@services/search/WordSearchService';
-import { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
+import { workshopStatsRows } from '@services/measurement/WorkshopMeasureStatsRows';
 import type { WorkshopMeasureFirstRequest } from '@shared/types/workshopCapabilities';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { createFakeFileSystem, createFakeSettings, createFakeWorkspace } from '../../../../mocks/platform';
+import { projectWorkshopMeasureHost as host } from './projectWorkshopMeasureHost';
 
 const context = { signal: new AbortController().signal, excerpt: 'Alice ran', selectedTexts: ['after the Rabbit.', 'Alice followed.'] };
-
-function host() {
-  const secretRoot = '/not-for-the-model';
-  const listed: ContextResourceCandidate[] = ['one.md', 'broken.md'].map(relativePath => ({
-    group: 'chapters', relativePath, workspaceFolderPath: secretRoot, absolutePath: secretRoot + '/' + relativePath, sizeBytes: 12
-  }));
-  const listGroupFiles = jest.fn(async () => listed);
-  const readFile = jest.fn(async (path: string) => {
-    if (path === listed[0].absolutePath) {
-      return Buffer.from('Rabbit ran.');
-    }
-    throw new Error('sensitive path ' + path);
-  });
-  const fileSystem = createFakeFileSystem({ readFile });
-  const workspace = createFakeWorkspace();
-  const editor = { currentSelection: jest.fn(() => { throw new Error('live editor read'); }) };
-  const limits = PROMPT_BUDGETS.workshopMeasure;
-  const resolver = new ProjectScopeFiles({ limits: { ...PROMPT_BUDGETS.passageSearch, scopes: limits.files + limits.scopes },
-    fileSystem, workspace, editor, listing: { listGroupFiles, listPatternFiles: jest.fn(), matchPatterns: jest.fn() } });
-  const settings = createFakeSettings(Object.fromEntries([['wordSearch.caseSensitive', true], ['publishingStandards.preset', 'genre:absent']]));
-  const logs = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
-  const options = new ToolOptionsProvider(settings);
-  const stats = new ProseStatsService(fileSystem, workspace, logs);
-  const measures = new ProjectWorkshopMeasures(resolver, stats, new StyleFlagsService(), new WordFrequencyService(options, logs),
-    new WordSearchService(options, fileSystem, workspace, logs), new StandardsService(secretRoot, fileSystem, settings, logs));
-  return { measures, resolver, stats, logs, listGroupFiles, readFile, editor, secretRoot };
-}
 
 describe('ProjectWorkshopMeasures', () => {
   it('resolves markers and overlapping catalog scopes once, keeps per-file searching and Settings, and counts omissions', async () => {
@@ -155,7 +121,10 @@ describe('ProjectWorkshopMeasures', () => {
     const fallback = await measures.run(request, context);
     expect(readFile).toHaveBeenCalledWith(secretRoot + '/resources/repository/publishing_standards.json');
     expect(logs.appendLine).toHaveBeenCalledWith('[StandardsService] Standards enrichment failed');
-    expect(fallback).toEqual({ kind: 'rows', rows: ['Words: 2', 'Sentences: 1', 'Paragraphs: 1'], sources: 1, omitted: 0 });
+    const baseRows = workshopStatsRows(stats.analyze({ text: context.excerpt }));
+    expect(baseRows.slice(0, 3)).toEqual(['Words: 2', 'Sentences: 1', 'Paragraphs: 1']);
+    expect(fallback).toEqual({ kind: 'rows', rows: ['F1 · Excerpt', ...baseRows], sources: 1, omitted: 0 });
+    expect(baseRows.some(row => row.startsWith('Standard ·'))).toBe(false);
     jest.spyOn(stats, 'analyze').mockImplementation(() => { throw new Error('private exception'); });
     const result = await measures.run(request, context);
     expect(result).toEqual({ kind: 'refused', reason: 'The measurement could not be completed.' });

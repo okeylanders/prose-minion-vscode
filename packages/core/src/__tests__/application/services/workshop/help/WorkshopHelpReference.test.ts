@@ -67,6 +67,9 @@ describe('the shipped help reference', () => {
     const result = await capability.fulfill({ capability: 'help.read', sections: [id] });
     expect(result.status).toBe('success');
     expect(result.content).toContain('publishing standard in Settings');
+    expect(result.content).toContain('pause lengths in words');
+    expect(result.content).toContain('Phrases and clusters stay within their source');
+    expect(result.content).toContain('Each page uses the original measurement');
     expect(result.content).toContain("Once the persona's reply commits");
   });
 
