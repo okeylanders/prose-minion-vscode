@@ -1,12 +1,19 @@
 import type { InferenceCallEvidence } from './messages/inferenceContext';
 import type { TokenUsage } from './messages/tokenUsage';
 import type {
+  ConfiguredResourceRef,
   WorkshopPersonaId,
   WorkshopTodoStatus,
   WorkshopToolId
 } from '@messages';
 import type { ContextPathGroup } from './context';
 import type { ProjectMemoryKind } from './projectMemory';
+
+export const WORKSHOP_MEASURE_OPERATIONS = [
+  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search'
+] as const;
+
+export type WorkshopMeasureOperation = typeof WORKSHOP_MEASURE_OPERATIONS[number];
 
 /**
  * The closed operation list. The union, the persisted codec's allowlist, and
@@ -41,7 +48,8 @@ export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'locations.current',
   'locations.folders',
   'locations.check',
-  'problems.read'
+  'problems.read',
+  ...WORKSHOP_MEASURE_OPERATIONS
 ] as const;
 
 export type WorkshopCapabilityOperation = typeof WORKSHOP_CAPABILITY_OPERATIONS[number];
@@ -58,7 +66,7 @@ export const isWorkshopCapabilityOperation = (value: unknown): value is Workshop
  */
 export type WorkshopCapabilityFamily =
   | 'dictionary' | 'analysis' | 'resource' | 'transcript' | 'memory' | 'lens' | 'help' | 'history'
-  | 'locations' | 'problems';
+  | 'locations' | 'problems' | 'measure';
 
 export function workshopCapabilityFamily(
   operation: WorkshopCapabilityOperation
@@ -98,6 +106,11 @@ export function workshopCapabilityFamily(
       return 'locations';
     case 'problems.read':
       return 'problems';
+    case 'measure.stats':
+    case 'measure.flags':
+    case 'measure.frequency':
+    case 'measure.search':
+      return 'measure';
     default: {
       const unhandled: never = operation;
       throw new Error(`Unhandled Workshop capability operation: ${String(unhandled)}`);
@@ -225,7 +238,25 @@ export type WorkshopCapabilityRequest =
   | WorkshopHelpRequest
   | WorkshopHistoryRequest
   | WorkshopLocationsRequest
-  | WorkshopProblemsRequest;
+  | WorkshopProblemsRequest
+  | WorkshopMeasureRequest;
+
+/** The only source references a persona can supply. The host owns their text. */
+export type WorkshopMeasureScope =
+  | { kind: 'excerpt' }
+  | { kind: 'selectedText' }
+  | { kind: 'group'; group: ContextPathGroup; match?: string[] }
+  | { kind: 'file'; file: ConfiguredResourceRef };
+
+export type WorkshopMeasureFirstRequest = { scopes: WorkshopMeasureScope[] } & (
+  | { capability: 'measure.stats'; view?: 'summary' | 'sentences' }
+  | { capability: 'measure.flags' | 'measure.frequency' }
+  | { capability: 'measure.search'; targets: string[] }
+);
+
+export type WorkshopMeasureRequest =
+  | WorkshopMeasureFirstRequest
+  | { capability: WorkshopMeasureOperation; cursor: string };
 
 /** One `<pattern group="…">` of `locations.check`, as the codec read it. */
 export interface WorkshopLocationsCheckPattern {

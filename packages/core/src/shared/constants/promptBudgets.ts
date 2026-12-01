@@ -34,6 +34,16 @@ export interface PromptBudgets {
     fullEntriesPerTurn: number;
     analysisRunsPerTurn: number;
   }>;
+  readonly workshopMeasure: Readonly<{
+    scopes: number;
+    files: number;
+    fileBytes: number;
+    targets: number;
+    targetCharacters: number;
+    rows: number;
+    unknownWindowTokens: number;
+    textCharacters: number;
+  }>;
   readonly workshopResource: Readonly<{
     queryCharacters: number;
     pathCharacters: number;
@@ -883,6 +893,11 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     callsPerTurn: 15,
     fullEntriesPerTurn: 3,
     analysisRunsPerTurn: 2
+  },
+  workshopMeasure: {
+    scopes: 8, files: 100, fileBytes: 1024 * 1024,
+    targets: 8, targetCharacters: 120,
+    rows: 200, unknownWindowTokens: 1200, textCharacters: 160
   },
   workshopResource: {
     queryCharacters: 200,

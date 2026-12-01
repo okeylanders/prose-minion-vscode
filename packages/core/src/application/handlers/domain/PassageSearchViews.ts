@@ -16,8 +16,9 @@ import type {
   PassageSearchResultView
 } from '@messages';
 import { CONTEXT_PATH_GROUPS, type ContextPathGroup } from '@shared/types/context';
-import type { PassageSearchRequest, PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
-import { passageSearchDisplayLabel } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import type { PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
+import { projectScopeDisplayLabel } from '@/application/services/projectScopes/ProjectScopeFiles';
 import type { PassageSearchEstimate, PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import type { PassageSearchOrganizePlan } from '@services/search/passage/PassageSearchOrganizer';
 import { describePassageSearchEnding, describePassageSearchLeftOut } from '@services/search/passage/PassageSearchRefusals';
@@ -57,7 +58,7 @@ export function passageSearchRequestOf(payload: unknown): PassageSearchRequest |
   ) {
     return undefined;
   }
-  const scopes: PassageSearchScope[] = [];
+  const scopes: ProjectScope[] = [];
   if (activeFile) {
     scopes.push({ kind: 'active-file' });
   }
@@ -125,7 +126,7 @@ export function passageSearchResultView(result: PassageSearchResult, resultId: s
       return {
         number: instance.number,
         // The engine already keeps a real path out of a display path; this holds it at the boundary too.
-        file: passageSearchDisplayLabel(instance.displayPath, file?.absolutePath),
+        file: projectScopeDisplayLabel(instance.displayPath, file?.absolutePath),
         line: instance.line,
         lines: file?.lines ?? 'text',
         canOpen: file?.absolutePath !== undefined,

@@ -1,42 +1,37 @@
 # Epic: Persona Measures, then Scansion
 
-**Status:** Planned (2026-11-27). Not started. The design sprint (A0) comes first; its ADR and sprint documents replace the outline below where they differ.
+**Status:** Step 1 (A0–A3 and B3a) prepared on `epic/persona-measures` for the 2.18 release review. Scansion follows on its own epic. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Implementation runway](runway.md) · [Questions for Okey](questions-for-okey.md)
 **Priority:** Medium
 **Goal:** Personas quote exact numbers instead of estimating them. First the measures Prose Minion already has (step 1), then a measured scansion of the prose: syllables, stress and cadence (step 2).
 **Notes:** [#35 Personas run the deterministic measures](../../features/feature-workshop-persona-measures/README.md) · [#31 Read Aloud: measured cadence](../../features/feature-read-aloud-cadence/README.md)
 
-## Two steps, one epic, two releases
+## Two release PRs for 2.18
 
 | Step | Slices | Ships |
 |---|---|---|
-| 1. Measures (#35) | A0–A3 | Merged to `main` and released before step 2 starts. |
-| 2. Scansion (#31) | B0–B2, then C, then D | Starts from the epic branch once `main` has been merged back into it. |
+| 1. Measures (#35) | A0–A3, B3a | Independently reviewable and releasable from `epic/persona-measures`. |
+| 2. Scansion (#31) | B1–B2, B3b | Review separately on `epic/persona-measures-scansion`. C and D follow later. |
 
-**Branching:**
-1. Cut `epic/persona-measures` from `main` once the highlights epic (2.17) has landed.
-2. Sprint branches (`sprint/persona-measures-NN-…`) target the epic, as in the tabs and highlights epics.
-3. After step 1 is reviewed, the epic merges to `main` and step 1 releases.
-4. **Keep the epic branch.** If the repository deletes head branches on merge, restore it or turn that off for this PR.
-5. Before B0, merge `main` back into the epic, so step 2 starts from what shipped, any 2.17.x patches included.
+**Branches.** The highlights epic landed in #322. The measures epic starts at main commit `265aa5208`. Merge one checked sprint PR at a time into its epic. After A3, cut the scansion epic from that merge. Keep both epics. For 2.18 the author opens each epic’s PR into `release/v2.18.0` and merges after the release reviewer approves its current head.
 
 ## Step 1: Measures (#35)
 
 | Sprint | Deliverable |
 |---|---|
 | **A0 · Design** | One ADR for the `measure.*` family. It also records step 2's decisions now, so B needs no second ADR: the pronunciation data dependency (CMUdict and its licenses), the syllable-counter rule (R4 below) and where `measure.cadence` joins. Also a runway, and the sprint documents for A1–A3 and B1–B2. |
-| **A1 · Scope lift** | Move `PassageSearchScope` and its resolver (`application/services/passageSearch/PassageSearchRequest.ts`, `PassageSearchScopeFiles.ts`) to a neutral home (for example `application/services/projectScopes/`). Move Passage Search onto it with no behavior change; its tests pass unchanged. |
-| **A2 · The family** | Adds the plumbing every family needs: <ul><li>the operations in `WORKSHOP_CAPABILITY_OPERATIONS`, every family switch and `WORKSHOP_NATIVE_CALL_FIELDS`;</li><li>a codec;</li><li>a grammar prompt held by a sync test;</li><li>a tool-use prompt path in `WORKSHOP_TOOL_USE_PROMPT_PATHS`;</li><li>the result frame tallied in the context breakdown;</li><li>a help section;</li><li>results published to the room on commit (M1);</li><li>a narrow port into the measurement services, built in `extension.ts` and placed in `CoreServices`.</li></ul> |
-| **A3 · Measures and scansion's groundwork** | Adds `measure.stats` (against the Settings standard, M2), `measure.flags`, `measure.frequency` and `measure.search`, each matching what the Metrics and Search tabs report. Also builds the groundwork step 2 stands on (M3): <ul><li>**results by sentence, with host-assigned sentence ids;**</li><li>**a pause splitter** (the stretches between commas, dashes, semicolons and stops), counted in words for now;</li><li>**window fitting and continuations sized for long per-sentence tables.**</li></ul> `measure.stats` offers a per-sentence view as their first user. |
+| **[A1 · Scope lift](sprint-a1.md)** | Move `PassageSearchScope` and its resolver (`application/services/passageSearch/PassageSearchRequest.ts`, `PassageSearchScopeFiles.ts`) to a neutral home (for example `application/services/projectScopes/`). Move Passage Search and Workshop Category Search onto it. Preserve their behavioral assertions and update the closed ownership guards. |
+| **[A2 · The family](sprint-a2.md)** | Adds the plumbing every family needs: <ul><li>the operations in `WORKSHOP_CAPABILITY_OPERATIONS`, every family switch and `WORKSHOP_NATIVE_CALL_FIELDS`;</li><li>a codec;</li><li>a grammar prompt held by a sync test;</li><li>a tool-use prompt path in `WORKSHOP_TOOL_USE_PROMPT_PATHS`;</li><li>the result frame tallied in the context breakdown;</li><li>a help section;</li><li>results published to the room on commit (M1);</li><li>a narrow port into the measurement services, built in `extension.ts` and placed in `CoreServices`.</li></ul> |
+| **[A3 · Measures and scansion's groundwork](sprint-a3.md)** | Adds `measure.stats` (against the Settings standard, M2), `measure.flags`, `measure.frequency` and `measure.search`, each matching what the Metrics and Search tabs report. Also builds the groundwork step 2 stands on (M3): <ul><li>**results by sentence, with host-assigned sentence ids;**</li><li>**a pause splitter** (the stretches between commas, dashes, semicolons and stops), counted in words for now;</li><li>**window fitting and continuations sized for long per-sentence tables.**</li></ul> `measure.stats` offers a per-sentence view as their first user. |
 
 ## Step 2: Scansion (#31)
 
 | Sprint | Deliverable |
 |---|---|
-| **B0 · Kickoff** | Merge `main` into the epic. Settle the tool's name. Confirm the data's licenses as the ADR recorded them. |
-| **B1 · The engine** | Builds the pronunciation side: <ul><li>a compact table built at build time from `cmu-pronouncing-dictionary`, loaded lazily on the extension host and never in the webview, with the bundle size recorded in the PR;</li><li>`syllable` as the fallback counter, with unknown stress never guessed;</li><li>function words demoted through the tagger, and heteronyms stressed by part of speech;</li><li>the per-project pronunciation list (R3);</li><li>the measures: twin cadences, sags, terminal stress, breath length in syllables (on A3's pause splitter) and consonant pileups.</li></ul> |
-| **B2 · `measure.cadence`** | A fifth operation in the family, on A3's sentence ids and tables. It is free and instant, with no model call. |
+| **Branch after A3** | Cut the scansion epic directly from A3. Recheck package licenses at install in B1. |
+| **[B1 · The engine](sprint-b1.md)** | Builds the pronunciation side: <ul><li>a compact table built at build time from `cmu-pronouncing-dictionary`, loaded lazily on the extension host and never in the webview, with the bundle size recorded in the PR;</li><li>`syllable` as the fallback counter, with unknown stress never guessed;</li><li>function words demoted through the tagger, and heteronyms stressed by part of speech;</li><li>the per-project pronunciation list (R3);</li><li>the measures: twin cadences, sags, terminal stress, breath length in syllables (on A3's pause splitter) and consonant pileups.</li></ul> |
+| **[B2 · `measure.cadence`](sprint-b2.md)** | A fifth operation in the family, on A3's sentence ids and tables. Scansion runs locally. The delivered rows add to the conversation’s input. |
 | **C · The sidebar tool** | Shows the measured view at once. **Listen** adds the model's reading, with its price shown first. |
-| **D · The chapter pass (later)** | The model picks the places and how many (R1); host code checks every pick. Where it lives (Craft Flags or the Lightbox) stays open until C has proved itself. |
+| **D · The chapter pass (later)** | The model picks the places and how many (R1); host code checks every pick. R7 leans toward a Lightbox lane, to be confirmed after C. |
 
 ## The model-facing prompts: Fable
 
@@ -62,11 +57,11 @@ The persona grammar for `measure.cadence` is code-coupled (its sync test reads t
 | R3 | **A per-project pronunciation list for names,** small, like Proofread's word list. | Okey, 2026-11-27 (Ada's lean) |
 | R4 | **Readability keeps its heuristic syllable counter** (`estimateSyllables`). Scansion's dictionary counts are its own. Switching readability over would be a separate, deliberate change, with before-and-after figures pinned. | Okey, 2026-11-27 (Ada's lean) |
 
-## Still open
+## Decisions and follow-up
 
-- **The tool's name,** at B0. Ada's lean is "Cadence": the extension doesn't speak, so "Read Aloud" fits only if a Play button lands.
-- **Playback** through the webview's speech synthesis: check voices in VS Code's webview before promising it.
-- **Where the chapter pass lives,** at D.
+Okey accepted the sidebar name Cadence, deferred playback and chose a provisional Lightbox lane for the chapter pass after C. [R5–R7](questions-for-okey.md)
+
+Cross-turn resume using a sentence start and a source fingerprint remains a follow-up. The 4,200-word test chapter produced 280 sentences and a source legend. In a 200k-token window the host delivered all 281 rows in two calls (200 and 81), from one file read. An opaque cursor continues only its original turn’s immutable snapshot. Revisit durable resume if a representative chapter still exhausts the shared turn budget.
 
 ## Completion criteria
 

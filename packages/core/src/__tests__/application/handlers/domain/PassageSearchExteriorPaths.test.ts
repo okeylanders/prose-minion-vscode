@@ -6,9 +6,10 @@
  * host-held result. Paths are made up, after *Alice*.
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { passageSearchResultView } from '@/application/handlers/domain/PassageSearchViews';
-import { PassageSearchScopeFiles, passageSearchDisplayLabel } from '@/application/services/passageSearch/PassageSearchScopeFiles';
-import type { PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
+import { ProjectScopeFiles, projectScopeDisplayLabel } from '@/application/services/projectScopes/ProjectScopeFiles';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
 import type { ActiveSelectionInfo } from '@/platform';
 import type { PassageSearchResult, PassageSearchSourceFile } from '@services/search/passage/PassageSearchContracts';
 import { formatPassageSearchReport } from '@shared/utils/passageSearchReport';
@@ -27,8 +28,9 @@ const exteriorEditor = (fsPath: string, overrides: Partial<ActiveSelectionInfo> 
   ...overrides
 });
 
-async function resolved(editor: ActiveSelectionInfo, scope: PassageSearchScope): Promise<PassageSearchSourceFile> {
-  const scopeFiles = new PassageSearchScopeFiles({
+async function resolved(editor: ActiveSelectionInfo, scope: ProjectScope): Promise<PassageSearchSourceFile> {
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: { listGroupFiles: jest.fn(async () => []), listPatternFiles: jest.fn(async () => []) } as never,
     fileSystem: {
       readFile: jest.fn(async () => new TextEncoder().encode('Alice stepped through the glass.')),
@@ -122,6 +124,6 @@ describe('a file outside the workspace', () => {
     ['', POSIX, 'looking-glass.md'],
     ['', '', 'Untitled']
   ])('labels %p (file %p) as %p', (label, fsPath, shown) => {
-    expect(passageSearchDisplayLabel(label, fsPath)).toBe(shown);
+    expect(projectScopeDisplayLabel(label, fsPath)).toBe(shown);
   });
 });

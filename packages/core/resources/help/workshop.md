@@ -177,3 +177,17 @@ If the project is a git repository, a host or guest can read the history of the 
 ## Clear Workshop highlights
 
 Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. Use **Show** on a reply to bring its set back.
+
+## Measuring prose
+
+Ask a Workshop host or guest “How often do I use *just* in this excerpt and the chapters folder?” or “Where do my sentences get long in the Selected Text?” Each measurement uses one of the persona's tool calls for the turn. It runs locally without a separate model call. Its result adds billable input to the persona's next model request. Name the pinned excerpt, attach Selected Text to the message, or identify a configured group or file. You can combine sources, including more than one Selected Text attachment, and narrow a group to matching files. Overlapping group and file choices count the same file once. The pinned excerpt and each Selected Text are independent sources. If they overlap one another or a file you also include, the shared words count again. The report tells you how many sources it measured and how many it could not read.
+
+Prose statistics, style flags, frequency and word search accept up to 100 sources and 1 MiB per source. Narrow a group by asking for a folder or filename pattern. The persona uses the group’s `match` attribute. For a file above the size limit, select a smaller passage.
+
+When the pinned excerpt or a Selected Text attachment was clipped, the report says how many words were kept out of the original. Those counts cover the retained portion. To measure the whole configured file, ask the persona to use its catalog path in place of the excerpt.
+
+- **Prose statistics** gives the totals and readability measures. It uses the publishing standard in Settings when a genre comparison is available. Ask for the sentence table to see each line's source and sentence ID, excerpt, word count and pause lengths in words. A comma, semicolon, en dash, em dash, double hyphen, ellipsis or sentence-ending mark can end a pause unit. A hyphenated word stays together. The sentence table keeps decimal numbers together. The summary follows Metrics and counts a decimal point as a sentence boundary, so its sentence count can be higher.
+- **Style flags** gives the types detected with their counts and examples. **Word frequency** gives ranked counts and the lists enabled in your frequency settings, such as parts of speech and repeated word pairs.
+- **Word search** finds occurrences in context and groups nearby matches. It follows your Word Search settings for case sensitivity, surrounding words and clusters. Phrases and clusters stay within their source.
+
+The persona can continue through a long table in the same turn. A page holds up to 200 complete rows and may be shorter to fit the available conversation window. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.

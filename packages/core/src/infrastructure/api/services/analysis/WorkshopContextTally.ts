@@ -1,7 +1,7 @@
 /**
  * What the Workshop measures as it writes a message (ADR 2026-11-18 D3, D6).
  *
- * Every frame the host puts into a turn's opening message is added to that
+ * The opening message's frames and each admitted measurement result are added to that
  * run's recorder under one closed piece id, with the engine's estimator
  * (`estimateTextTokens`, the Memory tab meter's). The engine asks the
  * recorder for its pieces once, when the turn commits, and stores them
@@ -39,6 +39,7 @@ export const WORKSHOP_CONTEXT_TALLY_PIECES = Object.freeze({
   'room.trailer-outcomes': { part: 'room-notes', name: 'What became of notes and edits' },
   'room.directive': { part: 'room-notes', name: 'Edit-offer requests' },
   'room.category-search': { part: 'room-notes', name: 'Category search results' },
+  'requested.measure': { part: 'requested', name: 'Measurement results' },
   'room.passage-search': { part: 'room-notes', name: 'Passage search results' },
   'context.excerpt': { part: 'excerpt-context', name: 'Excerpt or room subject' },
   'context.updates': { part: 'excerpt-context', name: 'Excerpt and context updates' },
@@ -51,7 +52,7 @@ export type WorkshopContextTallyPiece = keyof typeof WORKSHOP_CONTEXT_TALLY_PIEC
 export const isWorkshopContextTallyPiece = (id: string): id is WorkshopContextTallyPiece =>
   Object.prototype.hasOwnProperty.call(WORKSHOP_CONTEXT_TALLY_PIECES, id);
 
-/** One run's measure of its opening message. Minted per run by the room handler. */
+/** One run's measure of its opening message and admitted measurement frames. Minted per run by the room handler. */
 export class WorkshopContextTallyRecorder {
   private readonly pieces = new Map<WorkshopContextTallyPiece, number>();
 

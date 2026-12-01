@@ -8,17 +8,18 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { PASSAGE_SEARCH_ENDINGS, PASSAGE_SEARCH_REFUSALS, type PassageSearchRefusalReason } from '@services/search/passage/PassageSearchContracts';
 import { describePassageSearchEnding, describePassageSearchLeftOut, passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
-import { passageSearchRequestRefusal, type PassageSearchRequest, type PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
-import type { PassageSearchEditorSnapshot, PassageSearchScopeFilesOutcome } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { ProjectScope, ProjectScopeFault } from '@/application/services/projectScopes/ProjectScope';
+import type { ProjectScopeEditorSnapshot, ProjectScopeFilesOutcome } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 const bounds = PROMPT_BUDGETS.passageSearch;
 const QUESTION = 'Find every time the Cat grins.';
 const FILE = { identity: '/book/1.md', displayPath: '1.md', absolutePath: '/book/1.md', text: 'The Cat grinned.', lineOffset: 0, lines: 'document' as const };
-const GROUP: PassageSearchScope = { kind: 'group', group: 'chapters' };
+const GROUP: ProjectScope = { kind: 'group', group: 'chapters' };
 
-function createEngine(options: { model?: string | undefined; resolved?: PassageSearchScopeFilesOutcome } = {}) {
+function createEngine(options: { model?: string | undefined; resolved?: ProjectScopeFilesOutcome } = {}) {
   const order: string[] = [];
-  const resolve = jest.fn(async (_scopes: readonly PassageSearchScope[], _editor: PassageSearchEditorSnapshot): Promise<PassageSearchScopeFilesOutcome> => {
+  const resolve = jest.fn(async (_scopes: readonly ProjectScope[], _editor: ProjectScopeEditorSnapshot): Promise<ProjectScopeFilesOutcome> => {
     order.push('files');
     return options.resolved ?? { kind: 'files', files: [FILE], leftOut: [{ identity: '/book/x.md', reason: 'unreadable' }] };
   });
@@ -55,7 +56,7 @@ describe('ProjectPassageSearchEngine.plan', () => {
     const outcome = await engine.plan(request({ question: `  ${QUESTION}\n`, organize: true }));
     expect(outcome).toEqual({ kind: 'planned', plan: { planKey: 'key' } });
     expect(order).toEqual(['editor', 'model', 'files']);
-    expect(resolve).toHaveBeenCalledWith([GROUP], editorNow.mock.results[0].value);
+    expect(resolve).toHaveBeenCalledWith([GROUP], editorNow.mock.results[0].value, bounds);
     expect(service.plan).toHaveBeenCalledWith({
       model: 'placeholder/passage-model',
       question: QUESTION,
@@ -101,11 +102,14 @@ describe('ProjectPassageSearchEngine.plan', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
-  it.each<PassageSearchRefusalReason>([
-    'too-many-files', 'file-too-large', 'unknown-file', 'ambiguous-file', 'no-selection', 'no-active-file', 'catalog-unreadable'
-  ])('passes on the scope reader\'s %s', async (reason) => {
-    const { engine, service } = createEngine({ resolved: { kind: 'refused', refusal: passageSearchRefusal(reason, 3) } });
-    expect(await refusalOf(engine, request())).toBe(reason);
+  it.each<ProjectScopeFault>([
+    { reason: 'too-many-files', count: bounds.files + 1, limit: bounds.files },
+    { reason: 'file-too-large', count: 3, largestBytes: bounds.fileBytes + 1, limit: bounds.fileBytes },
+    { reason: 'unknown-file' }, { reason: 'ambiguous-file' }, { reason: 'no-selection' },
+    { reason: 'no-active-file' }, { reason: 'catalog-unreadable' }
+  ])("passes on the scope reader's $reason", async (refusal) => {
+    const { engine, service } = createEngine({ resolved: { kind: 'refused', refusal } });
+    expect(await refusalOf(engine, request())).toBe(refusal.reason);
     expect(service.plan).not.toHaveBeenCalled();
   });
 

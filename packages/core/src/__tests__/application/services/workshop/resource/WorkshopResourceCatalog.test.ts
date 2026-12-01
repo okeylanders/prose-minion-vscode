@@ -11,7 +11,7 @@ import type { LogSink } from '@/platform';
 import type { WorkshopCapabilityRequest } from '@shared/types/workshopCapabilities';
 import { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 import { WorkshopResourceCapability } from '@/application/services/workshop/WorkshopResourceCapability';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { aliceProject, type AliceProjectOptions } from '../../contextPaths/aliceProject';
 
 type CatalogRequest = Extract<WorkshopCapabilityRequest, { capability: 'resource.catalog' }>;
@@ -128,7 +128,8 @@ describe('a narrowed group in the inventory', () => {
     expect(result.content).toContain('- Drafts/chapter-1*.md finds 3 files of chapters.');
     const listed = entries(result.content).map((line) => /`([^`]+)`/.exec(line)![1]);
     // The search's own resolution of the same narrowing reads the same files, in the same order.
-    const scopeFiles = new PassageSearchScopeFiles({
+    const scopeFiles = new ProjectScopeFiles({
+      limits: PROMPT_BUDGETS.passageSearch,
       listing: setup.resolver,
       fileSystem: { readFile: async () => new TextEncoder().encode('The Rabbit hurried.'), stat: setup.alice.fileSystem.stat },
       workspace: setup.alice.workspace,

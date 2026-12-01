@@ -35,6 +35,10 @@ import {
   WORKSHOP_LOCATIONS_FIELD_POLICY
 } from '@/application/services/workshop/locations/WorkshopLocationsXmlCodec';
 import { workshopResourceInstructionLines } from '@/application/services/workshop/WorkshopResourceInstruction';
+import {
+  inspectWorkshopMeasureCall,
+  WORKSHOP_MEASURE_FIELD_POLICY
+} from '@/application/services/workshop/measure/WorkshopMeasureXmlCodec';
 import { inspectWorkshopProblemsCall } from '@/application/services/workshop/problems/WorkshopProblemsXmlCodec';
 import type { WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import { countWords } from '@/utils/textUtils';
@@ -48,12 +52,14 @@ export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy 
     WORKSHOP_LENS_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_HISTORY_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_LOCATIONS_FIELD_POLICY.repeatable(operation, field) ||
-    WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field),
+    WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field) ||
+    WORKSHOP_MEASURE_FIELD_POLICY.repeatable(operation, field),
   attributes: (operation, field) => [
     ...WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_HISTORY_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_LOCATIONS_FIELD_POLICY.attributes(operation, field),
-    ...WORKSHOP_RESOURCE_FIELD_POLICY.attributes(operation, field)
+    ...WORKSHOP_RESOURCE_FIELD_POLICY.attributes(operation, field),
+    ...WORKSHOP_MEASURE_FIELD_POLICY.attributes(operation, field)
   ]
 };
 
@@ -108,6 +114,8 @@ export type WorkshopCapabilityRejectionReason =
   | 'invalid-memory-id'
   | 'too-many-memories'
   | 'duplicate-memory'
+  // A measure result continuation must be the only field in its call.
+  | 'invalid-cursor'
   // A listing's `<page>` (ADR 2026-11-17 D10; WorkshopCapabilityPaging).
   | 'invalid-page'
   // The lens library (ADR 2026-11-17 D18; lens/WorkshopLensXmlCodec).
@@ -235,6 +243,11 @@ export class WorkshopCapabilityXmlCodec {
       case 'locations.folders':
       case 'locations.check':
         return inspectWorkshopLocationsCall(operation, document);
+      case 'measure.stats':
+      case 'measure.flags':
+      case 'measure.frequency':
+      case 'measure.search':
+        return inspectWorkshopMeasureCall(operation, document);
       case 'problems.read':
         return inspectWorkshopProblemsCall(document);
       default:

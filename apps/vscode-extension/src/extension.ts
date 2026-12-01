@@ -30,6 +30,7 @@ import {
   StandardsService,
   ToolOptionsProvider,
   ProseStatsService,
+  ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
   AssistantToolService,
@@ -99,7 +100,8 @@ import {
   liveCatalogFacts,
   PassageSearchService,
   PassageSearchModelOrganizer,
-  PassageSearchScopeFiles,
+  ProjectScopeFiles,
+  PROMPT_BUDGETS,
   ProjectPassageSearchEngine,
   PassageSearchReportExport,
   ProjectWorkshopCategorySearch,
@@ -528,14 +530,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // scopes through the resolver's authoritative listing and prices a plan from the live catalog; callers own consent.
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
   const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
-  const paidSearchScopes = new PassageSearchScopeFiles({
+  const projectScopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: contextResourceResolver,
     fileSystem: platform.fileSystem,
     workspace: platform.workspace,
     editor: editorContext
   });
+  const workshopMeasures = new ProjectWorkshopMeasures(
+    projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService
+  );
   const passageSearchEngine = new ProjectPassageSearchEngine(
-    paidSearchScopes,
+    projectScopeFiles,
     new PassageSearchService(
       aiResourceManager,
       resourceLoader.getPromptLoader(),
@@ -564,6 +570,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     dictionaryHistoryStore,
     contextAssistantService,
     proseStatsService,
+    workshopMeasures,
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,
@@ -705,7 +712,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopHelpReference,
       workshopHistoryPorts,
       { scan: projectFolderScan, checker: contextPathChecker },
-      { intake: fileAuthority, reader: workshopProblemsReader }
+      { intake: fileAuthority, reader: workshopProblemsReader },
+      windowServices.workshopMeasures
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -793,7 +801,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         engine: passageSearchEngine,
         listing: contextResourceResolver,
         reports: workshopPassageSearchReports,
-        category: new ProjectWorkshopCategorySearch(paidSearchScopes, categorySearchService, workshopPassageSearchReports)
+        category: new ProjectWorkshopCategorySearch(projectScopeFiles, categorySearchService, workshopPassageSearchReports)
       }
     };
     return coreServices;

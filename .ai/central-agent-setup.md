@@ -1774,6 +1774,22 @@ changes, run `node apps/vscode-extension/scripts/generate-help-tables.js`.
 - **Logs** carry the operation, counts and the host's section ids, never
   the query.
 
+### Workshop persona measures
+
+`measure.stats`, `measure.flags`, `measure.frequency` and `measure.search` share one
+persona-only grammar. Both the native translator and the tool-use examples go through
+`WorkshopMeasureXmlCodec`. A file key must belong to its configured group. The host
+supplies the pinned excerpt and the Selected Text actually attached to the triggering
+writer message. Code adding a source or field must extend both the XML/native tests
+and the grammar sync test. [Family ADR, D1–D3](docs/adr/2026-11-30-workshop-persona-measures.md)
+
+Keep the per-turn code under `application/services/workshop/measure/`. List new
+modules in `WORKSHOP_MEASURE_MODULES` in `boundaries.test.ts`. `extension.ts`
+builds the window's `ProjectWorkshopMeasures` once and passes the same read-only
+port to each room's persona factory. Use the existing participant commit to publish
+admitted results, and tally the delivered frame under Requested content. Logs carry
+operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
+
 ### Workshop Lens Reads
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
@@ -3589,7 +3605,9 @@ engine behind it, or anything that reads, prices or organizes its results.
 A persona's request for a search is **Workshop Passage Search Requests**.
 
 - **One engine, callers own consent (P3).** `PassageSearchEngine`
-  (`application/services/passageSearch/`) resolves scopes;
+  (`application/services/passageSearch/`) resolves scopes through the window's
+  `ProjectScopeFiles` (`application/services/projectScopes/`), shared with the
+  Workshop Category Search card;
   `PassageSearchService` (`infrastructure/api/services/search/passage/`)
   does the model work. It is built once in `extension.ts`, in
   `CoreServices`. It asks the writer nothing.
@@ -3617,7 +3635,7 @@ A persona's request for a search is **Workshop Passage Search Requests**.
     match; a failed scan refuses.
   - Active file and selection read the *current* editor once, at the top
     of `plan`. An exterior file shows its name only
-    (`passageSearchDisplayLabel`).
+    (`projectScopeDisplayLabel`).
 - **Quotes, not offsets.** Each call returns quoted instances.
   - `anchorQuote` places each in its own chunk. Unanchored and ambiguous
     quotes are dropped and counted.

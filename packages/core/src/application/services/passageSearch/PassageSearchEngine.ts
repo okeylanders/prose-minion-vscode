@@ -17,6 +17,7 @@
  * Logs carry counts and closed reasons only (D22).
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { LogSink } from '@/platform';
 import type {
   PassageSearchPlan,
@@ -29,7 +30,7 @@ import type { PassageSearchOrganizePlan, PassageSearchOrganizePlanOutcome } from
 import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import type { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
-import type { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 export interface PassageSearchEngine {
   /** Resolve, read, chunk and price: the plan, or a refusal in host words. Sends nothing to a model. */
@@ -49,7 +50,7 @@ export type PassageSearchModelWork = Pick<PassageSearchService, 'model' | 'plan'
 
 export class ProjectPassageSearchEngine implements PassageSearchEngine {
   constructor(
-    private readonly scopeFiles: Pick<PassageSearchScopeFiles, 'editorNow' | 'resolve'>,
+    private readonly scopeFiles: Pick<ProjectScopeFiles, 'editorNow' | 'resolve'>,
     private readonly service: PassageSearchModelWork,
     private readonly log: LogSink
   ) {}
@@ -66,9 +67,10 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
     if (!model) {
       return this.refused(passageSearchRefusal('no-key'), request);
     }
-    const resolved = await this.scopeFiles.resolve(request.scopes, editor);
+    const resolved = await this.scopeFiles.resolve(request.scopes, editor, PROMPT_BUDGETS.passageSearch);
     if (resolved.kind === 'refused') {
-      return this.refused(resolved.refusal, request);
+      const { reason, count } = resolved.refusal;
+      return this.refused(passageSearchRefusal(reason, count), request);
     }
     if (resolved.files.length === 0) {
       return this.refused(passageSearchRefusal('no-files'), request);

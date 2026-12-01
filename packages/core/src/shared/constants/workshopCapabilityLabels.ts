@@ -47,6 +47,8 @@ export function workshopCapabilityFamilyLabel(
       return 'File History';
     case 'locations':
       return 'Context Paths';
+    case 'measure':
+      return 'Prose Measures';
     case 'problems':
       return 'File Problems';
     case 'analysis':

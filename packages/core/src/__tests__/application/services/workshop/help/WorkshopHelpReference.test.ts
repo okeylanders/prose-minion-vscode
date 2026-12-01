@@ -59,6 +59,23 @@ describe('the shipped help reference', () => {
     expect(result.content!.indexOf(sections[0])).toBeLessThan(result.content!.indexOf(sections[2]));
   });
 
+  it('finds and reads the measure instructions by their stable section id', async () => {
+    const { reference, capability } = await realReference();
+    const index = (await reference.load())!.sections;
+    const id = 'workshop#measuring-prose';
+    expect(searchWorkshopHelp(index, 'Measuring prose').hits[0].id).toBe(id);
+    const result = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('publishing standard in Settings');
+    expect(result.content).toContain('pause lengths in words');
+    expect(result.content).toContain('Phrases and clusters stay within their source');
+    expect(result.content).toContain('Each page uses the original measurement');
+    expect(result.content).toContain('Those counts cover the retained portion');
+    expect(result.content).toContain('catalog path in place of the excerpt');
+    expect(result.content).toContain('the shared words count again');
+    expect(result.content).toContain("Once the persona's reply commits");
+  });
+
   it('finds the instructions for asking a Workshop persona to highlight passages', async () => {
     const { reference, capability } = await realReference();
     const loaded = await reference.load();
