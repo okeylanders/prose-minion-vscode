@@ -4,6 +4,13 @@ const { compilerOptions } = require('./tsconfig.base.json');
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'ts-jest',
+  // The small pronunciation fallback ships as ESM. Exercise its real JS in CommonJS Jest.
+  transform: {
+    [String.raw`[/\\]node_modules[/\\]syllable[/\\][^/\\]+\.js$`]: ['ts-jest', {
+      tsconfig: { allowJs: true, module: 'commonjs', esModuleInterop: true, target: 'ES2020' },
+    }],
+  },
+  transformIgnorePatterns: ['/node_modules/(?!syllable/)', '\\.pnp\\.[^\\/]+$'],
   // Default env is node; the 8 hook tests that need a DOM opt in per-file via a
   // `/** @jest-environment jsdom */` docblock (PR #60 review #8).
   testEnvironment: 'node',

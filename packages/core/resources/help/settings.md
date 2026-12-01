@@ -90,6 +90,12 @@
 | --- | --- | --- | --- |
 | proseMinion.proofread.wordList | array | [] | Names and invented words **Prose Minion: Proofread** accepts as spelled: never flagged as a spelling or wrong word, in any case or with a possessive (*Dinah's*), and never flagged as a variant of another name or as a word spelled two ways. An entry of several words counts word by word. Set it in your workspace settings to keep a list per project. |
 
+## Setting cadence pronunciations
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.cadence.pronunciations | object | {} | Pronunciations for cadence in this project. In Workspace Settings (JSON), map a name to CMU ARPABET sounds, for example `{"Dinah":"D AY1 N AH0"}`. Give each vowel a stress digit: 0 for unstressed, 1 for primary or 2 for secondary stress. All folders in the workspace share this list. |
+
 ## Setting proofread reasoning
 
 | Key | Type | Default | Description |

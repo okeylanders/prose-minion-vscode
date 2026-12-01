@@ -460,6 +460,15 @@
           "markdownDescription": "Names and invented words **Prose Minion: Proofread** accepts as spelled: never flagged as a spelling or wrong word, in any case or with a possessive (*Dinah's*), and never flagged as a variant of another name or as a word spelled two ways. An entry of several words counts word by word. Set it in your workspace settings to keep a list per project.",
           "order": 5.5
         },
+        "proseMinion.cadence.pronunciations": {
+          "type": "object",
+          "scope": "window",
+          "default": {},
+          "additionalProperties": { "type": "string" },
+          "maxProperties": 128,
+          "markdownDescription": "Pronunciations for cadence in this project. In Workspace Settings (JSON), map a name to CMU ARPABET sounds, for example `{\"Dinah\":\"D AY1 N AH0\"}`. Give each vowel a stress digit: 0 for unstressed, 1 for primary or 2 for secondary stress. All folders in the workspace share this list.",
+          "order": 5.51
+        },
         "proseMinion.proofread.reasoning": {
           "type": "string",
           "enum": ["off", "light", "standard", "deep"],
@@ -992,15 +1001,17 @@
     "vscode:prepublish": "npm run build",
     "clean:dist": "node ./scripts/clean-dist.js",
     "copy:resources": "node ./scripts/copy-resources.js",
+    "generate:cadence": "node ./scripts/generate-cadence-table.mjs",
     "verify:bundle": "node ./scripts/verify-bundle.js",
-    "build": "npm run clean:dist && npm run copy:resources && webpack --mode production && npm run verify:bundle",
-    "watch": "npm run copy:resources && webpack --mode development --watch",
+    "build": "npm run clean:dist && npm run copy:resources && npm run generate:cadence && webpack --mode production && npm run verify:bundle",
+    "watch": "npm run copy:resources && npm run generate:cadence && webpack --mode development --watch",
     "package": "vsce package --no-dependencies"
   },
   "dependencies": {
     "@prose-minion/core": "*"
   },
   "devDependencies": {
+    "cmu-pronouncing-dictionary": "3.0.0",
     "@types/vscode": "^1.75.0",
     "@vscode/vsce": "^3.9.2",
     "autoprefixer": "^10.4.0",
