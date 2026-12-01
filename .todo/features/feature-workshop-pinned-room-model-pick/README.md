@@ -1,7 +1,7 @@
 # Feature #52: Picking a Model in a Pinned Room Changes the Room's Model
 
 **Date Identified:** 2026-12-01
-**Status:** Idea. Small. Leans below; P1 and P2 open.
+**Status:** Idea, decided (Okey, 2026-12-01). Small.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "when clicking to change a model in the workshop tab. If that tab has the model pinned, the change is ignored. The user has to remember to unpin before changing. … It's confusing."
 
@@ -19,9 +19,9 @@
 - **An unpinned room is unchanged:** a pick changes the Workshop setting, as today.
 - A model change starts a new cache. The picker already says so for a speed change; say it for a model change in a pinned room too.
 
-## Open questions
+## Decisions (Okey, 2026-12-01: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | P1 | In a pinned room, does a pick re-pin the room, ask each time, or unpin and change the setting? | Re-pin. The pin means "this room's model"; the picker should change what the chip shows. Asking every time adds a step to the common case. |
 | P2 | Does a pick in a pinned room also change the Workshop setting? | No. That's what Settings and unpinned rooms are for. |

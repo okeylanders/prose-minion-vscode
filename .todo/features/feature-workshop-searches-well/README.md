@@ -1,7 +1,7 @@
 # Feature #57: A "Searched" Well Beside "Read In"
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, still forming (Okey: "I'm still thinking about this"). S1–S4 open.
+**Status:** Idea, decided (Okey, 2026-12-01: Ada's leans on S1–S4). Small to medium.
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "we should have another well below the read in, that lists the searches the model has done. … passage search, session search, and (maybe) the deterministic tool calls that we are doing now. Not file/catalog searches."
 
@@ -23,9 +23,9 @@
 - **Not file or catalog searches** (`resource.search`, `resource.catalog`), as Okey said.
 - **Read from the ledger,** like Read in: no new session field.
 
-## Open questions
+## Decisions (Okey, 2026-12-01: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | S1 | Which kinds? | Passage Search, Category Search and session search first; measures as a second step if the well stays useful. |
 | S2 | Grouped by kind, or in time order? | Time order, like Read in. Each row shows its kind. |
@@ -34,7 +34,12 @@
 
 ## Completion criteria
 
-To be written once Okey settles S1–S4.
+- [ ] A Searched well under Read in lists each Passage Search, Category Search and session search a persona ran, in time order, with kind, a one-line ask, when, by whom and counts (tests).
+- [ ] A card left un-run doesn't appear; file and catalog searches never do (tests).
+- [ ] Pressing a row reaches its card or turn (test).
+- [ ] It's read from the ledger, with no new session field. An older session shows its searches (test with a pre-feature fixture).
+- [ ] Measures join it only as a second step, once the well has proved useful.
+- [ ] The help section describes the well.
 
 ## Related files
 

@@ -1,7 +1,7 @@
 # Feature #55: Session Search Continues Past Its Limits
 
 **Date Identified:** 2026-12-01
-**Status:** Idea. Small to medium. SP1–SP2 open.
+**Status:** Idea, decided (Okey, 2026-12-01). Small to medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 
@@ -22,9 +22,9 @@
 - **Every continuation decodes as written;** the recall prompt sync test follows them.
 - **The cold-parse bound** applies per page, not per search.
 
-## Open questions
+## Decisions (Okey, 2026-12-01: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | SP1 | Page by sessions (older windows), by hits (beyond 20), or both? | By sessions. It's what the limits cut off. Hits stay ranked within a window. |
 | SP2 | Does the writer's own session browser search need paging too? | Separate. It lists through the store's `listPage` already; check its search on its own. |
