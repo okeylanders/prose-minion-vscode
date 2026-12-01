@@ -93,7 +93,7 @@ Several of these notes still carry their build-time status line (for example
 | 11 | Basic WYSIWYG Markdown editor | Medium | Large; ADR first. | [markdown writing editor](feature-markdown-writing-editor/README.md) |
 | 13+ | Lexical Gravity fix 4 and the helper's repair | — | Deferred pending recurrence. The existing repair passed its 30 regression tests on 2026-11-27. | [tech debt](../tech-debt/2026-11-09-lexical-gravity-reads-json-without-repair.md) |
 | 17 | Compaction that keeps the whole history | High | Epic. | [compaction keeps history](feature-workshop-compaction-keeps-history/README.md) |
-| 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. | [session summary](feature-workshop-session-summary/README.md) |
+| 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. A summary holds topics discussed and changes performed, with the changes listed by the host from the ledger (Okey, 2026-12-01). | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
 | 31 (rest) | Cadence: the sidebar tool (C) and the chapter pass (D) | Medium | `measure.cadence` ships in 2.18. **C's design is approved** (Okey, 2026-12-01, Q1–Q10 as recommended; [design](feature-read-aloud-cadence/design.md), [Listen prompt draft](feature-read-aloud-cadence/listen-prompt/README.md)). **Build kickoff written** ([C0–C4](feature-read-aloud-cadence/c-kickoff-prompt.md), Astra, after B3c), for 2.18. D leans toward a Lightbox lane (R7), after C. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
@@ -102,6 +102,12 @@ Several of these notes still carry their build-time status line (for example
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
 | 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
+| 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
+| 53 | The model picker's run settings stand apart from the list | Low | Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
+| 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
+| 55 | Session search (`transcript.search`) continues past its limits with `<page>` | Medium | Small to medium; decided: pages by older session windows. The writer's browser is checked separately. | [session search pages](feature-workshop-session-search-pages/README.md) |
+| 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
+| 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
