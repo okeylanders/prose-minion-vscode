@@ -102,12 +102,12 @@ Several of these notes still carry their build-time status line (for example
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
 | 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
-| 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | Small. Today the pick changes the setting and the room stays pinned, so it looks ignored. P1 and P2 open. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
+| 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
 | 53 | The model picker's run settings stand apart from the list | Low | Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
-| 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | Small. Today CSS hides it when the cache line is cold and at narrow widths. N1 open (also Alt/Option+Enter?). | [newline hint](feature-workshop-composer-newline-hint/README.md) |
-| 55 | Session search (`transcript.search`) continues past its limits with `<page>` | Medium | Small to medium. Follows Okey's #348 limits. SP1 and SP2 open. | [session search pages](feature-workshop-session-search-pages/README.md) |
-| 56 | Remove all context files in a room with no messages yet | Medium | Small. One room operation; the pinned list is unchanged. R1–R3 open. | [remove all](feature-workshop-context-remove-all/README.md) |
-| 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Idea, still forming. S1–S4 open. | [searches well](feature-workshop-searches-well/README.md) |
+| 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
+| 55 | Session search (`transcript.search`) continues past its limits with `<page>` | Medium | Small to medium; decided: pages by older session windows. The writer's browser is checked separately. | [session search pages](feature-workshop-session-search-pages/README.md) |
+| 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
+| 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
