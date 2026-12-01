@@ -1,6 +1,6 @@
 # Epic: Persona Measures, then Scansion
 
-**Status:** A0 design prepared on `sprint/persona-measures-00-design`. The unattended run continues through B2. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Implementation runway](runway.md) · [Questions for Okey](questions-for-okey.md)
+**Status:** Step 1 (A0–A3) implemented for independent release review on `epic/persona-measures`. Scansion continues separately from the A3 merge on `epic/persona-measures-scansion`. [ADR](../../../docs/adr/2026-11-30-workshop-persona-measures.md) · [Implementation runway](runway.md) · [Questions for Okey](questions-for-okey.md)
 **Priority:** Medium
 **Goal:** Personas quote exact numbers instead of estimating them. First the measures Prose Minion already has (step 1), then a measured scansion of the prose: syllables, stress and cadence (step 2).
 **Notes:** [#35 Personas run the deterministic measures](../../features/feature-workshop-persona-measures/README.md) · [#31 Read Aloud: measured cadence](../../features/feature-read-aloud-cadence/README.md)

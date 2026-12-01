@@ -58,20 +58,36 @@ describe('the extent of Selected Text a measure actually received', () => {
     const count = PROMPT_BUDGETS.workshopMeasure.rows + 2;
     const clipped = { content: 'Tea. '.repeat(count), truncation: { keptWords: count, totalWords: count + 7 } };
     const { capability, session, run } = statsRoom([clipped]);
-    const { evidence } = await capability.fulfill({ capability: 'measure.stats', view: 'sentences', scopes: [{ kind: 'selectedText' }] });
-    const cursor = /&lt;cursor&gt;([^&]+)&lt;\/cursor&gt;/.exec(evidence)?.[1];
-    if (!cursor) { throw new Error('The first page must carry a continuation'); }
-    const last = await capability.fulfill({ capability: 'measure.stats', cursor });
-    expect(last.evidence).toContain(`attached slice (${count} of ${count + 7} words)`);
-    expect(last.evidence).toContain('status="partial"');
-    expect(last.evidence).not.toContain('&lt;cursor&gt;');
+    const window = { contextLength: 4_000, requestTokens: 0, outputTokens: 0, headroomTokens: 0, freeInputTokens: 1_400 };
+    let page = await capability.fulfill({ capability: 'measure.stats', view: 'sentences', scopes: [{ kind: 'selectedText' }] }, window);
+    const sentenceIds: string[] = [];
+    const hints = new Set<string>();
+    for (;;) {
+      expect(page.evidence).toContain(`attached slice (${count} of ${count + 7} words)`);
+      expect(page.evidence).toContain('status="partial"');
+      const content = session.readRoomLedger().at(-1)!.content;
+      sentenceIds.push(...content.match(/^F1:S\d+/gm) ?? []);
+      const hint = content.split('\n').find(line => line.startsWith('<prose-minion-tool-call'));
+      if (!hint) {
+        expect(page.evidence).not.toContain('&lt;cursor&gt;');
+        break;
+      }
+      expect(hints.has(hint)).toBe(false);
+      hints.add(hint);
+      expect(hints.size).toBeLessThanOrEqual(count);
+      const decoded = capability.inspectRequest(hint);
+      if (decoded.kind !== 'request') { throw new Error('Could not decode the printed continuation'); }
+      page = await capability.fulfill(decoded.request, window);
+    }
+    expect(hints.size).toBeGreaterThan(0);
+    expect(sentenceIds).toEqual(Array.from({ length: count }, (_, index) => `F1:S${index + 1}`));
     expect(run).toHaveBeenCalledTimes(1);
 
-    const unrelated = await capability.fulfill({ capability: 'measure.stats', scopes: [{ kind: 'excerpt' }] });
+    const unrelated = await capability.fulfill({ capability: 'measure.stats', view: 'sentences', scopes: [{ kind: 'excerpt' }] });
     expect(unrelated.evidence).toContain('status="success"');
     expect(session.readRoomLedger().at(-1)?.capability?.metadata).not.toHaveProperty('clippedSelections');
     const complete = statsRoom([{ content: 'Whole selection.' }]);
-    const measured = await complete.capability.fulfill({ capability: 'measure.stats', scopes: [{ kind: 'selectedText' }] });
+    const measured = await complete.capability.fulfill({ capability: 'measure.stats', view: 'sentences', scopes: [{ kind: 'selectedText' }] });
     expect(measured.evidence).toContain('status="success"');
     expect(measured.evidence).not.toContain('clipped');
   });

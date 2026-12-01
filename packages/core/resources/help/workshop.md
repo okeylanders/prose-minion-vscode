@@ -180,6 +180,12 @@ Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to 
 
 ## Measuring prose
 
-Ask a Workshop host or guest “How often do I use *just* in this excerpt?” or “Which sentences in my Selected Text are longest?” The persona can report word, sentence and paragraph counts, list sentence lengths, count style flags, rank frequent words or count occurrences of a word or phrase. These local measurements use one of the persona's tool calls for the turn and incur no extra model charge. Prose statistics use the publishing standard in Settings when it applies.
+Ask a Workshop host or guest “How often do I use *just* in this excerpt and the chapters folder?” or “Where do my sentences get long in the Selected Text?” Each measurement uses one of the persona's tool calls for the turn and incurs no extra model charge. Name the pinned excerpt, attach Selected Text to the message, or identify a configured group or file. You can combine sources, including more than one Selected Text attachment, and narrow a group to matching files. Overlapping group and file choices count the same file once. The report tells you how many sources it measured and how many it could not read.
 
-Name the pinned excerpt, attach Selected Text to the message, or identify a configured context group or file. If a long selection was clipped when attached, its result says how many words were kept out of the original selection. Its measurements cover the attached portion. A request can combine sources or narrow a group to matching files. For a long table the persona can continue through further rows in the same turn. Once the persona's reply commits, its successful measurements are available to other participants in the room.
+If a long selection was clipped when attached, its result says how many words were kept out of the original selection. Its measurements cover the attached portion.
+
+- **Prose statistics** gives the totals and readability measures. It uses the publishing standard in Settings when a genre comparison is available. Ask for the sentence table to see each line's source and sentence ID, excerpt, word count and pause lengths in words. A comma, semicolon, en dash, em dash or sentence-ending mark can end a pause unit. A hyphenated word stays together.
+- **Style flags** gives the types detected with their counts and examples. **Word frequency** gives ranked counts and the lists enabled in your frequency settings, such as parts of speech and repeated word pairs.
+- **Word search** finds occurrences in context and groups nearby matches. It follows your Word Search settings for case sensitivity, surrounding words and clusters. Phrases and clusters stay within their source.
+
+The persona can continue through a long table in the same turn. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.

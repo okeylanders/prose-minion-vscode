@@ -27,6 +27,7 @@ describe('measure grammar', () => {
         { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }, { kind: 'excerpt' }
       ], targets: ['just', 'white rabbit'] } }
     ]);
+    expect(prompt).toContain(`up to ${limits.rows} complete rows`);
     expect(prompt).toContain(`up to ${limits.scopes} scope elements`);
     expect(prompt).toContain(`up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`);
   });

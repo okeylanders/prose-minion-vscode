@@ -407,7 +407,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
 
     const evidence = this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls);
     if (workshopCapabilityFamily(request.capability) === 'measure') {
-      recordDelivery = () => this.turn.contextTally?.add('requested.measure', evidence);
+      const issueNextCursor = recordDelivery;
+      recordDelivery = () => {
+        issueNextCursor?.();
+        this.turn.contextTally?.add('requested.measure', evidence);
+      };
     }
     return {
       evidence,
@@ -943,7 +947,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'measure.frequency':
       case 'measure.search':
         return this.measureCapability.fulfill(request, window, result =>
-          estimateTextTokens(this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls)));
+          estimateTextTokens(this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls)), stageReadDelivery);
       case 'problems.read':
         return this.problemsCapability.fulfill(request, window, result =>
           estimateTextTokens(this.formatEvidence(result, this.turn.excerptVersion, unrunNativeCalls)));
