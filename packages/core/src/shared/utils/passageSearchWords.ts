@@ -38,7 +38,9 @@ export function passageSearchRetryLabel(missingReads: number, estimate?: Pick<Pa
 }
 
 export function passageSearchChangedFilesLine(files?: readonly string[]): string | undefined {
-  if (!files?.length) return undefined;
+  if (!files?.length) {
+    return undefined;
+  }
   const shown = files.slice(0, PROMPT_BUDGETS.passageSearch.unsearchedFilesShown);
   const extra = files.length - shown.length;
   return `Changed since the search and excluded from this retry: ${shown.join(', ')}${extra ? ` and ${number(extra)} more` : ''}.`;

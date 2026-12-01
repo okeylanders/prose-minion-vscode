@@ -118,7 +118,9 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
 
   async run(plan: PassageSearchPlan, options?: PassageSearchRunOptions): Promise<PassageSearchResult> {
     const result = await this.service.run(plan, options);
-    if (plan.retry) return mergePassageSearchRecovery(plan.retry, result);
+    if (plan.retry) {
+      return mergePassageSearchRecovery(plan.retry, result);
+    }
     return result.reads?.some(read => read.outcome !== 'answered') ? { ...result, sourcePlan: plan } : result;
   }
 

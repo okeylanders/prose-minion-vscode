@@ -139,7 +139,9 @@ export class ProjectScopeFiles {
         try {
           return await this.sizeOf(file);
         } catch (error) {
-          if (onlyIdentities && error instanceof Refused) return Infinity;
+          if (onlyIdentities && error instanceof Refused) {
+            return Infinity;
+          }
           throw error;
         }
       }));
@@ -224,7 +226,9 @@ export class ProjectScopeFiles {
         // A recovery can still verify the other original identities when this scope has disappeared.
         const unavailable = error instanceof Refused
           && ['no-selection', 'no-active-file', 'unknown-file', 'ambiguous-file'].includes(error.refusal.reason);
-        if (!only || !unavailable) throw error;
+        if (!only || !unavailable) {
+          throw error;
+        }
       }
     }
     return [...named.values()];
@@ -276,7 +280,9 @@ export class ProjectScopeFiles {
     }
     // The size was checked from the listing; a file that grew since is refused by the bound, not read past it.
     if (bytes.byteLength > maxBytes) {
-      if (omitOversize) return undefined;
+      if (omitOversize) {
+        return undefined;
+      }
       throw new Refused({ reason: 'file-too-large', count: 1, largestBytes: bytes.byteLength, limit: maxBytes });
     }
     try {

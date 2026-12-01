@@ -66,7 +66,9 @@ export function mergePassageSearchRecovery(retry: PassageSearchRetry, latest: Pa
   const calls = passageSearchReadCounts(reads, previous.calls.dispatched + latest.calls.dispatched);
   const searched = { full: 0, partial: 0, none: 0 };
   const planned = passageSearchReadCoverage(original, merged.files, reads);
-  for (const file of planned) searched[file.searched] += 1;
+  for (const file of planned) {
+    searched[file.searched] += 1;
+  }
   const dropped = { ...previous.dropped };
   for (const reason of Object.keys(dropped) as Array<keyof typeof dropped>) {
     dropped[reason] += latest.dropped[reason];

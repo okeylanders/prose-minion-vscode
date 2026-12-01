@@ -137,7 +137,9 @@ describe('ProjectPassageSearchEngine.planRetry', () => {
       files: [{ ...FILE, displayPath: '/book/1.md' }], leftOut: [], question: QUESTION, model: 'original-model',
       systemMessage: 'Find quotes.', facts: {}, organize: false
     });
-    if (built.kind !== 'planned') throw new Error('Expected a plan');
+    if (built.kind !== 'planned') {
+      throw new Error('Expected a plan');
+    }
     return resultOf([], {
       question: QUESTION, sourcePlan: built.plan,
       reads: [{ outcome: 'failed', reason: 'provider-error', admitted: true, cut: false }]
