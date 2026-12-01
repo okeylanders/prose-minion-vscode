@@ -75,9 +75,9 @@ Several of these notes still carry their build-time status line (for example
 
 | What | Status |
 |---|---|
-| The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out today. |
-
-Nothing else is being built.
+| The 2.17.0 release (`release/v2.17.0`) | Version bumped, changelog, README, tour and help updated; going out 2026-11-30. |
+| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35, then 31's engine and `measure.cadence` (A0–B2) | Astra, unattended, from 2026-11-30 ([addendum](../epics/epic-persona-measures-2026-11-27/unattended-addendum.md)). Merges each sprint into its epic branch once tests, lint and build pass; never into `main`. Stops before C (31's sidebar tool). |
+| 51's design | Fable, from 2026-11-30, committing to `main`. |
 
 ## ⏳ Not started
 
@@ -93,9 +93,8 @@ Nothing else is being built.
 | 17 | Compaction that keeps the whole history | High | Epic. | [compaction keeps history](feature-workshop-compaction-keeps-history/README.md) |
 | 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
-| 31 | Read Aloud: measured cadence | Medium | Step 2 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md), after 35 ships; R1–R4 decided. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
+| 31 (rest) | Read Aloud: the sidebar tool (C) and the chapter pass (D) | Medium | The engine and `measure.cadence` (B1–B2) are in the Persona Measures run. C needs design and Fable's Listen prompt; D's home is open. | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
-| 35 | Personas run the deterministic measures | Medium | Step 1 of the [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md); M1–M3 decided; kickoff prompt ready. | [persona measures](feature-workshop-persona-measures/README.md) |
 | 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
@@ -131,9 +130,9 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    during an import can keep sending the writer bio (tabs review, item 0).
    With it: the CI timing test that fails unrelated PRs, the Lexical
    Gravity log leak, and the draft lost when a gated send is refused.
-2. **The Persona Measures epic: 35, then 31.** Planned, with the
-   [kickoff prompt](../epics/epic-persona-measures-2026-11-27/kickoff-prompt.md)
-   ready.
+2. **The Persona Measures epic: 35, then 31.** A0–B2 running unattended
+   (Astra). Next: review it, merge step 1 to `main` and release, then
+   design 31's sidebar tool (C).
 3. **Everyday Conveniences, round three:** 50 (the Memory modal's settings
    link), 51 (after Fable's design), 32 (BYOK help, text drafted), 38's
    rest, and 3 with 18 (session names and summaries, more useful with
