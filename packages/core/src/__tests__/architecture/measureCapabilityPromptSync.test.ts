@@ -2,6 +2,8 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { translateWorkshopNativeToolCall } from '@/application/services/workshop/WorkshopNativeToolCallTranslator';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { countProseSentences } from '@/tools/measure/passageProseStats';
+import { measureSentences } from '@/tools/measure/measureSentences';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   getWorkshopPersona, WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH,
@@ -40,6 +42,16 @@ describe('measure grammar', () => {
       expect(instructions).toContain('runs locally without a separate model call');
       expect(instructions).toContain('adds billable input');
       expect(instructions).toContain('each Selected Text are independent sources');
+    }
+  });
+
+  it('explains the decimal boundary used by each statistics view to both the persona and the writer', () => {
+    const sample = 'Tea: 3.5 cups. Set it down. The clock read 4.15 now.';
+    expect(measureSentences(sample, 1)).toHaveLength(3);
+    expect(countProseSentences(sample)).toBe(5);
+    for (const instructions of [prompt, help]) {
+      expect(instructions).toContain('The sentence table keeps decimal numbers together.');
+      expect(instructions).toContain('The summary follows Metrics and counts a decimal point as a sentence boundary, so its sentence count can be higher.');
     }
   });
 

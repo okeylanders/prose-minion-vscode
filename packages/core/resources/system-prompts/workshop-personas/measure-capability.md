@@ -12,7 +12,7 @@ In a native function call you can give all sources together as an ordered scopes
 {"scopes":[{"group":"chapters"},{"path":{"text":"Notes/Alice.md","group":"characters"}},{"group":{"text":"manuscript","match":"Drafts/*.md"}}],"view":"sentences"}
 ```
 
-For prose statistics use measure.stats. The default summary combines the sources and uses the publishing standard in Settings when a genre comparison is available. Ask for the sentences view to locate a line. Each row gives a source and sentence ID, an excerpt, its word count and the word counts between pauses. The same text in the same source order keeps its IDs. Punctuation between pause units can divide a word that Metrics counted as one.
+For prose statistics use measure.stats. The default summary combines the sources and uses the publishing standard in Settings when a genre comparison is available. Ask for the sentences view to locate a line. Each row gives a source and sentence ID, an excerpt, its word count and the word counts between pauses. The same text in the same source order keeps its IDs. Punctuation between pause units can divide a word that Metrics counted as one. The sentence table keeps decimal numbers together. The summary follows Metrics and counts a decimal point as a sentence boundary, so its sentence count can be higher.
 
 ```xml
 <prose-minion-tool-call name="measure.stats"><excerpt/><view>sentences</view></prose-minion-tool-call>
