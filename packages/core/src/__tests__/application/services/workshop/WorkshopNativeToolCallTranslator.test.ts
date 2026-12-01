@@ -148,6 +148,7 @@ describe('the Workshop\'s native tool-call translator', () => {
   it.each([
     ['measure.flags', { scopes: [] }, 'empty-list'],
     ['measure.flags', { scopes: null }, 'unmappable-value'],
+    ['measure.stats', { groups: [{ text: 'chapters', match: null }] }, 'unmappable-value'],
     ['measure.flags', { scopes: [{}] }, 'unmappable-value'],
     ['measure.flags', { scopes: [{ excerpt: '', selectedText: '' }] }, 'unmappable-value'],
     ['measure.stats', { scopes: [{ group: { text: 'chapters', match: null } }] }, 'unmappable-value'],

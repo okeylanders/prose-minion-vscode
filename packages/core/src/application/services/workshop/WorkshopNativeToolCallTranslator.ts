@@ -202,7 +202,11 @@ function element(name: string, rule: WorkshopNativeCallFieldRule, value: unknown
   let text: string | undefined;
   const attributes: Array<readonly [string, string]> = [];
   for (const [key, inner] of Object.entries(value)) {
-    if (inner === null || inner === undefined) {continue;}
+    if (inner === null || inner === undefined) {
+      // Silently dropping a supplied narrowing would read the entire group.
+      if (key === 'match' && allowedAttributes.includes(key)) {throw new Untranslatable('unmappable-value');}
+      continue;
+    }
     if (textKeys.includes(key)) {
       if (text !== undefined) {throw new Untranslatable('duplicate-argument');}
       text = scalar(inner);
