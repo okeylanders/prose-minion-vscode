@@ -134,6 +134,9 @@ export const WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH =
 export const WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH =
   'workshop-personas/locations-capability.md';
 
+export const WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH =
+  'workshop-personas/measure-capability.md';
+
 /** Product help is available to every Workshop participant (ADR 2026-11-17 D23). */
 export const WORKSHOP_HELP_CAPABILITY_PROMPT_PATH =
   'workshop-personas/help-capability.md';
@@ -305,7 +308,7 @@ export function workshopPersonaSystemPromptPaths(
       : []),
     // Unconditional capability grammars for host and guest alike (ADR 2026-11-17 D16).
     ...(participant
-      ? [WORKSHOP_HELP_CAPABILITY_PROMPT_PATH, WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
+      ? [WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH, WORKSHOP_HELP_CAPABILITY_PROMPT_PATH, WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH, WORKSHOP_HISTORY_CAPABILITY_PROMPT_PATH, WORKSHOP_LENS_CAPABILITY_PROMPT_PATH]
       : []),
     WORKSHOP_INTERACTION_CONTRACT_PROMPT_PATH,

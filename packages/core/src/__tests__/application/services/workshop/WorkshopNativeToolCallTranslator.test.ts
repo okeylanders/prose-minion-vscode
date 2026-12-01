@@ -79,6 +79,21 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     args: { group: 'excerpt', from: '3F9A1C2B7E', to: 'current', startChange: 3, current: '0123456789ab' },
     request: { file: { kind: 'excerpt' }, from: '3f9a1c2b7e', to: { kind: 'current', fingerprint: '0123456789ab' }, startChange: 3 }
   },
+  'measure.stats': {
+    args: { excerpt: '', view: 'sentences' },
+    request: { scopes: [{ kind: 'excerpt' }], view: 'sentences' }
+  },
+  'measure.flags': {
+    args: { selectedText: '' }, request: { scopes: [{ kind: 'selectedText' }] }
+  },
+  'measure.frequency': {
+    args: { groups: [{ group: 'chapters', match: 'Drafts/*.md' }, 'characters'] },
+    request: { scopes: [{ kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }, { kind: 'group', group: 'characters' }] }
+  },
+  'measure.search': {
+    args: { paths: [{ group: 'chapters', path: 'Drafts/Tea.md' }], targets: ['just', 'white rabbit'] },
+    request: { scopes: [{ kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }], targets: ['just', 'white rabbit'] }
+  },
   'problems.read': {
     args: { group: 'chapters', path: 'Drafts/Looking-Glass.md', start: 17 },
     request: { file: { kind: 'configured', group: 'chapters', path: 'Drafts/Looking-Glass.md' }, start: 17 }
@@ -117,6 +132,33 @@ describe('the Workshop\'s native tool-call translator', () => {
       kind: 'request',
       request: { capability: 'dictionary.lookup', word: 'w', context: hostile, purpose: 'p' }
     });
+  });
+
+  it('expands an ordered native scope list into XML siblings and leaves validation to the same codec', () => {
+    const cursor = 'e1209657-80f8-4671-884c-db1d4f48ce5b.25';
+    expect(decode('measure.flags', { scopes: [{ excerpt: '' }, { selectedText: '' }] }))
+      .toMatchObject({ kind: 'request', request: { scopes: [{ kind: 'excerpt' }, { kind: 'selectedText' }] } });
+    expect(decode('measure.search', { scopes: [{ group: { text: 'chapters', match: '../outside' } }], targets: ['tea'] }))
+      .toMatchObject({ kind: 'invalid', reason: 'unsafe-match' });
+    expect(decode('measure.stats', { scopes: [{ excerpt: '' }], cursor })).toMatchObject({ kind: 'invalid', reason: 'invalid-cursor' });
+    expect(decode('measure.stats', { scopes: [{ path: { group: 'chapters', text: 'A&B.md' } }] }))
+      .toMatchObject({ kind: 'request', request: { scopes: [{ kind: 'file', file: { group: 'chapters', path: 'A&B.md' } }] } });
+  });
+
+  it.each([
+    ['measure.flags', { scopes: [] }, 'empty-list'],
+    ['measure.flags', { scopes: null }, 'unmappable-value'],
+    ['measure.stats', { groups: [{ text: 'chapters', match: null }] }, 'unmappable-value'],
+    ['measure.flags', { scopes: [{}] }, 'unmappable-value'],
+    ['measure.flags', { scopes: [{ excerpt: '', selectedText: '' }] }, 'unmappable-value'],
+    ['measure.stats', { scopes: [{ group: { text: 'chapters', match: null } }] }, 'unmappable-value'],
+    ['measure.stats', { scopes: [{ groups: 'chapters' }] }, 'unmapped-argument'],
+    ['measure.stats', { scopes: [{ path: { text: 'a', path: 'b', group: 'chapters' } }] }, 'duplicate-argument'],
+    ['measure.stats', { scopes: [{ excerpt: '' }], paths: [] }, 'duplicate-argument'],
+    ['measure.stats', { scopes: [{ group: 'chapters' }], selectedText: '' }, 'duplicate-argument'],
+    ['resource.read', { scopes: [{ excerpt: '' }] }, 'unmapped-argument']
+  ])('refuses malformed or conflicting ordered arguments for %s', (name, args, fault) => {
+    expect(translate(name as string, args)).toEqual({ kind: 'untranslatable', fault });
   });
 
   it('escapes attribute values the same way', () => {

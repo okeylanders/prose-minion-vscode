@@ -319,6 +319,8 @@ const capabilityTruncationNote = (operation: WorkshopCapabilityOperation | undef
       return 'Result was bounded by the file-history limits';
     case 'locations':
       return 'Result was bounded by the context-path limits';
+    case 'measure':
+      return 'The measurement had more rows than this result could show';
     case 'problems':
       return 'The file had more problems than this read could show';
     case 'dictionary':

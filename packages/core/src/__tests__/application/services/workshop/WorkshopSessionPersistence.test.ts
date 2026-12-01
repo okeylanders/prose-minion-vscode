@@ -11,6 +11,7 @@ import {
   WorkshopSessionStateV1
 } from '@/application/services/workshop/WorkshopSessionStateV1';
 import { WorkshopConversationBehavior } from '@messages';
+import type { WorkshopCapabilityArtifactDetails } from '@shared/types/workshopCapabilities';
 import { setupCoordinator } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 
 const currentBehavior: WorkshopConversationBehavior = {
@@ -133,6 +134,47 @@ describe('WorkshopSessionService committed persistence', () => {
       startIndex: 0,
       endIndex: 4
     }]);
+  });
+
+  it('reopens the exact measures a host reply shared with its guest', () => {
+    const session = new WorkshopSessionService(() => 1);
+    session.setExcerpt({ text: 'The cup waits.', source: { kind: 'manual' } });
+    const guest = { kind: 'personaGuest', personaId: 'felix' } as const;
+    session.adoptPersonaGuest(guest.personaId, 'guest-before', []);
+    const guestEvidence = (room: WorkshopSessionService) =>
+      new WorkshopRoomDeliveryService(room).prepareJoinSnapshot(guest, 'invitation')
+        .filter(turn => turn.capability)
+        .map(turn => [turn.artifact, turn.capability!.publishedWithTurnId, turn.content]);
+    const record = (requestId: string, operation: WorkshopCapabilityArtifactDetails['operation'],
+      status: WorkshopCapabilityArtifactDetails['status'], content: string) => {
+      expect(session.recordCapabilityArtifact({
+        requestId, excerptVersion: session.getExcerptVersion(),
+        details: { operation, status, requestSummary: operation, requestedByPersonaId: 'jill', invokedBy: { kind: 'host' } },
+        result: { capability: operation, status, requestSummary: operation, content }
+      })).toBeDefined();
+    };
+    session.beginPersonaMessage('cancelled', 'Count the nouns.');
+    record('cancelled', 'measure.frequency', 'success', 'Nouns: cup × 1');
+    session.abandonRun('cancelled');
+    session.beginPersonaMessage('committed', 'Measure the excerpt.');
+    record('committed', 'measure.stats', 'success', 'Words: 3');
+    record('committed', 'measure.search', 'partial', 'cup: 1 occurrence');
+    record('committed', 'measure.flags', 'rejected', 'Scope unavailable');
+    expect(guestEvidence(session)).toEqual([]);
+
+    const reply = session.completeRun('committed', 'There are three words.', undefined, false, 'host-before')!;
+    const shared = [
+      ['measure_stats', reply.id, 'Words: 3'],
+      ['measure_search', reply.id, 'cup: 1 occurrence']
+    ];
+    expect(guestEvidence(session)).toEqual(shared);
+
+    const state = parseWorkshopSessionStateV1(JSON.parse(JSON.stringify(session.exportCommittedState())));
+    const restored = new WorkshopSessionService(() => 2);
+    restored.hydrateCommittedState(state, { host: 'host-after', ['guest:felix']: 'guest-after' }, currentBehavior);
+    expect(guestEvidence(restored)).toEqual(shared);
+    expect(restored.readRoomLedger().filter(turn => turn.capability).map(turn => turn.artifact))
+      .toEqual(['measure_frequency', 'measure_stats', 'measure_search', 'measure_flags']);
   });
 
   it('round-trips guest-origin next steps with their persona provenance', () => {

@@ -177,3 +177,9 @@ If the project is a git repository, a host or guest can read the history of the 
 ## Clear Workshop highlights
 
 Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. Use **Show** on a reply to bring its set back.
+
+## Measuring prose
+
+Ask a Workshop host or guest “How often do I use *just* in this excerpt?” or “Which sentences in my Selected Text are longest?” The persona can report word, sentence and paragraph counts, list sentence lengths, count style flags, rank frequent words or count occurrences of a word or phrase. These local measurements use one of the persona's tool calls for the turn and incur no extra model charge. Prose statistics use the publishing standard in Settings when it applies.
+
+Name the pinned excerpt, attach Selected Text to the message, or identify a configured context group or file. If a long selection was clipped when attached, its result says how many words were kept out of the original selection. Its measurements cover the attached portion. A request can combine sources or narrow a group to matching files. For a long table the persona can continue through further rows in the same turn. Once the persona's reply commits, its successful measurements are available to other participants in the room.

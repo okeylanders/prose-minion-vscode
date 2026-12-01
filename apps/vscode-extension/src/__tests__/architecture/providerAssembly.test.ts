@@ -616,6 +616,26 @@ describe('app-shell provider assembly', () => {
     }
   });
 
+  it('builds one project measure adapter per window and shares it with each room (ADR 2026-11-30 D2)', () => {
+    const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
+    const construction = /\bnew ProjectWorkshopMeasures\s*\(/g;
+    expect(source.match(construction)).toHaveLength(1);
+    const room = source.indexOf('const createRoomServices');
+    const adapter = source.indexOf('const workshopMeasures = new ProjectWorkshopMeasures(');
+    const bundle = source.indexOf('const windowServices: WindowServices = {');
+    expect(adapter).toBeGreaterThan(-1);
+    expect(bundle).toBeGreaterThan(adapter);
+    expect(source.slice(adapter, source.indexOf(');', adapter))).toMatch(
+      /projectScopeFiles,\s*proseStatsService,\s*styleFlagsService,\s*wordFrequencyService,\s*wordSearchService,\s*standardsService\s*$/
+    );
+    expect(room).toBeGreaterThan(bundle);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*workshopMeasures,?$/m);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures\s*\)/);
+    expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
+      file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)
+    )).toEqual([]);
+  });
+
   it('builds session recall from the store, coordinator and live-room port, before the factory that alone consumes it (ADR 2026-10-05 §9)', () => {
     const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     const at = (needle: string): number => {
@@ -636,7 +656,7 @@ describe('app-shell provider assembly', () => {
     );
     expect(source.match(/new WorkshopLiveRoomBookmarkReader\(/g)).toHaveLength(1);
     // Both private read families receive their shared reader from the composition root.
-    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \}\s*$/);
+    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures\s*$/);
     // One scan, checker and writer serve Settings, a persona's calls and her card (ADR 2026-11-19 D18, D26, D27).
     expect(source.match(/new ContextPathProposalChecker\(/g)).toHaveLength(1);
     expect(source.match(/new ProjectFolderScan\(/g)).toHaveLength(1);

@@ -1703,6 +1703,10 @@ export class WorkshopSessionService {
         case 'locations.folders': return 'locations_folders';
         case 'locations.check': return 'locations_check';
         case 'problems.read': return 'problems_read';
+        case 'measure.stats': return 'measure_stats';
+        case 'measure.flags': return 'measure_flags';
+        case 'measure.frequency': return 'measure_frequency';
+        case 'measure.search': return 'measure_search';
         default: return assertNever(input.details.operation);
       }
     })();

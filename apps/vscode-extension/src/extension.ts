@@ -30,6 +30,7 @@ import {
   StandardsService,
   ToolOptionsProvider,
   ProseStatsService,
+  ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
   AssistantToolService,
@@ -530,12 +531,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
   const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
   const projectScopeFiles = new ProjectScopeFiles({
-    limits: PROMPT_BUDGETS.passageSearch,
+    // Paid requests validate their own scope counts before resolution. A measure's
+    // selectedText marker expands to individual, already-sent attachment bodies.
+    limits: {
+      files: PROMPT_BUDGETS.passageSearch.files,
+      fileBytes: PROMPT_BUDGETS.passageSearch.fileBytes,
+      scopes: Math.max(PROMPT_BUDGETS.passageSearch.scopes, PROMPT_BUDGETS.workshopMeasure.scopes - 1 + PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage)
+    },
     listing: contextResourceResolver,
     fileSystem: platform.fileSystem,
     workspace: platform.workspace,
     editor: editorContext
   });
+  const workshopMeasures = new ProjectWorkshopMeasures(
+    projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService
+  );
   const passageSearchEngine = new ProjectPassageSearchEngine(
     projectScopeFiles,
     new PassageSearchService(
@@ -566,6 +576,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     dictionaryHistoryStore,
     contextAssistantService,
     proseStatsService,
+    workshopMeasures,
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,
@@ -707,7 +718,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopHelpReference,
       workshopHistoryPorts,
       { scan: projectFolderScan, checker: contextPathChecker },
-      { intake: fileAuthority, reader: workshopProblemsReader }
+      { intake: fileAuthority, reader: workshopProblemsReader },
+      windowServices.workshopMeasures
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,

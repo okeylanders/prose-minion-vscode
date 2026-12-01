@@ -1,0 +1,8 @@
+# Astra 6.2 re-review: PR #337 (A2)
+
+**HOLD for CI. Both prior code findings are resolved.** Reviewed product head `e0f26fbd14336015a9041f08ee46f96f797b224b` against `481e3ab849d318601e628a7c107563eda20d5180` on `epic/persona-measures`. No new blocking code issue found in the fix delta.
+
+1. **Unsupported Word Search targets:** The adapter validates through the same tokenizer that actually runs the search and rejects an unsupported-only or mixed request before resolving sources. A supported, unmatched phrase still returns an explicit zero. The participant-path suite exercises all three outcomes and checks that refusals and logs contain no search terms.
+2. **Clipped Selected Text:** The actual writer-send route passes the captured clipping counts with the attached body. The immutable snapshot carries those counts into each page, labels the totals as applying to the attached slice, and marks clipped results partial. New tests verify publication only on commit, save/reopen, continuations, and no clipping notice for unrelated scopes or complete selections.
+
+[CI #2967](https://github.com/okeylanders/prose-minion-vscode/actions/runs/46561439862) checked synthetic merge `8ce350b` of this head and base. Typecheck and both new targeted suites passed. The full run had 15,297 passes and one failure: the existing `VsCodeFileSystem.rollingClaim.test.ts` concurrent-reader test exceeded its 5-second timeout. Lint and build were skipped. The preceding A2 run passed, but that is not green CI for this revision. Require a passing full verification on the current product tree before marking ready. No local test run or merge performed.
