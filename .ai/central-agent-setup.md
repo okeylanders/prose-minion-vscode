@@ -3686,7 +3686,7 @@ A persona's request for a search is **Workshop Passage Search Requests**.
   reasons. `shared/utils/passageSearchWords.ts` renders the bounded list.
   Logs, the Workshop transcript and its export retain counts only.
 - **Retry failed reads** estimates the missing chunks of a held result.
-  Confirm the current file identity, hash and chunk boundaries before
+  Confirm the current file identity, text, line origin and chunk boundaries before
   retrying. Report changed files. Merge checked instances in reading
   order under the original limit, rebuild numbering and clear analysis.
 - **The organizing pass (P1)** reads only checked instances.
