@@ -8,7 +8,9 @@ An initial request names one to eight scope elements in the order to be measured
 
 Stats accepts an optional `<view>` of `summary` (default) or `sentences`. Search requires one to eight nonempty `<target>` elements of at most 120 characters each. Flags and frequency accept scopes alone. A subsequent request names the same operation and supplies only a host-issued `<cursor>`. Reject additional fields and cursors owned by another turn or operation. Teach the same shapes through the strict XML codec and native translation, including the empty string for a native excerpt or Selected Text marker.
 
-Put the limits in `PROMPT_BUDGETS.workshopMeasure`. A3 admits up to 32 sources of up to 64 KiB each, fits at most 24 complete rows per response, uses a 1,200-token ceiling when the window is unknown, and bounds prose excerpts at 160 characters. The narrowing rules retain their own existing bounds.
+Native measures also accept an ordered `scopes` array. Each member names one scope element, for example `[{"group":"chapters"},{"path":{"text":"Cast/Alice.md","group":"characters"}},{"group":"manuscript"}]`. Expand in array order and refuse an empty array or a mix with individually supplied scope fields. The XML codec validates the expanded siblings as usual. The native parity test mixes groups and a file held by both. Assert identical source order, deduplication and sentence ids through the actual reader.
+
+Put the limits in `PROMPT_BUDGETS.workshopMeasure`. The shared reader enforces the measure caller’s limits of 32 sources and 64 KiB per source before any file content is read, then checks growth on read. Prove the same files remain eligible for the paid caller. A3 fits at most 24 complete rows per response, uses a 1,200-token ceiling when the window is unknown, and bounds prose excerpts at 160 characters. The narrowing rules retain their own existing bounds.
 
 ## Verified implementation runway
 
