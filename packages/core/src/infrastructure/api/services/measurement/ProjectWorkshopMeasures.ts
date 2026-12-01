@@ -11,7 +11,7 @@ import type { StyleFlagsOutput } from '@/tools/measure/styleFlags';
 import type { WordFrequencyOutput } from '@/tools/measure/wordFrequency';
 import { countWords } from '@/utils/textUtils';
 import type { StandardsService } from '../resources/StandardsService';
-import type { WordSearchService } from '../search/WordSearchService';
+import { WordSearchService } from '../search/WordSearchService';
 import type { ProseStatsService } from './ProseStatsService';
 import type { StyleFlagsService } from './StyleFlagsService';
 import type { WordFrequencyService } from './WordFrequencyService';
@@ -73,6 +73,9 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
     const cancelled = { kind: 'refused', reason: 'Measurement cancelled.' } as const;
     if (context.signal.aborted) {
       return cancelled;
+    }
+    if (request.capability === 'measure.search' && !WordSearchService.canSearchEveryTarget(request.targets)) {
+      return { kind: 'refused', reason: 'Word Search requires a searchable token in every target. No targets were searched.' };
     }
     const bounded = resolveMarkers(request, context);
     if (bounded.kind === 'refused') {

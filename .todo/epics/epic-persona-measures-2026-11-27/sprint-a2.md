@@ -35,3 +35,5 @@ Paths in this table start at `packages/core/src/` except for explicit repository
 - `WorkshopPersonaCapabilityContextTally.test.ts` checks settlement against the actual rendered frame and a rejected fit. `WorkshopContextBreakdown.test.ts` checks that the measured frame appears once under Requested content. `helpReferenceSync.test.ts` and `WorkshopHelpReference.test.ts` verify the stable section can be found and read.
 
 The independent prompt inventory in `architecture/memorySuggestionLevelPromptSync.test.ts` must include the measure grammar immediately before help for both host and guest. Keep the byte-for-byte comparison for unset and Sparingly and the pinned proposal file digest.
+
+The participant-path search tests distinguish an unsupported target, mixed supported and unsupported targets, and a valid target with zero hits. The receipt and restore tests retain original and attached word counts when the selected source was clipped. [A2 review](../../../docs/pr-reviews/2026-12-01-pr-337-astra-ec53ab13.md)

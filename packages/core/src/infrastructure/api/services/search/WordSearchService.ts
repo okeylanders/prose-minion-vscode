@@ -85,6 +85,11 @@ export class WordSearchService {
     }
   }
 
+  /** A caller promising a result for each target can check the search's own tokenizer before doing any reads. */
+  static canSearchEveryTarget(targets: readonly string[]): boolean {
+    return targets.length > 0 && WordSearchService.prepareTargets(targets, false).length === targets.length;
+  }
+
   async readSearchFiles(paths: readonly string[]): Promise<FrozenWordSearchFile[]> {
     const files: FrozenWordSearchFile[] = [];
     for (const relative of paths) {
@@ -196,7 +201,7 @@ export class WordSearchService {
    * @param caseSensitive - Whether to preserve case
    * @returns Prepared targets with normalized tokens
    */
-  private static prepareTargets(values: string[], caseSensitive: boolean) {
+  private static prepareTargets(values: readonly string[], caseSensitive: boolean) {
     const prepared: Array<{ label: string; normalizedTokens: string[]; tokenLength: number }> = [];
     for (const raw of values) {
       const trimmed = String(raw ?? '').trim();
