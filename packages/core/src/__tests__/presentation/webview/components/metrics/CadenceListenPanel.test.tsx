@@ -54,6 +54,10 @@ function setup(words = 2, entries: { entryId: string; word: string; stress: stri
       requestId: last(MessageType.CADENCE_MEASURE).requestId, status: 'measured', snapshot, project: { available: true, entries, storedCount: entries.length } } }));
   }
   if (startMeasured) { measure(drawing('first', 'text', words)); }
+  function previewSelection(preview: CadenceDrawingView['source']) {
+    act(() => cadence.handleSource({ ...host, type: MessageType.CADENCE_SOURCE, payload: {
+      requestId: last(MessageType.CADENCE_SOURCE_REQUEST).requestId, source: 'selection', status: 'ready', preview } }));
+  }
   function price(usd?: number) {
     act(() => cadence.handleListenEstimate({ ...host, type: MessageType.CADENCE_LISTEN_ESTIMATE, payload: {
       ...last(MessageType.CADENCE_LISTEN_PLAN), status: 'ready', model, usd, planKey: 'plan' } }));
@@ -73,7 +77,7 @@ function setup(words = 2, entries: { entryId: string; word: string; stress: stri
     act(() => cadence.handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT, payload: { requestId, status: 'editing',
       sheet: { target, editId: 'edit-tea', word: 'Tea', available: true, canRemove: true, stress: '1' } } }));
   }
-  return { sent, price, refuse, measure, start, done, editWord, showPanel: (visible: boolean) => view.rerender(<Harness visible={visible} />) };
+  return { sent, price, refuse, measure, previewSelection, start, done, editWord, showPanel: (visible: boolean) => view.rerender(<Harness visible={visible} />) };
 }
 
 it('names the effective Workshop model on the inline trigger and keeps the following choice selected in its browser', () => {
@@ -416,4 +420,36 @@ it('capitalizes the first letter of a claim label for display and preserves its 
   ui.done({ status: 'read', reading: reading({ claims: namedClaims, completeClaims: namedClaims.length }) });
   const labels = Array.from(screen.getByRole('list', { name: 'Reading claims' }).querySelectorAll('.pm-cad-moment b'));
   expect(labels.map(label => label.textContent)).toEqual(['The Rabbit and the Hatter.', '“Élise”.', '𐐀li?', 'McKay!', '42.']);
+});
+
+it.each([
+  ['selection', 41, 41, 'line 41'],
+  ['selection', 41, 42, 'lines 41–42'],
+  ['activeFile', 1, 2, 'the whole file']
+] as const)('identifies the frozen %s, %s–%s beside the priced confirmation when Analysis shows a different live source', (choice, startLine, endLine, scope) => {
+  const ui = setup(2, [], false);
+  const snapshot = drawing('frozen', 'Tea. Tea.');
+  const sourceName = 'morning.md · ' + scope;
+  const source = { ...snapshot.source, choice, fileName: 'morning.md', startLine, endLine,
+    label: sourceName + (choice === 'selection' ? ' · 2 words selected' : '') };
+  if (choice === 'activeFile') { fireEvent.click(screen.getByRole('tab', { name: 'Read the active file' })); }
+  ui.measure({ ...snapshot, source });
+  ui.price(0.02);
+  selectTab('Analysis');
+  if (choice === 'activeFile') { fireEvent.click(screen.getByRole('tab', { name: 'Read the selection' })); }
+  const live = { ...source, choice: 'selection' as const, fileName: 'evening.md', startLine: 8, endLine: 9,
+    label: 'evening.md · lines 8–9 · 2 words selected' };
+  ui.previewSelection(live);
+  expect(screen.getByText('evening.md').parentElement?.textContent).toBe(live.label);
+
+  const quote = openEstimate();
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(quote.getByText(sourceName, { selector: 'strong' }).closest('[hidden]')).toBeNull();
+  const confirm = quote.getByRole('button', { name: 'Start reading. About 2 cents, one call to Claude Sonnet 5.',
+    description: 'Sends the passage and its measures: 2 sentences, 2 words. Measured source: ' + sourceName });
+  act(() => confirm.focus());
+  expect(document.activeElement).toBe(confirm);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  fireEvent.click(confirm);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN).map(m => m.payload.snapshotId)).toEqual(['frozen']);
 });

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' });
 const claims = page => page.getByRole('list', { name: 'Reading claims' });
@@ -150,7 +151,33 @@ async function claimKeyboard({ page, host }, { passage }) {
   await tab(page, host, 'Analysis');
   assert.equal(await sentences(page).count(), 0);
   await tab(page, host, 'Measured');
+  await tab(page, host, 'Analysis');
+
+  // A and B contain the same words and complete sentences, in different order.
+  // The live source well follows B while the pending paid request still belongs to A.
+  const snapshot = host.replies.findLast(message => message.type === 'cadence_measure_result').payload.snapshot;
+  const a = snapshot.source;
+  const b = { fileName: 'second-draft.md', startLine: 73 };
+  const [first, second, ...rest] = passage.split('\n');
+  const otherPassage = [second, first, ...rest].join('\n');
+  assert.notEqual(otherPassage, passage);
+  host.setPassage(otherPassage, b);
+  const liveLabel = `${b.fileName} · lines 73–79 · ${a.words} words selected`;
+  await page.locator('.pm-cad-source-line').filter({ hasText: liveLabel }).waitFor();
+  const preview = host.replies.findLast(message => message.type === 'cadence_source').payload.preview;
+  assert.equal(preview.words, a.words);
+  assert.equal(preview.bytes, a.bytes);
   await openQuote(page, host);
+  const sourceDescription = `Measured source: ${a.fileName} · lines ${a.startLine}–${a.endLine}`;
+  await quote(page).getByText(sourceDescription, { exact: true }).waitFor();
+  const costButton = startReading(page);
+  const explains = await description(costButton);
+  assert.ok(explains.includes(sourceDescription), 'The paid button does not identify its measured passage');
+  assert.ok(explains.includes(`${snapshot.sentences.length} sentences, ${a.words} words`));
+  assert.ok(!explains.includes(b.fileName));
+  assert.match(await costButton.getAttribute('aria-label'), /^Start reading\. About .+, one call to /);
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
+  assert.equal(host.lastProviderPassageHash, undefined);
   assert.equal(host.providerCalls, 0);
   assert.equal(count(host, 'cadence_listen_run'), 0);
   await observeAnnouncements(page);
@@ -162,6 +189,11 @@ async function claimKeyboard({ page, host }, { passage }) {
   assert.equal(await disclosure(page).getAttribute('aria-expanded'), 'false');
   assert.equal(await sentences(page).count(), 0);
   await statusOnce(page, 'Reading complete. 8 claims.');
+  const digest = value => createHash('sha256').update(value, 'utf8').digest('hex');
+  assert.equal(host.providerCalls, 1);
+  assert.equal(host.lastProviderPassageHash, digest(passage), 'Paid request did not contain the measured passage');
+  assert.notEqual(host.lastProviderPassageHash, digest(otherPassage), 'Paid request contained the live preview');
+  host.setPassage(passage, { fileName: a.fileName, startLine: a.startLine });
   assert.equal(await all.count(), 8);
   assert.deepEqual(await all.evaluateAll(nodes => nodes.map(n => n.tabIndex)), [0, -1, -1, -1, -1, -1, -1, -1]);
   await all.first().press('End');
@@ -280,7 +312,16 @@ async function claimKeyboard({ page, host }, { passage }) {
   assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
   assert.equal(host.providerCalls, 1);
   assert.equal(count(host, 'cadence_listen_run'), 1);
-  return { marks, focus, stances, cited: ids, filtered, callsBeforeStart: 0, sourceActionsOnOneRow: true, sameTextActive: true, earlierLinksDisabled: true, providerCalls: host.providerCalls };
+  // Confirm the matching totals against a second real free scan only after the paid request is complete.
+  host.setPassage(otherPassage, b);
+  await measure(page, host, true);
+  const other = host.replies.findLast(message => message.type === 'cadence_measure_result').payload.snapshot;
+  assert.deepEqual([other.source.words, other.sentences.length], [a.words, snapshot.sentences.length]);
+  assert.equal(host.providerCalls, 1);
+  return { marks, focus, stances, cited: ids, filtered, frozenConfirmation: {
+    preview: liveLabel, measured: sourceDescription, words: a.words, sentences: snapshot.sentences.length,
+    dispatchedMeasuredPassage: true
+  }, callsBeforeStart: 0, sourceActionsOnOneRow: true, sameTextActive: true, earlierLinksDisabled: true, providerCalls: host.providerCalls };
 }
 
 async function billing({ page, host }) {
