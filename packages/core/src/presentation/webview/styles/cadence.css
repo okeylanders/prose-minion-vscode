@@ -13,8 +13,11 @@
 .pm-cad-source-line b { color: var(--pm-text); font-weight: 600; }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
+.pm-cad-quiet { padding: 18px 12px; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--pm-muted); }
+.pm-cad-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13px; }
+
 /* The measured view. Prose reads as prose, so the words are sans. */
-.pm-cad-view { padding: 14px; }
+.result-box.pm-cad-view { padding: 14px; }
 .pm-cad-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .pm-cad-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
 .pm-cad-head p { margin: 3px 0 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }
@@ -56,7 +59,9 @@
   border-radius: 0 var(--pm-r-input) var(--pm-r-input) 0;
 }
 .pm-cad-s + .pm-cad-s { margin-top: 4px; }
-.pm-cad-s-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-s-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 11px var(--pm-mono); color: var(--pm-muted); }
+/* Keep claim tags beside the ID while native Tab reaches the words first. */
+.pm-cad-s-main > .pm-cad-line { order: 1; flex: 0 0 100%; min-width: 0; margin-top: 3px; }
 .pm-cad-id {
   min-width: 26px;
   padding: 1px 5px;

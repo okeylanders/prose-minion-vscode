@@ -54,7 +54,19 @@ In Metrics choose **Word Frequency** to see the most common words. The Word Freq
 
 ## Cadence
 
-Open **Metrics → Cadence** to measure the rhythm of a passage. **Listen** offers a model reading of the measurement. Its **Listen Model** selector follows the Workshop model by default. Pick a model there or in Settings to give Listen its own model. Choose **Same as Workshop** to follow the Workshop model again.
+Open **Metrics → Cadence**, choose **Selection** or **Active File**, then press **Measure**. Measuring is free and runs locally. Cadence reads up to 64 KiB of UTF-8 text at once, including unsaved edits. For a longer file, select a chapter or shorter passage. The source line follows the editor. The measured sentences keep the text and IDs from your last press until you choose **Measure again**.
+
+Read each word above its beats. A large filled dot (●) means stressed, a ring (○) means lighter stress, a small dot (·) means weak, and a boxed question mark (?) means the syllable was counted but its stress is unknown. The **Key** lets you switch four overlays on or off. **Sags** underline runs of at least three weak beats. **Pileups** tie together adjacent words where consonants meet, with a heavier tie at five or more consonants. **Breaths** mark pauses and show each group’s length in syllables. **Twins** mark consecutive sentences with the same known stress pattern, counting primary and secondary stress alike. Speech and dialect can change how a line sounds.
+
+Press a sentence ID to open its details in words. Use Up or Down to move between IDs, and Home or End to jump to the first or last. **Show in editor** selects the measured occurrence if its text still matches. **Copy the measures as text** copies the detailed table for the measured passage.
+
+Press a dotted-underlined word or **Say how it’s stressed** to correct an unknown stress. For a known word, open the sentence’s details and choose **Change how a word is stressed**, then **Edit pronunciation**. Set the syllable count and press each beat to change its stress. **Save for this project** remeasures the captured text. Under **Pronunciations in this project**, use **Edit** or **Remove**. All folders in the workspace share the list of up to 128 entries. The sheet stores stress only, so Cadence skips consonant pileups at that word’s edges. For consonant sounds, enter an ARPABET pronunciation in Workspace Settings. See [Project pronunciations in the Workshop reference](workshop.md#project-pronunciations).
+
+**Listen** offers a model reading for passages up to 1,500 words. **Listen Model** follows the Workshop model by default. Pick a model here or in Settings, or choose **Same as Workshop** to reset it. Check the model, approximate price and passage counts before you press **Listen**. Pricing makes no model call. Each press sends the captured passage and its measures in one paid call using your OpenRouter key. You can still listen when the model has no listed price. If the price changes, check the new estimate before pressing again. **Stop** interrupts the reading. A call already sent may still be charged.
+
+Press a claim to see where the rhythm serves the moment or works against it. Its sentence chips take you to the evidence. Cadence measures suggested wording locally. **No claims** is a completed, charged reading. Measuring the same text again keeps its reading. After you measure changed text, the old cards say **Read from an earlier version of this text** and their sentence links are inactive.
+
+Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Listen model setting stay in Settings.
 
 ## Craft Steering
 

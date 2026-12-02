@@ -91,7 +91,7 @@ const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTw
       `Sentence ${shortId(id)}.`, sentence.text.trim(), syllables(sentence.syllables) + '.',
       ...facts.wordReadings, terminalDescription, ...facts.details
     ].join(' ')}</span>
-    <div className="pm-cad-s-head">
+    <div className="pm-cad-s-main">
       <button type="button" className="pm-cad-id" data-cadence-sentence-id={id} tabIndex={tabIndex}
         aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined} aria-describedby={descriptionId}
         onKeyDown={event => onMove(event, index)} onClick={() => setExpanded(!expanded)}>{shortId(id)}</button>
@@ -100,28 +100,28 @@ const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTw
       {overlays.twins && nextTwin && <span className="pm-cad-tag">= twin: {shortId(nextTwin)}</span>}
       {overlays.sags && sentence.sags.length > 0 && <span className="pm-cad-tag">{tagCount(sentence.sags.length, 'sag')}</span>}
       {overlays.pileups && sentence.pileups.length > 0 && <span className="pm-cad-tag">{tagCount(sentence.pileups.length, 'pileup')}</span>}
+      <p className="pm-cad-line">{words.length ? <>
+        {facts.gaps[0].trailing}{words.map((word, index) => {
+          const gap = facts.gaps[index];
+          const unknown = word.origin === 'fallback';
+          const classes = ['pm-cad-w', unknown && 'is-unknown', word.origin === 'project' && 'is-project',
+            overlays.breaths && facts.breathEnds.has(word.end) && 'breath-end'].filter(Boolean).join(' ');
+          const target = id + '/' + (index + 1);
+          const pileup = overlays.pileups && facts.pileups.get(word.end);
+          return <React.Fragment key={word.start}>{gap.space}<span className={classes}><span className="pm-cad-wt">{gap.leading}{
+            unknown ? <button type="button" className="pm-cad-word" data-cadence-word={target} tabIndex={tabIndex}
+              aria-label={`Say how ${word.spelling} is stressed`} onClick={() => onEditWord(id, index + 1)}>{word.spelling}</button>
+              : <span data-cadence-word={target} tabIndex={-1}>{word.spelling}</span>
+          }{facts.gaps[index + 1].trailing}</span><span className="pm-cad-b" aria-hidden="true">
+            {[...word.stress].map((beat, i) => <CadenceBeat value={beat} key={i}
+              inSag={overlays.sags && facts.sagBeats.has(facts.beatStarts[index] + i)} />)}</span></span>{
+            pileup && <span aria-hidden="true" title={`${pileup} consonants meet`} className={'pm-cad-tie' +
+              (pileup >= PROMPT_BUDGETS.workshopMeasure.summaryPileupConsonants ? ' heavy' : '')} />
+          }</React.Fragment>;
+        })}{tail.space}{tail.leading}</> : sentence.text}</p>
       {links?.map(link => <button type="button" key={link.ordinal} className="pm-cad-ref" tabIndex={tabIndex}
         onClick={() => onClaim?.(link.ordinal)}>{link.stance === 'serves' ? 'serves' : 'works against'} · claim {link.ordinal}</button>)}
     </div>
-    <p className="pm-cad-line">{words.length ? <>
-      {facts.gaps[0].trailing}{words.map((word, index) => {
-        const gap = facts.gaps[index];
-        const unknown = word.origin === 'fallback';
-        const classes = ['pm-cad-w', unknown && 'is-unknown', word.origin === 'project' && 'is-project',
-          overlays.breaths && facts.breathEnds.has(word.end) && 'breath-end'].filter(Boolean).join(' ');
-        const target = id + '/' + (index + 1);
-        const pileup = overlays.pileups && facts.pileups.get(word.end);
-        return <React.Fragment key={word.start}>{gap.space}<span className={classes}><span className="pm-cad-wt">{gap.leading}{
-          unknown ? <button type="button" className="pm-cad-word" data-cadence-word={target} tabIndex={tabIndex}
-            aria-label={`Say how ${word.spelling} is stressed`} onClick={() => onEditWord(id, index + 1)}>{word.spelling}</button>
-            : <span data-cadence-word={target} tabIndex={-1}>{word.spelling}</span>
-        }{facts.gaps[index + 1].trailing}</span><span className="pm-cad-b" aria-hidden="true">
-          {[...word.stress].map((beat, i) => <CadenceBeat value={beat} key={i}
-            inSag={overlays.sags && facts.sagBeats.has(facts.beatStarts[index] + i)} />)}</span></span>{
-          pileup && <span aria-hidden="true" title={`${pileup} consonants meet`} className={'pm-cad-tie' +
-            (pileup >= PROMPT_BUDGETS.workshopMeasure.summaryPileupConsonants ? ' heavy' : '')} />
-        }</React.Fragment>;
-      })}{tail.space}{tail.leading}</> : sentence.text}</p>
     {overlays.breaths && sentence.breaths.length > 1 && <div className="pm-cad-breaths" aria-hidden="true">
       {sentence.breaths.map(b => <span key={b.start} style={{ flexGrow: b.syllables, flexBasis: 0 }}>{b.syllables}</span>)}</div>}
     {expanded && <div id={detailsId} className="pm-cad-details">
