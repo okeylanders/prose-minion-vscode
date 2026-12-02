@@ -4,7 +4,6 @@ const webpack = require('webpack');
 
 const repo = path.resolve(__dirname, '../../../..');
 const feature = path.join(repo, '.todo/features/feature-read-aloud-cadence');
-const dictionary = path.join(repo, 'apps/vscode-extension/resources/cadence/pronunciations.v2.tsv.gz');
 const defaultBundle = path.join(repo, 'apps/vscode-extension/dist/webview.js');
 
 async function buildHost(tempDir) {
@@ -34,21 +33,30 @@ async function readFixture() {
     themes[theme] = Object.fromEntries(Array.from(palette.matchAll(/(--vscode-[\w-]+):\s*(#[\da-f]+);/gi), match => [match[1], match[2]]));
     if (!themes[theme]['--vscode-focusBorder']) { throw new Error('Missing reference theme ' + theme); }
   }
-  return { passage, sentences: request.sentences, themes };
+  const mockClaims = JSON.parse(reference.match(/const CLAIMS = (\[[\s\S]*?\n\]);/)[1]);
+  return { passage, sentences: request.sentences, themes, mockClaims };
 }
 
-async function openSidebar(browser, fixture, createHost, { bundle, width, theme }) {
+async function openSidebar(browser, fixture, createHost, { bundle, width, theme, scene, resourcesDir = path.resolve(path.dirname(bundle), '../resources') }) {
   const page = await browser.newPage({ viewport: { width, height: 1100 }, deviceScaleFactor: 2, reducedMotion: 'reduce', colorScheme: theme });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') { errors.push(message.text()); } });
-  const host = createHost(fixture.passage, dictionary, message => page.evaluate(value => window.postMessage(value, '*'), message));
+  const dictionary = path.join(resourcesDir, 'cadence/pronunciations.v2.tsv.gz');
+  const host = createHost(fixture.passage, dictionary, async message => {
+    if (!page.isClosed()) {
+      try { await page.evaluate(value => window.postMessage(value, '*'), message); }
+      catch (error) { if (!page.isClosed()) { errors.push(error.message); } }
+    }
+  }, { scene, fixture, resourcesDir });
   await page.exposeFunction('sendToCadenceHost', async message => {
     try { await host.dispatch(message); } catch (error) { errors.push(error.message); }
   });
   await page.setContent('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,#root { height:100%; margin:0; }</style></head><body><div id="root"></div></body></html>');
   await page.evaluate(({ palette, themeName }) => {
     document.body.className = 'vscode-' + themeName;
+    document.body.style.fontFamily = '-apple-system, "Segoe UI", system-ui, sans-serif';
+    document.body.style.setProperty('--vscode-font-family', document.body.style.fontFamily);
     for (const [name, value] of Object.entries(palette)) { document.body.style.setProperty(name, value); }
     let savedState;
     window.__pmVsCodeApi = {
@@ -61,6 +69,7 @@ async function openSidebar(browser, fixture, createHost, { bundle, width, theme 
   await page.addScriptTag({ path: bundle });
   await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
   await page.getByRole('tab', { name: 'Cadence', exact: true }).click();
+  if (host.sendModelData) { await host.sendModelData(); }
   return { page, host, errors, async close() { host.dispose(); await page.close(); } };
 }
 

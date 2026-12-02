@@ -1,0 +1,5490 @@
+{
+  "checkoutHead": "0b6a02ae84c387d3e92d442150312ee75c89ba0d",
+  "chromium": "156.0.8078.79",
+  "deviceScaleFactor": 2,
+  "reducedMotion": "reduce",
+  "webviewSha256": "8edbaf4474e33d06277914b644f7e60d08353cc189f5ed86eca73cc0884ad3d0",
+  "dictionarySha256": "8c7c0de9cf7dcecf398443dec592108817d7d21fbc88fe05c6a595926d1fbdbc",
+  "states": [
+    {
+      "scene": 1,
+      "slug": "01-empty",
+      "product": "product/01-empty.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/01-empty.png",
+      "referenceSha256": "b505761723ac3db2d686d81470bd86ca1b05343e5f4fcc4cc9f2996e3e90d42a",
+      "productSha256": "adce15053b7c06c1749e7adf609ef65a007e41470cab67ee10cbd988805904ef",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 1622
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Cadence",
+          "checks": {
+            "source": null,
+            "dictionaryLoads": 0,
+            "measureCalls": 0,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "header",
+                "insideMain": false,
+                "top": 0,
+                "bottom": 155,
+                "height": 155,
+                "name": "app-header pm-header"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 676.03125,
+                "bottom": 810.53125,
+                "height": 134.5,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1199,
+              "viewportClip": {
+                "x": 0,
+                "y": 0,
+                "width": 300,
+                "height": 811
+              },
+              "scrollTop": 0,
+              "pngSha256": "aef65d63592cf3dabe2dba4f2cab2c10d64a81a60013fd6f3d6c3d72e7447595"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 1622
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Cadence",
+          "checks": {
+            "source": null,
+            "dictionaryLoads": 0,
+            "measureCalls": 0,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "header",
+                "insideMain": false,
+                "top": 0,
+                "bottom": 155,
+                "height": 155,
+                "name": "app-header pm-header"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 676.03125,
+                "bottom": 810.53125,
+                "height": 134.5,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1199,
+              "viewportClip": {
+                "x": 0,
+                "y": 0,
+                "width": 300,
+                "height": 811
+              },
+              "scrollTop": 0,
+              "pngSha256": "f7dd54d19270cc3110f2dfeda69757ca376297bc82b9061a473244327e303d5f"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 1378
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Cadence",
+          "checks": {
+            "source": null,
+            "dictionaryLoads": 0,
+            "measureCalls": 0,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "header",
+                "insideMain": false,
+                "top": 0,
+                "bottom": 95.5,
+                "height": 95.5,
+                "name": "app-header pm-header"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 573.140625,
+                "bottom": 688.890625,
+                "height": 115.75,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 0,
+                "width": 440,
+                "height": 689
+              },
+              "scrollTop": 0,
+              "pngSha256": "2225784679516c23acc896e7166704183ecc1aaaa8f2fb464451ceb10a431e86"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 1378
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Cadence",
+          "checks": {
+            "source": null,
+            "dictionaryLoads": 0,
+            "measureCalls": 0,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "header",
+                "insideMain": false,
+                "top": 0,
+                "bottom": 95.5,
+                "height": 95.5,
+                "name": "app-header pm-header"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 573.140625,
+                "bottom": 688.890625,
+                "height": 115.75,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 0,
+                "width": 440,
+                "height": 689
+              },
+              "scrollTop": 0,
+              "pngSha256": "72f67a00c1e5c6f3d307e90cc76649e10f1be90532176c0f2f8e2934199ff476"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 2,
+      "slug": "02-measuring",
+      "product": "product/02-measuring.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/02-measuring.png",
+      "referenceSha256": "adbd7b2245c40fe76a06172375ee9c5d3d6434d2ada9fe2cd579e7134a068f0a",
+      "productSha256": "f47473cc92f62fd972855efc9e6b65f681bd1f737ec75d4705f634984b93ab3b",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 914
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measuring…",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "reducedMotion": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 673.25,
+                "bottom": 732.84375,
+                "height": 59.59375,
+                "name": "pm-ps-progress"
+              },
+              "topGutter": 16,
+              "bottomGutter": 13,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 289,
+                "width": 300,
+                "height": 457
+              },
+              "scrollTop": 0,
+              "pngSha256": "d3c39cd125243f86df5a7b3813842efd72c0b34f61ed1f3d7b508eca1af0ede5"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 914
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measuring…",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "reducedMotion": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 673.25,
+                "bottom": 732.84375,
+                "height": 59.59375,
+                "name": "pm-ps-progress"
+              },
+              "topGutter": 16,
+              "bottomGutter": 13,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 289,
+                "width": 300,
+                "height": 457
+              },
+              "scrollTop": 0,
+              "pngSha256": "5dd83e0596b8309baac464b0dc191fb795f9f61802ea3235e18556f2280cc341"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 788
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measuring…",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "reducedMotion": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 573.75,
+                "bottom": 610.546875,
+                "height": 36.796875,
+                "name": "pm-ps-progress"
+              },
+              "topGutter": 16,
+              "bottomGutter": 13,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 230,
+                "width": 440,
+                "height": 394
+              },
+              "scrollTop": 0,
+              "pngSha256": "9518b1491d1964dd28088badc1102592a85696121cda6c3eeab487ad36cbe38d"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 788
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measuring…",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "reducedMotion": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 573.75,
+                "bottom": 610.546875,
+                "height": 36.796875,
+                "name": "pm-ps-progress"
+              },
+              "topGutter": 16,
+              "bottomGutter": 13,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 230,
+                "width": 440,
+                "height": 394
+              },
+              "scrollTop": 0,
+              "pngSha256": "4d9fb8f3f35a35ae8f11cbbd0b813bbdb927a4b51e2b7d6f719b4894fc83be0d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 3,
+      "slug": "03-measured",
+      "product": "product/03-measured.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/03-measured.png",
+      "referenceSha256": "824cdfee454138c03a6d9579bf8c7ab0bae4c572d70684385175a86454ecc6c2",
+      "productSha256": "43316ed60a19f0b32c7502aabcf6e20f0e60b48ad249bc5d95189c4ec7a728dd",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 3556
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "syllables": 75,
+            "unknown": "F1:S4/7",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2066.515625,
+                "height": 1395.265625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 2150,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 1778
+              },
+              "scrollTop": 14,
+              "pngSha256": "0505eaa755178131facfbf0b22305f412f2eb6003b4d27df9b3dbe06d2a2db65"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 3556
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "syllables": 75,
+            "unknown": "F1:S4/7",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2066.515625,
+                "height": 1395.265625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 2150,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 1778
+              },
+              "scrollTop": 14,
+              "pngSha256": "833a261c8bcd22bd06ade94f400215b564ea61cf896cd7c8e1fa883b003b08ca"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 2812
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "syllables": 75,
+            "unknown": "F1:S4/7",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1635.265625,
+                "height": 1063.515625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1718,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 1406
+              },
+              "scrollTop": 14,
+              "pngSha256": "f35d32ac4d21acb5c1f9343a1ae18613b333a7f632e56befac8b48d67b3d2b4f"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 2812
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "source": "tea-party.md · lines 41–47 · 57 words selected",
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "syllables": 75,
+            "unknown": "F1:S4/7",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1635.265625,
+                "height": 1063.515625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1718,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 1406
+              },
+              "scrollTop": 14,
+              "pngSha256": "7fccae93acc6ccf6834987355c1abf4568505487fddc88f4ee1380e2a5feece0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 4,
+      "slug": "04-pronunciation-sheet",
+      "product": "product/04-pronunciation-sheet.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/04-pronunciation-sheet.png",
+      "referenceSha256": "1c5a432b891695e5075edf438eeeade87dd410ce61060646c5277ed57a8be0ea",
+      "productSha256": "1690aba800cf11f9caffbed20f5e6cc07a31a3345ad4eb3d322f93629bf8e3d5",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 2412
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -310,
+            -310,
+            -266,
+            -266
+          ],
+          "selected": "Cadence",
+          "focused": "Syllable 1 of 3: stressed. Press to change.",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "editStress": "100",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 347.5,
+                "bottom": 443,
+                "height": 95.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 154
+              },
+              "scrollTop": 14,
+              "pngSha256": "3d32c0921e62bb808bf52d2f2e519e6e77addcb70dcbefe6c9513b71f96e575a"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2272.125,
+                "height": 1600.875,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 826.03125,
+                "bottom": 847.03125,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 177
+              },
+              "scrollTop": 379,
+              "pngSha256": "ba4cf9c632ff84b7c4bddac612d471c81b2bbfe4c81a402b5412b17cf46e4aae"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1113.21875,
+                "bottom": 1207.8125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1869.546875,
+                "bottom": 1983.140625,
+                "height": 113.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 4,
+              "viewportHeight": 1259,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 875
+              },
+              "scrollTop": 821,
+              "pngSha256": "07d401ce60d056cd30ad02840fb12e0a32757f9e1318b29c7270a3b09dc3d5b2"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 2412
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -310,
+            -310,
+            -266,
+            -266
+          ],
+          "selected": "Cadence",
+          "focused": "Syllable 1 of 3: stressed. Press to change.",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "editStress": "100",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 347.5,
+                "bottom": 443,
+                "height": 95.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 154
+              },
+              "scrollTop": 14,
+              "pngSha256": "acee77e2bdf40f88b88e09c6150228acedcf3b51cee16ed59b3ea40f40a1bf41"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2272.125,
+                "height": 1600.875,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 826.03125,
+                "bottom": 847.03125,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 177
+              },
+              "scrollTop": 379,
+              "pngSha256": "796162e9a29fa7a206d6324f77706bd81b0a6cc5509a84e9f0da79fc85cc2c4e"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1113.21875,
+                "bottom": 1207.8125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1869.546875,
+                "bottom": 1983.140625,
+                "height": 113.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 4,
+              "viewportHeight": 1259,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 875
+              },
+              "scrollTop": 821,
+              "pngSha256": "67530a8fb114d501b2f139e20f5e4544db154076f3e773a6f04b093f28c56451"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 1868
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -405,
+            -405,
+            -405,
+            -405
+          ],
+          "selected": "Cadence",
+          "focused": "Syllable 1 of 3: stressed. Press to change.",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "editStress": "100",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 288,
+                "bottom": 357.5,
+                "height": 69.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 128
+              },
+              "scrollTop": 14,
+              "pngSha256": "81dc8ebd21967c6d9c80dbf00e71f2da09f0204dffffb8cb126c9879b44a8fac"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1808.15625,
+                "height": 1236.40625,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 695.140625,
+                "bottom": 716.140625,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 146
+              },
+              "scrollTop": 340,
+              "pngSha256": "eaed78eb16c9c0c998177174c6314c2f1e75a22e8b11dced64013d6394edccd1"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 923.53125,
+                "bottom": 1018.125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1484.375,
+                "bottom": 1578.96875,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 4,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 660
+              },
+              "scrollTop": 692,
+              "pngSha256": "e515336fa3bae7bebfd70a0805204bd11067c3bbaeea475de578c983fe3fecee"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 1868
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -405,
+            -405,
+            -405,
+            -405
+          ],
+          "selected": "Cadence",
+          "focused": "Syllable 1 of 3: stressed. Press to change.",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "editStress": "100",
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 288,
+                "bottom": 357.5,
+                "height": 69.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 128
+              },
+              "scrollTop": 14,
+              "pngSha256": "6e4ff75dc9a246ecdc62d66d337a28ca29797abe62cbea039cb4b0a75a68b4b9"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1808.15625,
+                "height": 1236.40625,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 695.140625,
+                "bottom": 716.140625,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 146
+              },
+              "scrollTop": 340,
+              "pngSha256": "875b0f3719d13c0cea5c9c650d2a5f9dfeb1d5715f5ac094d908563128323b05"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 923.53125,
+                "bottom": 1018.125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1484.375,
+                "bottom": 1578.96875,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 4,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 660
+              },
+              "scrollTop": 692,
+              "pngSha256": "43105e3492fbe4d163001be95dc990afe934bd8fd3b7a2151908397565ba608d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 5,
+      "slug": "05-pronunciation-saved",
+      "product": "product/05-pronunciation-saved.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/05-pronunciation-saved.png",
+      "referenceSha256": "cccdf2b72985b2098e0046e6a7e5f3d0ba234377a3f61ae731d3c4aa9b6df309",
+      "productSha256": "00865376366db33d49f144481c1d543d759f83a411a7f6e823477409eb731686",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 1728
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -230,
+            -230,
+            -186,
+            -186
+          ],
+          "selected": "Cadence",
+          "focused": "Quillaby’s",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "savedStress": "100",
+            "savedPileups": [
+              {
+                "left": "cramped",
+                "right": "script",
+                "consonants": 6
+              },
+              {
+                "left": "wax",
+                "right": "had",
+                "consonants": 3
+              },
+              {
+                "left": "had",
+                "right": "cracked",
+                "consonants": 3
+              }
+            ],
+            "focusRestoredToProjectWord": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 347.5,
+                "bottom": 443,
+                "height": 95.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 154
+              },
+              "scrollTop": 14,
+              "pngSha256": "3d32c0921e62bb808bf52d2f2e519e6e77addcb70dcbefe6c9513b71f96e575a"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 1920.390625,
+                "height": 1249.140625,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 745.25,
+                "bottom": 766.25,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 96
+              },
+              "scrollTop": 379,
+              "pngSha256": "a96c70de9e526f025e880eeedec9b9f70adb27164425dda56a1ff8782507f5e6"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1032.4375,
+                "bottom": 1127.03125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1444.8125,
+                "bottom": 1558.40625,
+                "height": 113.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 527
+              },
+              "scrollTop": 740,
+              "pngSha256": "d549826a4be4b0301e584dac34c2e14f2a9ee6a42a5792fdef731c1562cc9d0d"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "details",
+                "insideMain": true,
+                "top": 1842.390625,
+                "bottom": 1905.390625,
+                "height": 63,
+                "name": "pm-cad-names"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 1920.390625,
+                "height": 1249.140625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 0,
+              "bottomGutter": 8,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 552,
+                "width": 300,
+                "height": 87
+              },
+              "scrollTop": 1290,
+              "pngSha256": "fa439186a05c48b54fdad5814118f6f239458a1fd13c7e127b2088869c22f330"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 1728
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -230,
+            -230,
+            -186,
+            -186
+          ],
+          "selected": "Cadence",
+          "focused": "Quillaby’s",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "savedStress": "100",
+            "savedPileups": [
+              {
+                "left": "cramped",
+                "right": "script",
+                "consonants": 6
+              },
+              {
+                "left": "wax",
+                "right": "had",
+                "consonants": 3
+              },
+              {
+                "left": "had",
+                "right": "cracked",
+                "consonants": 3
+              }
+            ],
+            "focusRestoredToProjectWord": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 347.5,
+                "bottom": 443,
+                "height": 95.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 275,
+                "width": 300,
+                "height": 154
+              },
+              "scrollTop": 14,
+              "pngSha256": "acee77e2bdf40f88b88e09c6150228acedcf3b51cee16ed59b3ea40f40a1bf41"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 1920.390625,
+                "height": 1249.140625,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 745.25,
+                "bottom": 766.25,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 96
+              },
+              "scrollTop": 379,
+              "pngSha256": "9a8fed190b1ecc2019063f2294cd01005324bf1392156489e3290779fc0555a4"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1032.4375,
+                "bottom": 1127.03125,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1444.8125,
+                "bottom": 1558.40625,
+                "height": 113.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 527
+              },
+              "scrollTop": 740,
+              "pngSha256": "9c08abe33ef426e87b102b9e3a2d13cba6ba7e4cca8c5ed47ab6efe1c5667d60"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "details",
+                "insideMain": true,
+                "top": 1842.390625,
+                "bottom": 1905.390625,
+                "height": 63,
+                "name": "pm-cad-names"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 1920.390625,
+                "height": 1249.140625,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 0,
+              "bottomGutter": 8,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 552,
+                "width": 300,
+                "height": 87
+              },
+              "scrollTop": 1290,
+              "pngSha256": "15728da41bd7ad13092639aaa86630f671b8111efe4b9abf82813ce627bd7f7c"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 1386
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -342,
+            -342,
+            -342,
+            -342
+          ],
+          "selected": "Cadence",
+          "focused": "Quillaby’s",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "savedStress": "100",
+            "savedPileups": [
+              {
+                "left": "cramped",
+                "right": "script",
+                "consonants": 6
+              },
+              {
+                "left": "wax",
+                "right": "had",
+                "consonants": 3
+              },
+              {
+                "left": "had",
+                "right": "cracked",
+                "consonants": 3
+              }
+            ],
+            "focusRestoredToProjectWord": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 288,
+                "bottom": 357.5,
+                "height": 69.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 128
+              },
+              "scrollTop": 14,
+              "pngSha256": "81dc8ebd21967c6d9c80dbf00e71f2da09f0204dffffb8cb126c9879b44a8fac"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1557.703125,
+                "height": 985.953125,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 631.75,
+                "bottom": 652.75,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 82
+              },
+              "scrollTop": 340,
+              "pngSha256": "770b79887900c2f0dfb82dc718e3056f07b9abe69ddb90b21517930e42477f90"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 860.140625,
+                "bottom": 954.734375,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1172.921875,
+                "bottom": 1267.515625,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 232,
+                "width": 440,
+                "height": 408
+              },
+              "scrollTop": 628,
+              "pngSha256": "f7d1500f9a4865b5aafabf024b3d73ed75dfb640c01cff55f771359a2bb8f8a4"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "details",
+                "insideMain": true,
+                "top": 1491.703125,
+                "bottom": 1542.703125,
+                "height": 51,
+                "name": "pm-cad-names"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1557.703125,
+                "height": 985.953125,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 0,
+              "bottomGutter": 8,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 602,
+                "width": 440,
+                "height": 75
+              },
+              "scrollTop": 889,
+              "pngSha256": "7dcf04934c9d1570b213830403dd16a0f0497769675d9e9adfa581b712b04c29"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 1386
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -342,
+            -342,
+            -342,
+            -342
+          ],
+          "selected": "Cadence",
+          "focused": "Quillaby’s",
+          "checks": {
+            "sentenceIds": [
+              "F1:S1",
+              "F1:S2",
+              "F1:S3",
+              "F1:S4",
+              "F1:S5",
+              "F1:S6",
+              "F1:S7"
+            ],
+            "displayedIds": [
+              "F1:S3",
+              "F1:S4",
+              "F1:S5"
+            ],
+            "word": "F1:S4/7",
+            "baseWord": "Quillaby",
+            "savedStress": "100",
+            "savedPileups": [
+              {
+                "left": "cramped",
+                "right": "script",
+                "consonants": 6
+              },
+              {
+                "left": "wax",
+                "right": "had",
+                "consonants": 3
+              },
+              {
+                "left": "had",
+                "right": "cracked",
+                "consonants": 3
+              }
+            ],
+            "focusRestoredToProjectWord": true,
+            "dictionaryLoads": 1,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 288,
+                "bottom": 357.5,
+                "height": 69.5,
+                "name": "Metrics tools"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 216,
+                "width": 440,
+                "height": 128
+              },
+              "scrollTop": 14,
+              "pngSha256": "6e4ff75dc9a246ecdc62d66d337a28ca29797abe62cbea039cb4b0a75a68b4b9"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1557.703125,
+                "height": 985.953125,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "details",
+                "insideMain": true,
+                "top": 631.75,
+                "bottom": 652.75,
+                "height": 21,
+                "name": "pm-cad-key"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 231,
+                "width": 440,
+                "height": 82
+              },
+              "scrollTop": 340,
+              "pngSha256": "f0a77e870aad66222efb25adbcc4999b29ceb2a69c94c27e7e3ac464988a882a"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "li",
+                "insideMain": true,
+                "top": 860.140625,
+                "bottom": 954.734375,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "end": {
+                "element": "li",
+                "insideMain": true,
+                "top": 1172.921875,
+                "bottom": 1267.515625,
+                "height": 94.59375,
+                "name": "pm-cad-s"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 232,
+                "width": 440,
+                "height": 408
+              },
+              "scrollTop": 628,
+              "pngSha256": "68045c68ea0a93d089d751ff76838422c38abd6057e24405678ccc381636082d"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "details",
+                "insideMain": true,
+                "top": 1491.703125,
+                "bottom": 1542.703125,
+                "height": 51,
+                "name": "pm-cad-names"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1557.703125,
+                "height": 985.953125,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 0,
+              "bottomGutter": 8,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 602,
+                "width": 440,
+                "height": 75
+              },
+              "scrollTop": 889,
+              "pngSha256": "899727484ba119a42fa7f3fa7fc22a546b44227b9913833e8e0100bd50494b51"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "slug": "06-over-the-limit",
+      "product": "product/06-over-the-limit.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/06-over-the-limit.png",
+      "referenceSha256": "74d81d45cd58c3c94488ea354472ad6ec26e78073984b5a8c339bd36013d737e",
+      "productSha256": "9780699088dedf3db4e71d8fd73c203442b72862a38e2a0231a41a226ec46227",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 1230
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure",
+          "checks": {
+            "source": "the-long-tale.md · the whole file",
+            "refusal": "This file is too long to measure at once: about 14,200 words. Cadence reads up to about 11,000 words (64 KiB) at a time. Select one chapter or one passage, then Measure.",
+            "dictionaryLoads": 0,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 806.90625,
+                "bottom": 903.90625,
+                "height": 97,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 289,
+                "width": 300,
+                "height": 615
+              },
+              "scrollTop": 0,
+              "pngSha256": "bd1b0df1eb3723cdc0a427a56d3e65d9694d691ecc96cc62c0ab6e5bb72b87df"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 1230
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure",
+          "checks": {
+            "source": "the-long-tale.md · the whole file",
+            "refusal": "This file is too long to measure at once: about 14,200 words. Cadence reads up to about 11,000 words (64 KiB) at a time. Select one chapter or one passage, then Measure.",
+            "dictionaryLoads": 0,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 305.5,
+                "bottom": 333.5,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 806.90625,
+                "bottom": 903.90625,
+                "height": 97,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 289,
+                "width": 300,
+                "height": 615
+              },
+              "scrollTop": 0,
+              "pngSha256": "a15be0eabe6d2c9e59fae2cc14c2f43f218ef90de4f2cd6b14589caf64aa7916"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 1054
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure",
+          "checks": {
+            "source": "the-long-tale.md · the whole file",
+            "refusal": "This file is too long to measure at once: about 14,200 words. Cadence reads up to about 11,000 words (64 KiB) at a time. Select one chapter or one passage, then Measure.",
+            "dictionaryLoads": 0,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 678.1875,
+                "bottom": 756.4375,
+                "height": 78.25,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 230,
+                "width": 440,
+                "height": 527
+              },
+              "scrollTop": 0,
+              "pngSha256": "c363ff7e166d3acdaa1e3508eed2b3d4c5b5579547b3456c501b2310a0c2bf30"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 1054
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure",
+          "checks": {
+            "source": "the-long-tale.md · the whole file",
+            "refusal": "This file is too long to measure at once: about 14,200 words. Cadence reads up to about 11,000 words (64 KiB) at a time. Select one chapter or one passage, then Measure.",
+            "dictionaryLoads": 0,
+            "measureCalls": 1,
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "h2",
+                "insideMain": true,
+                "top": 246,
+                "bottom": 274,
+                "height": 28,
+                "name": "text-lg font-semibold mb-4"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 678.1875,
+                "bottom": 756.4375,
+                "height": 78.25,
+                "name": "pm-cad-quiet"
+              },
+              "topGutter": 16,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 230,
+                "width": 440,
+                "height": 527
+              },
+              "scrollTop": 0,
+              "pngSha256": "97b28aa7f6fd7bca98fe9868c44a134d76d08bc48ed3c005e2bc61315d891c86"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "slug": "07-listen-priced",
+      "product": "product/07-listen-priced.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/07-listen-priced.png",
+      "referenceSha256": "ce50496ea07aa4cba5698b6aa801c813d9305b6dba5ae0c9cb2fd2017e7895f7",
+      "productSha256": "51bc33a55847c677698cc78c362493b979e427578e60fd6b7837f387fd6bf8f0",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 824
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "display": "≈ $0.02 · 1 call",
+            "accessible": "Listen. About 2 cents, one call to Claude Sonnet 5.",
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2466.953125,
+                "height": 400.4375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2466.953125,
+                "height": 400.4375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 656,
+                "width": 300,
+                "height": 412
+              },
+              "scrollTop": 1410,
+              "pngSha256": "88b9e80980d685165d196c2dc1e434f3d507fd5e22498ae954ddbe70c2eeadae"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 824
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            354,
+            354,
+            398,
+            398
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "display": "≈ $0.02 · 1 call",
+            "accessible": "Listen. About 2 cents, one call to Claude Sonnet 5.",
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2466.953125,
+                "height": 400.4375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2466.953125,
+                "height": 400.4375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 656,
+                "width": 300,
+                "height": 412
+              },
+              "scrollTop": 1410,
+              "pngSha256": "46f37ba8c42969481fab5d611cba2320e9abf2e11e4ad4ab363bb1fbedf69f62"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 746
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "display": "≈ $0.02 · 1 call",
+            "accessible": "Listen. About 2 cents, one call to Claude Sonnet 5.",
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1996.703125,
+                "height": 361.4375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1996.703125,
+                "height": 361.4375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 694,
+                "width": 440,
+                "height": 373
+              },
+              "scrollTop": 941,
+              "pngSha256": "941607f6fa2ebee28c9e2d19d590079608d3ece2e23a414ce60462b63a3bc925"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 746
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            294,
+            294,
+            294,
+            294
+          ],
+          "selected": "Cadence",
+          "focused": "Measure again",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "display": "≈ $0.02 · 1 call",
+            "accessible": "Listen. About 2 cents, one call to Claude Sonnet 5.",
+            "providerCalls": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1996.703125,
+                "height": 361.4375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1996.703125,
+                "height": 361.4375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 694,
+                "width": 440,
+                "height": 373
+              },
+              "scrollTop": 941,
+              "pngSha256": "a32bf8c545c442dcc575b74a07b3dc45d2af1f22c3b155f023594d1e571f273c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 8,
+      "slug": "08-listening",
+      "product": "product/08-listening.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/08-listening.png",
+      "referenceSha256": "f3fb74fab2c2ddabd6b214b914ff054895a3e62207a9ffca805325875f075420",
+      "productSha256": "2de4016f22a9fa17d290d9a22e5db9b084ac4ba6a96ae90aea13f4da43087e6d",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 716
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1027,
+            -1027,
+            -983,
+            -983
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "progress": "Listening…",
+            "canStop": true
+          },
+          "pageErrors": [],
+          "afterCapture": {
+            "stopped": true,
+            "providerCalls": 1
+          },
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2091.90625,
+                "bottom": 2437.515625,
+                "height": 345.609375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2091.90625,
+                "bottom": 2437.515625,
+                "height": 345.609375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 710,
+                "width": 300,
+                "height": 358
+              },
+              "scrollTop": 1381,
+              "pngSha256": "825fe8725ffda2adca5c7b52bfb61a4084346f78e8e7492c5e655134d2de9a3c"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 716
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1027,
+            -1027,
+            -983,
+            -983
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "progress": "Listening…",
+            "canStop": true
+          },
+          "pageErrors": [],
+          "afterCapture": {
+            "stopped": true,
+            "providerCalls": 1
+          },
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2091.90625,
+                "bottom": 2437.515625,
+                "height": 345.609375,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2091.90625,
+                "bottom": 2437.515625,
+                "height": 345.609375,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 710,
+                "width": 300,
+                "height": 358
+              },
+              "scrollTop": 1381,
+              "pngSha256": "e6d2e8dad6459c19b0f1a5f1d62897e039bf6acfada558b6602ba5d8ccdfa8bc"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 680
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -639,
+            -639,
+            -639,
+            -639
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "progress": "Listening…",
+            "canStop": true
+          },
+          "pageErrors": [],
+          "afterCapture": {
+            "stopped": true,
+            "providerCalls": 1
+          },
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1660.65625,
+                "bottom": 1988.875,
+                "height": 328.21875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1660.65625,
+                "bottom": 1988.875,
+                "height": 328.21875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 727,
+                "width": 440,
+                "height": 340
+              },
+              "scrollTop": 933,
+              "pngSha256": "2d0ee8c1bef734a33f27acd11102c4548357df386afb34976368202c64cd3dcf"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 680
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -639,
+            -639,
+            -639,
+            -639
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "progress": "Listening…",
+            "canStop": true
+          },
+          "pageErrors": [],
+          "afterCapture": {
+            "stopped": true,
+            "providerCalls": 1
+          },
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1660.65625,
+                "bottom": 1988.875,
+                "height": 328.21875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1660.65625,
+                "bottom": 1988.875,
+                "height": 328.21875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 727,
+                "width": 440,
+                "height": 340
+              },
+              "scrollTop": 933,
+              "pngSha256": "7c4de2661c196a5363fea7ccfb21604c83b173ea4c40f0b378e3b2aa5d1acd21"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 9,
+      "slug": "09-reading",
+      "product": "product/09-reading.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/09-reading.png",
+      "referenceSha256": "6de0506dd3a21cecf708fe1cefe6b1722d97833d350cd3d8c92ace8867fb2733",
+      "productSha256": "6d237cac0001abce5edc711bc6674be1a7567bdde0c2a4bc4c1dc4611b25669c",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 5718
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1834,
+            -1834,
+            -1790,
+            -1790
+          ],
+          "selected": "Cadence",
+          "focused": "Works against the moment, claim 3",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 4,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves"
+            ],
+            "dropped": 0,
+            "litSentence": "F1:S5",
+            "litClaim": 3,
+            "suggestedStress": "011001"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2004.171875,
+                "height": 1332.921875,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2004.171875,
+                "height": 1332.921875,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1722,
+              "viewportClip": {
+                "x": 0,
+                "y": 280,
+                "width": 300,
+                "height": 1346
+              },
+              "scrollTop": 379,
+              "pngSha256": "3205ef293e415434f16dec1f43df39c6ec0ae99526c80280aea4c6744e62c3c2"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2004.171875,
+                "bottom": 2304.859375,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2004.171875,
+                "bottom": 2304.859375,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 301
+              },
+              "scrollTop": 1712,
+              "pngSha256": "b170e6ce93f28da006c07b8ad14db0637d9099a86ac36a4a5ea55a5c8cf1a0ff"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2316.859375,
+                "bottom": 3515.859375,
+                "height": 1199,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2316.859375,
+                "bottom": 3515.859375,
+                "height": 1199,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1588,
+              "viewportClip": {
+                "x": 0,
+                "y": 357,
+                "width": 300,
+                "height": 1200
+              },
+              "scrollTop": 1959,
+              "pngSha256": "9aa7031f58c94dda69cf1e505300eda6990c0588befd69cf74359abd89be59bb"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 5718
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1834,
+            -1834,
+            -1790,
+            -1790
+          ],
+          "selected": "Cadence",
+          "focused": "Works against the moment, claim 3",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 4,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves"
+            ],
+            "dropped": 0,
+            "litSentence": "F1:S5",
+            "litClaim": 3,
+            "suggestedStress": "011001"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2004.171875,
+                "height": 1332.921875,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 671.25,
+                "bottom": 2004.171875,
+                "height": 1332.921875,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1722,
+              "viewportClip": {
+                "x": 0,
+                "y": 280,
+                "width": 300,
+                "height": 1346
+              },
+              "scrollTop": 379,
+              "pngSha256": "277eae80317a3cc65e64009855fb3de4538612aa1d1e3b11bbe25420fd63962c"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2004.171875,
+                "bottom": 2304.859375,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2004.171875,
+                "bottom": 2304.859375,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 292,
+                "width": 300,
+                "height": 301
+              },
+              "scrollTop": 1712,
+              "pngSha256": "69657b384c4a7aa277fcbca6b241b0be13d76045324d5cf4375cab8566aeafab"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2316.859375,
+                "bottom": 3515.859375,
+                "height": 1199,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2316.859375,
+                "bottom": 3515.859375,
+                "height": 1199,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1588,
+              "viewportClip": {
+                "x": 0,
+                "y": 357,
+                "width": 300,
+                "height": 1200
+              },
+              "scrollTop": 1959,
+              "pngSha256": "e43ae7cce02db3a466450ba475b0eecd3aa9993212b04b66976d4bdd53ccd595"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 4470
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1346,
+            -1346,
+            -1346,
+            -1346
+          ],
+          "selected": "Cadence",
+          "focused": "Works against the moment, claim 3",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 4,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves"
+            ],
+            "dropped": 0,
+            "litSentence": "F1:S5",
+            "litClaim": 3,
+            "suggestedStress": "011001"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1617.09375,
+                "height": 1045.34375,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1617.09375,
+                "height": 1045.34375,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1375,
+              "viewportClip": {
+                "x": 0,
+                "y": 219,
+                "width": 440,
+                "height": 1059
+              },
+              "scrollTop": 340,
+              "pngSha256": "ff8e6bf9feb179068301403bc2a48da0ae10cd9695055dea68bae33d001d72b4"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1617.09375,
+                "bottom": 1878.78125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1617.09375,
+                "bottom": 1878.78125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 232,
+                "width": 440,
+                "height": 262
+              },
+              "scrollTop": 1385,
+              "pngSha256": "d1d838105e511e794e6a77f4dcc080d0ba9e9aee14e6de4024d3c08cb245b186"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1890.78125,
+                "bottom": 2791.53125,
+                "height": 900.75,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1890.78125,
+                "bottom": 2791.53125,
+                "height": 900.75,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1230,
+              "viewportClip": {
+                "x": 0,
+                "y": 296,
+                "width": 440,
+                "height": 902
+              },
+              "scrollTop": 1594,
+              "pngSha256": "bf7b2728d737bfa680b94b546dee8f748872724894a667667a4b4c693948bf3d"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 4470
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1346,
+            -1346,
+            -1346,
+            -1346
+          ],
+          "selected": "Cadence",
+          "focused": "Works against the moment, claim 3",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 4,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves"
+            ],
+            "dropped": 0,
+            "litSentence": "F1:S5",
+            "litClaim": 3,
+            "suggestedStress": "011001"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1617.09375,
+                "height": 1045.34375,
+                "name": "result-box pm-cad-view"
+              },
+              "end": {
+                "element": "div",
+                "insideMain": true,
+                "top": 571.75,
+                "bottom": 1617.09375,
+                "height": 1045.34375,
+                "name": "result-box pm-cad-view"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1375,
+              "viewportClip": {
+                "x": 0,
+                "y": 219,
+                "width": 440,
+                "height": 1059
+              },
+              "scrollTop": 340,
+              "pngSha256": "fc94cf750ea50ca5a0a8781ec7dbf8107f67d36a1221c0d04ee7222ac8eb8b05"
+            },
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1617.09375,
+                "bottom": 1878.78125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1617.09375,
+                "bottom": 1878.78125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 232,
+                "width": 440,
+                "height": 262
+              },
+              "scrollTop": 1385,
+              "pngSha256": "502e07f5b8be9e20fd57723540c6d73dd9ec87f59b818ba43d6463dbf6e794fe"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1890.78125,
+                "bottom": 2791.53125,
+                "height": 900.75,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1890.78125,
+                "bottom": 2791.53125,
+                "height": 900.75,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1230,
+              "viewportClip": {
+                "x": 0,
+                "y": 296,
+                "width": 440,
+                "height": 902
+              },
+              "scrollTop": 1594,
+              "pngSha256": "37d1108fd460f47bdf52c040f3e1a9357c855fc04ce48bf61eef267ee288f327"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 10,
+      "slug": "10-no-claims",
+      "product": "product/10-no-claims.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/10-no-claims.png",
+      "referenceSha256": "6957f25a81f0245bb4c0783b13773ba6a89aa0cd9627a57c72de53690d1a3f43",
+      "productSha256": "1c13352bc5b22420c9d8d64bacaef340c0c13609901cd2b0e41c3a3b2a54c70f",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 984
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1056,
+            -1056,
+            -1012,
+            -1012
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 0,
+            "stances": [],
+            "dropped": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2367.203125,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2367.203125,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 578,
+                "width": 300,
+                "height": 302
+              },
+              "scrollTop": 1488,
+              "pngSha256": "dc010ed8af7cfb21032fbea3b51b8ce350ed1d8346473473385bd0b7e3575aaa"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2379.203125,
+                "bottom": 2556.953125,
+                "height": 177.75,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2379.203125,
+                "bottom": 2556.953125,
+                "height": 177.75,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 891,
+                "width": 300,
+                "height": 178
+              },
+              "scrollTop": 1488,
+              "pngSha256": "2560db75ed55fe52bd1833577294416f054b964c278f2dfddd84d002d86c6ecc"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 984
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1056,
+            -1056,
+            -1012,
+            -1012
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 0,
+            "stances": [],
+            "dropped": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2367.203125,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2367.203125,
+                "height": 300.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 578,
+                "width": 300,
+                "height": 302
+              },
+              "scrollTop": 1488,
+              "pngSha256": "4f2441a28e0aece704b0a4fba7e39ae60f948ccb86f85da92c1d4335f6ac1e8f"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2379.203125,
+                "bottom": 2556.953125,
+                "height": 177.75,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2379.203125,
+                "bottom": 2556.953125,
+                "height": 177.75,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 891,
+                "width": 300,
+                "height": 178
+              },
+              "scrollTop": 1488,
+              "pngSha256": "d3c45a0c99c951ff33924a1ecaf60ccd29994eb0dcb60955400603b49663b978"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 832
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -647,
+            -647,
+            -647,
+            -647
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 0,
+            "stances": [],
+            "dropped": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1896.953125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1896.953125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 654,
+                "width": 440,
+                "height": 262
+              },
+              "scrollTop": 981,
+              "pngSha256": "b24658cb5e265860bff2e8dcb27ebf4e5aa292b8f4b6ad847156fb1f9ef08e30"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1908.953125,
+                "bottom": 2049.203125,
+                "height": 140.25,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1908.953125,
+                "bottom": 2049.203125,
+                "height": 140.25,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 927,
+                "width": 440,
+                "height": 142
+              },
+              "scrollTop": 981,
+              "pngSha256": "6786be583c52121bfcd4a6a11103ba44a5a3023dd4ecb647dfb6a7ac4a1569fa"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 832
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -647,
+            -647,
+            -647,
+            -647
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 0,
+            "stances": [],
+            "dropped": 0
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1896.953125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1896.953125,
+                "height": 261.6875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 654,
+                "width": 440,
+                "height": 262
+              },
+              "scrollTop": 981,
+              "pngSha256": "14eaf803893458e4c8381eed245bc5a594146eb2682e44918bc437f323a71c44"
+            },
+            {
+              "gap": 12,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1908.953125,
+                "bottom": 2049.203125,
+                "height": 140.25,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1908.953125,
+                "bottom": 2049.203125,
+                "height": 140.25,
+                "name": "Cadence reading"
+              },
+              "topGutter": 0,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 927,
+                "width": 440,
+                "height": 142
+              },
+              "scrollTop": 981,
+              "pngSha256": "29be8fae942b2ae423ae12644e493e0d325e82e434dbfa8076d4c5af9ca030a4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 11,
+      "slug": "11-most-claims",
+      "product": "product/11-most-claims.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/11-most-claims.png",
+      "referenceSha256": "45e3ac69c842e274c8ced479d34438bb51da61065819591cf6ab965218aaab8f",
+      "productSha256": "828f4172bbde5adee6cfbcd0e8fb42df3328d0e3777e7f1a429e4bb1b5a09398",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 4406
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1599,
+            -1599,
+            -1555,
+            -1555
+          ],
+          "selected": "Cadence",
+          "focused": "All 8",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 8,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves",
+              "serves",
+              "serves",
+              "works-against",
+              "works-against"
+            ],
+            "dropped": 0,
+            "filteredAgainst": 3
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2531.203125,
+                "bottom": 4721.453125,
+                "height": 2190.25,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2531.203125,
+                "bottom": 4721.453125,
+                "height": 2190.25,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 2579,
+              "viewportClip": {
+                "x": 0,
+                "y": 345,
+                "width": 300,
+                "height": 2203
+              },
+              "scrollTop": 2174,
+              "pngSha256": "a9c4d223e77aba6c1c72400172e1f08acc40175f364386fbb2f8de18d98712fa"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 4406
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1599,
+            -1599,
+            -1555,
+            -1555
+          ],
+          "selected": "Cadence",
+          "focused": "All 8",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 8,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves",
+              "serves",
+              "serves",
+              "works-against",
+              "works-against"
+            ],
+            "dropped": 0,
+            "filteredAgainst": 3
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2531.203125,
+                "bottom": 4721.453125,
+                "height": 2190.25,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2531.203125,
+                "bottom": 4721.453125,
+                "height": 2190.25,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 2579,
+              "viewportClip": {
+                "x": 0,
+                "y": 345,
+                "width": 300,
+                "height": 2203
+              },
+              "scrollTop": 2174,
+              "pngSha256": "4d6b1be2dbef6b7ce100e12320858bd15706fcc9055ea0da420bc0a6b6500eff"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 3290
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -685,
+            -685,
+            -685,
+            -685
+          ],
+          "selected": "Cadence",
+          "focused": "All 8",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 8,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves",
+              "serves",
+              "serves",
+              "works-against",
+              "works-against"
+            ],
+            "dropped": 0,
+            "filteredAgainst": 3
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1984.953125,
+                "bottom": 3616.453125,
+                "height": 1631.5,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1984.953125,
+                "bottom": 3616.453125,
+                "height": 1631.5,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1961,
+              "viewportClip": {
+                "x": 0,
+                "y": 285,
+                "width": 440,
+                "height": 1645
+              },
+              "scrollTop": 1687,
+              "pngSha256": "6db477738c5451284f34001e24bf29f57b244bc150b7901dc1a1dcd88e48dda4"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 3290
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -685,
+            -685,
+            -685,
+            -685
+          ],
+          "selected": "Cadence",
+          "focused": "All 8",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 8,
+            "stances": [
+              "serves",
+              "serves",
+              "works-against",
+              "serves",
+              "serves",
+              "serves",
+              "works-against",
+              "works-against"
+            ],
+            "dropped": 0,
+            "filteredAgainst": 3
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1984.953125,
+                "bottom": 3616.453125,
+                "height": 1631.5,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1984.953125,
+                "bottom": 3616.453125,
+                "height": 1631.5,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1961,
+              "viewportClip": {
+                "x": 0,
+                "y": 285,
+                "width": 440,
+                "height": 1645
+              },
+              "scrollTop": 1687,
+              "pngSha256": "203a34757d63d13614548c506cba7c22516f2a838e59f8c2fd52c025cf9fe1b7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 12,
+      "slug": "12-failed",
+      "product": "product/12-failed.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/12-failed.png",
+      "referenceSha256": "f638a4e194eacb313dfd6b26fbf9a1fb1c7ee021ef18d4164a8e4b68f819bbb4",
+      "productSha256": "c0f028bafb133070cb77d4ceb505c063dd7414cec7425d649609954b4de6ff6e",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 838
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1056,
+            -1056,
+            -1012,
+            -1012
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "retryPrice": "≈ $0.02 · 1 call",
+            "failure": "provider"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2473.640625,
+                "height": 407.125,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2473.640625,
+                "height": 407.125,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 649,
+                "width": 300,
+                "height": 419
+              },
+              "scrollTop": 1417,
+              "pngSha256": "92a1665cc9b61c5d5affa87ee1019c80a8f09384eccf7bc72da9ff2b82d0894d"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 838
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1056,
+            -1056,
+            -1012,
+            -1012
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "retryPrice": "≈ $0.02 · 1 call",
+            "failure": "provider"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2473.640625,
+                "height": 407.125,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2066.515625,
+                "bottom": 2473.640625,
+                "height": 407.125,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 649,
+                "width": 300,
+                "height": 419
+              },
+              "scrollTop": 1417,
+              "pngSha256": "33cc408b5e4df05bd0b9fc28dc80b21f14cb2b0225910ba9cb3eb4f6647bbde4"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 716
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -632,
+            -632,
+            -632,
+            -632
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "retryPrice": "≈ $0.02 · 1 call",
+            "failure": "provider"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1981.78125,
+                "height": 346.515625,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1981.78125,
+                "height": 346.515625,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 709,
+                "width": 440,
+                "height": 358
+              },
+              "scrollTop": 926,
+              "pngSha256": "5d2476dff0495b8ab9dc053a3ad296781765b2cf173e1308fc7eab1b23a224ef"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 716
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -632,
+            -632,
+            -632,
+            -632
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "retryPrice": "≈ $0.02 · 1 call",
+            "failure": "provider"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1981.78125,
+                "height": 346.515625,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1635.265625,
+                "bottom": 1981.78125,
+                "height": 346.515625,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 709,
+                "width": 440,
+                "height": 358
+              },
+              "scrollTop": 926,
+              "pngSha256": "f6d8cd780ef6a387ce47b6bfe6319d1834b6cbdebd3aebbfe814f8bed09e3c45"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 13,
+      "slug": "13-cut-off",
+      "product": "product/13-cut-off.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/13-cut-off.png",
+      "referenceSha256": "432d1d4b19d5277dacdf757607d4e870140055a571edf04cc42e4f3d608d6fef",
+      "productSha256": "bb1df63b9f4bd8ca6cec127efeb11550b08d7a29bd130f62dc6968de5877792b",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 1324
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1075,
+            -1075,
+            -1031,
+            -1031
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 2,
+            "stances": [
+              "serves",
+              "serves"
+            ],
+            "dropped": 0,
+            "cutoff": true,
+            "completeClaims": 2
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2398.203125,
+                "bottom": 3047.890625,
+                "height": 649.6875,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2398.203125,
+                "bottom": 3047.890625,
+                "height": 649.6875,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 407,
+                "width": 300,
+                "height": 662
+              },
+              "scrollTop": 1979,
+              "pngSha256": "68641c505af57792b94cae5b2b8b7d2524a986995573966537d491aeada22d04"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 1324
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -1075,
+            -1075,
+            -1031,
+            -1031
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 2,
+            "stances": [
+              "serves",
+              "serves"
+            ],
+            "dropped": 0,
+            "cutoff": true,
+            "completeClaims": 2
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2398.203125,
+                "bottom": 3047.890625,
+                "height": 649.6875,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 2398.203125,
+                "bottom": 3047.890625,
+                "height": 649.6875,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 407,
+                "width": 300,
+                "height": 662
+              },
+              "scrollTop": 1979,
+              "pngSha256": "1ac7993f7d66f71be5fd4781bf641a18003ceb8e1d1aa3b482e3aa4c49d7fd9d"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 936
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -666,
+            -666,
+            -666,
+            -666
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 2,
+            "stances": [
+              "serves",
+              "serves"
+            ],
+            "dropped": 0,
+            "cutoff": true,
+            "completeClaims": 2
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1927.953125,
+                "bottom": 2382.671875,
+                "height": 454.71875,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1927.953125,
+                "bottom": 2382.671875,
+                "height": 454.71875,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 600,
+                "width": 440,
+                "height": 468
+              },
+              "scrollTop": 1315,
+              "pngSha256": "1e678329f2e16b78e88b73c20ebed4ee40b60b130d9e4a6d2c3bcc842c67fb20"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 936
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -666,
+            -666,
+            -666,
+            -666
+          ],
+          "selected": "Cadence",
+          "focused": "Listen again. About 2 cents, one call to Claude Sonnet 5.",
+          "checks": {
+            "sentences": 7,
+            "words": 57,
+            "providerCalls": 1,
+            "claims": 2,
+            "stances": [
+              "serves",
+              "serves"
+            ],
+            "dropped": 0,
+            "cutoff": true,
+            "completeClaims": 2
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1927.953125,
+                "bottom": 2382.671875,
+                "height": 454.71875,
+                "name": "Cadence reading"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 1927.953125,
+                "bottom": 2382.671875,
+                "height": 454.71875,
+                "name": "Cadence reading"
+              },
+              "topGutter": 12,
+              "bottomGutter": 0,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 600,
+                "width": 440,
+                "height": 468
+              },
+              "scrollTop": 1315,
+              "pngSha256": "598d627c9c5cfc12ae8d1f23f1b3393168f09ceaab5dda66df65286eb0e29377"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "slug": "14-too-long-for-listen",
+      "product": "product/14-too-long-for-listen.png",
+      "reference": ".todo/features/feature-read-aloud-cadence/assets/14-too-long-for-listen.png",
+      "referenceSha256": "4b20b0ff86edcd5cd95676156b8df6a9527d6a970632dcba36b97dbe1e7c8770",
+      "productSha256": "35da0c2196bf3b65b460059c536e5d79ae45dbb052374391de1a5a26b2e558d3",
+      "frames": [
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 28,
+            "y": 66,
+            "width": 600,
+            "height": 684
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -75261,
+            -75261,
+            -75217,
+            -75217
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 529,
+            "words": 4300,
+            "providerCalls": 0,
+            "refusal": "tooLong"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 76341.109375,
+                "bottom": 76671.828125,
+                "height": 330.71875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 76341.109375,
+                "bottom": 76671.828125,
+                "height": 330.71875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 726,
+                "width": 300,
+                "height": 342
+              },
+              "scrollTop": 75615,
+              "pngSha256": "b3f296935481d2597318741f55c62b6d824228e3972019c0e6ea6040a539b6b3"
+            }
+          ]
+        },
+        {
+          "width": 300,
+          "theme": "follow",
+          "platePixels": {
+            "x": 656,
+            "y": 66,
+            "width": 600,
+            "height": 684
+          },
+          "viewport": 300,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -75261,
+            -75261,
+            -75217,
+            -75217
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 529,
+            "words": 4300,
+            "providerCalls": 0,
+            "refusal": "tooLong"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 76341.109375,
+                "bottom": 76671.828125,
+                "height": 330.71875,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 76341.109375,
+                "bottom": 76671.828125,
+                "height": 330.71875,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 726,
+                "width": 300,
+                "height": 342
+              },
+              "scrollTop": 75615,
+              "pngSha256": "95ee7bc9e5a7e912df3ae92c9cf312cba79965ba4293497284a1b249cb007493"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 1284,
+            "y": 66,
+            "width": 880,
+            "height": 522
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-dark",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -57109,
+            -57109,
+            -57109,
+            -57109
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 529,
+            "words": 4300,
+            "providerCalls": 0,
+            "refusal": "tooLong"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 58210.953125,
+                "bottom": 58459.453125,
+                "height": 248.5,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 58210.953125,
+                "bottom": 58459.453125,
+                "height": 248.5,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 807,
+                "width": 440,
+                "height": 261
+              },
+              "scrollTop": 57403,
+              "pngSha256": "b1f973385ff6fe4d6889e01fadfa023b788a1b3a6c9bc23df5412c82ef757ed8"
+            }
+          ]
+        },
+        {
+          "width": 440,
+          "theme": "follow",
+          "platePixels": {
+            "x": 2192,
+            "y": 66,
+            "width": 880,
+            "height": 522
+          },
+          "viewport": 440,
+          "dpr": 2,
+          "bodyClass": "vscode-light",
+          "fontFamily": "-apple-system, \"Segoe UI\", system-ui, sans-serif",
+          "reducedMotion": true,
+          "overflow": [],
+          "tabRows": [
+            -57109,
+            -57109,
+            -57109,
+            -57109
+          ],
+          "selected": "Cadence",
+          "focused": "Listen",
+          "checks": {
+            "sentences": 529,
+            "words": 4300,
+            "providerCalls": 0,
+            "refusal": "tooLong"
+          },
+          "pageErrors": [],
+          "bands": [
+            {
+              "gap": 0,
+              "start": {
+                "element": "section",
+                "insideMain": true,
+                "top": 58210.953125,
+                "bottom": 58459.453125,
+                "height": 248.5,
+                "name": "Listen"
+              },
+              "end": {
+                "element": "section",
+                "insideMain": true,
+                "top": 58210.953125,
+                "bottom": 58459.453125,
+                "height": 248.5,
+                "name": "Listen"
+              },
+              "topGutter": 0,
+              "bottomGutter": 11,
+              "viewportHeight": 1100,
+              "viewportClip": {
+                "x": 0,
+                "y": 807,
+                "width": 440,
+                "height": 261
+              },
+              "scrollTop": 57403,
+              "pngSha256": "158272394e4bdd1177820838b5e57b1be2bb33eccd1d719f26ea7354d0f1b680"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "breakpoints": [
+    {
+      "width": 380,
+      "theme": "dark",
+      "tabRows": [
+        335,
+        335,
+        380,
+        380
+      ],
+      "selected": "Cadence",
+      "overflow": []
+    },
+    {
+      "width": 380,
+      "theme": "light",
+      "tabRows": [
+        335,
+        335,
+        380,
+        380
+      ],
+      "selected": "Cadence",
+      "overflow": []
+    },
+    {
+      "width": 381,
+      "theme": "dark",
+      "tabRows": [
+        335,
+        335,
+        335,
+        335
+      ],
+      "selected": "Cadence",
+      "overflow": []
+    },
+    {
+      "width": 381,
+      "theme": "light",
+      "tabRows": [
+        335,
+        335,
+        335,
+        335
+      ],
+      "selected": "Cadence",
+      "overflow": []
+    }
+  ],
+  "interactions": [
+    {
+      "width": 300,
+      "theme": "dark",
+      "claims": {
+        "marks": {
+          "filled": "rgb(204, 204, 204)",
+          "ring": "solid",
+          "ringFill": "rgba(0, 0, 0, 0)",
+          "filledWidth": 8,
+          "weakWidth": 4,
+          "unknown": "dashed",
+          "unknownText": "?",
+          "twin": "double",
+          "sag": "rgb(204, 204, 204)",
+          "breath": "solid",
+          "hiddenBeats": true,
+          "pileups": [
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 6,
+              "heavy": true,
+              "width": 2
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            }
+          ]
+        },
+        "focus": {
+          "outline": "solid",
+          "width": "2px",
+          "color": "rgb(0, 120, 212)",
+          "visible": true
+        },
+        "stances": [
+          {
+            "name": "Serves the moment",
+            "edge": "solid",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgb(115, 201, 145)",
+            "border": "solid"
+          },
+          {
+            "name": "Works against the moment",
+            "edge": "dashed",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgba(0, 0, 0, 0)",
+            "border": "solid"
+          }
+        ],
+        "cited": [
+          "S1",
+          "S2"
+        ],
+        "filtered": 3,
+        "sameTextActive": true,
+        "earlierLinksDisabled": true,
+        "providerCalls": 1
+      },
+      "billing": {
+        "missingKeyDispatched": false,
+        "unlistedPrice": true,
+        "repricedOffer": "Listen. About 11 cents, one call to Claude Sonnet 5.",
+        "callsOnPriceChange": 0,
+        "stoppedCalls": 1,
+        "completeClaimsOnCutoff": 2,
+        "emptyCutoffAlert": "The reply was cut off before any claim was complete. Nothing is shown. The call was charged.",
+        "motion": {
+          "reduced": true,
+          "animations": 0,
+          "name": "none"
+        },
+        "providerCalls": 3
+      },
+      "workspace": {
+        "missingWorkspaceBlocked": true,
+        "fullListBlocked": true,
+        "existingWordEdited": "Rabbit",
+        "countAfterRemoval": 127,
+        "copiedSentences": 7,
+        "providerCalls": 0
+      }
+    },
+    {
+      "width": 300,
+      "theme": "light",
+      "claims": {
+        "marks": {
+          "filled": "rgb(59, 59, 59)",
+          "ring": "solid",
+          "ringFill": "rgba(0, 0, 0, 0)",
+          "filledWidth": 8,
+          "weakWidth": 4,
+          "unknown": "dashed",
+          "unknownText": "?",
+          "twin": "double",
+          "sag": "rgb(59, 59, 59)",
+          "breath": "solid",
+          "hiddenBeats": true,
+          "pileups": [
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 6,
+              "heavy": true,
+              "width": 2
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            }
+          ]
+        },
+        "focus": {
+          "outline": "solid",
+          "width": "2px",
+          "color": "rgb(0, 95, 184)",
+          "visible": true
+        },
+        "stances": [
+          {
+            "name": "Serves the moment",
+            "edge": "solid",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgb(56, 138, 52)",
+            "border": "solid"
+          },
+          {
+            "name": "Works against the moment",
+            "edge": "dashed",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgba(0, 0, 0, 0)",
+            "border": "solid"
+          }
+        ],
+        "cited": [
+          "S1",
+          "S2"
+        ],
+        "filtered": 3,
+        "sameTextActive": true,
+        "earlierLinksDisabled": true,
+        "providerCalls": 1
+      },
+      "billing": {
+        "missingKeyDispatched": false,
+        "unlistedPrice": true,
+        "repricedOffer": "Listen. About 11 cents, one call to Claude Sonnet 5.",
+        "callsOnPriceChange": 0,
+        "stoppedCalls": 1,
+        "completeClaimsOnCutoff": 2,
+        "emptyCutoffAlert": "The reply was cut off before any claim was complete. Nothing is shown. The call was charged.",
+        "motion": {
+          "reduced": true,
+          "animations": 0,
+          "name": "none"
+        },
+        "providerCalls": 3
+      },
+      "workspace": {
+        "missingWorkspaceBlocked": true,
+        "fullListBlocked": true,
+        "existingWordEdited": "Rabbit",
+        "countAfterRemoval": 127,
+        "copiedSentences": 7,
+        "providerCalls": 0
+      }
+    },
+    {
+      "width": 440,
+      "theme": "dark",
+      "claims": {
+        "marks": {
+          "filled": "rgb(204, 204, 204)",
+          "ring": "solid",
+          "ringFill": "rgba(0, 0, 0, 0)",
+          "filledWidth": 8,
+          "weakWidth": 4,
+          "unknown": "dashed",
+          "unknownText": "?",
+          "twin": "double",
+          "sag": "rgb(204, 204, 204)",
+          "breath": "solid",
+          "hiddenBeats": true,
+          "pileups": [
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 6,
+              "heavy": true,
+              "width": 2
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            }
+          ]
+        },
+        "focus": {
+          "outline": "solid",
+          "width": "2px",
+          "color": "rgb(0, 120, 212)",
+          "visible": true
+        },
+        "stances": [
+          {
+            "name": "Serves the moment",
+            "edge": "solid",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgb(115, 201, 145)",
+            "border": "solid"
+          },
+          {
+            "name": "Works against the moment",
+            "edge": "dashed",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgba(0, 0, 0, 0)",
+            "border": "solid"
+          }
+        ],
+        "cited": [
+          "S1",
+          "S2"
+        ],
+        "filtered": 3,
+        "sameTextActive": true,
+        "earlierLinksDisabled": true,
+        "providerCalls": 1
+      },
+      "billing": {
+        "missingKeyDispatched": false,
+        "unlistedPrice": true,
+        "repricedOffer": "Listen. About 11 cents, one call to Claude Sonnet 5.",
+        "callsOnPriceChange": 0,
+        "stoppedCalls": 1,
+        "completeClaimsOnCutoff": 2,
+        "emptyCutoffAlert": "The reply was cut off before any claim was complete. Nothing is shown. The call was charged.",
+        "motion": {
+          "reduced": true,
+          "animations": 0,
+          "name": "none"
+        },
+        "providerCalls": 3
+      },
+      "workspace": {
+        "missingWorkspaceBlocked": true,
+        "fullListBlocked": true,
+        "existingWordEdited": "Rabbit",
+        "countAfterRemoval": 127,
+        "copiedSentences": 7,
+        "providerCalls": 0
+      }
+    },
+    {
+      "width": 440,
+      "theme": "light",
+      "claims": {
+        "marks": {
+          "filled": "rgb(59, 59, 59)",
+          "ring": "solid",
+          "ringFill": "rgba(0, 0, 0, 0)",
+          "filledWidth": 8,
+          "weakWidth": 4,
+          "unknown": "dashed",
+          "unknownText": "?",
+          "twin": "double",
+          "sag": "rgb(59, 59, 59)",
+          "breath": "solid",
+          "hiddenBeats": true,
+          "pileups": [
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 6,
+              "heavy": true,
+              "width": 2
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            },
+            {
+              "count": 3,
+              "heavy": false,
+              "width": 1
+            }
+          ]
+        },
+        "focus": {
+          "outline": "solid",
+          "width": "2px",
+          "color": "rgb(0, 95, 184)",
+          "visible": true
+        },
+        "stances": [
+          {
+            "name": "Serves the moment",
+            "edge": "solid",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgb(56, 138, 52)",
+            "border": "solid"
+          },
+          {
+            "name": "Works against the moment",
+            "edge": "dashed",
+            "transform": "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+            "fill": "rgba(0, 0, 0, 0)",
+            "border": "solid"
+          }
+        ],
+        "cited": [
+          "S1",
+          "S2"
+        ],
+        "filtered": 3,
+        "sameTextActive": true,
+        "earlierLinksDisabled": true,
+        "providerCalls": 1
+      },
+      "billing": {
+        "missingKeyDispatched": false,
+        "unlistedPrice": true,
+        "repricedOffer": "Listen. About 11 cents, one call to Claude Sonnet 5.",
+        "callsOnPriceChange": 0,
+        "stoppedCalls": 1,
+        "completeClaimsOnCutoff": 2,
+        "emptyCutoffAlert": "The reply was cut off before any claim was complete. Nothing is shown. The call was charged.",
+        "motion": {
+          "reduced": true,
+          "animations": 0,
+          "name": "none"
+        },
+        "providerCalls": 3
+      },
+      "workspace": {
+        "missingWorkspaceBlocked": true,
+        "fullListBlocked": true,
+        "existingWordEdited": "Rabbit",
+        "countAfterRemoval": 127,
+        "copiedSentences": 7,
+        "providerCalls": 0
+      }
+    }
+  ]
+}
