@@ -38,6 +38,10 @@ function cadenceChapter() {
 }
 
 /** Independent projections of the direct scan. These fit in a single row for each sentence in this chapter. */
+function heavyPileups(sentence: CadenceSentence): number {
+  return sentence.pileups.filter(boundary => boundary.consonants >= 5).length;
+}
+
 function expectedSummary(scan: readonly CadenceSentence[]) {
   const breaths = scan.flatMap(sentence => sentence.breaths.map(breath => breath.syllables)).sort((a, b) => a - b);
   const median = (breaths[Math.floor((breaths.length - 1) / 2)] + breaths[Math.floor(breaths.length / 2)]) / 2;
@@ -47,11 +51,12 @@ function expectedSummary(scan: readonly CadenceSentence[]) {
   const twins = scan.filter(sentence => sentence.twin).length;
   const sags = scan.flatMap(sentence => sentence.sags).length;
   const pileups = scan.flatMap(sentence => sentence.pileups).length;
-  const flags = scan.filter(sentence => sentence.twin || sentence.sags.length || sentence.pileups.length);
+  const heavy = scan.reduce((count, sentence) => count + heavyPileups(sentence), 0);
+  const flags = scan.filter(sentence => sentence.twin || sentence.sags.length || heavyPileups(sentence));
   return [
     `F1 · sentences ${scan.length} · syllables ${syllables} · twins ${twins} · sags ${sags} · terminal ${terminals}` +
-      ` · breaths ${breaths.length} · median breath ${median} syllables · longest breath ${breaths.at(-1)} syllables · pileups ${pileups}`,
-    ...flags.map(s => `${s.id} · twin ${s.twin ?? 'none'} · sags ${s.sags.length} · pileups ${s.pileups.length}`)
+      ` · breaths ${breaths.length} · median breath ${median} syllables · longest breath ${breaths.at(-1)} syllables · pileups ${pileups} (5+ consonants: ${heavy})`,
+    ...flags.map(s => `${s.id} · twin ${s.twin ?? 'none'} · sags ${s.sags.length} · 5+ consonant pileups ${heavyPileups(s)}`)
   ];
 }
 
@@ -133,7 +138,8 @@ it('reads the summary, every sentence and three detailed readings of a 6,000-wor
     }
     const pageSizes = views.map(view => cards.filter((_, i) => deliveries[i].view === view)
       .map(card => card.capability!.metadata!.shown));
-    expect(pageSizes).toEqual([[200, 200, 102], [200, 200, 151], [58]]);
+    expect(rowsByView.summary.filter(row => /^F1:S/.test(row))).toHaveLength(350);
+    expect(pageSizes).toEqual([[200, 152], [200, 200, 151], [58]]);
     expect(host.readFile).toHaveBeenCalledTimes(3);
     expect(scan).toHaveBeenCalledTimes(3);
     expect(run).toHaveBeenCalledTimes(3);

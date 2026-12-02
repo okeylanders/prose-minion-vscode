@@ -82,6 +82,7 @@ export function workshopCadenceSentenceRows(sentences: readonly CadenceSentence[
 export function workshopCadenceSummaryRows(scans: readonly (readonly CadenceSentence[])[]): string[] {
   const totals: string[] = [];
   const outliers: string[] = [];
+  const threshold = PROMPT_BUDGETS.workshopMeasure.summaryPileupConsonants;
   scans.forEach((sentences, sourceIndex) => {
     const endings = { stressed: 0, weak: 0, unknown: 0, none: 0 };
     const breathLengths: number[] = [];
@@ -89,17 +90,20 @@ export function workshopCadenceSummaryRows(scans: readonly (readonly CadenceSent
     let twins = 0;
     let sags = 0;
     let pileups = 0;
+    let heavyPileups = 0;
     for (const sentence of sentences) {
       syllables += sentence.syllables;
       twins += sentence.twin === null ? 0 : 1;
       sags += sentence.sags.length;
       pileups += sentence.pileups.length;
+      const heavy = sentence.pileups.reduce((count, pileup) => count + Number(pileup.consonants >= threshold), 0);
+      heavyPileups += heavy;
       endings[sentence.terminal]++;
       for (const breath of sentence.breaths) {
         breathLengths.push(breath.syllables);
       }
-      if (sentence.twin !== null || sentence.sags.length || sentence.pileups.length) {
-        outliers.push(`${sentence.id} · twin ${sentence.twin ?? 'none'} · sags ${sentence.sags.length} · pileups ${sentence.pileups.length}`);
+      if (sentence.twin !== null || sentence.sags.length || heavy) {
+        outliers.push(`${sentence.id} · twin ${sentence.twin ?? 'none'} · sags ${sentence.sags.length} · ${threshold}+ consonant pileups ${heavy}`);
       }
     }
     breathLengths.sort((a, b) => a - b);
@@ -114,7 +118,7 @@ export function workshopCadenceSummaryRows(scans: readonly (readonly CadenceSent
     }
     totals.push(`F${sourceIndex + 1} · sentences ${sentences.length} · syllables ${syllables} · twins ${twins} · sags ${sags}` +
       ` · terminal stressed ${endings.stressed}, weak ${endings.weak}, unknown ${endings.unknown}, none ${endings.none}` +
-      ` · breaths ${count} · median breath ${median} · longest breath ${longest} · pileups ${pileups}`);
+      ` · breaths ${count} · median breath ${median} · longest breath ${longest} · pileups ${pileups} (${threshold}+ consonants: ${heavyPileups})`);
   });
   return [...totals, ...outliers];
 }

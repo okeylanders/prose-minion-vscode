@@ -40,6 +40,8 @@ export interface PromptBudgets {
     fileBytes: number;
     cadenceBytes: number;
     cadenceSentences: number;
+    /** Minimum consonant count for a boundary to flag its sentence in the summary. */
+    summaryPileupConsonants: number;
     targets: number;
     targetCharacters: number;
     rows: number;
@@ -907,7 +909,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,
     targets: 8, targetCharacters: 120,
-    cadenceBytes: 64 * 1024, cadenceSentences: 8,
+    cadenceBytes: 64 * 1024, cadenceSentences: 8, summaryPileupConsonants: 5,
     rows: 200, unknownWindowTokens: 1200, textCharacters: 160
   },
   workshopResource: {
