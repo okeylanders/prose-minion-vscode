@@ -17,7 +17,7 @@
 .pm-cad-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13px; }
 
 /* The measured view. Prose reads as prose, so the words are sans. */
-.pm-cad-view { padding: 14px; }
+.result-box.pm-cad-view { padding: 14px; }
 .pm-cad-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .pm-cad-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
 .pm-cad-head p { margin: 3px 0 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }

@@ -71,6 +71,21 @@ it('names the effective Workshop model on the inline trigger and keeps the follo
   expect(within(dialog).getByRole('button', { name: /Same as Workshop \(Claude Sonnet 5\)/ }).getAttribute('aria-pressed')).toBe('true');
 });
 
+it('shows the picker before and during a run, keeps a completed reading compact and restores it for a new measurement', () => {
+  const ui = setup();
+  const picker = () => screen.queryByRole('button', { name: /Browse listen model options/ });
+  expect(picker()).toBeTruthy();
+  ui.start();
+  expect(picker()?.hasAttribute('disabled')).toBe(true);
+  ui.done({ status: 'read', reading: reading() });
+  ui.price(0.02);
+  expect(picker()).toBeNull();
+  expect(button('Listen again. About 2 cents, one call to Claude Sonnet 5.')).toBeTruthy();
+  ui.measure(drawing('new', 'new passage'));
+  expect(picker()).toBeTruthy();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
 it.each([
   [0.02, '≈ $0.02 · 1 call', 'About 2 cents'],
   [0.001, '< $0.01 · 1 call', 'Less than one cent'],
@@ -94,6 +109,7 @@ it.each([
   ui.done({ status: 'stopped' });
   expect(screen.getByRole('status').textContent).toBe('Stopped. Nothing was read. The call may still be charged.');
   expect(screen.getByText('Listen again')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
 });
 
 it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLong', 'This one is about 4,300.']] as const)('leaves the measures usable on %s', (reason, copy) => {
@@ -105,6 +121,7 @@ it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLon
   const refusal = screen.getByRole('alert');
   expect(document.getElementById(listen.getAttribute('aria-describedby')!)).toBe(refusal);
   expect(refusal.textContent).toContain(copy);
+  expect(!!screen.queryByRole('button', { name: /Browse listen model options/ })).toBe(reason !== 'tooLong');
   expect(screen.getByRole('status').textContent).toBe('');
   fireEvent.click(listen);
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
@@ -115,6 +132,7 @@ it.each([['provider', 'provider returned an error'], ['unreadable', 'a form Cade
   ['keyChanged', 'The API key changed'], ['cutoffEmpty', 'before any claim was complete']] as const)('announces a %s error once and prices the retry', (reason, text) => {
   const ui = setup(); ui.start(); ui.done({ status: 'failed', reason });
   expect(screen.getByRole('alert').textContent).toContain(text);
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
   expect(screen.getByRole('status').textContent).toBe('');
   ui.price(0.02);
   expect(button('Listen again. About 2 cents, one call to Claude Sonnet 5.').classList.contains('btn-primary')).toBe(true);
@@ -132,6 +150,7 @@ it('shows a normal empty reading and the model, without a charge amount', () => 
   const ui = setup(); ui.start(); ui.done({ status: 'read', reading: reading({ claims: [], completeClaims: 0 }) });
   const result = screen.getByRole('region', { name: 'Cadence reading' });
   expect(within(result).getByRole('heading', { name: 'No claims' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
   expect(result.textContent).toContain('That is a common answer');
   expect(result.textContent).toContain('Claude Sonnet 5');
   expect(result.textContent).not.toContain('$');
