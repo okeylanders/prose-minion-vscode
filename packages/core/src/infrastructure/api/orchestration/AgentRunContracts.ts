@@ -232,6 +232,9 @@ export type AgentFinalReplyCheck = (
 ) => string | typeof AGENT_FINAL_REPLY_REFUSED | undefined;
 
 export interface AgentRunOptions {
+  /** Called just before each provider request with its actual tier. A fallback asks separately
+   * for Standard; returning false prevents that attempt from reaching the provider. */
+  readonly admitProviderRequest?: (serviceTier?: ModelServiceTier) => boolean;
   /** The initiating room receives capability progress throughout this run. */
   readonly onCapabilityStatus?: (message: string, tickerMessage?: string) => void;
   readonly temperature?: number;

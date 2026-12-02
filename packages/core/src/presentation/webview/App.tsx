@@ -25,6 +25,7 @@ import { useAppMessageRouter } from './hooks/useAppMessageRouter';
 
 // Domain hooks
 import { useAnalysis } from './hooks/domain/useAnalysis';
+import { useCadence } from './hooks/domain/useCadence';
 import { useMetrics } from './hooks/domain/useMetrics';
 import { useDictionary } from './hooks/domain/useDictionary';
 import { useDictionaryHistory } from './hooks/domain/useDictionaryHistory';
@@ -79,6 +80,9 @@ export const App: React.FC = () => {
   const contextPathsSettings = useContextPathsSettings();
   const contextPathsSuggestion = useContextPathsSuggestion();
   const modelsSettings = useModelsSettings();
+  const cadenceModel = modelsSettings.followingModelScopes.includes('cadence')
+    ? modelsSettings.modelSelections.assistant : modelsSettings.modelSelections.cadence;
+  const cadence = useCadence(vscode, cadenceModel, settings.hasSavedKey, modelsSettings.confirmedCadenceModel);
   const themeSettings = useThemeSettings();
   const accountBalance = useAccountBalance({ apiKeyConfigured: settings.hasSavedKey });
 
@@ -112,6 +116,7 @@ export const App: React.FC = () => {
   useAppMessageRouter({
     analysis,
     metrics,
+    cadence,
     dictionary,
     dictionaryHistory,
     context,
@@ -142,6 +147,7 @@ export const App: React.FC = () => {
     ...selection.persistedState,
     ...analysis.persistedState,
     ...metrics.persistedState,
+    ...cadence.persistedState,
     ...dictionary.persistedState,
     ...dictionaryHistory.persistedState,
     ...context.persistedState,
@@ -357,6 +363,8 @@ export const App: React.FC = () => {
             <MetricsTab
               vscode={vscode}
               metrics={metrics}
+              cadence={cadence}
+              modelsSettings={modelsSettings}
               publishingSettings={publishingSettings}
               wordFrequencySettings={wordFrequencySettings}
             />

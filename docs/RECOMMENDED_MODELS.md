@@ -342,6 +342,11 @@ successful inference in Prose Minion.
 - **Links:**
   - OpenRouter: https://openrouter.ai/z-ai/glm-5.3-flashx
 
+### GLM 5.4 — Long-Context Multimodal Reasoning
+
+- **Try it for** manuscript-scale analysis, editorial planning, and complex Category Search.
+- OpenRouter lists a 1,048,576-token context window with text, image, and video input and text output. Serving routes advertise reasoning and tools, and most list structured output. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints) · [Z.AI model documentation](https://docs.z.ai/guides/llm/glm-5.4)
+
 ### Moonshot Kimi K2 — Plot Logic
 
 - **Best For:** Deep-dives into plot holes and character motivations

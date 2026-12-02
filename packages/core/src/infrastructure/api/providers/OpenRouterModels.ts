@@ -533,6 +533,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'High-speed 1M-context multimodal GLM variant for responsive category matching'
   },
   {
+    id: 'z-ai/glm-5.4',
+    name: 'GLM 5.4',
+    family: 'GLM 5',
+    description: '1M-context GLM flagship with structured output for complex category matching'
+  },
+  {
     id: 'x-ai/grok-4.7',
     name: 'Grok 4.7',
     family: 'Grok 4',
@@ -935,6 +941,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'GLM 5.3 FlashX',
     family: 'GLM 5',
     description: 'High-speed 1M-context multimodal GLM variant for responsive critique and utility work.'
+  },
+  {
+    id: 'z-ai/glm-5.4',
+    name: 'GLM 5.4',
+    family: 'GLM 5',
+    description: 'Z.AI\'s 1M-context multimodal flagship with text, image, and video input. An opt-in choice for manuscript-scale analysis and editorial planning.'
   },
   {
     id: 'openai/gpt-4.1',

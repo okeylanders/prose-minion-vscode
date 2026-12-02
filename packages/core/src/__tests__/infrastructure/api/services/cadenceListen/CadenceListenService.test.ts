@@ -1,0 +1,236 @@
+import { gzipSync } from 'node:zlib';
+import { CadenceService } from '@services/measurement/CadenceService';
+import { CadenceSnapshots, type CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
+import { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
+import { buildCadenceListenRequest } from '@services/cadenceListen/cadenceListenPrompt';
+import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
+import { AgentRunEngine } from '@orchestration/AgentRunEngine';
+import { ConversationManager } from '@orchestration/ConversationManager';
+import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { OpenRouterApiError, OpenRouterClient } from '@providers/OpenRouterClient';
+
+const model = 'test/reader';
+const sys = 'Private system instructions.';
+const text = 'Quillaby waits.';
+const record: CadenceSnapshotRecord = {
+  id: 'window-snapshot', textIdentity: 'held-text', measurementIdentity: 'held-evidence', text, pronunciationRevision: 'held-settings',
+  source: { choice: 'selection', fileName: 'draft.md', startLine: 3, endLine: 3, words: 2, bytes: 15, label: 'draft.md' },
+  sentences: [{ id: 'F1:S1', text, start: 0, end: text.length, syllables: 4, stress: '1001',
+    words: [{ spelling: 'Quillaby', start: 0, end: 8, stress: '100', origin: 'project' },
+      { spelling: 'waits', start: 9, end: 14, stress: '1', origin: 'dictionary' }],
+    terminal: 'stressed', sags: [], twin: null, breaths: [{ start: 0, end: text.length, syllables: 4 }], pileups: [] }]
+};
+const claim = { sentences: ['F1:S1'], measure: 'terminal', moment: 'The visitor waits.', who: 'The visitor',
+  stance: 'works-against', reading: 'The ending sounds firm.', suggestion: 'The ending could fall quietly.', line: null };
+const frame = (claims: unknown[]) => '===CADENCE_LISTEN_V1===\n' + JSON.stringify({ version: 1, claims }) + '\n===END_CADENCE_LISTEN_V1===';
+const reply = { content: frame([claim]), finishReason: 'stop' };
+/** Exercise the inclusive Listen boundary with a passage counted and scanned by the free service. */
+async function measuredPassage(count: number): Promise<CadenceSnapshotRecord> {
+  const text = 'Tea '.repeat(count - 1) + 'tea.';
+  const engine = new CadenceService(async () => gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n'), () => ({}));
+  const snapshots = new CadenceSnapshots({ cadenceFileMetadata: jest.fn(), captureCadenceSource: () => ({
+    text, uriString: 'untitled:passage', fileRevision: 'revision-1', fileName: 'Untitled', version: 1, startLine: 1, endLine: 1,
+    startUtf16: 0, endUtf16: text.length, reveal: async () => false, dispose: () => undefined
+  }) }, engine);
+  try {
+    const outcome = await snapshots.measure('activeFile');
+    if (outcome.status !== 'measured') { throw new Error('Expected a measurable passage'); }
+    return snapshots.lookup(outcome.snapshot.id)!;
+  } finally {
+    snapshots.dispose();
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(settle => { resolve = settle; });
+  return { resolve, promise };
+}
+
+const engines: AgentRunEngine[] = [];
+afterEach(() => {
+  for (const engine of engines.splice(0)) { engine.dispose(); }
+});
+
+function setup() {
+  const provider = new OpenRouterClient('test-only', model);
+  const send = jest.spyOn(provider, 'createChatCompletion').mockResolvedValue(reply);
+  const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
+  const conversations = new ConversationManager(log);
+  const engine = new AgentRunEngine(provider, conversations, undefined, log);
+  engines.push(engine);
+  let completion: PassageSearchCompletion = { serviceTier: 'fast', requestedServiceTier: 'fast', reasoning: { effort: 'low' } };
+  let price: { promptUsdPerToken: number; completionUsdPerToken: number } | undefined = { promptUsdPerToken: 0.01, completionUsdPerToken: 0.02 };
+  let held: CadenceSnapshotRecord | undefined = record;
+  const snapshots = {
+    lookup: jest.fn((id: string) => id === held?.id ? held : undefined),
+    isCurrentPronunciation: jest.fn((_id: string) => true),
+    measureSuggestedLine: jest.fn(async (_id: string, _line: string) => undefined)
+  };
+  const manager = { ensureInitialized: jest.fn(async () => undefined), getEngine: jest.fn((): AgentRunEngine | undefined => engine),
+    cachedRunPreferences: jest.fn(() => completion) };
+  const prompts = { loadPrompts: jest.fn(async () => sys) };
+  const prices = { facts: jest.fn(async () => ({ completion, pricing: price })) };
+  const service = new CadenceListenService(snapshots, manager, prompts, prices, () => price);
+  async function plan() {
+    const estimate = await service.plan(record.id);
+    if (estimate.status !== 'ready') { throw new Error('Expected a ready plan'); }
+    return estimate.plan;
+  }
+  const press = async () => service.run(await plan(), new AbortController().signal, () => true);
+  return { send, log, conversations, engine, manager, service, snapshots, prompts, prices, plan, press,
+    hold: (next?: CadenceSnapshotRecord) => { held = next; }, setPrice: (value?: typeof price) => { price = value; },
+    setOptions: (value: PassageSearchCompletion) => { completion = value; } };
+}
+
+describe('Cadence Listen at the provider boundary', () => {
+  it('prices the exact messages, then spends one approval once with the captured completion options', async () => {
+    const h = setup();
+    const plan = await h.plan();
+    expect(h.send).not.toHaveBeenCalled();
+    const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
+    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + 700 * 0.02);
+    expect(Object.keys(plan).sort()).toEqual(['model', 'planKey', 'snapshotId', 'usd']);
+    const press = () => h.service.run(plan, new AbortController().signal, () => true);
+    const reading = press();
+    expect(await press()).toEqual({ status: 'priceChanged' });
+    expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, measurementIdentity: record.measurementIdentity, cutoff: false,
+      completeClaims: 1, dropped: 0, ignoredFields: 0, claims: [{ evidence: expect.any(String), sentences: ['F1:S1'] }] } });
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 3000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
+    expect(h.prompts.loadPrompts).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|Private system|visitor waits|draft\.md|The ending/);
+    expect(h.conversations.getActiveConversationCount()).toBe(0);
+  });
+
+  it('refuses missing credentials, expired or changed snapshots, and 1,501 words without any call; 1,500 can run with no listed price', async () => {
+    const h = setup();
+    h.hold(undefined);
+    expect(await h.service.plan(record.id)).toMatchObject({ reason: 'expired' });
+    const long = await measuredPassage(1501);
+    h.hold(long);
+    expect(await h.service.plan(long.id)).toMatchObject({ reason: 'tooLong' });
+    expect(h.manager.ensureInitialized).not.toHaveBeenCalled();
+    const atLimit = await measuredPassage(1500);
+    h.hold(atLimit);
+    h.snapshots.isCurrentPronunciation.mockReturnValueOnce(false);
+    expect(await h.service.plan(atLimit.id)).toMatchObject({ reason: 'pronunciationsChanged' });
+    h.manager.getEngine.mockReturnValueOnce(undefined);
+    expect(await h.service.plan(atLimit.id)).toMatchObject({ reason: 'noKey' });
+    expect(h.prompts.loadPrompts).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+    h.setPrice(undefined);
+    const estimate = await h.service.plan(atLimit.id);
+    if (estimate.status !== 'ready') { throw new Error('Expected a plan at the inclusive limit'); }
+    const plan = estimate.plan;
+    expect(plan.usd).toBeUndefined();
+    expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['model', 'effective tier', 'reasoning', 'price', 'pronunciations', 'snapshot', 'credential', 'surface'] as const)(
+    'rechecks %s before dispatch and sends nothing on drift', async change => {
+      const h = setup();
+      const plan = await h.plan();
+      if (change === 'model') { h.engine.setModel('test/changed'); }
+      if (change === 'effective tier') { h.setOptions({ serviceTier: 'standard', requestedServiceTier: 'fast', reasoning: { effort: 'low' } }); }
+      if (change === 'reasoning') { h.setOptions({ serviceTier: 'fast', requestedServiceTier: 'fast', reasoning: { effort: 'high' } }); }
+      if (change === 'price') { h.setPrice({ promptUsdPerToken: 0.02, completionUsdPerToken: 0.02 }); }
+      if (change === 'pronunciations') { h.snapshots.isCurrentPronunciation.mockReturnValue(false); }
+      if (change === 'snapshot') { h.hold(undefined); }
+      if (change === 'credential') { h.engine.detachProvider(); }
+      expect(await h.service.run(plan, new AbortController().signal, () => change !== 'surface')).toEqual({ status: 'priceChanged' });
+      expect(h.send).not.toHaveBeenCalled();
+    });
+
+  it('rechecks the approved preferences at the true provider boundary after engine admission', async () => {
+    const h = setup();
+    const plan = await h.plan();
+    const run = h.service.run(plan, new AbortController().signal, () => true);
+    h.engine.setModel('test/replaced-before-send');
+    expect(await run).toEqual({ status: 'priceChanged' });
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fast', 'unsupported'], ['economy', 'capacity']
+  ] as const)('reports a withheld Standard fallback after one priced %s request', async (tier, refusal) => {
+    const h = setup();
+    h.setOptions({ serviceTier: tier, requestedServiceTier: tier });
+    h.send.mockRejectedValueOnce(new OpenRouterApiError('private rejected reply', 400, undefined, undefined, refusal));
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'tierFallback' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.send.mock.calls[0][1]?.serviceTier).toBe(tier);
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toContain('private rejected reply');
+  });
+
+  it('reports a provider failure when no tier fallback was offered', async () => {
+    const h = setup();
+    h.send.mockRejectedValueOnce(new OpenRouterApiError('private server error', 503));
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'provider' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['stop', 'retire'] as const)('signals the actual provider on %s and withholds a late response', async action => {
+    const h = setup();
+    const accepted = deferred<AbortSignal>();
+    const late = deferred<typeof reply>();
+    h.send.mockImplementationOnce(async (_messages, options) => { accepted.resolve(options!.signal!); return late.promise; });
+    const controller = new AbortController();
+    const run = h.service.run(await h.plan(), controller.signal, () => true);
+    const signal = await accepted.promise;
+    if (action === 'stop') { controller.abort(); } else { h.engine.detachProvider(); }
+    expect(signal.aborted).toBe(true);
+    late.resolve(reply);
+    expect(await run).toEqual(action === 'stop' ? { status: 'stopped' } : { status: 'failed', reason: 'keyChanged' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.snapshots.measureSuggestedLine).not.toHaveBeenCalled();
+    expect(h.conversations.getActiveConversationCount()).toBe(0);
+  });
+
+  it('checks credential retirement again after the asynchronous host scan of a suggested line', async () => {
+    const h = setup();
+    h.send.mockResolvedValueOnce({ content: frame([{ ...claim, line: 'The visitor pauses.' }]), finishReason: 'stop' });
+    const scanning = deferred<void>();
+    const finish = deferred<undefined>();
+    h.snapshots.measureSuggestedLine.mockImplementationOnce(async () => { scanning.resolve(); return finish.promise; });
+    const run = h.press();
+    await scanning.promise;
+    h.engine.detachProvider();
+    finish.resolve(undefined);
+    expect(await run).toEqual({ status: 'failed', reason: 'keyChanged' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks the measurement while loading prompt resources and prices', async () => {
+    const h = setup();
+    const prompted = deferred<void>();
+    const late = deferred<string>();
+    h.prompts.loadPrompts.mockImplementationOnce(async () => { prompted.resolve(); return late.promise; });
+    const pending = h.service.plan(record.id);
+    await prompted.promise;
+    h.hold(undefined);
+    late.resolve(sys);
+    expect(await pending).toEqual({ status: 'refused', reason: 'expired' });
+    expect(h.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps only clean codec outcomes and host evidence; a provider cutoff preserves completed claims', async () => {
+    const h = setup();
+    h.send.mockResolvedValueOnce({ content: 'unreadable private rejection', finishReason: 'stop' });
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'unreadable' });
+    h.send.mockResolvedValueOnce({ content: frame([{}]), finishReason: 'stop' });
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'allInvalid' });
+    h.send.mockResolvedValueOnce({ content: frame([]), finishReason: 'length' });
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'cutoffEmpty' });
+    const truncated = '===CADENCE_LISTEN_V1===\n{"version":1,"claims":[' +
+      JSON.stringify({ ...claim, fabricated: 'Sensitive unknown' }) + ',{},{"reading":"unfinished';
+    h.send.mockResolvedValueOnce({ content: truncated, finishReason: 'length' });
+    const outcome = await h.press();
+    expect(outcome).toMatchObject({ status: 'read', reading: { model, dropped: 1, completeClaims: 2, ignoredFields: 1, cutoff: true } });
+    expect(JSON.stringify(outcome)).not.toMatch(/fabricated|Sensitive unknown|unfinished|droppedByReason/);
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/unreadable private|Sensitive unknown|Quillaby|Private system/);
+    expect(h.send).toHaveBeenCalledTimes(4);
+    expect(h.conversations.getActiveConversationCount()).toBe(0);
+  });
+});

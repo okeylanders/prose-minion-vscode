@@ -59,17 +59,19 @@ const WORD = /\p{L}+(?:'\p{L}+)*/gu;
 const CLAUSE_BREAK = /[.;:!?—–\n]+/u;
 
 /** Why a note cannot be shown as written, or undefined when it can. */
-export function craftFlagPhrasingFault(text: string): CraftFlagPhrasingFault | undefined {
+export function craftFlagPhrasingFault(
+  text: string, forbidden: ReadonlySet<string> = FORMS, openers: ReadonlySet<string> = OPENERS
+): CraftFlagPhrasingFault | undefined {
   const folded = text.toLocaleLowerCase('en-US').replace(/[’‘]/gu, "'");
   const words = folded.match(WORD) ?? [];
-  if (words.some((word) => FORMS.has(word))) {
+  if (words.some((word) => forbidden.has(word))) {
     return 'forbidden';
   }
   const spaced = ` ${words.join(' ')} `;
   if (CRAFT_FLAG_FORBIDDEN_PHRASES.some((phrase) => spaced.includes(` ${phrase} `))) {
     return 'forbidden';
   }
-  if (folded.split(CLAUSE_BREAK).some((clause) => clause.split(',').some(opensWithOrder))) {
+  if (folded.split(CLAUSE_BREAK).some((clause) => clause.split(',').some(part => opensWithOrder(part, openers)))) {
     return 'instruction';
   }
   if (DOUBLE_QUOTES.test(text)) {
@@ -81,8 +83,8 @@ export function craftFlagPhrasingFault(text: string): CraftFlagPhrasingFault | u
   return undefined;
 }
 
-function opensWithOrder(segment: string): boolean {
+function opensWithOrder(segment: string, openers: ReadonlySet<string>): boolean {
   const words = segment.match(WORD) ?? [];
   const first = words.find((word) => !SOFTENERS.has(word));
-  return first !== undefined && OPENERS.has(first);
+  return first !== undefined && openers.has(first);
 }

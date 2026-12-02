@@ -1,0 +1,455 @@
+/** @jest-environment jsdom */
+import * as React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MessageType, type CadenceDrawingView, type CadenceListenClaim, type CadenceListenReading,
+  type CadenceListenFailure, type CadenceListenEstimateRefusal } from '@messages';
+import { useCadence, type UseCadenceReturn } from '@hooks/domain/useCadence';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { useModelsSettings } from '@hooks/domain/useModelsSettings';
+import { CadencePanel } from '@components/metrics/cadence/CadencePanel';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+
+jest.mock('@hooks/useVSCodeApi');
+
+const model = 'test/reader';
+const drawing = (id = 'first', textIdentity = 'text', words = 2, measurementIdentity = textIdentity + '-scan'): CadenceDrawingView => ({ id, textIdentity, measurementIdentity,
+  source: { choice: 'selection', fileName: 'scene.md', startLine: 1, endLine: 1, bytes: 11, words, label: 'scene.md · line 1' },
+  sentences: [0, 1].map(i => ({ id: `F1:S${i + 1}`, text: 'Tea.', start: i * 5, end: i * 5 + 4, syllables: 1, stress: '1', twin: null,
+    words: [{ start: i * 5, end: i * 5 + 3, stress: '1', origin: 'dictionary', spelling: 'Tea' }], terminal: 'stressed', breaths: [], sags: [], pileups: [] })) });
+const claim: CadenceListenClaim = { sentences: ['F1:S1'], stance: 'serves', measure: 'terminal', evidence: 'Ending · stressed',
+  who: 'Alice', moment: 'Alice considers the question.', reading: 'The ending gives the reply weight.', suggestion: null, line: null };
+const second: CadenceListenClaim = { ...claim, stance: 'works-against', sentences: ['F1:S2'], suggestion: 'A clipped word could close the line.',
+  line: { text: 'Front.', syllables: 1, stress: '1', terminal: 'stressed', words: [{ start: 0, end: 5, spelling: 'Front', origin: 'dictionary', stress: '1' }] } };
+const claims = [claim, second, claim, claim, second, claim];
+const reading = (overrides: Partial<CadenceListenReading> = {}): CadenceListenReading => ({ model, textIdentity: 'text', measurementIdentity: 'text-scan', claims,
+  completeClaims: claims.length, dropped: 0, ignoredFields: 0, cutoff: false, ...overrides });
+const host = { source: 'extension.metrics.cadence' as const, timestamp: 1 };
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const results = () => within(screen.getByRole('tablist', { name: 'Cadence results' }));
+const tab = (name: 'Measured' | 'Analysis') => results().getByRole('tab', { name });
+const selectTab = (name: 'Measured' | 'Analysis') => fireEvent.click(tab(name));
+
+function openEstimate() {
+  const listen = button('Listen');
+  if (listen.getAttribute('aria-expanded') !== 'true') { fireEvent.click(listen); }
+  return within(screen.getByRole('region', { name: 'Listen' }));
+}
+
+function setup(words = 2, entries: { entryId: string; word: string; stress: string }[] = [], startMeasured = true) {
+  const vscode = createMockVSCode();
+  (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+  let cadence!: UseCadenceReturn;
+  const Harness = ({ visible = true }: { visible?: boolean }) => {
+    cadence = useCadence(vscode, model);
+    const modelState = useModelsSettings();
+    return visible ? <CadencePanel cadence={cadence} modelsSettings={{ ...modelState, modelSelections: { cadence: model, assistant: model },
+      modelOptions: [{ id: model, label: 'Claude Sonnet 5' }], followingModelScopes: ['cadence'] }} /> : null;
+  };
+  const view = render(<Harness />);
+  const sent = (type: MessageType) => vscode.postMessage.mock.calls.map(([m]) => m).filter(m => m.type === type);
+  const last = (type: MessageType) => sent(type).at(-1)?.payload;
+  function measure(snapshot: CadenceDrawingView) {
+    fireEvent.click(button(/^Measure( again)?$/));
+    act(() => cadence.handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT, payload: {
+      requestId: last(MessageType.CADENCE_MEASURE).requestId, status: 'measured', snapshot, project: { available: true, entries, storedCount: entries.length } } }));
+  }
+  if (startMeasured) { measure(drawing('first', 'text', words)); }
+  function previewSelection(preview: CadenceDrawingView['source']) {
+    act(() => cadence.handleSource({ ...host, type: MessageType.CADENCE_SOURCE, payload: {
+      requestId: last(MessageType.CADENCE_SOURCE_REQUEST).requestId, source: 'selection', status: 'ready', preview } }));
+  }
+  function price(usd?: number) {
+    act(() => cadence.handleListenEstimate({ ...host, type: MessageType.CADENCE_LISTEN_ESTIMATE, payload: {
+      ...last(MessageType.CADENCE_LISTEN_PLAN), status: 'ready', model, usd, planKey: 'plan' } }));
+  }
+  function refuse(reason: CadenceListenEstimateRefusal) {
+    act(() => cadence.handleListenEstimate({ ...host, type: MessageType.CADENCE_LISTEN_ESTIMATE, payload: {
+      ...last(MessageType.CADENCE_LISTEN_PLAN), status: 'refused', reason } }));
+  }
+  function start() { const disclosure = openEstimate(); price(0.02); fireEvent.click(disclosure.getByRole('button', { name: /^Start reading\./ })); }
+  type Outcome = {status: 'read'; reading: CadenceListenReading} | {status: 'failed'; reason: CadenceListenFailure} | {status: 'stopped' | 'priceChanged'};
+  function done(outcome: Outcome) {
+    act(() => cadence.handleListenResult({ ...host, type: MessageType.CADENCE_LISTEN_RESULT, payload: { ...last(MessageType.CADENCE_LISTEN_RUN), ...outcome } }));
+  }
+  function editWord() {
+    fireEvent.click(button('Edit Tea'));
+    const { requestId, target } = last(MessageType.CADENCE_EDIT_PRONUNCIATION);
+    act(() => cadence.handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT, payload: { requestId, status: 'editing',
+      sheet: { target, editId: 'edit-tea', word: 'Tea', available: true, canRemove: true, stress: '1' } } }));
+  }
+  return { sent, price, refuse, measure, previewSelection, start, done, editWord, showPanel: (visible: boolean) => view.rerender(<Harness visible={visible} />) };
+}
+
+it('names the effective Workshop model on the inline trigger and keeps the following choice selected in its browser', () => {
+  setup();
+  openEstimate();
+  const trigger = button('Browse listen model options. Current model: Claude Sonnet 5');
+  expect(trigger.textContent).toBe('Claude Sonnet 5');
+  expect(screen.getByText('Following the Workshop model.')).toBeTruthy();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole('dialog', { name: 'Listen Model browser' });
+  expect(within(dialog).getByRole('button', { name: /Same as Workshop \(Claude Sonnet 5\)/ }).getAttribute('aria-pressed')).toBe('true');
+});
+
+it('opens Listen beside Measure before measuring without sending or scanning the passage', () => {
+  const ui = setup(2, [], false);
+  const measure = button('Measure');
+  const listen = button('Listen');
+  expect(measure.parentElement).toBe(listen.parentElement);
+  expect(measure.nextElementSibling).toBe(listen);
+  expect(listen.getAttribute('aria-expanded')).toBe('false');
+  const estimate = openEstimate();
+  expect(estimate.getByText('Measure a passage first to see the price.')).toBeTruthy();
+  expect(estimate.queryByRole('button', { name: /^Start reading/ })).toBeNull();
+  expect(listen.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(listen);
+  expect(screen.queryByRole('region', { name: 'Listen' })).toBeNull();
+  expect(ui.sent(MessageType.CADENCE_MEASURE)).toHaveLength(0);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_PLAN)).toHaveLength(0);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+});
+
+it('exposes Measured and Analysis as linked, roving tabs and keeps browsing independent of Listen', () => {
+  const ui = setup();
+  expect(results().getAllByRole('tab')).toEqual([tab('Measured'), tab('Analysis')]);
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  expect(tab('Measured').tabIndex).toBe(0);
+  expect(tab('Analysis').tabIndex).toBe(-1);
+  const measured = screen.getByRole('tabpanel', { name: 'Measured' });
+  expect(tab('Measured').getAttribute('aria-controls')).toBe(measured.id);
+  expect(measured.getAttribute('aria-labelledby')).toBe(tab('Measured').id);
+  expect(within(measured).getByRole('list', { name: 'Measured sentences' })).toBeTruthy();
+  expect(screen.queryByRole('tabpanel', { name: 'Analysis' })).toBeNull();
+  act(() => tab('Measured').focus());
+  for (const [key, next] of [['ArrowRight', 'Analysis'], ['ArrowRight', 'Measured'], ['End', 'Analysis'], ['Home', 'Measured'], ['ArrowLeft', 'Analysis']] as const) {
+    fireEvent.keyDown(document.activeElement!, { key });
+    expect(document.activeElement).toBe(tab(next));
+    expect(tab(next).getAttribute('aria-selected')).toBe('true');
+    expect(tab(next).tabIndex).toBe(0);
+    expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+    expect(tab(next).getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel', { name: next }).id);
+  }
+  const analysis = screen.getByRole('tabpanel', { name: 'Analysis' });
+  expect(analysis.getAttribute('aria-labelledby')).toBe(tab('Analysis').id);
+  expect(analysis.textContent).toMatch(/Listen|reading/i);
+  expect(within(analysis).queryByRole('list', { name: 'Measured sentences' })).toBeNull();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  expect(ui.sent(MessageType.CADENCE_MEASURE)).toHaveLength(1);
+  ui.measure(drawing('again', 'text'));
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+});
+
+it('can inspect and dismiss a ready price repeatedly and switch results before authorizing exactly one reading', () => {
+  const ui = setup();
+  ui.price(0.02);
+  openEstimate();
+  expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.')).toBeTruthy();
+  selectTab('Analysis');
+  fireEvent.click(button('Listen'));
+  selectTab('Measured');
+  openEstimate();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  fireEvent.click(button('Start reading. About 2 cents, one call to Claude Sonnet 5.'));
+  fireEvent.click(button('Start reading'));
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('keeps the model available when choosing a reading and separates its controls from the completed analysis', () => {
+  const ui = setup();
+  const picker = () => button(/Browse listen model options/);
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
+  openEstimate();
+  expect(picker()).toBeTruthy();
+  ui.start();
+  expect(picker().hasAttribute('disabled')).toBe(true);
+  ui.done({ status: 'read', reading: reading() });
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('region', { name: 'Listen' })).toBeNull();
+  openEstimate();
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
+  ui.price(0.02);
+  expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.')).toBeTruthy();
+  ui.measure(drawing('new', 'new passage'));
+  openEstimate();
+  expect(picker()).toBeTruthy();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it.each(['confirmation', 'stop', 'sentence', 'source'] as const)('preserves or restores keyboard focus on completion from %s', origin => {
+  const ui = setup();
+  ui.start();
+  const focused = origin === 'confirmation' ? button('Start reading') : origin === 'stop' ? button('Stop')
+    : origin === 'sentence' ? button('S1') : screen.getByRole('tab', { name: 'Read the selection' });
+  act(() => focused.focus());
+  expect(document.activeElement).toBe(focused);
+  ui.done({ status: 'read', reading: reading() });
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(document.activeElement).toBe(origin === 'source' ? focused : tab('Analysis'));
+});
+
+it('keeps Stop reachable when a writer leaves Cadence and returns during the same paid request', () => {
+  const ui = setup();
+  ui.start();
+  ui.showPanel(false);
+  ui.showPanel(true);
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(button('Stop'));
+  expect(ui.sent(MessageType.CADENCE_LISTEN_STOP)).toHaveLength(1);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('opens Analysis when returning to a reading completed offscreen, and Measured after a later measurement', () => {
+  const ui = setup();
+  ui.start();
+  ui.showPanel(false);
+  ui.done({ status: 'read', reading: reading() });
+  ui.showPanel(true);
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(button('Serves the moment, claim 1')).toBeTruthy();
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('false');
+  ui.measure(drawing('new-passage', 'edited'));
+  ui.showPanel(false);
+  ui.showPanel(true);
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  selectTab('Analysis');
+  expect(button('Serves the moment, claim 1').getAttribute('aria-disabled')).toBe('true');
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it.each([
+  [{ status: 'failed', reason: 'provider' }, /provider returned an error/],
+  [{ status: 'stopped' }, /Stopped\. Nothing was read/],
+  [{ status: 'priceChanged' }, /The price changed/]
+] as const)('keeps the recovery notice available when returning after %j', (outcome, words) => {
+  const ui = setup();
+  ui.start();
+  ui.showPanel(false);
+  ui.done(outcome);
+  ui.showPanel(true);
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
+  expect(within(screen.getByRole('region', { name: 'Listen' })).getByText(words)).toBeTruthy();
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it.each([
+  [0.02, '≈ $0.02 · 1 call', 'About 2 cents'],
+  [0.001, '< $0.01 · 1 call', 'Less than one cent'],
+  [undefined, 'No price is listed for this model.', 'No listed price']
+] as const)('presents the host estimate %s and gates the priced run on a writer press', (usd, shown, spoken) => {
+  const ui = setup();
+  openEstimate();
+  expect(screen.getByText('Pricing…')).toBeTruthy();
+  const start = button('Start reading');
+  expect(start.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(start);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  ui.price(usd);
+  expect(screen.getByText(shown)).toBeTruthy();
+  expect(screen.getByText('Sends the passage and its measures: 2 sentences, 2 words.')).toBeTruthy();
+  fireEvent.click(button(`Start reading. ${spoken}, one call to Claude Sonnet 5.`));
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+  expect(button('Measure again').getAttribute('aria-disabled')).toBe('true');
+  expect(screen.getByRole('status').textContent).toBe('Listening.');
+  selectTab('Analysis');
+  expect(button('Stop')).toBeTruthy();
+  selectTab('Measured');
+  fireEvent.click(button('S1'));
+  expect(button('Show in editor')).toBeTruthy();
+  fireEvent.click(button('Stop'));
+  expect(screen.getByText('Stopping…')).toBeTruthy();
+  ui.done({ status: 'stopped' });
+  expect(screen.getByRole('status').textContent).toBe('Stopped. Nothing was read. The call may still be charged.');
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
+  ui.price(0.02);
+  expect(button(/^Start reading\./)).toBeTruthy();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLong', 'This one is about 4,300.']] as const)('leaves the measures usable on %s', (reason, copy) => {
+  const ui = setup(4300);
+  openEstimate();
+  ui.refuse(reason);
+  const listen = button('Start reading');
+  listen.focus();
+  expect(document.activeElement).toBe(listen);
+  const refusal = screen.getByRole('alert');
+  expect(document.getElementById(listen.getAttribute('aria-describedby')!)).toBe(refusal);
+  expect(refusal.textContent).toContain(copy);
+  expect(!!screen.queryByRole('button', { name: /Browse listen model options/ })).toBe(reason !== 'tooLong');
+  expect(screen.getByRole('status').textContent).toBe('');
+  fireEvent.click(listen);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  expect(button('Copy the measures as text')).toBeTruthy();
+});
+
+it.each([['provider', 'provider returned an error'], ['tierFallback', 'Listen stopped before sending a second request at the Standard rate. The first request may still be charged.'], ['unreadable', 'a form Cadence couldn’t read'], ['allInvalid', 'didn’t match the measures'],
+  ['keyChanged', 'The API key changed'], ['cutoffEmpty', 'before any claim was complete']] as const)('announces a %s error once and prices the retry', (reason, text) => {
+  const ui = setup(); ui.start(); ui.done({ status: 'failed', reason });
+  expect(screen.getByRole('alert').textContent).toContain(text);
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  expect(button('Listen').getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('');
+  ui.price(0.02);
+  expect(button('Start reading. About 2 cents, one call to Claude Sonnet 5.').classList.contains('btn-primary')).toBe(true);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('reports a changed price and asks for a fresh press', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'priceChanged' });
+  expect(screen.getByRole('status').textContent).toBe('The price changed. Check it, then start the reading.');
+  ui.price(0.04);
+  expect(button('Start reading. About 4 cents, one call to Claude Sonnet 5.')).toBeTruthy();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('shows a normal empty reading and the model, without a charge amount', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'read', reading: reading({ claims: [], completeClaims: 0 }) });
+  const analysis = screen.getByRole('tabpanel', { name: 'Analysis' });
+  const result = within(analysis).getByRole('region', { name: 'Cadence reading' });
+  expect(within(result).getByRole('heading', { name: 'No claims' })).toBeTruthy();
+  expect(within(analysis).queryByRole('button', { name: /Browse listen model options/ })).toBeNull();
+  expect(result.textContent).toContain('That is a common answer');
+  expect(result.textContent).toContain('Claude Sonnet 5');
+  expect(result.textContent).not.toContain('$');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('uses original claim ordinals through filtering, links focus both ways and makes an earlier reading inert', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'read', reading: reading({ completeClaims: 7, dropped: 1, cutoff: true }) });
+  expect(screen.getByText(/7 claims were read whole/)).toBeTruthy();
+  expect(screen.getByText(/1 claim was left out/)).toBeTruthy();
+  expect(screen.getAllByText(/measured by Prose Minion/)).toHaveLength(2);
+  fireEvent.click(screen.getByRole('tab', { name: 'Works against 2' }));
+  const head = button('Works against the moment, claim 2');
+  act(() => head.focus());
+  fireEvent.keyDown(head, { key: 'End' });
+  expect(document.activeElement).toBe(button('Works against the moment, claim 5'));
+  fireEvent.click(head);
+  expect(head.getAttribute('aria-pressed')).toBe('true');
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('status').textContent).toBe('Claim 2. Showing sentence S2.');
+  fireEvent.click(within(head.closest('li')!).getByRole('button', { name: 'S2' }));
+  expect(tab('Measured').getAttribute('aria-selected')).toBe('true');
+  expect(document.activeElement?.getAttribute('data-cadence-sentence-id')).toBe('F1:S2');
+  expect(document.activeElement?.closest('li')?.classList.contains('is-lit')).toBe(true);
+  fireEvent.click(button('serves · claim 1'));
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(document.activeElement).toBe(button('Serves the moment, claim 1'));
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(document.querySelector('.pm-cad-s.is-lit')).toBeNull();
+  ui.measure(drawing('same', 'text'));
+  selectTab('Analysis');
+  expect(button('Serves the moment, claim 1').getAttribute('aria-disabled')).toBe('false');
+  ui.measure(drawing('changed', 'different text'));
+  selectTab('Analysis');
+  expect(within(screen.getByRole('region', { name: 'Cadence reading' })).getByText('Read from an earlier version of this text')).toBeTruthy();
+  expect(button('Serves the moment, claim 1').getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(button('Serves the moment, claim 1'));
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  selectTab('Measured');
+  expect(screen.queryByRole('button', { name: 'serves · claim 1' })).toBeNull();
+  expect(document.querySelector('.pm-cad-s.is-lit')).toBeNull();
+});
+
+it('retains paid evidence but disables both directions of a citation after only the measured pronunciation changes', () => {
+  const ui = setup();
+  ui.start();
+  ui.done({ status: 'read', reading: reading() });
+  const claimButton = () => button('Serves the moment, claim 1');
+  const chip = () => within(claimButton().closest('li')!).getByRole('button', { name: 'S1' });
+  fireEvent.click(claimButton());
+  expect(claimButton().getAttribute('aria-pressed')).toBe('true');
+
+  const original = drawing();
+  const newer = drawing('changed-pronunciation', original.textIdentity, 2, 'corrected');
+  ui.measure({ ...newer, sentences: newer.sentences.map(s => ({ ...s, stress: '0', terminal: 'weak',
+    words: s.words.map(w => ({ ...w, stress: '0', origin: 'project' })) })) });
+  selectTab('Analysis');
+  const label = 'Read from an earlier measurement of this text';
+  expect(screen.getByRole('status').textContent).toBe(label);
+  expect(document.getElementById(chip().getAttribute('aria-describedby')!)?.textContent).toBe(label);
+  expect(claimButton().getAttribute('aria-disabled')).toBe('true');
+  expect(chip().getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(chip());
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(claimButton().getAttribute('aria-pressed')).toBe('false');
+  selectTab('Measured');
+  expect(screen.queryByRole('button', { name: 'serves · claim 1' })).toBeNull();
+  expect(document.querySelector('.pm-cad-s.is-lit')).toBeNull();
+
+  ui.measure({ ...original, id: 'restored' });
+  expect(button('serves · claim 1')).toBeTruthy();
+  selectTab('Analysis');
+  expect(chip().getAttribute('aria-disabled')).toBe('false');
+  fireEvent.click(chip());
+  expect(document.activeElement?.getAttribute('data-cadence-sentence-id')).toBe('F1:S1');
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('keeps the pronunciation draft open and disables Save and Remove until the paid run finishes', () => {
+  const ui = setup(2, [{ entryId: 'tea', word: 'Tea', stress: '1' }]);
+  ui.editWord();
+  ui.start();
+  const save = button('Save for this project');
+  const remove = button('Remove Tea');
+  for (const control of [save, remove]) {
+    expect(control.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(control.getAttribute('aria-describedby')!)?.textContent).toBe('Wait for the reading, or Stop.');
+    fireEvent.click(control);
+  }
+  expect(ui.sent(MessageType.CADENCE_EDIT_PRONUNCIATION).map(m => m.payload.intent)).toEqual(['open']);
+  expect(button('Cancel').getAttribute('aria-disabled')).toBe('false');
+  ui.done({ status: 'read', reading: reading() });
+  selectTab('Measured');
+  expect(button('Save for this project')).toBe(save);
+  expect(save.getAttribute('aria-disabled')).toBe('false');
+  expect(remove.getAttribute('aria-disabled')).toBe('false');
+  fireEvent.click(save);
+  expect(ui.sent(MessageType.CADENCE_EDIT_PRONUNCIATION).map(m => m.payload.intent)).toEqual(['open', 'save']);
+});
+
+it('capitalizes the first letter of a claim label for display and preserves its remaining spelling', () => {
+  const ui = setup();
+  const namedClaims = ['the Rabbit and the Hatter', '“élise”', '𐐨li?', 'McKay!', '42'].map(who => Object.freeze({ ...claim, who }));
+  ui.start();
+  ui.done({ status: 'read', reading: reading({ claims: namedClaims, completeClaims: namedClaims.length }) });
+  const labels = Array.from(screen.getByRole('list', { name: 'Reading claims' }).querySelectorAll('.pm-cad-moment b'));
+  expect(labels.map(label => label.textContent)).toEqual(['The Rabbit and the Hatter.', '“Élise”.', '𐐀li?', 'McKay!', '42.']);
+});
+
+it.each([
+  ['selection', 41, 41, 'line 41'],
+  ['selection', 41, 42, 'lines 41–42'],
+  ['activeFile', 1, 2, 'the whole file']
+] as const)('identifies the frozen %s, %s–%s beside the priced confirmation when Analysis shows a different live source', (choice, startLine, endLine, scope) => {
+  const ui = setup(2, [], false);
+  const snapshot = drawing('frozen', 'Tea. Tea.');
+  const sourceName = 'morning.md · ' + scope;
+  const source = { ...snapshot.source, choice, fileName: 'morning.md', startLine, endLine,
+    label: sourceName + (choice === 'selection' ? ' · 2 words selected' : '') };
+  if (choice === 'activeFile') { fireEvent.click(screen.getByRole('tab', { name: 'Read the active file' })); }
+  ui.measure({ ...snapshot, source });
+  ui.price(0.02);
+  selectTab('Analysis');
+  if (choice === 'activeFile') { fireEvent.click(screen.getByRole('tab', { name: 'Read the selection' })); }
+  const live = { ...source, choice: 'selection' as const, fileName: 'evening.md', startLine: 8, endLine: 9,
+    label: 'evening.md · lines 8–9 · 2 words selected' };
+  ui.previewSelection(live);
+  expect(screen.getByText('evening.md').parentElement?.textContent).toBe(live.label);
+
+  const quote = openEstimate();
+  expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
+  expect(quote.getByText(sourceName, { selector: 'strong' }).closest('[hidden]')).toBeNull();
+  const confirm = quote.getByRole('button', { name: 'Start reading. About 2 cents, one call to Claude Sonnet 5.',
+    description: 'Sends the passage and its measures: 2 sentences, 2 words. Measured source: ' + sourceName });
+  act(() => confirm.focus());
+  expect(document.activeElement).toBe(confirm);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
+  fireEvent.click(confirm);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN).map(m => m.payload.snapshotId)).toEqual(['frozen']);
+});

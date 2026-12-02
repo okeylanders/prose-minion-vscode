@@ -207,14 +207,18 @@ The persona can continue through a long table in the same turn. A page holds up 
 
 ## Project pronunciations
 
-To give a character's name your pronunciation, open **Preferences: Open Workspace Settings (JSON)** and add the following property to the workspace settings object. All folders in that workspace share the same list. An edit takes effect on the next cadence measurement.
+Workshop and the [Cadence sidebar](sidebar-tools.md#cadence) share the same pronunciation list across every folder in a workspace. To set a word’s stress in **Metrics → Cadence**, choose the word from its sentence details, set its syllables and beats, then choose **Save for this project**. The sidebar remeasures the passage. Use **Pronunciations in this project** to edit or remove an entry. You can also open **Preferences: Open Workspace Settings (JSON)** and add this property to the workspace settings object.
 
 ```json
 {
-  "proseMinion.cadence.pronunciations": {"Dinah":"D AY1 N AH0"}
+  "proseMinion.cadence.pronunciations": {
+    "Dinah": "D AY1 N AH0"
+  }
 }
 ```
 
-Write one name per entry. Separate CMU ARPABET phonemes with spaces. Mark each vowel with **0** for unstressed, **1** for primary stress or **2** for secondary stress. The example gives *Dinah* two syllables, stressed on the first. The first 128 entries are considered, up to 64 characters per name and 32 phonemes per pronunciation. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
+Use either CMU ARPABET sounds for a whole word or one space-separated stress digit per syllable. **0** means weak, **1** primary stress and **2** secondary stress. In ARPABET, mark each vowel with its stress digit. *Dinah* has two syllables, stressed on the first, and explicit consonant sounds for measuring pileups. To add *Quillaby* with three syllables and stress on the first, add `"Quillaby": "1 0 0"` to the same list. It supplies no consonant sounds, so Cadence skips pileups at its edges.
+
+Cadence considers the first 128 entries, with up to 64 characters per name and 32 phonemes per pronunciation. A stress-only entry can contain up to 32 stress digits. Measured shows how many project entries Cadence skipped. Check Workspace Settings for invalid names or pronunciations, duplicate names, or entries beyond the first 128. When the list is full, you can edit existing entries or remove one to make room. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
 
 Cadence checks the whole word in the project list first, then the dictionary. A listed name also supplies the base for an unlisted singular possessive, so the example covers *Dinah’s* as well. For an unlisted hyphenated compound, cadence looks up each part. If lookup fails, a fallback estimates the syllable count and marks its stress unknown. Dictionary stress describes a word spoken in isolation. A speaker's dialect, the surrounding words and the way a line is delivered can change what you hear.

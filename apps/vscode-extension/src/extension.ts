@@ -31,6 +31,9 @@ import {
   ToolOptionsProvider,
   ProseStatsService,
   CadenceService,
+  CadenceSnapshots,
+  CadencePronunciationWriter,
+  CadenceListenService,
   ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
@@ -124,7 +127,6 @@ import { VsCodeSettingsStore } from './platform/vscode/VsCodeSettingsStore';
 import { VsCodeFileSystem } from './platform/vscode/VsCodeFileSystem';
 import { VsCodeWorkspace } from './platform/vscode/VsCodeWorkspace';
 import { VsCodeShellService } from './platform/vscode/VsCodeShellService';
-import { readWorkspaceCadencePronunciations } from './platform/vscode/workspaceCadencePronunciations';
 import { VsCodeFileHistory } from './platform/vscode/VsCodeFileHistory';
 import {
   ADD_SELECTION_TO_WORKSHOP_MESSAGE_COMMAND,
@@ -539,9 +541,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     workspace: platform.workspace,
     editor: editorContext
   });
+  const cadencePronunciations = new CadencePronunciationWriter(platform.settings, platform.workspace);
   const cadence = new CadenceService(
     () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v2.tsv.gz')),
-    readWorkspaceCadencePronunciations
+    () => cadencePronunciations.readRaw()
+  );
+  const cadenceSnapshots = new CadenceSnapshots(editorContext, cadence);
+  context.subscriptions.push(cadenceSnapshots);
+  const cadenceListen = new CadenceListenService(
+    cadenceSnapshots, aiResourceManager, resourceLoader.getPromptLoader(),
+    liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('cadence', model))
   );
   const workshopMeasures = new ProjectWorkshopMeasures(
     projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence
@@ -577,6 +586,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     contextAssistantService,
     proseStatsService,
     workshopMeasures,
+    cadenceSnapshots,
+    cadencePronunciations,
+    cadenceListen,
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,

@@ -2,6 +2,12 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
+## [Unreleased]
+
+### Added
+
+- **GLM 5.4** joins the shared model pickers and Category Search as an opt-in choice with a 1M-token context window.
+
 ## [2.17.0] - 2026-11-30
 
 ### Added

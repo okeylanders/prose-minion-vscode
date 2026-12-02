@@ -51,6 +51,9 @@ import type { EditorSelectionSnapshots } from '@/application/services/workshop/s
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import type { DictionaryService } from '@services/dictionary/DictionaryService';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
+import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
+import type { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
 import type { ProseStatsService } from '@services/measurement/ProseStatsService';
 import type { StyleFlagsService } from '@services/measurement/StyleFlagsService';
 import type { WordFrequencyService } from '@services/measurement/WordFrequencyService';
@@ -156,6 +159,9 @@ export interface CoreServices {
   hasWorkshopConversation?: () => boolean;
   proseStatsService: ProseStatsService;
   workshopMeasures: WorkshopMeasurePort;
+  cadenceSnapshots: CadenceSnapshots;
+  cadencePronunciations: CadencePronunciationWriter;
+  cadenceListen: CadenceListenService;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
   wordSearchService: WordSearchService;
@@ -285,6 +291,9 @@ export type WindowServices = Pick<CoreServices,
   | 'hasWorkshopConversation'
   | 'proseStatsService'
   | 'workshopMeasures'
+  | 'cadenceSnapshots'
+  | 'cadencePronunciations'
+  | 'cadenceListen'
   | 'styleFlagsService'
   | 'wordFrequencyService'
   | 'wordSearchService'

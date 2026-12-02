@@ -24,8 +24,11 @@ import {
 } from '@messages';
 import { MessageTransport } from '@handlers/MessageHandlerContracts';
 import { MessageRouter } from '../MessageRouter';
+import { CadenceRoute, type CadenceRouteDeps } from './CadenceRoute';
 
 export class MetricsHandler {
+  private readonly cadence?: CadenceRoute;
+
   constructor(
     private readonly proseStatsService: ProseStatsService,
     private readonly styleFlagsService: StyleFlagsService,
@@ -33,8 +36,11 @@ export class MetricsHandler {
     private readonly standardsService: StandardsService,
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
-    private readonly textSourceResolver: TextSourceResolver
-  ) {}
+    private readonly textSourceResolver: TextSourceResolver,
+    cadence?: CadenceRouteDeps
+  ) {
+    this.cadence = cadence && new CadenceRoute(cadence, postMessage);
+  }
 
   /**
    * Register message routes for metrics domain
@@ -43,6 +49,11 @@ export class MetricsHandler {
     router.register(MessageType.MEASURE_PROSE_STATS, this.handleMeasureProseStats.bind(this));
     router.register(MessageType.MEASURE_STYLE_FLAGS, this.handleMeasureStyleFlags.bind(this));
     router.register(MessageType.MEASURE_WORD_FREQUENCY, this.handleMeasureWordFrequency.bind(this));
+    this.cadence?.registerRoutes(router);
+  }
+
+  dispose(): void {
+    this.cadence?.dispose();
   }
 
   // Helper methods (domain owns its message lifecycle)

@@ -10,7 +10,7 @@ import { TokenUsage } from './tokenUsage';
 // Model Configuration Types
 // ============================================================================
 
-export type ModelScope = 'assistant' | 'dictionary' | 'context' | 'category' | 'widget' | 'lightbox' | 'proofread' | 'craft' | 'helper' | 'passageSearch';
+export type ModelScope = 'assistant' | 'dictionary' | 'context' | 'category' | 'widget' | 'lightbox' | 'proofread' | 'craft' | 'cadence' | 'helper' | 'passageSearch';
 
 /** Every model scope, for readers that check a persisted value (Workshop model stamps). */
 const MODEL_SCOPE_MEMBERS = {
@@ -22,6 +22,7 @@ const MODEL_SCOPE_MEMBERS = {
   lightbox: true,
   proofread: true,
   craft: true,
+  cadence: true,
   helper: true,
   passageSearch: true
 } as const satisfies Record<ModelScope, true>;
@@ -38,12 +39,12 @@ export function isModelScope(value: unknown): value is ModelScope {
  * 2026-11-05 D3). Unset, it runs on the model of the scope it follows, and
  * moves when that one does; picked, its model is its own.
  */
-export type FollowingModelScope = 'lightbox' | 'craft' | 'helper' | 'passageSearch';
+export type FollowingModelScope = 'lightbox' | 'craft' | 'cadence' | 'helper' | 'passageSearch';
 
 export type OwnModelScope = Exclude<ModelScope, FollowingModelScope>;
 
 /**
- * The own scope each following scope follows. The Lightbox and Craft Flags
+ * The own scope each following scope follows. The Lightbox, Craft Flags and Cadence
  * follow the assistant model (the Workshop's); the helper follows
  * Proofread's, an inexpensive default for small automatic calls. A
  * following scope never follows another following scope, so one lookup
@@ -52,6 +53,7 @@ export type OwnModelScope = Exclude<ModelScope, FollowingModelScope>;
 export const MODEL_SCOPE_FOLLOWS: Readonly<Record<FollowingModelScope, OwnModelScope>> = {
   lightbox: 'assistant',
   craft: 'assistant',
+  cadence: 'assistant',
   helper: 'proofread',
   passageSearch: 'category'
 };

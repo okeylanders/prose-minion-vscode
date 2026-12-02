@@ -48,6 +48,12 @@
 | --- | --- | --- | --- |
 | proseMinion.craftModel | string | "" | AI model for Craft Flags (the editor's right-click **Prose Minion: Craft Flags** command), which reads a whole chapter and flags line notes such as clichés and shifts of register. Leave empty to use the same model as the Workshop (`#proseMinion.assistantModel#`), following it when it changes. Choosing a model here gives Craft Flags its own, and never changes the Workshop's. Enter any OpenRouter model ID. |
 
+## Setting cadence model
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.cadenceModel | string | "" | AI model for Listen in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen. |
+
 ## Setting helper model
 
 | Key | Type | Default | Description |
@@ -94,7 +100,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.cadence.pronunciations | object | {} | Pronunciations for cadence in this project. In Workspace Settings (JSON), map a name to CMU ARPABET sounds, for example `{"Dinah":"D AY1 N AH0"}`. Give each vowel a stress digit: 0 for unstressed, 1 for primary or 2 for secondary stress. All folders in the workspace share this list. |
+| proseMinion.cadence.pronunciations | object | {} | In Workspace Settings (JSON), give a word either CMU ARPABET sounds, as in `{"Dinah":"D AY1 N AH0"}`, or one space-separated stress digit per syllable, as in `{"Quillaby":"1 0 0"}`. Use 1 for primary stress, 2 for lighter stress and 0 for weak syllables. In ARPABET, add the digit to each vowel. A stress-only entry gives the rhythm and leaves consonant sounds unknown. All folders in the workspace share the list of up to 128 words. |
 
 ## Setting proofread reasoning
 

@@ -47,6 +47,7 @@ const EXPECTED_SHARED_MODEL_IDS = [
   'openai/gpt-6-astra-pro',
   'z-ai/glm-5.3-flashx',
   'z-ai/glm-5.3-prime',
+  'z-ai/glm-5.4',
   'xiaomi/mimo-v2.6-flash',
   'xiaomi/mimo-v2.6-pro',
   'xiaomi/mimo-v2.6-pro-ultraspeed',
