@@ -60,10 +60,10 @@ it('previews without scanning, waits for Measure, describes first load and shows
 it('releases the exact live preview on hide and unmount and keeps a pending measurement across tab changes', () => {
   const vscode = createMockVSCode();
   let cadence!: UseCadenceReturn;
-  const Harness = ({ visible }: { visible: boolean }) => {
+  function Harness({ visible }: { visible: boolean }) {
     cadence = useCadence(vscode);
     return visible ? <CadencePanel cadence={cadence} /> : null;
-  };
+  }
   const view = (visible: boolean) => <React.StrictMode><Harness visible={visible} /></React.StrictMode>;
   const ui = render(view(true));
   const watches = () => vscode.postMessage.mock.calls.map(([m]) => m)

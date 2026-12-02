@@ -201,8 +201,9 @@ describe('useCadence', () => {
     act(() => h.get().measure());
     expect(h.last().payload.requestId).toBe(removal);
     const handler = h.get().handleActionResult;
-    const count = h.port.postMessage.mock.calls.length;
     h.unmount();
+    expect(h.last()).toMatchObject({ type: CADENCE_SOURCE_REQUEST, payload: { source: 'file', watch: false } });
+    const count = h.port.postMessage.mock.calls.length;
     handler({ ...meta, type: MessageType.CADENCE_ACTION_RESULT, payload: { requestId: removal, status: 'editing', sheet } });
     expect(h.port.postMessage).toHaveBeenCalledTimes(count);
     const next = setup();
