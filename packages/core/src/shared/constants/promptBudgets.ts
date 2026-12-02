@@ -35,7 +35,14 @@ export interface PromptBudgets {
     analysisRunsPerTurn: number;
   }>;
   /** Successful sidebar measurements retained in this extension window. */
-  readonly cadence: Readonly<{ snapshots: number }>;
+  readonly cadence: Readonly<{
+    snapshots: number;
+    listen: Readonly<{
+      claimSentences: number; momentWords: number; whoWords: number; readingWords: number;
+      suggestionWords: number; lineWords: number; safetyMultiple: number; claimsCeiling: number;
+      passageWords: number; outputTokens: number; typicalOutputTokens: number;
+    }>;
+  }>;
   readonly workshopMeasure: Readonly<{
     scopes: number;
     files: number;
@@ -908,7 +915,13 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     fullEntriesPerTurn: 3,
     analysisRunsPerTurn: 2
   },
-  cadence: { snapshots: 8 },
+  cadence: {
+    snapshots: 8,
+    listen: {
+      claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40,
+      safetyMultiple: 4, claimsCeiling: 12, passageWords: 1500, outputTokens: 3000, typicalOutputTokens: 700
+    }
+  },
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,
     targets: 8, targetCharacters: 120,
