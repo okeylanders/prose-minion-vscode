@@ -34,6 +34,8 @@ export interface PromptBudgets {
     fullEntriesPerTurn: number;
     analysisRunsPerTurn: number;
   }>;
+  /** Successful sidebar measurements retained in this extension window. */
+  readonly cadence: Readonly<{ snapshots: number }>;
   readonly workshopMeasure: Readonly<{
     scopes: number;
     files: number;
@@ -906,6 +908,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     fullEntriesPerTurn: 3,
     analysisRunsPerTurn: 2
   },
+  cadence: { snapshots: 8 },
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,
     targets: 8, targetCharacters: 120,

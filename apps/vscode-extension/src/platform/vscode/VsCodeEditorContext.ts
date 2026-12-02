@@ -21,7 +21,9 @@
  * have changed. `getActiveSelection()` and its remembered selection are
  * untouched; its callers' paste verification depends on them.
  */
+import { posix } from 'path';
 import * as vscode from 'vscode';
+import type { CadenceEditor, CadenceEditorCapture, CadenceSourceChoice } from '@prose-minion/core';
 import { ActiveSelectionInfo, EditorContext, toInclusiveLineRange } from '@prose-minion/core';
 
 function selectionInfo(editor: vscode.TextEditor): ActiveSelectionInfo {
@@ -46,7 +48,100 @@ function selectionInfo(editor: vscode.TextEditor): ActiveSelectionInfo {
   };
 }
 
-export class VsCodeEditorContext implements EditorContext, vscode.Disposable {
+/** Follow the exact selected occurrence through edits outside it, including when the text occurs twice. */
+class LiveCadenceCapture implements CadenceEditorCapture {
+  readonly uriString: string;
+  readonly version: number;
+  readonly fileName: string;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly endUtf16: number;
+  private liveStart: number;
+  private observedVersion: number;
+  private valid = true;
+
+  constructor(
+    readonly document: vscode.TextDocument,
+    private readonly source: CadenceSourceChoice,
+    readonly text: string,
+    readonly startUtf16: number,
+    private readonly release: (capture: LiveCadenceCapture) => void
+  ) {
+    this.uriString = document.uri.toString();
+    this.fileName = document.isUntitled ? 'Untitled' : posix.basename(document.uri.path);
+    this.version = document.version;
+    this.observedVersion = document.version;
+    this.liveStart = startUtf16;
+    this.endUtf16 = startUtf16 + text.length;
+    const first = document.positionAt(startUtf16);
+    const last = document.positionAt(this.endUtf16);
+    const lines = toInclusiveLineRange({ startLine: first.line, endLine: last.line, endCharacter: last.character });
+    this.startLine = lines.startLine;
+    this.endLine = lines.endLine;
+  }
+
+  changed(event: vscode.TextDocumentChangeEvent): void {
+    if (event.document !== this.document || this.source !== 'selection') {
+      return;
+    }
+    if (!event.contentChanges.length && this.observedVersion !== this.document.version) {
+      // A changed version without offsets cannot prove which occurrence survived.
+      this.dispose();
+      return;
+    }
+    // Every member of this batch uses the document's offsets BEFORE the batch.
+    const end = this.liveStart + this.text.length;
+    let shift = 0;
+    for (const change of event.contentChanges) {
+      if (change.rangeOffset + change.rangeLength <= this.liveStart) {
+        shift += change.text.length - change.rangeLength;
+      } else if (change.rangeOffset < end) {
+        this.dispose();
+        return;
+      }
+    }
+    this.liveStart += shift;
+    this.observedVersion = this.document.version;
+  }
+
+  private matches(): boolean {
+    if (!this.valid || this.document.isClosed) { return false; }
+    if (this.source === 'activeFile') { return this.document.getText() === this.text; }
+    if (this.document.version !== this.observedVersion) { return false; }
+    const range = new vscode.Range(this.document.positionAt(this.liveStart), this.document.positionAt(this.liveStart + this.text.length));
+    return this.document.getText(range) === this.text;
+  }
+
+  async reveal(start: number, end: number): Promise<boolean> {
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end || end > this.text.length || !this.matches()) {
+      return false;
+    }
+    try {
+      const editor = await vscode.window.showTextDocument(this.document, { preserveFocus: false });
+      if (editor.document !== this.document || !this.matches()) { return false; }
+      const from = this.liveStart + start;
+      const to = this.liveStart + end;
+      const first = this.document.positionAt(from);
+      const last = this.document.positionAt(to);
+      // A CRLF pair has no editor position between its two code units.
+      if (this.document.offsetAt(first) !== from || this.document.offsetAt(last) !== to) { return false; }
+      const range = new vscode.Selection(first, last);
+      editor.selection = range;
+      editor.revealRange(range);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  dispose(): void {
+    this.valid = false;
+    this.release(this);
+  }
+}
+
+export class VsCodeEditorContext implements EditorContext, CadenceEditor, vscode.Disposable {
+  private readonly captures = new Set<LiveCadenceCapture>();
   private lastSelection?: ActiveSelectionInfo;
   /** The last editor-area text editor that had focus; a webview tab taking focus leaves it standing. */
   private lastEditor?: vscode.TextEditor;
@@ -88,11 +183,15 @@ export class VsCodeEditorContext implements EditorContext, vscode.Disposable {
         this.fireSelectionChanged();
       }),
       vscode.workspace.onDidChangeTextDocument((event) => {
+        for (const capture of this.captures) { capture.changed(event); }
         if (this.lastEditor && event.document === this.lastEditor.document) {
           this.fireSelectionChanged();
         }
       }),
       vscode.workspace.onDidCloseTextDocument((document) => {
+        for (const capture of this.captures) {
+          if (capture.document === document) { capture.dispose(); }
+        }
         if (this.lastEditor && document === this.lastEditor.document) {
           this.lastEditor = undefined;
           this.fireSelectionChanged();
@@ -120,6 +219,19 @@ export class VsCodeEditorContext implements EditorContext, vscode.Disposable {
     return selectionInfo(editor);
   }
 
+  captureCadenceSource(source: CadenceSourceChoice): CadenceEditorCapture | undefined {
+    const editor = this.lastEditor;
+    if (!editor || editor.document.isClosed) { return undefined; }
+    const document = editor.document;
+    const selection = source === 'selection' ? editor.selection : undefined;
+    const capture = new LiveCadenceCapture(
+      document, source, document.getText(selection), selection ? document.offsetAt(selection.start) : 0,
+      item => this.captures.delete(item)
+    );
+    this.captures.add(capture);
+    return capture;
+  }
+
   onDidChangeSelection(listener: () => void): { dispose(): void } {
     this.selectionListeners.add(listener);
     return { dispose: () => { this.selectionListeners.delete(listener); } };
@@ -138,5 +250,7 @@ export class VsCodeEditorContext implements EditorContext, vscode.Disposable {
   dispose(): void {
     this.subscriptions.forEach((subscription) => subscription.dispose());
     this.selectionListeners.clear();
+    for (const capture of this.captures) { capture.dispose(); }
+    this.lastEditor = undefined;
   }
 }

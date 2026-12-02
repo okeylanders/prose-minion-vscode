@@ -23,8 +23,13 @@ import {
  * A SettingsStore that serves `values` (keyed by "key" or "section.key") and
  * returns the caller's default for anything unseeded — mirroring an unset config.
  */
-export function createFakeSettings(values: Record<string, unknown> = {}): SettingsStore {
+export function createFakeSettings(values: Record<string, unknown> = {}, workspaceValues: Record<string, unknown> = {}): SettingsStore {
+  const workspaceKey = (section: string, key: string) => Object.prototype.hasOwnProperty.call(workspaceValues, key) ? key : `${section}.${key}`;
   const get = (<T>(section: string, key: string, defaultValue?: T): T | undefined => {
+    const workspace = workspaceKey(section, key);
+    if (Object.prototype.hasOwnProperty.call(workspaceValues, workspace)) {
+      return workspaceValues[workspace] as T;
+    }
     if (key in values) {
       return values[key] as T;
     }
@@ -37,7 +42,10 @@ export function createFakeSettings(values: Record<string, unknown> = {}): Settin
   return {
     get: get as SettingsStore['get'],
     update: async () => undefined,
-    levelOf: (section, key) => (key in values || `${section}.${key}` in values ? 'user' : 'default'),
+    getWorkspaceValue: <T>(section: string, key: string) => workspaceValues[workspaceKey(section, key)] as T | undefined,
+    updateWorkspace: async (section, key, value) => { workspaceValues[workspaceKey(section, key)] = value; },
+    levelOf: (section, key) => Object.prototype.hasOwnProperty.call(workspaceValues, workspaceKey(section, key))
+      ? 'workspace' : (key in values || `${section}.${key}` in values ? 'user' : 'default'),
   };
 }
 

@@ -61,20 +61,31 @@ function chooseVariant(key: string, pos: string, variants: readonly CadencePronu
   return (pattern && variants.find(variant => variant.stress === pattern)) || variants[0];
 }
 
-type KnownPronunciation = CadencePronunciation & { readonly origin: 'project' | 'dictionary' };
+type KnownPronunciation = Omit<CadencePronunciation, 'initial' | 'final'> & {
+  readonly origin: 'project' | 'dictionary';
+  readonly initial: number | null;
+  readonly final: number | null;
+};
 
 function lookup(key: string, pos: string, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): KnownPronunciation | undefined {
   const override = overrides.get(key);
-  if (override) { return { ...override, origin: 'project' }; }
+  if (override) {
+    return { ...override, origin: 'project',
+      initial: override.lastPhoneme ? override.initial : null, final: override.lastPhoneme ? override.final : null };
+  }
   const entry = chooseVariant(key, pos, dictionary.get(key) ?? []);
   return entry && { ...entry, origin: 'dictionary' };
+}
+
+function joinedEdge(left: number | null, right: number | null): number | null {
+  return left === null || right === null ? null : left + right;
 }
 
 function compound(key: string, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): KnownPronunciation | undefined {
   if (!key.includes('-')) { return undefined; }
   let stress = '';
-  let initial = 0;
-  let final = 0;
+  let initial: number | null = 0;
+  let final: number | null = 0;
   let lastPhoneme: string | undefined;
   let origin: KnownPronunciation['origin'] = 'dictionary';
   for (const part of key.split('-')) {
@@ -82,8 +93,8 @@ function compound(key: string, dictionary: CadenceDictionary, overrides: Readonl
     if (!entry) { return undefined; }
     if (entry.origin === 'project') { origin = 'project'; }
     // Vowel-free parts extend the same consonant run across the hyphen.
-    if (!stress) { initial += entry.initial; }
-    final = entry.stress ? entry.final : final + entry.final;
+    if (!stress) { initial = joinedEdge(initial, entry.initial); }
+    final = entry.stress ? entry.final : joinedEdge(final, entry.final);
     lastPhoneme = entry.lastPhoneme;
     stress += entry.stress;
   }
@@ -101,7 +112,8 @@ function derivePronunciation(word: TaggedWord, dictionary: CadenceDictionary, ov
   if (SIBILANTS.has(base.lastPhoneme)) {
     return { origin: base.origin, stress: base.stress + '0', initial: base.initial, final: 1 };
   }
-  return { origin: base.origin, stress: base.stress, initial: base.stress ? base.initial : base.initial + 1, final: base.final + 1 };
+  return { origin: base.origin, stress: base.stress, initial: base.stress ? base.initial : joinedEdge(base.initial, 1),
+    final: joinedEdge(base.final, 1) };
 }
 
 const LIGHT_TAGS = new Set(['DT', 'PDT', 'WDT', 'IN', 'TO', 'PRP', 'PRP$', 'WP', 'WP$', 'CC', 'EX']);
@@ -154,6 +166,6 @@ export function soundCadenceWords(
     }
     const { initial, final } = pronunciation;
     const stress = exact?.origin === 'dictionary' && isLight(word, index, words) ? '0'.repeat(pronunciation.stress.length) : pronunciation.stress;
-    return { start, end, stress, origin: pronunciation.origin, initial, final };
+    return { start, end, stress, origin: pronunciation.origin, initial: initial ?? 0, final: final ?? 0 };
   });
 }
