@@ -46,3 +46,21 @@ it('uses saved workspace pronunciations in the next scan, including both possess
   expect(user[key]).toEqual({ quillaby: 'UW2' });
   expect(readTable).toHaveBeenCalledTimes(1);
 });
+
+it('retains the original phonemes and possessive stress when the displayed stress is saved unchanged', async () => {
+  const key = 'proseMinion.cadence.pronunciations';
+  const raw = { Quillaby: 'K W IH1 L AH0 B IY0 S' };
+  const settings = createFakeSettings({}, { [key]: raw });
+  const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'Draft', path: '/draft' }] });
+  const writer = new CadencePronunciationWriter(settings, workspace);
+  const cadence = new CadenceService(async () => gzipSync('PM-CADENCE\t2\t1\ncat\t1:1:1:T\n'), () => writer.readRaw());
+  const measure = () => cadence.scan([{ text: 'Quillaby’s.' }]);
+  const before = await measure();
+  expect(before[0][0].words[0]).toMatchObject({ origin: 'project', stress: '1000' });
+
+  const edit = writer.inspect('Quillaby');
+  expect(edit.stress).toBe('100');
+  await expect(writer.save(edit, '1 0 0')).resolves.toEqual({ kind: 'saved' });
+  expect(writer.readRaw()).toEqual(raw);
+  expect(await measure()).toEqual(before);
+});

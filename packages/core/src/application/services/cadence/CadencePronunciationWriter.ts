@@ -118,6 +118,12 @@ export class CadencePronunciationWriter {
       return refusal('full');
     }
 
+    if (pattern !== undefined) {
+      const current = visibleEntries(pairs).find(entry => normalizeCadenceWord(entry.word) === key);
+      // An unchanged sheet cannot express the phonemes behind its displayed stress.
+      if (current?.stress === pattern.replace(/ /g, '')) { return { kind: 'saved' }; }
+    }
+
     // Retain the first alias's position so replacing it still works in a list already at its limit.
     const next = pairs.filter(([word]) => normalizeCadenceWord(word) !== key);
     if (pattern !== undefined) {
