@@ -1,10 +1,11 @@
+import { CADENCE_PRONUNCIATION_LIMITS } from '@shared/constants/cadencePronunciationLimits';
 import { proofreadWordKey } from '@/utils/proofread/proofreadWordList';
 import type { CadencePronunciation } from './CadenceDictionary';
 
 /** Lookup and setting keys share Proofread's Unicode, case and apostrophe rules. */
 export const normalizeCadenceWord = (word: string): string => proofreadWordKey(word).replace(/‐/g, '-');
 
-export const CADENCE_PRONUNCIATION_LIMITS = { entries: 128, nameCharacters: 64, phonemes: 32 } as const;
+export { CADENCE_PRONUNCIATION_LIMITS } from '@shared/constants/cadencePronunciationLimits';
 
 const NAME = /^\p{L}[\p{L}\p{M}]*(?:[-']\p{L}[\p{L}\p{M}]*)*$/u;
 const VOWEL = /^(?:AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)([012])$/;

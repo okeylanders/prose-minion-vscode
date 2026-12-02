@@ -22,6 +22,7 @@ export * from './dictionary';
 export * from './dictionaryHistory';
 export * from './context';
 export * from './metrics';
+export * from './cadence';
 export * from './search';
 export * from './passageSearch';
 export * from './configuration';
@@ -328,6 +329,7 @@ import {
   WorkshopWidgetActionResultMessage
 } from './workshop';
 import { LightboxExtensionToWebviewMessage, LightboxWebviewToExtensionMessage } from './lightboxBarrel';
+import type { CadenceExtensionToWebviewMessage, CadenceWebviewToExtensionMessage } from './cadence';
 import { PassageSearchExtensionToWebviewMessage, PassageSearchWebviewToExtensionMessage } from './passageSearch';
 
 export type WebviewToExtensionMessage =
@@ -499,7 +501,8 @@ export type WebviewToExtensionMessage =
   | WorkshopApplyStandingWidgetMessage
   | WorkshopRemoveStandingWidgetMessage
   | LightboxWebviewToExtensionMessage
-  | PassageSearchWebviewToExtensionMessage;
+  | PassageSearchWebviewToExtensionMessage
+  | CadenceWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
   | AnalysisResultMessage
@@ -597,4 +600,5 @@ export type ExtensionToWebviewMessage =
   | WorkshopWidgetConfigRestoredMessage
   | WorkshopWidgetActionResultMessage
   | LightboxExtensionToWebviewMessage
-  | PassageSearchExtensionToWebviewMessage;
+  | PassageSearchExtensionToWebviewMessage
+  | CadenceExtensionToWebviewMessage;

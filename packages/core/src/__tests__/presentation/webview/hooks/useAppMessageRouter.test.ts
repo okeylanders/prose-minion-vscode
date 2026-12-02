@@ -20,6 +20,9 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.SELECTION_DATA,
   MessageType.ANALYSIS_RESULT,
   MessageType.METRICS_RESULT,
+  MessageType.CADENCE_SOURCE,
+  MessageType.CADENCE_MEASURE_RESULT,
+  MessageType.CADENCE_ACTION_RESULT,
   MessageType.SEARCH_RESULT,
   MessageType.CATEGORY_SEARCH_RESULT,
   MessageType.PASSAGE_SEARCH_PLAN,
@@ -65,6 +68,7 @@ const makeDeps = () => {
       handleStreamComplete: jest.fn(), handleStatusMessage: jest.fn(), setLoading: jest.fn(),
       handleClearTransientApiKeyWarning: jest.fn(),
     },
+    cadence: { handleSource: jest.fn(), handleMeasureResult: jest.fn(), handleActionResult: jest.fn() },
     metrics: {
       handleMetricsResult: jest.fn(), handleActiveFile: jest.fn(), handleManuscriptGlobs: jest.fn(),
       handleChapterGlobs: jest.fn(), setLoadingForTool: jest.fn(),
@@ -115,6 +119,17 @@ describe('buildAppMessageRoutes', () => {
   it('wires exactly the expected route set', () => {
     const routes = buildAppMessageRoutes(makeDeps());
     expect(Object.keys(routes).sort()).toEqual([...EXPECTED_ROUTES].sort());
+  });
+
+  it.each([
+    [MessageType.CADENCE_SOURCE, 'handleSource'],
+    [MessageType.CADENCE_MEASURE_RESULT, 'handleMeasureResult'],
+    [MessageType.CADENCE_ACTION_RESULT, 'handleActionResult'],
+  ] as const)('delivers %s to the Cadence hook', (type, handler) => {
+    const deps = makeDeps();
+    const message = { type, payload: { requestId: 'pending' } };
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.cadence[handler]).toHaveBeenCalledWith(message);
   });
 
   it('ANALYSIS_RESULT delegates to analysis and clears the error', () => {

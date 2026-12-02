@@ -51,6 +51,15 @@ export enum MessageType {
   // Results messages
   ANALYSIS_RESULT = 'analysis_result',
   METRICS_RESULT = 'metrics_result',
+
+  CADENCE_SOURCE_REQUEST = 'cadence_source_request',
+  CADENCE_SOURCE = 'cadence_source',
+  CADENCE_MEASURE = 'cadence_measure',
+  CADENCE_MEASURE_RESULT = 'cadence_measure_result',
+  CADENCE_COPY = 'cadence_copy',
+  CADENCE_SHOW_SENTENCE = 'cadence_show_sentence',
+  CADENCE_EDIT_PRONUNCIATION = 'cadence_edit_pronunciation',
+  CADENCE_ACTION_RESULT = 'cadence_action_result',
   SEARCH_RESULT = 'search_result',
   DICTIONARY_RESULT = 'dictionary_result',
   CONTEXT_RESULT = 'context_result',
