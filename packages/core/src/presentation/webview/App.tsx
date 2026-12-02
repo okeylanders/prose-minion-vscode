@@ -25,6 +25,7 @@ import { useAppMessageRouter } from './hooks/useAppMessageRouter';
 
 // Domain hooks
 import { useAnalysis } from './hooks/domain/useAnalysis';
+import { useCadence } from './hooks/domain/useCadence';
 import { useMetrics } from './hooks/domain/useMetrics';
 import { useDictionary } from './hooks/domain/useDictionary';
 import { useDictionaryHistory } from './hooks/domain/useDictionaryHistory';
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
   // Domain hooks
   const analysis = useAnalysis();
   const metrics = useMetrics();
+  const cadence = useCadence(vscode);
   const dictionary = useDictionary();
   const dictionaryHistory = useDictionaryHistory(dictionary);
   const context = useContext();
@@ -112,6 +114,7 @@ export const App: React.FC = () => {
   useAppMessageRouter({
     analysis,
     metrics,
+    cadence,
     dictionary,
     dictionaryHistory,
     context,
@@ -142,6 +145,7 @@ export const App: React.FC = () => {
     ...selection.persistedState,
     ...analysis.persistedState,
     ...metrics.persistedState,
+    ...cadence.persistedState,
     ...dictionary.persistedState,
     ...dictionaryHistory.persistedState,
     ...context.persistedState,
@@ -357,6 +361,7 @@ export const App: React.FC = () => {
             <MetricsTab
               vscode={vscode}
               metrics={metrics}
+              cadence={cadence}
               publishingSettings={publishingSettings}
               wordFrequencySettings={wordFrequencySettings}
             />

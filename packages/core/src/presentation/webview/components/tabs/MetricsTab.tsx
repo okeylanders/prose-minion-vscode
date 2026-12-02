@@ -11,6 +11,8 @@ import { TabBar, Tab } from '../shared/TabBar';
 import { ProseStatsPanel } from '../metrics/ProseStatsPanel';
 import { StyleFlagsPanel } from '../metrics/StyleFlagsPanel';
 import { WordFrequencyPanel } from '../metrics/WordFrequencyPanel';
+import { CadencePanel } from '../metrics/cadence/CadencePanel';
+import type { UseCadenceReturn } from '../../hooks/domain/useCadence';
 import { PublishingSelector } from '../metrics/PublishingSelector';
 import { VSCodeAPI } from '../../types/vscode';
 import { UseMetricsReturn, MetricsTool } from '../../hooks/domain/useMetrics';
@@ -20,6 +22,7 @@ import { UseWordFrequencySettingsReturn } from '../../hooks/domain/useWordFreque
 interface MetricsTabProps {
   vscode: VSCodeAPI;
   metrics: UseMetricsReturn;
+  cadence: UseCadenceReturn;
   publishingSettings: UsePublishingSettingsReturn;
   wordFrequencySettings: UseWordFrequencySettingsReturn;
 }
@@ -27,13 +30,15 @@ interface MetricsTabProps {
 export const MetricsTab = React.memo<MetricsTabProps>(({
   vscode,
   metrics,
+  cadence,
   publishingSettings,
   wordFrequencySettings
 }) => {
   const tools: Tab<MetricsTool>[] = [
     { id: 'prose_stats', label: 'Prose Statistics' },
     { id: 'style_flags', label: 'Style Flags' },
-    { id: 'word_frequency', label: 'Word Frequency' }
+    { id: 'word_frequency', label: 'Word Frequency' },
+    { id: 'cadence', label: 'Cadence' }
   ];
 
   const handleCopyMetricsResult = (content: string) => {
@@ -71,25 +76,29 @@ export const MetricsTab = React.memo<MetricsTabProps>(({
         onTabChange={metrics.setActiveTool}
         ariaLabel="Metrics tools"
         disabled={metrics.loading}
-        className="mb-4"
+        className="pm-metrics-tools mb-4"
       />
 
-      <ScopeBox
-        mode={metrics.sourceMode}
-        pathText={metrics.pathText}
-        onModeChange={(mode) => {
-          metrics.setSourceMode(mode);
-          if (mode === 'selection') {
-            metrics.setPathText('[selected text]');
-          }
-        }}
-        onPathTextChange={(text) => metrics.setPathText(text)}
-        vscode={vscode}
-        source="webview.metrics.tab"
-        disabled={metrics.loading}
-        pathInputId="pm-path-input"
-        pathPlaceholder={metrics.sourceMode === 'selection' ? '[selected text]' : 'workspace-relative path or globs'}
-      />
+      {metrics.activeTool === 'cadence' ? (
+        <CadencePanel cadence={cadence} />
+      ) : (
+        <ScopeBox
+          mode={metrics.sourceMode}
+          pathText={metrics.pathText}
+          onModeChange={(mode) => {
+            metrics.setSourceMode(mode);
+            if (mode === 'selection') {
+              metrics.setPathText('[selected text]');
+            }
+          }}
+          onPathTextChange={(text) => metrics.setPathText(text)}
+          vscode={vscode}
+          source="webview.metrics.tab"
+          disabled={metrics.loading}
+          pathInputId="pm-path-input"
+          pathPlaceholder={metrics.sourceMode === 'selection' ? '[selected text]' : 'workspace-relative path or globs'}
+        />
+      )}
 
       {/* Publishing Standards: only for Prose Statistics view (moved below Scope for consistency) */}
       {metrics.activeTool === 'prose_stats' && (

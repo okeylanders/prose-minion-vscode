@@ -1,0 +1,204 @@
+import { gzipSync } from 'node:zlib';
+import { createFakeSettings, createFakeWorkspace } from '@/__tests__/mocks/platform';
+import { CadenceRoute } from '@/application/handlers/domain/CadenceRoute';
+import { MessageRouter } from '@/application/handlers/MessageRouter';
+import { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
+import { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import { CadenceService } from '@services/measurement/CadenceService';
+import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenceRows';
+import { MessageType, type CadenceExtensionToWebviewMessage, type WebviewToExtensionMessage } from '@messages';
+
+function setup() {
+  const key = 'cadence.pronunciations';
+  const values: Record<string, unknown> = { [key]: { alice: 'AE1 L IH0 S' } };
+  const writer = new CadencePronunciationWriter(createFakeSettings({}, values), createFakeWorkspace({
+    workspaceFolders: () => [{ path: '/private/manuscript', name: 'Novel' }]
+  }));
+  const asset = jest.fn(async () => gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n'));
+  const cadence = new CadenceService(asset, () => writer.readRaw());
+  const reveal = jest.fn(async (_start: number, _end: number): Promise<boolean> => true);
+  const dispose = jest.fn();
+  let text: string | undefined = 'Quillaby’s tea.\r\nTea.';
+  const captureCadenceSource = jest.fn(() => text === undefined ? undefined : {
+    text, uriString: 'file:///private/manuscript/chapter.md', version: 3, fileName: 'chapter.md',
+    startLine: 8, endLine: 9, startUtf16: 12, endUtf16: 12 + text.length, dispose, reveal
+  });
+  const snapshots = new CadenceSnapshots({ captureCadenceSource }, cadence);
+  const copyToClipboard = jest.fn(async (_text: string): Promise<void> => undefined);
+  let changed: (() => void) | undefined;
+  const unsubscribe = jest.fn(() => { changed = undefined; });
+  const editor = { onDidChangeSelection: jest.fn((cb: () => void) => { changed = cb; return { dispose: unsubscribe }; }) };
+  const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
+  const router = new MessageRouter(log);
+  const sent: CadenceExtensionToWebviewMessage['payload'][] = [];
+  const route = new CadenceRoute({ snapshots, writer, editor, shell: { copyToClipboard } }, async message => {
+    sent.push((message as CadenceExtensionToWebviewMessage).payload);
+  });
+  route.registerRoutes(router);
+  let sequence = 0;
+  async function send(type: MessageType, fields: Record<string, unknown>) {
+    const requestId = String(++sequence);
+    await router.route({ type, source: 'webview.metrics', timestamp: Date.now(), payload: { ...fields, requestId } } as WebviewToExtensionMessage);
+    const result = sent.find(payload => payload.requestId === requestId);
+    if (!result) { throw new Error('Missing Cadence reply'); }
+    return result;
+  }
+  async function measure(source = 'selection') {
+    const result = await send(MessageType.CADENCE_MEASURE, { source });
+    if (result.status !== 'measured') { throw new Error('Expected a measurement'); }
+    return result;
+  }
+  async function open(snapshotId: string, target: Record<string, unknown>) {
+    const result = await send(MessageType.CADENCE_EDIT_PRONUNCIATION, { snapshotId, intent: 'open', target });
+    if (result.status !== 'editing') { throw new Error('Expected an open sheet'); }
+    return result.sheet;
+  }
+  return { send, measure, open, snapshots, writer, asset, reveal, copyToClipboard, sent, router, log, route, unsubscribe, editor,
+    values, key, setText: (value?: string) => { text = value; }, changed: () => changed?.() };
+}
+
+const source = MessageType.CADENCE_SOURCE_REQUEST;
+const edit = MessageType.CADENCE_EDIT_PRONUNCIATION;
+const target = { kind: 'word', sentenceId: 'F1:S1', wordOrdinal: 1 };
+
+describe('CadenceRoute', () => {
+  it('updates the latest source preview on editor events without measuring or sending source text', async () => {
+    const h = setup();
+    expect(h.editor.onDidChangeSelection).not.toHaveBeenCalled();
+    const preview = await h.send(source, { source: 'selection' });
+    expect(preview).toMatchObject({ status: 'ready', preview: { fileName: 'chapter.md', words: 3 } });
+    expect(JSON.stringify(preview)).not.toMatch(/Quillaby|private/);
+    const latest = await h.send(source, { source: 'file' });
+    h.setText('Tea.');
+    h.changed();
+    h.changed();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(h.sent).toHaveLength(3);
+    expect(h.sent[2]).toMatchObject({ requestId: latest.requestId, status: 'ready', source: 'file', preview: { choice: 'activeFile', words: 1 } });
+    expect(h.asset).not.toHaveBeenCalled();
+    h.setText('');
+    expect(await h.send(source, { source: 'selection' })).toMatchObject({ reason: 'emptySelection' });
+    h.setText(undefined);
+    expect(await h.send(source, { source: 'file' })).toMatchObject({ reason: 'noEditor' });
+    h.changed();
+    h.route.dispose();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(h.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(h.sent).toHaveLength(5);
+  });
+
+  it('replies with the chosen source counts and distinct actionable refusals from the production scanner', async () => {
+    const h = setup();
+    h.setText(undefined);
+    expect(await h.send(MessageType.CADENCE_MEASURE, { source: 'selection' })).toMatchObject({ reason: 'noEditor' });
+    h.setText('');
+    expect(await h.send(MessageType.CADENCE_MEASURE, { source: 'selection' })).toMatchObject({ reason: 'emptySelection' });
+    const boundary = ' '.repeat(65532) + 'té.';
+    h.setText(boundary + '!');
+    for (const choice of ['file', 'selection']) {
+      const over = await h.send(MessageType.CADENCE_MEASURE, { source: choice });
+      expect(over).toMatchObject({ reason: 'tooLong', source: { words: 1, bytes: 65537 }, message: expect.stringContaining('64 KiB') });
+    }
+    expect(h.asset).not.toHaveBeenCalled();
+    h.asset.mockRejectedValueOnce(new Error('secret phrase /private/manuscript/chapter.md'));
+    h.setText('secret phrase.');
+    expect(await h.send(MessageType.CADENCE_MEASURE, { source: 'file' })).toMatchObject({ reason: 'unavailable' });
+    h.setText('…');
+    expect(await h.send(MessageType.CADENCE_MEASURE, { source: 'file' })).toMatchObject({ reason: 'noSentences' });
+    h.setText(boundary);
+    expect((await h.measure('file')).snapshot.source.bytes).toBe(65536);
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/private|secret|manuscript/);
+  });
+
+  it('copies the held table and reveals its exact sentence even when client fields claim another source or range', async () => {
+    const h = setup();
+    const { snapshot } = await h.measure();
+    const original = h.snapshots.lookup(snapshot.id)!;
+    h.setText('A different chapter.');
+    const forged = { text: 'injected', uriString: '/private/injected', start: 0, end: 0 };
+    expect(await h.send(MessageType.CADENCE_COPY, { snapshotId: snapshot.id, ...forged })).toMatchObject({ status: 'copied' });
+    expect(h.copyToClipboard).toHaveBeenCalledWith(workshopCadenceRows(original.text, original.sentences).join('\n'));
+    expect(await h.send(MessageType.CADENCE_SHOW_SENTENCE, { snapshotId: snapshot.id, sentenceId: 'F1:S2', ...forged })).toMatchObject({ status: 'revealed' });
+    expect(h.reveal).toHaveBeenCalledWith(original.sentences[1].start, original.sentences[1].end);
+    h.reveal.mockResolvedValueOnce(false);
+    expect(await h.send(MessageType.CADENCE_SHOW_SENTENCE, { snapshotId: snapshot.id, sentenceId: 'F1:S2' })).toMatchObject({ reason: 'changed' });
+    expect(await h.send(MessageType.CADENCE_SHOW_SENTENCE, { snapshotId: snapshot.id, sentenceId: 'F2:S2' })).toMatchObject({ reason: 'expired' });
+    expect(await h.send(MessageType.CADENCE_COPY, { snapshotId: 'forged' })).toMatchObject({ reason: 'expired' });
+    h.copyToClipboard.mockRejectedValueOnce(new Error('/private/manuscript: draft'));
+    expect(await h.send(MessageType.CADENCE_COPY, { snapshotId: snapshot.id })).toMatchObject({ reason: 'copyFailed' });
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/private|injected|draft|Quillaby/);
+  });
+
+  it('opens a host-resolved word, preserves an unrelated concurrent edit, and saves, remeasures and removes using held identities', async () => {
+    const h = setup();
+    const first = await h.measure();
+    const id = first.snapshot.id;
+    const sheet = await h.open(id, { ...target, word: 'forged', secret: '/private/fake' });
+    expect(sheet).toMatchObject({ target, word: 'Quillaby', spelling: 'Quillaby’s', canRemove: false });
+    expect(JSON.stringify(sheet)).not.toMatch(/forged|private/);
+    h.setText('A different chapter.');
+    h.values[h.key] = { ...(h.writer.readRaw() as object), dinah: '1' };
+    const saved = await h.send(edit, { snapshotId: id, intent: 'save', editId: sheet.editId, word: 'forged', pattern: '1 0 0' });
+    if (saved.status !== 'saved') { throw new Error('Save failed'); }
+    expect(saved.target).toEqual(target);
+    expect(saved.snapshot.textIdentity).toBe(first.snapshot.textIdentity);
+    expect(saved.snapshot.id).not.toBe(id);
+    expect(saved.snapshot.sentences[0].words[0]).toMatchObject({ spelling: 'Quillaby’s', stress: '100', origin: 'project' });
+    expect(h.writer.readRaw()).toEqual({ alice: 'AE1 L IH0 S', dinah: '1', [sheet.word]: '1 0 0' });
+    const added = saved.project.entries.find(entry => entry.word === 'Quillaby')!;
+    expect(added.entryId).not.toBe(added.word);
+    expect(saved.project.entries[0].entryId).toBe(first.project.entries[0].entryId);
+    expect(await h.send(edit, { snapshotId: id, intent: 'save', editId: sheet.editId, pattern: '2' })).toMatchObject({ reason: 'expired' });
+    const current = saved.snapshot.id;
+    const entry = { kind: 'entry', entryId: added.entryId };
+    expect(await h.send(edit, { snapshotId: id, intent: 'open', target: entry })).toMatchObject({ reason: 'expired' });
+    const listSheet = await h.open(current, entry);
+    expect(listSheet).toMatchObject({ word: 'Quillaby', stress: '100', canRemove: true });
+    const removed = await h.send(edit, { snapshotId: current, intent: 'remove', editId: listSheet.editId });
+    expect(removed).toMatchObject({ status: 'removed', target: entry, snapshot: { textIdentity: first.snapshot.textIdentity } });
+    expect(h.writer.readRaw()).toEqual({ alice: 'AE1 L IH0 S', dinah: '1' });
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|private/);
+  });
+
+  it('rejects a forged target, a stale handle, and an external edit to an open target', async () => {
+    const h = setup();
+    const { snapshot, project } = await h.measure();
+    const snapshotId = snapshot.id;
+    for (const badTarget of [{ kind: 'entry', entryId: 'alice' }, { ...target, wordOrdinal: 0 }, { ...target, sentenceId: 'F1:S99' }]) {
+      expect(await h.send(edit, { snapshotId, intent: 'open', target: badTarget })).toMatchObject({ reason: 'expired' });
+    }
+    const first = await h.open(snapshotId, target);
+    const current = await h.open(snapshotId, { kind: 'entry', entryId: project.entries[0].entryId });
+    expect(await h.send(edit, { snapshotId, intent: 'save', editId: first.editId, pattern: '1' })).toMatchObject({ reason: 'expired' });
+    h.values[h.key] = { alice: '0 2' };
+    expect(await h.send(edit, { snapshotId, intent: 'remove', editId: current.editId })).toMatchObject({ reason: 'conflict' });
+    expect(h.writer.readRaw()).toEqual({ alice: '0 2' });
+    expect(await h.send(edit, { snapshotId, intent: 'save', editId: current.editId, pattern: '2' })).toMatchObject({ reason: 'conflict' });
+    expect(h.writer.readRaw()).toEqual({ alice: '0 2' });
+  });
+
+  it('a superseding measure prevents a pending save from replacing the new passage; disposing a view drops late replies', async () => {
+    const h = setup();
+    const { snapshot } = await h.measure();
+    const sheet = await h.open(snapshot.id, target);
+    let deliver!: () => void;
+    jest.spyOn(h.writer, 'save').mockImplementationOnce(() => new Promise(resolve => { deliver = () => resolve({ kind: 'saved' }); }));
+    const remeasure = jest.spyOn(h.snapshots, 'remeasure');
+    const save = h.send(edit, { snapshotId: snapshot.id, intent: 'save', editId: sheet.editId, pattern: '1 0' });
+    h.setText('A new version.');
+    const next = await h.measure();
+    expect(next.snapshot.textIdentity).not.toBe(snapshot.textIdentity);
+    deliver();
+    expect(await save).toMatchObject({ status: 'superseded' });
+    expect(remeasure).not.toHaveBeenCalled();
+    let close!: () => void;
+    jest.spyOn(h.snapshots, 'measure').mockImplementationOnce(() => new Promise(resolve => { close = () => resolve({ status: 'measured', snapshot: next.snapshot }); }));
+    const inFlight = h.router.route({ type: MessageType.CADENCE_MEASURE, source: 'webview.metrics', timestamp: Date.now(),
+      payload: { requestId: 'closing', source: 'file' } });
+    h.route.dispose();
+    close();
+    await inFlight;
+    expect(h.sent.some(reply => reply.requestId === 'closing')).toBe(false);
+    expect(h.snapshots.lookup(next.snapshot.id)).toBeDefined();
+  });
+});

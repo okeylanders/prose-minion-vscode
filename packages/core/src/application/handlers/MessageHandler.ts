@@ -245,7 +245,8 @@ export class MessageHandler {
       standardsService,
       this.postMessage.bind(this),
       outputChannel,
-      textSourceResolver
+      textSourceResolver,
+      { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, shell: platform.shell, editor: platform.editor }
     );
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(
@@ -974,6 +975,7 @@ export class MessageHandler {
       this.dictionaryHandler.dispose();
       this.disposeSearchStatusListener();
       this.searchHandler.dispose();
+      this.metricsHandler.dispose();
       this.analysisHandler.dispose();
       this.workshopHandler?.dispose();
       this.lightboxReadingHandler.dispose();

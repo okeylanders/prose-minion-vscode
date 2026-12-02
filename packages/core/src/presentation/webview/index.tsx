@@ -37,6 +37,7 @@ import './styles/settingsSupport.css';
 import './styles/contextPathsSuggestion.css';
 import './styles/passageSearch.css';
 import './index.css';
+import './styles/cadence.css';
 
 const SURFACE_ROOTS: Record<WebviewSurface, React.ComponentType> = {
   sidebar: App,
