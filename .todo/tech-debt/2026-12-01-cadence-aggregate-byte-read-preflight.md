@@ -1,6 +1,8 @@
 # Stop reading oversized cadence requests earlier
 
-**Priority** Low (release review C-3). **Status** Open. Reviewed 2026-12-01.
+**Priority** Low (release review C-3). **Status** Resolved in [PR #349](https://github.com/okeylanders/prose-minion-vscode/pull/349).
+
+Cadence now supplies its 64 KiB file limit to the scope reader. A group with an oversized member is refused before any body read. For individually admissible files the aggregate guard still reports the actual decoded UTF-8 total before scanning.
 
 The scope reader admits up to 100 sources at 1 MiB each. It sizes the files, reads them, decodes strict UTF-8 and records unreadable sources. Cadence then adds the byte lengths of the surviving text and refuses a total above 65,536 bytes before loading the pronunciation table. The release review identified a 40-chapter group of roughly 600 KB as a case where reading and decoding the remaining chapters does unnecessary work. The cost is file I/O and decoding before refusal. [Release finding C-3](https://github.com/okeylanders/prose-minion-vscode/pull/345#issuecomment-7323083681)
 
