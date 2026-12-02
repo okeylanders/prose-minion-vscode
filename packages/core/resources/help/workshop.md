@@ -212,14 +212,13 @@ Workshop and the [Cadence sidebar](sidebar-tools.md#cadence) share the same pron
 ```json
 {
   "proseMinion.cadence.pronunciations": {
-    "Dinah": "D AY1 N AH0",
-    "Quillaby": "1 0 0"
+    "Dinah": "D AY1 N AH0"
   }
 }
 ```
 
-Use either CMU ARPABET sounds for a whole word or one space-separated stress digit per syllable. **0** means weak, **1** primary stress and **2** secondary stress. In ARPABET, mark each vowel with its stress digit. *Dinah* has two syllables, stressed on the first, and explicit consonant sounds for measuring pileups. The stress-only entry for *Quillaby* has three syllables, stressed on the first. It supplies no consonant sounds, so Cadence skips pileups at its edges.
+Use either CMU ARPABET sounds for a whole word or one space-separated stress digit per syllable. **0** means weak, **1** primary stress and **2** secondary stress. In ARPABET, mark each vowel with its stress digit. *Dinah* has two syllables, stressed on the first, and explicit consonant sounds for measuring pileups. To add *Quillaby* with three syllables and stress on the first, add `"Quillaby": "1 0 0"` to the same list. It supplies no consonant sounds, so Cadence skips pileups at its edges.
 
-Cadence considers the first 128 entries, with up to 64 characters per name and 32 phonemes or stress digits per pronunciation. When the list is full, you can edit existing entries or remove one to make room. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
+Cadence considers the first 128 entries, with up to 64 characters per name and 32 phonemes per pronunciation. A stress-only entry can contain up to 32 stress digits. When the list is full, you can edit existing entries or remove one to make room. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
 
 Cadence checks the whole word in the project list first, then the dictionary. A listed name also supplies the base for an unlisted singular possessive, so the example covers *Dinah’s* as well. For an unlisted hyphenated compound, cadence looks up each part. If lookup fails, a fallback estimates the syllable count and marks its stress unknown. Dictionary stress describes a word spoken in isolation. A speaker's dialect, the surrounding words and the way a line is delivered can change what you hear.
