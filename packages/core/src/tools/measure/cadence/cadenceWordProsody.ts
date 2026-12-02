@@ -28,41 +28,18 @@ export interface SoundedWord extends CadenceWord {
  */
 export function cadenceTaggedWords(text: string): TaggedWord[] {
   const tokens = tagTextTokens(text.replace(/’/g, "'")).filter(token => token.offset !== undefined);
-  const spelling = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-‐'’][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*|['‘’]/gu;
-  // Ignore word-internal apostrophes. Group one identifies a possible closer, including one after punctuation.
-  const quoteMarks = text.matchAll(/(?<![\p{L}\p{M}\p{N}])['‘](?=\S)|(['’])(?![\p{L}\p{M}\p{N}])/gu);
-  let nextQuote = quoteMarks.next();
+  const spelling = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-‐'’][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
   const words: TaggedWord[] = [];
   let cursor = 0;
-  let singleQuoted = false;
   for (let match = spelling.exec(text); match; match = spelling.exec(text)) {
     const start = match.index;
-    const surface = match[0];
-    if (surface === "'" || surface === '‘' || surface === '’') {
-      singleQuoted = surface === '‘' || (surface === "'" && !singleQuoted && /\S/.test(text.charAt(spelling.lastIndex)));
-      continue;
-    }
+    const end = start + match[0].length;
     while (cursor < tokens.length && tokens[cursor].offset! < start) {
       cursor++;
     }
     const first = tokens[cursor];
-    const tag = first && first.offset! < spelling.lastIndex ? first : undefined;
-    if (/s$/i.test(surface) && /['’]/.test(text.charAt(spelling.lastIndex))) {
-      while (!nextQuote.done && nextQuote.value.index! <= spelling.lastIndex) {
-        nextQuote = quoteMarks.next();
-      }
-      let afterMark = cursor;
-      while (afterMark < tokens.length && tokens[afterMark].offset! <= spelling.lastIndex) {
-        afterMark++;
-      }
-      // A later apostrophe can itself be possessive. Inside quotes, look for a noun with a following noun phrase.
-      const possessivePhrase = tag?.pos.startsWith('NN') && /^(?:NN|JJ|CD|VBG|VBN)/.test(tokens[afterMark]?.pos ?? '');
-      if (!singleQuoted || (nextQuote.value?.[1] && possessivePhrase)) {
-        spelling.lastIndex++;
-      }
-    }
-    const end = spelling.lastIndex;
-    const key = normalizeCadenceWord(text.slice(start, end));
+    const tag = first && first.offset! < end ? first : undefined;
+    const key = normalizeCadenceWord(match[0]);
     words.push({ start, end, key, pos: tag?.pos ?? '', head: tag?.normal ?? key });
   }
   return words;
@@ -87,8 +64,6 @@ function chooseVariant(key: string, pos: string, variants: readonly CadencePronu
 type KnownPronunciation = CadencePronunciation & { readonly origin: 'project' | 'dictionary' };
 
 function lookup(key: string, pos: string, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): KnownPronunciation | undefined {
-  // Plural possessives keep their trailing apostrophe and stay unknown.
-  if (key.endsWith("'")) { return undefined; }
   const override = overrides.get(key);
   if (override) { return { ...override, origin: 'project' }; }
   const entry = chooseVariant(key, pos, dictionary.get(key) ?? []);

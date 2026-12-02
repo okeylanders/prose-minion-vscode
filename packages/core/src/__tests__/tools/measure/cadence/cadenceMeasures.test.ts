@@ -63,15 +63,15 @@ it('prefers an exact possessive entry and preserves an unknown base or an entry 
   expect(stressOnly.pileups).toEqual([]);
 });
 
-it.each([["'", "'"], ['‘', '’']])('keeps an unquoted plural possessive unknown and reads %swords%s in quotes', (open, close) => {
+it.each([["'", "'"], ['‘', '’']])('uses the listed plural spelling in possessives and in %squoted words%s', (open, close) => {
   const text = `The actors${close} house. ${open}The actors${close} left. ${open}That's the actors${close} room,${close} she said.`;
   const [possessive, quoted, dialogue] = scan(text, 1, { actors: 'AE2 K T ER0 Z' });
   const plural = possessive.words[1];
-  expect(text.slice(plural.start, plural.end)).toBe('actors' + close);
-  expect(plural.origin).toBe('fallback');
+  expect(text.slice(plural.start, plural.end)).toBe('actors');
+  expect(plural).toMatchObject({ stress: '20', origin: 'project' });
   expect(quoted.words[1]).toMatchObject({ stress: '20', origin: 'project' });
-  expect(dialogue.words[2].origin).toBe('fallback');
-  expect(text.slice(dialogue.words[2].start, dialogue.words[2].end)).toBe('actors' + close);
+  expect(dialogue.words[2]).toMatchObject({ stress: '20', origin: 'project' });
+  expect(text.slice(dialogue.words[2].start, dialogue.words[2].end)).toBe('actors');
 });
 
 it.each([["'", "'"], ['‘', '’']])('closes %squoted words%s before a later plural possessive', (open, close) => {
@@ -83,8 +83,19 @@ it.each([["'", "'"], ['‘', '’']])('closes %squoted words%s before a later pl
       return [text.slice(start, end), origin];
     };
     expect(reading(2)).toEqual([quoted, 'dictionary']);
-    expect(reading(5)).toEqual(['girls' + close, 'fallback']);
+    expect(reading(5)).toEqual(['girls', 'dictionary']);
   }
+});
+
+it.each(["'", '’'])('reads the spelling before a trailing %s without deriving a new plural', apostrophe => {
+  for (const word of ['girls', 'weeks', 'dogs', 'James']) {
+    const text = `${word}${apostrophe} room.`;
+    const [sentence] = scan(text);
+    expect(sentence.words[0]).toMatchObject({ start: 0, end: word.length, stress: '1', origin: 'dictionary' });
+  }
+  const [unknown] = scan(`The Quillabys${apostrophe} house.`, 1, { quillaby: 'K W IH1 L AH0 B IY0' });
+  expect(unknown.words[1].origin).toBe('fallback');
+  expect(unknown.words[1].stress).toMatch(/^\?+$/);
 });
 
 it.each(['-', '‐'])('resolves compounds with %s as whole words first, then combines only complete isolated readings', hyphen => {

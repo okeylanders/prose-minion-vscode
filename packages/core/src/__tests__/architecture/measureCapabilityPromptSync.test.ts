@@ -74,7 +74,7 @@ describe('measure grammar', () => {
       expect(instructions).toContain('counts of sags, breaths and all pileups');
       expect(instructions).toMatch(/straight and curly apostrophes both work/i);
       expect(instructions).toMatch(/sibilant[^.]*weak syllable|weak syllable[^.]*sibilant/);
-      expect(instructions).toContain('Plural possessives with a trailing apostrophe stay unknown.');
+      expect(instructions).toContain('A plural possessive is read as its plural, so an unlisted plural name stays unknown.');
       expect(instructions).toContain('each part keeps its dictionary stress.');
       expect(instructions).toContain('If any part is unknown, the whole compound has unknown stress.');
     }

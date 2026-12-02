@@ -82,7 +82,7 @@ The default `sentences` view reports one compact row per sentence and splits onl
 
 ## B3c amendment · 2026-12-01
 
-Look up the whole normalized word in the project list first, then the dictionary. For an unlisted singular possessive ending in straight or curly apostrophe-s, repeat that lookup on its base. Keep the base’s stress. A final S, Z, SH, ZH, CH or JH adds a weak syllable ending in one consonant. Other final sounds add one consonant to the existing right-edge run. An unknown base and a plural possessive with a trailing apostrophe retain unknown stress. For an unlisted compound, split at U+002D or U+2010 and join the pronunciations in order. Each part keeps its citation stress. If a part is unknown, mark the whole compound unknown.
+Look up the whole normalized word in the project list first, then the dictionary. For an unlisted singular possessive ending in straight or curly apostrophe-s, repeat that lookup on its base. Keep the base’s stress. A final S, Z, SH, ZH, CH or JH adds a weak syllable ending in one consonant. Other final sounds add one consonant to the existing right-edge run. An unknown base retains unknown stress. A trailing apostrophe falls outside the word: *girls’* takes the reading for *girls*, while an unlisted plural name such as *Quillabys’* stays unknown. For an unlisted compound, split at U+002D or U+2010 and join the pronunciations in order. Each part keeps its citation stress. If a part is unknown, mark the whole compound unknown.
 
 Pass the 65,536-byte cadence budget to the resolver as the per-file limit. A catalog file whose reported size exceeds the limit triggers a refusal before any file body is read. The same budget applies to the combined UTF-8 texts after resolution.
 
