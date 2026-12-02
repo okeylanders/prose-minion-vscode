@@ -29,7 +29,20 @@ async function sidebarFacts(page, width, theme) {
     const main = document.querySelector('.app-main');
     const box = document.querySelector('.app-container');
     const toolbar = document.querySelector('[role="tablist"][aria-label="Metrics tools"]');
-    const nodes = [document.documentElement, document.body, box, main, ...main.querySelectorAll('.tab-content,.pm-cad-view,.pm-cad-s,.pm-cad-sheet,.pm-cad-claim')];
+    const actions = main.querySelector('.pm-cad-source-actions');
+    const results = main.querySelector('[role="tablist"][aria-label="Cadence results"]');
+    const position = node => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return { left, top: top + main.scrollTop, right, bottom: bottom + main.scrollTop };
+    };
+    const measure = actions.querySelector('[data-cadence-measure]');
+    const listen = actions.querySelector('button[aria-expanded]');
+    const sourceWell = actions.closest('.pm-cad-source');
+    const quote = sourceWell.querySelector('[aria-label="Listen"]');
+    const tabs = Array.from(results.querySelectorAll('[role="tab"]'));
+    const activeTab = results.querySelector('[aria-selected="true"]');
+    const displayed = document.getElementById(activeTab.getAttribute('aria-controls'));
+    const nodes = [actions, results, displayed, document.documentElement, document.body, box, main, ...main.querySelectorAll('.tab-content,.pm-cad-view,.pm-cad-s,.pm-cad-sheet,.pm-cad-claim')];
     const overflow = nodes.filter(node => node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1)
       .map(node => ({ element: node.className || node.tagName, width: node.clientWidth, content: node.scrollWidth }));
     return {
@@ -38,6 +51,13 @@ async function sidebarFacts(page, width, theme) {
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, overflow,
       tabRows: Array.from(toolbar.querySelectorAll('[role="tab"]'), tab => Math.round(tab.getBoundingClientRect().top)),
       selected: toolbar.querySelector('[aria-selected="true"]')?.textContent,
+      cadenceLayout: {
+        actions: Array.from(actions.querySelectorAll('button'), button => button.textContent.trim()),
+        measure: position(measure), listen: position(listen), expanded: listen.getAttribute('aria-expanded') === 'true',
+        source: position(sourceWell), quote: quote?.getClientRects().length ? position(quote) : null,
+        tabs: tabs.map(tab => tab.textContent.trim()), tabWidths: tabs.map(tab => tab.getBoundingClientRect().width),
+        tablist: position(results), selected: activeTab.textContent.trim(), visiblePanel: !!displayed.getClientRects().length
+      },
       focused: document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.slice(0, 45)
     };
   });
@@ -48,6 +68,23 @@ async function sidebarFacts(page, width, theme) {
   assert.equal(facts.reducedMotion, true);
   assert.equal(facts.selected, 'Cadence');
   assert.deepEqual(facts.overflow, [], 'Horizontal overflow at ' + width + ' ' + theme);
+  const layout = facts.cadenceLayout;
+  assert.equal(layout.actions.length, 2);
+  assert.match(layout.actions[0], /^Measur/);
+  assert.equal(layout.actions[1], 'Listen');
+  assert.deepEqual(layout.tabs, ['Measured', 'Analysis']);
+  assert.equal(layout.visiblePanel, true);
+  assert.ok(Math.abs(layout.measure.top - layout.listen.top) <= 1 && layout.measure.right <= layout.listen.left + 1,
+    'Measure and Listen must share the source action row');
+  assert.ok(Math.abs((layout.measure.right - layout.measure.left) - (layout.listen.right - layout.listen.left)) <= 1,
+    'Source actions must have equal widths');
+  assert.ok(Math.abs(layout.tabWidths[0] - layout.tabWidths[1]) <= 1, 'Result tabs must have equal widths');
+  assert.ok(layout.tablist.top >= layout.source.bottom - 1, 'Result tabs must be below the source well');
+  assert.equal(Boolean(layout.quote), layout.expanded, 'Disclosure state must match the live estimate');
+  if (layout.expanded) {
+    assert.ok(layout.quote.top >= layout.listen.bottom - 1 && layout.quote.bottom <= layout.source.bottom + 1,
+      'The estimate belongs under the actions inside the source well');
+  }
   const rows = [...new Set(facts.tabRows)];
   assert.deepEqual(rows.map(y => facts.tabRows.filter(top => top === y).length), width <= 380 ? [2, 2] : [4]);
   return facts;
@@ -223,7 +260,7 @@ async function main() {
   const selected = values.scene === undefined ? undefined : Number(values.scene);
   assert.ok(selected === undefined || Number.isInteger(selected) && selected >= 1 && selected <= states.length, 'Invalid scene number');
   const executablePath = process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined);
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'pm-cadence-c4-'));
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'pm-cadence-capture-'));
   const productDir = path.join(outDir, 'product');
   await fs.mkdir(productDir, { recursive: true });
   let browser;

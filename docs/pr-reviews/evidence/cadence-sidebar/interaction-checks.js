@@ -3,7 +3,10 @@ const assert = require('node:assert/strict');
 const button = (root, name) => root.getByRole('button', { name, exact: typeof name === 'string' });
 const claims = page => page.getByRole('list', { name: 'Reading claims' });
 const sentences = page => page.getByRole('list', { name: 'Measured sentences' });
-const listen = page => button(page.getByRole('region', { name: 'Listen', exact: true }), /^Listen(?: again)?\./);
+const quote = page => page.getByRole('region', { name: 'Listen', exact: true });
+const disclosure = page => button(page, 'Listen');
+const startReading = page => button(quote(page), /^Start reading\./);
+const resultTab = (page, name) => page.getByRole('tablist', { name: 'Cadence results' }).getByRole('tab', { name, exact: true });
 const sheet = page => page.getByRole('group', { name: /^How .* is stressed$/ });
 const count = (host, type) => host.requests.filter(message => message.type === type).length;
 
@@ -24,10 +27,30 @@ async function unavailable(locator, explanation) {
   await locator.press('Enter');
 }
 
+async function tab(page, host, name) {
+  const action = resultTab(page, name);
+  const before = [host.providerCalls, count(host, 'cadence_listen_run')];
+  await action.press('Enter');
+  await page.getByRole('tabpanel', { name, exact: true }).waitFor();
+  assert.equal(await action.getAttribute('aria-selected'), 'true');
+  assert.deepEqual([host.providerCalls, count(host, 'cadence_listen_run')], before, 'A result tab dispatched a reading');
+}
+
+async function openQuote(page, host) {
+  const before = [host.providerCalls, count(host, 'cadence_listen_run')];
+  const opener = disclosure(page);
+  if (await opener.getAttribute('aria-expanded') !== 'true') { await opener.press('Enter'); }
+  await quote(page).waitFor();
+  assert.equal(await opener.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual([host.providerCalls, count(host, 'cadence_listen_run')], before, 'Opening the price dispatched a reading');
+}
+
 async function measure(page, host, again = false) {
   await button(page, again ? 'Measure again' : 'Measure').press('Enter');
   host.releaseDictionary();
   await sentences(page).waitFor();
+  await page.locator('[data-cadence-measure][aria-disabled="false"]').waitFor();
+  assert.equal(await resultTab(page, 'Measured').getAttribute('aria-selected'), 'true');
 }
 
 async function open(ctx, width, theme, scene, check) {
@@ -116,11 +139,28 @@ async function claimKeyboard({ page, host }, { passage }) {
   await detail.waitFor({ state: 'hidden' });
   await page.keyboard.press('Tab');
   await focused(button(sentences(page), 'Say how Quillaby’s is stressed'));
+  const [measureBox, listenBox] = await Promise.all([button(page, 'Measure again').boundingBox(), disclosure(page).boundingBox()]);
+  assert.ok(measureBox && listenBox && Math.abs(measureBox.y - listenBox.y) <= 2 && measureBox.x + measureBox.width <= listenBox.x,
+    'Measure and Listen must share one row with Measure first');
+  await openQuote(page, host);
+  await startReading(page).waitFor();
+  await disclosure(page).press('Space');
+  await quote(page).waitFor({ state: 'hidden' });
+  assert.equal(await disclosure(page).getAttribute('aria-expanded'), 'false');
+  await tab(page, host, 'Analysis');
+  assert.equal(await sentences(page).count(), 0);
+  await tab(page, host, 'Measured');
+  await openQuote(page, host);
+  assert.equal(host.providerCalls, 0);
+  assert.equal(count(host, 'cadence_listen_run'), 0);
   await observeAnnouncements(page);
-  await listen(page).press('Enter');
+  await startReading(page).press('Enter');
   const list = claims(page);
   const all = list.getByRole('button', { name: /the moment, claim \d+$/ });
   await list.waitFor();
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
+  assert.equal(await disclosure(page).getAttribute('aria-expanded'), 'false');
+  assert.equal(await sentences(page).count(), 0);
   await statusOnce(page, 'Reading complete. 8 claims.');
   assert.equal(await all.count(), 8);
   assert.deepEqual(await all.evaluateAll(nodes => nodes.map(n => n.tabIndex)), [0, -1, -1, -1, -1, -1, -1, -1]);
@@ -161,14 +201,18 @@ async function claimKeyboard({ page, host }, { passage }) {
   await focused(chips.first());
   await page.keyboard.press('Enter');
   await focused(button(sentences(page), ids[0]));
+  assert.equal(await resultTab(page, 'Measured').getAttribute('aria-selected'), 'true');
+  assert.equal(await list.count(), 0);
   const back = sentences(page).getByRole('listitem').filter({ has: button(page, ids[0]) }).getByRole('button', { name: /claim 1$/ });
   await back.press('Enter');
   await focused(claim);
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
   await page.keyboard.press('Space');
   assert.equal(await claim.getAttribute('aria-pressed'), 'false');
   await page.keyboard.press('Space');
   assert.equal(await claim.getAttribute('aria-pressed'), 'true');
 
+  await tab(page, host, 'Measured');
   const unknown = button(sentences(page), 'Say how Quillaby’s is stressed');
   await fourth.focus();
   await page.keyboard.press('Tab');
@@ -183,8 +227,10 @@ async function claimKeyboard({ page, host }, { passage }) {
   await page.keyboard.press('Escape');
   await sheet(page).waitFor({ state: 'hidden' });
   await focused(unknown);
-  assert.equal(await claim.getAttribute('aria-pressed'), 'true', 'Closing the sheet also cleared the claim');
+  assert.ok(await sentences(page).locator('.is-lit').count() > 0, 'Closing the sheet also cleared the claim');
   await page.keyboard.press('Escape');
+  assert.equal(await sentences(page).locator('.is-lit').count(), 0);
+  await tab(page, host, 'Analysis');
   assert.equal(await claim.getAttribute('aria-pressed'), 'false');
 
   const filter = page.getByRole('tablist', { name: 'Show claims' });
@@ -199,61 +245,78 @@ async function claimKeyboard({ page, host }, { passage }) {
   await claim.press('Enter');
 
   await measure(page, host, true);
-  await listen(page).waitFor();
+  await tab(page, host, 'Analysis');
   assert.equal(await row.getByRole('button', { name: /^S\d+$/ }).first().getAttribute('aria-disabled'), 'false');
   assert.equal(await claim.getAttribute('aria-pressed'), 'true', 'Same-text remeasurement lost its lit claim');
+  await tab(page, host, 'Measured');
   await unknown.press('Enter');
   await button(sheet(page), 'Save for this project').press('Enter');
+  await page.getByText('Pronunciation saved.', { exact: true }).waitFor();
+  assert.equal(await sentences(page).getByRole('button', { name: /claim \d+$/ }).count(), 0);
+  await tab(page, host, 'Analysis');
   const priorMeasurement = page.getByRole('region', { name: 'Cadence reading' }).getByText('Read from an earlier measurement of this text');
   await priorMeasurement.waitFor();
   await unavailable(chips.first(), /earlier measurement/);
   await unavailable(claim, /earlier measurement/);
-  assert.equal(await sentences(page).getByRole('button', { name: /claim \d+$/ }).count(), 0);
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
+  await tab(page, host, 'Measured');
   await button(page, 'Remove Quillaby').press('Enter');
+  await page.getByText('Pronunciation removed.', { exact: true }).waitFor();
+  await tab(page, host, 'Analysis');
   await priorMeasurement.waitFor({ state: 'hidden' });
   assert.equal(await chips.first().getAttribute('aria-disabled'), 'false');
   await chips.first().press('Enter');
   await focused(button(sentences(page), ids[0]));
   host.setPassage(passage + '\nAlice closed the letter.');
   await measure(page, host, true);
+  assert.equal(await sentences(page).getByRole('button', { name: /claim \d+$/ }).count(), 0);
+  await tab(page, host, 'Analysis');
   await list.getByRole('listitem').first().waitFor();
   const earlier = page.getByRole('region', { name: 'Cadence reading' }).getByText('Read from an earlier version of this text');
   await earlier.waitFor();
   await unavailable(chips.first(), /earlier version/);
   await unavailable(claim, /earlier version/);
   assert.equal(await claim.getAttribute('aria-pressed'), 'false');
-  assert.equal(await sentences(page).getByRole('button', { name: /claim \d+$/ }).count(), 0);
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
   assert.equal(host.providerCalls, 1);
   assert.equal(count(host, 'cadence_listen_run'), 1);
-  return { marks, focus, stances, cited: ids, filtered, sameTextActive: true, earlierLinksDisabled: true, providerCalls: host.providerCalls };
+  return { marks, focus, stances, cited: ids, filtered, callsBeforeStart: 0, sourceActionsOnOneRow: true, sameTextActive: true, earlierLinksDisabled: true, providerCalls: host.providerCalls };
 }
 
 async function billing({ page, host }) {
   host.setCredentials(false);
+  await openQuote(page, host);
+  await quote(page).getByText('Measure a passage first to see the price.').waitFor();
+  assert.equal(await button(quote(page), /^Start reading/).count(), 0);
+  assert.equal(count(host, 'cadence_measure'), 0);
+  assert.equal(host.providerCalls, 0);
+  await disclosure(page).press('Space');
+  await quote(page).waitFor({ state: 'hidden' });
   await measure(page, host);
-  const section = page.getByRole('region', { name: 'Listen', exact: true });
+  await openQuote(page, host);
+  const section = quote(page);
   await section.getByRole('alert').filter({ hasText: /Add an OpenRouter key/ }).waitFor();
   assert.equal(await section.getByRole('alert').count(), 1);
-  await unavailable(button(section, 'Listen'), /Add an OpenRouter key/);
+  await unavailable(button(section, 'Start reading'), /Add an OpenRouter key/);
   assert.equal(count(host, 'cadence_listen_run'), 0);
   host.setCredentials(true);
   host.setPrice(undefined);
   await measure(page, host, true);
   await section.getByText('No price is listed for this model.').waitFor();
-  assert.match(await listen(page).getAttribute('aria-label'), /No listed price, one call to/);
+  assert.match(await startReading(page).getAttribute('aria-label'), /No listed price, one call to/);
   assert.equal(host.providerCalls, 0);
 
   host.setPrice({ promptUsdPerToken: 0.000021, completionUsdPerToken: 0.000032 });
-  await listen(page).press('Enter');
-  await section.getByText('The price changed. Check it, then Listen.').waitFor();
-  const newOffer = await listen(page).getAttribute('aria-label');
+  await startReading(page).press('Enter');
+  await section.getByText('The price changed. Check it, then start the reading.').waitFor();
+  const newOffer = await startReading(page).getAttribute('aria-label');
   assert.doesNotMatch(newOffer, /No listed price/);
   assert.equal(host.providerCalls, 0, 'Out-of-date price incurred a provider call');
   assert.equal(count(host, 'cadence_listen_run'), 1);
 
   await observeAnnouncements(page);
   host.holdRun();
-  await listen(page).press('Space');
+  await startReading(page).press('Space');
   await statusOnce(page, 'Listening.');
   const motion = await section.locator('.pm-ps-progress').evaluate(node => ({
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -265,6 +328,18 @@ async function billing({ page, host }) {
   await unavailable(button(page, 'Measure again'), /Wait for the reading, or Stop/);
   assert.equal(count(host, 'cadence_measure'), beforeMeasure);
   assert.equal(host.providerCalls, 1);
+  await tab(page, host, 'Analysis');
+  await tab(page, host, 'Measured');
+  const unknown = button(sentences(page), 'Say how Quillaby’s is stressed');
+  await unknown.press('Enter');
+  await sheet(page).waitFor();
+  const beforeSave = count(host, 'cadence_edit_pronunciation');
+  await unavailable(button(sheet(page), 'Save for this project'), /Wait for the reading, or Stop/);
+  assert.equal(count(host, 'cadence_edit_pronunciation'), beforeSave);
+  assert.equal(host.rawList, undefined);
+  await page.keyboard.press('Escape');
+  await sheet(page).waitFor({ state: 'hidden' });
+  await focused(unknown);
   await button(section, 'Stop').press('Enter');
   host.releaseRun();
   const stopped = 'Stopped. Nothing was read. The call may still be charged.';
@@ -275,12 +350,14 @@ async function billing({ page, host }) {
   assert.equal(host.providerCalls, 1);
 
   host.setResponse('cutoff');
-  await listen(page).press('Enter');
+  await startReading(page).press('Enter');
   await page.getByRole('region', { name: 'Cadence reading' }).getByText(/2 claims were read whole/).waitFor();
   assert.equal(await claims(page).getByRole('listitem').count(), 2);
   assert.equal(host.providerCalls, 2);
+  assert.equal(await resultTab(page, 'Analysis').getAttribute('aria-selected'), 'true');
+  await openQuote(page, host);
   host.setResponse('cutoffEmpty');
-  await listen(page).press('Enter');
+  await startReading(page).press('Enter');
   const failure = section.getByRole('alert');
   await failure.filter({ hasText: /cut off before any claim was complete/ }).waitFor();
   assert.match(await failure.textContent(), /call was charged/);

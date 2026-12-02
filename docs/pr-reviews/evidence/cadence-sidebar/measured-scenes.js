@@ -6,10 +6,14 @@ const { setTimeout: delay } = require('node:timers/promises');
 async function prepareMeasuredScene(id, { page, host, fixture }) {
   assert.ok(Number.isInteger(id) && id >= 1 && id <= 6);
   const metrics = page.getByRole('heading', { name: 'Prose Metrics', exact: true });
-  const tools = page.getByRole('tablist', { name: 'Metrics tools' });
+  const resultTabs = page.getByRole('tablist', { name: 'Cadence results' });
+  const measuredTab = resultTabs.getByRole('tab', { name: 'Measured', exact: true });
+  const analysisTab = resultTabs.getByRole('tab', { name: 'Analysis', exact: true });
+  const listen = page.locator('.pm-cad-source-actions').getByRole('button', { name: 'Listen', exact: true });
   const source = page.locator('.pm-cad-source-line');
   const measure = page.getByRole('button', { name: 'Measure', exact: true });
-  const quiet = page.locator('.pm-cad-quiet');
+  const measuredPanel = page.getByRole('tabpanel', { name: 'Measured', exact: true });
+  const quiet = measuredPanel.locator('.pm-cad-quiet');
   const measureCalls = () => host.requests.filter(message => message.type === 'cadence_measure').length;
   const result = (regions, facts) => {
     assert.equal(host.providerCalls, 0, 'Local Cadence actions must not call a model');
@@ -17,6 +21,8 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
   };
 
   await metrics.waitFor();
+  assert.equal(await listen.getAttribute('aria-expanded'), 'false');
+  assert.equal(await measuredTab.getAttribute('aria-selected'), 'true');
   if (id === 6) {
     await page.getByRole('tab', { name: 'Read the active file' }).click();
     await source.filter({ hasText: 'the-long-tale.md · the whole file' }).waitFor();
@@ -42,7 +48,7 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
     await source.waitFor({ state: 'detached' });
     assert.equal(await quiet.locator('b').innerText(), 'Nothing measured yet.');
     assert.equal(await quiet.evaluate(node => getComputedStyle(node).textAlign), 'center');
-    assert.equal(await page.locator('.pm-cad-hint').innerText(), 'Measuring is instant and free. It never calls a model.');
+    await page.getByText('Measuring is instant and free. It never calls a model.', { exact: true }).waitFor();
     assert.equal(measureCalls(), 0);
     assert.equal(host.dictionaryLoads, 0);
     return result([[page.locator('.app-header'), quiet]], { source: null });
@@ -74,7 +80,7 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
   const rows = page.getByRole('list', { name: 'Measured sentences' }).locator(':scope > li');
   assert.deepEqual(await rows.locator('[data-cadence-sentence-id]').evaluateAll(nodes =>
     nodes.map(node => node.dataset.cadenceSentenceId)), sentenceIds);
-  const view = page.locator('.pm-cad-view');
+  const view = measuredPanel.locator('.pm-cad-view');
   const head = view.locator('.pm-cad-head');
   assert.equal(await view.evaluate(node => getComputedStyle(node).padding), '14px', 'Measured card uses the approved content inset');
   const syllables = snapshot.sentences.reduce((count, sentence) => count + sentence.syllables, 0);
@@ -91,7 +97,21 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
   assert.deepEqual(await unknownBeats.allTextContents(), ['?', '?', '?']);
   assert.equal(measureCalls(), 1);
   if (id === 3) {
-    return result([[metrics, view]], { source: sourceLabel, sentenceIds, syllables, unknown: wordId });
+    await measuredTab.focus();
+    await measuredTab.press('ArrowRight');
+    await page.getByRole('tabpanel', { name: 'Analysis', exact: true }).waitFor();
+    assert.equal(await analysisTab.evaluate(node => node === document.activeElement), true);
+    assert.equal(await rows.count(), 0, 'Measured sentences leave the accessible tree on Analysis');
+    await analysisTab.press('ArrowLeft');
+    await page.getByRole('tabpanel', { name: 'Measured', exact: true }).waitFor();
+    assert.equal(await measuredTab.evaluate(node => node === document.activeElement), true);
+    assert.equal(await rows.count(), 7);
+    assert.equal(measureCalls(), 1);
+    assert.equal(host.requests.filter(message => message.type === 'cadence_listen_run').length, 0);
+    return result([[page.locator('.app-header'), view]], {
+      source: sourceLabel, sentenceIds, syllables, unknown: wordId,
+      keyboardTabOrder: ['Measured', 'Analysis', 'Measured'], estimateExpanded: false
+    });
   }
 
   await key.locator('summary').click();
@@ -103,7 +123,7 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
   const beats = sheet.locator('.pm-cad-syl');
   assert.deepEqual(await beats.allTextContents(), ['stressed', 'weak', 'weak']);
   assert.equal(await beats.first().evaluate(node => node === document.activeElement && node.matches(':focus-visible')), true);
-  const regions = [[metrics, tools], [view, key], [rows.nth(2), rows.nth(4)]];
+  const regions = [[metrics, resultTabs], [view, key], [rows.nth(2), rows.nth(4)]];
   const facts = { sentenceIds, displayedIds: sentenceIds.slice(2, 5), word: wordId, baseWord: 'Quillaby' };
   if (id === 4) { return result(regions, { ...facts, editStress: '100' }); }
 

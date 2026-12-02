@@ -1,10 +1,19 @@
 # Cadence in the Sidebar: On-screen Design (sprint C)
 
 **Date:** 2026-12-01
-**Status:** Approved by Okey, 2026-12-01, with every recommendation in Q1–Q10 taken. No product code yet.
+**Status:** Okey approved Q1–Q10 on 2026-12-01 and revised the placement of the actions and results on 2026-12-02. The layout addendum below applies to the implemented sidebar.
 **Feature:** [README](README.md) (#31), decisions R1–R7. Epic: [Persona Measures](../../epics/epic-persona-measures-2026-11-27/README.md).
 **Mockups:** [`assets/`](assets/), built on the sidebar's own stylesheets. Each PNG shows one state at 300px and 440px, dark and light.
 **Listen's prompt:** [`listen-prompt/`](listen-prompt/README.md).
+
+## Layout addendum approved 2026-12-02
+
+Okey’s sidebar sketch supersedes the placement of controls and results in the original frames below.
+
+- Keep **Selection** and **Active File** in the source box. Place **Measure** and **Listen** side by side underneath. **Measure** freezes the chosen passage and computes its figures locally. **Listen** expands an inline quote in the same box. Opening it before a measurement prompts the writer to measure first.
+- The quote identifies the model, the estimated price for one call (or that no price is listed), and the passage counts. Only **Start reading** authorizes sending the measured passage and its figures. Keep the changed-price confirmation and the charge notice when a sent reading is stopped.
+- Give **Measured** and **Analysis** equal space in the result tab bar. **Measured** starts selected. A completed reading selects **Analysis**. A sentence chip switches to **Measured** and focuses the cited sentence ID. Its claim tag returns to the matching claim in **Analysis**. Earlier readings keep their cards with reciprocal links disabled.
+- Support Left and Right, Home and End in the result tab bar. Keep the existing sentence and claim list navigation, visible focus, and Escape behavior. Opening the quote or switching results is free.
 
 ## Summary
 

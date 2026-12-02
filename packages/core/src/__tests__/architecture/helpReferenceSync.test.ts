@@ -88,6 +88,13 @@ describe('bundled product help', () => {
       expect(section.content).toContain(text);
     }
 
+    expect(section.content).toMatch(/\*\*Measure\*\* and \*\*Listen\*\* sit side by side/);
+    expect(section.content).toContain('Opening the quote is free.');
+    expect(section.content).toMatch(/Press \*\*Start reading\*\*[^.]+one paid call/);
+    expect(section.content).toContain('A completed reading opens **Analysis**.');
+    expect(section.content).toMatch(/sentence chip[^.]+\*\*Measured\*\*[^.]+focus that sentence/);
+    expect(section.content).toMatch(/claim tag[^.]+return to the claim in \*\*Analysis\*\*/);
+
     const entries = await capability.fulfill({ capability: 'help.read', sections: [pronunciations] });
     expect(entries.status).toBe('success');
     for (const text of ['D AY1 N AH0', '1 0 0', 'Pronunciations in this project',

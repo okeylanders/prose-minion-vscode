@@ -1,10 +1,10 @@
 # Cadence sidebar evidence
 
-Each pair shows Fable’s approved design and the packaged Cadence sidebar. Open a plate to inspect it at full resolution. Within each plate the frames run left to right in this order — 300 px dark, 300 px light, 440 px dark, 440 px light. The widths are CSS pixels, captured at twice their resolution.
+Each pair shows Fable’s original design and the packaged Cadence sidebar with the December 2 layout. The writer’s sketch moved Listen beside Measure and split the results into Measured and Analysis. Open a plate to inspect it at full resolution. Within each plate the frames run left to right in this order — 300 px dark, 300 px light, 440 px dark, 440 px light. The widths are CSS pixels, captured at twice their resolution.
 
-[Approved design](../../../../.todo/features/feature-read-aloud-cadence/design.md) · [Machine-readable capture results](manifest.json)
+[Updated layout](../../../../.todo/features/feature-read-aloud-cadence/design.md#layout-addendum-approved-2026-12-02) · [Side-by-side actions and tabs](product/03-measured.png) · [Expanded estimate](product/07-listen-priced.png) · [Analysis result](product/09-reading.png) · [Machine-readable capture results](manifest.json)
 
-| State | Fable’s design | Packaged sidebar |
+| State | Original design | Updated sidebar |
 | --- | --- | --- |
 | Before Measure | [![Before Measure, approved design](../../../../.todo/features/feature-read-aloud-cadence/assets/01-empty.png)](../../../../.todo/features/feature-read-aloud-cadence/assets/01-empty.png) | [![Before Measure, packaged sidebar](product/01-empty.png)](product/01-empty.png) |
 | First dictionary load | [![First dictionary load, approved design](../../../../.todo/features/feature-read-aloud-cadence/assets/02-measuring.png)](../../../../.todo/features/feature-read-aloud-cadence/assets/02-measuring.png) | [![First dictionary load, packaged sidebar](product/02-measuring.png)](product/02-measuring.png) |
