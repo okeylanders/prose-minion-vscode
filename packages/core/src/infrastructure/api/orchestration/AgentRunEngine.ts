@@ -1179,6 +1179,9 @@ export class AgentRunEngine {
         claudeCacheTtl: coerceClaudeCacheTtl(this.settings?.get<unknown>('proseMinion', 'claudeCacheTtl'))
       } : {})
     };
+    if (options.admitProviderRequest && !options.admitProviderRequest()) {
+      throw new AgentRunUnavailableError('provider-unavailable', 'The request no longer has approval to run.');
+    }
     if (!options.onToken) {
       try {
         const response = await provider.createChatCompletion(messages, completionOptions);

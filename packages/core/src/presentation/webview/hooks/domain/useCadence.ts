@@ -6,6 +6,7 @@ import {
   type CadenceWebviewToExtensionMessage
 } from '@messages';
 import type { AppMessagePort } from '../../ports/AppMessagePort';
+import { useCadenceListen } from './useCadenceListen';
 
 export type CadenceOverlay = 'twins' | 'sags' | 'breaths' | 'pileups';
 export type CadenceOverlays = Record<CadenceOverlay, boolean>;
@@ -56,7 +57,8 @@ type EditCommand =
 export type UseCadenceReturn = ReturnType<typeof useCadence>;
 
 /** A preview follows the editor. A measurement and its actions belong to one explicit press. */
-export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessage'>) {
+export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessage'>, model?: string,
+  credentialRevision?: string | number | boolean, confirmedModel?: string) {
   const [initial] = React.useState(() => preferences(vscode.getState()));
   const [choice, setChoiceState] = React.useState(initial.cadenceSource);
   const choiceNow = React.useRef(choice);
@@ -82,6 +84,9 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   const utility = React.useRef<{ requestId: string; success: 'copied' | 'revealed' }>();
   const heldId = React.useRef<string>();
   const nextId = React.useCallback(() => prefix + '-' + ++sequence.current, [prefix]);
+  const canStart = React.useCallback((id: string) => live.current && id === heldId.current
+    && !measureId.current && !isWriting(edit.current?.intent), []);
+  const { isListenRunning, ...listen } = useCadenceListen({ vscode, nextId, canStart, measurement, model, confirmedModel, credentialRevision });
   const post = React.useCallback(<T extends CadenceWebviewToExtensionMessage['type']>(
     type: T, payload: Extract<CadenceWebviewToExtensionMessage, { type: T }>['payload']
   ) => {
@@ -131,7 +136,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, []);
 
   const measure = React.useCallback(() => {
-    if (!live.current || isWriting(edit.current?.intent)) { return; }
+    if (!live.current || isWriting(edit.current?.intent) || isListenRunning()) { return; }
     edit.current = undefined;
     utility.current = undefined;
     setEditIntent(undefined);
@@ -143,7 +148,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     previewAtMeasure.current = currentPreview.current;
     measureId.current = nextId();
     post(MessageType.CADENCE_MEASURE, { requestId: measureId.current, source: choiceNow.current });
-  }, [nextId, post]);
+  }, [nextId, post, isListenRunning]);
 
   const install = React.useCallback((drawing: CadenceDrawingView, list: CadenceProjectView) => {
     heldId.current = drawing.id;
@@ -265,6 +270,6 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     copy: () => requestUtility(), showSentence: (id: string) => requestUtility(id),
     editing: editIntent !== undefined, writingPronunciation: isWriting(editIntent),
     sheet, openSheet, closeSheet, savePronunciation, removePronunciation, focusRequest,
-    handleActionResult, persistedState
+    handleActionResult, persistedState, ...listen
   };
 }

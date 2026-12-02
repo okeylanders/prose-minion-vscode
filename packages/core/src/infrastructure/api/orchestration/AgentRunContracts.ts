@@ -232,6 +232,8 @@ export type AgentFinalReplyCheck = (
 ) => string | typeof AGENT_FINAL_REPLY_REFUSED | undefined;
 
 export interface AgentRunOptions {
+  /** Recheck a priced owner's approval at each transport dispatch, including a tier fallback. */
+  readonly admitProviderRequest?: () => boolean;
   /** The initiating room receives capability progress throughout this run. */
   readonly onCapabilityStatus?: (message: string, tickerMessage?: string) => void;
   readonly temperature?: number;

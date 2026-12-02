@@ -188,6 +188,19 @@ describe('SettingsOverlay', () => {
       expect(onModelChange).not.toHaveBeenCalledWith('lightbox', expect.anything());
     });
 
+    it('shows the Listen Model following Workshop and sends picks and resets on the cadence scope', () => {
+      const { onModelChange, onFollowModel } = renderOverlay({
+        modelOptions, modelSelections: { assistant: WORKSHOP, cadence: WORKSHOP }, followingModelScopes: ['cadence']
+      });
+      expect(picker('Listen Model').textContent).toBe('Same as Workshop (Workshop placeholder)');
+      const dialog = openPicker('Listen Model');
+      expect(dialog.getByRole('button', { name: /^Same as Workshop/ }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(dialog.getByRole('button', { name: /^Lightbox placeholder/ }));
+      expect(onModelChange).toHaveBeenCalledWith('cadence', LIGHTBOX);
+      fireEvent.click(dialog.getByRole('button', { name: /^Same as Workshop/ }));
+      expect(onFollowModel).toHaveBeenCalledWith('cadence');
+    });
+
     it('gives the helper a row that follows Proofread, not the Workshop, until picked (ADR 2026-11-05 D3)', () => {
       const PROOFREAD = 'placeholder/proofread-model';
       const HELPER = 'placeholder/helper-model';

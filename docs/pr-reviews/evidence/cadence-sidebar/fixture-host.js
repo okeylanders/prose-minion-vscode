@@ -49,7 +49,11 @@ function createHost(passage, dictionaryPath, post) {
   const snapshots = new CadenceSnapshots(editor, engine);
   const shell = { copyToClipboard: async () => {} };
   const router = new MessageRouter();
-  const route = new CadenceRoute({ snapshots, writer, editor, shell }, async message => {
+  const listen = {
+    plan: async () => ({ status: 'refused', reason: 'noKey' }),
+    run: async () => { throw new Error('A measured-layout fixture cannot start a model call.'); }
+  };
+  const route = new CadenceRoute({ snapshots, writer, editor, shell, listen }, async message => {
     replies.push(message);
     await post(message);
   });

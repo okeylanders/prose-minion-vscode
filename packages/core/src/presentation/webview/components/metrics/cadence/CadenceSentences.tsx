@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { CadenceListenStance } from '@messages/cadenceListen';
 import type { CadenceSentenceView } from '@messages/cadence';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { sentenceFacts, shortId, stressName, syllables } from './CadenceSentenceFacts';
@@ -36,7 +37,11 @@ export function CadenceKey({ overlays, onToggle }: { overlays: Overlays; onToggl
   </details>;
 }
 
+export interface SentenceClaimRef { ordinal: number; stance: CadenceListenStance }
 interface SentencesProps {
+  claimRefs?: ReadonlyMap<string, readonly SentenceClaimRef[]>;
+  litClaim?: number;
+  onClaim?(ordinal: number): void;
   sentences: readonly CadenceSentenceView[];
   overlays: Overlays;
   onReveal(sentenceId: string): void;
@@ -68,7 +73,7 @@ interface SentenceProps extends Omit<SentencesProps, 'sentences'> {
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTwin, index, active, onFocusId, onMove, onEditWord, onReveal, renderAfterSentence }: SentenceProps) {
+const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTwin, index, active, onFocusId, onMove, onEditWord, onReveal, renderAfterSentence, claimRefs, litClaim, onClaim }: SentenceProps) {
   const [expanded, setExpanded] = React.useState(false);
   const [wordOrdinal, setWordOrdinal] = React.useState(1);
   const descriptionId = React.useId();
@@ -79,7 +84,8 @@ const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTw
   const tail = facts.gaps[words.length];
   const terminalDescription = endingText(terminal);
   const tagCount = (n: number, noun: string) => n === 1 ? noun : `${n} ${noun}s`;
-  return <li className={'pm-cad-s' + (overlays.twins && (sentence.twin || nextTwin) ? ' is-twin' : '')}
+  const links = claimRefs?.get(id);
+  return <li className={'pm-cad-s' + (links?.some(link => link.ordinal === litClaim) ? ' is-lit' : '') + (overlays.twins && (sentence.twin || nextTwin) ? ' is-twin' : '')}
     aria-describedby={descriptionId} onFocus={() => onFocusId(id)}>
     <span hidden id={descriptionId}>{[
       `Sentence ${shortId(id)}.`, sentence.text.trim(), syllables(sentence.syllables) + '.',
@@ -94,6 +100,8 @@ const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTw
       {overlays.twins && nextTwin && <span className="pm-cad-tag">= twin: {shortId(nextTwin)}</span>}
       {overlays.sags && sentence.sags.length > 0 && <span className="pm-cad-tag">{tagCount(sentence.sags.length, 'sag')}</span>}
       {overlays.pileups && sentence.pileups.length > 0 && <span className="pm-cad-tag">{tagCount(sentence.pileups.length, 'pileup')}</span>}
+      {links?.map(link => <button type="button" key={link.ordinal} className="pm-cad-ref" tabIndex={tabIndex}
+        onClick={() => onClaim?.(link.ordinal)}>{link.stance === 'serves' ? 'serves' : 'works against'} · claim {link.ordinal}</button>)}
     </div>
     <p className="pm-cad-line">{words.length ? <>
       {facts.gaps[0].trailing}{words.map((word, index) => {

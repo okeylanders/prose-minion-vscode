@@ -31,7 +31,7 @@ function setup() {
   const log = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const router = new MessageRouter(log);
   const sent: CadenceExtensionToWebviewMessage['payload'][] = [];
-  const route = new CadenceRoute({ snapshots, writer, editor, shell: { copyToClipboard } }, async message => {
+  const route = new CadenceRoute({ snapshots, writer, editor, listen: { plan: jest.fn(), run: jest.fn() }, shell: { copyToClipboard } }, async message => {
     sent.push((message as CadenceExtensionToWebviewMessage).payload);
   });
   route.registerRoutes(router);

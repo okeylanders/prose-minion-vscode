@@ -6,6 +6,7 @@ import { normalizeCadenceWord } from '@/tools/measure/cadence/cadencePronunciati
 import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenceRows';
 import type { MessageTransport } from '../MessageHandlerContracts';
 import type { MessageRouter } from '../MessageRouter';
+import { CadenceListenRoute, type CadenceListenPort } from './CadenceListenRoute';
 import {
   MessageType, type CadenceSourceRequestMessage, type CadenceSourceMessage, type CadenceMeasureMessage,
   type CadenceMeasureResultMessage, type CadenceActionResultMessage, type CadenceEditPronunciationMessage,
@@ -15,6 +16,7 @@ import {
 export interface CadenceRouteDeps {
   readonly snapshots: CadenceSnapshots;
   readonly writer: CadencePronunciationWriter;
+  readonly listen: CadenceListenPort;
   readonly shell: Pick<ShellService, 'copyToClipboard'>;
   readonly editor: Pick<EditorContext, 'onDidChangeSelection'>;
 }
@@ -46,17 +48,22 @@ interface Sheet {
 /** Each surface holds the project entry references and open sheet it actually displayed.
  * The window snapshot service alone holds editor locations and measured text. */
 export class CadenceRoute {
+  private readonly listen: CadenceListenRoute;
   private readonly projects = new Map<string, HeldProject>();
   private source?: SourceRequest;
+  private pendingMeasure?: { source: SourceRequest['source']; previous?: string };
   private subscription?: PlatformDisposable;
   private refresh?: ReturnType<typeof setTimeout>;
   private sheet?: Sheet;
   private generation = 0;
   private disposed = false;
 
-  constructor(private readonly deps: CadenceRouteDeps, private readonly postMessage: MessageTransport) {}
+  constructor(private readonly deps: CadenceRouteDeps, private readonly postMessage: MessageTransport) {
+    this.listen = new CadenceListenRoute(deps.listen, postMessage);
+  }
 
   registerRoutes(router: MessageRouter): void {
+    this.listen.registerRoutes(router);
     router.register(MessageType.CADENCE_SOURCE_REQUEST, this.sourceRequested.bind(this));
     router.register(MessageType.CADENCE_MEASURE, this.measure.bind(this));
     router.register(MessageType.CADENCE_COPY, this.copy.bind(this));
@@ -66,6 +73,7 @@ export class CadenceRoute {
 
   dispose(): void {
     this.disposed = true;
+    this.listen.dispose();
     this.generation++;
     this.sheet = undefined;
     this.projects.clear();
@@ -101,6 +109,12 @@ export class CadenceRoute {
       return;
     }
     this.cancelPreview();
+    if (this.pendingMeasure && payload.source !== this.pendingMeasure.source) {
+      // The view discards the pending Measure when the writer changes its source tab.
+      this.generation++;
+      this.listen.setSnapshot(this.pendingMeasure.previous);
+      this.pendingMeasure = undefined;
+    }
     this.source = { requestId: payload.requestId, source: payload.source };
     this.subscription ??= this.deps.editor.onDidChangeSelection(() => {
       // Selection and document change events often arrive together. Read the latest choice once.
@@ -139,6 +153,14 @@ export class CadenceRoute {
   private async measure({ payload }: CadenceMeasureMessage): Promise<void> {
     if (this.disposed || !isId(payload?.requestId) || !['selection', 'file'].includes(payload.source)) { return; }
     const { requestId, source } = payload;
+    if (this.listen.running) {
+      this.send({ type: MessageType.CADENCE_MEASURE_RESULT, source: 'extension.metrics', timestamp: Date.now(),
+        payload: { requestId, status: 'superseded' } });
+      return;
+    }
+    const pending = { source, previous: this.pendingMeasure?.previous ?? this.listen.measurement };
+    this.pendingMeasure = pending;
+    this.listen.setSnapshot(undefined);
     const generation = ++this.generation;
     this.sheet = undefined;
     let reply: CadenceMeasureResultMessage['payload'];
@@ -152,8 +174,12 @@ export class CadenceRoute {
         reply = { requestId, ...result };
       }
     } catch {
-      reply = { requestId, status: 'refused', reason: 'unavailable', message: "Cadence couldn't load its pronunciation table. Try Measure again." };
+      reply = generation === this.generation
+        ? { requestId, status: 'refused', reason: 'unavailable', message: "Cadence couldn't load its pronunciation table. Try Measure again." }
+        : { requestId, status: 'superseded' };
     }
+    if (this.pendingMeasure === pending) { this.pendingMeasure = undefined; }
+    if (reply.status === 'refused') { this.listen.setSnapshot(undefined); }
     this.send({ type: MessageType.CADENCE_MEASURE_RESULT, source: 'extension.metrics', timestamp: Date.now(), payload: reply });
   }
 
@@ -166,6 +192,7 @@ export class CadenceRoute {
     const project = { available, storedCount, entries: entries.map(entry => ({
       ...entry, entryId: previousIds.get(normalizeCadenceWord(entry.word)) ?? randomUUID()
     })) };
+    this.listen.setSnapshot(snapshot.id);
     this.projects.set(snapshot.id, { view: project, revisions });
     return project;
   }

@@ -628,6 +628,8 @@ describe('app-shell provider assembly', () => {
     expect(source.match(/new CadencePronunciationWriter\(platform.settings, platform.workspace\)/g)).toHaveLength(1);
     expect(source.match(/new CadenceSnapshots\(editorContext, cadence\)/g)).toHaveLength(1);
     expect(source).toContain('context.subscriptions.push(cadenceSnapshots)');
+    expect(source.match(/new CadenceListenService\(/g)).toHaveLength(1);
+    expect(source).toMatch(/new CadenceListenService\(\s*cadenceSnapshots, aiResourceManager, resourceLoader\.getPromptLoader\(\),\s*liveCatalogFacts\(outputChannel, model => aiResourceManager\.captureRunPreferences\('cadence', model\)\)/);
     expect(cadence).toBeGreaterThan(-1);
     expect(adapter).toBeGreaterThan(cadence);
     expect(source.slice(cadence, adapter)).toMatch(
@@ -641,6 +643,7 @@ describe('app-shell provider assembly', () => {
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*workshopMeasures,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceSnapshots,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadencePronunciations,?$/m);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceListen,?$/m);
     expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures\s*\)/);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
       file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)

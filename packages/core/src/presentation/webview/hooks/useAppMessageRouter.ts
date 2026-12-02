@@ -91,6 +91,9 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
     [MessageType.CADENCE_SOURCE]: cadence.handleSource,
     [MessageType.CADENCE_MEASURE_RESULT]: cadence.handleMeasureResult,
     [MessageType.CADENCE_ACTION_RESULT]: cadence.handleActionResult,
+    [MessageType.CADENCE_LISTEN_ESTIMATE]: cadence.handleListenEstimate,
+    [MessageType.CADENCE_LISTEN_PROGRESS]: cadence.handleListenProgress,
+    [MessageType.CADENCE_LISTEN_RESULT]: cadence.handleListenResult,
     [MessageType.METRICS_RESULT]: (msg) => {
       metrics.handleMetricsResult(msg);
       setError(''); // Clear error on success

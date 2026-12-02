@@ -48,6 +48,12 @@
 | --- | --- | --- | --- |
 | proseMinion.craftModel | string | "" | AI model for Craft Flags (the editor's right-click **Prose Minion: Craft Flags** command), which reads a whole chapter and flags line notes such as clichés and shifts of register. Leave empty to use the same model as the Workshop (`#proseMinion.assistantModel#`), following it when it changes. Choosing a model here gives Craft Flags its own, and never changes the Workshop's. Enter any OpenRouter model ID. |
 
+## Setting cadence model
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.cadenceModel | string | "" | AI model for Listen in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen. |
+
 ## Setting helper model
 
 | Key | Type | Default | Description |

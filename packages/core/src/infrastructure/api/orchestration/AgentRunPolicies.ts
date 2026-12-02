@@ -52,6 +52,12 @@ export const AGENT_RUN_POLICIES = {
     maxCapabilityRounds: 0, maxCorrectionTurns: 0,
     onCapabilityLimit: 'returnLastResponse', visibleArtifact: 'final-response', cleanupOwner: 'engine'
   }),
+  /** Listen reads one frozen measurement in a single model call. */
+  cadenceListen: policy({
+    id: 'cadence-listen', capabilityCatalog: 'none', retention: 'discard',
+    maxCapabilityRounds: 0, maxCorrectionTurns: 0,
+    onCapabilityLimit: 'returnLastResponse', visibleArtifact: 'final-response', cleanupOwner: 'engine'
+  }),
   /** Draft Edit's Craft Flags calls (Slice 3c): one capability-free call per category, nothing retained. */
   craftFlags: policy({
     id: 'craft-flags', capabilityCatalog: 'none', retention: 'discard',
@@ -102,6 +108,7 @@ export const AGENT_RUN_ROUTE_MATRIX = [
   { caller: 'ContextAssistantService', policy: AGENT_RUN_POLICIES.context },
   { caller: 'ProofreadService chunks', policy: AGENT_RUN_POLICIES.proofread },
   { caller: 'CraftFlagsService categories', policy: AGENT_RUN_POLICIES.craftFlags },
+  { caller: 'CadenceListenService reading', policy: AGENT_RUN_POLICIES.cadenceListen },
   { caller: 'HelperAgentService tasks', policy: AGENT_RUN_POLICIES.helper },
   { caller: 'PassageSearchService chunk reads', policy: AGENT_RUN_POLICIES.passageSearch },
   { caller: 'PassageSearchModelOrganizer organizing pass', policy: AGENT_RUN_POLICIES.passageSearch }

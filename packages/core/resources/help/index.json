@@ -24,6 +24,7 @@
   "proseMinion.widgetModel": "workshop#conversation-widgets",
   "proseMinion.lightboxModel": "lightbox#readings",
   "proseMinion.proofreadModel": "draft-edit#proofread",
+  "proseMinion.cadenceModel": "sidebar-tools#cadence",
   "proseMinion.craftModel": "draft-edit#craft-flags",
   "proseMinion.helperModel": "workshop-memory#saving-project-notes",
   "proseMinion.craftFlags.categories": "draft-edit#craft-flags",

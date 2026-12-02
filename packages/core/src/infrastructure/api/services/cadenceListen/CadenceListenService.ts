@@ -1,0 +1,152 @@
+import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import type { CadenceSnapshots, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceListenReading, CadenceListenEstimateRefusal, CadenceListenFailure } from '@messages/cadenceListen';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import type { AIResourceManager } from '@orchestration/AIResourceManager';
+import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
+import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
+import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { getModelRunPricing } from '@providers/ModelRunCapabilities';
+import type { PassageSearchPriceSource, PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
+import type { PromptLoader } from '@/tools/shared/prompts';
+import { buildCadenceListenRequest, loadCadenceListenPrompt } from './cadenceListenPrompt';
+import { decodeCadenceListenReply } from './CadenceListenReplyCodec';
+
+export interface CadenceListenPlan {
+  readonly planKey: string;
+  readonly model: string;
+  readonly snapshotId: string;
+  readonly usd?: number;
+}
+
+export type CadenceListenEstimate =
+  | { readonly status: 'ready'; readonly plan: CadenceListenPlan }
+  | { readonly status: 'refused'; readonly reason: CadenceListenEstimateRefusal };
+
+export type CadenceListenResult =
+  | { readonly status: 'read'; readonly reading: CadenceListenReading }
+  | { readonly status: 'failed'; readonly reason: CadenceListenFailure }
+  | { readonly status: 'priceChanged' | 'stopped' };
+
+type Manager = Pick<AIResourceManager, 'ensureInitialized' | 'getEngine' | 'cachedRunPreferences'>;
+type Snapshots = Pick<CadenceSnapshots, 'lookup' | 'isCurrentPronunciation' | 'measureSuggestedLine'>;
+type Price = ReturnType<typeof getModelRunPricing>;
+
+interface Held {
+  readonly record: CadenceSnapshotRecord;
+  readonly engine: AgentRunEngine;
+  readonly lifetime: AbortSignal;
+  readonly systemMessage: string;
+  readonly userMessage: string;
+  readonly completion: PassageSearchCompletion;
+  readonly options: AgentRunOptions;
+  readonly price: Price;
+}
+
+const bounds = PROMPT_BUDGETS.cadence.listen;
+const refused = (reason: CadenceListenEstimateRefusal): CadenceListenEstimate => ({ status: 'refused', reason });
+
+function completionOf(options: PassageSearchCompletion): PassageSearchCompletion {
+  return { serviceTier: options.serviceTier, requestedServiceTier: options.requestedServiceTier,
+    reasoning: options.reasoning && { ...options.reasoning } };
+}
+
+/** A route holds its one preview. Dropping a plan releases its passage and model request;
+ * accepting a plan consumes that approval synchronously, even if the request later fails. */
+export class CadenceListenService {
+  private readonly plans = new WeakMap<CadenceListenPlan, Held>();
+
+  constructor(
+    private readonly snapshots: Snapshots,
+    private readonly manager: Manager,
+    private readonly prompts: Pick<PromptLoader, 'loadPrompts'>,
+    private readonly prices: PassageSearchPriceSource,
+    private readonly currentPrice = getModelRunPricing
+  ) {}
+
+  async plan(snapshotId: string): Promise<CadenceListenEstimate> {
+    const record = this.snapshots.lookup(snapshotId);
+    if (!record) { return refused('expired'); }
+    if (record.source.words > bounds.passageWords) { return refused('tooLong'); }
+    if (!this.snapshots.isCurrentPronunciation(snapshotId)) { return refused('pronunciationsChanged'); }
+    try {
+      await this.manager.ensureInitialized();
+      const engine = this.manager.getEngine('cadence');
+      if (!engine?.isProviderAvailable()) { return refused('noKey'); }
+      const model = engine.getModel();
+      const lifetime = engine.providerDetached;
+      const [systemMessage, facts] = await Promise.all([loadCadenceListenPrompt(this.prompts), this.prices.facts(model)]);
+      if (this.snapshots.lookup(snapshotId) !== record) { return refused('expired'); }
+      if (!this.snapshots.isCurrentPronunciation(snapshotId)) { return refused('pronunciationsChanged'); }
+      if (lifetime.aborted || !engine.isProviderAvailable() || this.manager.getEngine('cadence') !== engine) { return refused('noKey'); }
+      if (model !== engine.getModel()) { return refused('unavailable'); }
+      const completion = completionOf(facts.completion ?? this.manager.cachedRunPreferences('cadence', model));
+      const options = { ...completion, model, maxTokens: bounds.outputTokens };
+      const price = facts.pricing && { ...facts.pricing };
+      const userMessage = buildCadenceListenRequest(record);
+      const inputTokens = estimateRequestTokens([{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }]);
+      const usd = price && (inputTokens * price.promptUsdPerToken + bounds.typicalOutputTokens * price.completionUsdPerToken);
+      const plan = Object.freeze({ model, snapshotId, planKey: randomUUID(), ...(usd !== undefined ? { usd } : {}) });
+      this.plans.set(plan, { record, engine, lifetime, systemMessage, userMessage, options, completion, price });
+      return { status: 'ready', plan };
+    } catch {
+      return refused('unavailable');
+    }
+  }
+
+  async run(plan: CadenceListenPlan, signal: AbortSignal, stillCurrent: () => boolean): Promise<CadenceListenResult> {
+    const held = this.plans.get(plan);
+    if (!held) { return { status: 'priceChanged' }; }
+    this.plans.delete(plan);
+    const retired = () => held.lifetime.aborted || !held.engine.isProviderAvailable() || this.manager.getEngine('cadence') !== held.engine;
+    const interrupted = (): CadenceListenResult | undefined => {
+      if (retired()) { return { status: 'failed', reason: 'keyChanged' }; }
+      if (signal.aborted) { return { status: 'stopped' }; }
+      if (!stillCurrent() || this.snapshots.lookup(plan.snapshotId) !== held.record) { return { status: 'failed', reason: 'expired' }; }
+      return undefined;
+    };
+    const approved = () => !interrupted() && plan.model === held.engine.getModel()
+      && this.snapshots.isCurrentPronunciation(plan.snapshotId)
+      && isDeepStrictEqual(held.completion, completionOf(this.manager.cachedRunPreferences('cadence', plan.model)))
+      && isDeepStrictEqual(held.price, this.currentPrice(plan.model, held.completion.serviceTier));
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    let dispatched = false;
+    try {
+      if (signal.aborted) { return { status: 'stopped' }; }
+      if (!approved()) { return { status: 'priceChanged' }; }
+      signal.addEventListener('abort', abort);
+      held.lifetime.addEventListener('abort', abort);
+      const reply = await held.engine.runInitial({
+        toolName: 'cadence-listen', systemMessage: held.systemMessage, userMessage: held.userMessage,
+        policy: AGENT_RUN_POLICIES.cadenceListen,
+        options: { ...held.options, signal: controller.signal, admitProviderRequest: () => {
+          if (dispatched || !approved()) { return false; }
+          dispatched = true;
+          return true;
+        } }
+      });
+      const ended = interrupted();
+      if (ended) { return ended; }
+      if (reply.cancelled) { return { status: 'stopped' }; }
+      if (reply.finishReason === 'provider-interrupted') { return { status: 'failed', reason: 'provider' }; }
+      const decoded = await decodeCadenceListenReply(reply.rawContent ?? reply.content, reply.finishReason === 'length', held.record,
+        async text => interrupted() ? undefined : this.snapshots.measureSuggestedLine(plan.snapshotId, text));
+      const afterDecode = interrupted();
+      if (afterDecode) { return afterDecode; }
+      if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason }; }
+      const { claims, cutoff, completeClaims, ignoredFields, dropped } = decoded;
+      return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity, claims, cutoff, completeClaims, ignoredFields, dropped } };
+    } catch {
+      const ended = interrupted();
+      if (ended?.status === 'stopped') { return ended; }
+      if (!dispatched && !approved()) { return { status: 'priceChanged' }; }
+      return ended ?? { status: 'failed', reason: 'provider' };
+    } finally {
+      signal.removeEventListener('abort', abort);
+      held.lifetime.removeEventListener('abort', abort);
+    }
+  }
+}
