@@ -1,7 +1,7 @@
 import * as React from 'react';
 import {
   MessageType, type CadenceDrawingView, type CadenceListenEstimateMessage, type CadenceListenEstimateRefusal,
-  type CadenceListenPlanPayload, type CadenceListenProgressMessage, type CadenceListenResultMessage,
+  type CadenceListenPlanPayload, type CadenceListenProgressMessage, type CadenceListenReading, type CadenceListenResultMessage,
   type CadenceListenResultPayload, type CadenceListenRunPayload, type CadenceListenStance
 } from '@messages';
 import type { AppMessagePort } from '../../ports/AppMessagePort';
@@ -12,6 +12,38 @@ export type CadenceListenPlan =
   | { status: 'refused'; reason: CadenceListenEstimateRefusal };
 
 export type CadenceClaimFilter = 'all' | CadenceListenStance;
+
+export interface CadenceListenState {
+  listenPlan: CadenceListenPlan;
+  listenRun: 'idle' | 'running' | 'stopping';
+  listenResult: CadenceListenResultPayload | undefined;
+  listenReading: CadenceListenReading | undefined;
+  earlierReading: boolean;
+  listenAgain: boolean;
+  priceChanged: boolean;
+  claimFilter: CadenceClaimFilter;
+  litClaim: number | undefined;
+}
+
+export interface CadenceListenActions {
+  startListen(): void;
+  stopListen(): void;
+  isListenRunning(): boolean;
+  handleListenEstimate(message: CadenceListenEstimateMessage): void;
+  handleListenProgress(message: CadenceListenProgressMessage): void;
+  handleListenResult(message: CadenceListenResultMessage): void;
+  setClaimFilter(filter: CadenceClaimFilter): void;
+  selectClaim(ordinal: number): void;
+  toggleClaim(ordinal: number): void;
+  clearClaim(): void;
+}
+
+/** Estimates, readings, and claim navigation last only for the current window. */
+export type CadenceListenPersistence = Record<string, never>;
+
+export type UseCadenceListenReturn = CadenceListenState & CadenceListenActions & {
+  persistedState: CadenceListenPersistence;
+};
 
 interface ListenOptions {
   readonly vscode: Pick<AppMessagePort, 'postMessage'>;
@@ -29,7 +61,7 @@ function isRun(reply: CadenceListenRunPayload, run?: CadenceListenRunPayload): b
 }
 
 /** Listen has its own paid run. Previewing, selecting a claim and estimating never dispatch a run. */
-export function useCadenceListen({ vscode, nextId, canStart, measurement, model, confirmedModel, credentialRevision }: ListenOptions) {
+export function useCadenceListen({ vscode, nextId, canStart, measurement, model, confirmedModel, credentialRevision }: ListenOptions): UseCadenceListenReturn {
   const snapshotId = measurement?.id;
   const [listenPlan, setPlan] = React.useState<CadenceListenPlan>({ status: 'idle' });
   const [phase, setPhase] = React.useState<'idle' | 'starting' | 'running' | 'stopping'>('idle');
@@ -156,6 +188,7 @@ export function useCadenceListen({ vscode, nextId, canStart, measurement, model,
     listenPlan, listenRun: phase === 'starting' ? 'running' as const : phase, listenResult, listenReading,
     earlierReading, listenAgain: claimedBefore, priceChanged: listenResult?.status === 'priceChanged',
     startListen, stopListen, handleListenEstimate, handleListenProgress, handleListenResult,
-    claimFilter, setClaimFilter, litClaim: earlierReading ? undefined : litClaim, selectClaim, toggleClaim, clearClaim, isListenRunning
+    claimFilter, setClaimFilter, litClaim: earlierReading ? undefined : litClaim, selectClaim, toggleClaim, clearClaim, isListenRunning,
+    persistedState: {}
   };
 }

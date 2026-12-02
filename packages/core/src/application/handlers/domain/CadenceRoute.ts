@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { EditorContext, PlatformDisposable, ShellService } from '@/platform';
 import type { CadenceDrawing, CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
-import type { CadencePronunciationEdit, CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
+import type { CadencePronunciationEdit, CadencePronunciationWrite, CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
 import { normalizeCadenceWord } from '@/tools/measure/cadence/cadencePronunciations';
 import { workshopCadenceRows } from '@services/measurement/WorkshopMeasureCadenceRows';
 import type { MessageTransport } from '../MessageHandlerContracts';
@@ -26,6 +26,8 @@ type Target = Open['target'];
 type Action = CadenceActionResultMessage['payload'];
 type SourceRequest = CadenceSourceRequestMessage['payload'];
 type Reply = CadenceSourceMessage | CadenceMeasureResultMessage | CadenceActionResultMessage;
+const writeFailed = { kind: 'refused', reason: 'writeFailed',
+  message: 'The project pronunciation list could not be updated. Check Workspace Settings and try again.' } as const;
 const expired = { status: 'refused', reason: 'expired', message: 'This measurement is unavailable. Measure again.' } as const;
 // Move and edit events can both fire on every keystroke. While the view is visible,
 // a held drag or typing burst needs only the latest description in each interval.
@@ -253,17 +255,25 @@ export class CadenceRoute {
       // One write per open handle. A failed write may be retried unless another sheet replaced it.
       const generation = ++this.generation;
       this.sheet = undefined;
-      const outcome = payload.intent === 'remove' ? await this.deps.writer.remove(sheet.edit) :
-        await this.deps.writer.save(sheet.edit, payload.pattern);
+      let outcome: CadencePronunciationWrite;
+      try {
+        outcome = payload.intent === 'remove' ? await this.deps.writer.remove(sheet.edit) :
+          await this.deps.writer.save(sheet.edit, payload.pattern);
+      } catch {
+        outcome = writeFailed;
+      }
       if (outcome.kind === 'refused') {
-        if (generation !== this.generation) { this.action({ requestId, status: 'superseded' }); return; }
-        this.sheet ??= sheet;
+        if (generation !== this.generation || this.sheet) { this.action({ requestId, status: 'superseded' }); return; }
+        if (this.projects.get(snapshotId) !== project || !this.deps.snapshots.lookup(snapshotId)) {
+          this.action({ requestId, ...expired }); return;
+        }
+        this.sheet = sheet;
         this.action({ requestId, status: 'refused', reason: outcome.reason, message: outcome.message });
         return;
       }
       await this.refreshAfterWrite(requestId, sheet, project, generation, outcome.kind);
     } catch {
-      this.action({ requestId, status: 'refused', reason: 'writeFailed', message: 'The project pronunciation list could not be updated. Check Workspace Settings and try again.' });
+      this.action({ requestId, status: 'refused', reason: writeFailed.reason, message: writeFailed.message });
     } finally {
       if (writing) { this.pendingWrites--; }
     }
@@ -315,7 +325,7 @@ export class CadenceRoute {
     this.sheet = { editId, snapshotId, edit, target, canRemove };
     this.action({ requestId, status: 'editing', sheet: {
       editId, target, word: edit.word, spelling: word?.spelling, stress: edit.stress ?? word?.editStress ?? '',
-      available: edit.available, canRemove
+      available: edit.available, canRemove, hasPhonemes: edit.hasPhonemes
     } });
   }
 }

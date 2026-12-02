@@ -1,10 +1,10 @@
 # Cadence sidebar evidence
 
-Each pair shows Fable’s approved design and the packaged Cadence sidebar. Open a plate to inspect it at full resolution. Within each plate the frames run left to right in this order — 300 px dark, 300 px light, 440 px dark, 440 px light. The widths are CSS pixels, captured at twice their resolution.
+Each pair shows Fable’s original design and the packaged Cadence sidebar with the December 2 layout. The writer’s sketch moved Listen beside Measure and split the results into Measured and Analysis. Open a plate to inspect it at full resolution. Within each plate the frames run left to right in this order — 300 px dark, 300 px light, 440 px dark, 440 px light. The widths are CSS pixels, captured at twice their resolution.
 
-[Approved design](../../../../.todo/features/feature-read-aloud-cadence/design.md) · [Machine-readable capture results](manifest.json)
+[Updated layout](../../../../.todo/features/feature-read-aloud-cadence/design.md#layout-addendum-approved-2026-12-02) · [Side-by-side actions and tabs](product/03-measured.png) · [Expanded estimate](product/07-listen-priced.png) · [Analysis result](product/09-reading.png) · [Machine-readable capture results](manifest.json)
 
-| State | Fable’s design | Packaged sidebar |
+| State | Original design | Updated sidebar |
 | --- | --- | --- |
 | Before Measure | [![Before Measure, approved design](../../../../.todo/features/feature-read-aloud-cadence/assets/01-empty.png)](../../../../.todo/features/feature-read-aloud-cadence/assets/01-empty.png) | [![Before Measure, packaged sidebar](product/01-empty.png)](product/01-empty.png) |
 | First dictionary load | [![First dictionary load, approved design](../../../../.todo/features/feature-read-aloud-cadence/assets/02-measuring.png)](../../../../.todo/features/feature-read-aloud-cadence/assets/02-measuring.png) | [![First dictionary load, packaged sidebar](product/02-measuring.png)](product/02-measuring.png) |
@@ -23,7 +23,7 @@ Each pair shows Fable’s approved design and the packaged Cadence sidebar. Open
 
 ## Reproduce
 
-Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [45ebfc2](https://github.com/okeylanders/prose-minion-vscode/commit/45ebfc2771f087c1ae417e41cda51bbb500acdcc) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
+Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [4d7c4de](https://github.com/okeylanders/prose-minion-vscode/commit/4d7c4de479b07ad231e8355d6f4b45387ec76d54) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
 
 ```sh
 npm ci
@@ -44,6 +44,6 @@ The release baseline is the build from the B3c release merge. The same worktree 
 
 | Packaged member | Release baseline bytes | Sidebar bytes | Change |
 | --- | ---: | ---: | ---: |
-| Extension JavaScript | 4,832,290 | 4,871,137 | +38,847 |
-| Webview JavaScript | 2,418,693 | 2,471,026 | +52,333 |
+| Extension JavaScript | 4,832,290 | 4,872,240 | +39,950 |
+| Webview JavaScript | 2,418,693 | 2,476,368 | +57,675 |
 | Compressed pronunciation dictionary | 559,694 | 559,694 | 0 |

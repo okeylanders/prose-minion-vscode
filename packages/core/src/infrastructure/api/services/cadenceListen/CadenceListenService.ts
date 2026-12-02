@@ -122,6 +122,7 @@ export class CadenceListenService {
     const abort = () => controller.abort();
     let dispatched = false;
     let approvalChanged = false;
+    let failure: CadenceListenFailure = 'provider';
     try {
       if (signal.aborted) { return { status: 'stopped' }; }
       if (!approved()) { return { status: 'priceChanged' }; }
@@ -130,8 +131,13 @@ export class CadenceListenService {
       const reply = await held.engine.runInitial({
         toolName: 'cadence-listen', systemMessage: held.systemMessage, userMessage: held.userMessage,
         policy: AGENT_RUN_POLICIES.cadenceListen,
-        options: { ...held.options, signal: controller.signal, admitProviderRequest: () => {
-          if (dispatched) { return false; }
+        options: { ...held.options, signal: controller.signal, admitProviderRequest: tier => {
+          if (dispatched) {
+            if (tier === 'standard' && (held.options.serviceTier === 'fast' || held.options.serviceTier === 'economy')) {
+              failure = 'tierFallback';
+            }
+            return false;
+          }
           if (!approved()) { approvalChanged = true; return false; }
           dispatched = true;
           return true;
@@ -153,7 +159,7 @@ export class CadenceListenService {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }
       if (approvalChanged || (!dispatched && ended)) { return { status: 'priceChanged' }; }
-      return ended ?? { status: 'failed', reason: 'provider' };
+      return ended ?? { status: 'failed', reason: failure };
     } finally {
       signal.removeEventListener('abort', abort);
       held.lifetime.removeEventListener('abort', abort);

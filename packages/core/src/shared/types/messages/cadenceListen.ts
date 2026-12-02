@@ -34,7 +34,7 @@ export type CadenceListenPlanPayload = { requestId: string; snapshotId: string }
 export type CadenceListenRunPayload = CadenceListenPlanPayload & { planKey: string; runId: string };
 export type CadenceListenStopPayload = CadenceListenPlanPayload & { runId: string };
 export type CadenceListenEstimateRefusal = 'noKey' | 'tooLong' | 'expired' | 'unavailable' | 'pronunciationsChanged';
-export type CadenceListenFailure = 'provider' | 'unreadable' | 'allInvalid' | 'keyChanged' | 'cutoffEmpty' | 'expired';
+export type CadenceListenFailure = 'provider' | 'tierFallback' | 'unreadable' | 'allInvalid' | 'keyChanged' | 'cutoffEmpty' | 'expired';
 
 export type CadenceListenEstimatePayload = CadenceListenPlanPayload & (
   | { status: 'ready'; planKey: string; model: string; usd?: number }

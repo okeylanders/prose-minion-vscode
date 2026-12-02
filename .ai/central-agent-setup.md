@@ -427,6 +427,8 @@ useMessageRouter({
 | useDictionary | DictionaryHandler | Word lookups |
 | useDictionaryHistory | DictionaryHandler (+ `DictionaryHistoryStore`) | Dictionary lookup history |
 | useDictionaryHistorySearch | DictionaryHistorySearchRoute (in DictionaryHandler; + `DictionaryHistoryStore.searchDefinitions`) | The history's definitions search |
+| useCadence | CadenceRoute (in MetricsHandler) | Source preview, measured sentences, copy, reveal and project pronunciations |
+| useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Price and run a reading of a measured passage, stop it and link claims to sentences |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { CadenceListenStance } from '@messages/cadenceListen';
-import type { CadenceSentenceView } from '@messages/cadence';
+import type { CadencePronunciationTarget, CadenceSentenceView } from '@messages/cadence';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { sentenceFacts, shortId, stressName, syllables } from './CadenceSentenceFacts';
 
@@ -39,6 +39,7 @@ export function CadenceKey({ overlays, onToggle }: { overlays: Overlays; onToggl
 
 export interface SentenceClaimRef { ordinal: number; stance: CadenceListenStance }
 interface SentencesProps {
+  editingWord?: Extract<CadencePronunciationTarget, { kind: 'word' }>;
   claimRefs?: ReadonlyMap<string, readonly SentenceClaimRef[]>;
   litClaim?: number;
   onClaim?(ordinal: number): void;
@@ -73,7 +74,7 @@ interface SentenceProps extends Omit<SentencesProps, 'sentences'> {
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTwin, index, active, onFocusId, onMove, onEditWord, onReveal, renderAfterSentence, claimRefs, litClaim, onClaim }: SentenceProps) {
+const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTwin, index, active, onFocusId, onMove, onEditWord, onReveal, renderAfterSentence, editingWord, claimRefs, litClaim, onClaim }: SentenceProps) {
   const [expanded, setExpanded] = React.useState(false);
   const [wordOrdinal, setWordOrdinal] = React.useState(1);
   const descriptionId = React.useId();
@@ -107,11 +108,12 @@ const SentenceRow = React.memo(function SentenceRow({ sentence, overlays, nextTw
           const classes = ['pm-cad-w', unknown && 'is-unknown', word.origin === 'project' && 'is-project',
             overlays.breaths && facts.breathEnds.has(word.end) && 'breath-end'].filter(Boolean).join(' ');
           const target = id + '/' + (index + 1);
+          const editing = editingWord?.sentenceId === id && editingWord.wordOrdinal === index + 1;
           const pileup = overlays.pileups && facts.pileups.get(word.end);
           return <React.Fragment key={word.start}>{gap.space}<span className={classes}><span className="pm-cad-wt">{gap.leading}{
-            unknown ? <button type="button" className="pm-cad-word" data-cadence-word={target} tabIndex={tabIndex}
+            unknown ? <button type="button" className="pm-cad-word" data-cadence-word={target} aria-current={editing || undefined} tabIndex={tabIndex}
               aria-label={`Say how ${word.spelling} is stressed`} onClick={() => onEditWord(id, index + 1)}>{word.spelling}</button>
-              : <span data-cadence-word={target} tabIndex={-1}>{word.spelling}</span>
+              : <span data-cadence-word={target} aria-current={editing || undefined} tabIndex={-1}>{word.spelling}</span>
           }{facts.gaps[index + 1].trailing}</span><span className="pm-cad-b" aria-hidden="true">
             {[...word.stress].map((beat, i) => <CadenceBeat value={beat} key={i}
               inSag={overlays.sags && facts.sagBeats.has(facts.beatStarts[index] + i)} />)}</span></span>{

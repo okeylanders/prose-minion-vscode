@@ -152,13 +152,23 @@ describe('Cadence Listen at the provider boundary', () => {
     expect(h.send).not.toHaveBeenCalled();
   });
 
-  it('withholds the engine’s standard-tier fallback when only one fast request was priced', async () => {
+  it.each([
+    ['fast', 'unsupported'], ['economy', 'capacity']
+  ] as const)('reports a withheld Standard fallback after one priced %s request', async (tier, refusal) => {
     const h = setup();
-    h.send.mockRejectedValueOnce(new OpenRouterApiError('private rejected reply', 400, undefined, undefined, 'unsupported'));
+    h.setOptions({ serviceTier: tier, requestedServiceTier: tier });
+    h.send.mockRejectedValueOnce(new OpenRouterApiError('private rejected reply', 400, undefined, undefined, refusal));
+    expect(await h.press()).toEqual({ status: 'failed', reason: 'tierFallback' });
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.send.mock.calls[0][1]?.serviceTier).toBe(tier);
+    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toContain('private rejected reply');
+  });
+
+  it('reports a provider failure when no tier fallback was offered', async () => {
+    const h = setup();
+    h.send.mockRejectedValueOnce(new OpenRouterApiError('private server error', 503));
     expect(await h.press()).toEqual({ status: 'failed', reason: 'provider' });
     expect(h.send).toHaveBeenCalledTimes(1);
-    expect(h.send.mock.calls[0][1]?.serviceTier).toBe('fast');
-    expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toContain('private rejected reply');
   });
 
   it.each(['stop', 'retire'] as const)('signals the actual provider on %s and withholds a late response', async action => {

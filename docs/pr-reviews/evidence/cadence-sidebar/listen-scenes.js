@@ -12,8 +12,8 @@ async function providerStarted(host) {
   assert.equal(host.providerCalls, 1, 'One call reached the recorded provider');
 }
 
-async function readyPrice(region, host, again = false) {
-  const button = region.getByRole('button', { name: again ? /^Listen again\. / : /^Listen\. / });
+async function readyPrice(region, host) {
+  const button = region.getByRole('button', { name: /^Start reading\. / });
   await button.waitFor();
   const estimate = latest(host, 'cadence_listen_estimate');
   assert.equal(estimate.status, 'ready');
@@ -23,7 +23,7 @@ async function readyPrice(region, host, again = false) {
   const display = await region.locator('.pm-ps-estimate-line').innerText();
   assert.equal(display, `≈ $${estimate.usd.toFixed(2)} · 1 call`);
   const accessible = await button.getAttribute('aria-label');
-  assert.equal(accessible, `${again ? 'Listen again' : 'Listen'}. About ${Math.round(estimate.usd * 100)} cents, one call to ${model}.`);
+  assert.equal(accessible, `Start reading. About ${Math.round(estimate.usd * 100)} cents, one call to ${model}.`);
   return { button, display, accessible };
 }
 
@@ -41,6 +41,11 @@ async function checkClaims(page, host, count) {
   for (let i = 0; i < count; i++) {
     const card = cards.nth(i);
     const claim = reading.claims[i];
+    const who = claim.who.replace(/\p{L}/u, letter => letter.toUpperCase());
+    const heading = /[.!?]$/.test(who) ? who : who + '.';
+    const moment = card.locator('.pm-cad-moment');
+    assert.equal(await moment.locator('b').innerText(), heading);
+    assert.equal(await moment.innerText(), heading + ' ' + claim.moment);
     assert.equal(await card.locator('.pm-cad-measure').innerText(), claim.evidence);
     assert.equal(await card.locator('.pm-cad-reading').innerText(), claim.reading);
     assert.deepEqual(await card.locator('.pm-cad-chips button').allTextContents(), claim.sentences.map(id => id.split(':')[1]));
@@ -63,25 +68,45 @@ async function prepareListenScene(id, { page, host }) {
   assert.ok(id >= 7 && id <= 14);
   host.releaseDictionary();
   await page.getByRole('button', { name: 'Measure', exact: true }).click();
+  await page.getByRole('button', { name: 'Measure again', exact: true }).waitFor();
+  const sourceActions = page.locator('.pm-cad-source-actions');
+  const disclosure = sourceActions.getByRole('button', { name: 'Listen', exact: true });
+  const regionsTabs = page.getByRole('tablist', { name: 'Cadence results' });
+  const measuredTab = regionsTabs.getByRole('tab', { name: 'Measured', exact: true });
+  const analysisTab = regionsTabs.getByRole('tab', { name: 'Analysis', exact: true });
+  const metrics = page.getByRole('heading', { name: 'Prose Metrics', exact: true });
   const region = listenRegion(page);
+  const togglePrice = async (open, key = 'Enter') => {
+    const previousCalls = host.providerCalls;
+    const previousRequests = host.requests.filter(message => message.type === 'cadence_listen_run').length;
+    assert.equal(await disclosure.getAttribute('aria-expanded'), String(!open));
+    await disclosure.focus();
+    await disclosure.press(key);
+    await region.waitFor({ state: open ? 'visible' : 'hidden' });
+    assert.equal(await disclosure.getAttribute('aria-expanded'), String(open));
+    assert.equal(host.providerCalls, previousCalls);
+    assert.equal(host.requests.filter(message => message.type === 'cadence_listen_run').length, previousRequests);
+  };
+  assert.equal(await measuredTab.getAttribute('aria-selected'), 'true');
+  await togglePrice(true);
   const modelPicker = region.getByRole('button', { name: /Browse listen model options/ });
   await region.waitFor();
   const drawing = latest(host, 'cadence_measure_result').snapshot;
-  const facts = { sentences: drawing.sentences.length, words: drawing.source.words };
+  const facts = { sentences: drawing.sentences.length, words: drawing.source.words, paidRequestsOnDisclosure: 0 };
   assert.equal(host.providerCalls, 0, 'Free measurement and pricing have no provider call');
   if (id === 14) {
-    const reason = 'Listen reads a passage of up to about 1,500 words. This one is about 4,300. The measures above cover all of it. Select a shorter passage to hear a reading.';
+    const reason = 'Listen reads a passage of up to about 1,500 words. This one is about 4,300. Measured covers the whole passage. Select a shorter passage to hear a reading.';
     await region.getByText(reason, { exact: true }).waitFor();
     assert.equal(drawing.source.words, 4300);
     assert.equal(await modelPicker.count(), 0);
-    const blocked = region.getByRole('button', { name: 'Listen', exact: true });
+    const blocked = region.getByRole('button', { name: 'Start reading', exact: true });
     assert.equal(await blocked.getAttribute('aria-disabled'), 'true');
     assert.equal(await blocked.evaluate(node => document.getElementById(node.getAttribute('aria-describedby')).textContent), reason);
     await blocked.focus();
     await blocked.press('Enter');
     assert.equal(host.requests.some(message => message.type === 'cadence_listen_run'), false);
     assert.equal(await page.getByRole('button', { name: 'Copy the measures as text' }).isEnabled(), true);
-    return { region, facts: { ...facts, providerCalls: host.providerCalls, refusal: latest(host, 'cadence_listen_estimate').reason } };
+    return { regions: [[metrics, regionsTabs]], facts: { ...facts, providerCalls: host.providerCalls, refusal: latest(host, 'cadence_listen_estimate').reason } };
   }
   assert.equal(drawing.sentences.length, 7);
   assert.equal(drawing.source.words, 57);
@@ -93,9 +118,13 @@ async function prepareListenScene(id, { page, host }) {
     assert.equal(await picker.innerText(), model);
     const clipped = await picker.locator('.model-selector-current').evaluate(label => label.scrollWidth > label.clientWidth + 1);
     assert.equal(clipped, false, 'The effective model fits the narrow sidebar trigger');
-    return { region, facts: { ...facts, display, accessible, providerCalls: host.providerCalls } };
+    await togglePrice(false, 'Space');
+    await togglePrice(true);
+    await readyPrice(region, host);
+    return { regions: [[metrics, regionsTabs]], facts: { ...facts, display, accessible, estimateExpanded: true, providerCalls: host.providerCalls } };
   }
-  await button.click();
+  await button.focus();
+  await button.press('Enter');
   await providerStarted(host);
   if (id === 8) {
     await region.getByText('Listening…', { exact: true }).waitFor();
@@ -104,7 +133,7 @@ async function prepareListenScene(id, { page, host }) {
     assert.equal(await modelPicker.isDisabled(), true);
     assert.equal(await page.getByRole('button', { name: 'Measure again' }).getAttribute('aria-disabled'), 'true');
     assert.equal(await page.getByRole('button', { name: 'Copy the measures as text' }).isEnabled(), true);
-    return { region, facts: { ...facts, providerCalls: host.providerCalls, progress: 'Listening…', canStop: true }, afterCapture: async () => {
+    return { regions: [[metrics, regionsTabs]], facts: { ...facts, providerCalls: host.providerCalls, progress: 'Listening…', canStop: true }, afterCapture: async () => {
       await stop.click();
       host.releaseRun();
       await region.getByText('Stopped. Nothing was read. The call may still be charged.', { exact: true }).waitFor();
@@ -117,21 +146,25 @@ async function prepareListenScene(id, { page, host }) {
     const alert = region.getByRole('alert');
     await alert.waitFor();
     assert.equal(await alert.innerText(), 'The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.');
-    const retry = await readyPrice(region, host, true);
+    const retry = await readyPrice(region, host);
     assert.equal(await modelPicker.count(), 0);
     assert.ok((await retry.button.getAttribute('class')).includes('btn-primary'));
     assert.equal(await resultRegion(page).count(), 0);
-    return { region, facts: { ...facts, providerCalls: host.providerCalls, retryPrice: retry.display, failure: latest(host, 'cadence_listen_result').reason } };
+    return { regions: [[metrics, regionsTabs]], facts: { ...facts, providerCalls: host.providerCalls, retryPrice: retry.display, failure: latest(host, 'cadence_listen_result').reason } };
   }
   const count = { 9: 4, 10: 0, 11: 8, 13: 2 }[id];
   const { region: readingRegion, reading, stances } = await checkClaims(page, host, count);
+  assert.equal(await analysisTab.getAttribute('aria-selected'), 'true');
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  await togglePrice(true);
+  await readyPrice(region, host);
   assert.equal(await modelPicker.count(), 0);
+  await togglePrice(false);
   Object.assign(facts, { providerCalls: host.providerCalls, claims: count, stances, dropped: reading.dropped });
   if (id === 10) {
     await readingRegion.getByText('The reading found no place in this passage where the rhythm stands out, for the moment or against it. That is a common answer: most sentences are simply sentences.').waitFor();
     assert.equal(await region.getByRole('alert').count(), 0);
-    await readyPrice(region, host, true);
-    return { regions: [region, readingRegion], facts };
+    return { regions: [[metrics, readingRegion]], facts };
   }
   if (id === 11) {
     const tabs = readingRegion.getByRole('tablist', { name: 'Show claims' });
@@ -140,23 +173,18 @@ async function prepareListenScene(id, { page, host }) {
     assert.equal(await readingRegion.locator('.pm-cad-claim').count(), 3);
     await tabs.getByRole('tab', { name: 'All 8' }).click();
     await readingRegion.locator('.pm-cad-claim').nth(7).waitFor();
-    return { region: readingRegion, facts: { ...facts, filteredAgainst: 3 } };
+    return { regions: [[regionsTabs, readingRegion]], facts: { ...facts, filteredAgainst: 3 } };
   }
   if (id === 13) {
     assert.equal(reading.cutoff, true);
     assert.equal(reading.completeClaims, 2);
     await readingRegion.getByText('The reply was cut off at its length limit. 2 claims were read whole. Anything after them is missing.').waitFor();
-    return { region: readingRegion, facts: { ...facts, cutoff: true, completeClaims: reading.completeClaims } };
+    return { regions: [[regionsTabs, readingRegion]], facts: { ...facts, cutoff: true, completeClaims: reading.completeClaims } };
   }
-  const measured = page.locator('.pm-cad-view').filter({ has: page.getByRole('list', { name: 'Measured sentences' }) });
-  const key = measured.locator('.pm-cad-key');
-  if (await key.getAttribute('open') !== null) { await key.locator('summary').click(); }
   const third = readingRegion.getByRole('button', { name: 'Works against the moment, claim 3' });
   await third.focus();
   await third.press('Enter');
-  const lit = measured.locator('.pm-cad-s.is-lit');
-  assert.equal(await lit.count(), 1);
-  assert.equal(await lit.locator('[data-cadence-sentence-id]').getAttribute('data-cadence-sentence-id'), 'F1:S5');
+  assert.equal(await analysisTab.getAttribute('aria-selected'), 'true');
   const thirdCard = readingRegion.locator('.pm-cad-claim.is-lit');
   const line = reading.claims[2].line;
   assert.equal(line.text, 'Her name was on the front.');
@@ -164,12 +192,18 @@ async function prepareListenScene(id, { page, host }) {
   assert.equal(beats, line.stress);
   assert.equal(beats, '011001');
   await thirdCard.getByRole('button', { name: 'S5', exact: true }).press('Enter');
+  const measured = page.getByRole('tabpanel', { name: 'Measured', exact: true });
+  await measured.waitFor();
+  const lit = measured.locator('.pm-cad-s.is-lit');
+  assert.equal(await lit.count(), 1);
+  assert.equal(await lit.locator('[data-cadence-sentence-id]').getAttribute('data-cadence-sentence-id'), 'F1:S5');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cadenceSentenceId), 'F1:S5');
   await lit.getByRole('button', { name: 'works against · claim 3' }).press('Enter');
   assert.equal(await third.getAttribute('aria-pressed'), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cadenceClaim), '3');
-  await readyPrice(region, host, true);
-  return { regions: [measured, region, readingRegion], facts: { ...facts, litSentence: 'F1:S5', litClaim: 3, suggestedStress: beats } };
+  assert.equal(await analysisTab.getAttribute('aria-selected'), 'true');
+  assert.equal(host.providerCalls, 1);
+  return { regions: [[metrics, readingRegion]], facts: { ...facts, litSentence: 'F1:S5', litClaim: 3, suggestedStress: beats } };
 }
 
 module.exports = { prepareListenScene };

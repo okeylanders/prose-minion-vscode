@@ -13,6 +13,70 @@
 .pm-cad-source-line b { color: var(--pm-text); font-weight: 600; }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
+/* The free measure and the Listen disclosure share the source they act on. */
+.pm-cad-panel .pm-cad-source-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+.pm-cad-source-actions > .btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pm-cad-source-actions > .btn-secondary[aria-expanded="true"] {
+  border-color: var(--pm-primary);
+}
+.pm-cad-panel .pm-cad-estimate-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pm-border-2);
+  overflow-wrap: anywhere;
+}
+.pm-cad-estimate-panel .pm-cad-confirm-actions {
+  align-items: stretch;
+}
+.pm-cad-confirm-actions > .btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 12px;
+}
+
+/* These tabs navigate results below the source controls. */
+.pm-cad-panel .pm-cad-result-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  margin-bottom: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: transparent;
+}
+.pm-cad-result-tabs > .pm-seg-btn {
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--pm-muted);
+}
+.pm-cad-result-tabs > .pm-seg-btn[aria-selected="true"] {
+  border-bottom-color: var(--vscode-tab-activeBorder, var(--pm-primary));
+  color: var(--pm-text);
+  background: var(--pm-surface);
+  font-weight: 600;
+  box-shadow: none;
+}
+.pm-cad-source :focus-visible,
+.pm-cad-result-tabs > .pm-seg-btn:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, var(--pm-primary));
+  outline-offset: 2px;
+}
+
 .pm-cad-quiet { padding: 18px 12px; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--pm-muted); }
 .pm-cad-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13px; }
 
@@ -72,7 +136,8 @@
   font: 600 11px var(--pm-mono);
   cursor: pointer;
 }
-.pm-cad-view :focus-visible, .pm-cad-sheet :focus-visible {
+.pm-cad-view :focus-visible, .pm-cad-sheet :focus-visible,
+.pm-cad-view [data-cadence-word][aria-current="true"] {
   outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-ring));
   outline-offset: 1px;
 }

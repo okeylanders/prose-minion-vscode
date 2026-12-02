@@ -130,9 +130,13 @@ it('opens the inline sheet, preserves the frozen header and returns focus to the
   fireEvent.click(button('Say how it’s stressed'));
   expect(ui.last().payload.target).toEqual(sheet.target);
   edit();
-  expect(screen.getByRole('group', { name: 'How Quillaby is stressed' }).closest('li')).toBeTruthy();
+  const openSheet = screen.getByRole('group', { name: 'How Quillaby is stressed' });
+  expect(openSheet.closest('li')).toBeTruthy();
+  expect(openSheet.contains(document.activeElement)).toBe(true);
+  expect(button('Say how Quillaby’s is stressed').getAttribute('aria-current')).toBe('true');
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(document.activeElement).toBe(button('Say how Quillaby’s is stressed'));
+  expect(document.activeElement?.hasAttribute('aria-current')).toBe(false);
   fireEvent.click(button('Say how Quillaby’s is stressed'));
   edit();
   fireEvent.click(button('Save for this project'));
@@ -148,12 +152,14 @@ it('opens the inline sheet, preserves the frozen header and returns focus to the
     payload: { requestId: ui.requestId(), status: 'saved', target: sheet.target, snapshot: drawing(true), project: list } }));
   expect(document.activeElement?.getAttribute('data-cadence-word')).toBe('F1:S1/1');
   expect(document.activeElement?.closest('.is-project')).toBeTruthy();
+  expect(document.activeElement?.hasAttribute('aria-current')).toBe(false);
   expect(screen.getByText('Pronunciations in this project (1)')).toBeTruthy();
   fireEvent.click(button('Edit Quillaby'));
   expect(ui.last().payload).toMatchObject({ snapshotId: 'new', intent: 'open', target: { kind: 'entry', entryId: 'entry-1' } });
   const entry = { ...sheet, target: { kind: 'entry' as const, entryId: 'entry-1' }, canRemove: true, stress: '100' };
   act(() => ui.state().handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT,
     payload: { requestId: ui.requestId(), status: 'editing', sheet: entry } }));
+  expect(document.querySelector('[data-cadence-word][aria-current]')).toBeNull();
   fireEvent.click(button('Cancel'));
   expect(document.activeElement).toBe(button('Edit Quillaby'));
   fireEvent.click(button('Remove Quillaby'));
@@ -202,4 +208,12 @@ it.each(['saved', 'removed'] as const)('retires the sheet and focuses Measure ag
   fireEvent.click(button('Measure again'));
   expect(ui.last().type).toBe(MessageType.CADENCE_MEASURE);
   expect(ui.vscode.postMessage).toHaveBeenCalledTimes(calls + 1);
+});
+
+it('shows skipped pronunciation entries even when none can be drawn', () => {
+  const ui = start();
+  fireEvent.click(button('Measure'));
+  act(() => ui.state().handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT,
+    payload: { requestId: ui.requestId(), status: 'measured', snapshot: drawing(), project: { ...project, storedCount: 2 } } }));
+  expect(screen.getByText(/Cadence skipped 2 entries in the project pronunciation list/).textContent).toContain('Check Workspace Settings');
 });

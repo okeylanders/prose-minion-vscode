@@ -48,6 +48,48 @@ it('reads the shipped example using the original dictionary and scans its one su
   expect(read.claims[2].line).toMatchObject({ text: 'Her name was on the front.', stress: '011001', terminal: 'stressed', syllables: 6 });
 });
 
+it.each([
+  ['leading blank lines and spaces', '\n\t  ' + reply + ' \n'],
+  ['a surrounding plain fence', '```\n' + reply + '\n```'],
+  ['a BOM, CRLF, and a surrounding JSON fence', '\uFEFF \r\n ```json  \r\n\r\n' + reply.replace(/\n/g, '\r\n') + '\r\n\r\n ``` \r\n']
+])('reads the shipped worked example with %s', async (_name, wrapped) => {
+  const baseline = await decode(reply);
+  scan.mockClear();
+  expect(await decode(wrapped)).toEqual(baseline);
+  expect(scan).toHaveBeenCalledTimes(1);
+});
+
+it('requires a matched single wrapper for complete replies and refuses extra prose or fences on either finish reason', async () => {
+  const full = frame([basic]);
+  const fenced = '```json\n' + full + '\n```';
+  for (const raw of ['comment\n' + fenced, fenced + '\ncomment', '```\ncomment\n' + full + '\n```',
+    '```\n' + full + '\ncomment\n```', '```\n' + fenced + '\n```', fenced + '\n```', full + '\n```',
+    full.slice(0, -end.length) + '\n```' + end, '```javascript\n' + full + '\n```', '```json\n[]\n```']) {
+    for (const cut of [false, true]) {
+      expect(await decode(raw, cut)).toMatchObject({ status: 'failed', reason: 'unreadable' });
+    }
+  }
+  expect(await decode('```json\n' + full)).toMatchObject({ status: 'failed', reason: 'unreadable' });
+  expect(await decode('```\n' + full.slice(0, -end.length) + '\n```')).toMatchObject({ status: 'failed', reason: 'unreadable' });
+  expect(scan).not.toHaveBeenCalled();
+});
+
+it('recovers only complete claims when a length stop cuts a fenced response at each framing boundary', async () => {
+  const full = frame([basic]);
+  const expected = await decode(full, true);
+  expect(expected).toMatchObject({ status: 'read', completeClaims: 1, cutoff: true });
+  const partial = open + '{"version":1,"claims":[' + JSON.stringify(basic) + ',\n{"who":"unfinished';
+  for (const body of [partial, partial + '\n```', full.slice(0, -end.length), full.slice(0, -6), full,
+    full + '\n`', full + '\n``', full + '\n```']) {
+    expect(await decode('\uFEFF\n```json\n' + body, true)).toEqual(expected);
+  }
+  for (const raw of ['``', '```js', '```json\n', '```json\n===CADENCE_LIS', '```\n' + open,
+    '```\n' + open + '{"version":1,"claims":[{"who":"unfinished']) {
+    expect(await decode(raw, true)).toMatchObject({ status: 'failed', reason: 'cutoffEmpty' });
+  }
+  expect(scan).not.toHaveBeenCalled();
+});
+
 it('projects stress, sags and breaths from the frozen passage, including its unknown beats', async () => {
   const read = await decode(frame(['stress', 'sags', 'breaths'].map(measure => ({ ...basic, sentences: ['F1:S4'], measure }))));
   expect(read).toMatchObject({ status: 'read', claims: [
@@ -146,4 +188,12 @@ it.each([
   ['The weak ending softens the moment.', undefined], ['The relaxed fox crosses the road.', undefined]
 ])('checks the English lists and marks in %s', (input, expected) => {
   expect(cadenceListenPhrasingFault(input!)).toBe(expected);
+});
+
+it('compares source quotes across case, accents and apostrophe style while keeping the displayed quote', async () => {
+  const reading = "The sound in ‘quillaby's café’ lingers.";
+  const invented = 'The sound in ‘missing café’ lingers.';
+  const result = await decode(frame([{ ...basic, reading }, { ...basic, reading: invented }]), false,
+    { ...snapshot, text: 'Quillaby’s cafe lay in shadow.' });
+  expect(result).toMatchObject({ status: 'read', claims: [{ reading }], dropped: 1, droppedByReason: { quoted: 1 } });
 });
