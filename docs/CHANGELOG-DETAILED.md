@@ -5,6 +5,12 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Model catalog
+
+- Added `z-ai/glm-5.4` to the shared model catalog and the Category Search setting. Pricing and routing capabilities come from OpenRouter's live metadata. The picker displays an approximate 750B parameter count based on Z.AI's published architecture description. [OpenRouter](https://openrouter.ai/z-ai/glm-5.4) · [Z.AI model documentation](https://docs.z.ai/guides/llm/glm-5.4)
+
 ## [2.17.0] - 2026-11-30 — Independent Workshop tabs, editor highlights, and room controls
 
 ### Overview

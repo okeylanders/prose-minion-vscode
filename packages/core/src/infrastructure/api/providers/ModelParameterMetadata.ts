@@ -38,6 +38,7 @@ export const MODEL_PARAMETER_METADATA: Readonly<Record<string, ModelParameterCou
   'z-ai/glm-5.3-prime': { label: '≈753B params', confidence: 'estimated' },
   'z-ai/glm-5.3-flash': { label: '≈321B params', confidence: 'estimated' },
   'z-ai/glm-5.3-flashx': { label: '≈321B params', confidence: 'estimated' },
+  'z-ai/glm-5.4': { label: '≈750B params', confidence: 'estimated' },
   'openai/gpt-oss-120b:nitro': { label: '117B params · 5.1B active', confidence: 'published' },
   'upstage/solar-mini4': { label: '35B params · 3B active', confidence: 'published' },
   'moonshotai/kimi-k2-0905': { label: '1T params · 32B active', confidence: 'published' },

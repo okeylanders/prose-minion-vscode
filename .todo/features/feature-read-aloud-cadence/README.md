@@ -212,6 +212,10 @@ In short:
       is recorded in the PR.
 - [ ] Logs carry counts only, never the passage.
 
+## GLM 5.4 catalog addition (2026-12-02)
+
+GLM 5.4 is an opt-in choice in the shared model pickers and Category Search. The public catalog and exact endpoint listing returned 1,048,576 tokens of context and seven serving routes. All seven advertised reasoning, temperature, tools, and cache-read pricing. Six advertised structured output. Workshop uses its existing native cache path for GLM 5.4. Provider inference and cache reuse are unverified. [OpenRouter model catalog](https://openrouter.ai/api/v1/models) · [GLM 5.4 endpoints](https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints)
+
 ## Related
 
 - [Passage Search](../feature-passage-search/README.md): another tool that

@@ -27,7 +27,7 @@ describe('selected cache duration', () => {
     'moonshotai/kimi-k3.1-pro', 'minimax/minimax-m3.1-flash',
     'deepseek/deepseek-v4.1-flash-1017', 'meta/muse-ember', 'google/gemini-4-carbon', 'tencent/hy4',
     'google/gemini-4-hydrogen', 'google/gemini-4-neon-unverified', 'tencent/hy4-flash', 'qwen/qwen4-max',
-    'inclusionai/ling-3.2-flash:free',
+    'inclusionai/ling-3.2-flash:free', 'z-ai/glm-5.4',
     'openai/gpt-5.60invalid', 'openai/gpt-60invalid'])('keeps %s lifetime unknown', model => {
     expect(getOpenRouterPromptCacheTtlSeconds(model)).toBeUndefined();
   });
