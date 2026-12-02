@@ -23,7 +23,7 @@ Each pair shows Fable’s original design and the packaged Cadence sidebar with 
 
 ## Reproduce
 
-Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [0b6a02a](https://github.com/okeylanders/prose-minion-vscode/commit/0b6a02ae84c387d3e92d442150312ee75c89ba0d) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
+Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [45ebfc2](https://github.com/okeylanders/prose-minion-vscode/commit/45ebfc2771f087c1ae417e41cda51bbb500acdcc) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
 
 ```sh
 npm ci
@@ -44,6 +44,6 @@ The release baseline is the build from the B3c release merge. The same worktree 
 
 | Packaged member | Release baseline bytes | Sidebar bytes | Change |
 | --- | ---: | ---: | ---: |
-| Extension JavaScript | 4,832,290 | 4,868,914 | +36,624 |
-| Webview JavaScript | 2,418,693 | 2,469,850 | +51,157 |
+| Extension JavaScript | 4,832,290 | 4,871,137 | +38,847 |
+| Webview JavaScript | 2,418,693 | 2,471,026 | +52,333 |
 | Compressed pronunciation dictionary | 559,694 | 559,694 | 0 |
