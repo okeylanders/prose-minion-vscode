@@ -25,15 +25,16 @@ function deferred() {
   return { promise, release };
 }
 
-function setup() {
+function setup(projectPronunciations?: Record<string, string>) {
   let text = 'Tea.';
   let model = 'model/priced';
   const loaded = gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n');
-  const settings = createFakeSettings();
-  const writer = new CadencePronunciationWriter(settings, createFakeWorkspace());
+  const settings = createFakeSettings({}, { 'cadence.pronunciations': projectPronunciations });
+  const writer = new CadencePronunciationWriter(settings, createFakeWorkspace({ workspaceFolders: () => [{ path: '/test', name: 'Test' }] }));
   const editor = {
     onDidChangeSelection: () => ({ dispose: jest.fn() }),
-    captureCadenceSource: () => ({ text, uriString: 'file:///test.md', version: 1, fileName: 'test.md',
+    cadenceFileMetadata: jest.fn(),
+    captureCadenceSource: () => ({ text, uriString: 'file:///test.md', fileRevision: 'revision-1', version: 1, fileName: 'test.md',
       startUtf16: 0, endUtf16: text.length, startLine: 1, endLine: 1, dispose: jest.fn(), reveal: async () => true })
   };
   const snapshots = new CadenceSnapshots(editor, new CadenceService(async () => loaded, () => writer.readRaw()));
@@ -79,9 +80,16 @@ function setup() {
       if (estimate.status !== 'ready') { throw new Error('Price unavailable'); }
       return { snapshotId, planKey: estimate.planKey, requestId: 'run-request-' + ++seq, runId: 'run-' + seq };
     }
-    return { sent, route, send, measure, plan, prepare };
+    async function openFirstWord(snapshotId: string) {
+      await send(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId: 'open-word', snapshotId, intent: 'open',
+        target: { kind: 'word', sentenceId: 'F1:S1', wordOrdinal: 1 } });
+      const reply = sent.at(-1);
+      if (reply?.type !== MessageType.CADENCE_ACTION_RESULT || reply.payload.status !== 'editing') { throw new Error('No open sheet'); }
+      return reply.payload.sheet;
+    }
+    return { sent, route, send, measure, plan, prepare, openFirstWord };
   }
-  return { view, prices, provider, lifetime, editor, snapshots, setText: (s: string) => { text = s; }, setModel: (s: string) => { model = s; } };
+  return { view, prices, provider, lifetime, editor, snapshots, writer, setText: (s: string) => { text = s; }, setModel: (s: string) => { model = s; } };
 }
 
 it('admits one provider call from the owning measured sidebar and preserves its priced text as the editor moves', async () => {
@@ -186,4 +194,59 @@ it.each(['stop', 'retire', 'dispose'] as const)('fences a paid late reply after 
     expect(results).toHaveLength(1);
     expect(results[0].payload).toMatchObject(mode === 'stop' ? { ...ids, status: 'stopped' } : { ...ids, status: 'failed', reason: 'keyChanged' });
   }
+});
+
+it.each(['save', 'remove'] as const)('refuses a pronunciation %s after provider dispatch, finishes the same paid run and preserves the edit handle', async intent => {
+  const host = setup({ tea: '1' });
+  const view = host.view();
+  const snapshotId = await view.measure();
+  const { editId, canRemove } = await view.openFirstWord(snapshotId);
+  expect(canRemove).toBe(true);
+  const ids = await view.prepare(snapshotId);
+  const write = jest.spyOn(host.writer, intent);
+  const dispatched = deferred();
+  const finish = deferred();
+  host.provider.mockImplementationOnce(async () => { dispatched.release(); await finish.promise; return { content: emptyReading }; });
+  const running = view.send(CADENCE_LISTEN_RUN, ids);
+  await dispatched.promise;
+  const edit = { snapshotId, editId, intent, ...(intent === 'save' ? { pattern: '0' } : {}) };
+  await view.send(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId: 'during-paid-call', ...edit });
+  expect(view.sent.at(-1)?.payload).toEqual({ requestId: 'during-paid-call', status: 'refused', reason: 'listenRunning', message: 'Wait for the reading, or Stop.' });
+  expect(write).not.toHaveBeenCalled();
+  expect(host.writer.readRaw()).toEqual({ tea: '1' });
+  expect(host.provider.mock.calls[0][0].options?.signal?.aborted).toBe(false);
+  finish.release();
+  await running;
+  const results = view.sent.filter(m => m.type === CADENCE_LISTEN_RESULT);
+  expect(results).toHaveLength(1);
+  expect(results[0].payload).toMatchObject({ ...ids, status: 'read' });
+
+  await view.send(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId: 'after-paid-call', ...edit });
+  expect(view.sent.at(-1)?.payload).toMatchObject({ status: intent === 'save' ? 'saved' : 'removed' });
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(host.provider).toHaveBeenCalledTimes(1);
+});
+
+it('admits no provider while an earlier pronunciation write refreshes the same figures', async () => {
+  const host = setup({ tea: '1' });
+  const view = host.view();
+  const snapshotId = await view.measure();
+  const ids = await view.prepare(snapshotId);
+  const { editId } = await view.openFirstWord(snapshotId);
+  const refreshing = deferred();
+  const finish = deferred();
+  const refresh = host.snapshots.remeasure.bind(host.snapshots);
+  jest.spyOn(host.snapshots, 'remeasure').mockImplementationOnce(async id => {
+    refreshing.release();
+    await finish.promise;
+    return refresh(id);
+  });
+  const writing = view.send(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId: 'first', snapshotId, editId, intent: 'save', pattern: '1' });
+  await refreshing.promise;
+  await view.send(CADENCE_LISTEN_RUN, ids);
+  expect(view.sent.at(-1)?.payload).toMatchObject({ ...ids, status: 'priceChanged' });
+  expect(host.provider).not.toHaveBeenCalled();
+  finish.release();
+  await writing;
+  expect(view.sent.at(-1)?.payload).toMatchObject({ status: 'saved' });
 });

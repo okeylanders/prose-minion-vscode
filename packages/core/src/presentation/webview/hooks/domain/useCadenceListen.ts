@@ -132,7 +132,7 @@ export function useCadenceListen({ vscode, nextId, canStart, measurement, model,
   }, []);
 
   const listenReading = listenResult?.status === 'read' ? listenResult.reading : undefined;
-  const earlierReading = !!listenReading && listenReading.textIdentity !== measurement?.textIdentity;
+  const earlierReading = !!listenReading && listenReading.measurementIdentity !== measurement?.measurementIdentity;
   React.useEffect(() => {
     if (earlierReading) { setLit(undefined); }
   }, [earlierReading]);

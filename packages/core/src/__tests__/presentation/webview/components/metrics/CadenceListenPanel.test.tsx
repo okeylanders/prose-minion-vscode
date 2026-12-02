@@ -12,7 +12,7 @@ import { createMockVSCode } from '@/__tests__/mocks/vscode';
 jest.mock('@hooks/useVSCodeApi');
 
 const model = 'test/reader';
-const drawing = (id = 'first', textIdentity = 'text', words = 2): CadenceDrawingView => ({ id, textIdentity,
+const drawing = (id = 'first', textIdentity = 'text', words = 2, measurementIdentity = textIdentity + '-scan'): CadenceDrawingView => ({ id, textIdentity, measurementIdentity,
   source: { choice: 'selection', fileName: 'scene.md', startLine: 1, endLine: 1, bytes: 11, words, label: 'scene.md · line 1' },
   sentences: [0, 1].map(i => ({ id: `F1:S${i + 1}`, text: 'Tea.', start: i * 5, end: i * 5 + 4, syllables: 1, stress: '1', twin: null,
     words: [{ start: i * 5, end: i * 5 + 3, stress: '1', origin: 'dictionary', spelling: 'Tea' }], terminal: 'stressed', breaths: [], sags: [], pileups: [] })) });
@@ -21,12 +21,12 @@ const claim: CadenceListenClaim = { sentences: ['F1:S1'], stance: 'serves', meas
 const second: CadenceListenClaim = { ...claim, stance: 'works-against', sentences: ['F1:S2'], suggestion: 'A clipped word could close the line.',
   line: { text: 'Front.', syllables: 1, stress: '1', terminal: 'stressed', words: [{ start: 0, end: 5, spelling: 'Front', origin: 'dictionary', stress: '1' }] } };
 const claims = [claim, second, claim, claim, second, claim];
-const reading = (overrides: Partial<CadenceListenReading> = {}): CadenceListenReading => ({ model, textIdentity: 'text', claims,
+const reading = (overrides: Partial<CadenceListenReading> = {}): CadenceListenReading => ({ model, textIdentity: 'text', measurementIdentity: 'text-scan', claims,
   completeClaims: claims.length, dropped: 0, ignoredFields: 0, cutoff: false, ...overrides });
 const host = { source: 'extension.metrics.cadence' as const, timestamp: 1 };
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
-function setup(words = 2) {
+function setup(words = 2, entries: { entryId: string; word: string; stress: string }[] = []) {
   const vscode = createMockVSCode();
   (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
   let cadence!: UseCadenceReturn;
@@ -42,7 +42,7 @@ function setup(words = 2) {
   function measure(snapshot: CadenceDrawingView) {
     fireEvent.click(button(/^Measure( again)?$/));
     act(() => cadence.handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT, payload: {
-      requestId: last(MessageType.CADENCE_MEASURE).requestId, status: 'measured', snapshot, project: { available: true, entries: [], storedCount: 0 } } }));
+      requestId: last(MessageType.CADENCE_MEASURE).requestId, status: 'measured', snapshot, project: { available: true, entries, storedCount: entries.length } } }));
   }
   measure(drawing('first', 'text', words));
   function price(usd?: number) {
@@ -58,7 +58,13 @@ function setup(words = 2) {
   function done(outcome: Outcome) {
     act(() => cadence.handleListenResult({ ...host, type: MessageType.CADENCE_LISTEN_RESULT, payload: { ...last(MessageType.CADENCE_LISTEN_RUN), ...outcome } }));
   }
-  return { sent, price, refuse, measure, start, done };
+  function editWord() {
+    fireEvent.click(button('Edit Tea'));
+    const { requestId, target } = last(MessageType.CADENCE_EDIT_PRONUNCIATION);
+    act(() => cadence.handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT, payload: { requestId, status: 'editing',
+      sheet: { target, editId: 'edit-tea', word: 'Tea', available: true, canRemove: true, stress: '1' } } }));
+  }
+  return { sent, price, refuse, measure, start, done, editWord };
 }
 
 it('names the effective Workshop model on the inline trigger and keeps the following choice selected in its browser', () => {
@@ -185,4 +191,55 @@ it('uses original claim ordinals through filtering, links focus both ways and ma
   expect(screen.queryByRole('button', { name: 'serves · claim 1' })).toBeNull();
   fireEvent.click(button('Serves the moment, claim 1'));
   expect(document.querySelector('.pm-cad-s.is-lit')).toBeNull();
+});
+
+it('retains paid evidence but disables both directions of a citation after only the measured pronunciation changes', () => {
+  const ui = setup();
+  ui.start();
+  ui.done({ status: 'read', reading: reading() });
+  const claimButton = () => button('Serves the moment, claim 1');
+  const chip = () => within(claimButton().closest('li')!).getByRole('button', { name: 'S1' });
+  fireEvent.click(claimButton());
+  expect(claimButton().getAttribute('aria-pressed')).toBe('true');
+
+  const original = drawing();
+  const newer = drawing('changed-pronunciation', original.textIdentity, 2, 'corrected');
+  ui.measure({ ...newer, sentences: newer.sentences.map(s => ({ ...s, stress: '0', terminal: 'weak',
+    words: s.words.map(w => ({ ...w, stress: '0', origin: 'project' })) })) });
+  const label = 'Read from an earlier measurement of this text';
+  expect(screen.getByRole('status').textContent).toBe(label);
+  expect(document.getElementById(chip().getAttribute('aria-describedby')!)?.textContent).toBe(label);
+  expect(claimButton().getAttribute('aria-disabled')).toBe('true');
+  expect(chip().getAttribute('aria-disabled')).toBe('true');
+  expect(screen.queryByRole('button', { name: 'serves · claim 1' })).toBeNull();
+  fireEvent.click(chip());
+  expect(claimButton().getAttribute('aria-pressed')).toBe('false');
+  expect(document.querySelector('.pm-cad-s.is-lit')).toBeNull();
+
+  ui.measure({ ...original, id: 'restored' });
+  expect(chip().getAttribute('aria-disabled')).toBe('false');
+  expect(button('serves · claim 1')).toBeTruthy();
+  fireEvent.click(chip());
+  expect(document.activeElement?.getAttribute('data-cadence-sentence-id')).toBe('F1:S1');
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('keeps the pronunciation draft open and disables Save and Remove until the paid run finishes', () => {
+  const ui = setup(2, [{ entryId: 'tea', word: 'Tea', stress: '1' }]);
+  ui.editWord();
+  ui.start();
+  const save = button('Save for this project');
+  const remove = button('Remove Tea');
+  for (const control of [save, remove]) {
+    expect(control.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(control.getAttribute('aria-describedby')!)?.textContent).toBe('Wait for the reading, or Stop.');
+    fireEvent.click(control);
+  }
+  expect(ui.sent(MessageType.CADENCE_EDIT_PRONUNCIATION).map(m => m.payload.intent)).toEqual(['open']);
+  expect(button('Cancel').getAttribute('aria-disabled')).toBe('false');
+  ui.done({ status: 'read', reading: reading() });
+  expect(save.getAttribute('aria-disabled')).toBe('false');
+  expect(remove.getAttribute('aria-disabled')).toBe('false');
+  fireEvent.click(save);
+  expect(ui.sent(MessageType.CADENCE_EDIT_PRONUNCIATION).map(m => m.payload.intent)).toEqual(['open', 'save']);
 });

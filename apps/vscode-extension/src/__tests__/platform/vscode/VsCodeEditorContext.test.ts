@@ -267,6 +267,32 @@ describe('VsCodeEditorContext.captureCadenceSource', () => {
     host.window.activeTextEditor = undefined;
   });
 
+  it('previews a large active file through caret moves without asking VS Code for its text', () => {
+    const editor = cadenceEditor('Tea '.repeat(100_000), 0, 0);
+    const getText = jest.spyOn(editor.document, 'getText');
+    bind(editor);
+    const preview = context.cadenceFileMetadata();
+    expect(preview).toEqual({ fileName: 'Chapter.md', fileRevision: expect.any(String) });
+    const updates: unknown[] = [];
+    context.onDidChangeSelection(() => updates.push(context.cadenceFileMetadata()));
+    for (const offset of [50, 2_000, 300_000]) {
+      const at = editor.document.positionAt(offset);
+      editor.selection = { start: at, end: at, active: at, anchor: at, isEmpty: true };
+      host.mock.selection.fire({ textEditor: editor });
+    }
+    expect(updates).toEqual([preview, preview, preview]);
+    expect(getText).not.toHaveBeenCalled();
+    const capture = context.captureCadenceSource('activeFile')!;
+    expect(capture.text.length).toBe(400_000);
+    expect(capture.fileRevision).toBe(preview?.fileRevision);
+    expect(getText).toHaveBeenCalledTimes(1);
+    host.mock.documentClosed.fire(editor.document);
+    expect(context.cadenceFileMetadata()).toBeUndefined();
+    const reopened = cadenceEditor('Tea.', 0, 0);
+    host.mock.activeEditor.fire(reopened);
+    expect(context.cadenceFileMetadata()?.fileRevision).not.toBe(preview?.fileRevision);
+  });
+
   it('captures the second identical phrase at its live, reversed selection and reveals its inner range', async () => {
     const text = '🫖\r\n  Tea waits. Tea waits.\r\n';
     const start = text.lastIndexOf('Tea waits.');

@@ -24,9 +24,9 @@ const decode = (raw: string, cut = false, data = snapshot) => decodeCadenceListe
 beforeAll(async () => {
   const asset = await buildCadenceTestAsset();
   const cadence = new CadenceService(async () => asset, () => ({}));
-  snapshots = new CadenceSnapshots({ captureCadenceSource: () => ({
+  snapshots = new CadenceSnapshots({ cadenceFileMetadata: jest.fn(), captureCadenceSource: () => ({
     text: source, startUtf16: 0, endUtf16: source.length, startLine: 1, endLine: 1, fileName: 'excerpt.md',
-    uriString: 'file:///excerpt.md', version: 1, dispose() {}, reveal: async () => true
+    uriString: 'file:///excerpt.md', fileRevision: 'revision-1', version: 1, dispose() {}, reveal: async () => true
   }) }, cadence);
   const result = await snapshots.measure('activeFile');
   if (result.status !== 'measured') { throw new Error('Cadence fixture did not scan'); }

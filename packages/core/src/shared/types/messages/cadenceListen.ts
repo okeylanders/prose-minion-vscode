@@ -20,6 +20,8 @@ export interface CadenceListenClaim {
 
 export interface CadenceListenReading {
   readonly textIdentity: string;
+  /** Window-local equality of the passage and the sentence evidence available to Listen. */
+  readonly measurementIdentity: string;
   readonly model: string;
   readonly claims: readonly CadenceListenClaim[];
   readonly dropped: number;

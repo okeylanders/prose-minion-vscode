@@ -19,11 +19,14 @@ function setup() {
   const reveal = jest.fn(async (_start: number, _end: number): Promise<boolean> => true);
   const dispose = jest.fn();
   let text: string | undefined = 'Quillaby’s tea.\r\nTea.';
+  let version = 3;
+  const cadenceFileMetadata = jest.fn(() => text === undefined ? undefined :
+    { fileName: 'chapter.md', fileRevision: String(version) });
   const captureCadenceSource = jest.fn(() => text === undefined ? undefined : {
-    text, uriString: 'file:///private/manuscript/chapter.md', version: 3, fileName: 'chapter.md',
+    text, uriString: 'file:///private/manuscript/chapter.md', version, fileRevision: String(version), fileName: 'chapter.md',
     startLine: 8, endLine: 9, startUtf16: 12, endUtf16: 12 + text.length, dispose, reveal
   });
-  const snapshots = new CadenceSnapshots({ captureCadenceSource }, cadence);
+  const snapshots = new CadenceSnapshots({ cadenceFileMetadata, captureCadenceSource }, cadence);
   const copyToClipboard = jest.fn(async (_text: string): Promise<void> => undefined);
   let changed: (() => void) | undefined;
   const unsubscribe = jest.fn(() => { changed = undefined; });
@@ -53,8 +56,8 @@ function setup() {
     if (result.status !== 'editing') { throw new Error('Expected an open sheet'); }
     return result.sheet;
   }
-  return { send, measure, open, snapshots, writer, asset, reveal, copyToClipboard, sent, router, log, route, unsubscribe, editor, captureCadenceSource,
-    values, key, setText: (value?: string) => { text = value; }, changed: () => changed?.() };
+  return { send, measure, open, snapshots, writer, asset, reveal, copyToClipboard, sent, router, log, route, unsubscribe, editor, captureCadenceSource, cadenceFileMetadata,
+    values, key, setText: (value?: string) => { text = value; version++; }, changed: () => changed?.() };
 }
 
 const source = MessageType.CADENCE_SOURCE_REQUEST;
@@ -76,7 +79,7 @@ describe('CadenceRoute', () => {
     h.changed();
     jest.runOnlyPendingTimers();
     expect(h.sent).toHaveLength(3);
-    expect(h.sent[2]).toMatchObject({ requestId: latest.requestId, status: 'ready', source: 'file', preview: { choice: 'activeFile', words: 1 } });
+    expect(h.sent[2]).toMatchObject({ requestId: latest.requestId, status: 'ready', source: 'file', preview: { choice: 'activeFile', label: 'chapter.md · the whole file' } });
     expect(h.asset).not.toHaveBeenCalled();
     h.setText('');
     expect(await h.send(source, { source: 'selection' })).toMatchObject({ reason: 'emptySelection' });
@@ -101,19 +104,46 @@ describe('CadenceRoute', () => {
     h.setText('A large, changed manuscript.');
     h.changed();
     jest.runOnlyPendingTimers();
-    expect(h.captureCadenceSource).toHaveBeenCalledTimes(1);
+    expect(h.cadenceFileMetadata).toHaveBeenCalledTimes(1);
     expect(h.sent).toHaveLength(1);
     const reopened = await h.send(source, { source: 'file' });
-    expect(reopened).toMatchObject({ status: 'ready', preview: { words: 4 } });
+    expect(reopened).toMatchObject({ status: 'ready', preview: { label: 'chapter.md · the whole file' } });
     expect(h.editor.onDidChangeSelection).toHaveBeenCalledTimes(2);
     await hide(initial.requestId);
     h.changed();
     jest.runOnlyPendingTimers();
-    expect(h.sent[2]).toMatchObject({ status: 'ready', requestId: reopened.requestId });
-    expect(h.captureCadenceSource).toHaveBeenCalledTimes(3);
+    expect(h.sent).toHaveLength(2); // Same file revision since reopening.
+    expect(h.cadenceFileMetadata).toHaveBeenCalledTimes(3);
+    expect(h.captureCadenceSource).not.toHaveBeenCalled();
     await hide(reopened.requestId);
     h.route.dispose();
     expect(h.unsubscribe).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses only metadata on caret moves in a large active file, then reads and counts it once on Measure', async () => {
+    jest.useFakeTimers();
+    const h = setup();
+    h.setText('Tea '.repeat(100_000));
+    const first = await h.send(source, { source: 'file' });
+    if (first.status !== 'ready') { throw new Error('Missing active-file preview'); }
+    expect(first.preview).toEqual({ choice: 'activeFile', fileName: 'chapter.md', label: 'chapter.md · the whole file',
+      fileRevision: expect.any(String) });
+    expect(JSON.stringify(first.preview)).not.toContain('private');
+    for (let caret = 0; caret < 4; caret++) { h.changed(); jest.runOnlyPendingTimers(); }
+    expect(h.sent).toHaveLength(1);
+    expect(h.captureCadenceSource).not.toHaveBeenCalled();
+    const pressed = await h.send(MessageType.CADENCE_MEASURE, { source: 'file' });
+    expect(pressed).toMatchObject({ status: 'refused', reason: 'tooLong', source: {
+      words: 100_000, bytes: 400_000, fileRevision: first.preview.fileRevision } });
+    expect(h.captureCadenceSource).toHaveBeenCalledTimes(1);
+    expect(h.asset).not.toHaveBeenCalled();
+    h.setText('Tea.');
+    h.changed(); jest.runOnlyPendingTimers();
+    const edited = h.sent.at(-1)!;
+    if (edited.status !== 'ready') { throw new Error('Missing edited active-file preview'); }
+    expect(edited.preview.fileRevision).not.toBe(first.preview.fileRevision);
+    expect(h.captureCadenceSource).toHaveBeenCalledTimes(1);
+    h.route.dispose();
   });
 
   it('replies with the chosen source counts and distinct actionable refusals from the production scanner', async () => {
@@ -222,6 +252,45 @@ describe('CadenceRoute', () => {
     expect(await h.open(refreshed.snapshot.id, { kind: 'entry', entryId: refreshed.project.entries[0].entryId })).toMatchObject({ canRemove: true });
   });
 
+  it.each([
+    ['save', 'refused'], ['save', 'superseded'], ['save', 'scanner-error'], ['save', 'list-error'],
+    ['remove', 'refused'], ['remove', 'superseded'], ['remove', 'scanner-error'], ['remove', 'list-error']
+  ] as const)('reports a committed %s when refresh ends with %s, retires the old handle and accepts a fresh Measure', async (intent, failure) => {
+    const h = setup();
+    const first = await h.measure();
+    const snapshotId = first.snapshot.id;
+    const editTarget = intent === 'save' ? target : { kind: 'entry', entryId: first.project.entries[0].entryId };
+    const sheet = await h.open(snapshotId, editTarget);
+    const saves = jest.spyOn(h.writer, 'save');
+    const removals = jest.spyOn(h.writer, 'remove');
+    const scan = jest.spyOn(h.snapshots, 'remeasure');
+    if (failure === 'list-error') {
+      jest.spyOn(h.writer, 'listForEdit').mockImplementationOnce(() => { throw new Error('/private/settings'); });
+    } else if (failure === 'scanner-error') {
+      scan.mockRejectedValueOnce(new Error('/private/manuscript'));
+    } else if (failure === 'refused') {
+      scan.mockResolvedValueOnce({ status: 'refused', reason: 'expired', message: 'Measure again.' });
+    } else {
+      scan.mockResolvedValueOnce({ status: 'superseded' });
+    }
+
+    const payload = { snapshotId, editId: sheet.editId, intent, ...(intent === 'save' ? { pattern: '1 0 0' } : {}) };
+    const result = await h.send(edit, payload);
+    expect(result).toMatchObject({ status: 'refreshRequired', outcome: intent === 'save' ? 'saved' : 'removed', snapshotId });
+    expect(JSON.stringify(result)).not.toMatch(/private|failed/);
+    if (intent === 'save') { expect(h.writer.readRaw()).toMatchObject({ [sheet.word]: '1 0 0' }); }
+    else { expect(h.writer.readRaw()).toEqual({}); }
+    expect(await h.send(edit, payload)).toMatchObject({ status: 'refused', reason: 'expired' });
+    expect(await h.send(edit, { snapshotId, intent: 'open', target: editTarget })).toMatchObject({ reason: 'expired' });
+    expect(await h.send(MessageType.CADENCE_LISTEN_PLAN, { snapshotId })).toMatchObject({ status: 'refused', reason: 'expired' });
+    const fresh = await h.measure();
+    expect(fresh.snapshot.id).not.toBe(snapshotId);
+    if (intent === 'save') { expect(fresh.snapshot.sentences[0].words[0].stress).toBe('100'); }
+    else { expect(fresh.project.entries).toEqual([]); }
+    expect(saves).toHaveBeenCalledTimes(intent === 'save' ? 1 : 0);
+    expect(removals).toHaveBeenCalledTimes(intent === 'remove' ? 1 : 0);
+  });
+
   it('a superseding measure prevents a pending save from replacing the new passage; disposing a view drops late replies', async () => {
     const h = setup();
     const { snapshot } = await h.measure();
@@ -234,7 +303,8 @@ describe('CadenceRoute', () => {
     const next = await h.measure();
     expect(next.snapshot.textIdentity).not.toBe(snapshot.textIdentity);
     deliver();
-    expect(await save).toMatchObject({ status: 'superseded' });
+    expect(await save).toMatchObject({ status: 'refreshRequired', outcome: 'saved', snapshotId: snapshot.id });
+    expect(await h.send(MessageType.CADENCE_SHOW_SENTENCE, { snapshotId: next.snapshot.id, sentenceId: 'F1:S1' })).toMatchObject({ status: 'revealed' });
     expect(remeasure).not.toHaveBeenCalled();
     let close!: () => void;
     jest.spyOn(h.snapshots, 'measure').mockImplementationOnce(() => new Promise(resolve => { close = () => resolve({ status: 'measured', snapshot: next.snapshot }); }));

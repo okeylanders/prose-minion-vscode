@@ -13,7 +13,7 @@ const model = 'test/reader';
 const sys = 'Private system instructions.';
 const text = 'Quillaby waits.';
 const record: CadenceSnapshotRecord = {
-  id: 'window-snapshot', textIdentity: 'held-text', text, pronunciationRevision: 'held-settings',
+  id: 'window-snapshot', textIdentity: 'held-text', measurementIdentity: 'held-evidence', text, pronunciationRevision: 'held-settings',
   source: { choice: 'selection', fileName: 'draft.md', startLine: 3, endLine: 3, words: 2, bytes: 15, label: 'draft.md' },
   sentences: [{ id: 'F1:S1', text, start: 0, end: text.length, syllables: 4, stress: '1001',
     words: [{ spelling: 'Quillaby', start: 0, end: 8, stress: '100', origin: 'project' },
@@ -28,8 +28,8 @@ const reply = { content: frame([claim]), finishReason: 'stop' };
 async function measuredPassage(count: number): Promise<CadenceSnapshotRecord> {
   const text = 'Tea '.repeat(count - 1) + 'tea.';
   const engine = new CadenceService(async () => gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n'), () => ({}));
-  const snapshots = new CadenceSnapshots({ captureCadenceSource: () => ({
-    text, uriString: 'untitled:passage', fileName: 'Untitled', version: 1, startLine: 1, endLine: 1,
+  const snapshots = new CadenceSnapshots({ cadenceFileMetadata: jest.fn(), captureCadenceSource: () => ({
+    text, uriString: 'untitled:passage', fileRevision: 'revision-1', fileName: 'Untitled', version: 1, startLine: 1, endLine: 1,
     startUtf16: 0, endUtf16: text.length, reveal: async () => false, dispose: () => undefined
   }) }, engine);
   try {
@@ -94,7 +94,7 @@ describe('Cadence Listen at the provider boundary', () => {
     const press = () => h.service.run(plan, new AbortController().signal, () => true);
     const reading = press();
     expect(await press()).toEqual({ status: 'priceChanged' });
-    expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, cutoff: false,
+    expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, measurementIdentity: record.measurementIdentity, cutoff: false,
       completeClaims: 1, dropped: 0, ignoredFields: 0, claims: [{ evidence: expect.any(String), sentences: ['F1:S1'] }] } });
     expect(h.send).toHaveBeenCalledTimes(1);
     expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 3000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
