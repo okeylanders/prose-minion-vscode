@@ -1,4 +1,6 @@
-import type { CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
+import { gzipSync } from 'node:zlib';
+import { CadenceService } from '@services/measurement/CadenceService';
+import { CadenceSnapshots, type CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
 import { buildCadenceListenRequest } from '@services/cadenceListen/cadenceListenPrompt';
 import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
@@ -22,6 +24,23 @@ const claim = { sentences: ['F1:S1'], measure: 'terminal', moment: 'The visitor 
   stance: 'works-against', reading: 'The ending sounds firm.', suggestion: 'The ending could fall quietly.', line: null };
 const frame = (claims: unknown[]) => '===CADENCE_LISTEN_V1===\n' + JSON.stringify({ version: 1, claims }) + '\n===END_CADENCE_LISTEN_V1===';
 const reply = { content: frame([claim]), finishReason: 'stop' };
+/** Exercise the inclusive Listen boundary with a passage counted and scanned by the free service. */
+async function measuredPassage(count: number): Promise<CadenceSnapshotRecord> {
+  const text = 'Tea '.repeat(count - 1) + 'tea.';
+  const engine = new CadenceService(async () => gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n'), () => ({}));
+  const snapshots = new CadenceSnapshots({ captureCadenceSource: () => ({
+    text, uriString: 'untitled:passage', fileName: 'Untitled', version: 1, startLine: 1, endLine: 1,
+    startUtf16: 0, endUtf16: text.length, reveal: async () => false, dispose: () => undefined
+  }) }, engine);
+  try {
+    const outcome = await snapshots.measure('activeFile');
+    if (outcome.status !== 'measured') { throw new Error('Expected a measurable passage'); }
+    return snapshots.lookup(outcome.snapshot.id)!;
+  } finally {
+    snapshots.dispose();
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(settle => { resolve = settle; });
@@ -88,18 +107,22 @@ describe('Cadence Listen at the provider boundary', () => {
     const h = setup();
     h.hold(undefined);
     expect(await h.service.plan(record.id)).toMatchObject({ reason: 'expired' });
-    h.hold({ ...record, source: { ...record.source, words: 1501 } });
-    expect(await h.service.plan(record.id)).toMatchObject({ reason: 'tooLong' });
+    const long = await measuredPassage(1501);
+    h.hold(long);
+    expect(await h.service.plan(long.id)).toMatchObject({ reason: 'tooLong' });
     expect(h.manager.ensureInitialized).not.toHaveBeenCalled();
-    h.hold({ ...record, source: { ...record.source, words: 1500 } });
+    const atLimit = await measuredPassage(1500);
+    h.hold(atLimit);
     h.snapshots.isCurrentPronunciation.mockReturnValueOnce(false);
-    expect(await h.service.plan(record.id)).toMatchObject({ reason: 'pronunciationsChanged' });
+    expect(await h.service.plan(atLimit.id)).toMatchObject({ reason: 'pronunciationsChanged' });
     h.manager.getEngine.mockReturnValueOnce(undefined);
-    expect(await h.service.plan(record.id)).toMatchObject({ reason: 'noKey' });
+    expect(await h.service.plan(atLimit.id)).toMatchObject({ reason: 'noKey' });
     expect(h.prompts.loadPrompts).not.toHaveBeenCalled();
     expect(h.send).not.toHaveBeenCalled();
     h.setPrice(undefined);
-    const plan = await h.plan();
+    const estimate = await h.service.plan(atLimit.id);
+    if (estimate.status !== 'ready') { throw new Error('Expected a plan at the inclusive limit'); }
+    const plan = estimate.plan;
     expect(plan.usd).toBeUndefined();
     expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
     expect(h.send).toHaveBeenCalledTimes(1);
