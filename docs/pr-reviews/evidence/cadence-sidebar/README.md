@@ -23,7 +23,7 @@ Each pair shows Fable’s original design and the packaged Cadence sidebar with 
 
 ## Reproduce
 
-Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [4d7c4de](https://github.com/okeylanders/prose-minion-vscode/commit/4d7c4de479b07ad231e8355d6f4b45387ec76d54) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
+Run the following commands from the repository root with Node, Python 3, Chromium, ImageMagick and a resolvable Playwright installation. The captured extension was built at [57bdfe3](https://github.com/okeylanders/prose-minion-vscode/commit/57bdfe377e51051bcef1d740b93c9a20d22c9be6) and rendered with Playwright 1.62.1 and Chromium 156.0.8078.79. The driver applies Fable’s VS Code theme tokens, the system UI font stack and reduced motion. It builds its host fixture from source using the production webpack configuration. The verification script compares the archive’s JavaScript, dictionary, license notices, help and prompts against the production build. It extracts those same bytes for the browser driver.
 
 ```sh
 npm ci
@@ -36,6 +36,8 @@ node docs/pr-reviews/evidence/cadence-sidebar/render.js --bundle /tmp/cadence-ex
 
 The host counts 57 words in the tea-party passage. Fable’s plates label it 58. Saving Quillaby’s three stress marks leaves three measured pileups in S4. The design pictured five, including the boundaries on either side of the name. A stress-only entry supplies no consonant sounds for those two boundaries. The empty state also includes the extension’s live header and account controls. [Comparison notes](../../../../.todo/features/feature-read-aloud-cadence/questions-for-okey.md)
 
+The source-switch check leaves Analysis selected, changes the live preview to another file with the same sentence and word counts, and opens the estimate. The quote names the measured file and range. Starting the reading sends the measured passage in one call.
+
 The model in the evidence driver is an offline fixture. A real host scan supplies the measures. The production Listen service and decoder check each simulated reply and scan its suggested wording. The worked example retains four claims. The larger reading retains eight (five serve and three work against), and the interrupted reply retains two complete claims.
 
 ## Packaged size
@@ -45,5 +47,5 @@ The release baseline is the build from the B3c release merge. The same worktree 
 | Packaged member | Release baseline bytes | Sidebar bytes | Change |
 | --- | ---: | ---: | ---: |
 | Extension JavaScript | 4,832,290 | 4,872,240 | +39,950 |
-| Webview JavaScript | 2,418,693 | 2,476,368 | +57,675 |
+| Webview JavaScript | 2,418,693 | 2,476,586 | +57,893 |
 | Compressed pronunciation dictionary | 559,694 | 559,694 | 0 |

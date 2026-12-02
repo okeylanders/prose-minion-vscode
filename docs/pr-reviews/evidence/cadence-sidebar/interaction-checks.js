@@ -165,11 +165,12 @@ async function claimKeyboard({ page, host }, { passage }) {
   const liveLabel = `${b.fileName} · lines 73–79 · ${a.words} words selected`;
   await page.locator('.pm-cad-source-line').filter({ hasText: liveLabel }).waitFor();
   const preview = host.replies.findLast(message => message.type === 'cadence_source').payload.preview;
+  assert.equal(preview.fileName, b.fileName);
   assert.equal(preview.words, a.words);
   assert.equal(preview.bytes, a.bytes);
   await openQuote(page, host);
   const sourceDescription = `Measured source: ${a.fileName} · lines ${a.startLine}–${a.endLine}`;
-  await quote(page).getByText(sourceDescription, { exact: true }).waitFor();
+  await quote(page).getByText(sourceDescription, { exact: false }).waitFor();
   const costButton = startReading(page);
   const explains = await description(costButton);
   assert.ok(explains.includes(sourceDescription), 'The paid button does not identify its measured passage');
@@ -316,6 +317,9 @@ async function claimKeyboard({ page, host }, { passage }) {
   host.setPassage(otherPassage, b);
   await measure(page, host, true);
   const other = host.replies.findLast(message => message.type === 'cadence_measure_result').payload.snapshot;
+  assert.equal(other.source.fileName, b.fileName);
+  assert.equal(other.source.startLine, b.startLine);
+  assert.notEqual(other.id, snapshot.id);
   assert.deepEqual([other.source.words, other.sentences.length], [a.words, snapshot.sentences.length]);
   assert.equal(host.providerCalls, 1);
   return { marks, focus, stances, cited: ids, filtered, frozenConfirmation: {

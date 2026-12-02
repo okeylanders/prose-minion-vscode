@@ -1,9 +1,9 @@
 {
-  "checkoutHead": "4d7c4de479b07ad231e8355d6f4b45387ec76d54",
+  "checkoutHead": "57bdfe377e51051bcef1d740b93c9a20d22c9be6",
   "chromium": "156.0.8078.79",
   "deviceScaleFactor": 2,
   "reducedMotion": "reduce",
-  "webviewSha256": "5989667d8b6acb142bfda31eee6430af87924e32e3760b726687c0523803cb72",
+  "webviewSha256": "360280d4d262bccc22e7c9ac4fa36c10da55225ee9c53f6c306755e68e6f968c",
   "dictionarySha256": "8c7c0de9cf7dcecf398443dec592108817d7d21fbc88fe05c6a595926d1fbdbc",
   "states": [
     {
@@ -1405,9 +1405,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 599.7336273193359,
+              "top": 599.7335662841797,
               "right": 146,
-              "bottom": 635.7336273193359
+              "bottom": 635.7335662841797
             },
             "listen": {
               "left": 154,
@@ -1787,9 +1787,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.25,
+              "top": 500.23358631134033,
               "right": 216,
-              "bottom": 536.25
+              "bottom": 536.2335863113403
             },
             "listen": {
               "left": 224,
@@ -1978,9 +1978,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.25,
+              "top": 500.1749849319458,
               "right": 216,
-              "bottom": 536.25
+              "bottom": 536.1749849319458
             },
             "listen": {
               "left": 224,
@@ -3215,9 +3215,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 585.75,
+              "top": 584.9476318359375,
               "right": 146,
-              "bottom": 621.75
+              "bottom": 620.9476318359375
             },
             "listen": {
               "left": 154,
@@ -3321,9 +3321,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.25,
+              "top": 500.02825927734375,
               "right": 216,
-              "bottom": 536.25
+              "bottom": 536.0282592773438
             },
             "listen": {
               "left": 224,
@@ -3427,9 +3427,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 499.6748352050781,
+              "top": 500.25,
               "right": 216,
-              "bottom": 535.6748046875
+              "bottom": 536.25
             },
             "listen": {
               "left": 224,
@@ -3512,7 +3512,7 @@
       "product": "product/07-listen-priced.png",
       "reference": ".todo/features/feature-read-aloud-cadence/assets/07-listen-priced.png",
       "referenceSha256": "ce50496ea07aa4cba5698b6aa801c813d9305b6dba5ae0c9cb2fd2017e7895f7",
-      "productSha256": "4c6a93923aaaf984b473c0619e388fe2e54ef3036f4766e8a7504e278cb02e46",
+      "productSha256": "7a185d79613f776daa86d533ae2451adf12a956241a78787bf0e59bfea98cea6",
       "frames": [
         {
           "width": 300,
@@ -3521,7 +3521,7 @@
             "x": 28,
             "y": 66,
             "width": 600,
-            "height": 1582
+            "height": 1668
           },
           "viewport": 300,
           "dpr": 2,
@@ -3558,13 +3558,13 @@
               "left": 16,
               "top": 459,
               "right": 284,
-              "bottom": 1015.6875
+              "bottom": 1058.90625
             },
             "quote": {
               "left": 32,
               "top": 649.75,
               "right": 268,
-              "bottom": 999.6875
+              "bottom": 1042.90625
             },
             "tabs": [
               "Measured",
@@ -3576,9 +3576,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 1027.6875,
+              "top": 1070.90625,
               "right": 284,
-              "bottom": 1067.4375
+              "bottom": 1110.65625
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -3608,22 +3608,22 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 1027.6875,
-                "bottom": 1067.4375,
+                "top": 1070.90625,
+                "bottom": 1110.65625,
                 "height": 39.75,
                 "name": "Cadence results"
               },
               "topGutter": 16,
               "bottomGutter": 12,
-              "viewportHeight": 1151,
+              "viewportHeight": 1194,
               "viewportClip": {
                 "x": 0,
                 "y": 275,
                 "width": 300,
-                "height": 791
+                "height": 834
               },
               "scrollTop": 14,
-              "pngSha256": "3452bfb0e110ab0ff9024b58eb06dbf7dec40862351601194eb8f6afa6e15676"
+              "pngSha256": "724a5eba7523dcf6dd7932939349a1bf21b0e4cd814ee99351ef3aab563381a9"
             }
           ]
         },
@@ -3634,7 +3634,7 @@
             "x": 656,
             "y": 66,
             "width": 600,
-            "height": 1582
+            "height": 1668
           },
           "viewport": 300,
           "dpr": 2,
@@ -3671,13 +3671,13 @@
               "left": 16,
               "top": 459,
               "right": 284,
-              "bottom": 1015.6875
+              "bottom": 1058.90625
             },
             "quote": {
               "left": 32,
               "top": 649.75,
               "right": 268,
-              "bottom": 999.6875
+              "bottom": 1042.90625
             },
             "tabs": [
               "Measured",
@@ -3689,9 +3689,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 1027.6875,
+              "top": 1070.90625,
               "right": 284,
-              "bottom": 1067.4375
+              "bottom": 1110.65625
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -3721,22 +3721,22 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 1027.6875,
-                "bottom": 1067.4375,
+                "top": 1070.90625,
+                "bottom": 1110.65625,
                 "height": 39.75,
                 "name": "Cadence results"
               },
               "topGutter": 16,
               "bottomGutter": 12,
-              "viewportHeight": 1151,
+              "viewportHeight": 1194,
               "viewportClip": {
                 "x": 0,
                 "y": 275,
                 "width": 300,
-                "height": 791
+                "height": 834
               },
               "scrollTop": 14,
-              "pngSha256": "2e232008cae9f7c0053e7eb9412ea75ea4d8669b4a009c75d3e970dc954b7700"
+              "pngSha256": "1a46843019c59fcbc8d08d8fbc73d97303d7ba6db223378b0717aebb4c2f1330"
             }
           ]
         },
@@ -3747,7 +3747,7 @@
             "x": 1284,
             "y": 66,
             "width": 880,
-            "height": 1388
+            "height": 1432
           },
           "viewport": 440,
           "dpr": 2,
@@ -3784,13 +3784,13 @@
               "left": 16,
               "top": 373.5,
               "right": 424,
-              "bottom": 859.796875
+              "bottom": 881.40625
             },
             "quote": {
               "left": 32,
               "top": 550.25,
               "right": 408,
-              "bottom": 843.796875
+              "bottom": 865.40625
             },
             "tabs": [
               "Measured",
@@ -3802,9 +3802,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 871.796875,
+              "top": 893.40625,
               "right": 424,
-              "bottom": 911.546875
+              "bottom": 933.15625
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -3834,8 +3834,8 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 871.796875,
-                "bottom": 911.546875,
+                "top": 893.40625,
+                "bottom": 933.15625,
                 "height": 39.75,
                 "name": "Cadence results"
               },
@@ -3846,10 +3846,10 @@
                 "x": 0,
                 "y": 216,
                 "width": 440,
-                "height": 694
+                "height": 716
               },
               "scrollTop": 14,
-              "pngSha256": "aa9ad981f53514088122e076dc2156d3013d441743f86fbb5bbe380e315d9771"
+              "pngSha256": "a13a9995052f2c7ae2dddfecfeb803b6e9f3eccac26e176b5b5e772bba33b442"
             }
           ]
         },
@@ -3860,7 +3860,7 @@
             "x": 2192,
             "y": 66,
             "width": 880,
-            "height": 1388
+            "height": 1432
           },
           "viewport": 440,
           "dpr": 2,
@@ -3897,13 +3897,13 @@
               "left": 16,
               "top": 373.5,
               "right": 424,
-              "bottom": 859.796875
+              "bottom": 881.40625
             },
             "quote": {
               "left": 32,
               "top": 550.25,
               "right": 408,
-              "bottom": 843.796875
+              "bottom": 865.40625
             },
             "tabs": [
               "Measured",
@@ -3915,9 +3915,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 871.796875,
+              "top": 893.40625,
               "right": 424,
-              "bottom": 911.546875
+              "bottom": 933.15625
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -3947,8 +3947,8 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 871.796875,
-                "bottom": 911.546875,
+                "top": 893.40625,
+                "bottom": 933.15625,
                 "height": 39.75,
                 "name": "Cadence results"
               },
@@ -3959,10 +3959,10 @@
                 "x": 0,
                 "y": 216,
                 "width": 440,
-                "height": 694
+                "height": 716
               },
               "scrollTop": 14,
-              "pngSha256": "0fffd62d03753fd99b5ca6b6d56809a726ed706a979223ddbbe500503d6fec7d"
+              "pngSha256": "674f0666505d77259ba434e0834f5efa58757cfdb660f2993db96e8e4f062c49"
             }
           ]
         }
@@ -4479,9 +4479,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 599.7333831787109,
+              "top": 599.75,
               "right": 146,
-              "bottom": 635.7333831787109
+              "bottom": 635.75
             },
             "listen": {
               "left": 154,
@@ -4711,9 +4711,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.0532875061035,
+              "top": 500.25,
               "right": 216,
-              "bottom": 536.0532836914062
+              "bottom": 536.25
             },
             "listen": {
               "left": 224,
@@ -4827,9 +4827,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.1749038696289,
+              "top": 500.1751174926758,
               "right": 216,
-              "bottom": 536.1749038696289
+              "bottom": 536.1751174926758
             },
             "listen": {
               "left": 224,
@@ -5395,9 +5395,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 599.5525512695312,
+              "top": 599.75,
               "right": 146,
-              "bottom": 635.5525512695312
+              "bottom": 635.75
             },
             "listen": {
               "left": 154,
@@ -5513,9 +5513,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 599.5526733398438,
+              "top": 599.75,
               "right": 146,
-              "bottom": 635.5526733398438
+              "bottom": 635.75
             },
             "listen": {
               "left": 154,
@@ -5631,9 +5631,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.0526428222656,
+              "top": 500.25,
               "right": 216,
-              "bottom": 536.0526123046875
+              "bottom": 536.25
             },
             "listen": {
               "left": 224,
@@ -5749,9 +5749,9 @@
             ],
             "measure": {
               "left": 32,
-              "top": 500.17474365234375,
+              "top": 500.25,
               "right": 216,
-              "bottom": 536.1747436523438
+              "bottom": 536.25
             },
             "listen": {
               "left": 224,
@@ -5846,7 +5846,7 @@
       "product": "product/12-failed.png",
       "reference": ".todo/features/feature-read-aloud-cadence/assets/12-failed.png",
       "referenceSha256": "f638a4e194eacb313dfd6b26fbf9a1fb1c7ee021ef18d4164a8e4b68f819bbb4",
-      "productSha256": "4a399e63ceb36e17310c7ce897e62f23c2bb8e6bfb46074bea8bac28bedf45e0",
+      "productSha256": "3de5ea6319c4d6253257cafc2bd908c89b109fd0525252582a3bf91da0a74f43",
       "frames": [
         {
           "width": 300,
@@ -5855,7 +5855,7 @@
             "x": 28,
             "y": 66,
             "width": 600,
-            "height": 1596
+            "height": 1682
           },
           "viewport": 300,
           "dpr": 2,
@@ -5892,13 +5892,13 @@
               "left": 16,
               "top": 459,
               "right": 284,
-              "bottom": 1022.375
+              "bottom": 1065.59375
             },
             "quote": {
               "left": 32,
               "top": 649.75,
               "right": 268,
-              "bottom": 1006.375
+              "bottom": 1049.59375
             },
             "tabs": [
               "Measured",
@@ -5910,9 +5910,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 1034.375,
+              "top": 1077.59375,
               "right": 284,
-              "bottom": 1074.125
+              "bottom": 1117.34375
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -5941,22 +5941,22 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 1034.375,
-                "bottom": 1074.125,
+                "top": 1077.59375,
+                "bottom": 1117.34375,
                 "height": 39.75,
                 "name": "Cadence results"
               },
               "topGutter": 16,
               "bottomGutter": 12,
-              "viewportHeight": 1158,
+              "viewportHeight": 1201,
               "viewportClip": {
                 "x": 0,
                 "y": 275,
                 "width": 300,
-                "height": 798
+                "height": 841
               },
               "scrollTop": 14,
-              "pngSha256": "cdb8f2bdaafc02e95e33c770edff8c26d422deb0c9e3bd42ec22859a933cab6a"
+              "pngSha256": "ad50977ad37e3f78c9880b08537bd85ad5e3cfb51702c01a9cdd768558fb6be5"
             }
           ]
         },
@@ -5967,7 +5967,7 @@
             "x": 656,
             "y": 66,
             "width": 600,
-            "height": 1596
+            "height": 1682
           },
           "viewport": 300,
           "dpr": 2,
@@ -6004,13 +6004,13 @@
               "left": 16,
               "top": 459,
               "right": 284,
-              "bottom": 1022.375
+              "bottom": 1065.59375
             },
             "quote": {
               "left": 32,
               "top": 649.75,
               "right": 268,
-              "bottom": 1006.375
+              "bottom": 1049.59375
             },
             "tabs": [
               "Measured",
@@ -6022,9 +6022,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 1034.375,
+              "top": 1077.59375,
               "right": 284,
-              "bottom": 1074.125
+              "bottom": 1117.34375
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -6053,22 +6053,22 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 1034.375,
-                "bottom": 1074.125,
+                "top": 1077.59375,
+                "bottom": 1117.34375,
                 "height": 39.75,
                 "name": "Cadence results"
               },
               "topGutter": 16,
               "bottomGutter": 12,
-              "viewportHeight": 1158,
+              "viewportHeight": 1201,
               "viewportClip": {
                 "x": 0,
                 "y": 275,
                 "width": 300,
-                "height": 798
+                "height": 841
               },
               "scrollTop": 14,
-              "pngSha256": "49af50227b7d3d74c897cff2957955acda4c33da7eea6512d828969d76072112"
+              "pngSha256": "f69819402465618bc4d8298d8eb722e01798700086e71205a73f19ba5f50783d"
             }
           ]
         },
@@ -6079,7 +6079,7 @@
             "x": 1284,
             "y": 66,
             "width": 880,
-            "height": 1358
+            "height": 1402
           },
           "viewport": 440,
           "dpr": 2,
@@ -6116,13 +6116,13 @@
               "left": 16,
               "top": 373.5,
               "right": 424,
-              "bottom": 844.875
+              "bottom": 866.484375
             },
             "quote": {
               "left": 32,
               "top": 550.25,
               "right": 408,
-              "bottom": 828.875
+              "bottom": 850.484375
             },
             "tabs": [
               "Measured",
@@ -6134,9 +6134,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 856.875,
+              "top": 878.484375,
               "right": 424,
-              "bottom": 896.625
+              "bottom": 918.234375
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -6165,8 +6165,8 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 856.875,
-                "bottom": 896.625,
+                "top": 878.484375,
+                "bottom": 918.234375,
                 "height": 39.75,
                 "name": "Cadence results"
               },
@@ -6177,10 +6177,10 @@
                 "x": 0,
                 "y": 216,
                 "width": 440,
-                "height": 679
+                "height": 701
               },
               "scrollTop": 14,
-              "pngSha256": "da78e00f69b39cb3447b6ff928a16717fa3e04016fbfb32ffc40fd12bd7a2f70"
+              "pngSha256": "fa16aa9cae2b494bcb84837ed8ddb8ae90cf34a8f5283a27cb1b5e15e5c3bbc3"
             }
           ]
         },
@@ -6191,7 +6191,7 @@
             "x": 2192,
             "y": 66,
             "width": 880,
-            "height": 1358
+            "height": 1402
           },
           "viewport": 440,
           "dpr": 2,
@@ -6228,13 +6228,13 @@
               "left": 16,
               "top": 373.5,
               "right": 424,
-              "bottom": 844.875
+              "bottom": 866.484375
             },
             "quote": {
               "left": 32,
               "top": 550.25,
               "right": 408,
-              "bottom": 828.875
+              "bottom": 850.484375
             },
             "tabs": [
               "Measured",
@@ -6246,9 +6246,9 @@
             ],
             "tablist": {
               "left": 16,
-              "top": 856.875,
+              "top": 878.484375,
               "right": 424,
-              "bottom": 896.625
+              "bottom": 918.234375
             },
             "selected": "Measured",
             "visiblePanel": true
@@ -6277,8 +6277,8 @@
               "end": {
                 "element": "div",
                 "insideMain": true,
-                "top": 856.875,
-                "bottom": 896.625,
+                "top": 878.484375,
+                "bottom": 918.234375,
                 "height": 39.75,
                 "name": "Cadence results"
               },
@@ -6289,10 +6289,10 @@
                 "x": 0,
                 "y": 216,
                 "width": 440,
-                "height": 679
+                "height": 701
               },
               "scrollTop": 14,
-              "pngSha256": "a7839498522c7a7031643d95b523966a7c886c8b042b7b078830e895e020870d"
+              "pngSha256": "0c584d31aeff1910f6e42c28f0fbf4cd3546fc9ac7669174fe0e8a23ceb18769"
             }
           ]
         }
@@ -7337,6 +7337,13 @@
           "S2"
         ],
         "filtered": 3,
+        "frozenConfirmation": {
+          "preview": "second-draft.md · lines 73–79 · 57 words selected",
+          "measured": "Measured source: tea-party.md · lines 41–47",
+          "words": 57,
+          "sentences": 7,
+          "dispatchedMeasuredPassage": true
+        },
         "callsBeforeStart": 0,
         "sourceActionsOnOneRow": true,
         "sameTextActive": true,
@@ -7438,6 +7445,13 @@
           "S2"
         ],
         "filtered": 3,
+        "frozenConfirmation": {
+          "preview": "second-draft.md · lines 73–79 · 57 words selected",
+          "measured": "Measured source: tea-party.md · lines 41–47",
+          "words": 57,
+          "sentences": 7,
+          "dispatchedMeasuredPassage": true
+        },
         "callsBeforeStart": 0,
         "sourceActionsOnOneRow": true,
         "sameTextActive": true,
@@ -7539,6 +7553,13 @@
           "S2"
         ],
         "filtered": 3,
+        "frozenConfirmation": {
+          "preview": "second-draft.md · lines 73–79 · 57 words selected",
+          "measured": "Measured source: tea-party.md · lines 41–47",
+          "words": 57,
+          "sentences": 7,
+          "dispatchedMeasuredPassage": true
+        },
         "callsBeforeStart": 0,
         "sourceActionsOnOneRow": true,
         "sameTextActive": true,
@@ -7640,6 +7661,13 @@
           "S2"
         ],
         "filtered": 3,
+        "frozenConfirmation": {
+          "preview": "second-draft.md · lines 73–79 · 57 words selected",
+          "measured": "Measured source: tea-party.md · lines 41–47",
+          "words": 57,
+          "sentences": 7,
+          "dispatchedMeasuredPassage": true
+        },
         "callsBeforeStart": 0,
         "sourceActionsOnOneRow": true,
         "sameTextActive": true,
