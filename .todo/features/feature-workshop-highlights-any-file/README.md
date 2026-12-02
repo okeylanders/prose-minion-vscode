@@ -1,7 +1,7 @@
 # Feature #58: Personas Highlight Any Configured File, Not Only the Excerpt's
 
 **Date Identified:** 2026-12-02
-**Status:** Idea. Small to medium. HX1–HX3 open, with leans.
+**Status:** Decided (Okey, 2026-12-02: Ada's leans on HX1–HX3). Astra builds it from [kickoff-prompt.md](kickoff-prompt.md). Small to medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-02, with a request Jill (a persona) drafted. Extends [#39, persona highlights](../../epics/epic-workshop-persona-highlights/README.md), shipped in 2.17.
 
@@ -52,9 +52,9 @@ Jill's request, plus what the code adds:
    - the sync test holds the field and both examples to the codec.
 6. **The help section** on highlights explains the new target. Logs carry counts and reasons only, never a path.
 
-## Open questions
+## Decisions (Okey, 2026-12-02: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | HX1 | If `file` names the excerpt's own file, is that the excerpt (with its version guard) or a configured file? | The excerpt, so one file has one behavior. |
 | HX2 | One file per set, or several? | One per set, as now. A reply still carries one highlights trailer; a second file waits for the next reply. |
