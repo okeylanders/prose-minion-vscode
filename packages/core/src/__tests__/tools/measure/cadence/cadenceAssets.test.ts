@@ -8,7 +8,7 @@ import { createCadenceDictionaryLoader } from '@/tools/measure/cadence/CadenceDi
 
 const app = resolve(__dirname, '../../../../../../../apps/vscode-extension');
 const generator = join(app, 'scripts/generate-cadence-table.mjs');
-const tableName = 'pronunciations.v1.tsv.gz';
+const tableName = 'pronunciations.v2.tsv.gz';
 
 describe('packaged cadence pronunciation data', () => {
   it('round-trips a fixture with numerically ordered alternates, annotations, stress and consonant clusters', async () => {
@@ -28,13 +28,13 @@ describe('packaged cadence pronunciation data', () => {
     expect(encode(Object.fromEntries(Object.entries(fixture).reverse()))).toEqual(bytes);
     const dictionary = await createCadenceDictionaryLoader(async () => bytes)();
     expect([...dictionary]).toEqual([
-      ['hmm', [{ stress: '', initial: 2, final: 2 }]],
+      ['hmm', [{ stress: '', initial: 2, final: 2, lastPhoneme: 'M' }]],
       ['reading', [
-        { stress: '10', initial: 1, final: 1 },
-        { stress: '01', initial: 1, final: 1 },
-        { stress: '20', initial: 1, final: 1 },
+        { stress: '10', initial: 1, final: 1, lastPhoneme: 'NG' },
+        { stress: '01', initial: 1, final: 1, lastPhoneme: 'NG' },
+        { stress: '20', initial: 1, final: 1, lastPhoneme: 'NG' },
       ]],
-      ['strict', [{ stress: '1', initial: 3, final: 2 }]],
+      ['strict', [{ stress: '1', initial: 3, final: 2, lastPhoneme: 'T' }]],
     ]);
   });
 
@@ -45,9 +45,9 @@ describe('packaged cadence pronunciation data', () => {
       const dict = await createCadenceDictionaryLoader(async () => readFileSync(join(directory, tableName)))();
       expect(dict.size).toBe(126046);
       expect([...dict.values()].reduce((sum, variants) => sum + variants.length, 0)).toBe(135155);
-      expect(dict.get('hmm')).toEqual([{ stress: '', initial: 2, final: 2 }]);
+      expect(dict.get('hmm')).toEqual([{ stress: '', initial: 2, final: 2, lastPhoneme: 'M' }]);
       expect(dict.get('aalborg')).toEqual([
-        { stress: '10', initial: 0, final: 2 }, { stress: '10', initial: 0, final: 2 },
+        { stress: '10', initial: 0, final: 2, lastPhoneme: 'G' }, { stress: '10', initial: 0, final: 2, lastPhoneme: 'G' },
       ]);
       const originals = [
         ['cmudict.LICENSE', join(app, 'scripts/licenses/cmudict.LICENSE')],
@@ -65,7 +65,7 @@ describe('packaged cadence pronunciation data', () => {
   it('reads lazily, shares a pending attempt and caches successful decoding after a failed read', async () => {
     const read = jest.fn<Promise<Uint8Array>, []>()
       .mockRejectedValueOnce(new Error('asset unavailable'))
-      .mockResolvedValueOnce(gzipSync('PM-CADENCE\t1\t1\ncat\t1:1:1\n'));
+      .mockResolvedValueOnce(gzipSync('PM-CADENCE\t2\t1\ncat\t1:1:1:T\n'));
     const load = createCadenceDictionaryLoader(read);
     expect(read).not.toHaveBeenCalled();
     const missing = load();
@@ -74,20 +74,21 @@ describe('packaged cadence pronunciation data', () => {
     const retry = load();
     expect(load()).toBe(retry);
     const dictionary = await retry;
-    expect(dictionary.get('cat')).toEqual([{ stress: '1', initial: 1, final: 1 }]);
+    expect(dictionary.get('cat')).toEqual([{ stress: '1', initial: 1, final: 1, lastPhoneme: 'T' }]);
     expect(await load()).toBe(dictionary);
     expect(read).toHaveBeenCalledTimes(2);
   });
 
   it.each([
     ['invalid gzip', Buffer.from('bad gzip')],
-    ['wrong version', gzipSync('PM-CADENCE\t2\t1\ncat\t1:1:1\n')],
-    ['missing row', gzipSync('PM-CADENCE\t1\t2\ncat\t1:1:1\n')],
-    ['duplicate key', gzipSync('PM-CADENCE\t1\t2\ncat\t1:1:1\ncat\t1:1:1\n')],
-    ['invalid stress', gzipSync('PM-CADENCE\t1\t1\ncat\t3:1:1\n')],
+    ['wrong version', gzipSync('PM-CADENCE\t3\t1\ncat\t1:1:1:T\n')],
+    ['missing row', gzipSync('PM-CADENCE\t2\t2\ncat\t1:1:1:T\n')],
+    ['duplicate key', gzipSync('PM-CADENCE\t2\t2\ncat\t1:1:1:T\ncat\t1:1:1:T\n')],
+    ['missing final phoneme', gzipSync('PM-CADENCE\t2\t1\ncat\t1:1:1\n')],
+    ['invalid stress', gzipSync('PM-CADENCE\t2\t1\ncat\t3:1:1:T\n')],
   ])('clears a failed decode for retry (%s)', async (_reason, bytes) => {
     const read = jest.fn().mockResolvedValueOnce(bytes)
-      .mockResolvedValueOnce(gzipSync('PM-CADENCE\t1\t1\ncat\t1:1:1\n'));
+      .mockResolvedValueOnce(gzipSync('PM-CADENCE\t2\t1\ncat\t1:1:1:T\n'));
     const load = createCadenceDictionaryLoader(read);
     await expect(load()).rejects.toThrow();
     expect((await load()).has('cat')).toBe(true);

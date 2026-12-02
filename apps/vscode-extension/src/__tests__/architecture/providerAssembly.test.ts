@@ -628,7 +628,7 @@ describe('app-shell provider assembly', () => {
     expect(cadence).toBeGreaterThan(-1);
     expect(adapter).toBeGreaterThan(cadence);
     expect(source.slice(cadence, adapter)).toMatch(
-      /\(\) => platform\.fileSystem\.readFile\(path\.join\(context\.extensionPath, 'resources', 'cadence', 'pronunciations\.v1\.tsv\.gz'\)\),\s*readWorkspaceCadencePronunciations/
+      /\(\) => platform\.fileSystem\.readFile\(path\.join\(context\.extensionPath, 'resources', 'cadence', 'pronunciations\.v2\.tsv\.gz'\)\),\s*readWorkspaceCadencePronunciations/
     );
     expect(bundle).toBeGreaterThan(adapter);
     expect(source.slice(adapter, source.indexOf(');', adapter))).toMatch(

@@ -10,8 +10,8 @@ describe('workspace pronunciation lists', () => {
     const name = "Éloïse’s";
     const spelling = name.normalize('NFD').toUpperCase().replace('’', "'");
     const result = parseCadenceOverrides({ [spelling]: 'EY1 L OW2 IY0 S', ['March-Hare']: 'M AA1 R CH' });
-    expect(result.get(normalizeCadenceWord(name))).toEqual({ stress: '120', initial: 0, final: 1 });
-    expect(result.get('march-hare')).toEqual({ stress: '1', initial: 1, final: 2 });
+    expect(result.get(normalizeCadenceWord(name))).toEqual({ stress: '120', initial: 0, final: 1, lastPhoneme: 'S' });
+    expect(result.get('march-hare')).toEqual({ stress: '1', initial: 1, final: 2, lastPhoneme: 'CH' });
   });
 
   it('takes the first valid pronunciation per normalized key and ignores individual malformed entries', () => {
@@ -23,8 +23,8 @@ describe('workspace pronunciation lists', () => {
     ]);
     const list = parseCadenceOverrides(entries);
     expect([...list]).toEqual([
-      ['dinah', { stress: '10', initial: 1, final: 0 }],
-      ['constructor', { stress: '010', initial: 1, final: 0 }]
+      ['dinah', { stress: '10', initial: 1, final: 0, lastPhoneme: 'AH0' }],
+      ['constructor', { stress: '010', initial: 1, final: 0, lastPhoneme: 'ER0' }]
     ]);
     for (const value of [undefined, null, 4, 'Dinah', ['D AY1 N AH0']]) {
       expect(parseCadenceOverrides(value).size).toBe(0);
@@ -35,7 +35,7 @@ describe('workspace pronunciation lists', () => {
     const max = '𐐨'.repeat(limits.nameCharacters);
     const phones = ['AY1', ...Array<string>(limits.phonemes - 1).fill('N')].join(' ');
     expect([...parseCadenceOverrides({ [max]: phones, [max + 'x']: 'AY1', over: phones + ' N' })])
-      .toEqual([[max, { stress: '1', initial: 0, final: limits.phonemes - 1 }]]);
+      .toEqual([[max, { stress: '1', initial: 0, final: limits.phonemes - 1, lastPhoneme: 'N' }]]);
   });
 
   it('considers only the first bounded set of own entries, without retaining a previous project', () => {
@@ -65,6 +65,6 @@ describe('workspace pronunciation lists', () => {
     const generated = help('settings').split('## Setting cadence pronunciations\n')[1].split('\n## ')[0];
     const inline = JSON.parse(/`(\{.*?\})`/.exec(generated)![1]);
     expect(inline).toEqual(sample[key]);
-    expect([...parseCadenceOverrides(sample[key])]).toEqual([['dinah', { stress: '10', initial: 1, final: 0 }]]);
+    expect([...parseCadenceOverrides(sample[key])]).toEqual([['dinah', { stress: '10', initial: 1, final: 0, lastPhoneme: 'AH0' }]]);
   });
 });

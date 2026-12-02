@@ -33,6 +33,62 @@ it('uses the tag to select attested noun and verb readings of the same spelling'
   expect(present.twin).toBe('F1:S1');
 });
 
+it.each(["'", '’'])('derives possessives with %s from project and dictionary phonemes', apostrophe => {
+  const names = { quillaby: 'K W IH1 L AH0 B IY0' };
+  const [listed, dictionaryWord, sibilant] = scan(
+    `Quillaby${apostrophe}s stone. Woodpecker${apostrophe}s stone. Walrus${apostrophe}s stone.`, 1, names);
+  expect(listed.words[0]).toMatchObject({ stress: '100', origin: 'project' });
+  expect(listed.pileups.map(row => row.consonants)).toEqual([3]); // Z | S T
+  expect(dictionaryWord.words[0]).toMatchObject({ stress: '120', origin: 'dictionary' });
+  expect(dictionaryWord.pileups.map(row => row.consonants)).toEqual([3]); // Z | S T
+  expect(sibilant.words[0]).toMatchObject({ stress: '100', origin: 'dictionary' });
+  expect(sibilant.pileups.map(row => row.consonants)).toEqual([3]); // IH0 Z | S T
+});
+
+it.each(['S', 'Z', 'SH', 'ZH', 'CH', 'JH'])('adds a weak beat when the last project phoneme is %s', ending => {
+  const [line] = scan('Quillaby’s.', 1, { quillaby: `K IH1 ${ending}` });
+  expect(line.words[0]).toMatchObject({ stress: '10', origin: 'project' });
+  expect(line.terminal).toBe('weak');
+});
+
+it('prefers an exact possessive entry and preserves an unknown base or an entry without phonemes', () => {
+  const [exact] = scan('Quillaby’s.', 1, { quillaby: 'K IH1 S', ["quillaby's"]: 'K IH2' });
+  expect(exact.words[0]).toMatchObject({ stress: '2', origin: 'project' });
+  const [unknown] = scan('Quillaby’s.');
+  expect(unknown.words[0].origin).toBe('fallback');
+  expect(unknown.stress).toMatch(/^\?+$/);
+  const [stressOnly] = scanCadenceSource('Quillaby’s stone.', 1, dictionary,
+    new Map([['quillaby', { stress: '100', initial: 0, final: 0 }]]));
+  expect(stressOnly.words[0]).toMatchObject({ stress: '100', origin: 'project' });
+  expect(stressOnly.pileups).toEqual([]);
+});
+
+it.each([["'", "'"], ['‘', '’']])('keeps an unquoted plural possessive unknown and reads %swords%s in quotes', (open, close) => {
+  const text = `The actors${close} house. ${open}The actors${close} left. ${open}That's the actors${close} room,${close} she said.`;
+  const [possessive, quoted, dialogue] = scan(text, 1, { actors: 'AE2 K T ER0 Z' });
+  const plural = possessive.words[1];
+  expect(text.slice(plural.start, plural.end)).toBe('actors' + close);
+  expect(plural.origin).toBe('fallback');
+  expect(quoted.words[1]).toMatchObject({ stress: '20', origin: 'project' });
+  expect(dialogue.words[2].origin).toBe('fallback');
+  expect(text.slice(dialogue.words[2].start, dialogue.words[2].end)).toBe('actors' + close);
+});
+
+it.each(['-', '‐'])('resolves compounds with %s as whole words first, then combines only complete isolated readings', hyphen => {
+  const text = `Well${hyphen}known. Tea${hyphen}cup. She${hyphen}cup. Tea${hyphen}Quillaby.`;
+  const [whole, parts, undemoted, unknown] = scan(text, 1, { well: 'W EH0 L' });
+  expect(whole.words).toHaveLength(1);
+  expect(whole.words[0]).toMatchObject({ stress: '11', origin: 'dictionary' });
+  expect(parts.words).toHaveLength(1);
+  expect(parts.words[0]).toMatchObject({ stress: '11', origin: 'dictionary' });
+  expect(undemoted.words[0]).toMatchObject({ stress: '11', origin: 'dictionary' });
+  expect(unknown.words).toHaveLength(1);
+  expect(unknown.words[0].origin).toBe('fallback');
+  expect(unknown.stress).toMatch(/^\?+$/);
+  const [mixed] = scan(`Tea${hyphen}Quillaby.`, 1, { quillaby: 'K W IH1 L AH0 B IY0' });
+  expect(mixed.words[0]).toMatchObject({ stress: '1100', origin: 'project' });
+});
+
 it('demotes function words and auxiliaries in context while retaining lexical verbs', () => {
   const [lexicalHave, auxiliaryHave, doQuestion] = scan('She has tea. She has already seen him. Did you do it?');
   expect(lexicalHave.words.map(word => word.stress)).toEqual(['0', '1', '1']);

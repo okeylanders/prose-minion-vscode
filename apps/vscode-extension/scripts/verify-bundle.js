@@ -36,9 +36,9 @@ console.log(`[verify-bundle] OK — ${required.length} sentinel Tailwind utiliti
 
 const app = path.resolve(__dirname, '..');
 const cadence = path.join(app, 'resources/cadence');
-const table = fs.readFileSync(path.join(cadence, 'pronunciations.v1.tsv.gz'));
+const table = fs.readFileSync(path.join(cadence, 'pronunciations.v2.tsv.gz'));
 const text = require('node:zlib').gunzipSync(table).toString('utf8');
-if (!text.startsWith('PM-CADENCE\t1\t126046\n') || !text.includes('\nrecord\t01:1:2\t10:1:1\t01:1:2\n')) {
+if (!text.startsWith('PM-CADENCE\t2\t126046\n') || !text.includes('\nrecord\t01:1:2:D\t10:1:1:D\t01:1:2:D\n')) {
   throw new Error('[verify-bundle] Invalid compact table for the pinned CMUdict version');
 }
 

@@ -540,7 +540,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     editor: editorContext
   });
   const cadence = new CadenceService(
-    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v1.tsv.gz')),
+    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v2.tsv.gz')),
     readWorkspaceCadencePronunciations
   );
   const workshopMeasures = new ProjectWorkshopMeasures(

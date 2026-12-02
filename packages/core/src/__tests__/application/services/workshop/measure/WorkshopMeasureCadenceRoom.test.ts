@@ -16,7 +16,7 @@ const name = 'Quennera';
 const passage = name + ' glides.';
 const path = 'Drafts/PrivateCadenceChapter.md';
 const missingPath = 'Drafts/UnlistedCadenceChapter.md';
-const table = gzipSync('PM-CADENCE\t1\t1\nglides\t1:2:2\n');
+const table = gzipSync('PM-CADENCE\t2\t1\nglides\t1:2:2:Z\n');
 
 function room(readAsset: (() => Promise<Uint8Array>) | null = async () => table) {
   const cadence = readAsset ? new CadenceService(readAsset, () => ({ [name]: 'K W EH1 N ER0 AH0' })) : undefined;
