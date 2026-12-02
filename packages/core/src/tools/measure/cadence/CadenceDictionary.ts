@@ -5,6 +5,7 @@ export interface CadencePronunciation {
   readonly stress: string;
   readonly initial: number;
   readonly final: number;
+  /** Absent for a stress-only project reading, whose zero edge counts carry no sound evidence. */
   readonly lastPhoneme?: string;
 }
 

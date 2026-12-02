@@ -2,10 +2,24 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
   CADENCE_PRONUNCIATION_LIMITS as limits,
-  normalizeCadenceWord, parseCadenceOverrides
+  isCadencePronunciationName, normalizeCadenceWord, parseCadenceOverrides, parseCadencePronunciation
 } from '@/tools/measure/cadence/cadencePronunciations';
 
 describe('workspace pronunciation lists', () => {
+  it('reads bounded stress patterns alongside ARPABET and shares name validation with the writer', () => {
+    const result = parseCadenceOverrides({ quillaby: ' 1\t0   2 ', zella: 'Z EH1 L AH0' });
+    expect(result.get('quillaby')).toEqual({ stress: '102', initial: 0, final: 0 });
+    expect(result.get('zella')).toEqual({ stress: '10', initial: 1, final: 0, lastPhoneme: 'AH0' });
+    const max = Array<string>(limits.phonemes).fill('0').join(' ');
+    expect(parseCadencePronunciation(max)?.stress).toBe('0'.repeat(limits.phonemes));
+    for (const invalid of [max + ' 1', '10', '1 3', '1 AE0', 'S 1', '', '   ', [], null]) {
+      expect(parseCadencePronunciation(invalid)).toBeUndefined();
+    }
+    expect(isCadencePronunciationName('Éloïse’s')).toBe(true);
+    expect(isCadencePronunciationName('Two words')).toBe(false);
+    expect(isCadencePronunciationName('𐐀'.repeat(limits.nameCharacters + 1))).toBe(false);
+  });
+
   it('uses normalized Unicode names and preserves primary, secondary and unstressed vowels and edge consonants', () => {
     const name = "Éloïse’s";
     const spelling = name.normalize('NFD').toUpperCase().replace('’', "'");

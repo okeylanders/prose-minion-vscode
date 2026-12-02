@@ -123,6 +123,28 @@ it('demotes function words and auxiliaries in context while retaining lexical ve
   });
 });
 
+it('uses project stress for words and possessives without assigning consonants to an unknown edge', () => {
+  const names = { quillaby: '2 0 1' };
+  for (const word of ['Quillaby', "Quillaby's", 'Quillaby’s']) {
+    const [row] = scan(`Next ${word} stone.`, 1, names);
+    expect(row.words[1]).toMatchObject({ origin: 'project', stress: '201' });
+    expect(row.pileups).toEqual([]);
+  }
+  const [first, second] = scan('Quillaby. Quillaby.', 1, names);
+  expect(second).toMatchObject({ twin: first.id, terminal: 'stressed', syllables: 3, stress: '201' });
+});
+
+it('retains known compound edges and breaks a consonant run that reaches a stress-only part', () => {
+  const names = { quillaby: '1 0 0' };
+  const [knownLeft, knownRight, unknownRight, unknownLeft] = scan(
+    "Next stone-Quillaby stone. Next Quillaby-next stone. Quillaby-hmm's stone. Next hmm-Quillaby.", 1, names);
+  expect(knownLeft.pileups.map(row => row.consonants)).toEqual([5]); // K S T | S T
+  expect(knownRight.pileups.map(row => row.consonants)).toEqual([5]); // K S T | S T
+  expect(unknownRight.words[0]).toMatchObject({ stress: '100', origin: 'project' });
+  expect(unknownRight.pileups).toEqual([]);
+  expect(unknownLeft.pileups).toEqual([]);
+});
+
 it('computes twins within a source and treats known secondary stress as stressed', () => {
   const text = 'He went to her. She sat with him.';
   const [first, second] = scan(text, 4, { sat: 'S AE2 T' });
