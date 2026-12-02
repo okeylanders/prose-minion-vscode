@@ -42,21 +42,26 @@ export function cadenceTaggedWords(text: string): TaggedWord[] {
       singleQuoted = surface === '‘' || (surface === "'" && !singleQuoted && /\S/.test(text.charAt(spelling.lastIndex)));
       continue;
     }
-    if (/s$/i.test(surface) && /['’]/.test(text.charAt(spelling.lastIndex))) {
-      while (!nextQuote.done && nextQuote.value.index! <= spelling.lastIndex) {
-        nextQuote = quoteMarks.next();
-      }
-      // In ‘the girls’ room,’ the later mark closes the quotation. In ‘the girls’ this one does.
-      if (!singleQuoted || (nextQuote.value?.[1] && /\s/.test(text.charAt(spelling.lastIndex + 1)))) {
-        spelling.lastIndex++;
-      }
-    }
-    const end = spelling.lastIndex;
     while (cursor < tokens.length && tokens[cursor].offset! < start) {
       cursor++;
     }
     const first = tokens[cursor];
-    const tag = first && first.offset! < end ? first : undefined;
+    const tag = first && first.offset! < spelling.lastIndex ? first : undefined;
+    if (/s$/i.test(surface) && /['’]/.test(text.charAt(spelling.lastIndex))) {
+      while (!nextQuote.done && nextQuote.value.index! <= spelling.lastIndex) {
+        nextQuote = quoteMarks.next();
+      }
+      let afterMark = cursor;
+      while (afterMark < tokens.length && tokens[afterMark].offset! <= spelling.lastIndex) {
+        afterMark++;
+      }
+      // A later apostrophe can itself be possessive. Inside quotes, look for a noun with a following noun phrase.
+      const possessivePhrase = tag?.pos.startsWith('NN') && /^(?:NN|JJ|CD|VBG|VBN)/.test(tokens[afterMark]?.pos ?? '');
+      if (!singleQuoted || (nextQuote.value?.[1] && possessivePhrase)) {
+        spelling.lastIndex++;
+      }
+    }
+    const end = spelling.lastIndex;
     const key = normalizeCadenceWord(text.slice(start, end));
     words.push({ start, end, key, pos: tag?.pos ?? '', head: tag?.normal ?? key });
   }

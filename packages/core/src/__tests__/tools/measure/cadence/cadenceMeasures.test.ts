@@ -74,6 +74,19 @@ it.each([["'", "'"], ['‘', '’']])('keeps an unquoted plural possessive unkno
   expect(text.slice(dialogue.words[2].start, dialogue.words[2].end)).toBe('actors' + close);
 });
 
+it.each([["'", "'"], ['‘', '’']])('closes %squoted words%s before a later plural possessive', (open, close) => {
+  for (const quoted of ['this', 'actors']) {
+    const text = `He used ${open}${quoted}${close} in the girls${close} room.`;
+    const [sentence] = scan(text);
+    const reading = (index: number) => {
+      const { start, end, origin } = sentence.words[index];
+      return [text.slice(start, end), origin];
+    };
+    expect(reading(2)).toEqual([quoted, 'dictionary']);
+    expect(reading(5)).toEqual(['girls' + close, 'fallback']);
+  }
+});
+
 it.each(['-', '‐'])('resolves compounds with %s as whole words first, then combines only complete isolated readings', hyphen => {
   const text = `Well${hyphen}known. Tea${hyphen}cup. She${hyphen}cup. Tea${hyphen}Quillaby.`;
   const [whole, parts, undemoted, unknown] = scan(text, 1, { well: 'W EH0 L' });
