@@ -1,7 +1,7 @@
 # Feature: Read Aloud, Measured Cadence for Prose
 
 **Date Identified:** 2026-11-20
-**Status:** The cadence engine and its follow-ups shipped to `release/v2.18.0` in [#345](https://github.com/okeylanders/prose-minion-vscode/pull/345) and [#349](https://github.com/okeylanders/prose-minion-vscode/pull/349). Okey approved Fable's sidebar design and Listen prompt on 2026-12-01, including Q1–Q10. Sprint C is underway on `epic/cadence-sidebar`. [Design](design.md) · [Sidebar ADR](../../../docs/adr/2026-12-02-cadence-sidebar.md) · [Implementation runway](runway.md)
+**Status:** The cadence engine and lookup follow-ups shipped in [#345](https://github.com/okeylanders/prose-minion-vscode/pull/345) and [#349](https://github.com/okeylanders/prose-minion-vscode/pull/349). The Cadence sidebar, including free measurement, workspace pronunciations and priced Listen readings, shipped to `release/v2.18.0` in [#355](https://github.com/okeylanders/prose-minion-vscode/pull/355) from Fable’s approved design. [Design](design.md) · [Packaged sidebar comparisons](../../../docs/pr-reviews/evidence/cadence-sidebar/README.md) · [Release review](../../../docs/pr-reviews/cadence-sidebar-2.18-release-pr-355.md)
 **Priority:** Medium
 **Origin:** Okey, 2026-11-20, after a Workshop exchange where reading a line aloud made him add a syllable
 

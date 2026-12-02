@@ -1,6 +1,6 @@
 # Cadence sidebar focus and status follow-ups
 
-Identified and reviewed December 2, 2026. All four findings are deferred at priority P3. The independent reviewer approved release head `e486b5e87f6284ec2031d71143252808112d1359` with these follow-ups. [Release verdict](https://github.com/okeylanders/prose-minion-vscode/pull/355#issuecomment-7361568850)
+Identified and reviewed December 2, 2026. All four findings are deferred at priority P3. The independent reviewer recorded these follow-ups on `e486b5e87f6284ec2031d71143252808112d1359`. [Initial ledger](https://github.com/okeylanders/prose-minion-vscode/pull/355#issuecomment-7361568850) · [Superseding verdict](https://github.com/okeylanders/prose-minion-vscode/pull/355#issuecomment-7361616177)
 
 | ID | Current behavior | Completion criterion |
 | --- | --- | --- |
