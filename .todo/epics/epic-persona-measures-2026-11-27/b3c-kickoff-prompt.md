@@ -23,7 +23,9 @@ A name in the project's pronunciation list, or a word in the dictionary, comes b
   - Otherwise the stress is unchanged, and the `'s` adds one consonant at the word's right edge, for pileups.
   - Read the sound from the base's phonemes.
   - A project entry with no phonemes, if there is such a form, adds no syllable and no consonant. Say so in a comment.
-- **A plural possessive** (`the Quillabys’ house`) is out of scope. Leave it unknown and state the limit in the help.
+- **A plural possessive is read as its plural, exactly as `release/v2.18.0` reads it.** Corrected 2026-12-02, after #349's review (D-1). The first wording, "leave it unknown", meant "add no support for it", not "make known words unknown".
+  - The tokenizer doesn't extend a word over a trailing `'` or `’`, so `girls'` looks up `girls` and takes its dictionary stress. An unlisted plural name such as `Quillabys’` stays unknown because `Quillabys` isn't in the list.
+  - The help says: "A plural possessive is read as its plural, so an unlisted plural name stays unknown."
 - **Tests:**
   - a listed name;
   - a dictionary word;
