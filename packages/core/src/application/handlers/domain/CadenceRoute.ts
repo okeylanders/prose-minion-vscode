@@ -51,15 +51,17 @@ export class CadenceRoute {
   private readonly listen: CadenceListenRoute;
   private readonly projects = new Map<string, HeldProject>();
   private source?: SourceRequest;
+  private lastFileRevision?: string;
   private pendingMeasure?: { source: SourceRequest['source']; previous?: string };
   private subscription?: PlatformDisposable;
   private refresh?: ReturnType<typeof setTimeout>;
   private sheet?: Sheet;
+  private pendingWrites = 0;
   private generation = 0;
   private disposed = false;
 
   constructor(private readonly deps: CadenceRouteDeps, private readonly postMessage: MessageTransport) {
-    this.listen = new CadenceListenRoute(deps.listen, postMessage);
+    this.listen = new CadenceListenRoute(deps.listen, postMessage, () => this.pendingWrites === 0);
   }
 
   registerRoutes(router: MessageRouter): void {
@@ -121,28 +123,31 @@ export class CadenceRoute {
       if (this.refresh === undefined) {
         this.refresh = setTimeout(() => {
           this.refresh = undefined;
-          this.preview();
+          this.preview(true);
         }, previewIntervalMs);
       }
     });
     this.preview();
   }
 
-  private preview(): void {
+  private preview(onlyIfChanged = false): void {
     if (!this.source || this.disposed) { return; }
     const { source, requestId } = this.source;
     let preview;
     try {
       preview = this.deps.snapshots.sourcePreview(source === 'file' ? 'activeFile' : 'selection');
     } catch {
+      this.lastFileRevision = undefined;
       this.send({ type: MessageType.CADENCE_SOURCE, source: 'extension.metrics', timestamp: Date.now(),
         payload: { requestId, source, status: 'refused', reason: 'unavailable', message: 'The editor source could not be read. Try again.' } });
       return;
     }
+    if (onlyIfChanged && preview?.fileRevision && preview.fileRevision === this.lastFileRevision) { return; }
+    this.lastFileRevision = preview?.fileRevision;
     let payload: CadenceSourceMessage['payload'];
     if (!preview) {
       payload = { source, requestId, status: 'refused', reason: 'noEditor', message: 'No file is open. Open a file, then Measure.' };
-    } else if (source === 'selection' && preview.bytes === 0) {
+    } else if (source === 'selection' && 'bytes' in preview && preview.bytes === 0) {
       payload = { source, requestId, preview, status: 'refused', reason: 'emptySelection', message: 'Nothing is selected. Select a passage in the editor, then Measure.' };
     } else {
       payload = { source, requestId, status: 'ready', preview };
@@ -223,6 +228,12 @@ export class CadenceRoute {
     const { requestId, snapshotId } = payload;
     const project = this.projects.get(snapshotId);
     if (!project || !this.deps.snapshots.lookup(snapshotId)) { this.action({ requestId, ...expired }); return; }
+    const writing = payload.intent === 'save' || payload.intent === 'remove';
+    if (writing && this.listen.running) {
+      this.action({ requestId, status: 'refused', reason: 'listenRunning', message: 'Wait for the reading, or Stop.' });
+      return;
+    }
+    if (writing) { this.pendingWrites++; }
     try {
       if (payload.intent === 'open') {
         this.open(payload, project);
@@ -244,23 +255,42 @@ export class CadenceRoute {
       this.sheet = undefined;
       const outcome = payload.intent === 'remove' ? await this.deps.writer.remove(sheet.edit) :
         await this.deps.writer.save(sheet.edit, payload.pattern);
-      if (generation !== this.generation) { this.action({ requestId, status: 'superseded' }); return; }
       if (outcome.kind === 'refused') {
+        if (generation !== this.generation) { this.action({ requestId, status: 'superseded' }); return; }
         this.sheet ??= sheet;
         this.action({ requestId, status: 'refused', reason: outcome.reason, message: outcome.message });
         return;
       }
-      const result = await this.deps.snapshots.remeasure(snapshotId);
-      if (generation !== this.generation || result.status === 'superseded') {
-        this.action({ requestId, status: 'superseded' });
-      } else if (result.status === 'refused') {
-        this.action({ requestId, ...result });
-      } else {
-        this.action({ requestId, status: outcome.kind, target: sheet.target, snapshot: result.snapshot, project: this.project(result.snapshot, project) });
-      }
+      await this.refreshAfterWrite(requestId, sheet, project, generation, outcome.kind);
     } catch {
       this.action({ requestId, status: 'refused', reason: 'writeFailed', message: 'The project pronunciation list could not be updated. Check Workspace Settings and try again.' });
+    } finally {
+      if (writing) { this.pendingWrites--; }
     }
+  }
+
+  /** The workspace write is already durable. A failure reading the passage or
+   * refreshing the project list must neither revive its handle nor invite another write. */
+  private async refreshAfterWrite(requestId: string, sheet: Sheet, project: HeldProject, generation: number,
+    outcome: 'saved' | 'removed'): Promise<void> {
+    const { snapshotId, target } = sheet;
+    if (generation === this.generation) {
+      try {
+        const result = await this.deps.snapshots.remeasure(snapshotId);
+        if (generation === this.generation && result.status === 'measured') {
+          const list = this.project(result.snapshot, project);
+          this.action({ requestId, status: outcome, target, snapshot: result.snapshot, project: list });
+          return;
+        }
+      } catch {
+        // The scanner or projection may fail after the writer has returned success.
+      }
+    }
+    this.projects.delete(snapshotId);
+    if (this.sheet?.snapshotId === snapshotId) { this.sheet = undefined; }
+    if (this.pendingMeasure?.previous === snapshotId) { this.pendingMeasure.previous = undefined; }
+    if (this.listen.measurement === snapshotId) { this.listen.setSnapshot(undefined); }
+    this.action({ requestId, status: 'refreshRequired', outcome, snapshotId });
   }
 
   private open({ requestId, snapshotId, target: requested }: Open, project: HeldProject): void {

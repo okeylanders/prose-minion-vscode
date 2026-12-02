@@ -21,14 +21,19 @@
  * have changed. `getActiveSelection()` and its remembered selection are
  * untouched; its callers' paste verification depends on them.
  */
+import { randomUUID } from 'node:crypto';
 import { posix } from 'path';
 import * as vscode from 'vscode';
 import type { CadenceEditor, CadenceEditorCapture, CadenceSourceChoice } from '@prose-minion/core';
 import { ActiveSelectionInfo, EditorContext, toInclusiveLineRange } from '@prose-minion/core';
 
+function cadenceFileName(document: vscode.TextDocument): string {
+  return document.isUntitled ? 'Untitled' : posix.basename(document.uri.path);
+}
+
 function selectionInfo(editor: vscode.TextEditor): ActiveSelectionInfo {
   const selection = editor.selection;
-  const text = editor.document.getText(selection);
+  const text = selection.isEmpty ? '' : editor.document.getText(selection);
   const isEmpty = selection.isEmpty || text.length === 0;
   const lineRange = isEmpty
     ? undefined
@@ -62,13 +67,14 @@ class LiveCadenceCapture implements CadenceEditorCapture {
 
   constructor(
     readonly document: vscode.TextDocument,
+    readonly fileRevision: string,
     private readonly source: CadenceSourceChoice,
     readonly text: string,
     readonly startUtf16: number,
     private readonly release: (capture: LiveCadenceCapture) => void
   ) {
     this.uriString = document.uri.toString();
-    this.fileName = document.isUntitled ? 'Untitled' : posix.basename(document.uri.path);
+    this.fileName = cadenceFileName(document);
     this.version = document.version;
     this.observedVersion = document.version;
     this.liveStart = startUtf16;
@@ -142,6 +148,7 @@ class LiveCadenceCapture implements CadenceEditorCapture {
 
 export class VsCodeEditorContext implements EditorContext, CadenceEditor, vscode.Disposable {
   private readonly captures = new Set<LiveCadenceCapture>();
+  private readonly fileRevisions = new WeakMap<vscode.TextDocument, { version: number; id: string }>();
   private lastSelection?: ActiveSelectionInfo;
   /** The last editor-area text editor that had focus; a webview tab taking focus leaves it standing. */
   private lastEditor?: vscode.TextEditor;
@@ -219,13 +226,27 @@ export class VsCodeEditorContext implements EditorContext, CadenceEditor, vscode
     return selectionInfo(editor);
   }
 
+  private revisionOf(document: vscode.TextDocument): string {
+    const known = this.fileRevisions.get(document);
+    if (known?.version === document.version) { return known.id; }
+    const revision = { version: document.version, id: randomUUID() };
+    this.fileRevisions.set(document, revision);
+    return revision.id;
+  }
+
+  cadenceFileMetadata(): ReturnType<CadenceEditor['cadenceFileMetadata']> {
+    const document = this.lastEditor?.document;
+    if (!document || document.isClosed) { return undefined; }
+    return { fileName: cadenceFileName(document), fileRevision: this.revisionOf(document) };
+  }
+
   captureCadenceSource(source: CadenceSourceChoice): CadenceEditorCapture | undefined {
     const editor = this.lastEditor;
     if (!editor || editor.document.isClosed) { return undefined; }
     const document = editor.document;
     const selection = source === 'selection' ? editor.selection : undefined;
     const capture = new LiveCadenceCapture(
-      document, source, document.getText(selection), selection ? document.offsetAt(selection.start) : 0,
+      document, this.revisionOf(document), source, document.getText(selection), selection ? document.offsetAt(selection.start) : 0,
       item => this.captures.delete(item)
     );
     this.captures.add(capture);

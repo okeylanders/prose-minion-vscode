@@ -10,7 +10,7 @@ import { useCadenceListen } from './useCadenceListen';
 
 export type CadenceOverlay = 'twins' | 'sags' | 'breaths' | 'pileups';
 export type CadenceOverlays = Record<CadenceOverlay, boolean>;
-export type CadenceActionNotice = { status: 'success' | 'refused'; message: string };
+export type CadenceActionNotice = { status: 'success' | 'refused' | 'refreshRequired'; message: string };
 
 export interface CadencePersistence {
   cadenceSource: CadenceSourceMode;
@@ -45,7 +45,8 @@ function matchesPreview(refusal: MeasureRefusal, preview: CadenceSourcePayload):
   if (preview.status === 'refused') { return refusal.reason === preview.reason; }
   const a = refusal.source;
   const b = preview.preview;
-  return !!a && a.choice === b.choice && a.fileName === b.fileName && a.startLine === b.startLine
+  if (b.choice === 'activeFile' && b.fileRevision) { return a?.fileRevision === b.fileRevision; }
+  return !!a && 'bytes' in b && a.choice === b.choice && a.fileName === b.fileName && a.startLine === b.startLine
     && a.endLine === b.endLine && a.words === b.words && a.bytes === b.bytes;
 }
 
@@ -71,7 +72,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   const [sheet, setSheet] = React.useState<CadencePronunciationSheetView>();
   const [editIntent, setEditIntent] = React.useState<EditRequest['intent']>();
   const [actionNotice, setActionNotice] = React.useState<CadenceActionNotice>();
-  const [focusRequest, setFocusRequest] = React.useState<{ target: CadencePronunciationTarget; sequence: number }>();
+  const [focusRequest, setFocusRequest] = React.useState<{ target: CadencePronunciationTarget | { kind: 'measure' }; sequence: number }>();
 
   const [prefix] = React.useState(() => 'cadence-' + Math.random().toString(36).slice(2));
   const sequence = React.useRef(0);
@@ -190,6 +191,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
 
   const requestEdit = React.useCallback((target: CadencePronunciationTarget, command: EditCommand, removeAfterOpen = false) => {
     if (!live.current || !heldId.current || measureId.current) { return; }
+    if ((removeAfterOpen || command.intent !== 'open') && isListenRunning()) { return; }
     const requestId = nextId();
     const snapshotId = heldId.current;
     edit.current = { requestId, target, intent: removeAfterOpen ? 'openForRemove' : command.intent };
@@ -199,7 +201,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     setFocusRequest(undefined);
     if (command.intent === 'open') { setSheet(undefined); }
     post(MessageType.CADENCE_EDIT_PRONUNCIATION, { requestId, snapshotId, ...command });
-  }, [nextId, post]);
+  }, [nextId, post, isListenRunning]);
 
   const openSheet = React.useCallback((target: CadencePronunciationTarget) => {
     if (!isWriting(edit.current?.intent)) { requestEdit(target, { intent: 'open', target }); }
@@ -255,6 +257,17 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
       setSheet(undefined);
       restoreFocus(pending.target);
       setActionNotice({ status: 'success', message: payload.status === 'saved' ? 'Pronunciation saved.' : 'Pronunciation removed.' });
+    } else if (payload.status === 'refreshRequired' &&
+        ((payload.outcome === 'saved' && pending.intent === 'save') || (payload.outcome === 'removed' && pending.intent === 'remove'))) {
+      setSheet(undefined);
+      if (heldId.current === payload.snapshotId) {
+        heldId.current = undefined;
+        utility.current = undefined;
+        setMeasurement(undefined);
+        setProject(undefined);
+        setFocusRequest({ target: { kind: 'measure' }, sequence: ++sequence.current });
+      }
+      setActionNotice({ status: 'refreshRequired', message: `Pronunciation ${payload.outcome}. Measure again to refresh the passage.` });
     } else if (payload.status === 'refused') {
       setActionNotice({ status: 'refused', message: payload.message });
     }

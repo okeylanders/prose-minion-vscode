@@ -33,7 +33,9 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     if (!focusRequest || !panel.current) { return; }
     const { target } = focusRequest;
     let control: HTMLElement | undefined | null;
-    if (target.kind === 'word') {
+    if (target.kind === 'measure') {
+      control = panel.current.querySelector<HTMLElement>('[data-cadence-measure]');
+    } else if (target.kind === 'word') {
       control = panel.current.querySelector<HTMLElement>(`[data-cadence-word="${target.sentenceId}/${target.wordOrdinal}"]`);
     } else {
       const edits = Array.from(panel.current.querySelectorAll<HTMLElement>('[data-cadence-entry]'));
@@ -44,6 +46,11 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     control?.focus();
   }, [focusRequest]);
   const reading = cadence.listenReading;
+  let earlierNotice: string | undefined;
+  if (cadence.earlierReading) {
+    earlierNotice = measurement && reading?.textIdentity !== measurement.textIdentity
+      ? 'Read from an earlier version of this text' : 'Read from an earlier measurement of this text';
+  }
   const readingActive = !!modelsSettings && (cadence.listenRun === 'running' || cadence.listenRun === 'stopping');
   const [claimFocus, setClaimFocus] = React.useState<number>();
   const claimRefs = React.useMemo(() => {
@@ -83,7 +90,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     if (readingActive) { message = cadence.listenRun === 'stopping' ? 'Stopping.' : 'Listening.'; }
     else if (cadence.listenResult?.status === 'failed') { /* The visible alert announces the failure. */ }
     else if (cited?.length) { message = `Claim ${lit}. Showing ${cited.length === 1 ? 'sentence' : 'sentences'} ${cited.join(', ')}.`; }
-    else if (cadence.earlierReading) { message = 'Read from an earlier version of this text'; }
+    else if (earlierNotice) { message = earlierNotice; }
     else if (lastLit) { message = 'Claim cleared.'; }
     else if (cadence.listenResult?.status === 'stopped') { message = stoppedMessage; }
     else if (cadence.priceChanged) { message = 'The price changed. Check it, then Listen.'; }
@@ -92,7 +99,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
         : reading.claims.length ? `Reading complete. ${countLabel(reading.claims.length, 'claim')}.` : 'Reading complete. No claims.';
     }
     setAnnouncement(message);
-  }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, cadence.listenResult, cadence.priceChanged]);
+  }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, earlierNotice, cadence.listenResult, cadence.priceChanged]);
   const openWord = (sentenceId: string, wordOrdinal: number) => cadence.openSheet({ kind: 'word', sentenceId, wordOrdinal });
   const source = refusal ? refusal.source : cadence.preview?.preview;
   const counts = React.useMemo(() => {
@@ -109,8 +116,9 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     return { syllables, unknown: [...unknown.entries()] };
   }, [measurement]);
   const editSheet = sheet && <CadencePronunciationSheet key={sheet.editId} sheet={sheet} storedCount={project?.storedCount ?? 0}
-    busy={cadence.editing} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
-  const initial = !cadence.measuring && !measurement && !refusal;
+    busy={cadence.editing} reading={readingActive} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
+  const refreshRequired = actionNotice?.status === 'refreshRequired';
+  const initial = !cadence.measuring && !measurement && !refusal && !refreshRequired;
   return <div ref={panel} className="pm-cad-panel" onKeyDown={event => {
     if (event.key === 'Escape') {
       if (sheet) { event.stopPropagation(); cadence.closeSheet(); }
@@ -121,10 +129,10 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
       <span className="field-label">Read:</span>
       <TabBar<CadenceSourceMode> tabs={choices} activeTab={cadence.choice} onTabChange={cadence.setChoice} ariaLabel="What Cadence reads" />
       {source && <p className="pm-cad-source-line"><b>{source.fileName}</b>{source.label.slice(source.fileName.length)}</p>}
-      <div className="pm-ps-actions"><button type="button" className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation || readingActive}
+      <div className="pm-ps-actions"><button type="button" data-cadence-measure className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation || readingActive}
         aria-describedby={readingActive ? hintId + '-reading' : cadence.writingPronunciation ? hintId + '-writing' : initial || cadence.measuring ? hintId : undefined}
         onClick={() => { if (!cadence.measuring && !cadence.writingPronunciation && !readingActive) { cadence.measure(); } }}>
-        {cadence.measuring ? 'Measuring…' : measurement ? 'Measure again' : 'Measure'}</button></div>
+        {cadence.measuring ? 'Measuring…' : measurement || refreshRequired ? 'Measure again' : 'Measure'}</button></div>
       {readingActive && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the reading, or Stop.</p>}
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
@@ -154,7 +162,9 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
             {[...entry.stress].map((beat, index) => <CadenceBeat key={index} value={beat} />)}</span>
             <button type="button" className="pm-cad-link" data-cadence-entry={entry.entryId} data-word={entry.word} aria-label={`Edit ${entry.word}`}
               onClick={() => { returnEntry.current = entry.word; cadence.openSheet(target); }}>Edit</button>
-            <button type="button" className="pm-cad-link" aria-label={`Remove ${entry.word}`} onClick={() => {
+            <button type="button" className="pm-cad-link" aria-label={`Remove ${entry.word}`} aria-disabled={readingActive}
+              aria-describedby={readingActive ? hintId + '-reading' : undefined} onClick={() => {
+              if (readingActive) { return; }
               returnEntry.current = entry.word; cadence.removePronunciation(target);
             }}>Remove</button>
             {sheet?.target.kind === 'entry' && sheet.target.entryId === entry.entryId && editSheet}
@@ -163,7 +173,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     </div>}
     {actionNotice && <p className={actionNotice.status === 'refused' ? 'pm-ps-refusal' : 'pm-cad-hint'} role={actionNotice.status === 'refused' ? 'alert' : 'status'}>{actionNotice.message}</p>}
     {modelsSettings && measurement && !cadence.measuring && <CadenceListenPanel cadence={cadence} models={modelsSettings} />}
-    {modelsSettings && reading && <CadenceReading reading={reading} earlier={cadence.earlierReading}
+    {modelsSettings && reading && <CadenceReading reading={reading} earlierNotice={earlierNotice}
       modelLabel={modelsSettings.modelOptions.find(model => model.id === reading.model)?.label ?? reading.model}
       filter={cadence.claimFilter} setFilter={cadence.setClaimFilter} lit={lit} onToggle={ordinal => {
         cadence.toggleClaim(ordinal);

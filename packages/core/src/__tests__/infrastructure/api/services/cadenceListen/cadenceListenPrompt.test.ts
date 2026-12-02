@@ -45,9 +45,9 @@ it('serializes the worked request byte-for-byte from the production dictionary a
   const text: string = JSON.parse(request).passage;
   const dictionary = await buildCadenceTestAsset();
   let active = text;
-  const snapshots = new CadenceSnapshots({ captureCadenceSource: () => ({
+  const snapshots = new CadenceSnapshots({ cadenceFileMetadata: jest.fn(), captureCadenceSource: () => ({
     text: active, startUtf16: 0, endUtf16: active.length, startLine: 1, endLine: active.split('\n').length,
-    fileName: 'example.md', uriString: 'file:///example.md', version: 1, dispose() {}, reveal: async () => true
+    fileName: 'example.md', uriString: 'file:///example.md', fileRevision: 'revision-1', version: 1, dispose() {}, reveal: async () => true
   }) }, new CadenceService(async () => dictionary, () => ({})));
   try {
     const first = await snapshots.measure('selection');

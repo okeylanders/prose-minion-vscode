@@ -1,6 +1,6 @@
 import type { CadenceDrawingSentence } from '@/application/services/cadence/CadenceSnapshots';
 import type { CadenceListenMeasure } from '@messages/cadenceListen';
-import { cadenceListenSentence } from './cadenceListenPrompt';
+import { cadenceListenSentence } from '@/application/services/cadence/cadenceListenSentence';
 
 const short = (id: string): string => id.replace(/^F\d+:/, '');
 

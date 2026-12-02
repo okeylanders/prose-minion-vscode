@@ -12,10 +12,10 @@ const host = { source: 'extension.metrics', timestamp: 1 } as const;
 const project = { available: true, entries: [], storedCount: 0 };
 const claim: CadenceListenClaim = { sentences: ['F1:S1'], stance: 'serves', measure: 'stress', moment: 'a pause',
   who: 'the narrator', reading: 'The opening dwells on the name.', evidence: '3 syllables', line: null, suggestion: null };
-const reading: CadenceListenReading = { model: 'model-a', textIdentity: 'text-a', dropped: 1, ignoredFields: 0,
+const reading: CadenceListenReading = { model: 'model-a', textIdentity: 'text-a', measurementIdentity: 'text-a-scan', dropped: 1, ignoredFields: 0,
   cutoff: false, completeClaims: 6, claims: [claim, { ...claim, stance: 'works-against' }, claim, claim, claim, claim] };
 const drawing = (id: string, textIdentity: string): CadenceDrawingView => ({
-  id, textIdentity, source: { choice: 'selection', words: 2, bytes: 8, fileName: 'private.md', label: 'private.md', startLine: 1, endLine: 1 },
+  id, textIdentity, measurementIdentity: textIdentity + '-scan', source: { choice: 'selection', words: 2, bytes: 8, fileName: 'private.md', label: 'private.md', startLine: 1, endLine: 1 },
   sentences: []
 });
 type Config = { model?: string; credential?: number; confirmed?: string };

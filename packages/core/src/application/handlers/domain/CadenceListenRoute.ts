@@ -23,7 +23,8 @@ export class CadenceListenRoute {
   private active?: ActiveRun;
   private disposed = false;
 
-  constructor(private readonly service: CadenceListenPort, private readonly post: MessageTransport) {}
+  constructor(private readonly service: CadenceListenPort, private readonly post: MessageTransport,
+    private readonly canStart: () => boolean) {}
 
   registerRoutes(router: MessageRouter): void {
     router.register(MessageType.CADENCE_LISTEN_PLAN, this.plan.bind(this));
@@ -96,7 +97,7 @@ export class CadenceListenRoute {
     const ids = { requestId, snapshotId, planKey, runId };
     if (this.active?.ids.runId === runId && this.active.ids.requestId === requestId) { return; }
     const plan = this.offer;
-    if (this.active || !plan || plan.planKey !== planKey || plan.snapshotId !== snapshotId || this.snapshotId !== snapshotId) {
+    if (this.active || !this.canStart() || !plan || plan.planKey !== planKey || plan.snapshotId !== snapshotId || this.snapshotId !== snapshotId) {
       this.result({ ...ids, status: 'priceChanged' });
       return;
     }

@@ -97,6 +97,9 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
       listeners.add(callback);
       return { dispose: () => listeners.delete(callback) };
     },
+    cadenceFileMetadata() {
+      return text === undefined ? undefined : { fileName, fileRevision: 'fixture-' + version };
+    },
     captureCadenceSource(choice) {
       if (text === undefined) { return undefined; }
       const selection = choice === 'selection';
@@ -105,7 +108,7 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
       const startUtf16 = selection ? before.length : 0;
       const capturedVersion = version;
       return {
-        text: content, uriString: 'file:///fixtures/' + fileName, version, fileName,
+        text: content, uriString: 'file:///fixtures/' + fileName, version, fileName, fileRevision: 'fixture-' + version,
         startUtf16, endUtf16: startUtf16 + content.length,
         startLine: selection ? 41 : 1, endLine: 40 + text.split('\n').length,
         async reveal(start, end) {

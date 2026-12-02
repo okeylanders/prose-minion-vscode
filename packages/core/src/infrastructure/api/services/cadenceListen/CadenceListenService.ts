@@ -147,7 +147,8 @@ export class CadenceListenService {
       if (afterDecode) { return afterDecode; }
       if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason }; }
       const { claims, cutoff, completeClaims, ignoredFields, dropped } = decoded;
-      return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity, claims, cutoff, completeClaims, ignoredFields, dropped } };
+      return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity,
+        measurementIdentity: held.record.measurementIdentity, claims, cutoff, completeClaims, ignoredFields, dropped } };
     } catch {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }

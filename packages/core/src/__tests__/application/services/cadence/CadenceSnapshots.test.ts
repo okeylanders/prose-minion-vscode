@@ -7,7 +7,7 @@ import type { CadenceSentence } from '@/tools/measure/cadence/scanCadenceSource'
 function capture(text: string, start = 0, fileName = 'tea-party.md') {
   return {
     text, startUtf16: start, endUtf16: start + text.length, startLine: 3, endLine: 3 + text.split('\n').length - 1,
-    fileName, uriString: 'file:///private/manuscript/tea-party.md', version: 9,
+    fileName, uriString: 'file:///private/manuscript/tea-party.md', fileRevision: 'revision-1', version: 9,
     dispose: jest.fn(), reveal: jest.fn(async (_start: number, _end: number): Promise<boolean> => true)
   } satisfies CadenceEditorCapture;
 }
@@ -17,7 +17,7 @@ function setup() {
   const asset = jest.fn(async () => gzipSync('PM-CADENCE\t2\t2\nbush\t1:1:1:SH\ntea\t1:1:0:IY1\n'));
   const settings = jest.fn<unknown, []>().mockReturnValue({});
   const cadence = new CadenceService(asset, settings);
-  return { captureCadenceSource, cadence, asset, settings, snapshots: new CadenceSnapshots({ captureCadenceSource }, cadence) };
+  return { captureCadenceSource, cadence, asset, settings, snapshots: new CadenceSnapshots({ cadenceFileMetadata: jest.fn(), captureCadenceSource }, cadence) };
 }
 
 function measured(result: CadenceMeasurement) {
@@ -136,6 +136,31 @@ describe('CadenceSnapshots', () => {
     expect(snapshots.lookup(first.id)?.text).toBe(original.text);
     snapshots.dispose();
     expect(original.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('identifies the passage and its measured evidence independently of the snapshot or workspace list revision', async () => {
+    const { snapshots, captureCadenceSource, settings } = setup();
+    captureCadenceSource.mockReturnValue(capture('Bush tea.'));
+    const original = measured(await snapshots.measure('selection'));
+    settings.mockReturnValue({ Tea: 'T IY1', Unused: '0' });
+    const equivalent = measured(await snapshots.remeasure(original.id));
+    expect(equivalent.id).not.toBe(original.id);
+    expect(equivalent.sentences[0].words[1].origin).toBe('project');
+    expect(equivalent.measurementIdentity).toBe(original.measurementIdentity);
+    settings.mockReturnValue({ Tea: 'T R IY1' });
+    const newPileup = measured(await snapshots.remeasure(equivalent.id));
+    expect(newPileup.textIdentity).toBe(original.textIdentity);
+    expect(newPileup.sentences[0].stress).toBe(original.sentences[0].stress);
+    expect(newPileup.sentences[0].pileups[0].consonants).toBe(3);
+    expect(newPileup.measurementIdentity).not.toBe(original.measurementIdentity);
+    settings.mockReturnValue({ Tea: '0 1' });
+    const corrected = measured(await snapshots.remeasure(newPileup.id));
+    expect(corrected.textIdentity).toBe(original.textIdentity);
+    expect(corrected.sentences[0].syllables).toBe(original.sentences[0].syllables + 1);
+    expect(corrected.measurementIdentity).not.toBe(original.measurementIdentity);
+    settings.mockReturnValue({});
+    expect(measured(await snapshots.remeasure(corrected.id)).measurementIdentity).toBe(original.measurementIdentity);
+    snapshots.dispose();
   });
 
   it('preserves a project-derived compound on accepting its possessive spelling unchanged', async () => {

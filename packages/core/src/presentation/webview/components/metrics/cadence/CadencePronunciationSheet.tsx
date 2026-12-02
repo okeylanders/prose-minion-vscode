@@ -8,6 +8,7 @@ interface SheetProps {
   sheet: CadencePronunciationSheetView;
   storedCount: number;
   busy: boolean;
+  reading?: boolean;
   onSave: (pattern: string) => void;
   onCancel: () => void;
 }
@@ -15,7 +16,7 @@ interface SheetProps {
 const nextLevel = ['1', '2', '0'] as const;
 type Stress = typeof nextLevel[number];
 
-export const CadencePronunciationSheet = ({ sheet, storedCount, busy, onSave, onCancel }: SheetProps) => {
+export const CadencePronunciationSheet = ({ sheet, storedCount, busy, reading, onSave, onCancel }: SheetProps) => {
   const [beats, setBeats] = React.useState<Stress[]>(() => [...(sheet.stress || '?')].map((beat, index) =>
     beat === '0' || beat === '1' || beat === '2' ? beat : (index === 0 ? '1' : '0')));
   const firstBeat = React.useRef<HTMLButtonElement>(null);
@@ -24,7 +25,9 @@ export const CadencePronunciationSheet = ({ sheet, storedCount, busy, onSave, on
   const moreReason = beats.length >= limits.phonemes ? `Use up to ${limits.phonemes} syllables.` : undefined;
   React.useEffect(() => { firstBeat.current?.focus(); }, []);
   let reason = '';
-  if (!sheet.available) {
+  if (reading) {
+    reason = 'Wait for the reading, or Stop.';
+  } else if (!sheet.available) {
     reason = 'Open a folder to keep a pronunciation list.';
   } else if (!sheet.canRemove && storedCount >= limits.entries) {
     reason = `This project's list is full (${limits.entries} words). Remove one to add another.`;

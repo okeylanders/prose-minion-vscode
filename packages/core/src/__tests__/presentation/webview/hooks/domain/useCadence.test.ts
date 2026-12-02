@@ -9,7 +9,7 @@ import { useCadence } from '@hooks/domain/useCadence';
 const { CADENCE_SOURCE_REQUEST, CADENCE_MEASURE, CADENCE_EDIT_PRONUNCIATION, CADENCE_COPY, CADENCE_SHOW_SENTENCE } = MessageType;
 const selection = { choice: 'selection', fileName: 'tea.md', startLine: 2, endLine: 3, words: 2, bytes: 10,
   label: 'tea.md · lines 2–3 · 2 words selected' } as const;
-const drawing = (id: string): CadenceDrawingView => ({ id, source: selection, sentences: [], textIdentity: 'host-only-match' });
+const drawing = (id: string): CadenceDrawingView => ({ id, source: selection, sentences: [], textIdentity: 'host-only-match', measurementIdentity: 'held-scan' });
 const entry = { entryId: 'held-entry', word: 'Quillaby', stress: '100' };
 const project = { available: true, storedCount: 1, entries: [entry] };
 const target: CadencePronunciationTarget = { kind: 'word', sentenceId: 'F1:S2', wordOrdinal: 3 };
@@ -103,6 +103,20 @@ describe('useCadence', () => {
     expect(h.get().measurement).toBeUndefined();
     expect(h.get().project).toBeUndefined();
     expect(h.get().measuring).toBe(false);
+  });
+
+  it('retains a file refusal across caret previews and clears it when the document revision changes', () => {
+    const h = setup();
+    act(() => h.get().setChoice('file'));
+    const watch = h.last().payload.requestId;
+    const preview = { choice: 'activeFile', fileName: 'tea.md', label: 'tea.md · the whole file', fileRevision: 'v1' } as const;
+    const refusal = { status: 'refused', reason: 'tooLong', message: 'Select a shorter passage.',
+      source: { ...selection, ...preview, bytes: 100_000 } } as const;
+    h.answer({ ...refusal, requestId: h.measure() });
+    h.source({ status: 'ready', source: 'file', requestId: watch, preview });
+    expect(h.get().refusal?.reason).toBe('tooLong');
+    h.source({ status: 'ready', source: 'file', requestId: watch, preview: { ...preview, fileRevision: 'v2' } });
+    expect(h.get().refusal).toBeUndefined();
   });
 
   it('copies and reveals only by host IDs and rejects late utility feedback', () => {
@@ -209,4 +223,23 @@ describe('useCadence', () => {
     const next = setup();
     expect(next.measure()).not.toBe(removal);
   });
+});
+
+
+it('fences pronunciation writes synchronously when Listen starts before the controls rerender', () => {
+  const h = setup();
+  h.measured();
+  const offer = h.last().payload;
+  h.open();
+  act(() => h.get().handleListenEstimate({ ...meta, type: MessageType.CADENCE_LISTEN_ESTIMATE,
+    payload: { ...offer, status: 'ready', model: 'reader', planKey: 'offered', usd: 0.02 } }));
+  act(() => {
+    h.get().startListen();
+    h.get().savePronunciation('1');
+    h.get().removePronunciation();
+    h.get().removePronunciation(entryTarget);
+  });
+  expect(h.get().listenRun).toBe('running');
+  expect(h.port.postMessage.mock.calls.filter(([m]) => m.type === CADENCE_EDIT_PRONUNCIATION).map(([m]) => m.payload.intent)).toEqual(['open']);
+  expect(h.get().sheet).toEqual(sheet);
 });

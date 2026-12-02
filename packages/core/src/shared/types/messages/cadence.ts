@@ -11,6 +11,8 @@ export interface CadenceSourceView {
   readonly words: number;
   readonly bytes: number;
   readonly label: string;
+  /** Window-local revision of the previewed or measured active file. */
+  readonly fileRevision?: string;
 }
 
 /** Half-open UTF-16 offsets are relative to the measured passage. */
@@ -41,6 +43,8 @@ export interface CadenceSentenceView {
 export interface CadenceDrawingView {
   readonly id: string;
   readonly textIdentity: string;
+  /** Window-local equality of the passage and the sentence evidence available to Listen. */
+  readonly measurementIdentity: string;
   readonly source: CadenceSourceView;
   readonly sentences: readonly CadenceSentenceView[];
 }
@@ -82,7 +86,7 @@ type DrawingResult = { snapshot: CadenceDrawingView; project: CadenceProjectView
 type SourceIssue = 'noEditor' | 'emptySelection' | 'unavailable';
 export type CadenceMeasureRefusalReason = SourceIssue | 'noSentences' | 'expired' | 'changed' | 'tooLong';
 export type CadenceActionRefusalReason = CadenceMeasureRefusalReason | 'copyFailed' | 'noWorkspace' | 'malformed'
-  | 'invalidWord' | 'invalidPattern' | 'full' | 'conflict' | 'writeFailed';
+  | 'invalidWord' | 'invalidPattern' | 'full' | 'conflict' | 'writeFailed' | 'listenRunning';
 
 type SourceChoice = Request & { source: CadenceSourceMode };
 /** Release an existing preview subscription by echoing its requestId and source. */
@@ -96,9 +100,12 @@ export type CadenceEditPronunciationPayload = SnapshotRequest & (
   | { intent: 'remove'; editId: string }
 );
 
+type LiveSourcePreview = CadenceSourceView | {
+  readonly choice: 'activeFile'; readonly fileName: string; readonly label: string; readonly fileRevision: string;
+};
 export type CadenceSourcePayload = SourceChoice & (
-  | { status: 'ready'; preview: CadenceSourceView }
-  | { status: 'refused'; reason: SourceIssue; message: string; preview?: CadenceSourceView }
+  | { status: 'ready'; preview: LiveSourcePreview }
+  | { status: 'refused'; reason: SourceIssue; message: string; preview?: LiveSourcePreview }
 );
 export type CadenceMeasureResultPayload = Request & (
   | ({ status: 'measured' } & DrawingResult)
@@ -109,6 +116,7 @@ export type CadenceActionResultPayload = Request & (
   | { status: 'copied' | 'revealed' }
   | { status: 'editing'; sheet: CadencePronunciationSheetView }
   | ({ status: 'saved' | 'removed'; target: CadencePronunciationTarget } & DrawingResult)
+  | { status: 'refreshRequired'; outcome: 'saved' | 'removed'; snapshotId: string }
   | { status: 'refused'; reason: CadenceActionRefusalReason; message: string }
   | { status: 'superseded' }
 );

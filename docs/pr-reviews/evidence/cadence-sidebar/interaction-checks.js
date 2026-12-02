@@ -202,6 +202,18 @@ async function claimKeyboard({ page, host }, { passage }) {
   await listen(page).waitFor();
   assert.equal(await row.getByRole('button', { name: /^S\d+$/ }).first().getAttribute('aria-disabled'), 'false');
   assert.equal(await claim.getAttribute('aria-pressed'), 'true', 'Same-text remeasurement lost its lit claim');
+  await unknown.press('Enter');
+  await button(sheet(page), 'Save for this project').press('Enter');
+  const priorMeasurement = page.getByRole('region', { name: 'Cadence reading' }).getByText('Read from an earlier measurement of this text');
+  await priorMeasurement.waitFor();
+  await unavailable(chips.first(), /earlier measurement/);
+  await unavailable(claim, /earlier measurement/);
+  assert.equal(await sentences(page).getByRole('button', { name: /claim \d+$/ }).count(), 0);
+  await button(page, 'Remove Quillaby').press('Enter');
+  await priorMeasurement.waitFor({ state: 'hidden' });
+  assert.equal(await chips.first().getAttribute('aria-disabled'), 'false');
+  await chips.first().press('Enter');
+  await focused(button(sentences(page), ids[0]));
   host.setPassage(passage + '\nAlice closed the letter.');
   await measure(page, host, true);
   await list.getByRole('listitem').first().waitFor();

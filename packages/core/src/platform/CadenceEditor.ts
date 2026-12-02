@@ -5,6 +5,8 @@ export interface CadenceEditorCapture {
   readonly text: string;
   readonly uriString: string;
   readonly version: number;
+  /** Opaque identity of this live document at its current version. Reopening gets a fresh identity. */
+  readonly fileRevision: string;
   readonly fileName: string;
   /** Original UTF-16 extent in the document. Sentence offsets passed to reveal are relative to text. */
   readonly startUtf16: number;
@@ -17,6 +19,8 @@ export interface CadenceEditorCapture {
 }
 
 export interface CadenceEditor {
+  /** Metadata of the last focused live document, without reading its buffer. */
+  cadenceFileMetadata(): Pick<CadenceEditorCapture, 'fileName' | 'fileRevision'> | undefined;
   /** Undefined when no live editor is available. A collapsed selection has empty text. */
   captureCadenceSource(source: CadenceSourceChoice): CadenceEditorCapture | undefined;
 }

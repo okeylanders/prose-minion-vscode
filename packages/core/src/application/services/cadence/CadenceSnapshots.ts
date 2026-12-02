@@ -5,6 +5,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { normalizeCadenceWord } from '@/tools/measure/cadence/cadencePronunciations';
 import type { CadenceWord } from '@/tools/measure/cadence/cadenceWordProsody';
 import type { CadenceSentence } from '@/tools/measure/cadence/scanCadenceSource';
+import { cadenceListenSentence } from './cadenceListenSentence';
 import { countWords } from '@/utils/textUtils';
 
 export interface CadenceSourcePreview {
@@ -15,6 +16,7 @@ export interface CadenceSourcePreview {
   readonly words: number;
   readonly bytes: number;
   readonly label: string;
+  readonly fileRevision?: string;
 }
 
 export interface CadenceDrawingWord extends CadenceWord {
@@ -30,6 +32,8 @@ export interface CadenceDrawing {
   readonly id: string;
   /** Window-local text equality, independent of location, snapshot ID and settings. */
   readonly textIdentity: string;
+  /** Window-local equality of the passage and the sentence evidence available to Listen. */
+  readonly measurementIdentity: string;
   readonly source: CadenceSourcePreview;
   readonly sentences: readonly CadenceDrawingSentence[];
 }
@@ -75,15 +79,18 @@ const format = new Intl.NumberFormat('en-US');
 const refused = (reason: keyof typeof messages, source?: CadenceSourcePreview): CadenceRefusal =>
   ({ status: 'refused', reason, message: messages[reason], source });
 
+function filePreview({ fileName, fileRevision }: Pick<CadenceEditorCapture, 'fileName' | 'fileRevision'>) {
+  return { choice: 'activeFile' as const, fileName, label: `${fileName} · the whole file`, fileRevision };
+}
+
 function describe(choice: CadenceSourceChoice, capture: CadenceEditorCapture): CadenceSourcePreview {
   const { fileName, startLine, endLine, text } = capture;
   const words = countWords(text);
-  const bytes = Buffer.byteLength(text, 'utf8');
+  const counts = { startLine, endLine, words, bytes: Buffer.byteLength(text, 'utf8') };
+  if (choice === 'activeFile') { return Object.freeze({ ...filePreview(capture), ...counts }); }
   const lines = startLine === endLine ? `line ${startLine}` : `lines ${startLine}–${endLine}`;
   const selected = fileName === 'Untitled' ? '' : ` · ${format.format(words)} ${words === 1 ? 'word' : 'words'} selected`;
-  const label = choice === 'activeFile' ? `${fileName} · the whole file` :
-    `${fileName} · ${lines}${selected}`;
-  return Object.freeze({ choice, fileName, startLine, endLine, words, bytes, label });
+  return Object.freeze({ choice, fileName, ...counts, label: `${fileName} · ${lines}${selected}` });
 }
 
 function overLimit(source: CadenceSourcePreview): CadenceRefusal {
@@ -122,8 +129,13 @@ export class CadenceSnapshots {
 
   constructor(private readonly editor: CadenceEditor, private readonly cadence: Scanner) {}
 
-  sourcePreview(choice: CadenceSourceChoice): CadenceSourcePreview | undefined {
-    const capture = !this.disposed && this.editor.captureCadenceSource(choice);
+  sourcePreview(choice: CadenceSourceChoice) {
+    if (this.disposed) { return undefined; }
+    if (choice === 'activeFile') {
+      const file = this.editor.cadenceFileMetadata();
+      return file && filePreview(file);
+    }
+    const capture = this.editor.captureCadenceSource(choice);
     if (!capture) { return undefined; }
     try {
       return describe(choice, capture);
@@ -240,7 +252,11 @@ export class CadenceSnapshots {
       const sentences = freezeRows(scanned.map(sentence => ({
         ...sentence, text: text.slice(sentence.start, sentence.end), words: drawingWords(text, sentence.words)
       })));
-      const drawing = Object.freeze({ id, textIdentity, source, sentences });
+      const evidence = createHmac('sha256', this.identityKey).update(textIdentity);
+      for (const sentence of sentences) {
+        evidence.update(JSON.stringify(cadenceListenSentence(sentence)));
+      }
+      const drawing = Object.freeze({ id, textIdentity, measurementIdentity: evidence.digest('hex'), source, sentences });
       const record = Object.freeze({ ...drawing, text, pronunciationRevision: basis.revision });
       this.held.set(id, { drawing, record, basis, capture });
       if (this.held.size > PROMPT_BUDGETS.cadence.snapshots) {

@@ -9,7 +9,7 @@ import { createMockVSCode } from '@/__tests__/mocks/vscode';
 const source = { choice: 'selection' as const, fileName: 'tea-party.md', label: 'tea-party.md · line 41 · 1 word selected', startLine: 41, endLine: 41, words: 1, bytes: 12 };
 const project = { available: true, storedCount: 0, entries: [] };
 const sheet: CadencePronunciationSheetView = { editId: 'edit-1', target: { kind: 'word', sentenceId: 'F1:S1', wordOrdinal: 1 }, word: 'Quillaby', spelling: 'Quillaby’s', stress: '???', available: true, canRemove: false };
-const drawing = (saved = false): CadenceDrawingView => ({ id: saved ? 'new' : 'old', textIdentity: 'same', source, sentences: [{
+const drawing = (saved = false): CadenceDrawingView => ({ id: saved ? 'new' : 'old', textIdentity: 'same', measurementIdentity: saved ? 'corrected' : 'original', source, sentences: [{
   id: 'F1:S1', text: 'Quillaby’s.', start: 0, end: 11, words: [{ spelling: 'Quillaby’s', start: 0, end: 10, stress: saved ? '100' : '???', origin: saved ? 'project' : 'fallback' }],
   stress: saved ? '100' : '???', syllables: 3, twin: null, terminal: saved ? 'weak' : 'unknown', breaths: [{start: 0, end: 11, syllables: 3}], sags: [], pileups: []
 }] });
@@ -176,4 +176,30 @@ it.each(refusals)('shows the %s refusal at the source box and clears the earlier
   expect(screen.getByRole('alert').textContent).toBe(message);
   expect(screen.getByRole('alert').closest('.input-container')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Copy the measures as text' })).toBeNull();
+});
+
+it.each(['saved', 'removed'] as const)('retires the sheet and focuses Measure again when a durable %s edit could not refresh the drawing', outcome => {
+  const ui = start();
+  ui.measured();
+  fireEvent.click(button('Say how it’s stressed'));
+  act(() => ui.state().handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT,
+    payload: { requestId: ui.requestId(), status: 'editing', sheet: { ...sheet, canRemove: true } } }));
+  if (outcome === 'saved') { fireEvent.click(button('Save for this project')); }
+  else { act(() => ui.state().removePronunciation()); }
+  expect(ui.last().payload.intent).toBe(outcome === 'saved' ? 'save' : 'remove');
+  const requestId = ui.requestId();
+  act(() => ui.state().handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT,
+    payload: { requestId, status: 'refreshRequired', outcome, snapshotId: 'old' } }));
+  expect(screen.getByRole('status').textContent).toBe(`Pronunciation ${outcome}. Measure again to refresh the passage.`);
+  expect(screen.queryByRole('group', { name: 'How Quillaby is stressed' })).toBeNull();
+  expect(screen.queryByText('Nothing measured yet.')).toBeNull();
+  expect(ui.state().measurement).toBeUndefined();
+  expect(ui.state().project).toBeUndefined();
+  expect(document.activeElement).toBe(button('Measure again'));
+  const calls = ui.vscode.postMessage.mock.calls.length;
+  act(() => { ui.state().savePronunciation('1 0 0'); ui.state().removePronunciation(); });
+  expect(ui.vscode.postMessage).toHaveBeenCalledTimes(calls);
+  fireEvent.click(button('Measure again'));
+  expect(ui.last().type).toBe(MessageType.CADENCE_MEASURE);
+  expect(ui.vscode.postMessage).toHaveBeenCalledTimes(calls + 1);
 });

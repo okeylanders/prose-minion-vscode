@@ -8,7 +8,7 @@ export type ClaimFilter = 'all' | CadenceListenStance;
 interface ReadingProps {
   reading: CadenceListenReading;
   modelLabel: string;
-  earlier: boolean;
+  earlierNotice?: string;
   filter: ClaimFilter;
   setFilter(filter: ClaimFilter): void;
   lit?: number;
@@ -29,11 +29,12 @@ const SuggestedLine = ({ line }: { line: CadenceListenLine }) => {
     <p className="pm-cad-measured">{syllables(line.syllables)} · {line.terminal !== 'none' && <span className="pm-cad-b" aria-hidden="true"><CadenceBeat value={terminalBeat} /></span>} {end} · measured by Prose Minion</p></>;
 };
 
-export const CadenceReading = ({ reading, modelLabel, earlier, filter, setFilter, lit, onToggle, onSentence }: ReadingProps) => {
+export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, setFilter, lit, onToggle, onSentence }: ReadingProps) => {
   const { claims, dropped, cutoff, completeClaims } = reading;
   const [roving, setRoving] = React.useState(1);
   const list = React.useRef<HTMLOListElement>(null);
   const earlierId = React.useId();
+  const earlier = !!earlierNotice;
   const serves = claims.filter(c => c.stance === 'serves').length;
   const against = claims.length - serves;
   const visible = claims.map((claim, i) => ({ claim, ordinal: i + 1 })).filter(({ claim }) => filter === 'all' || claim.stance === filter);
@@ -47,7 +48,7 @@ export const CadenceReading = ({ reading, modelLabel, earlier, filter, setFilter
   return <section className="result-box pm-cad-view" aria-label="Cadence reading"><div className="pm-cad-claims-head">
     <h3>{claims.length ? `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'}` : 'No claims'}</h3>
     <p>{claims.length > 0 && `${serves} ${serves === 1 ? 'serves' : 'serve'} · ${against} ${against === 1 ? 'works' : 'work'} against · `}{modelLabel}</p></div>
-    {earlier && <p id={earlierId} className="pm-cad-hint">Read from an earlier version of this text</p>}
+    {earlier && <p id={earlierId} className="pm-cad-hint">{earlierNotice}</p>}
     {cutoff && <p className="pm-ps-refusal">The reply was cut off at its length limit. {completeClaims} {completeClaims === 1 ? 'claim was' : 'claims were'} read whole. Anything after them is missing.</p>}
     {dropped > 0 && <p className="pm-cad-hint">{dropped} {dropped === 1 ? "claim was left out: it didn't" : "claims were left out: they didn't"} match the measures.</p>}
     {!claims.length && <div className="pm-cad-quiet">The reading found no place in this passage where the rhythm stands out, for the moment or against it. That is a common answer: most sentences are simply sentences.</div>}
