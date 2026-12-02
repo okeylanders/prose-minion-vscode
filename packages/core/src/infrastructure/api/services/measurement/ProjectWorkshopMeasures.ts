@@ -43,7 +43,7 @@ function cadenceByteRefusal(observedSize: string): Extract<WorkshopMeasureOutcom
   };
 }
 
-function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopMeasureContext):
+function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopMeasureContext, fileBytes: number):
   | { kind: 'scopes'; scopes: ProjectScope[] } | Extract<WorkshopMeasureOutcome, { kind: 'refused' }> {
   const bounds = PROMPT_BUDGETS.workshopMeasure;
   if (!request.scopes.length) {
@@ -83,7 +83,7 @@ function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopM
     return scopeRefusal({ reason: 'too-many-files', count: attached.length, limit: bounds.files });
   }
   const attachedSizes = attached.map(scope => Buffer.byteLength(scope.text, 'utf8'));
-  const oversized = attachedSizes.filter(size => size > bounds.fileBytes);
+  const oversized = attachedSizes.filter(size => size > fileBytes);
   if (oversized.length) {
     if (request.capability === 'measure.cadence') {
       const bytes = attachedSizes.reduce((sum, size) => sum + size, 0);
@@ -91,7 +91,7 @@ function resolveMarkers(request: WorkshopMeasureFirstRequest, context: WorkshopM
         ? `The sources total ${bytes} UTF-8 bytes.`
         : `The supplied text alone totals ${bytes} UTF-8 bytes.`);
     }
-    return scopeRefusal({ reason: 'file-too-large', count: oversized.length, largestBytes: Math.max(...oversized), limit: bounds.fileBytes });
+    return scopeRefusal({ reason: 'file-too-large', count: oversized.length, largestBytes: Math.max(...oversized), limit: fileBytes });
   }
   return { kind: 'scopes', scopes };
 }
@@ -126,16 +126,17 @@ export class ProjectWorkshopMeasures implements WorkshopMeasurePort {
         throw new Error('Cadence measurements are unavailable.');
       }
     }
-    const bounded = resolveMarkers(request, context);
+    const bounds = PROMPT_BUDGETS.workshopMeasure;
+    const fileBytes = request.capability === 'measure.cadence' ? bounds.cadenceBytes : bounds.fileBytes;
+    const bounded = resolveMarkers(request, context, fileBytes);
     if (bounded.kind === 'refused') {
       return bounded;
     }
     try {
       // All text comes from the writer's turn. This caller has no authority to sample the live editor.
-      const bounds = PROMPT_BUDGETS.workshopMeasure;
       // One public marker can represent every Selected Text attached to this message.
       const extraSelections = request.scopes.some(scope => scope.kind === 'selectedText') ? context.selectedTexts.length - 1 : 0;
-      const resolved = await this.resolver.resolve(bounded.scopes, { editor: undefined }, { ...bounds, scopes: bounds.scopes + extraSelections });
+      const resolved = await this.resolver.resolve(bounded.scopes, { editor: undefined }, { ...bounds, fileBytes, scopes: bounds.scopes + extraSelections });
       if (context.signal.aborted) {
         return cancelled;
       }

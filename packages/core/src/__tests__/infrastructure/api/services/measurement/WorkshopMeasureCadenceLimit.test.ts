@@ -16,7 +16,7 @@ function prose(bytes: number) {
 }
 
 function sources(firstBytes: number, secondBytes: number) {
-  const loadDictionary = jest.fn(async () => gzipSync('PM-CADENCE\t1\t1\ntea\t1:1:0\n'));
+  const loadDictionary = jest.fn(async () => gzipSync('PM-CADENCE\t2\t1\ntea\t1:1:0:IY1\n'));
   const cadence = new CadenceService(loadDictionary, () => ({}));
   const scan = jest.spyOn(cadence, 'scan');
   const host = projectWorkshopMeasureHost(cadence);
@@ -95,6 +95,54 @@ describe('cadence total byte admission', () => {
     });
     expect(readFile).not.toHaveBeenCalled();
     expect(scan).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { lastFileBytes: limit + 1, reads: 0, observation: 'A source was sized at 65537 bytes.' },
+    { lastFileBytes: 15_000, reads: 40, observation: 'The sources total 600000 UTF-8 bytes.' }
+  ])('checks a 40-chapter group with a $lastFileBytes-byte final file before scanning', async ({ lastFileBytes, reads, observation }) => {
+    const { measures, secretRoot, listGroupFiles, readFile, loadDictionary } = sources(20, 20);
+    const chapters = Array.from({ length: 40 }, (_, i) => {
+      const relativePath = `private-chapter-${i + 1}.md`;
+      return {
+        group: 'chapters' as const, relativePath, workspaceFolderPath: secretRoot,
+        absolutePath: `${secretRoot}/${relativePath}`, sizeBytes: i === 39 ? lastFileBytes : 15_000
+      };
+    });
+    listGroupFiles.mockResolvedValue(chapters);
+    readFile.mockImplementation(async path => Buffer.from(prose(path.endsWith('chapter-40.md') ? lastFileBytes : 15_000)));
+    expect(await measures.run({ capability: 'measure.cadence', scopes: [{ kind: 'group', group: 'chapters' }] }, context))
+      .toEqual({ kind: 'refused', reason: `${observation} Cadence reads at most 65536 bytes in total. Measure one chapter or passage at a time.` });
+    expect(listGroupFiles).toHaveBeenCalledTimes(1);
+    expect(readFile).toHaveBeenCalledTimes(reads);
+    expect(loadDictionary).not.toHaveBeenCalled();
+  });
+
+  it('reports the exact total for an entirely by-value 65537-byte request', async () => {
+    const { measures, listGroupFiles, readFile, loadDictionary } = sources(20, 20);
+    const selectedTexts = ['é'.repeat(limit / 2) + 'x'];
+    expect(await measures.run({ capability: 'measure.cadence', scopes: [{ kind: 'selectedText' }] }, { ...context, selectedTexts }))
+      .toEqual({ kind: 'refused', reason: 'The sources total 65537 UTF-8 bytes. Cadence reads at most 65536 bytes in total. Measure one chapter or passage at a time.' });
+    expect(listGroupFiles).not.toHaveBeenCalled();
+    expect(readFile).not.toHaveBeenCalled();
+    expect(loadDictionary).not.toHaveBeenCalled();
+  });
+
+  it('rechecks a source that grew past the cadence per-file limit and keeps the observed-size refusal', async () => {
+    const { measures, readFile, scan } = sources(limit + 1, 30);
+    expect(await measures.run({ capability: 'measure.cadence', scopes: [groupAndFile[1]] }, context)).toEqual({
+      kind: 'refused', reason: 'A source was sized at 65537 bytes. Cadence reads at most 65536 bytes in total. Measure one chapter or passage at a time.'
+    });
+    expect(readFile).toHaveBeenCalledTimes(1);
+    expect(scan).not.toHaveBeenCalled();
+  });
+
+  it('charges decoded text for individually admissible files with BOMs and omits invalid UTF-8', async () => {
+    const { measures, readFile } = sources(limit / 2, limit / 2);
+    readFile.mockImplementation(async path => path.endsWith('omitted.md')
+      ? Buffer.from([0xff]) : Buffer.from('\ufeff' + prose(limit / 2)));
+    expect(await measures.run({ capability: 'measure.cadence', scopes: groupAndFile }, context))
+      .toMatchObject({ kind: 'rows', sources: 2, omitted: 1 });
   });
 
   it('charges the pinned excerpt and each Selected Text attachment alongside the readable files', async () => {
