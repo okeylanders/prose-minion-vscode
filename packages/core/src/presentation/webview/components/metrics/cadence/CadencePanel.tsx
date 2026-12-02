@@ -73,16 +73,26 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     node?.scrollIntoView?.({ block: 'nearest' });
   }
   const lit = cadence.litClaim;
-  const cited = lit && !cadence.earlierReading ? reading?.claims[lit - 1]?.sentences.map(shortId) : undefined;
-  let announcement = '';
-  if (readingActive) { announcement = cadence.listenRun === 'stopping' ? 'Stopping.' : 'Listening.'; }
-  else if (cited?.length) { announcement = `Claim ${lit}. Showing ${cited.length === 1 ? 'sentence' : 'sentences'} ${cited.join(', ')}.`; }
-  else if (cadence.listenResult?.status === 'stopped') { announcement = stoppedMessage; }
-  else if (cadence.priceChanged) { announcement = 'The price changed. Check it, then Listen.'; }
-  else if (reading && cadence.listenResult?.status === 'read') {
-    announcement = reading.cutoff ? `The reply was cut off. ${countLabel(reading.completeClaims, 'claim')} read whole.`
-      : reading.claims.length ? `Reading complete. ${countLabel(reading.claims.length, 'claim')}.` : 'Reading complete. No claims.';
-  }
+  const [announcement, setAnnouncement] = React.useState('');
+  const previousLit = React.useRef<number>();
+  React.useEffect(() => {
+    const lastLit = previousLit.current;
+    previousLit.current = lit;
+    const cited = lit && !cadence.earlierReading ? reading?.claims[lit - 1]?.sentences.map(shortId) : undefined;
+    let message = '';
+    if (readingActive) { message = cadence.listenRun === 'stopping' ? 'Stopping.' : 'Listening.'; }
+    else if (cadence.listenResult?.status === 'failed') { /* The visible alert announces the failure. */ }
+    else if (cited?.length) { message = `Claim ${lit}. Showing ${cited.length === 1 ? 'sentence' : 'sentences'} ${cited.join(', ')}.`; }
+    else if (cadence.earlierReading) { message = 'Read from an earlier version of this text'; }
+    else if (lastLit) { message = 'Claim cleared.'; }
+    else if (cadence.listenResult?.status === 'stopped') { message = stoppedMessage; }
+    else if (cadence.priceChanged) { message = 'The price changed. Check it, then Listen.'; }
+    else if (reading) {
+      message = reading.cutoff ? `The reply was cut off. ${countLabel(reading.completeClaims, 'claim')} read whole.`
+        : reading.claims.length ? `Reading complete. ${countLabel(reading.claims.length, 'claim')}.` : 'Reading complete. No claims.';
+    }
+    setAnnouncement(message);
+  }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, cadence.listenResult, cadence.priceChanged]);
   const openWord = (sentenceId: string, wordOrdinal: number) => cadence.openSheet({ kind: 'word', sentenceId, wordOrdinal });
   const source = refusal ? refusal.source : cadence.preview?.preview;
   const counts = React.useMemo(() => {

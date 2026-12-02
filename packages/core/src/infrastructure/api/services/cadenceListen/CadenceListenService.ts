@@ -80,8 +80,9 @@ export class CadenceListenService {
       const [systemMessage, facts] = await Promise.all([loadCadenceListenPrompt(this.prompts), this.prices.facts(model)]);
       if (this.snapshots.lookup(snapshotId) !== record) { return refused('expired'); }
       if (!this.snapshots.isCurrentPronunciation(snapshotId)) { return refused('pronunciationsChanged'); }
-      if (lifetime.aborted || !engine.isProviderAvailable() || this.manager.getEngine('cadence') !== engine) { return refused('noKey'); }
-      if (model !== engine.getModel()) { return refused('unavailable'); }
+      const currentEngine = this.manager.getEngine('cadence');
+      if (!currentEngine?.isProviderAvailable()) { return refused('noKey'); }
+      if (lifetime.aborted || currentEngine !== engine || model !== engine.getModel()) { return refused('unavailable'); }
       const completion = completionOf(facts.completion ?? this.manager.cachedRunPreferences('cadence', model));
       const options = { ...completion, model, maxTokens: bounds.outputTokens };
       const price = facts.pricing && { ...facts.pricing };
@@ -107,13 +108,20 @@ export class CadenceListenService {
       if (!stillCurrent() || this.snapshots.lookup(plan.snapshotId) !== held.record) { return { status: 'failed', reason: 'expired' }; }
       return undefined;
     };
-    const approved = () => !interrupted() && plan.model === held.engine.getModel()
-      && this.snapshots.isCurrentPronunciation(plan.snapshotId)
-      && isDeepStrictEqual(held.completion, completionOf(this.manager.cachedRunPreferences('cadence', plan.model)))
-      && isDeepStrictEqual(held.price, this.currentPrice(plan.model, held.completion.serviceTier));
+    const approved = (): boolean => {
+      try {
+        return !interrupted() && plan.model === held.engine.getModel()
+          && this.snapshots.isCurrentPronunciation(plan.snapshotId)
+          && isDeepStrictEqual(held.completion, completionOf(this.manager.cachedRunPreferences('cadence', plan.model)))
+          && isDeepStrictEqual(held.price, this.currentPrice(plan.model, held.completion.serviceTier));
+      } catch {
+        return false;
+      }
+    };
     const controller = new AbortController();
     const abort = () => controller.abort();
     let dispatched = false;
+    let approvalChanged = false;
     try {
       if (signal.aborted) { return { status: 'stopped' }; }
       if (!approved()) { return { status: 'priceChanged' }; }
@@ -123,7 +131,8 @@ export class CadenceListenService {
         toolName: 'cadence-listen', systemMessage: held.systemMessage, userMessage: held.userMessage,
         policy: AGENT_RUN_POLICIES.cadenceListen,
         options: { ...held.options, signal: controller.signal, admitProviderRequest: () => {
-          if (dispatched || !approved()) { return false; }
+          if (dispatched) { return false; }
+          if (!approved()) { approvalChanged = true; return false; }
           dispatched = true;
           return true;
         } }
@@ -142,7 +151,7 @@ export class CadenceListenService {
     } catch {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }
-      if (!dispatched && !approved()) { return { status: 'priceChanged' }; }
+      if (approvalChanged || (!dispatched && ended)) { return { status: 'priceChanged' }; }
       return ended ?? { status: 'failed', reason: 'provider' };
     } finally {
       signal.removeEventListener('abort', abort);

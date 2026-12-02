@@ -132,7 +132,7 @@ it('uses original claim ordinals through filtering, links focus both ways and ma
   expect(screen.getAllByText(/measured by Prose Minion/)).toHaveLength(2);
   fireEvent.click(screen.getByRole('tab', { name: 'Works against 2' }));
   const head = button('Works against the moment, claim 2');
-  head.focus();
+  act(() => head.focus());
   fireEvent.keyDown(head, { key: 'End' });
   expect(document.activeElement).toBe(button('Works against the moment, claim 5'));
   fireEvent.click(head);
@@ -148,7 +148,7 @@ it('uses original claim ordinals through filtering, links focus both ways and ma
   ui.measure(drawing('same', 'text'));
   expect(button('Serves the moment, claim 1').getAttribute('aria-disabled')).toBe('false');
   ui.measure(drawing('changed', 'different text'));
-  expect(screen.getByText('Read from an earlier version of this text')).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Cadence reading' })).getByText('Read from an earlier version of this text')).toBeTruthy();
   expect(button('Serves the moment, claim 1').getAttribute('aria-disabled')).toBe('true');
   expect(screen.queryByRole('button', { name: 'serves · claim 1' })).toBeNull();
   fireEvent.click(button('Serves the moment, claim 1'));
