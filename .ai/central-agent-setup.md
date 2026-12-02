@@ -841,7 +841,7 @@ The `resources/` directory contains:
 - **The next release's branch** (`release/vX.Y.0`, today `release/v2.18.0`) is cut from `main` when the previous release ships.
 - **Epics and features merge into it, not into `main`.**
   - New epic branches are cut from it, and their PRs target it.
-  - Merging into it is Okey's decision. He can delegate it: for the Persona Measures epic (2026-12-01), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
+  - Merging into it is Okey's decision. He can delegate it. For a PR whose head branch is listed in the release's review queue (`.todo/releases/v2.18.0-review-queue.md`), its author merges with a merge commit once the release reviewer session's PR comment reads `Release review: APPROVED` for the PR's current head.
 - **`main` is what has shipped.**
   - The release branch merges into `main` when the version is published.
   - Then the next release's branch is cut.
