@@ -35,6 +35,25 @@ async function assertFit(page) {
   return boxes;
 }
 
+async function checkDrawnWords(page, sentences) {
+  const expected = sentences.flatMap(sentence => sentence.words.map((word, index) => ({
+    id: sentence.id + '/' + (index + 1), spelling: word.spelling, stress: word.stress, decorative: true, below: true
+  })));
+  const actual = await page.locator('.pm-cad-list [data-cadence-word]').evaluateAll(nodes => nodes.map(word => {
+    const marks = word.closest('.pm-cad-w').querySelector('.pm-cad-b');
+    const stress = Array.from(marks.querySelectorAll('i'), mark => {
+      if (mark.classList.contains('bq')) { return mark.textContent; }
+      return mark.className.slice(1);
+    }).join('');
+    return {
+      id: word.dataset.cadenceWord, spelling: word.textContent, stress,
+      decorative: marks.getAttribute('aria-hidden') === 'true',
+      below: marks.getBoundingClientRect().top >= word.getBoundingClientRect().bottom - 1
+    };
+  }));
+  assert.deepEqual(actual, expected, 'Each frozen word keeps its own measured beats underneath it');
+}
+
 async function assertFocused(button) {
   await button.evaluate(node => {
     if (node !== document.activeElement) { throw new Error('Unexpected focus while navigating: ' + document.activeElement?.textContent); }
@@ -92,6 +111,7 @@ async function inspect(browser, fixture, hostFactory, bundle, out, width, theme)
     assert.equal(host.dictionaryLoads, 1);
     assert.equal(host.requests.filter(message => message.type === 'cadence_measure').length, 1);
 
+    await checkDrawnWords(page, snapshot.sentences);
     const buttons = snapshot.sentences.map(sentence => page.getByRole('button', { name: sentence.id.split(':')[1], exact: true }));
     const stops = await Promise.all(buttons.map(button => button.evaluate(node => node.tabIndex)));
     assert.deepEqual(stops, buttons.map((_, index) => index === 0 ? 0 : -1));
@@ -113,8 +133,29 @@ async function inspect(browser, fixture, hostFactory, bundle, out, width, theme)
       return { visible: node.matches(':focus-visible'), outline: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor };
     });
     assert.ok(focus.visible && focus.outline !== 'none' && parseFloat(focus.width) > 0, 'Missing visible keyboard focus');
+    // From a sentence ID, Tab reaches its unknown word. Escape closes the
+    // actual host-backed sheet and restores focus to the word that opened it.
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowDown'); }
+    await assertFocused(buttons[3]);
+    await page.keyboard.press('Tab');
+    const unknown = page.getByRole('button', { name: 'Say how Quillaby’s is stressed', exact: true });
+    await assertFocused(unknown);
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('group', { name: 'How Quillaby is stressed' });
+    await sheet.waitFor();
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'hidden' });
+    await assertFocused(unknown);
+    await one.focus();
+
     const switches = ['Sags', 'Pileups', 'Breaths', 'Twins'];
     for (const name of switches) { assert.equal(await page.getByRole('checkbox', { name, exact: true }).isChecked(), true); }
+    const sag = page.getByRole('checkbox', { name: 'Sags', exact: true });
+    assert.ok(await page.locator('.pm-cad-list .in-sag').count() > 0);
+    await sag.uncheck();
+    assert.equal(await page.locator('.pm-cad-list .in-sag').count(), 0);
+    await sag.check();
+    await one.focus();
     const boxes = await assertFit(page);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(out, 'measured-' + label + '.png'), animations: 'disabled', caret: 'hide' });

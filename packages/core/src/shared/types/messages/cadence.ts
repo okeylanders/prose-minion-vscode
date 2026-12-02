@@ -84,8 +84,10 @@ export type CadenceMeasureRefusalReason = SourceIssue | 'noSentences' | 'expired
 export type CadenceActionRefusalReason = CadenceMeasureRefusalReason | 'copyFailed' | 'noWorkspace' | 'malformed'
   | 'invalidWord' | 'invalidPattern' | 'full' | 'conflict' | 'writeFailed';
 
-export type CadenceSourceRequestPayload = Request & { source: CadenceSourceMode };
-export type CadenceMeasurePayload = CadenceSourceRequestPayload;
+type SourceChoice = Request & { source: CadenceSourceMode };
+/** Release an existing preview subscription by echoing its requestId and source. */
+export type CadenceSourceRequestPayload = SourceChoice & { watch?: false };
+export type CadenceMeasurePayload = SourceChoice;
 export type CadenceCopyPayload = SnapshotRequest;
 export type CadenceShowSentencePayload = SnapshotRequest & { sentenceId: string };
 export type CadenceEditPronunciationPayload = SnapshotRequest & (
@@ -94,7 +96,7 @@ export type CadenceEditPronunciationPayload = SnapshotRequest & (
   | { intent: 'remove'; editId: string }
 );
 
-export type CadenceSourcePayload = CadenceSourceRequestPayload & (
+export type CadenceSourcePayload = SourceChoice & (
   | { status: 'ready'; preview: CadenceSourceView }
   | { status: 'refused'; reason: SourceIssue; message: string; preview?: CadenceSourceView }
 );

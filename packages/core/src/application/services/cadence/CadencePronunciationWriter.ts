@@ -70,17 +70,29 @@ export class CadencePronunciationWriter {
   }
 
   list(): { available: boolean; entries: { word: string; stress: string }[]; storedCount: number } {
-    const pairs = Object.entries(rawMap(this.readRaw()) ?? {});
-    return { available: this.workspace.workspaceFolders().length > 0, entries: visibleEntries(pairs), storedCount: pairs.length };
+    const { available, entries, storedCount } = this.listForEdit();
+    return { available, entries, storedCount };
   }
 
-  inspect(word: string): CadencePronunciationEdit {
+  /** Compare the entry the writer saw in the project list with its current raw aliases before opening a sheet. */
+  listForEdit() {
+    const pairs = Object.entries(rawMap(this.readRaw()) ?? {});
+    const entries = visibleEntries(pairs);
+    const folders = this.workspace.workspaceFolders().map(folder => folder.path);
+    const aliases = new Map<string, [string, unknown][]>();
+    for (const entry of entries) { aliases.set(normalizeCadenceWord(entry.word), []); }
+    for (const pair of pairs) { aliases.get(normalizeCadenceWord(pair[0]))?.push(pair); }
+    const revisions = new Map([...aliases].map(([key, group]) => [key, targetRevision(key, group, folders)]));
+    return { available: folders.length > 0, entries, storedCount: pairs.length, revisions };
+  }
+
+  inspect(word: string): CadencePronunciationEdit & { available: boolean } {
     const key = normalizeCadenceWord(word);
     const pairs = Object.entries(rawMap(this.readRaw()) ?? {});
     const aliases = pairs.filter(([name]) => normalizeCadenceWord(name) === key);
     const current = visibleEntries(pairs).find(entry => normalizeCadenceWord(entry.word) === key);
     const folders = this.workspace.workspaceFolders().map(folder => folder.path);
-    return { ...(current ?? { word }), revision: targetRevision(key, aliases, folders) };
+    return { ...(current ?? { word }), revision: targetRevision(key, aliases, folders), available: folders.length > 0 };
   }
 
   save(edit: CadencePronunciationEdit, pattern: string): Promise<CadencePronunciationWrite> {

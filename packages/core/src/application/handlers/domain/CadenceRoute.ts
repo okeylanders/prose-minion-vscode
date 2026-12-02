@@ -25,7 +25,15 @@ type Action = CadenceActionResultMessage['payload'];
 type SourceRequest = CadenceSourceRequestMessage['payload'];
 type Reply = CadenceSourceMessage | CadenceMeasureResultMessage | CadenceActionResultMessage;
 const expired = { status: 'refused', reason: 'expired', message: 'This measurement is unavailable. Measure again.' } as const;
+// Move and edit events can both fire on every keystroke. While the view is visible,
+// a held drag or typing burst needs only the latest description in each interval.
+const previewIntervalMs = 150;
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 128;
+
+interface HeldProject {
+  readonly view: CadenceProjectView;
+  readonly revisions: ReadonlyMap<string, string>;
+}
 
 interface Sheet {
   readonly snapshotId: string;
@@ -38,7 +46,7 @@ interface Sheet {
 /** Each surface holds the project entry references and open sheet it actually displayed.
  * The window snapshot service alone holds editor locations and measured text. */
 export class CadenceRoute {
-  private readonly projects = new Map<string, CadenceProjectView>();
+  private readonly projects = new Map<string, HeldProject>();
   private source?: SourceRequest;
   private subscription?: PlatformDisposable;
   private refresh?: ReturnType<typeof setTimeout>;
@@ -60,10 +68,22 @@ export class CadenceRoute {
     this.disposed = true;
     this.generation++;
     this.sheet = undefined;
-    this.source = undefined;
     this.projects.clear();
+    this.releaseSource();
+  }
+
+  private releaseSource(): void {
+    this.source = undefined;
     this.subscription?.dispose();
-    if (this.refresh !== undefined) { clearTimeout(this.refresh); }
+    this.subscription = undefined;
+    this.cancelPreview();
+  }
+
+  private cancelPreview(): void {
+    if (this.refresh !== undefined) {
+      clearTimeout(this.refresh);
+      this.refresh = undefined;
+    }
   }
 
   private send(message: Reply): void {
@@ -76,6 +96,11 @@ export class CadenceRoute {
 
   private async sourceRequested({ payload }: CadenceSourceRequestMessage): Promise<void> {
     if (this.disposed || !isId(payload?.requestId) || !['selection', 'file'].includes(payload.source)) { return; }
+    if (payload.watch === false) {
+      if (this.source?.requestId === payload.requestId && this.source.source === payload.source) { this.releaseSource(); }
+      return;
+    }
+    this.cancelPreview();
     this.source = { requestId: payload.requestId, source: payload.source };
     this.subscription ??= this.deps.editor.onDidChangeSelection(() => {
       // Selection and document change events often arrive together. Read the latest choice once.
@@ -83,7 +108,7 @@ export class CadenceRoute {
         this.refresh = setTimeout(() => {
           this.refresh = undefined;
           this.preview();
-        }, 0);
+        }, previewIntervalMs);
       }
     });
     this.preview();
@@ -132,16 +157,16 @@ export class CadenceRoute {
     this.send({ type: MessageType.CADENCE_MEASURE_RESULT, source: 'extension.metrics', timestamp: Date.now(), payload: reply });
   }
 
-  private project(snapshot: CadenceDrawing, previous?: CadenceProjectView): CadenceProjectView {
+  private project(snapshot: CadenceDrawing, previous?: HeldProject): CadenceProjectView {
     for (const id of this.projects.keys()) {
       if (!this.deps.snapshots.lookup(id)) { this.projects.delete(id); }
     }
-    const { available, storedCount, entries } = this.deps.writer.list();
-    const previousIds = new Map(previous?.entries.map(entry => [normalizeCadenceWord(entry.word), entry.entryId]));
+    const { available, storedCount, entries, revisions } = this.deps.writer.listForEdit();
+    const previousIds = new Map(previous?.view.entries.map(entry => [normalizeCadenceWord(entry.word), entry.entryId]));
     const project = { available, storedCount, entries: entries.map(entry => ({
       ...entry, entryId: previousIds.get(normalizeCadenceWord(entry.word)) ?? randomUUID()
     })) };
-    this.projects.set(snapshot.id, project);
+    this.projects.set(snapshot.id, { view: project, revisions });
     return project;
   }
 
@@ -211,7 +236,7 @@ export class CadenceRoute {
     }
   }
 
-  private open({ requestId, snapshotId, target: requested }: Open, project: CadenceProjectView): void {
+  private open({ requestId, snapshotId, target: requested }: Open, project: HeldProject): void {
     this.generation++;
     this.sheet = undefined;
     const target: Target | undefined = requested?.kind === 'word' && isId(requested.sentenceId) && Number.isSafeInteger(requested.wordOrdinal)
@@ -220,11 +245,11 @@ export class CadenceRoute {
     if (!target) { this.action({ requestId, ...expired }); return; }
     const word = target.kind === 'word'
       ? this.deps.snapshots.word(snapshotId, target.sentenceId, target.wordOrdinal) : undefined;
-    const entry = target.kind === 'entry' ? project.entries.find(item => item.entryId === target.entryId) : undefined;
+    const entry = target.kind === 'entry' ? project.view.entries.find(item => item.entryId === target.entryId) : undefined;
     const name = word?.editWord ?? entry?.word;
     if (!name) { this.action({ requestId, ...expired }); return; }
     const edit = this.deps.writer.inspect(name);
-    if (entry && edit.stress === undefined) {
+    if (entry && (edit.stress === undefined || edit.revision !== project.revisions.get(normalizeCadenceWord(entry.word)))) {
       this.action({ requestId, status: 'refused', reason: 'conflict', message: 'This pronunciation changed. Measure again to refresh the project list.' });
       return;
     }
@@ -233,7 +258,7 @@ export class CadenceRoute {
     this.sheet = { editId, snapshotId, edit, target, canRemove };
     this.action({ requestId, status: 'editing', sheet: {
       editId, target, word: edit.word, spelling: word?.spelling, stress: edit.stress ?? word?.editStress ?? '',
-      available: this.deps.writer.list().available, canRemove
+      available: edit.available, canRemove
     } });
   }
 }

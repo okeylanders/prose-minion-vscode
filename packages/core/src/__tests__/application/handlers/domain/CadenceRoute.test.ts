@@ -53,7 +53,7 @@ function setup() {
     if (result.status !== 'editing') { throw new Error('Expected an open sheet'); }
     return result.sheet;
   }
-  return { send, measure, open, snapshots, writer, asset, reveal, copyToClipboard, sent, router, log, route, unsubscribe, editor,
+  return { send, measure, open, snapshots, writer, asset, reveal, copyToClipboard, sent, router, log, route, unsubscribe, editor, captureCadenceSource,
     values, key, setText: (value?: string) => { text = value; }, changed: () => changed?.() };
 }
 
@@ -62,7 +62,9 @@ const edit = MessageType.CADENCE_EDIT_PRONUNCIATION;
 const target = { kind: 'word', sentenceId: 'F1:S1', wordOrdinal: 1 };
 
 describe('CadenceRoute', () => {
+  afterEach(() => { jest.useRealTimers(); });
   it('updates the latest source preview on editor events without measuring or sending source text', async () => {
+    jest.useFakeTimers();
     const h = setup();
     expect(h.editor.onDidChangeSelection).not.toHaveBeenCalled();
     const preview = await h.send(source, { source: 'selection' });
@@ -72,7 +74,7 @@ describe('CadenceRoute', () => {
     h.setText('Tea.');
     h.changed();
     h.changed();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    jest.runOnlyPendingTimers();
     expect(h.sent).toHaveLength(3);
     expect(h.sent[2]).toMatchObject({ requestId: latest.requestId, status: 'ready', source: 'file', preview: { choice: 'activeFile', words: 1 } });
     expect(h.asset).not.toHaveBeenCalled();
@@ -82,9 +84,36 @@ describe('CadenceRoute', () => {
     expect(await h.send(source, { source: 'file' })).toMatchObject({ reason: 'noEditor' });
     h.changed();
     h.route.dispose();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    jest.runOnlyPendingTimers();
     expect(h.unsubscribe).toHaveBeenCalledTimes(1);
     expect(h.sent).toHaveLength(5);
+  });
+
+  it('releases the hidden preview, cancels queued work, and ignores an obsolete cleanup after reopening', async () => {
+    jest.useFakeTimers();
+    const h = setup();
+    const hide = (requestId: string) => h.router.route({ type: source, source: 'webview.metrics', timestamp: Date.now(),
+      payload: { requestId, source: 'file', watch: false } });
+    const initial = await h.send(source, { source: 'file' });
+    h.changed();
+    await hide(initial.requestId);
+    expect(h.unsubscribe).toHaveBeenCalledTimes(1);
+    h.setText('A large, changed manuscript.');
+    h.changed();
+    jest.runOnlyPendingTimers();
+    expect(h.captureCadenceSource).toHaveBeenCalledTimes(1);
+    expect(h.sent).toHaveLength(1);
+    const reopened = await h.send(source, { source: 'file' });
+    expect(reopened).toMatchObject({ status: 'ready', preview: { words: 4 } });
+    expect(h.editor.onDidChangeSelection).toHaveBeenCalledTimes(2);
+    await hide(initial.requestId);
+    h.changed();
+    jest.runOnlyPendingTimers();
+    expect(h.sent[2]).toMatchObject({ status: 'ready', requestId: reopened.requestId });
+    expect(h.captureCadenceSource).toHaveBeenCalledTimes(3);
+    await hide(reopened.requestId);
+    h.route.dispose();
+    expect(h.unsubscribe).toHaveBeenCalledTimes(2);
   });
 
   it('replies with the chosen source counts and distinct actionable refusals from the production scanner', async () => {
@@ -175,6 +204,22 @@ describe('CadenceRoute', () => {
     expect(h.writer.readRaw()).toEqual({ alice: '0 2' });
     expect(await h.send(edit, { snapshotId, intent: 'save', editId: current.editId, pattern: '2' })).toMatchObject({ reason: 'conflict' });
     expect(h.writer.readRaw()).toEqual({ alice: '0 2' });
+  });
+
+  it('refuses to open a project-list row changed since display, even when new phonemes keep the same stress', async () => {
+    const h = setup();
+    const { snapshot, project } = await h.measure();
+    const entry = { kind: 'entry', entryId: project.entries[0].entryId };
+    expect(project.entries[0]).toMatchObject({ word: 'alice', stress: '10' });
+    expect(JSON.stringify(project)).not.toMatch(/revision|private/);
+    h.values[h.key] = { alice: 'AE1 L AH0 S' };
+    const opened = await h.send(edit, { snapshotId: snapshot.id, intent: 'open', target: entry });
+    expect(opened).toMatchObject({ status: 'refused', reason: 'conflict' });
+    const attempt = await h.send(edit, { snapshotId: snapshot.id, intent: 'remove', editId: entry.entryId });
+    expect(attempt).toMatchObject({ status: 'refused', reason: 'expired' });
+    expect(h.writer.readRaw()).toEqual({ alice: 'AE1 L AH0 S' });
+    const refreshed = await h.measure();
+    expect(await h.open(refreshed.snapshot.id, { kind: 'entry', entryId: refreshed.project.entries[0].entryId })).toMatchObject({ canRemove: true });
   });
 
   it('a superseding measure prevents a pending save from replacing the new passage; disposing a view drops late replies', async () => {
