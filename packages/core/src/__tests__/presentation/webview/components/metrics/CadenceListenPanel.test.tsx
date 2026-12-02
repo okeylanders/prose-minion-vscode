@@ -61,6 +61,16 @@ function setup(words = 2) {
   return { sent, price, refuse, measure, start, done };
 }
 
+it('names the effective Workshop model on the inline trigger and keeps the following choice selected in its browser', () => {
+  setup();
+  const trigger = button('Browse listen model options. Current model: Claude Sonnet 5');
+  expect(trigger.textContent).toBe('Claude Sonnet 5');
+  expect(screen.getByText('Following the Workshop model.')).toBeTruthy();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole('dialog', { name: 'Listen Model browser' });
+  expect(within(dialog).getByRole('button', { name: /Same as Workshop \(Claude Sonnet 5\)/ }).getAttribute('aria-pressed')).toBe('true');
+});
+
 it.each([
   [0.02, '≈ $0.02 · 1 call', 'About 2 cents'],
   [0.001, '< $0.01 · 1 call', 'Less than one cent'],
@@ -92,7 +102,10 @@ it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLon
   const listen = button('Listen');
   listen.focus();
   expect(document.activeElement).toBe(listen);
-  expect(document.getElementById(listen.getAttribute('aria-describedby')!)?.textContent).toContain(copy);
+  const refusal = screen.getByRole('alert');
+  expect(document.getElementById(listen.getAttribute('aria-describedby')!)).toBe(refusal);
+  expect(refusal.textContent).toContain(copy);
+  expect(screen.getByRole('status').textContent).toBe('');
   fireEvent.click(listen);
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
   expect(button('Copy the measures as text')).toBeTruthy();

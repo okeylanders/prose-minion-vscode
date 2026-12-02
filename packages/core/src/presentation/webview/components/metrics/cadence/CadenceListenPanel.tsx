@@ -49,11 +49,14 @@ export const CadenceListenPanel = ({ cadence, models }: { cadence: UseCadenceRet
   const spoken = estimate && !running ? `${label}. ${namedPrice}, one call to ${modelLabel}.` : label;
   const retry = listenResult?.status === 'failed' || listenResult?.status === 'stopped';
   const follows = models.followingModelScopes.includes('cadence');
+  const followedModel = models.modelSelections.assistant;
+  const followedLabel = models.modelOptions.find(option => option.id === followedModel)?.label ?? followedModel;
   return <section className="input-container pm-cad-listen" aria-label="Listen">
     <span className="field-label">Listen</span>
     <p className="pm-cad-hint">A model reads the passage beside these measures, and says where the rhythm serves the moment and where it works against it.</p>
     <ModelSelector scope="cadence" label="Listen Model" options={models.modelOptions} value={models.modelSelections.cadence}
       onChange={models.setModelSelection} onOpenBrowser={() => models.requestModelData(true)} disabled={running}
+      trigger={follows && followedLabel ? { modelLabel: followedLabel } : undefined}
       helperText={follows ? 'Following the Workshop model.' : undefined}
       follow={{ label: modelFollowLabel('cadence', models.modelSelections.assistant, models.modelOptions),
         description: MODEL_FOLLOW_COPY.cadence.description, following: follows, onFollow: () => models.followModelSelection('cadence') }} />
@@ -66,7 +69,7 @@ export const CadenceListenPanel = ({ cadence, models }: { cadence: UseCadenceRet
       {listenResult?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[listenResult.reason]}</p>}
       {listenResult?.status === 'stopped' && <p className="pm-ps-refusal">{stoppedMessage}</p>}
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then Listen.</p>}
-      {reason && <p id={reasonId} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
+      {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {estimate && <div className="pm-ps-estimate"><p className="pm-ps-estimate-line">{estimate.usd === undefined ? 'No price is listed for this model.' : `${formatApproximateUsd(estimate.usd)} · 1 call`}</p>
         <p className="pm-ps-meta">Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</p></div>}
     </>}
