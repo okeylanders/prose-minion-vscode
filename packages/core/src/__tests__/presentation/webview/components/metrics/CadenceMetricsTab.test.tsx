@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { MetricsTab } from '@components/tabs/MetricsTab';
 import { useCadence } from '@hooks/domain/useCadence';
+import { useModelsSettings } from '@hooks/domain/useModelsSettings';
 import { useMetrics } from '@hooks/domain/useMetrics';
 import { usePublishingSettings } from '@hooks/domain/usePublishingSettings';
 import { useWordFrequencySettings } from '@hooks/domain/useWordFrequencySettings';
@@ -20,10 +21,11 @@ it('opens Cadence as the fourth Metrics tool and restores the previous tool’s 
   (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
   function Metrics() {
     const metrics = useMetrics();
+    const modelsSettings = useModelsSettings();
     const cadence = useCadence(vscode);
     const publishingSettings = usePublishingSettings();
     const wordFrequencySettings = useWordFrequencySettings();
-    return <MetricsTab {...{ vscode, metrics, cadence, publishingSettings, wordFrequencySettings }} />;
+    return <MetricsTab {...{ vscode, metrics, cadence, modelsSettings, publishingSettings, wordFrequencySettings }} />;
   }
   render(<Metrics />);
   const tools = within(screen.getByRole('tablist', { name: 'Metrics tools' }));

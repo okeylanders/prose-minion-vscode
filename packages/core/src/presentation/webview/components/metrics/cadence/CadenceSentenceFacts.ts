@@ -54,15 +54,19 @@ export function sentenceFacts(sentence: CadenceSentenceView, nextTwin?: string) 
     return `${word.spelling}, ${pattern}${origin}.`;
   });
 
+  const gaps = cadenceWordGaps(text, start, sentence.end, words);
+  return { beatStarts, sagBeats, details, pileups, breathEnds, wordReadings, gaps };
+}
+
+export function cadenceWordGaps(text: string, start: number, end: number, words: CadenceSentenceView['words']) {
   // Keep literal spaces between words. Bind a leading quotation to the next word
   // and a following comma or closing quotation to the previous one when it wraps.
-  const gaps = [...words.map(word => word.start), sentence.end].map((nextStart, i) => {
-    const gap = slice(i ? words[i - 1].end : start, nextStart);
+  return [...words.map(word => word.start), end].map((nextStart, i) => {
+    const gap = text.slice((i ? words[i - 1].end : start) - start, nextStart - start);
     const white = /\s[\s\S]*\s|\s/u.exec(gap);
     if (white) {
       return { trailing: gap.slice(0, white.index), space: white[0], leading: gap.slice(white.index + white[0].length) };
     }
     return i ? { trailing: gap, space: '', leading: '' } : { trailing: '', space: '', leading: gap };
   });
-  return { beatStarts, sagBeats, details, pileups, breathEnds, wordReadings, gaps };
 }

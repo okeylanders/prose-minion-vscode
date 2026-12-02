@@ -12,6 +12,7 @@ import { ProseStatsPanel } from '../metrics/ProseStatsPanel';
 import { StyleFlagsPanel } from '../metrics/StyleFlagsPanel';
 import { WordFrequencyPanel } from '../metrics/WordFrequencyPanel';
 import { CadencePanel } from '../metrics/cadence/CadencePanel';
+import type { UseModelsSettingsReturn } from '../../hooks/domain/useModelsSettings';
 import type { UseCadenceReturn } from '../../hooks/domain/useCadence';
 import { PublishingSelector } from '../metrics/PublishingSelector';
 import { VSCodeAPI } from '../../types/vscode';
@@ -23,6 +24,7 @@ interface MetricsTabProps {
   vscode: VSCodeAPI;
   metrics: UseMetricsReturn;
   cadence: UseCadenceReturn;
+  modelsSettings: UseModelsSettingsReturn;
   publishingSettings: UsePublishingSettingsReturn;
   wordFrequencySettings: UseWordFrequencySettingsReturn;
 }
@@ -31,6 +33,7 @@ export const MetricsTab = React.memo<MetricsTabProps>(({
   vscode,
   metrics,
   cadence,
+  modelsSettings,
   publishingSettings,
   wordFrequencySettings
 }) => {
@@ -80,7 +83,7 @@ export const MetricsTab = React.memo<MetricsTabProps>(({
       />
 
       {metrics.activeTool === 'cadence' ? (
-        <CadencePanel cadence={cadence} />
+        <CadencePanel cadence={cadence} modelsSettings={modelsSettings} />
       ) : (
         <ScopeBox
           mode={metrics.sourceMode}

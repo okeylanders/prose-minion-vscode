@@ -1144,7 +1144,7 @@ describe('OpenRouterClient model hot-swap', () => {
     }
   });
 
-  it('drops malformed citation URLs with a diagnostic while retaining valid sources', async () => {
+  it('counts malformed citations without logging provider text and retains valid sources', async () => {
     const originalFetch = global.fetch;
     const output = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
     global.fetch = jest.fn().mockResolvedValue({
@@ -1155,6 +1155,7 @@ describe('OpenRouterClient model hot-swap', () => {
           message: {
             role: 'assistant', content: 'Grounded answer.',
             annotations: [
+              { type: 'private manuscript phrase from provider annotation' },
               { type: 'url_citation', url_citation: { url: 'https://', title: 'Broken' } },
               { type: 'url_citation', url_citation: { url: 'file:///private/draft', title: 'Unsafe' } },
               { type: 'url_citation', url_citation: { url: 'https://www.anthropic.com/news/example', title: 'Primary source' } }
@@ -1172,8 +1173,9 @@ describe('OpenRouterClient model hot-swap', () => {
         { url: 'https://www.anthropic.com/news/example', title: 'Primary source', startIndex: undefined, endIndex: undefined }
       ]);
       expect(output.appendLine).toHaveBeenCalledWith(
-        expect.stringContaining('Dropped 2/3 unparseable citation annotation(s)')
+        '[OpenRouterClient] Dropped 3/4 unparseable citation annotation(s)'
       );
+      expect(output.appendLine.mock.calls.flat().join(' ')).not.toMatch(/private manuscript|private\/draft/);
     } finally {
       global.fetch = originalFetch;
     }

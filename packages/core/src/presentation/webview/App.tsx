@@ -56,7 +56,6 @@ export const App: React.FC = () => {
   // Domain hooks
   const analysis = useAnalysis();
   const metrics = useMetrics();
-  const cadence = useCadence(vscode);
   const dictionary = useDictionary();
   const dictionaryHistory = useDictionaryHistory(dictionary);
   const context = useContext();
@@ -81,6 +80,9 @@ export const App: React.FC = () => {
   const contextPathsSettings = useContextPathsSettings();
   const contextPathsSuggestion = useContextPathsSuggestion();
   const modelsSettings = useModelsSettings();
+  const cadenceModel = modelsSettings.followingModelScopes.includes('cadence')
+    ? modelsSettings.modelSelections.assistant : modelsSettings.modelSelections.cadence;
+  const cadence = useCadence(vscode, cadenceModel, settings.hasSavedKey, modelsSettings.confirmedCadenceModel);
   const themeSettings = useThemeSettings();
   const accountBalance = useAccountBalance({ apiKeyConfigured: settings.hasSavedKey });
 
@@ -362,6 +364,7 @@ export const App: React.FC = () => {
               vscode={vscode}
               metrics={metrics}
               cadence={cadence}
+              modelsSettings={modelsSettings}
               publishingSettings={publishingSettings}
               wordFrequencySettings={wordFrequencySettings}
             />

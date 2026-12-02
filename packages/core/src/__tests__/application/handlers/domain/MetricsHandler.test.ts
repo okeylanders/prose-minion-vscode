@@ -41,7 +41,10 @@ describe('MetricsHandler', () => {
         MessageType.CADENCE_MEASURE,
         MessageType.CADENCE_COPY,
         MessageType.CADENCE_SHOW_SENTENCE,
-        MessageType.CADENCE_EDIT_PRONUNCIATION
+        MessageType.CADENCE_EDIT_PRONUNCIATION,
+        MessageType.CADENCE_LISTEN_PLAN,
+        MessageType.CADENCE_LISTEN_RUN,
+        MessageType.CADENCE_LISTEN_STOP
       ];
 
       expectedRoutes.forEach(route => {
@@ -49,9 +52,9 @@ describe('MetricsHandler', () => {
       });
     });
 
-    it('should register exactly 8 metrics routes', () => {
+    it('should register exactly 11 metrics routes', () => {
       handler.registerRoutes(router);
-      expect(router.handlerCount).toBe(8);
+      expect(router.handlerCount).toBe(11);
     });
   });
 

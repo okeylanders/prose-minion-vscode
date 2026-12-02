@@ -734,22 +734,16 @@ export class OpenRouterClient {
 
   private toUrlCitations(raw: unknown): UrlCitation[] | undefined {
     if (!Array.isArray(raw)) return undefined;
-    const rejectedTypes: string[] = [];
     const citations = raw.flatMap((annotation): UrlCitation[] => {
       if (typeof annotation !== 'object' || annotation === null) {
-        rejectedTypes.push(typeof annotation);
         return [];
       }
       const source = (annotation as { url_citation?: unknown }).url_citation;
       if (typeof source !== 'object' || source === null) {
-        rejectedTypes.push(typeof (annotation as { type?: unknown }).type === 'string'
-          ? (annotation as { type: string }).type
-          : 'unknown');
         return [];
       }
       const value = source as Record<string, unknown>;
       if (!isHttpUrl(value.url)) {
-        rejectedTypes.push('url_citation:invalid-url');
         return [];
       }
       return [{
@@ -759,11 +753,9 @@ export class OpenRouterClient {
         endIndex: typeof value.end_index === 'number' ? value.end_index : undefined
       }];
     });
-    if (rejectedTypes.length > 0) {
-      this.outputChannel?.appendLine(
-        `[OpenRouterClient] Dropped ${rejectedTypes.length}/${raw.length} unparseable citation annotation(s): ` +
-        [...new Set(rejectedTypes)].join(', ')
-      );
+    const dropped = raw.length - citations.length;
+    if (dropped > 0) {
+      this.outputChannel?.appendLine(`[OpenRouterClient] Dropped ${dropped}/${raw.length} unparseable citation annotation(s)`);
     }
     const merged = this.mergeUrlCitations(undefined, citations);
     if (merged?.length) {

@@ -156,6 +156,7 @@ export class MessageHandler {
     'proseMinion.lightboxModel',
     'proseMinion.proofreadModel',
     'proseMinion.craftModel',
+    'proseMinion.cadenceModel',
     'proseMinion.helperModel',
     'proseMinion.passageSearchModel'
   ] as const;
@@ -246,7 +247,8 @@ export class MessageHandler {
       this.postMessage.bind(this),
       outputChannel,
       textSourceResolver,
-      { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, shell: platform.shell, editor: platform.editor }
+      { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, listen: services.cadenceListen,
+        shell: platform.shell, editor: platform.editor }
     );
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(

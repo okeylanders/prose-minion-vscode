@@ -209,6 +209,7 @@ export { OpenRouterModels } from '@providers/OpenRouterModels';
 export { AIResourceRefresh } from '@orchestration/AIResourceRefresh';
 
 // --- Infrastructure: services (measurement / analysis / dictionary / search / resources / shared) ---
+export { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
 export { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 export { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
 export { CadenceService } from '@services/measurement/CadenceService';

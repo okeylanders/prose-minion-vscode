@@ -23,6 +23,9 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.CADENCE_SOURCE,
   MessageType.CADENCE_MEASURE_RESULT,
   MessageType.CADENCE_ACTION_RESULT,
+  MessageType.CADENCE_LISTEN_ESTIMATE,
+  MessageType.CADENCE_LISTEN_PROGRESS,
+  MessageType.CADENCE_LISTEN_RESULT,
   MessageType.SEARCH_RESULT,
   MessageType.CATEGORY_SEARCH_RESULT,
   MessageType.PASSAGE_SEARCH_PLAN,
@@ -68,7 +71,8 @@ const makeDeps = () => {
       handleStreamComplete: jest.fn(), handleStatusMessage: jest.fn(), setLoading: jest.fn(),
       handleClearTransientApiKeyWarning: jest.fn(),
     },
-    cadence: { handleSource: jest.fn(), handleMeasureResult: jest.fn(), handleActionResult: jest.fn() },
+    cadence: { handleSource: jest.fn(), handleMeasureResult: jest.fn(), handleActionResult: jest.fn(),
+      handleListenEstimate: jest.fn(), handleListenProgress: jest.fn(), handleListenResult: jest.fn() },
     metrics: {
       handleMetricsResult: jest.fn(), handleActiveFile: jest.fn(), handleManuscriptGlobs: jest.fn(),
       handleChapterGlobs: jest.fn(), setLoadingForTool: jest.fn(),
@@ -125,6 +129,9 @@ describe('buildAppMessageRoutes', () => {
     [MessageType.CADENCE_SOURCE, 'handleSource'],
     [MessageType.CADENCE_MEASURE_RESULT, 'handleMeasureResult'],
     [MessageType.CADENCE_ACTION_RESULT, 'handleActionResult'],
+    [MessageType.CADENCE_LISTEN_ESTIMATE, 'handleListenEstimate'],
+    [MessageType.CADENCE_LISTEN_PROGRESS, 'handleListenProgress'],
+    [MessageType.CADENCE_LISTEN_RESULT, 'handleListenResult'],
   ] as const)('delivers %s to the Cadence hook', (type, handler) => {
     const deps = makeDeps();
     const message = { type, payload: { requestId: 'pending' } };

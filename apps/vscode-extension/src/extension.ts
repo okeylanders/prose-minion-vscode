@@ -33,6 +33,7 @@ import {
   CadenceService,
   CadenceSnapshots,
   CadencePronunciationWriter,
+  CadenceListenService,
   ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
@@ -547,6 +548,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
   const cadenceSnapshots = new CadenceSnapshots(editorContext, cadence);
   context.subscriptions.push(cadenceSnapshots);
+  const cadenceListen = new CadenceListenService(
+    cadenceSnapshots, aiResourceManager, resourceLoader.getPromptLoader(),
+    liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('cadence', model))
+  );
   const workshopMeasures = new ProjectWorkshopMeasures(
     projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence
   );
@@ -583,6 +588,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     workshopMeasures,
     cadenceSnapshots,
     cadencePronunciations,
+    cadenceListen,
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,
