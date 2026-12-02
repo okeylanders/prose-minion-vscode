@@ -123,6 +123,20 @@ describe('useCadence', () => {
     expect(h.get().actionNotice).toEqual({ status: 'refused', message: 'The file has changed since this was measured.' });
   });
 
+  it('keeps the refusal for the same source, and never revives it after a newer editor preview', () => {
+    const h = setup();
+    act(() => h.get().requestSource());
+    const watch = h.last().payload.requestId;
+    const refused = { status: 'refused', reason: 'tooLong', message: 'Choose a shorter passage.', source: selection } as const;
+    h.answer({ ...refused, requestId: h.measure() });
+    h.source({ status: 'ready', requestId: watch, source: 'selection', preview: selection });
+    expect(h.get().refusal?.reason).toBe('tooLong');
+    const measure = h.measure();
+    h.source({ status: 'ready', requestId: watch, source: 'selection', preview: { ...selection, fileName: 'short.md' } });
+    h.answer({ ...refused, requestId: measure });
+    expect(h.get().refusal).toBeUndefined();
+  });
+
   it('saves the open revision once, keeps a failed sheet editable and restores focus after a successful held remeasure', () => {
     const h = setup();
     h.measured();
@@ -157,7 +171,7 @@ describe('useCadence', () => {
     expect(h.get().focusRequest?.target).toEqual(entryTarget);
   });
 
-  it('ignores a cancelled opening, a superseded save and completions delivered after disposal', () => {
+  it('ignores a cancelled opening, a superseded edit reply and completions delivered after disposal', () => {
     const h = setup();
     h.measured();
     act(() => h.get().openSheet(target));
@@ -169,11 +183,23 @@ describe('useCadence', () => {
     h.open();
     act(() => h.get().savePronunciation('1 0 0'));
     const save = h.last().payload.requestId;
+    const saving = h.port.postMessage.mock.calls.length;
+    act(() => h.get().measure());
+    expect(h.port.postMessage).toHaveBeenCalledTimes(saving);
+    expect(h.get().writingPronunciation).toBe(true);
+    // A different editor can still update its live choice while the frozen passage waits for the save.
+    act(() => h.get().setChoice('file'));
+    expect(h.last().type).toBe(CADENCE_SOURCE_REQUEST);
+    h.action({ status: 'saved', requestId: save, snapshot: drawing('saved'), project, target });
+    expect(h.get().measurement?.id).toBe('saved');
+    expect(h.get().writingPronunciation).toBe(false);
     h.measured('later');
     h.action({ status: 'saved', requestId: save, snapshot: drawing('old-save'), project, target });
     expect(h.get().measurement?.id).toBe('later');
     act(() => h.get().removePronunciation(entryTarget));
     const removal = h.last().payload.requestId;
+    act(() => h.get().measure());
+    expect(h.last().payload.requestId).toBe(removal);
     const handler = h.get().handleActionResult;
     const count = h.port.postMessage.mock.calls.length;
     h.unmount();

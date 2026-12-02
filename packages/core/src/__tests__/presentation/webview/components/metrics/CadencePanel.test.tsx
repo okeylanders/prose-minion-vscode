@@ -57,6 +57,64 @@ it('previews without scanning, waits for Measure, describes first load and shows
   expect(screen.queryByRole('button', { name: 'Copy the measures as text' })).toBeNull();
 });
 
+it('releases the exact live preview on hide and unmount and keeps a pending measurement across tab changes', () => {
+  const vscode = createMockVSCode();
+  let cadence!: UseCadenceReturn;
+  const Harness = ({ visible }: { visible: boolean }) => {
+    cadence = useCadence(vscode);
+    return visible ? <CadencePanel cadence={cadence} /> : null;
+  };
+  const view = (visible: boolean) => <React.StrictMode><Harness visible={visible} /></React.StrictMode>;
+  const ui = render(view(true));
+  const watches = () => vscode.postMessage.mock.calls.map(([m]) => m)
+    .filter(m => m.type === MessageType.CADENCE_SOURCE_REQUEST).map(m => m.payload);
+  const [first, released, active] = watches();
+  expect(released).toEqual({ ...first, watch: false });
+  expect(active.requestId).not.toBe(first.requestId);
+  // The old StrictMode reply has no authority over the active subscription.
+  act(() => cadence.handleSource({ ...host, type: MessageType.CADENCE_SOURCE,
+    payload: { ...first, status: 'ready', preview: source } }));
+  expect(cadence.preview).toBeUndefined();
+
+  fireEvent.click(button('Measure'));
+  const requestId = vscode.postMessage.mock.calls.at(-1)![0].payload.requestId;
+  ui.rerender(view(false));
+  expect(watches().at(-1)).toEqual({ ...active, watch: false });
+  const count = watches().length;
+  fireEvent.focus(window);
+  expect(watches()).toHaveLength(count);
+  act(() => cadence.handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT,
+    payload: { requestId, status: 'measured', snapshot: drawing(), project } }));
+  ui.rerender(view(true));
+  expect(button('Copy the measures as text')).toBeTruthy();
+  const fresh = watches().at(-1);
+  expect(fresh.requestId).not.toBe(active.requestId);
+  ui.unmount();
+  expect(watches().at(-1)).toEqual({ ...fresh, watch: false });
+  expect(watches().filter(p => p.requestId === fresh.requestId && p.watch === false)).toHaveLength(1);
+});
+
+it('updates the live source label after a refused measurement, including when the editor closes', () => {
+  const ui = start();
+  const previewId = ui.requestId();
+  fireEvent.click(button('Measure'));
+  const message = 'Choose a shorter passage.';
+  act(() => ui.state().handleMeasureResult({ ...host, type: MessageType.CADENCE_MEASURE_RESULT,
+    payload: { requestId: ui.requestId(), status: 'refused', reason: 'tooLong', message, source } }));
+  expect(screen.getByText(source.fileName)).toBeTruthy();
+  const preview = { ...source, fileName: 'later.md', label: 'later.md · line 1 · 1 word selected' };
+  act(() => ui.state().handleSource({ ...host, type: MessageType.CADENCE_SOURCE,
+    payload: { requestId: previewId, source: 'selection', status: 'ready', preview } }));
+  expect(screen.getByText('later.md').parentElement?.textContent).toBe(preview.label);
+  expect(screen.queryByText(source.fileName)).toBeNull();
+  expect(screen.queryByText(message)).toBeNull();
+  act(() => ui.state().handleSource({ ...host, type: MessageType.CADENCE_SOURCE,
+    payload: { requestId: previewId, source: 'selection', status: 'refused', reason: 'noEditor', message: 'No file is open.' } }));
+  expect(screen.queryByText('later.md')).toBeNull();
+  expect(screen.queryByText(source.fileName)).toBeNull();
+  expect(screen.queryByText(message)).toBeNull();
+});
+
 it('opens the inline sheet, preserves the frozen header and returns focus to the same word on cancel or successful save', () => {
   const ui = start();
   ui.measured();
@@ -79,6 +137,12 @@ it('opens the inline sheet, preserves the frozen header and returns focus to the
   edit();
   fireEvent.click(button('Save for this project'));
   expect(ui.last().payload).toMatchObject({ snapshotId: 'old', editId: 'edit-1', intent: 'save', pattern: '1 0 0' });
+  const repeat = button('Measure again');
+  expect(repeat.getAttribute('aria-disabled')).toBe('true');
+  expect(document.getElementById(repeat.getAttribute('aria-describedby')!)?.textContent).toBe('Saving the project pronunciation list…');
+  const sent = ui.vscode.postMessage.mock.calls.length;
+  fireEvent.click(repeat);
+  expect(ui.vscode.postMessage).toHaveBeenCalledTimes(sent);
   const list = { available: true, storedCount: 1, entries: [{ word: 'Quillaby', entryId: 'entry-1', stress: '100' }] };
   act(() => ui.state().handleActionResult({ ...host, type: MessageType.CADENCE_ACTION_RESULT,
     payload: { requestId: ui.requestId(), status: 'saved', target: sheet.target, snapshot: drawing(true), project: list } }));

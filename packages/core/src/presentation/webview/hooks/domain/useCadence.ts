@@ -34,6 +34,20 @@ type EditRequest = {
   intent: 'open' | 'openForRemove' | 'save' | 'remove';
 };
 
+function isWriting(intent?: EditRequest['intent']) {
+  return intent === 'save' || intent === 'remove' || intent === 'openForRemove';
+}
+
+type MeasureRefusal = Extract<CadenceMeasureResultPayload, { status: 'refused' }>;
+
+function matchesPreview(refusal: MeasureRefusal, preview: CadenceSourcePayload): boolean {
+  if (preview.status === 'refused') { return refusal.reason === preview.reason; }
+  const a = refusal.source;
+  const b = preview.preview;
+  return !!a && a.choice === b.choice && a.fileName === b.fileName && a.startLine === b.startLine
+    && a.endLine === b.endLine && a.words === b.words && a.bytes === b.bytes;
+}
+
 type EditCommand =
   | { intent: 'open'; target: CadencePronunciationTarget }
   | { intent: 'save'; editId: string; pattern: string }
@@ -50,26 +64,23 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   const [preview, setPreview] = React.useState<CadenceSourcePayload>();
   const [measurement, setMeasurement] = React.useState<CadenceDrawingView>();
   const [project, setProject] = React.useState<CadenceProjectView>();
-  const [refusal, setRefusal] = React.useState<Extract<CadenceMeasureResultPayload, { status: 'refused' }>>();
+  const [refusal, setRefusal] = React.useState<MeasureRefusal>();
   const [measuring, setMeasuring] = React.useState(false);
   const [sheet, setSheet] = React.useState<CadencePronunciationSheetView>();
-  const [editing, setEditing] = React.useState(false);
+  const [editIntent, setEditIntent] = React.useState<EditRequest['intent']>();
   const [actionNotice, setActionNotice] = React.useState<CadenceActionNotice>();
   const [focusRequest, setFocusRequest] = React.useState<{ target: CadencePronunciationTarget; sequence: number }>();
 
   const [prefix] = React.useState(() => 'cadence-' + Math.random().toString(36).slice(2));
   const sequence = React.useRef(0);
   const live = React.useRef(true);
-  const sourceId = React.useRef<string>();
+  const sourceWatch = React.useRef<{ requestId: string; source: CadenceSourceMode }>();
+  const currentPreview = React.useRef<CadenceSourcePayload>();
+  const previewAtMeasure = React.useRef<CadenceSourcePayload>();
   const measureId = React.useRef<string>();
   const edit = React.useRef<EditRequest>();
   const utility = React.useRef<{ requestId: string; success: 'copied' | 'revealed' }>();
   const heldId = React.useRef<string>();
-  React.useLayoutEffect(() => {
-    live.current = true;
-    return () => { live.current = false; };
-  }, []);
-
   const nextId = React.useCallback(() => prefix + '-' + ++sequence.current, [prefix]);
   const post = React.useCallback(<T extends CadenceWebviewToExtensionMessage['type']>(
     type: T, payload: Extract<CadenceWebviewToExtensionMessage, { type: T }>['payload']
@@ -79,14 +90,31 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
 
   const requestSource = React.useCallback(() => {
     if (!live.current) { return; }
-    sourceId.current = nextId();
-    post(MessageType.CADENCE_SOURCE_REQUEST, { requestId: sourceId.current, source: choiceNow.current });
+    const request = { requestId: nextId(), source: choiceNow.current };
+    sourceWatch.current = request;
+    post(MessageType.CADENCE_SOURCE_REQUEST, request);
   }, [nextId, post]);
+
+  const releaseSource = React.useCallback(() => {
+    const watch = sourceWatch.current;
+    if (!watch) { return; }
+    sourceWatch.current = undefined;
+    post(MessageType.CADENCE_SOURCE_REQUEST, { ...watch, watch: false });
+  }, [post]);
+
+  React.useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      releaseSource();
+    };
+  }, [releaseSource]);
 
   const setChoice = React.useCallback((source: CadenceSourceMode) => {
     if (!live.current || source === choiceNow.current) { return; }
     choiceNow.current = source;
     setChoiceState(source);
+    currentPreview.current = undefined;
     setPreview(undefined);
     measureId.current = undefined;
     setMeasuring(false);
@@ -95,21 +123,24 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, [requestSource]);
 
   const handleSource = React.useCallback(({ payload }: CadenceSourceMessage) => {
-    if (live.current && payload.requestId === sourceId.current && payload.source === choiceNow.current) {
+    if (live.current && payload.requestId === sourceWatch.current?.requestId && payload.source === choiceNow.current) {
+      currentPreview.current = payload;
       setPreview(payload);
+      setRefusal(previous => previous && matchesPreview(previous, payload) ? previous : undefined);
     }
   }, []);
 
   const measure = React.useCallback(() => {
-    if (!live.current) { return; }
+    if (!live.current || isWriting(edit.current?.intent)) { return; }
     edit.current = undefined;
     utility.current = undefined;
-    setEditing(false);
+    setEditIntent(undefined);
     setSheet(undefined);
     setActionNotice(undefined);
     setFocusRequest(undefined);
     setRefusal(undefined);
     setMeasuring(true);
+    previewAtMeasure.current = currentPreview.current;
     measureId.current = nextId();
     post(MessageType.CADENCE_MEASURE, { requestId: measureId.current, source: choiceNow.current });
   }, [nextId, post]);
@@ -132,7 +163,9 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
       heldId.current = undefined;
       setMeasurement(undefined);
       setProject(undefined);
-      setRefusal(payload);
+      const latest = currentPreview.current;
+      const moved = latest && latest !== previewAtMeasure.current && !matchesPreview(payload, latest);
+      setRefusal(moved ? undefined : payload);
     }
   }, [install]);
 
@@ -156,7 +189,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     const snapshotId = heldId.current;
     edit.current = { requestId, target, intent: removeAfterOpen ? 'openForRemove' : command.intent };
     utility.current = undefined;
-    setEditing(true);
+    setEditIntent(edit.current.intent);
     setActionNotice(undefined);
     setFocusRequest(undefined);
     if (command.intent === 'open') { setSheet(undefined); }
@@ -164,7 +197,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, [nextId, post]);
 
   const openSheet = React.useCallback((target: CadencePronunciationTarget) => {
-    if (edit.current?.intent !== 'save' && edit.current?.intent !== 'remove') { requestEdit(target, { intent: 'open', target }); }
+    if (!isWriting(edit.current?.intent)) { requestEdit(target, { intent: 'open', target }); }
   }, [requestEdit]);
 
   const restoreFocus = React.useCallback((target: CadencePronunciationTarget) => {
@@ -172,11 +205,11 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, []);
 
   const closeSheet = React.useCallback(() => {
-    if (!live.current || edit.current?.intent === 'save' || edit.current?.intent === 'remove') { return; }
+    if (!live.current || isWriting(edit.current?.intent)) { return; }
     const target = edit.current?.target ?? sheet?.target;
     edit.current = undefined;
     setSheet(undefined);
-    setEditing(false);
+    setEditIntent(undefined);
     setActionNotice(undefined);
     if (target) { restoreFocus(target); }
   }, [sheet, restoreFocus]);
@@ -205,7 +238,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     const pending = edit.current;
     if (!pending || pending.requestId !== payload.requestId) { return; }
     edit.current = undefined;
-    setEditing(false);
+    setEditIntent(undefined);
     if (payload.status === 'editing') {
       if (pending.intent === 'openForRemove' && payload.sheet.available && payload.sheet.canRemove) {
         requestEdit(pending.target, { intent: 'remove', editId: payload.sheet.editId });
@@ -227,10 +260,11 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   }, []);
   const persistedState = React.useMemo(() => ({ cadenceSource: choice, cadenceOverlays: overlays }), [choice, overlays]);
   return {
-    choice, setChoice, overlays, toggleOverlay, preview, requestSource, handleSource,
+    choice, setChoice, overlays, toggleOverlay, preview, requestSource, releaseSource, handleSource,
     measurement, project, refusal, measuring, measure, handleMeasureResult, actionNotice,
     copy: () => requestUtility(), showSentence: (id: string) => requestUtility(id),
-    editing, sheet, openSheet, closeSheet, savePronunciation, removePronunciation, focusRequest,
+    editing: editIntent !== undefined, writingPronunciation: isWriting(editIntent),
+    sheet, openSheet, closeSheet, savePronunciation, removePronunciation, focusRequest,
     handleActionResult, persistedState
   };
 }

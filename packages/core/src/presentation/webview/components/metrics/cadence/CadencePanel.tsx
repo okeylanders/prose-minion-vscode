@@ -14,15 +14,18 @@ const choices = [
 const countLabel = (count: number, singular: string) => `${count.toLocaleString('en-US')} ${singular}${count === 1 ? '' : 's'}`;
 
 export const CadencePanel = ({ cadence, children }: { cadence: UseCadenceReturn; children?: React.ReactNode }) => {
-  const { measurement, project, sheet, refusal, actionNotice, focusRequest, requestSource } = cadence;
+  const { measurement, project, sheet, refusal, actionNotice, focusRequest, requestSource, releaseSource } = cadence;
   const panel = React.useRef<HTMLDivElement>(null);
   const returnEntry = React.useRef<string>();
   const hintId = React.useId();
   React.useEffect(() => {
     requestSource();
     window.addEventListener('focus', requestSource);
-    return () => window.removeEventListener('focus', requestSource);
-  }, [requestSource]);
+    return () => {
+      window.removeEventListener('focus', requestSource);
+      releaseSource();
+    };
+  }, [requestSource, releaseSource]);
   React.useLayoutEffect(() => {
     if (!focusRequest || !panel.current) { return; }
     const { target } = focusRequest;
@@ -38,7 +41,7 @@ export const CadencePanel = ({ cadence, children }: { cadence: UseCadenceReturn;
     control?.focus();
   }, [focusRequest]);
   const openWord = (sentenceId: string, wordOrdinal: number) => cadence.openSheet({ kind: 'word', sentenceId, wordOrdinal });
-  const source = refusal?.source ?? cadence.preview?.preview;
+  const source = refusal ? refusal.source : cadence.preview?.preview;
   const counts = React.useMemo(() => {
     let syllables = 0;
     const unknown = new Map<string, { sentenceId: string; ordinal: number }>();
@@ -62,10 +65,12 @@ export const CadencePanel = ({ cadence, children }: { cadence: UseCadenceReturn;
       <span className="field-label">Read:</span>
       <TabBar<CadenceSourceMode> tabs={choices} activeTab={cadence.choice} onTabChange={cadence.setChoice} ariaLabel="What Cadence reads" />
       {source && <p className="pm-cad-source-line"><b>{source.fileName}</b>{source.label.slice(source.fileName.length)}</p>}
-      <div className="pm-ps-actions"><button type="button" className="btn btn-primary" aria-disabled={cadence.measuring}
-        aria-describedby={initial || cadence.measuring ? hintId : undefined} onClick={() => { if (!cadence.measuring) { cadence.measure(); } }}>
+      <div className="pm-ps-actions"><button type="button" className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation}
+        aria-describedby={cadence.writingPronunciation ? hintId + '-writing' : initial || cadence.measuring ? hintId : undefined}
+        onClick={() => { if (!cadence.measuring && !cadence.writingPronunciation) { cadence.measure(); } }}>
         {cadence.measuring ? 'Measuring…' : measurement ? 'Measure again' : 'Measure'}</button></div>
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
+      {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
       {refusal && <p className="pm-ps-refusal" role="alert">{refusal.message}</p>}
     </div>
     {cadence.measuring && <div className="pm-ps-progress" role="status"><div id={hintId} className="pm-ps-progress-line">Loading the pronunciation table…</div>
