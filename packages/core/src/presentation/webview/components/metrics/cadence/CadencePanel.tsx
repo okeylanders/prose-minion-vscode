@@ -139,6 +139,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
   }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, earlierNotice, cadence.listenResult, cadence.priceChanged]);
   const openWord = (sentenceId: string, wordOrdinal: number) => cadence.openSheet({ kind: 'word', sentenceId, wordOrdinal });
   const source = refusal ? refusal.source : cadence.preview?.preview;
+  const measuredSourceLabel = measurement?.source.label.replace(/ · [\d,]+ words? selected$/, '');
   const counts = React.useMemo(() => {
     let syllables = 0;
     const unknown = new Map<string, { sentenceId: string; ordinal: number }>();
@@ -182,7 +183,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}
       {refusal && <p className="pm-ps-refusal" role="alert">{refusal.message}</p>}
       {modelsSettings && <div id={estimateId} hidden={!estimateOpen}>
-        {estimateOpen && <CadenceListenPanel cadence={cadence} models={modelsSettings} />}
+        {estimateOpen && <CadenceListenPanel cadence={cadence} models={modelsSettings} measuredSourceLabel={measuredSourceLabel} />}
       </div>}
     </div>
     <CadenceResultTabs prefix={hintId} selected={resultTab} onSelect={setResultTab} />
@@ -192,7 +193,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
       {initial && <div className="pm-cad-quiet"><b>Nothing measured yet.</b>Select a passage in the editor, then Measure. Cadence shows each sentence’s syllables and stress, and where the rhythm repeats, sags or crowds.</div>}
       {refusal && <div className="pm-cad-quiet"><b>Nothing measured.</b>Nothing was read, and nothing was sent anywhere.</div>}
       {measurement && !refusal && !cadence.measuring && <div className="result-box pm-cad-view">
-        <div className="pm-cad-head"><div><h3>{measurement.source.label.replace(/ · [\d,]+ words? selected$/, '')}</h3>
+        <div className="pm-cad-head"><div><h3>{measuredSourceLabel}</h3>
           <p>{countLabel(measurement.sentences.length, 'sentence')} · {countLabel(counts.syllables, 'syllable')} · {countLabel(measurement.source.words, 'word')}</p></div>
           <button type="button" className="icon-button" aria-label="Copy the measures as text" title="Copy the measures as text" onClick={cadence.copy}><Icon name="copy" size={14} /></button></div>
         {counts.unknown.length > 0 && <p className="pm-cad-note">

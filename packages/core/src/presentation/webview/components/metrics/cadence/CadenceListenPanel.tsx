@@ -32,9 +32,12 @@ function spokenPrice(usd: number) {
   return usd < 1 ? `About ${cents} ${cents === 1 ? 'cent' : 'cents'}` : `About ${usd.toFixed(2)} dollars`;
 }
 
-export const CadenceListenPanel = ({ cadence, models }: { cadence: UseCadenceReturn; models: UseModelsSettingsReturn }) => {
+export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
+  cadence: UseCadenceReturn; models: UseModelsSettingsReturn; measuredSourceLabel: string | undefined;
+}) => {
   const { measurement, listenPlan, listenRun, listenResult, priceChanged } = cadence;
   const reasonId = React.useId();
+  const sourceId = React.useId();
   if (!measurement || cadence.measuring) {
     return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Listen">
       <p className="pm-cad-hint">{cadence.measuring ? 'Measuring the passage…' : 'Measure a passage first to see the price.'}</p>
@@ -47,6 +50,7 @@ export const CadenceListenPanel = ({ cadence, models }: { cadence: UseCadenceRet
   const sentences = measurement.sentences.length;
   const reason = running ? (listenRun === 'stopping' ? 'Stopping…' : 'Listening…') :
     listenPlan.status === 'refused' ? planReason(listenPlan.reason, words) : cadence.writingPronunciation ? 'Saving the project pronunciation list…' : pricing ? 'Pricing…' : '';
+  const descriptionIds = [reason && reasonId, estimate && !running && sourceId].filter(Boolean).join(' ') || undefined;
   const modelLabel = models.modelOptions.find(option => option.id === estimate?.model)?.label ?? estimate?.model;
   const label = 'Start reading';
   const namedPrice = estimate?.usd === undefined ? 'No listed price' : spokenPrice(estimate.usd);
@@ -73,10 +77,11 @@ export const CadenceListenPanel = ({ cadence, models }: { cadence: UseCadenceRet
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then start the reading.</p>}
       {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {estimate && <div className="pm-ps-estimate"><p className="pm-ps-estimate-line">{estimate.usd === undefined ? 'No price is listed for this model.' : `${formatApproximateUsd(estimate.usd)} · 1 call`}</p>
-        <p className="pm-ps-meta">Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</p></div>}
+        <p className="pm-ps-meta" id={sourceId}><span>Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</span><br />
+          Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
     </>}
     <div className="pm-ps-actions pm-cad-confirm-actions"><button type="button" className="btn btn-primary"
-      aria-label={spoken} aria-disabled={!!reason} aria-describedby={reason ? reasonId : undefined} onClick={() => { if (!reason && estimate) { cadence.startListen(); } }}>{label}</button>
+      aria-label={spoken} aria-disabled={!!reason} aria-describedby={descriptionIds} onClick={() => { if (!reason && estimate) { cadence.startListen(); } }}>{label}</button>
       {running && <button type="button" className="btn btn-secondary" aria-disabled={listenRun === 'stopping'} aria-describedby={listenRun === 'stopping' ? reasonId : undefined}
         onClick={() => { if (listenRun === 'running') { cadence.stopListen(); } }}>Stop</button>}</div>
   </section>;

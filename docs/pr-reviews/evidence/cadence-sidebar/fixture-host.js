@@ -1,6 +1,7 @@
 // The mounted sidebar talks to the actual router, scanner, pricing, one-shot
 // agent and reply checker. Its only provider is this counted local function.
 const fs = require('node:fs/promises');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { CadenceRoute } = require('@/application/handlers/domain/CadenceRoute');
 const { MessageRouter } = require('@/application/handlers/MessageRouter');
@@ -70,13 +71,15 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
   if (scene === 8) { provider.hold(); }
 
   let text = scene === 6 ? repeatWords(passage, 14200) : scene === 14 ? repeatWords(passage, 4300) : passage;
-  const fileName = scene === 6 ? 'the-long-tale.md' : 'tea-party.md';
+  let fileName = scene === 6 ? 'the-long-tale.md' : 'tea-party.md';
+  let firstLine = 41;
   let version = 1;
   let workspaceOpen = true;
   let rawList;
   let copiedText;
   let dictionaryLoads = 0;
   let providerCalls = 0;
+  let lastProviderPassageHash;
   let response = ({ 10: 'empty', 11: 'eight', 12: 'failure', 13: 'cutoff' })[scene] ?? 'four';
   let rates = { promptUsdPerToken: 0.000002, completionUsdPerToken: 0.000015 };
   const completion = { serviceTier: undefined, requestedServiceTier: undefined, reasoning: undefined };
@@ -103,14 +106,14 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
     captureCadenceSource(choice) {
       if (text === undefined) { return undefined; }
       const selection = choice === 'selection';
-      const before = '\n'.repeat(40);
+      const before = '\n'.repeat(firstLine - 1);
       const content = selection ? text : before + text;
       const startUtf16 = selection ? before.length : 0;
       const capturedVersion = version;
       return {
         text: content, uriString: 'file:///fixtures/' + fileName, version, fileName, fileRevision: 'fixture-' + version,
         startUtf16, endUtf16: startUtf16 + content.length,
-        startLine: selection ? 41 : 1, endLine: 40 + text.split('\n').length,
+        startLine: selection ? firstLine : 1, endLine: firstLine - 1 + text.split('\n').length,
         async reveal(start, end) {
           if (version !== capturedVersion || start < 0 || end > content.length || end <= start) { return false; }
           reveals.push({ start: start + startUtf16, end: end + startUtf16 });
@@ -128,8 +131,14 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
   const localProvider = {
     getModel: () => model,
     setModel() {},
-    async createChatCompletion() {
+    async createChatCompletion(messages) {
       providerCalls++;
+      // Digest only the passage in the actual user message. The worked example in the
+      // system prompt also quotes the fixture and cannot identify the dispatched source.
+      const userMessages = messages.filter(message => message.role === 'user');
+      if (userMessages.length !== 1) { throw new Error('Expected one Cadence user message'); }
+      const { passage } = JSON.parse(userMessages[0].content);
+      lastProviderPassageHash = createHash('sha256').update(passage, 'utf8').digest('hex');
       const mode = response;
       await provider.wait();
       return localResponse(mode, prompts, fixture);
@@ -153,11 +162,17 @@ function createHost(passage, dictionaryPath, post, { scene, fixture, resourcesDi
     requests, replies, reveals, sendModelData, editorChanged,
     get dictionaryLoads() { return dictionaryLoads; },
     get providerCalls() { return providerCalls; },
+    get lastProviderPassageHash() { return lastProviderPassageHash; },
     get copiedText() { return copiedText; },
     get rawList() { return rawList; },
     releaseDictionary: dictionary.release, holdPlan: pricing.hold, releasePlan: pricing.release,
     holdRun: provider.hold, releaseRun: provider.release,
-    setPassage(value) { text = value; version++; editorChanged(); },
+    setPassage(value, location) {
+      if (location) { fileName = location.fileName; firstLine = location.startLine; }
+      text = value;
+      version++;
+      editorChanged();
+    },
     setWorkspace(open) { workspaceOpen = open; },
     setRawList(value) { rawList = value; },
     setResponse(value) { response = value; },
