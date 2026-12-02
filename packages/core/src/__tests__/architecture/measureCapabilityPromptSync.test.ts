@@ -16,6 +16,12 @@ const help = readFileSync(resolve(__dirname, '../../../resources/help/workshop.m
   .split('## Measuring prose\n')[1].split('\n## ')[0];
 const codec = new WorkshopCapabilityXmlCodec();
 const limits = PROMPT_BUDGETS.workshopMeasure;
+const cadenceLimits = [
+  `up to ${limits.cadenceBytes / 1024} KiB total across all source texts (UTF-8)`,
+  `A catalog file above ${limits.cadenceBytes / 1024} KiB is refused before reading.`,
+  `a twin, a sag or a pileup of ${limits.summaryPileupConsonants} or more consonants`,
+  `1 to ${limits.cadenceSentences} sentence IDs`
+];
 const inspect = (fields: string, operation = 'measure.stats') =>
   codec.inspect(`<prose-minion-tool-call name="${operation}">${fields}</prose-minion-tool-call>`);
 const cadenceScopes = [{ kind: 'excerpt' }, { kind: 'group', group: 'chapters', match: ['Drafts/*.md'] }];
@@ -37,8 +43,7 @@ describe('measure grammar', () => {
     ]);
     const publishedLimits = [
       `up to ${limits.rows} complete rows`,
-      `up to ${limits.cadenceBytes / 1024} KiB total across all source texts (UTF-8)`,
-      `1 to ${limits.cadenceSentences} sentence IDs`,
+      ...cadenceLimits,
       `up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`,
       `up to ${limits.scopes} scope elements`,
       `up to ${limits.targets} targets of at most ${limits.targetCharacters} characters each`
@@ -53,12 +58,25 @@ describe('measure grammar', () => {
   it('gives hosts and writers the same counting bounds, separate text sources and input costs', () => {
     for (const instructions of [prompt, help]) {
       expect(instructions).toContain(`up to ${limits.rows} complete rows`);
-      expect(instructions).toContain(`up to ${limits.cadenceBytes / 1024} KiB total across all source texts (UTF-8)`);
-      expect(instructions).toContain(`1 to ${limits.cadenceSentences} sentence IDs`);
+      for (const phrase of cadenceLimits) {
+        expect(instructions).toContain(phrase);
+      }
       expect(instructions).toContain(`up to ${limits.files} sources and ${limits.fileBytes / (1024 * 1024)} MiB per source`);
       expect(instructions).toContain('runs locally without a separate model call');
       expect(instructions).toContain('adds billable input');
       expect(instructions).toContain('each Selected Text are independent sources');
+    }
+  });
+
+  it('distinguishes chapter flags from complete counts and teaches the pronunciation lookups', () => {
+    for (const instructions of [prompt, help]) {
+      expect(instructions).toContain('Source totals count all pileups and give the heavier count separately.');
+      expect(instructions).toContain('counts of sags, breaths and all pileups');
+      expect(instructions).toMatch(/straight and curly apostrophes both work/i);
+      expect(instructions).toMatch(/sibilant[^.]*weak syllable|weak syllable[^.]*sibilant/);
+      expect(instructions).toContain('Plural possessives with a trailing apostrophe stay unknown.');
+      expect(instructions).toContain('each part keeps its dictionary stress.');
+      expect(instructions).toContain('If any part is unknown, the whole compound has unknown stress.');
     }
   });
 
