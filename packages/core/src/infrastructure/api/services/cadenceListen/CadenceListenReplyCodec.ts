@@ -2,7 +2,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { CadenceListenClaim, CadenceListenLine } from '@messages/cadenceListen';
 import type { CadenceDrawingSentence, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import { ModelJsonParseError, parseModelJson, salvageModelJson } from '@parsers/ModelJsonRepair';
-import { passageSearchQuotationText, passageSearchQuotedSpans } from '../search/passage/PassageSearchOrganizeChecks';
+import { passageSearchComparableText, passageSearchQuotedSpans } from '../search/passage/PassageSearchOrganizeChecks';
 import { cadenceListenPhrasingFault, cadenceLineForbidden } from './cadenceListenPhrasing';
 import { cadenceListenEvidence } from './cadenceListenEvidence';
 
@@ -24,16 +24,42 @@ export type CadenceListenDecoded = {
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const ignored = (value: object, fields: ReadonlySet<string>) => Object.keys(value).filter(key => !fields.has(key)).length;
 
+const fence = '```';
+const jsonFence = '```json';
+
+/** Only a single fence around the sentinels is decoration. A length stop may cut either fence short. */
+function unwrapFrame(content: string, cut: boolean): string | undefined {
+  const text = content.trim(); // trim also removes an outer Unicode BOM.
+  if (!text.startsWith('`')) { return text; }
+  const firstBreak = text.indexOf('\n');
+  if (firstBreak === -1) {
+    return cut && text.length <= jsonFence.length && jsonFence.startsWith(text.toLowerCase()) ? '' : undefined;
+  }
+  const firstLine = text.slice(0, firstBreak).trimEnd().toLowerCase();
+  if (firstLine !== fence && firstLine !== jsonFence) { return undefined; }
+  const body = text.slice(firstBreak + 1).trim();
+  const lastBreak = body.lastIndexOf('\n');
+  const lastLine = body.slice(lastBreak + 1).trim();
+  if (lastLine === fence || (cut && (lastLine === '`' || lastLine === '``'))) {
+    return lastBreak === -1 ? '' : body.slice(0, lastBreak).trim();
+  }
+  return cut ? body : undefined;
+}
+
 function readFrame(content: string, cut: boolean): Record<string, unknown> | 'cutoffEmpty' | 'unreadable' {
-  const lines = content.replace(/(?:\r?\n)+$/u, '').split(/\r?\n/u);
-  const opening = lines.shift()!;
+  const frame = unwrapFrame(content, cut);
+  if (frame === undefined) { return 'unreadable'; }
+  const lines = frame.split(/\r?\n/u);
+  const opening = lines.shift()!.trim();
   if (opening !== open) { return cut && !lines.length && open.startsWith(opening) ? 'cutoffEmpty' : 'unreadable'; }
-  if (lines[lines.length - 1] === close) { lines.pop(); }
+  const ending = lines.at(-1)?.trim();
+  if (ending === close) { lines.pop(); }
   else if (!cut) { return 'unreadable'; }
-  else if (lines.length && close.startsWith(lines[lines.length - 1])) { lines.pop(); }
+  else if (ending && close.startsWith(ending)) { lines.pop(); }
   const json = lines.join('\n').trim();
   if (!json) { return cut ? 'cutoffEmpty' : 'unreadable'; }
-  if (!json.startsWith('{')) { return 'unreadable'; }
+  // The JSON repair parser also accepts a bare trailing fence. Only the outer frame may have one.
+  if (!json.startsWith('{') || json.slice(json.lastIndexOf('\n') + 1).trimStart() === fence) { return 'unreadable'; }
   try {
     if (cut) {
       const saved = salvageModelJson(json, { arrayItems: true });
@@ -57,9 +83,10 @@ function prose(value: unknown, ask: number, passage: string): { text: string } |
   const words = text.split(/\s+/u);
   const ceiling = ask * limits.safetyMultiple;
   const shown = words.length > ceiling ? words.slice(0, ceiling).join(' ') + '…' : text;
-  const quotes = passageSearchQuotedSpans(text);
-  if (!quotes || !quotes.every(quote => !!quote.trim() && passage.includes(quote)) ||
-      (shown !== text && !passageSearchQuotedSpans(shown))) { return 'quoted'; }
+  const quoteOptions = { allowWordApostrophes: true };
+  const quotes = passageSearchQuotedSpans(text, quoteOptions);
+  if (!quotes || !quotes.map(passageSearchComparableText).every(quote => !!quote && passage.includes(quote)) ||
+      (shown !== text && !passageSearchQuotedSpans(shown, quoteOptions))) { return 'quoted'; }
   return { text: shown };
 }
 
@@ -114,7 +141,7 @@ export async function decodeCadenceListenReply(
   const root = readFrame(content, cutOff);
   if (typeof root === 'string') { return { status: 'failed', reason: root, droppedByReason }; }
   if (root.version !== 1 || !Array.isArray(root.claims)) { return { status: 'failed', reason: 'unreadable', droppedByReason }; }
-  const passage = passageSearchQuotationText(snapshot.text);
+  const passage = passageSearchComparableText(snapshot.text);
   const byId = new Map(snapshot.sentences.map((row, order) => [row.id, { row, order }]));
   let ignoredFields = ignored(root, rootFields);
   const claims: CadenceListenClaim[] = [];

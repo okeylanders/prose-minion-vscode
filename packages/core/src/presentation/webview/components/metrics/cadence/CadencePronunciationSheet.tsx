@@ -21,6 +21,7 @@ export const CadencePronunciationSheet = ({ sheet, storedCount, busy, reading, o
     beat === '0' || beat === '1' || beat === '2' ? beat : (index === 0 ? '1' : '0')));
   const firstBeat = React.useRef<HTMLButtonElement>(null);
   const reasonId = React.useId();
+  const replacesSounds = sheet.hasPhonemes && beats.length !== sheet.stress.length;
   const fewerReason = beats.length === 1 ? 'Use at least one syllable.' : undefined;
   const moreReason = beats.length >= limits.phonemes ? `Use up to ${limits.phonemes} syllables.` : undefined;
   React.useEffect(() => { firstBeat.current?.focus(); }, []);
@@ -55,8 +56,9 @@ export const CadencePronunciationSheet = ({ sheet, storedCount, busy, reading, o
         aria-label={`Syllable ${index + 1} of ${beats.length}: ${stressName(beat)}. Press to change.`}
         onClick={() => { if (!busy) { setBeats(beats.map((value, i) => i === index ? nextLevel[Number(value)] : value)); } }}>
         <span className="pm-cad-b" aria-hidden="true"><CadenceBeat value={beat} /></span>{stressName(beat)}</button>)}</div>
+    {replacesSounds && <p id={reasonId + '-sounds'} role="status">Saving this syllable count replaces the stored sounds with stress alone. Cadence will skip consonant pileups at this word’s edges and any extra syllable in its possessive. To keep the sounds, edit the ARPABET entry in Workspace Settings.</p>}
     <div className="pm-ps-actions">
-      <button type="button" className="btn btn-primary" aria-disabled={!!reason} aria-describedby={reason ? reasonId : undefined}
+      <button type="button" className="btn btn-primary" aria-disabled={!!reason} aria-describedby={[reason && reasonId, replacesSounds && reasonId + '-sounds'].filter(Boolean).join(' ') || undefined}
         onClick={() => { if (!reason) { onSave(beats.join(' ')); } }}>Save for this project</button>
       <button type="button" className="btn btn-secondary" aria-disabled={busy} aria-describedby={busy ? reasonId : undefined} onClick={() => { if (!busy) { onCancel(); } }}>Cancel</button>
     </div>

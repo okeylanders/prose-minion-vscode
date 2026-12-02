@@ -136,7 +136,8 @@
   font: 600 11px var(--pm-mono);
   cursor: pointer;
 }
-.pm-cad-view :focus-visible, .pm-cad-sheet :focus-visible {
+.pm-cad-view :focus-visible, .pm-cad-sheet :focus-visible,
+.pm-cad-view [data-cadence-word][aria-current="true"] {
   outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-ring));
   outline-offset: 1px;
 }

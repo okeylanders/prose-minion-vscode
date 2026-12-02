@@ -66,7 +66,7 @@ export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, set
           <span className="pm-cad-chips">{claim.sentences.map(id => <button type="button" className="pm-cad-id" key={id} tabIndex={tabIndex} aria-disabled={earlier}
             aria-describedby={earlier ? earlierId : undefined} onClick={() => { if (!earlier) { onSentence(ordinal, id); } }}>{shortId(id)}</button>)}</span></div>
         <p className="pm-cad-measure"><b>{measure}</b>{figures.length > 0 && ` · ${figures.join(' · ')}`}</p>
-        <p className="pm-cad-moment"><b>{claim.who}{/[.!?]$/.test(claim.who) ? '' : '.'}</b> {claim.moment}</p><p className="pm-cad-reading">{claim.reading}</p>
+        <p className="pm-cad-moment"><b>{claim.who.replace(/\p{L}/u, letter => letter.toUpperCase())}{/[.!?]$/.test(claim.who) ? '' : '.'}</b> {claim.moment}</p><p className="pm-cad-reading">{claim.reading}</p>
         {claim.suggestion && <div className="pm-cad-suggest"><span>One way it could go</span><p>{claim.suggestion}</p>{claim.line && <SuggestedLine line={claim.line} />}</div>}
       </li>;
     })}</ol>}

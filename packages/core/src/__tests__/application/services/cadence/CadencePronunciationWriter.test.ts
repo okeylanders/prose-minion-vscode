@@ -34,6 +34,23 @@ describe('editing a single workspace pronunciation', () => {
     expect(duplicate.readRaw()).toEqual({});
   });
 
+  it('retains raw ARPABET when unchanged, updates only vowel stress at the same count and stores a changed count as stress only', async () => {
+    const { writer, settings } = project({ BESS: 17, Bess: ' B  EH1\tS ', Dinah: 'D AY1 N AH0' });
+    const write = jest.spyOn(settings, 'updateWorkspace');
+    const edit = writer.inspect('bess');
+    expect(edit).toMatchObject({ word: 'Bess', stress: '1', hasPhonemes: true });
+    expect(await writer.save(edit, '1')).toEqual({ kind: 'saved' });
+    expect(write).not.toHaveBeenCalled();
+    expect(await writer.save(edit, '2')).toEqual({ kind: 'saved' });
+    expect(writer.readRaw()).toEqual({ Bess: ' B  EH2\tS ', Dinah: 'D AY1 N AH0' });
+    expect(await writer.save(writer.inspect('Dinah'), '0 2')).toEqual({ kind: 'saved' });
+    expect(writer.readRaw()).toMatchObject({ Dinah: 'D AY0 N AH2' });
+    expect(parseCadenceOverrides(writer.readRaw()).get('bess')).toMatchObject({ stress: '2', initial: 1, final: 1, lastPhoneme: 'S' });
+    expect(await writer.save(writer.inspect('Bess'), '1 0')).toEqual({ kind: 'saved' });
+    expect(writer.readRaw()).toMatchObject({ Bess: '1 0' });
+    expect(writer.inspect('Bess').hasPhonemes).toBe(false);
+  });
+
   it('counts every stored key and preserves the observable order at and beyond the parser limit', async () => {
     const fillers = Object.fromEntries(Array.from({ length: 127 }, (_, i) => [`unreadable-key-${i}`, i]));
     const { writer, values } = project({ ...fillers, Hare: '1' });

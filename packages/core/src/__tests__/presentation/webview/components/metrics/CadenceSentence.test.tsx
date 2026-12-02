@@ -100,3 +100,17 @@ it('roves between sentence IDs, exposes each word in details, and passes exact h
   fireEvent.click(unknown);
   expect(edit).toHaveBeenLastCalledWith('F1:S3', 4);
 });
+
+it('marks only the edited occurrence, including a dictionary word repeated in another sentence', () => {
+  const props = { sentences, overlays: { twins: true, sags: true, pileups: true, breaths: true }, onEditWord: edit, onReveal: reveal };
+  const ui = render(<CadenceSentences {...props} editingWord={{ kind: 'word', sentenceId: 'F1:S2', wordOrdinal: 2 }} />);
+  const marked = () => Array.from(ui.container.querySelectorAll('[data-cadence-word][aria-current="true"]'));
+  expect(marked().map(node => node.getAttribute('data-cadence-word'))).toEqual(['F1:S2/2']);
+  expect(marked()[0].textContent).toBe('stone');
+  expect(marked()[0].closest('.is-unknown, .is-project')).toBeNull();
+  const repeated = ui.container.querySelector('[data-cadence-word="F1:S1/2"]');
+  expect(repeated?.textContent).toBe('stone');
+  expect(repeated?.hasAttribute('aria-current')).toBe(false);
+  ui.rerender(<CadenceSentences {...props} />);
+  expect(marked()).toHaveLength(0);
+});

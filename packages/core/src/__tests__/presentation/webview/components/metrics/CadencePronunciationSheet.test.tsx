@@ -44,6 +44,23 @@ it.each([
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
 
+it('explains the loss of stored consonant evidence on Save only when the syllable count changes', () => {
+  const { onSave } = display({ word: 'Bess', spelling: 'Bess’s', stress: '1', canRemove: true, hasPhonemes: true });
+  const save = button('Save for this project');
+  fireEvent.click(button('Syllable 1 of 1: stressed. Press to change.'));
+  expect(screen.queryByRole('status')).toBeNull();
+  fireEvent.click(button('One syllable more'));
+  const warning = screen.getByRole('status');
+  expect(warning.textContent).toContain('replaces the stored sounds with stress alone');
+  expect(warning.textContent).toContain('skip consonant pileups');
+  expect(save.getAttribute('aria-describedby')).toContain(warning.id);
+  fireEvent.click(button('One syllable fewer'));
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(save.getAttribute('aria-describedby')).toBeNull();
+  fireEvent.click(save);
+  expect(onSave).toHaveBeenCalledWith('2');
+});
+
 it('opens a listed word on its existing pattern and permits editing at capacity', () => {
   const { onSave } = display({ stress: '021', canRemove: true }, 128);
   expect(button('Syllable 1 of 3: weak. Press to change.')).toBeTruthy();

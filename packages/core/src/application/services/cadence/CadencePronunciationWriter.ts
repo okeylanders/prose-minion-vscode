@@ -29,6 +29,10 @@ function refusal(reason: Refusal): CadencePronunciationWrite {
   return { kind: 'refused', reason, message: refusals[reason] };
 }
 
+function hasPhonemes(value: unknown): value is string {
+  return parseCadencePronunciation(value)?.lastPhoneme !== undefined;
+}
+
 function rawMap(value: unknown): Record<string, unknown> | undefined {
   if (value === undefined) {
     return {};
@@ -86,13 +90,15 @@ export class CadencePronunciationWriter {
     return { available: folders.length > 0, entries, storedCount: pairs.length, revisions };
   }
 
-  inspect(word: string): CadencePronunciationEdit & { available: boolean } {
+  inspect(word: string): CadencePronunciationEdit & { available: boolean; hasPhonemes: boolean } {
     const key = normalizeCadenceWord(word);
-    const pairs = Object.entries(rawMap(this.readRaw()) ?? {});
+    const raw = rawMap(this.readRaw()) ?? {};
+    const pairs = Object.entries(raw);
     const aliases = pairs.filter(([name]) => normalizeCadenceWord(name) === key);
     const current = visibleEntries(pairs).find(entry => normalizeCadenceWord(entry.word) === key);
     const folders = this.workspace.workspaceFolders().map(folder => folder.path);
-    return { ...(current ?? { word }), revision: targetRevision(key, aliases, folders), available: folders.length > 0 };
+    return { ...(current ?? { word }), revision: targetRevision(key, aliases, folders), available: folders.length > 0,
+      hasPhonemes: !!current && hasPhonemes(raw[current.word]) };
   }
 
   save(edit: CadencePronunciationEdit, pattern: string): Promise<CadencePronunciationWrite> {
@@ -132,8 +138,16 @@ export class CadencePronunciationWriter {
 
     if (pattern !== undefined) {
       const current = visibleEntries(pairs).find(entry => normalizeCadenceWord(entry.word) === key);
-      // An unchanged sheet cannot express the phonemes behind its displayed stress.
-      if (current?.stress === pattern.replace(/ /g, '')) { return { kind: 'saved' }; }
+      const stress = pattern.replace(/ /g, '');
+      if (current?.stress === stress) { return { kind: 'saved' }; }
+      if (current && current.stress.length === stress.length) {
+        const original = raw[current.word];
+        if (hasPhonemes(original)) {
+          // Valid ARPABET contains exactly one stress digit per vowel; keep every phone and separator.
+          let syllable = 0;
+          pattern = original.replace(/[012]/g, () => stress[syllable++]);
+        }
+      }
     }
 
     // Retain the first alias's position so replacing it still works in a list already at its limit.

@@ -6,11 +6,43 @@ import {
   type CadenceWebviewToExtensionMessage
 } from '@messages';
 import type { AppMessagePort } from '../../ports/AppMessagePort';
-import { useCadenceListen } from './useCadenceListen';
+import { useCadenceListen, type CadenceListenActions, type CadenceListenState } from './useCadenceListen';
 
 export type CadenceOverlay = 'twins' | 'sags' | 'breaths' | 'pileups';
 export type CadenceOverlays = Record<CadenceOverlay, boolean>;
 export type CadenceActionNotice = { status: 'success' | 'refused' | 'refreshRequired'; message: string };
+
+export interface CadenceState extends CadenceListenState {
+  choice: CadenceSourceMode;
+  overlays: CadenceOverlays;
+  preview: CadenceSourcePayload | undefined;
+  measurement: CadenceDrawingView | undefined;
+  project: CadenceProjectView | undefined;
+  refusal: MeasureRefusal | undefined;
+  measuring: boolean;
+  actionNotice: CadenceActionNotice | undefined;
+  editing: boolean;
+  writingPronunciation: boolean;
+  sheet: CadencePronunciationSheetView | undefined;
+  focusRequest: { target: CadencePronunciationTarget | { kind: 'measure' }; sequence: number } | undefined;
+}
+
+export interface CadenceActions extends Omit<CadenceListenActions, 'isListenRunning'> {
+  setChoice(source: CadenceSourceMode): void;
+  toggleOverlay(name: CadenceOverlay): void;
+  requestSource(): void;
+  releaseSource(): void;
+  handleSource(message: CadenceSourceMessage): void;
+  measure(): void;
+  handleMeasureResult(message: CadenceMeasureResultMessage): void;
+  copy(): void;
+  showSentence(id: string): void;
+  openSheet(target: CadencePronunciationTarget): void;
+  closeSheet(): void;
+  savePronunciation(pattern: string): void;
+  removePronunciation(target?: CadencePronunciationTarget): void;
+  handleActionResult(message: CadenceActionResultMessage): void;
+}
 
 export interface CadencePersistence {
   cadenceSource: CadenceSourceMode;
@@ -55,11 +87,13 @@ type EditCommand =
   | { intent: 'save'; editId: string; pattern: string }
   | { intent: 'remove'; editId: string };
 
-export type UseCadenceReturn = ReturnType<typeof useCadence>;
+export type UseCadenceReturn = CadenceState & CadenceActions & {
+  persistedState: CadencePersistence;
+};
 
 /** A preview follows the editor. A measurement and its actions belong to one explicit press. */
 export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessage'>, model?: string,
-  credentialRevision?: string | number | boolean, confirmedModel?: string) {
+  credentialRevision?: string | number | boolean, confirmedModel?: string): UseCadenceReturn {
   const [initial] = React.useState(() => preferences(vscode.getState()));
   const [choice, setChoiceState] = React.useState(initial.cadenceSource);
   const choiceNow = React.useRef(choice);
@@ -72,7 +106,7 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
   const [sheet, setSheet] = React.useState<CadencePronunciationSheetView>();
   const [editIntent, setEditIntent] = React.useState<EditRequest['intent']>();
   const [actionNotice, setActionNotice] = React.useState<CadenceActionNotice>();
-  const [focusRequest, setFocusRequest] = React.useState<{ target: CadencePronunciationTarget | { kind: 'measure' }; sequence: number }>();
+  const [focusRequest, setFocusRequest] = React.useState<CadenceState['focusRequest']>();
 
   const [prefix] = React.useState(() => 'cadence-' + Math.random().toString(36).slice(2));
   const sequence = React.useRef(0);
@@ -283,6 +317,6 @@ export function useCadence(vscode: Pick<AppMessagePort, 'getState' | 'postMessag
     copy: () => requestUtility(), showSentence: (id: string) => requestUtility(id),
     editing: editIntent !== undefined, writingPronunciation: isWriting(editIntent),
     sheet, openSheet, closeSheet, savePronunciation, removePronunciation, focusRequest,
-    handleActionResult, persistedState, ...listen
+    handleActionResult, ...listen, persistedState
   };
 }

@@ -78,6 +78,8 @@ export interface CadencePronunciationSheetView {
   readonly stress: string;
   readonly available: boolean;
   readonly canRemove: boolean;
+  /** True for project entries whose ARPABET sounds are retained when only their stress changes. */
+  readonly hasPhonemes?: boolean;
 }
 
 type Request = { requestId: string };

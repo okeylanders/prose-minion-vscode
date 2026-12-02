@@ -130,7 +130,7 @@ function straightRole(before: string | undefined, after: string | undefined, aft
  * when the marks cannot be read as exactly that, so the text fails. One
  * pass over the text, by code point.
  */
-export function passageSearchQuotedSpans(text: string): string[] | undefined {
+export function passageSearchQuotedSpans(text: string, options?: { allowWordApostrophes: boolean }): string[] | undefined {
   const characters = Array.from(passageSearchQuotationText(text));
   const spans: string[] = [];
   // The double marks open now, innermost last, each as the mark that closes it; and where the outermost one opened.
@@ -181,7 +181,11 @@ export function passageSearchQuotedSpans(text: string): string[] | undefined {
     }
     if (SINGLE_MARKS.has(mark)) {
       if (quotation === 'open') {
-        // The very next single mark closes the quotation, unambiguously, or the text fails.
+        // In Cadence, an apostrophe between two word characters belongs to the quoted word.
+        if (options?.allowWordApostrophes && mark !== SINGLE_OPENING && isWordCharacter(before) && isWordCharacter(after)) {
+          continue;
+        }
+        // The next remaining single mark must close the quotation unambiguously.
         if (mark === SINGLE_OPENING || before === ' ' || isWordCharacter(after)) {
           return undefined;
         }

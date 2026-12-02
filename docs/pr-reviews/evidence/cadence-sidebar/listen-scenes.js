@@ -41,6 +41,11 @@ async function checkClaims(page, host, count) {
   for (let i = 0; i < count; i++) {
     const card = cards.nth(i);
     const claim = reading.claims[i];
+    const who = claim.who.replace(/\p{L}/u, letter => letter.toUpperCase());
+    const heading = /[.!?]$/.test(who) ? who : who + '.';
+    const moment = card.locator('.pm-cad-moment');
+    assert.equal(await moment.locator('b').innerText(), heading);
+    assert.equal(await moment.innerText(), heading + ' ' + claim.moment);
     assert.equal(await card.locator('.pm-cad-measure').innerText(), claim.evidence);
     assert.equal(await card.locator('.pm-cad-reading').innerText(), claim.reading);
     assert.deepEqual(await card.locator('.pm-cad-chips button').allTextContents(), claim.sentences.map(id => id.split(':')[1]));

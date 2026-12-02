@@ -9,6 +9,7 @@ import { MODEL_FOLLOW_COPY, modelFollowLabel } from '../../shared/modelFollowing
 
 const failures: Record<CadenceListenFailure, string> = {
   provider: 'The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.',
+  tierFallback: 'The selected service tier was unavailable. Listen stopped before sending a second request at the Standard rate. The first request may still be charged.',
   unreadable: 'The reading came back in a form Cadence couldn’t read. Nothing is shown. The call was charged.',
   allInvalid: 'The reading’s claims didn’t match the measures, so none is shown. The call was charged.',
   keyChanged: 'The API key changed while Listen was running. Nothing is shown.',

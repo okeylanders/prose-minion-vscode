@@ -154,6 +154,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
   }, [measurement]);
   const editSheet = sheet && <CadencePronunciationSheet key={sheet.editId} sheet={sheet} storedCount={project?.storedCount ?? 0}
     busy={cadence.editing} reading={readingActive} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
+  const skippedEntries = project ? project.storedCount - project.entries.length : 0;
   const refreshRequired = actionNotice?.status === 'refreshRequired';
   const initial = !cadence.measuring && !measurement && !refusal && !refreshRequired;
   return <div ref={panel} className="pm-cad-panel" onFocusCapture={event => {
@@ -201,9 +202,11 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
           <button type="button" className="pm-cad-link" onClick={() => openWord(counts.unknown[0][1].sentenceId, counts.unknown[0][1].ordinal)}>Say how it’s stressed</button></p>}
         <CadenceKey overlays={cadence.overlays} onToggle={cadence.toggleOverlay} />
         <CadenceSentences key={measurement.textIdentity} sentences={measurement.sentences} overlays={cadence.overlays} onReveal={cadence.showSentence} onEditWord={openWord}
+          editingWord={sheet?.target.kind === 'word' ? sheet.target : undefined}
           claimRefs={claimRefs} litClaim={lit} onClaim={ordinal => { cadence.selectClaim(ordinal); setResultTab('analysis'); setDestination({ claim: ordinal }); }}
           renderAfterSentence={id => sheet?.target.kind === 'word' && sheet.target.sentenceId === id ? editSheet : null} />
-        {!!project?.entries.length && <details className="pm-cad-names" open><summary>Pronunciations in this project ({project.entries.length})</summary>
+        {skippedEntries > 0 && <p className="pm-cad-note">Cadence skipped {skippedEntries.toLocaleString('en-US')} {skippedEntries === 1 ? 'entry' : 'entries'} in the project pronunciation list. Check Workspace Settings for invalid names or pronunciations, duplicate names, or entries beyond the workspace limit.</p>}
+      {!!project?.entries.length && <details className="pm-cad-names" open><summary>Pronunciations in this project ({project.entries.length})</summary>
           <ul>{project.entries.map(entry => {
             const target: CadencePronunciationTarget = { kind: 'entry', entryId: entry.entryId };
             return <li key={entry.entryId}><span>{entry.word}</span><span className="pm-cad-b" aria-label={[...entry.stress].map(stressName).join(', ')}>

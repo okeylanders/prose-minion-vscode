@@ -1179,7 +1179,7 @@ export class AgentRunEngine {
         claudeCacheTtl: coerceClaudeCacheTtl(this.settings?.get<unknown>('proseMinion', 'claudeCacheTtl'))
       } : {})
     };
-    if (options.admitProviderRequest && !options.admitProviderRequest()) {
+    if (options.admitProviderRequest && !options.admitProviderRequest(options.serviceTier)) {
       throw new AgentRunUnavailableError('provider-unavailable', 'The request no longer has approval to run.');
     }
     if (!options.onToken) {

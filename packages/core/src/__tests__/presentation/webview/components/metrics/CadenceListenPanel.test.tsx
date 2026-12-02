@@ -282,7 +282,7 @@ it.each([['noKey', 'Add an OpenRouter key in Settings to use Listen.'], ['tooLon
   expect(button('Copy the measures as text')).toBeTruthy();
 });
 
-it.each([['provider', 'provider returned an error'], ['unreadable', 'a form Cadence couldn’t read'], ['allInvalid', 'didn’t match the measures'],
+it.each([['provider', 'provider returned an error'], ['tierFallback', 'Listen stopped before sending a second request at the Standard rate. The first request may still be charged.'], ['unreadable', 'a form Cadence couldn’t read'], ['allInvalid', 'didn’t match the measures'],
   ['keyChanged', 'The API key changed'], ['cutoffEmpty', 'before any claim was complete']] as const)('announces a %s error once and prices the retry', (reason, text) => {
   const ui = setup(); ui.start(); ui.done({ status: 'failed', reason });
   expect(screen.getByRole('alert').textContent).toContain(text);
@@ -407,4 +407,13 @@ it('keeps the pronunciation draft open and disables Save and Remove until the pa
   expect(remove.getAttribute('aria-disabled')).toBe('false');
   fireEvent.click(save);
   expect(ui.sent(MessageType.CADENCE_EDIT_PRONUNCIATION).map(m => m.payload.intent)).toEqual(['open', 'save']);
+});
+
+it('capitalizes the first letter of a claim label for display and preserves its remaining spelling', () => {
+  const ui = setup();
+  const namedClaims = ['the Rabbit and the Hatter', '“élise”', '𐐨li?', 'McKay!', '42'].map(who => Object.freeze({ ...claim, who }));
+  ui.start();
+  ui.done({ status: 'read', reading: reading({ claims: namedClaims, completeClaims: namedClaims.length }) });
+  const labels = Array.from(screen.getByRole('list', { name: 'Reading claims' }).querySelectorAll('.pm-cad-moment b'));
+  expect(labels.map(label => label.textContent)).toEqual(['The Rabbit and the Hatter.', '“Élise”.', '𐐀li?', 'McKay!', '42.']);
 });

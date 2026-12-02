@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { setTimeout: delay } = require('node:timers/promises');
 
-async function prepareMeasuredScene(id, { page, host, fixture }) {
+async function prepareMeasuredScene(id, { page, host, fixture, theme }) {
   assert.ok(Number.isInteger(id) && id >= 1 && id <= 6);
   const metrics = page.getByRole('heading', { name: 'Prose Metrics', exact: true });
   const resultTabs = page.getByRole('tablist', { name: 'Cadence results' });
@@ -123,14 +123,32 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
   const beats = sheet.locator('.pm-cad-syl');
   assert.deepEqual(await beats.allTextContents(), ['stressed', 'weak', 'weak']);
   assert.equal(await beats.first().evaluate(node => node === document.activeElement && node.matches(':focus-visible')), true);
+  const activeWord = view.locator('[data-cadence-word][aria-current="true"]');
+  assert.equal(await activeWord.count(), 1);
+  assert.equal(await activeWord.getAttribute('data-cadence-word'), wordId);
+  const outline = await activeWord.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { color: style.outlineColor, style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset };
+  });
+  const focusRGB = fixture.themes[theme]['--vscode-focusBorder'].slice(1).match(/../g).map(value => parseInt(value, 16));
+  assert.deepEqual(outline, { color: 'rgb(' + focusRGB.join(', ') + ')', style: 'solid', width: '2px', offset: '1px' });
   const regions = [[metrics, resultTabs], [view, key], [rows.nth(2), rows.nth(4)]];
   const facts = { sentenceIds, displayedIds: sentenceIds.slice(2, 5), word: wordId, baseWord: 'Quillaby' };
-  if (id === 4) { return result(regions, { ...facts, editStress: '100' }); }
+  if (id === 4) {
+    return { ...result(regions, { ...facts, editStress: '100', markedWord: wordId, outline }), afterCapture: async () => {
+      await beats.first().press('Escape');
+      await sheet.waitFor({ state: 'detached' });
+      assert.equal(await activeWord.count(), 0);
+      assert.equal(await unknown.evaluate(el => el === document.activeElement), true);
+      return { editMarkerClearedOnClose: true };
+    } };
+  }
 
   await sheet.getByRole('button', { name: 'Save for this project' }).click();
   const names = page.locator('.pm-cad-names');
   await names.getByText('Pronunciations in this project (1)', { exact: true }).waitFor();
   await sheet.waitFor({ state: 'detached' });
+  assert.equal(await activeWord.count(), 0);
   const projectWord = rows.nth(3).locator('.is-project').filter({ has: page.locator('[data-cadence-word="F1:S4/7"]') });
   assert.equal(await projectWord.locator('[data-cadence-word]').innerText(), 'Quillaby’s');
   assert.deepEqual(await projectWord.locator('.pm-cad-b i').evaluateAll(nodes => nodes.map(node => node.className)), ['b1', 'b0', 'b0']);
@@ -150,7 +168,7 @@ async function prepareMeasuredScene(id, { page, host, fixture }) {
     { left: 'wax', right: 'had', consonants: 3 },
     { left: 'had', right: 'cracked', consonants: 3 }
   ]);
-  return result([...regions, [names, view]], { ...facts, savedStress: '100', savedPileups, focusRestoredToProjectWord: true });
+  return result([...regions, [names, view]], { ...facts, savedStress: '100', savedPileups, focusRestoredToProjectWord: true, editMarkerClearedOnSave: true });
 }
 
 module.exports = { prepareMeasuredScene };

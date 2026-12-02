@@ -219,6 +219,70 @@ describe('CadenceRoute', () => {
     expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|private/);
   });
 
+  it.each(['save', 'remove'] as const)('retries a thrown %s with the same sheet until the workspace write succeeds', async intent => {
+    const h = setup();
+    const { snapshot, project } = await h.measure();
+    const sheet = await h.open(snapshot.id, { kind: 'entry', entryId: project.entries[0].entryId });
+    const write = intent === 'save' ? jest.spyOn(h.writer, 'save') : jest.spyOn(h.writer, 'remove');
+    write.mockRejectedValueOnce(new Error('/private/workspace/settings'));
+    const command = { intent, snapshotId: snapshot.id, editId: sheet.editId, pattern: '0 1' };
+    const refused = await h.send(edit, command);
+    expect(refused).toMatchObject({ status: 'refused', reason: 'writeFailed' });
+    expect(JSON.stringify(refused)).not.toContain('/private');
+    expect(h.writer.readRaw()).toEqual({ alice: 'AE1 L IH0 S' });
+    expect(await h.send(edit, command)).toMatchObject({ status: intent === 'save' ? 'saved' : 'removed' });
+    expect(h.writer.readRaw()).toEqual(intent === 'save' ? { alice: 'AE0 L IH1 S' } : {});
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a replacement sheet when the old sheet’s write rejects later', async () => {
+    const h = setup();
+    const { snapshot, project } = await h.measure();
+    const old = await h.open(snapshot.id, target);
+    let reject!: (error: Error) => void;
+    let started!: () => void;
+    const waiting = new Promise<void>(resolve => { started = resolve; });
+    jest.spyOn(h.writer, 'save').mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; started(); }));
+    const oldCommand = { intent: 'save', snapshotId: snapshot.id, editId: old.editId, pattern: '0 1' };
+    const failed = h.send(edit, oldCommand);
+    await waiting;
+    const replacement = await h.open(snapshot.id, { kind: 'entry', entryId: project.entries[0].entryId });
+    reject(new Error('Write aborted'));
+    expect(await failed).toMatchObject({ status: 'superseded' });
+    expect(await h.send(edit, oldCommand)).toMatchObject({ status: 'refused', reason: 'expired' });
+    expect(await h.send(edit, { ...oldCommand, editId: replacement.editId })).toMatchObject({ status: 'saved' });
+    expect(h.writer.readRaw()).toEqual({ alice: 'AE0 L IH1 S' });
+  });
+
+  it('expires a failed write when its original snapshot has left the window', async () => {
+    const h = setup();
+    const { snapshot } = await h.measure();
+    const sheet = await h.open(snapshot.id, target);
+    const save = jest.spyOn(h.writer, 'save').mockImplementationOnce(() => {
+      h.snapshots.dispose();
+      throw new Error('Write aborted');
+    });
+    const command = { intent: 'save', snapshotId: snapshot.id, editId: sheet.editId, pattern: '1' };
+    expect(await h.send(edit, command)).toMatchObject({ status: 'refused', reason: 'expired' });
+    expect(await h.send(edit, command)).toMatchObject({ status: 'refused', reason: 'expired' });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves the sibilant possessive beat when only the base word’s ARPABET stress changes', async () => {
+    const h = setup();
+    const name = 'Bess';
+    h.values[h.key] = { [name]: 'B EH1 S' };
+    h.setText('Bess’s tea.');
+    const { snapshot } = await h.measure();
+    const sheet = await h.open(snapshot.id, target);
+    expect(sheet).toMatchObject({ word: 'Bess', spelling: 'Bess’s', stress: '1', hasPhonemes: true });
+    const saved = await h.send(edit, { intent: 'save', snapshotId: snapshot.id, editId: sheet.editId, pattern: '2' });
+    expect(saved).toMatchObject({ status: 'saved', snapshot: { sentences: [expect.objectContaining({
+      words: [expect.objectContaining({ spelling: 'Bess’s', stress: '20' }), expect.anything()]
+    })] } });
+    expect(h.writer.readRaw()).toEqual({ [name]: 'B EH2 S' });
+  });
+
   it('rejects a forged target, a stale handle, and an external edit to an open target', async () => {
     const h = setup();
     const { snapshot, project } = await h.measure();
