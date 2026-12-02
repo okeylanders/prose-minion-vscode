@@ -9,7 +9,7 @@ export async function buildCadenceTestAsset(): Promise<Buffer> {
   try {
     const generator = resolve(__dirname, '../../../../../../../apps/vscode-extension/scripts/generate-cadence-table.mjs');
     execFileSync(process.execPath, [generator, directory]);
-    return await readFile(join(directory, 'pronunciations.v1.tsv.gz'));
+    return await readFile(join(directory, 'pronunciations.v2.tsv.gz'));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

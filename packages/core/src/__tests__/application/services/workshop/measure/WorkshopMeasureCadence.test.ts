@@ -187,6 +187,10 @@ it('defaults to a compact row for every scanned sentence with all figures and no
   }
 });
 
+function heavyPileups(sentence: CadenceSentence): number {
+  return sentence.pileups.filter(boundary => boundary.consonants >= 5).length;
+}
+
 function sourceSummary(id: string, scanned: readonly CadenceSentence[], median: number | null, longest: number | null): string {
   const counts = (count: (sentence: CadenceSentence) => number) => scanned.reduce((sum, row) => sum + count(row), 0);
   const terminalMix = (['stressed', 'weak', 'unknown', 'none'] as const)
@@ -194,7 +198,7 @@ function sourceSummary(id: string, scanned: readonly CadenceSentence[], median: 
   const length = (n: number | null) => n === null ? 'none' : `${n} syllables`;
   return `${id} · sentences ${scanned.length} · syllables ${counts(row => row.syllables)} · ` +
     `twins ${scanned.filter(row => row.twin !== null).length} · sags ${counts(row => row.sags.length)} · terminal ${terminalMix} · ` +
-    `breaths ${counts(row => row.breaths.length)} · median breath ${length(median)} · longest breath ${length(longest)} · pileups ${counts(row => row.pileups.length)}`;
+    `breaths ${counts(row => row.breaths.length)} · median breath ${length(median)} · longest breath ${length(longest)} · pileups ${counts(row => row.pileups.length)} (5+ consonants: ${counts(heavyPileups)})`;
 }
 
 it('summarizes each resolved source, then lists every sentence the scanner flags in scan order', async () => {
@@ -206,17 +210,17 @@ it('summarizes each resolved source, then lists every sentence the scanner flags
     sourceSummary('F1', sources[0], 3.5, 5), sourceSummary('F2', sources[1], 3, 3),
     sourceSummary('F3', sources[2], 2, 2), sourceSummary('F4', sources[3], 2, 2)
   ];
-  const flagged = sources.flat().filter(row => row.twin !== null || row.sags.length || row.pileups.length);
+  const flagged = sources.flat().filter(row => row.twin !== null || row.sags.length || heavyPileups(row));
   expect(flagged.map(row => row.id)).toEqual(['F1:S1', 'F3:S2']);
   expect(rows.filter(row => row.includes(' · sentences ') || /^F\d+:S/.test(row))).toEqual([
-    ...summary, ...flagged.map(row => `${row.id} · twin ${row.twin ?? 'none'} · sags ${row.sags.length} · pileups ${row.pileups.length}`)
+    ...summary, ...flagged.map(row => `${row.id} · twin ${row.twin ?? 'none'} · sags ${row.sags.length} · 5+ consonant pileups ${heavyPileups(row)}`)
   ]);
 });
 
 it('includes unknown numeral beats in the source totals shown to the persona', async () => {
   const { rows } = await collectRows(participant('In 1984 she paid 3.5 pounds.'), requestCadence('<view>summary</view>', '<excerpt/>'));
   expect(rows).toContain('F1 · sentences 1 · syllables 7 · twins 0 · sags 0 · terminal stressed 1, weak 0, unknown 0, none 0' +
-    ' · breaths 1 · median breath 7 syllables · longest breath 7 syllables · pileups 0');
+    ' · breaths 1 · median breath 7 syllables · longest breath 7 syllables · pileups 0 (5+ consonants: 0)');
 });
 
 it.each([

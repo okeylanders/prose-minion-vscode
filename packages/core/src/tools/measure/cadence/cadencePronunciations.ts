@@ -2,7 +2,7 @@ import { proofreadWordKey } from '@/utils/proofread/proofreadWordList';
 import type { CadencePronunciation } from './CadenceDictionary';
 
 /** Lookup and setting keys share Proofread's Unicode, case and apostrophe rules. */
-export const normalizeCadenceWord = proofreadWordKey;
+export const normalizeCadenceWord = (word: string): string => proofreadWordKey(word).replace(/‐/g, '-');
 
 export const CADENCE_PRONUNCIATION_LIMITS = { entries: 128, nameCharacters: 64, phonemes: 32 } as const;
 
@@ -35,7 +35,7 @@ function parsePronunciation(value: unknown): CadencePronunciation | undefined {
       return undefined;
     }
   }
-  return stress ? { stress, initial, final } : undefined;
+  return stress ? { stress, initial, final, lastPhoneme: phones[phones.length - 1] } : undefined;
 }
 
 /** At scan time, take the first valid pronunciation of each key within the workspace list. */

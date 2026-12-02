@@ -5,6 +5,7 @@ export interface CadencePronunciation {
   readonly stress: string;
   readonly initial: number;
   readonly final: number;
+  readonly lastPhoneme?: string;
 }
 
 export type CadenceDictionary = ReadonlyMap<string, readonly CadencePronunciation[]>;
@@ -14,7 +15,7 @@ const invalid = () => new Error('Invalid cadence pronunciation table.');
 
 function decode(bytes: Uint8Array): CadenceDictionary {
   const lines = new TextDecoder('utf-8', { fatal: true }).decode(bytes).split('\n');
-  const header = /^PM-CADENCE\t1\t([1-9]\d*)$/.exec(lines[0]);
+  const header = /^PM-CADENCE\t2\t([1-9]\d*)$/.exec(lines[0]);
   if (!header || lines.pop() !== '' || lines.length - 1 !== Number(header[1])) {
     throw invalid();
   }
@@ -27,7 +28,7 @@ function decode(bytes: Uint8Array): CadenceDictionary {
       throw invalid();
     }
     words.set(word, variants.map((variant) => {
-      const fields = /^([012]*):(\d+):(\d+)$/.exec(variant);
+      const fields = /^([012]*):(\d+):(\d+):([A-Z]+[012]?)$/.exec(variant);
       if (!fields) {
         throw invalid();
       }
@@ -38,7 +39,7 @@ function decode(bytes: Uint8Array): CadenceDictionary {
         throw invalid();
       }
       // A vowel-free word stores its single consonant run once. Either edge can form a pileup.
-      return { stress, initial, final: stress ? final : initial };
+      return { stress, initial, final: stress ? final : initial, lastPhoneme: fields[4] };
     }));
     previous = word;
   }

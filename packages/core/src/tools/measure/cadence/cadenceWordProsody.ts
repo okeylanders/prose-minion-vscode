@@ -28,7 +28,7 @@ export interface SoundedWord extends CadenceWord {
  */
 export function cadenceTaggedWords(text: string): TaggedWord[] {
   const tokens = tagTextTokens(text.replace(/’/g, "'")).filter(token => token.offset !== undefined);
-  const spelling = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-'’][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
+  const spelling = /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-‐'’][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
   const words: TaggedWord[] = [];
   let cursor = 0;
   for (let match = spelling.exec(text); match; match = spelling.exec(text)) {
@@ -55,10 +55,53 @@ const HETERONYMS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['record', ['10', '01']], ['refuse', ['12', '01']], ['suspect', ['12', '01']]
 ]);
 
-function chooseVariant(word: TaggedWord, variants: readonly CadencePronunciation[]): CadencePronunciation | undefined {
-  const pair = HETERONYMS.get(word.key);
-  const pattern = pair && (/^VB/.test(word.pos) ? pair[1] : /^(NN|JJ)/.test(word.pos) ? pair[0] : undefined);
+function chooseVariant(key: string, pos: string, variants: readonly CadencePronunciation[]): CadencePronunciation | undefined {
+  const pair = HETERONYMS.get(key);
+  const pattern = pair && (/^VB/.test(pos) ? pair[1] : /^(NN|JJ)/.test(pos) ? pair[0] : undefined);
   return (pattern && variants.find(variant => variant.stress === pattern)) || variants[0];
+}
+
+type KnownPronunciation = CadencePronunciation & { readonly origin: 'project' | 'dictionary' };
+
+function lookup(key: string, pos: string, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): KnownPronunciation | undefined {
+  const override = overrides.get(key);
+  if (override) { return { ...override, origin: 'project' }; }
+  const entry = chooseVariant(key, pos, dictionary.get(key) ?? []);
+  return entry && { ...entry, origin: 'dictionary' };
+}
+
+function compound(key: string, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): KnownPronunciation | undefined {
+  if (!key.includes('-')) { return undefined; }
+  let stress = '';
+  let initial = 0;
+  let final = 0;
+  let lastPhoneme: string | undefined;
+  let origin: KnownPronunciation['origin'] = 'dictionary';
+  for (const part of key.split('-')) {
+    const entry = lookup(part, '', dictionary, overrides);
+    if (!entry) { return undefined; }
+    if (entry.origin === 'project') { origin = 'project'; }
+    // Vowel-free parts extend the same consonant run across the hyphen.
+    if (!stress) { initial += entry.initial; }
+    final = entry.stress ? entry.final : final + entry.final;
+    lastPhoneme = entry.lastPhoneme;
+    stress += entry.stress;
+  }
+  return { stress, initial, final, lastPhoneme, origin };
+}
+
+const SIBILANTS = new Set(['S', 'Z', 'SH', 'ZH', 'CH', 'JH']);
+
+function derivePronunciation(word: TaggedWord, dictionary: CadenceDictionary, overrides: ReadonlyMap<string, CadencePronunciation>): Omit<KnownPronunciation, 'lastPhoneme'> | undefined {
+  if (!word.key.endsWith("'s")) { return compound(word.key, dictionary, overrides); }
+  const key = word.key.slice(0, -2);
+  const base = lookup(key, word.pos, dictionary, overrides) ?? compound(key, dictionary, overrides);
+  // A stress-only project entry supplies no final sound from which to infer an extra beat or consonant.
+  if (!base?.lastPhoneme) { return base; }
+  if (SIBILANTS.has(base.lastPhoneme)) {
+    return { origin: base.origin, stress: base.stress + '0', initial: base.initial, final: 1 };
+  }
+  return { origin: base.origin, stress: base.stress, initial: base.stress ? base.initial : base.initial + 1, final: base.final + 1 };
 }
 
 const LIGHT_TAGS = new Set(['DT', 'PDT', 'WDT', 'IN', 'TO', 'PRP', 'PRP$', 'WP', 'WP$', 'CC', 'EX']);
@@ -102,15 +145,15 @@ export function soundCadenceWords(
 ): SoundedWord[] {
   return words.map((word, index) => {
     const { start, end, key } = word;
-    const override = overrides.get(key);
-    const pronunciation = override ?? chooseVariant(word, dictionary.get(key) ?? []);
+    const exact = lookup(key, word.pos, dictionary, overrides);
+    const pronunciation = exact ?? derivePronunciation(word, dictionary, overrides);
     if (!pronunciation) {
       // A numeral can have several spoken readings even when the spelling heuristic returns zero.
       const beats = Math.max(1, syllable(key));
       return { start, end, stress: '?'.repeat(beats), origin: 'fallback', initial: 0, final: 0 };
     }
     const { initial, final } = pronunciation;
-    const stress = !override && isLight(word, index, words) ? '0'.repeat(pronunciation.stress.length) : pronunciation.stress;
-    return { start, end, stress, origin: override ? 'project' : 'dictionary', initial, final };
+    const stress = exact?.origin === 'dictionary' && isLight(word, index, words) ? '0'.repeat(pronunciation.stress.length) : pronunciation.stress;
+    return { start, end, stress, origin: pronunciation.origin, initial, final };
   });
 }

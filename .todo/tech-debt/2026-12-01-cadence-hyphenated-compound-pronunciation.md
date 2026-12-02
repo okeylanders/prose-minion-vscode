@@ -1,6 +1,8 @@
 # Cadence pronunciation for unlisted hyphenated compounds
 
-**Priority** Low (release review C-2). **Status** Open. Reviewed 2026-12-01.
+**Priority** Low (release review C-2). **Status** Resolved in [PR #349](https://github.com/okeylanders/prose-minion-vscode/pull/349).
+
+After a whole-word lookup misses, cadence joins the isolated stress patterns of the parts when every part is known. One unknown part keeps the whole token uncertain.
 
 Cadence keeps a hyphenated word as one token with its original source offsets. It checks the workspace override and the dictionary for that spelling. The dictionary includes `well-known` and lacks `tea-cup` and `half-past`. In the release review, “It was a well-known tea-cup.” produced `01011??` and unknown terminal stress. The two question marks preserve the fallback syllable estimate and make its uncertainty visible. [Release finding C-2](https://github.com/okeylanders/prose-minion-vscode/pull/345#issuecomment-7323083681)
 

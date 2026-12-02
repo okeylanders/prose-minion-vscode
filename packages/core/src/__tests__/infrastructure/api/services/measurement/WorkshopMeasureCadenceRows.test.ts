@@ -79,12 +79,31 @@ describe('cadence views', () => {
   it('summarizes each source before naming just its affected sentences once, counting runs and boundaries', () => {
     expect(workshopCadenceSummaryRows([[empty, ordinary, affected, uncertain], []])).toEqual([
       'F1 · sentences 4 · syllables 14 · twins 1 · sags 2 · terminal stressed 1, weak 1, unknown 1, none 1' +
-        ' · breaths 4 · median breath 3.5 syllables · longest breath 6 syllables · pileups 1',
+        ' · breaths 4 · median breath 3.5 syllables · longest breath 6 syllables · pileups 1 (5+ consonants: 0)',
       'F2 · sentences 0 · syllables 0 · twins 0 · sags 0 · terminal stressed 0, weak 0, unknown 0, none 0' +
-        ' · breaths 0 · median breath none · longest breath none · pileups 0',
-      'F1:S3 · twin F1:S2 · sags 2 · pileups 1'
+        ' · breaths 0 · median breath none · longest breath none · pileups 0 (5+ consonants: 0)',
+      'F1:S3 · twin F1:S2 · sags 2 · 5+ consonant pileups 0'
     ]);
     expect(workshopCadenceSummaryRows([[ordinary, affected]])[0]).toContain('median breath 4 syllables');
+  });
+
+  it('counts all pileups, flags only heavy ones or separate twin/sag evidence, and lists overlaps once', () => {
+    const boundary = (consonants: number) => ({ leftStart: 0, leftEnd: 1, rightStart: 2, rightEnd: 3, consonants });
+    const small = { ...ordinary, id: 'F1:S1', pileups: [boundary(4)] };
+    const heavy = { ...ordinary, id: 'F1:S2', pileups: [boundary(5), boundary(4)] };
+    const overlap = { ...affected, id: 'F1:S3', pileups: [boundary(5), boundary(6), boundary(3)] };
+    const sag = { ...ordinary, id: 'F1:S4', sags: [{ start: 1, length: 3 }] };
+    const twin = { ...ordinary, id: 'F1:S5', twin: 'F1:S4' };
+    const [total, ...flags] = workshopCadenceSummaryRows([[small, heavy, overlap, sag, twin]]);
+    expect(total).toContain('pileups 6 (5+ consonants: 3)');
+    expect(flags).toEqual([
+      'F1:S2 · twin none · sags 0 · 5+ consonant pileups 1',
+      'F1:S3 · twin F1:S2 · sags 2 · 5+ consonant pileups 2',
+      'F1:S4 · twin none · sags 1 · 5+ consonant pileups 0',
+      'F1:S5 · twin F1:S4 · sags 0 · 5+ consonant pileups 0'
+    ]);
+    expect(workshopCadenceSentenceRows([small, heavy])[0]).toContain('pileups 1');
+    expect(workshopCadenceRows('Cut reed.', [small])).toContain('F1:S1 · pileup 1 [0,1) + [2,3) · consonants 4');
   });
 
   it('keeps normal sentence maps, unknowns and zero beats on a single row per sentence', () => {

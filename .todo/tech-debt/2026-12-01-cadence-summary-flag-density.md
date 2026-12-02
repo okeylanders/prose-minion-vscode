@@ -1,6 +1,8 @@
 # Review how many sentences a cadence summary flags
 
-**Priority** Low (release review C-4). **Status** Open pending a product decision. Reviewed 2026-12-01.
+**Priority** Low (release review C-4). **Status** Resolved in [PR #349](https://github.com/okeylanders/prose-minion-vscode/pull/349).
+
+The summary now lists twins, sags and pileups of at least five consonants. Each source total reports all pileups and how many meet the summary threshold. The sentence and word views retain all pileups.
 
 B3b requires the summary to list each sentence with a twin, sag or pileup exactly once. In the 6,000-word chapter fixture, 500 of 550 sentences qualified. With a 200k-token window the summary delivered 502 rows in three calls and the sentence view delivered 551 rows in three calls. The reviewer identified common consonant pileups as a contributor. The summary still supplies per-source totals and breath statistics, but the flagged list did little to shorten this chapter review. [Release finding C-4](https://github.com/okeylanders/prose-minion-vscode/pull/345#issuecomment-7323083681) · [Chapter measurements](https://github.com/okeylanders/prose-minion-vscode/pull/343)
 

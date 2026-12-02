@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { CadenceService } from '@services/measurement/CadenceService';
 
-const table = gzipSync('PM-CADENCE\t1\t1\nzella\t1:1:0\n');
+const table = gzipSync('PM-CADENCE\t2\t1\nzella\t1:1:0:AH1\n');
 const sources = [{ text: 'Zella.' }, { text: 'Zella.' }];
 
 describe('CadenceService', () => {
