@@ -108,7 +108,7 @@ Several of these notes still carry their build-time status line (for example
 | 55 | Session search (`transcript.search`) continues past its limits with `<page>` | Medium | Small to medium; decided: pages by older session windows. The writer's browser is checked separately. | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
-| 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium. From Jill's request. HX1–HX3 open, with leans. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
+| 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium; decided (HX1–HX3 as leaned). **Astra building it** ([kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md)), with its PR into `release/v2.18.0`. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
