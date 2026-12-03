@@ -4,7 +4,7 @@ import {
   stripWorkshopReplyTrailersForRetention,
   stripWorkshopReplyTrailersForStreaming
 } from '@/utils/workshopReplyControls';
-import { decodeWorkshopHighlights, WORKSHOP_HIGHLIGHTS_TAG } from '@/utils/workshopReplyHighlights';
+import { decodeWorkshopHighlights, isWorkshopHighlightsDraft, WORKSHOP_HIGHLIGHTS_TAG } from '@/utils/workshopReplyHighlights';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const set = { title: 'Signature lines', places: [{ start: { quote: 'A private quote' }, note: 'A private note' }] };
@@ -19,6 +19,27 @@ describe('Workshop highlights trailer', () => {
     expect(controls.rest.trim()).toBe('Here they are.');
     expect(controls.redacted).not.toMatch(/Signature lines|A private/);
     expect(stripWorkshopReplyTrailersForRetention(trailer)).toBe('Proposed highlights.');
+  });
+
+  it('extracts a configured target separately from the saved drawable and redacts it', () => {
+    const file = { group: 'Chapters', path: 'Drafts/Private.md' };
+    const wire = { ...set, file };
+    const frame = `<${WORKSHOP_HIGHLIGHTS_TAG}>${JSON.stringify(wire)}</${WORKSHOP_HIGHLIGHTS_TAG}>`;
+    const controls = extractWorkshopReplyControls(frame, options);
+    expect(controls.highlights).toEqual({ set, file, rejections: [] });
+    expect(isWorkshopHighlightsDraft(controls.highlights?.set)).toBe(true);
+    expect(isWorkshopHighlightsDraft(wire)).toBe(false);
+    expect(controls.redacted).not.toContain(file.path);
+    expect(stripWorkshopReplyTrailersForRetention(frame)).toBe('Proposed highlights.');
+  });
+
+  it.each([null, [], {}, { group: 'excerpt' }, { path: 'Draft.md' },
+    { group: ' ', path: 'Draft.md' }, { group: 'chapters', path: ' ' },
+    { group: 'chapters', path: 7 }, { group: true, path: 'Draft.md' },
+    { group: 'chapters', path: 'Draft.md', uri: 'elsewhere' }
+  ])('refuses a malformed configured pair (%j)', file => {
+    const frame = `<${WORKSHOP_HIGHLIGHTS_TAG}>${JSON.stringify({ ...set, file })}</${WORKSHOP_HIGHLIGHTS_TAG}>`;
+    expect(extractWorkshopReplyControls(frame, options).highlights).toEqual({ rejections: ['malformed'] });
   });
 
   it('redacts malformed and incomplete frames as well as frames outside the tail', () => {
@@ -40,6 +61,7 @@ describe('Workshop highlights trailer', () => {
   it('rejects extra fields, blank attributes and out-of-budget sets', () => {
     const { placesPerSet, titleCharacters } = PROMPT_BUDGETS.workshopHighlights;
     expect(decodeWorkshopHighlights(JSON.stringify({ ...set, file: 'elsewhere.md' }))).toBeUndefined();
+    expect(decodeWorkshopHighlights(JSON.stringify({ ...set, uri: 'unlisted' }))).toBeUndefined();
     expect(decodeWorkshopHighlights(JSON.stringify({ ...set, title: 'a'.repeat(titleCharacters + 1) }))).toBeUndefined();
     expect(decodeWorkshopHighlights(JSON.stringify({ ...set, places: Array(placesPerSet + 1).fill(set.places[0]) })))
       .toBeUndefined();

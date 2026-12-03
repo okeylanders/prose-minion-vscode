@@ -156,13 +156,21 @@ When it completes in an idle room, the persona receives matched terms, counts an
 
 ## Highlight passages in the excerpt file
 
-Pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set.
+To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.
 
 Workshop asks before it keeps a set. The question names the set, the number of highlights and the file. Choose **Apply highlights** to save it with the reply or **Skip** to discard it. If the excerpt's file is already open, applying the set draws its read-only marks in the editor. Hover a mark to read its note, or use the **Problems** panel and **F8** to visit the marks. Workshop checks each quote against the live file. When a quote appears more than once, the persona can give the words around it, and Workshop uses them to find the right place. A quote it cannot find, one that is still ambiguous, or one inside protected markup such as code or a link target is left out.
 
 Sets from different replies can appear together. A reply with a kept set shows the set’s title and highlight count in its footer, with **Show** and **Clear**. Use **Clear** to remove that set’s current marks, or run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear all Workshop marks in the window. **Show** on a reply opens the source file if needed and directly redraws that set against the live text.
 
 When you reopen a saved conversation, Workshop may offer to restore its kept sets for the excerpt. If the release notice is open, close it to see the question. Choose **Restore highlights** to redraw the offered sets, **Not now** to skip this opening, or **Don’t ask again for these highlights** to skip future prompts for the offered sets. New sets you keep can still appear in a future restore prompt. **Show** remains available on each saved reply.
+
+## Highlight passages in a configured file
+
+Ask your host or guest, “In chapter two, highlight each place Mara changes her mind and leave a note explaining what tipped you off.” Name a file in one of your configured project groups. The persona can propose highlights there even when the file is closed or the room has no excerpt. Each reply can mark one file. Ask for a second file in a follow-up.
+
+Without a named target, the marks go in the pinned excerpt’s source file. If your excerpt was pasted or the room has no excerpt, name a configured file in your request. A **Selected Text** pill can show the persona *what* to look for. The file named in the proposal, or the pinned excerpt’s source when none is named, determines *where* the marks go.
+
+Check the filename when Workshop asks **Apply highlights**. Workshop checks that the target is still the same file before keeping the set. On the reply, **Show** opens the file if needed and places the marks against its current text. **Clear** removes that set’s marks and leaves the set on the reply so you can show it again.
 
 ## Read file Problems
 
@@ -192,7 +200,7 @@ If the project is a git repository, a host or guest can read the history of the 
 
 ## Clear Workshop highlights
 
-Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. Use **Show** on a reply to bring its set back.
+Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. For marks in just one set, use **Clear** on its reply. Use **Show** there to reopen the source file if needed and bring its set back.
 
 ## Measuring prose
 

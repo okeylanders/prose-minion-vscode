@@ -94,8 +94,8 @@ export class WorkshopHighlightHandler {
     const gesture = this.gesture(this.editor);
     try {
       const result = await this.draw(identity, token, gesture.current);
-      if (result === 'unavailable') { this.status('The excerpt file is no longer available for highlights.'); }
-      else if (result === 'open-failed') { this.status('The excerpt file could not be opened for highlights.'); }
+      if (result === 'unavailable') { this.status('The file is no longer available for highlights.'); }
+      else if (result === 'open-failed') { this.status('The file could not be opened for highlights.'); }
       else if (result) { this.reportShown(result.placed, result.skipped); }
     } finally {
       gesture.dispose();
@@ -115,7 +115,7 @@ export class WorkshopHighlightHandler {
       const file = await this.intake.authorizeExcerptReread({ kind: 'file', ...plan.source }, scope);
       if (!current()) { return; }
       if (file.kind !== 'authorized' || !samePath(file.fsPath, plan.fsPath)) {
-        this.status('The excerpt file is no longer available for highlights.');
+        this.status('The file is no longer available for highlights.');
         return;
       }
       let placed = 0;
@@ -129,7 +129,7 @@ export class WorkshopHighlightHandler {
       }
       if (current()) { this.reportShown(placed, skipped); }
     } catch {
-      if (current()) { this.status('The excerpt file could not be opened for highlights.'); }
+      if (current()) { this.status('The file could not be opened for highlights.'); }
     } finally {
       gesture.dispose();
       for (const id of plan.turnIds) { this.finish(id, token); }

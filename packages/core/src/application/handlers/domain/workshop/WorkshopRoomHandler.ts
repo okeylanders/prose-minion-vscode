@@ -23,7 +23,7 @@ import {
   resolveWorkshopReplyLocations,
   type WorkshopReplyLocationsContext
 } from '@/application/services/workshop/locations/WorkshopReplyLocations';
-import { authorizeWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
+import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
@@ -927,9 +927,10 @@ export class WorkshopRoomHandler {
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
-          highlights: await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
+          highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) }),
           reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
           session: this.session,
@@ -1234,7 +1235,7 @@ export class WorkshopRoomHandler {
        * deterministic quick actions never consume them (Phase 6B).
        */
       includeMessageAttachments?: boolean;
-      /** A writer-authored message can ask a persona to highlight its own excerpt. */
+      /** A writer-authored message can receive a persona’s proposal to highlight a file. */
       writerComposed?: true;
       /** The running snapshot and stream start were posted; the composer can release its local send guard. */
       onComposerAccepted?: () => void;
@@ -1552,8 +1553,9 @@ export class WorkshopRoomHandler {
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
-          ? await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
+          ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),

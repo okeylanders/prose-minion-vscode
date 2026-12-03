@@ -124,6 +124,19 @@ describe('the shipped help reference', () => {
     expect(result.content).toContain('**Show** remains available on each saved reply.');
   });
 
+  it('finds help on choosing a configured highlight target and showing its saved marks', async () => {
+    const { capability } = await realReference();
+    const id = 'workshop#highlight-passages-in-a-configured-file';
+    const search = await capability.fulfill({ capability: 'help.search', query: 'highlight passages in a configured file' });
+    expect(search.content).toContain(id);
+    const read = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(read.status).toBe('success');
+    expect(read.content).toContain('even when the file is closed or the room has no excerpt');
+    expect(read.content).toContain('A **Selected Text** pill can show the persona *what* to look for');
+    expect(read.content).toContain('**Show** opens the file if needed');
+    expect(read.content).toContain('**Clear** removes that set’s marks');
+  });
+
   it('finds and reads how to ask a Workshop persona about current file Problems', async () => {
     const { reference, capability } = await realReference();
     const loaded = await reference.load();

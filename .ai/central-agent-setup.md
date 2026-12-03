@@ -1698,6 +1698,26 @@ frame, `memory.catalog`, or how readily personas suggest notes:
   holds the element names, `catalogEntries` and every taught form and
   hint to the codec.
 
+### Workshop Highlights
+
+- A host or guest can propose one set in one file per reply. An optional
+  `file: { group, path }` names a configured project file. Without it, the
+  target is the pinned excerpt's file. A pasted excerpt or Selected Text
+  pill alone supplies no file target.
+- Resolve every explicit pair through `resolveConfiguredResource` (see
+  **Workshop File Reads**). It checks the group's listing for an exact match
+  first, then a unique case-folded match. Keep the host file identity with
+  the offer. At Apply, resolve the pair again and require the same file,
+  reply and room revision. If it names the excerpt's own file, the excerpt
+  authorization and version guard also apply.
+- Count `no-target`, `file-not-found`, `file-ambiguous` and
+  `file-unverified` through **Workshop Trailer Outcomes**. An unreadable
+  listing refuses the set before any file text is read. Logs carry counts
+  and reasons only. Paths, titles, quotes and notes stay out.
+- Apply keeps the set on the reply. Show opens its source as needed and
+  anchors the quotes against live text. Clear removes that set's marks
+  while keeping the saved set available to Show again.
+
 ### Workshop Trailer Outcomes
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
