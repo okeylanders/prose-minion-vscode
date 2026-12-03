@@ -23,6 +23,8 @@ const EXPECTED_SHARED_MODEL_IDS = [
   'deepseek/deepseek-v4.1-flash-1017',
   'moonshotai/kimi-k3.1-pro',
   'minimax/minimax-m3.1-flash',
+  'minimax/minimax-m4',
+  'amazon/ergo-1.0',
   'meta/muse-spark-1.1',
   'meta/muse-spark-1.3',
   'meta/muse-wonder',

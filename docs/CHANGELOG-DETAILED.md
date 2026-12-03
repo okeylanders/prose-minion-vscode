@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Model catalog
 
 - Added `z-ai/glm-5.4` to the shared model catalog and the Category Search setting. Pricing and routing capabilities come from OpenRouter's live metadata. The picker displays an approximate 750B parameter count based on Z.AI's published architecture description. [OpenRouter](https://openrouter.ai/z-ai/glm-5.4) · [Z.AI model documentation](https://docs.z.ai/guides/llm/glm-5.4)
+- Added `minimax/minimax-m4` and `amazon/ergo-1.0` to the shared model catalog and Category Search. OpenRouter advertises mandatory reasoning and implicit caching on the serving routes for both. Workshop shows reported cache reads in reply usage. The MiniMax M4 route has no published lifetime, and the 30-minute explicit cache documented for Ergo on Bedrock applies to that service's cache checkpoints. [MiniMax M4 endpoints](https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints) · [Amazon Ergo endpoints](https://openrouter.ai/api/v1/models/amazon/ergo-1.0/endpoints) · [Bedrock prompt caching](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html)
+- Workshop estimates five minutes for GLM 5.4 from the dispatch of the first request with a reported cache read. Hits inside that window keep the original deadline. The footer identifies the unpublished retention period, and the elapsed message describes possible full-price input. [Z.AI context caching](https://docs.z.ai/guides/capabilities/cache)
 
 ## [2.17.0] - 2026-11-30 — Independent Workshop tabs, editor highlights, and room controls
 

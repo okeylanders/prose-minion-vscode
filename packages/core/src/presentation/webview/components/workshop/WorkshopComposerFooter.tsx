@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { LabeledContextBudgetSnapshot, OpenRouterBalance, TokenUsage } from '@messages';
 import { fullTabBalanceTitle } from '@components/fulltab/FullTabHeaderStatus';
 import { WINDOW_TOKEN_USAGE_LABEL, windowTokenUsageDescription } from '@components/shared/windowTokenUsage';
+import { isGlm54CacheEstimateModel } from '@shared/constants/promptCacheEstimates';
 import { WorkshopCacheIndicator, useCacheRemainingMs } from './WorkshopCacheIndicator';
 import { WorkshopFooterStat } from './WorkshopFooterStat';
 
@@ -28,7 +29,8 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
   return (
     <div className={`pm-ws-composer-foot${expired ? ' has-cold-line' : ''}`}>
       {cacheEstimate && <span role="status" className="pm-ws-visually-hidden">
-        {expired ? 'The cache has likely expired.' : ''}
+        {expired && (isGlm54CacheEstimateModel(cacheEstimate.cacheRequestModelId)
+          ? 'The cache estimate has elapsed.' : 'The cache has likely expired.')}
       </span>}
       <span className="pm-ws-foot-left">
         <WorkshopCacheIndicator

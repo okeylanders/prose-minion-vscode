@@ -68,6 +68,17 @@ describe('Workshop cache estimate', () => {
     expect(disclaimer.textContent).toBe('Meta does not guarantee the cache window.');
   });
 
+  it('explains the GLM 5.4 estimate and announces when the estimate elapses', () => {
+    render(<Footer recipientLabel="Jill" cacheRequestModelId="~z-ai/glm-5.4:nitro" estimatedExpiresAt={300_000} />);
+    const clock = screen.getByRole('button', { name: 'Est. Cache Time Remaining: 5 min' });
+    expect(screen.getByText('GLM 5.4 cache retention is unpublished.')).toBeTruthy();
+    expect(descriptionOf(clock)).toContain('first observed cache read');
+    expect(descriptionOf(clock)).toContain('Later reads do not extend it');
+    act(() => { jest.advanceTimersByTime(300_000); });
+    expect(screen.getByRole('button', { name: 'Cache estimate elapsed. The next turn may read the room at full price.' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('The cache estimate has elapsed.');
+  });
+
   it('describes the first-read Google clock and announces expiry once while prices refresh', () => {
     const model = 'google/gemini-4-neon';
     const coldRead: WorkshopColdReadEstimate = { usd: 0.45, contextTokens: 150_000, modelLabel: 'Gemini 4 Neon', serviceTier: 'economy' };

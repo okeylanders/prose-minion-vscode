@@ -546,6 +546,8 @@
             "deepseek/deepseek-v4.1-flash-1017",
             "moonshotai/kimi-k3.1-pro",
             "minimax/minimax-m3.1-flash",
+            "minimax/minimax-m4",
+            "amazon/ergo-1.0",
             "tencent/hy4",
             "tencent/hy4-flash",
             "inclusionai/ling-3.2-flash:free",

@@ -505,10 +505,15 @@ describe('estimated cache window', () => {
       cacheRequestModelId: '~openai/gpt-5.6-terra:nitro', measuredAt: 1_060_000 });
   });
 
-  it.each([false, true])('keeps Neon implicit and estimates only observed reads (streaming=%s)', async streaming => {
+  it.each([
+    ['google/gemini-4-neon', 'google/gemini-4-neon', 180_000, false],
+    ['google/gemini-4-neon', 'google/gemini-4-neon', 180_000, true],
+    ['z-ai/glm-5.4', 'z-ai/glm-5.4', 300_000, false],
+    ['z-ai/glm-5.4', 'z-ai/glm-5.4-20261202', 300_000, true]
+  ])('keeps %s implicit for response model %s with a %d ms estimate (streaming=%s)', async (baseModel, servedModel, windowMs, streaming) => {
     let now = 1_000_000;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
-    const model = '~google/gemini-4-neon:nitro';
+    const model = `~${baseModel}:nitro`;
     const messages = [{ role: 'system' as const, content: 'Retained system' }, { role: 'user' as const, content: 'Read.' }];
     const options = { routingKey: 'room' };
     const client = new OpenRouterClient('key', model);
@@ -519,7 +524,7 @@ describe('estimated cache window', () => {
         prompt_tokens_details: { cached_tokens: kind === 'hit' || kind === 'compressed' || kind === 'missing-tier' ? 16_225 : 0,
           cache_write_tokens: kind === 'write' ? 16_225 : 0 }
       };
-      const facts = { service_tier: kind === 'missing-tier' ? undefined : 'default', model: 'google/gemini-4-neon', usage,
+      const facts = { service_tier: kind === 'missing-tier' ? undefined : 'default', model: servedModel, usage,
         openrouter_metadata: kind === 'compressed' ? { pipeline: [{ type: 'context_compression' }] } : undefined };
       global.fetch = jest.fn(async (_url, init) => {
         const body = JSON.parse(init!.body as string);
@@ -543,7 +548,7 @@ describe('estimated cache window', () => {
       }
       if (kind === 'hit') {
         expect(observation).toMatchObject({
-          estimatedCacheExpiresAt: dispatch + 180_000,
+          estimatedCacheExpiresAt: dispatch + windowMs,
           cacheRequestModelId: model,
           measuredAt: dispatch + 20_000
         });
