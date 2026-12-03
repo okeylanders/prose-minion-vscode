@@ -219,10 +219,10 @@ describe('WorkshopAnalysisSidePass', () => {
 
     await sidePass.run('prose', excerpt, { retainConversation: true });
 
-    const [text, context, sourceFileUri, options] = service.analyzeProse.mock.calls[0];
+    const [text, context, excerptSource, options] = service.analyzeProse.mock.calls[0];
     expect(text).toBe('The cup moves.');
     // The raw file: URI never reaches prompt text; the frame carries provenance.
-    expect(sourceFileUri).toBeUndefined();
+    expect(excerptSource).toBeUndefined();
     expect(context).toContain('<workshop-excerpt-source>');
     expect(context).toContain('Configured resource: [chapters] chapters/ch-05.md');
     expect(context).not.toContain('file://');

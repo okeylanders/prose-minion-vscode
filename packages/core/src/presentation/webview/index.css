@@ -1100,6 +1100,17 @@ select:focus {
   color: var(--pm-muted);
 }
 
+.assistant-excerpt-source {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  overflow-wrap: anywhere;
+}
+
+.assistant-excerpt-source button {
+  flex: none;
+}
+
 .context-assist-header {
   align-items: center;
 }

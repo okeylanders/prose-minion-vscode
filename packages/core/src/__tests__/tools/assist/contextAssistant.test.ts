@@ -22,7 +22,7 @@ describe('ContextAssistant', () => {
     await assistant.generate({
       excerpt: 'The chosen excerpt.',
       existingContext: 'The user context.',
-      sourceFileUri: 'file:///drafts/chapter-1.md',
+      sourceDisplayPath: 'drafts/chapter-1.md',
       sourceContent,
       requestedGroups: ['projectBrief']
     }, { capability });
@@ -30,6 +30,8 @@ describe('ContextAssistant', () => {
     const request = engine.runInitial.mock.calls[0][0];
     expect(request.userMessage.match(/## Source Document/g)).toHaveLength(1);
     expect(request.userMessage).toContain(sourceContent);
+    expect(request.userMessage).toContain('The excerpt comes from: drafts/chapter-1.md');
+    expect(request.userMessage).not.toContain('file:///');
     expect(request.userMessage).not.toContain('## Available Project Resources');
     expect(request.userMessage).not.toContain('Resource Request Protocol');
 

@@ -100,6 +100,9 @@ export interface SelectionUpdatedPayload {
   text: string;
   sourceUri?: string;
   relativePath?: string;
+  /** One-based inclusive editor lines from the selection command. */
+  startLine?: number;
+  endLine?: number;
   target?: 'assistant' | 'dictionary' | 'both';
   autoRun?: boolean;
 }

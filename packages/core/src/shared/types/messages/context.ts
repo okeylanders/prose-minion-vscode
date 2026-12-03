@@ -6,10 +6,18 @@
 import { MessageEnvelope, MessageType } from './base';
 import { ContextPathGroup } from '../context';
 
+/** The editor or host-resolved file behind an Assistant excerpt. Lines are 1-based and inclusive. */
+export interface AssistantExcerptSource {
+  readonly uri: string;
+  readonly displayPath: string;
+  readonly startLine?: number;
+  readonly endLine?: number;
+}
+
 export interface GenerateContextPayload {
   excerpt: string;
   existingContext?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
   requestedGroups?: ContextPathGroup[];
 }
 

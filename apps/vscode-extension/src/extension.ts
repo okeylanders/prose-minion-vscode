@@ -953,13 +953,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const sendSelection = (
     target: 'assistant' | 'dictionary',
-    payload: { text: string; uri: vscode.Uri; relativePath: string },
+    payload: NonNullable<ReturnType<typeof getSelectionPayload>>,
     autoRun?: boolean
   ) => {
     proseToolsViewProvider?.sendSelectionToWebview({
       text: payload.text,
       sourceUri: payload.uri.toString(),
       relativePath: payload.relativePath,
+      ...payload.lineRange,
       target,
       autoRun
     });

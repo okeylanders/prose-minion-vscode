@@ -9,6 +9,7 @@
 import { SettingsStore } from '@/platform';
 import { AssistantToolService } from '@services/analysis/AssistantToolService';
 import {
+  type AssistantExcerptSource,
   AnalyzeDialogueMessage,
   AnalyzeProseMessage,
   AnalyzeWritingToolsMessage,
@@ -214,7 +215,7 @@ export class AnalysisHandler {
   // Message handlers
 
   async handleAnalyzeDialogue(message: AnalyzeDialogueMessage): Promise<void> {
-    const { text, contextText, sourceFileUri, focus } = message.payload;
+    const { text, contextText, excerptSource, focus } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.dialogue', 'Dialogue analysis requires text to analyze');
@@ -242,7 +243,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeDialogue(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         focus,
         {
           signal: controller.signal,
@@ -278,7 +279,7 @@ export class AnalysisHandler {
   }
 
   async handleAnalyzeProse(message: AnalyzeProseMessage): Promise<void> {
-    const { text, contextText, sourceFileUri } = message.payload;
+    const { text, contextText, excerptSource } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.prose', 'Prose analysis requires text to analyze');
@@ -306,7 +307,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeProse(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         {
           signal: controller.signal,
           onToken: (token: string) => {
@@ -341,13 +342,13 @@ export class AnalysisHandler {
   }
 
   async handleAnalyzeWritingTools(message: AnalyzeWritingToolsMessage): Promise<void> {
-    const { text, contextText, sourceFileUri, focus } = message.payload;
+    const { text, contextText, excerptSource, focus } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.writing_tools', 'Writing tools analysis requires text to analyze');
       return;
     }
-    await this.runWritingTool(text, contextText, sourceFileUri, focus);
+    await this.runWritingTool(text, contextText, excerptSource, focus);
   }
 
   /** The Cadence tab's button: the Scansion writing tool on the passage a measurement froze, read host-side by id. */
@@ -368,13 +369,13 @@ export class AnalysisHandler {
     await this.runWritingTool(
       record.text,
       typeof contextText === 'string' && contextText.trim() ? contextText : undefined,
-      record.source.fileName === 'Untitled' ? undefined : record.source.fileName,
+      record.source.fileName === 'Untitled' ? undefined : { displayPath: record.source.fileName },
       'scansion'
     );
   }
 
   private async runWritingTool(
-    text: string, contextText: string | undefined, sourceFileUri: string | undefined, focus: WritingToolsFocus
+    text: string, contextText: string | undefined, excerptSource: Omit<AssistantExcerptSource, 'uri'> | undefined, focus: WritingToolsFocus
   ): Promise<void> {
 
     const requestId = generateRequestId(`writing_tools_${focus}`);
@@ -414,7 +415,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeWritingTools(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         focus,
         {
           signal: controller.signal,

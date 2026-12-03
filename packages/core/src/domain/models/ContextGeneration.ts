@@ -2,12 +2,13 @@
  * Domain models for the context assistant workflow
  */
 
+import type { AssistantExcerptSource } from '@messages';
 import { CONTEXT_PATH_GROUPS, ContextPathGroup } from '@shared/types';
 
 export interface ContextGenerationRequest {
   readonly excerpt: string;
   readonly existingContext?: string;
-  readonly sourceFileUri?: string;
+  readonly excerptSource?: AssistantExcerptSource;
   readonly requestedGroups?: ContextPathGroup[];
 }
 

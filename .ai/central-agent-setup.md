@@ -1883,6 +1883,12 @@ port to each room's persona factory. Use the existing participant commit to publ
 admitted results, and tally the delivered frame under Requested content. Logs carry
 operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+### Assistant Excerpt Source
+
+The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt.
+
+Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It reads through the `FileSystem` port and applies `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+
 ### Scansion writing tool
 
 A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The host writes the report's **Measured** section and, after the reply, **Measured revisions** for each fenced block. The model's prose is checked lightly for stated measures (`scansionReportCheck`), and nothing is removed. The Cadence tab's **Scansion Report** button posts `CADENCE_SCANSION_REPORT` with a measurement id and the context brief; `AnalysisHandler` reads the passage host-side and the report opens in the Assistant tab. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)

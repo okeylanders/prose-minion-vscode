@@ -309,6 +309,20 @@ describe('WorkshopContextHandler', () => {
     expect(effects.postTurn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['editor-selection', { startLine: 7, endLine: 8 }],
+    ['file', {}]
+  ] as const)('passes the pinned %s source to the Workshop context wizard', async (kind, range) => {
+    const uri = 'file:///workspace/chapters/alice.md';
+    const displayPath = 'chapters/alice.md';
+    session.setExcerpt({ text: 'Alice opened her notebook.', source: { kind, sourceUri: uri, relativePath: displayPath, ...range } });
+    await runWizard();
+    expect(contextAssistant.generateContext).toHaveBeenCalledWith(
+      expect.objectContaining({ excerpt: 'Alice opened her notebook.', excerptSource: { uri, displayPath, ...range } }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+  });
+
   it('closing during the wizard catalog read discards its brief and files together', async () => {
     pinExcerpt();
     const opened = deferred<void>();
