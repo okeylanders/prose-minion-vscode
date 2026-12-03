@@ -1887,6 +1887,8 @@ export const WorkshopApp: React.FC = () => {
         <WorkshopGesturePlaygroundModal
           open
           opening={widgetOpening.gesturePlaygroundOpening}
+          writeDictionaryFirst={gesturePlayground.writeDictionaryFirst}
+          onWriteDictionaryFirstChange={gesturePlayground.setWriteDictionaryFirst}
           menuResult={gesturePlayground.widgetMenuResult}
           generationProgress={gesturePlayground.widgetGenerationProgress}
           actionResult={gesturePlayground.widgetActionResult}

@@ -1063,6 +1063,12 @@ while Workshop features are under active development. Follow [ADR
   they do not need independent schema versions unless they become separately
   stored or decoded outside a Workshop session.
 
+- Gesture Playground keeps `dictionaryMarkdown` required in every saved
+  draft. An alternatives-only result writes the empty string and
+  `includeDictionaryInCommit: false`. This is a forward-only expansion
+  of v2. Older builds can refuse that session. Keep authentic older
+  dictionary-bearing sessions readable.
+
 - Room Controls keeps `schemaVersion: 2`. The turn fields `serviceTiers`
   (requested and served tiers, including fallback), `inferenceCalls`
   (per-call usage), and `replyPartStarts` (UTF-16 offsets into the stored
@@ -2119,6 +2125,14 @@ value means "nothing to report" may be left out.
   config codecs (`*ConfigCodec`) still require it.
 - **A new widget field** joins the tolerance only when its absence and its
   empty value mean the same thing.
+- **Gesture Playground** captures **Write the Gesture Dictionary first**
+  when Generate or Regenerate begins. The preference is local to the
+  window and defaults on. Off uses the bounded alternatives-only prompt
+  and the standalone menu decoder. More gestures extends the displayed menu
+  with its current dictionary when present. The worked prompt example
+  must pass the same decoder as a provider response. Log counts and
+  outcomes for rejected menus.
+
 - **Lexical Gravity reads its JSON through the shared parser** (Everyday
   Conveniences round two, item E). Neither reader calls `JSON.parse`
   (`boundaries.test.ts`).

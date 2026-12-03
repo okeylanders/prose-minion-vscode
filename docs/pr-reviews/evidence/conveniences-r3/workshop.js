@@ -9,8 +9,8 @@ function launch() {
   return chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 }
 
-async function openWebview(browser, { width, theme, height = 920, platform }, surface) {
-  const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme });
+async function openWebview(browser, { width, theme, height = 920, platform, deviceScaleFactor = 1 }, surface) {
+  const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme, deviceScaleFactor });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const light = theme === 'light';

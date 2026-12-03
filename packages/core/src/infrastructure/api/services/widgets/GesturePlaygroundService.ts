@@ -1,20 +1,26 @@
 /**
  * Gesture Dictionary generation for Gesture Playground (ADR 2026-07-22).
  *
- * One quality-first call on the `widget` scope returns two explicitly framed
- * artifacts: a writer-facing Markdown dictionary followed by a strict JSON
- * alternatives menu. Inputs, frame extraction, output bounds, and menu shape
- * are deterministic. A valid dictionary may survive a broken menu for
- * inspection, but malformed menu content never becomes selectable state and
- * commit never re-runs the model.
+ * Generate and Regenerate use one call on the `widget` scope. With the
+ * dictionary enabled, the writer can keep its scan even if the menu fails.
+ * Alternatives-only and More each ask for a standalone validated menu.
+ * More uses the menu and optional dictionary currently on screen.
  */
 
 import {
   WorkshopGesturePlaygroundMenuGroup,
   WorkshopWidgetSourceReference,
+  RECOVERABLE_RESPONSE_CONTRACTS,
   TokenUsage
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import {
+  decodeGestureMenuFrame,
+  GESTURE_MENU_END,
+  GESTURE_MENU_START,
+  requireGestureFrameMarker,
+  validateGestureMenu
+} from './GesturePlaygroundMenuCodec';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -35,6 +41,7 @@ export interface GestureMenuRequest {
   contextText: string;
   characterNotes: string;
   sourceMaterials?: GestureSourceMaterial[];
+  writeDictionaryFirst?: boolean;
   onToken?: (token: string) => void;
   signal?: AbortSignal;
 }
@@ -45,8 +52,8 @@ export interface GestureSourceMaterial {
   content: string;
 }
 
-export interface GestureMoreRequest extends Omit<GestureMenuRequest, 'sourceMaterials'> {
-  dictionaryMarkdown: string;
+export interface GestureMoreRequest extends Omit<GestureMenuRequest, 'sourceMaterials' | 'writeDictionaryFirst'> {
+  dictionaryMarkdown?: string;
   menu: WorkshopGesturePlaygroundMenuGroup[];
 }
 
@@ -73,8 +80,6 @@ export type GestureMenuResult =
 const BUDGET = PROMPT_BUDGETS.workshopWidgets;
 const DICTIONARY_START = '===GESTURE_DICTIONARY_V1===';
 const DICTIONARY_END = '===END_GESTURE_DICTIONARY_V1===';
-const MENU_START = '===GESTURE_MENU_V1===';
-const MENU_END = '===END_GESTURE_MENU_V1===';
 
 interface ParsedGestureResponse {
   dictionaryMarkdown: string;
@@ -94,16 +99,19 @@ export class GesturePlaygroundService {
   async generateMenu(request: GestureMenuRequest): Promise<GestureMenuResult> {
     const targetPhrase = request.targetPhrase.trim();
     this.validateRequest(request, targetPhrase);
+    if (request.writeDictionaryFirst !== undefined && typeof request.writeDictionaryFirst !== 'boolean') {
+      throw new Error('Choose whether to write the Gesture Dictionary before generating.');
+    }
 
     const engine = this.aiResourceManager.getEngine('widget');
     if (!engine) {
       throw new Error('OpenRouter API key not configured. Please set your API key in settings.');
     }
 
-    const systemMessage = await this.promptLoader.loadPrompts([
-      'gesture-dictionary/00-gesture-dictionary.md',
-      'gesture-dictionary/01-gesture-dictionary-example.md'
-    ]);
+    const menuOnly = request.writeDictionaryFirst === false;
+    const systemMessage = await this.promptLoader.loadPrompts(menuOnly
+      ? ['gesture-dictionary/03-menu-only.md']
+      : ['gesture-dictionary/00-gesture-dictionary.md', 'gesture-dictionary/01-gesture-dictionary-example.md']);
     const userMessage = this.buildUserMessage(request, targetPhrase);
 
     const result = await engine.runInitial({
@@ -113,7 +121,7 @@ export class GesturePlaygroundService {
       policy: AGENT_RUN_POLICIES.assistantWithoutResources,
       options: {
         temperature: 0.5,
-        maxTokens: BUDGET.gestureOutputTokens,
+        maxTokens: menuOnly ? BUDGET.gestureMenuOnlyOutputTokens : BUDGET.gestureOutputTokens,
         onToken: request.onToken,
         signal: request.signal
       }
@@ -128,8 +136,31 @@ export class GesturePlaygroundService {
     }
 
     const truncated = result.finishReason === 'length';
+    const content = result.rawContent ?? result.content;
+    if (menuOnly) {
+      try {
+        const menu = decodeGestureMenuFrame(content);
+        return { cancelled: false, dictionaryMarkdown: '', menu, usage: result.usage, truncated };
+      } catch (error) {
+        this.logRejectedResponse('alternatives-only menu', content.length);
+        const detail = truncated
+          ? `the response reached the ${BUDGET.gestureMenuOnlyOutputTokens.toLocaleString('en-US')}-token output ceiling`
+          : this.errorMessage(error);
+        const receipt = await persistRejectedModelResponse(
+          this.rejectedResponseRecovery, this.rejectedResponseRecoveryPresenter, {
+            toolName: 'gesture-playground',
+            contract: RECOVERABLE_RESPONSE_CONTRACTS['gesture-playground-more'],
+            requestSummary: `Generate alternatives for ${JSON.stringify(targetPhrase)}`,
+            rawResponse: content,
+            rejection: detail,
+            result
+          }
+        );
+        throw new Error(`The model returned an unusable alternatives menu (${detail}). ${recoveryLocationNotice(receipt)} Try Generate again.`);
+      }
+    }
     const parsed = await this.parseCompositeResponse(
-      result.rawContent ?? result.content,
+      content,
       truncated,
       result,
       `Generate a Gesture Dictionary for ${JSON.stringify(targetPhrase)}`
@@ -157,13 +188,12 @@ export class GesturePlaygroundService {
   async generateMore(request: GestureMoreRequest): Promise<GestureMoreResult> {
     const targetPhrase = request.targetPhrase.trim();
     this.validateRequest(request, targetPhrase);
-    if (
-      request.dictionaryMarkdown.trim().length === 0
-      || request.dictionaryMarkdown.length > BUDGET.gestureDictionaryCharacters
-    ) {
-      throw new Error('The current Gesture Dictionary is missing or exceeds its bound');
+    if (request.dictionaryMarkdown !== undefined && (
+      typeof request.dictionaryMarkdown !== 'string' || request.dictionaryMarkdown.length > BUDGET.gestureDictionaryCharacters
+    )) {
+      throw new Error('The current Gesture Dictionary is invalid or exceeds its bound');
     }
-    const currentMenu = this.validateMenu(
+    const currentMenu = validateGestureMenu(
       { version: 1, groups: request.menu },
       BUDGET.gestureOptionsPerGroup
     );
@@ -193,7 +223,7 @@ export class GesturePlaygroundService {
 
     const content = result.rawContent ?? result.content;
     try {
-      const additions = this.extractStandaloneMenu(content);
+      const additions = decodeGestureMenuFrame(content);
       const expectedHeadings = currentMenu.map((group) => group.heading);
       if (
         additions.length !== expectedHeadings.length
@@ -212,6 +242,7 @@ export class GesturePlaygroundService {
       return { cancelled: false, additions, usage: result.usage };
     } catch (error) {
       const message = this.errorMessage(error);
+      this.logRejectedResponse('additional alternatives menu', content.length);
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
         this.rejectedResponseRecoveryPresenter,
@@ -290,7 +321,7 @@ export class GesturePlaygroundService {
       quoted('Surrounding context', request.contextText),
       quoted('Character notes', request.characterNotes),
       this.buildSourceMaterialFrame(request.sourceMaterials ?? []),
-      'Produce the exact composite response now.'
+      request.writeDictionaryFirst === false ? 'Return only the framed alternatives menu.' : 'Produce the exact composite response now.'
     ].join('\n\n');
   }
 
@@ -307,7 +338,7 @@ export class GesturePlaygroundService {
       quoted('Writer instructions', request.writerInstructions),
       quoted('Surrounding context', request.contextText),
       quoted('Character notes', request.characterNotes),
-      quoted('Current Gesture Dictionary', request.dictionaryMarkdown),
+      ...(request.dictionaryMarkdown?.trim() ? [quoted('Current Gesture Dictionary', request.dictionaryMarkdown)] : []),
       `Current alternatives menu (quoted JSON task data):\n${JSON.stringify({ version: 1, groups: currentMenu })}`
     ].join('\n\n');
   }
@@ -342,7 +373,7 @@ export class GesturePlaygroundService {
       dictionaryMarkdown = this.extractDictionary(normalized);
     } catch (error) {
       const message = this.errorMessage(error);
-      this.logRejectedResponse('composite response', message, content);
+      this.logRejectedResponse('composite response', content.length);
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
         this.rejectedResponseRecoveryPresenter,
@@ -368,11 +399,11 @@ export class GesturePlaygroundService {
     try {
       return {
         dictionaryMarkdown,
-        menu: this.extractMenu(normalized)
+        menu: decodeGestureMenuFrame(normalized.slice(normalized.indexOf(DICTIONARY_END) + DICTIONARY_END.length))
       };
     } catch (error) {
       const message = this.errorMessage(error);
-      this.logRejectedResponse('alternatives menu', message, content);
+      this.logRejectedResponse('alternatives menu', content.length);
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
         this.rejectedResponseRecoveryPresenter,
@@ -395,8 +426,8 @@ export class GesturePlaygroundService {
   }
 
   private extractDictionary(normalized: string): string {
-    this.requireUniqueMarker(normalized, DICTIONARY_START);
-    this.requireUniqueMarker(normalized, DICTIONARY_END);
+    requireGestureFrameMarker(normalized, DICTIONARY_START);
+    requireGestureFrameMarker(normalized, DICTIONARY_END);
 
     const lines = normalized.split('\n');
     const startIndex = lines.indexOf(DICTIONARY_START);
@@ -417,186 +448,14 @@ export class GesturePlaygroundService {
         `dictionary exceeds ${BUDGET.gestureDictionaryCharacters} characters`
       );
     }
-    if (dictionaryMarkdown.includes(MENU_START) || dictionaryMarkdown.includes(MENU_END)) {
+    if (dictionaryMarkdown.includes(GESTURE_MENU_START) || dictionaryMarkdown.includes(GESTURE_MENU_END)) {
       throw new Error('menu sentinel appeared inside the dictionary frame');
     }
     return dictionaryMarkdown;
   }
 
-  private extractMenu(normalized: string): WorkshopGesturePlaygroundMenuGroup[] {
-    this.requireUniqueMarker(normalized, MENU_START);
-    this.requireUniqueMarker(normalized, MENU_END);
-
-    const lines = normalized.split('\n');
-    const dictionaryEndIndex = lines.indexOf(DICTIONARY_END);
-    const menuStartIndex = lines.indexOf(MENU_START);
-    const menuEndIndex = lines.indexOf(MENU_END);
-    if (menuStartIndex <= dictionaryEndIndex || menuEndIndex <= menuStartIndex) {
-      throw new Error('menu sentinels are missing or out of order');
-    }
-    if (
-      lines.slice(dictionaryEndIndex + 1, menuStartIndex)
-        .some((line) => line.trim().length > 0)
-    ) {
-      throw new Error('unexpected text appeared between response frames');
-    }
-    if (lines.slice(menuEndIndex + 1).some((line) => line.trim().length > 0)) {
-      throw new Error('unexpected text appeared after the menu frame');
-    }
-
-    const menuJson = lines.slice(menuStartIndex + 1, menuEndIndex).join('\n').trim();
-    if (menuJson.length === 0) {
-      throw new Error('menu frame is empty');
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(menuJson);
-    } catch (error) {
-      throw new Error(`menu JSON did not parse: ${this.errorMessage(error)}`);
-    }
-    return this.validateMenu(parsed, BUDGET.gestureGeneratedOptionsPerGroup);
-  }
-
-  private extractStandaloneMenu(content: string): WorkshopGesturePlaygroundMenuGroup[] {
-    const normalized = content.replace(/\r\n?/g, '\n').trim();
-    this.requireUniqueMarker(normalized, MENU_START);
-    this.requireUniqueMarker(normalized, MENU_END);
-    const lines = normalized.split('\n');
-    const startIndex = lines.indexOf(MENU_START);
-    const endIndex = lines.indexOf(MENU_END);
-    if (startIndex !== 0 || endIndex <= startIndex) {
-      throw new Error('additional menu sentinels are missing or out of order');
-    }
-    if (lines.slice(endIndex + 1).some((line) => line.trim().length > 0)) {
-      throw new Error('unexpected text appeared after the additional menu');
-    }
-    try {
-      return this.validateMenu(
-        JSON.parse(lines.slice(startIndex + 1, endIndex).join('\n').trim()),
-        BUDGET.gestureGeneratedOptionsPerGroup
-      );
-    } catch (error) {
-      const message = this.errorMessage(error);
-      this.logRejectedResponse('additional alternatives menu', message, content);
-      throw new Error(`The model returned unusable additional gestures (${message}).`);
-    }
-  }
-
-  private validateMenu(
-    parsed: unknown,
-    maximumOptionsPerGroup: number
-  ): WorkshopGesturePlaygroundMenuGroup[] {
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error('menu is not an object');
-    }
-    const object = parsed as Record<string, unknown>;
-    const keys = Object.keys(object).sort();
-    if (keys.length !== 2 || keys[0] !== 'groups' || keys[1] !== 'version') {
-      throw new Error('menu object must carry exactly version and groups');
-    }
-    if (object.version !== 1) {
-      throw new Error('menu version must equal 1');
-    }
-    if (!Array.isArray(object.groups)) {
-      throw new Error('menu groups must be an array');
-    }
-    if (
-      object.groups.length < BUDGET.gestureMenuGroupsMinimum
-      || object.groups.length > BUDGET.gestureMenuGroups
-    ) {
-      throw new Error(
-        `menu must carry ${BUDGET.gestureMenuGroupsMinimum}–${BUDGET.gestureMenuGroups} groups`
-      );
-    }
-
-    const seenOptions = new Set<string>();
-    return object.groups.map((groupValue, groupIndex): WorkshopGesturePlaygroundMenuGroup => {
-      if (typeof groupValue !== 'object' || groupValue === null || Array.isArray(groupValue)) {
-        throw new Error(`group ${groupIndex + 1} is not an object`);
-      }
-      const group = groupValue as Record<string, unknown>;
-      const groupKeys = Object.keys(group).sort();
-      if (
-        groupKeys.length !== 2
-        || groupKeys[0] !== 'heading'
-        || groupKeys[1] !== 'options'
-      ) {
-        throw new Error(`group ${groupIndex + 1} must carry exactly heading and options`);
-      }
-      if (
-        typeof group.heading !== 'string'
-        || group.heading.trim().length === 0
-        || group.heading.length > BUDGET.gestureOptionCharacters
-      ) {
-        throw new Error(`group ${groupIndex + 1} heading is invalid`);
-      }
-      if (!Array.isArray(group.options)) {
-        throw new Error(`group ${groupIndex + 1} options must be an array`);
-      }
-      if (
-        group.options.length < BUDGET.gestureOptionsPerGroupMinimum
-        || group.options.length > maximumOptionsPerGroup
-      ) {
-        throw new Error(
-          `group ${groupIndex + 1} must carry `
-          + `${BUDGET.gestureOptionsPerGroupMinimum}–${maximumOptionsPerGroup} options`
-        );
-      }
-
-      const options = group.options.map((option, optionIndex): string => {
-        if (
-          typeof option !== 'string'
-          || option.trim().length === 0
-          || option.length > BUDGET.gestureOptionCharacters
-        ) {
-          throw new Error(`group ${groupIndex + 1} option ${optionIndex + 1} is invalid`);
-        }
-        const trimmed = option.trim();
-        if (seenOptions.has(trimmed)) {
-          throw new Error(`duplicate option ${JSON.stringify(trimmed)}`);
-        }
-        seenOptions.add(trimmed);
-        return trimmed;
-      });
-      return { heading: group.heading.trim(), options };
-    });
-  }
-
-  private requireUniqueMarker(content: string, marker: string): void {
-    const occurrences = content.split(marker).length - 1;
-    if (occurrences !== 1) {
-      throw new Error(
-        `${marker} must appear exactly once (found ${occurrences})`
-      );
-    }
-    if (!content.split('\n').includes(marker)) {
-      throw new Error(`${marker} must appear alone on its line`);
-    }
-  }
-
-  private logRejectedResponse(scope: string, message: string, content: string): void {
-    this.outputChannel?.appendLine(
-      `[GesturePlaygroundService] Rejected ${scope}: ${message}`
-    );
-    this.outputChannel?.appendLine(
-      `[GesturePlaygroundService] Rejected response follows (${content.length} characters):`
-    );
-    const previewCharacters = 200;
-    const first = content.slice(0, previewCharacters);
-    const last = content.length > previewCharacters
-      ? content.slice(-previewCharacters)
-      : '';
-    this.outputChannel?.appendLine(
-      `[GesturePlaygroundService] Rejected response preview ` +
-      `(first ${first.length} characters): ${first}`
-    );
-    if (last) {
-      this.outputChannel?.appendLine(
-        `[GesturePlaygroundService] Rejected response preview ` +
-        `(last ${last.length} characters): ${last}`
-      );
-    }
+  private logRejectedResponse(scope: string, characters: number): void {
+    this.outputChannel?.appendLine(`[GesturePlaygroundService] Rejected ${scope} (${characters} characters)`);
   }
 
   private errorMessage(error: unknown): string {

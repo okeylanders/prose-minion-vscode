@@ -304,6 +304,7 @@ describe('prompt budgets', () => {
       gestureSourceReferenceCharacters: 500,
       gestureReferencedSourceCharacters: PROMPT_BUDGETS.contextAttachments.characters + PROMPT_BUDGETS.personaExcerpt.characters,
       gestureOutputTokens: 50_000,
+      gestureMenuOnlyOutputTokens: 8_000,
       gestureMoreOutputTokens: 8_000,
       gestureRecommendationFrameAllowanceCharacters: 2_000,
       gestureDictionaryCharacters: 64_000,
