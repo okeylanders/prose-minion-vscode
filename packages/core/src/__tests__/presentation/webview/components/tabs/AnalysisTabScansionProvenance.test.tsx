@@ -99,4 +99,47 @@ describe('AnalysisTab Copy and Save for a Cadence-tab Scansion Report', () => {
     fireEvent.click(screen.getByRole('button', { name: /Gestures/ }));
     expect(onOwnSubmission).toHaveBeenCalledTimes(1);
   });
+
+  it('never pairs a later Assistant-tab result with the measured passage after the tab is left and reopened', () => {
+    // As App wires it: the hook's record is dropped when the Assistant tab starts its own run.
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
+    function AppLike({ assistantOpen }: { assistantOpen: boolean }) {
+      const [submission, setSubmission] = React.useState<Submission>({
+        toolName: 'writing_tools_scansion', excerpt: measuredA, context: 'The seal is broken.', relativePath: 'tea-party.md · lines 2–4', external: true
+      });
+      onOwnSubmission.mockImplementation(() => setSubmission(undefined));
+      // The hooks live above the tab, as in App, so a result outlives the tab's unmount.
+      analysis = useAnalysis();
+      selection = useSelection();
+      const context = useContext();
+      const modelsSettings = useModelsSettings();
+      const settings = useSettings();
+      const recentSessions = useRecentWorkshopSessions();
+      const unsavedSessions = useUnsavedWorkshopSessions();
+      return assistantOpen ? (
+        <AnalysisTab
+          vscode={vscode} analysis={analysis} context={context} selection={selection}
+          modelsSettings={modelsSettings} settings={settings} recentSessions={recentSessions} unsavedSessions={unsavedSessions}
+          onManageUnsavedSessions={settings.open} externalSubmission={submission} onOwnSubmission={onOwnSubmission}
+        />
+      ) : null;
+    }
+    const ui = render(<AppLike assistantOpen />);
+    act(() => analysis.handleAnalysisResult({ ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'SCANSION OF A', toolName: 'writing_tools_scansion' } }));
+    act(() => {
+      selection.setSelectedText('Text selected in file B.');
+      selection.setSelectedSourceUri('file:///b/looking-glass.md');
+      selection.setSelectedRelativePath('looking-glass.md');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Gestures/ }));
+    act(() => analysis.handleAnalysisResult({ ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'GESTURES OF B', toolName: 'writing_tools_gestures' } }));
+    ui.rerender(<AppLike assistantOpen={false} />);
+    ui.rerender(<AppLike assistantOpen />);
+    vscode.postMessage.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Save analysis' }));
+    const saved = sent(MessageType.SAVE_RESULT).payload;
+    expect(JSON.stringify(saved)).not.toContain('Hatter');
+    expect(JSON.stringify(saved)).not.toContain('tea-party');
+    expect(saved.metadata.context).not.toBe('The seal is broken.');
+  });
 });
