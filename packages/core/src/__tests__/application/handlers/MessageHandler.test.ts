@@ -227,6 +227,7 @@ function createTestAssembly(): TestAssembly {
       isCurrentCheckpointProtected: jest.fn().mockReturnValue(false),
       getCurrentCheckpointError: jest.fn().mockReturnValue(undefined),
       isSessionOperationPending: jest.fn().mockReturnValue(false),
+      openRoomIdentity: jest.fn(() => ({ sessionId: 'assembly-room', title: 'Assembly room' })),
       openRoomInstance: jest.fn(() => 1),
       onRoomReplaced: jest.fn(() => () => undefined),
       addSessionSaveStatusListener: jest.fn().mockReturnValue(() => undefined),
@@ -391,6 +392,7 @@ describe('MessageHandler assembly', () => {
         source: 'extension.workshop',
         payload: expect.objectContaining({
           session: expect.objectContaining({
+            liveSessionId: 'assembly-room',
             excerpt: expect.objectContaining({ text: 'A line of prose worth keeping.' })
           })
         })
@@ -415,6 +417,7 @@ describe('MessageHandler assembly', () => {
         type: MessageType.WORKSHOP_SESSION_STATE,
         payload: expect.objectContaining({
           session: expect.objectContaining({
+            liveSessionId: 'assembly-room',
             excerpt: expect.objectContaining({ text: 'A line of prose worth keeping.' })
           })
         })
