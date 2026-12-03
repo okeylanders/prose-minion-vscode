@@ -18,6 +18,7 @@ import { useMessageRouter, MessageHandlerMap } from './useMessageRouter';
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from './domain/useWorkshopSessions';
 import { UseAnalysisReturn } from './domain/useAnalysis';
 import type { UseCadenceReturn } from './domain/useCadence';
+import type { UseScansionReportReturn } from './domain/useScansionReport';
 import { UseMetricsReturn } from './domain/useMetrics';
 import { UseDictionaryReturn } from './domain/useDictionary';
 import { UseDictionaryHistoryReturn } from './domain/useDictionaryHistory';
@@ -45,6 +46,8 @@ export interface AppMessageRouterDeps {
   unsavedSessions: UnsavedWorkshopSessions;
   metrics: UseMetricsReturn;
   cadence: UseCadenceReturn;
+  /** The Cadence tab's Scansion Report; absent in surfaces without it. */
+  scansion?: Pick<UseScansionReportReturn, 'handleStarted'>;
   dictionary: UseDictionaryReturn;
   dictionaryHistory: UseDictionaryHistoryReturn;
   context: UseContextReturn;
@@ -73,7 +76,7 @@ export interface AppMessageRouterDeps {
  */
 export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandlerMap => {
   const {
-    analysis, metrics, cadence, dictionary, dictionaryHistory, context, search, passageSearch, settings, selection,
+    analysis, metrics, cadence, scansion, dictionary, dictionaryHistory, context, search, passageSearch, settings, selection,
     publishingSettings, wordSearchSettings, wordFrequencySettings, tokensSettings,
     themeSettings, tokenTracking, contextPathsSettings, contextPathsSuggestion, modelsSettings, accountBalance,
     setActiveTab, setError,
@@ -88,6 +91,7 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
       analysis.handleAnalysisResult(msg);
       setError(''); // Clear error on success
     },
+    [MessageType.CADENCE_SCANSION_STARTED]: (msg) => scansion?.handleStarted(msg),
     [MessageType.CADENCE_SOURCE]: cadence.handleSource,
     [MessageType.CADENCE_MEASURE_RESULT]: cadence.handleMeasureResult,
     [MessageType.CADENCE_ACTION_RESULT]: cadence.handleActionResult,

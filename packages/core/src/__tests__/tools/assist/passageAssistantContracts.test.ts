@@ -106,7 +106,8 @@ describe('passage assistant contracts', () => {
     ['choreography', 'scene-wide choreography analysis', 'scene-wide choreography patterns'],
     ['stock-and-signature', 'cognitive economy analysis', 'cognitive economy: categorize each beat'],
     ['craft-steering', 'sound, rhythm, sentence-to-sentence movement', 'perform a Craft Steering Analysis'],
-    ['placeholders', 'bidirectional precision analysis', 'two directions: (1) SHARPEN']
+    ['placeholders', 'bidirectional precision analysis', 'two directions: (1) SHARPEN'],
+    ['scansion', 'never count syllables or stresses yourself', 'write a Scansion Report']
   ];
 
   it.each(writingToolProfiles)('keeps the Writing Tools %s profile contract', async (focus, role, task) => {

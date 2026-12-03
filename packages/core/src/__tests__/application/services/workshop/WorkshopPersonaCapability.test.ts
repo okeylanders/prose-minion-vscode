@@ -335,6 +335,19 @@ describe('WorkshopPersonaCapability', () => {
     expect(result.deliveredItems).toEqual(['analysis.run:success']);
   });
 
+  it('records a tool run the host refused as failed, with the host\'s words, never as a report', async () => {
+    const refusal = '**Scansion didn\'t run.** There is nothing to scan here: no sentences were found. Nothing was sent to a model.';
+    analysis.runWithInputs.mockResolvedValueOnce({ toolName: 'writing_tools_scansion', content: refusal, timestamp: new Date(), hostRefusal: true } as never);
+    const result = await openChatCapability().fulfill({
+      capability: 'analysis.run',
+      toolId: 'scansion',
+      excerpt: { mode: 'replace', text: '…' },
+      context: { mode: 'omit' }
+    });
+    expect(result.deliveredItems).toEqual(['analysis.run:failed']);
+    expect(result.evidence).toContain('no sentences were found');
+  });
+
   it('rejects prepend against absent inherited material without running a tool', async () => {
     const result = await openChatCapability().fulfill({
       capability: 'analysis.run',

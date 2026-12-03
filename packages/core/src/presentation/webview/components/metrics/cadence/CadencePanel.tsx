@@ -39,7 +39,10 @@ function CadenceResultTabs({ prefix, selected, onSelect }: { prefix: string; sel
   </div>;
 }
 
-export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: UseCadenceReturn; modelsSettings?: UseModelsSettingsReturn; children?: React.ReactNode }) => {
+/** The Scansion writing tool, run on the measured passage; its report opens in the Assistant tab. */
+export interface CadenceScansionAction { run(): void; canRun: boolean; busy: boolean; sourceLabel: string | undefined }
+
+export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { cadence: UseCadenceReturn; modelsSettings?: UseModelsSettingsReturn; scansion?: CadenceScansionAction; children?: React.ReactNode }) => {
   const { measurement, project, sheet, refusal, actionNotice, focusRequest, requestSource, releaseSource } = cadence;
   const panel = React.useRef<HTMLDivElement>(null);
   const returnEntry = React.useRef<string>();
@@ -187,7 +190,13 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
         {modelsSettings && <button type="button" className="btn btn-secondary" aria-expanded={estimateOpen} aria-controls={estimateId}
           aria-disabled={readingActive} aria-describedby={readingActive ? hintId + '-reading' : undefined}
           onClick={() => { if (!readingActive) { setEstimateOpen(open => !open); } }}>Listen</button>}
+        {scansion && measurement && <button type="button" data-cadence-scansion className="btn btn-secondary" aria-disabled={!scansion.canRun}
+          aria-describedby={hintId + '-scansion'} onClick={() => { if (scansion.canRun) { scansion.run(); } }}>Scansion Report</button>}
+        {scansion && measurement && <span id={hintId + '-scansion'} hidden>{scansion.busy
+          ? 'An analysis is already running in the Assistant tab.'
+          : `Reads the measured passage: ${measurement.source.label}. A full read-aloud report with your context and craft guides. It opens in the Assistant tab and is sent to your Assistant model.`}</span>}
       </div>
+      {scansion && measurement && <p className="pm-cad-source-line" data-cadence-scansion-source>Scansion Report reads what was measured: <b>{measurement.source.fileName}</b>{measurement.source.label.slice(measurement.source.fileName.length)}</p>}
       {readingActive && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the reading, or Stop.</p>}
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}

@@ -20,6 +20,7 @@ export const WORKSHOP_TOOL_ICONS: Record<WorkshopToolId, IconName> = {
   'stock-and-signature': 'target',
   'craft-steering': 'wave',
   placeholders: 'search',
+  scansion: 'wave',
   style: 'palette',
   editor: 'list',
   continuity: 'link',

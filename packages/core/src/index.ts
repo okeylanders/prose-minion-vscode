@@ -213,6 +213,7 @@ export { CadenceListenService } from '@services/cadenceListen/CadenceListenServi
 export { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
 export { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
 export { CadenceService } from '@services/measurement/CadenceService';
+export { ScansionReports } from '@services/analysis/scansion/ScansionReports';
 export { ProjectWorkshopMeasures } from '@services/measurement/ProjectWorkshopMeasures';
 export { ProseStatsService } from '@services/measurement/ProseStatsService';
 export { StyleFlagsService } from '@services/measurement/StyleFlagsService';
