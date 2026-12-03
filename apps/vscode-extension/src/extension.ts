@@ -31,6 +31,7 @@ import {
   ToolOptionsProvider,
   ProseStatsService,
   CadenceService,
+  ScansionReports,
   CadenceSnapshots,
   CadencePronunciationWriter,
   CadenceListenService,
@@ -274,6 +275,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
     outputChannel
   );
+  const cadencePronunciations = new CadencePronunciationWriter(platform.settings, platform.workspace);
+  const cadence = new CadenceService(
+    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v2.tsv.gz')),
+    () => cadencePronunciations.readRaw()
+  );
+  // The Scansion writing tool measures before it sends: one host side for the window and every room.
+  assistantToolService.setScansionReports(new ScansionReports(cadence, outputChannel));
   const dictionaryService = new DictionaryService(
     aiResourceManager,
     resourceLoader,
@@ -541,11 +549,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     workspace: platform.workspace,
     editor: editorContext
   });
-  const cadencePronunciations = new CadencePronunciationWriter(platform.settings, platform.workspace);
-  const cadence = new CadenceService(
-    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v2.tsv.gz')),
-    () => cadencePronunciations.readRaw()
-  );
   const cadenceSnapshots = new CadenceSnapshots(editorContext, cadence);
   context.subscriptions.push(cadenceSnapshots);
   const cadenceListen = new CadenceListenService(

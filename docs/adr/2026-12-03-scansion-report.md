@@ -1,0 +1,28 @@
+# The Scansion Report: a writing tool that measures before it sends
+
+**Date:** 2026-12-03
+**Status:** Accepted (Okey, 2026-12-03: placement, revisions and variations, Listen kept)
+**Design:** [.todo/features/feature-read-aloud-cadence/scansion-report.md](../../.todo/features/feature-read-aloud-cadence/scansion-report.md) (SR1–SR9)
+**Related:** [Cadence in the Metrics sidebar](2026-12-02-cadence-sidebar.md), [Workshop persona measures](2026-11-30-workshop-persona-measures.md)
+
+## Context
+
+Cadence's Listen is a claims reading: JSON, checked claim by claim against the measured sentences. Okey also wanted a report in the shape of Stock & Signature and Fresh: free markdown, on the tools menu, given the writer's context and craft guides, and fed the host's measurements. Writing-tool reports have no reply codec, so Listen's guarantees cannot be carried over unchanged.
+
+## Decision
+
+1. **`scansion` is a focus of the writing-tools assistant.** It is one more `WritingToolsFocus`, so the sidebar's tools menu, the Workshop's tools list and a persona's analysis call all reach it with no new route.
+2. **The service measures first.** `AssistantToolService.analyzeWritingTools` asks `ScansionReports.prepare` before a `scansion` run. A refusal (over `PROMPT_BUDGETS.cadence.scansion.passageWords`, no sentences, no pronunciation table, or no host side bound) is returned as the result in host words, and no model call is made. A report is never written unmeasured.
+3. **One host side per window.** `ScansionReports` is built in `extension.ts` over the window's `CadenceService` and bound with `setScansionReports`; `forWorkshopRoom()` hands the same instance to each room's facade.
+4. **The neutral assembly gains one seam.** `PassageAssistantInput.supplements` places host-built sections after the passage, each under its own heading. `PromptedPassageAssistant` still names no tool.
+5. **The host writes every figure the writer is asked to trust.** The report opens with the host's **Measured** section, streamed before the model's first token and stored with the result. The request carries the same rows (`cadenceListenSentence`, with single-source ids `S1…`).
+6. **The model is told to state no measure, and is checked lightly.** `scansionStatedMeasureLines` counts lines of the model's prose (fenced blocks aside) that pair a digit or count word with a measure noun, or write a stress map. A count above zero appends one host note. Nothing is removed. This is deliberately not Listen's fence.
+7. **Revisions are measured.** After the reply, each fenced block (up to `revisions`, each within `revisionWords`) is scanned and its table appended under **Measured revisions**.
+8. **Logs carry counts only:** sentences, words, syllables, unknown words, fenced blocks, revisions measured, stated-measure lines, and a refusal's reason.
+
+## Consequences
+
+- A Workshop tool run's retained conversation holds the model's reply; the turn's content also holds the host's sections. The rows ride the run's opening message.
+- The light check can miss a restated figure and can count a line about the scene's own numbers. The note says "appears".
+- The Listen reading, its codec and its sentence links are unchanged.
+- The Cadence tab's own button for this report is a later sprint.

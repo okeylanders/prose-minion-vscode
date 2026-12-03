@@ -1,0 +1,45 @@
+import { CADENCE_COUNT_WORDS } from '@services/cadenceListen/cadenceListenPhrasing';
+
+/**
+ * The report is free markdown, so this is a light check and never a fence
+ * (the Scansion addendum, SR7): it counts lines of the model's prose that
+ * appear to state a measure, and removes nothing. English only. It can miss
+ * a restated figure, and can count a line about the scene's own numbers.
+ */
+const MEASURE_NOUNS = [
+  'syllable', 'syllables', 'beat', 'beats', 'stress', 'stresses', 'breath', 'breaths',
+  'consonant', 'consonants', 'foot', 'feet', 'sag', 'sags', 'pileup', 'pileups'
+];
+const nouns = MEASURE_NOUNS.join('|');
+const counted = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:\\p{Nd}+|${CADENCE_COUNT_WORDS.join('|')})[\\s-]+(?:\\p{L}+[\\s-]+)?(?:${nouns})(?![\\p{L}\\p{N}])`, 'iu'
+);
+const stressMap = /(?<![\p{L}\p{N}])[012?](?:[ \t]*[012?]){2,}(?![\p{L}\p{N}])/u;
+
+/** Fenced blocks are the model's revised prose, where a number belongs to the story. */
+export function scansionFencedBlocks(markdown: string): { prose: string; blocks: string[] } {
+  const blocks: string[] = [];
+  const prose: string[] = [];
+  let open: string[] | undefined;
+  for (const line of markdown.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      if (open) { blocks.push(open.join('\n')); open = undefined; } else { open = []; }
+      continue;
+    }
+    (open ?? prose).push(line);
+  }
+  if (open) { blocks.push(open.join('\n')); }
+  return { prose: prose.join('\n'), blocks };
+}
+
+export function scansionStatedMeasureLines(markdown: string): number {
+  return scansionFencedBlocks(markdown).prose.split('\n')
+    .filter(line => counted.test(line) || stressMap.test(line)).length;
+}
+
+export function scansionStatedMeasureNote(lines: number): string {
+  if (lines === 0) { return ''; }
+  const what = lines === 1 ? '1 line of this report appears' : `${lines} lines of this report appear`;
+  return `> **A note from Prose Minion:** ${what} to state a count or a stress pattern in the model's own words. ` +
+    'Models miscount sound. The figures under **Measured** and **Measured revisions** are the host\'s, and are the ones to go by.';
+}

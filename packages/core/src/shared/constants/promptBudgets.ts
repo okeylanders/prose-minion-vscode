@@ -42,6 +42,8 @@ export interface PromptBudgets {
       suggestionWords: number; lineWords: number; safetyMultiple: number; claimsCeiling: number;
       passageWords: number; outputTokens: number; typicalOutputTokens: number;
     }>;
+    /** The Scansion writing tool: what one report reads, and how its host-written section is drawn. */
+    scansion: Readonly<{ passageWords: number; opensWords: number; revisions: number; revisionWords: number }>;
   }>;
   readonly workshopMeasure: Readonly<{
     scopes: number;
@@ -920,7 +922,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     listen: {
       claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40,
       safetyMultiple: 4, claimsCeiling: 12, passageWords: 1500, outputTokens: 3000, typicalOutputTokens: 700
-    }
+    },
+    scansion: { passageWords: 2000, opensWords: 6, revisions: 12, revisionWords: 400 }
   },
   workshopMeasure: {
     scopes: 8, files: 100, fileBytes: 1024 * 1024,

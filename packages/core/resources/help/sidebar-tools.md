@@ -73,3 +73,15 @@ Reloading the window clears the measurement and reading. Cadence remembers your 
 ## Craft Steering
 
 In the Assistant's Writing Tools picker, open **Craft & Voice → Craft Steering**. The same pass is in the Workshop Tools picker, and you can ask a persona to run it on a passage. Use it when a paragraph sounds wrong aloud or a transition between sentences feels abrupt. The report examines sound, rhythm, narration and how one sentence leads to the next. It identifies what to preserve and offers revisions with their gains and costs. Creative Variations explore different treatments of the passage. Bound Creative Variations isolate particular craft choices for comparison.
+
+## Scansion
+
+In the Assistant's Writing Tools picker, open **Craft & Voice → Scansion**. The same pass is in the Workshop Tools picker, and you can ask a persona to run it on a passage. Use it when you want a full report on how a passage sounds read aloud and whether that rhythm serves the moment. Scansion takes your context and craft guides like the other writing tools.
+
+Before anything is sent to a model, Prose Minion measures the passage with the Cadence engine, for free. The report opens with **Measured**: one row per sentence with its syllables, stress word by word, breaths, ending, twin, sags and pileups. Those figures are Prose Minion's. The model then reads the passage beside them and writes the rest: a quick diagnostic, a read-aloud walkthrough, echoes and twins, sags and breath, endings and peak lines, mouth traps, voice, revision priorities, sample revisions, creative variations and craft notes. It cites sentences by their ids (S1, S2 and so on) so you can find each figure in the table.
+
+Every revised passage in the report is measured the same way, and its figures appear at the end under **Measured revisions**, in the order the report gives them. Compare them with **Measured** to see what a revision changes aloud.
+
+A Scansion report reads up to 2,000 words. For a longer passage, select one scene. If the passage is too long, has no sentences, or can't be measured, Scansion says so and sends nothing. If the report's own prose appears to state a count or a stress pattern, a note from Prose Minion at the end says so: models miscount sound, and the measured tables are the figures to go by. A word shown as `?` has no known stress; add it to the project's pronunciation list in [Cadence](#cadence) and run Scansion again.
+
+For a short, linked reading of a measured passage, use **Listen** in [Cadence](#cadence). For sound and sentence-to-sentence movement without measurements, use [Craft Steering](#craft-steering).

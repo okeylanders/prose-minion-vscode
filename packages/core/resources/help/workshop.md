@@ -54,7 +54,7 @@ Jill works across developmental and line craft. Sister Agnes reads theme and sym
 
 ## Writing tools and private follow-ups
 
-Use **Tools** to select an analysis. **Primary** includes Dialogue & Beats, Prose and Gestures. In **Craft & Voice**, choose Cliché for stock phrasing, Repetition for echoes, Decision Points for stakes, Show & Tell for narrative distance, Choreography for movement, Stock & Signature for distinctive habits, Craft Steering for sound and rhythm, or Placeholders for unfinished seams. **Technical** includes Style, Editor, Continuity and Fresh for a first-time reader's response.
+Use **Tools** to select an analysis. **Primary** includes Dialogue & Beats, Prose and Gestures. In **Craft & Voice**, choose Cliché for stock phrasing, Repetition for echoes, Decision Points for stakes, Show & Tell for narrative distance, Choreography for movement, Stock & Signature for distinctive habits, Craft Steering for sound and rhythm, Placeholders for unfinished seams, or Scansion for a read-aloud report built on measured syllables and stress. **Technical** includes Style, Editor, Continuity and Fresh for a first-time reader's response.
 
 A tool run posts its report to the room. To ask about that report privately, select the tool under **Instruments**. The direct follow-up thread is between you and that tool. It cannot read your other conversations, and persona voice and writer profile settings do not apply there. Select your host or guest under **Talking to** to return to the room. Hosts and guests can look up Prose Minion help. A tool's private thread has its own analysis instructions.
 

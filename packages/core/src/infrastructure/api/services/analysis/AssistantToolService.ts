@@ -89,6 +89,7 @@ import type { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopCo
 import { WorkshopConversationMeasure, WorkshopSystemPromptMeasures } from '@services/analysis/WorkshopSystemPromptMeasures';
 import { sanitizeWorkshopReplyForRetention } from '@/utils/workshopReplyControls';
 import type { OpenRouterWebSearchTool } from '@providers/OpenRouterClient';
+import type { ScansionReports } from '@services/analysis/scansion/ScansionReports';
 
 /**
  * Options for streaming analysis operations
@@ -266,6 +267,7 @@ export class AssistantToolService {
   private workshopProjectMemoryGrammar: () => boolean = () => false;
   /** Whether persona prompts teach the file-edit trailer now (ADR 2026-11-05 D9); off until bound. */
   private workshopFileEditsGrammar: () => boolean = () => false;
+  private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
@@ -301,10 +303,17 @@ export class AssistantToolService {
 
   /** Reuse provider resources while binding prompt settings and progress to a single room. */
   forWorkshopRoom(): AssistantToolService {
-    return new AssistantToolService(
+    const room = new AssistantToolService(
       this.aiResourceManager, this.resourceLoader, this.toolOptions,
       this.workshopWidgetRecommendationInstruction, this.outputChannel, 'room'
     );
+    room.scansionReports = this.scansionReports;
+    return room;
+  }
+
+  /** Bind the Scansion tool's host side (the measure-first step); called once, in `extension.ts`. Room facades share it. */
+  setScansionReports(reports: ScansionReports): void {
+    this.scansionReports = reports;
   }
 
   /** Room-owned guard before a retained persona prompt goes back to the provider. */
@@ -508,6 +517,18 @@ export class AssistantToolService {
       );
     }
 
+    // Scansion is measured before anything is sent: no measurement, no model call.
+    const scansion = focus === 'scansion'
+      ? await this.scansionReports?.prepare(text, streamingOptions?.signal)
+        ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
+      : undefined;
+    if (scansion?.status === 'refused') {
+      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message);
+    }
+    if (scansion) {
+      streamingOptions?.onToken?.(scansion.section);
+    }
+
     try {
       const options = this.toolOptions.getOptions(focus);
 
@@ -520,7 +541,8 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          sourceFileUri,
+          ...(scansion && { supplements: [{ heading: 'Host Measurements', body: scansion.supplement }] })
         },
         {
           focus,
@@ -541,7 +563,9 @@ export class AssistantToolService {
       // Note: orchestrator now catches AbortError internally and returns partial content
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
-        executionResult.content,
+        scansion
+          ? await this.scansionReport(scansion.section, executionResult.content, streamingOptions)
+          : executionResult.content,
         {
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
@@ -563,6 +587,15 @@ export class AssistantToolService {
         inferenceCalls ? { inferenceCalls: [...inferenceCalls] } : undefined
       );
     }
+  }
+
+  /** The host's Measured section, the model's reply, then what the host measured and checked after it. */
+  private async scansionReport(section: string, reply: string, streamingOptions?: AnalysisStreamingOptions): Promise<string> {
+    const after = await this.scansionReports?.finish(reply, streamingOptions?.signal) ?? '';
+    if (after) {
+      streamingOptions?.onToken?.(`\n\n${after}`);
+    }
+    return [section, reply, after].filter(Boolean).join('\n\n');
   }
 
   /**

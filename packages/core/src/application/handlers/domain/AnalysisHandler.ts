@@ -366,7 +366,8 @@ export class AnalysisHandler {
         choreography: 'Choreography Analysis',
         'stock-and-signature': 'Stock & Signature Analysis',
         'craft-steering': 'Craft Steering Analysis',
-        placeholders: 'Placeholder Analysis'
+        placeholders: 'Placeholder Analysis',
+        scansion: 'Scansion Report'
       };
       this.sendStatus(`Streaming ${focusLabels[focus] || focus}...`);
 

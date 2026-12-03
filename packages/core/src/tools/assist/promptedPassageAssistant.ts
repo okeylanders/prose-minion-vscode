@@ -14,6 +14,8 @@ export interface PassageAssistantInput {
   readonly text: string;
   readonly contextText?: string;
   readonly sourceFileUri?: string;
+  /** Host-built sections placed after the passage, each under its own heading (for example, host measurements). */
+  readonly supplements?: readonly { readonly heading: string; readonly body: string }[];
 }
 
 export interface PassageAssistantOptions<Focus extends string> {
@@ -159,6 +161,9 @@ export class PromptedPassageAssistant {
     ];
     if (input.sourceFileUri) {
       lines.push(`Source File: ${input.sourceFileUri}`, '');
+    }
+    for (const supplement of input.supplements ?? []) {
+      lines.push(`### ${supplement.heading}`, supplement.body, '');
     }
     if (input.contextText?.trim()) {
       lines.push(`### ${profile.contextHeading}`, input.contextText.trim(), '');

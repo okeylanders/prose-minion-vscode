@@ -1792,6 +1792,10 @@ port to each room's persona factory. Use the existing participant commit to publ
 admitted results, and tally the delivered frame under Requested content. Logs carry
 operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+### Scansion writing tool
+
+A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The host writes the report's **Measured** section and, after the reply, **Measured revisions** for each fenced block. The model's prose is checked lightly for stated measures (`scansionReportCheck`), and nothing is removed. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
+
 ### Workshop Lens Reads
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
