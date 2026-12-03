@@ -53,6 +53,9 @@ export function workshopPickedModel(
   readSaved: (modelId: string) => ModelRunPreferences
 ): WorkshopPinnedModel | undefined {
   const { modelId, preferences } = pick;
+  if (preferences === undefined && modelId === pin.modelId) {
+    return pin;
+  }
   if (OpenRouterModels.getCachedAvailability(modelId) === false) {
     return undefined;
   }

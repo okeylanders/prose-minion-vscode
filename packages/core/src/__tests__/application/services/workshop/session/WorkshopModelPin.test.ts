@@ -145,6 +145,8 @@ describe('Workshop session model pin', () => {
       expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'high' });
       expect(await pick('test/pick', { reasoningEffort: 'low' })).toBe('updated');
       expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'low' });
+      expect(await pick('test/pick')).toBe('unchanged');
+      expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'low' });
       expect(await pick('test/pick', { reasoningEffort: 'medium' })).toBe('model-changed');
       expect(await pick('test/pick', { serviceTier: 'fast', reasoningEffort: 'high' })).toBe('model-changed');
       expect(await pick('test/different', { serviceTier: 'fast' })).toBe('model-changed');

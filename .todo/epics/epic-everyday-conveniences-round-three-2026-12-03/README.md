@@ -61,6 +61,7 @@ Astra records each default it takes here, with the slice and the reason.
 | Slice | Default | Why |
 |---|---|---|
 | 2 | Keep the panel directly under the independently scrolling model list. | At 500 px and 1100 px a 360 px wheel scroll kept the panel and Done footer visible. Testing sticky placement produced the same result. |
+| 3 | Selecting the already-checked model keeps the current room pin. | A second click on the same card must preserve the writer’s room-only speed and reasoning edits. |
 
 ## Rules
 
