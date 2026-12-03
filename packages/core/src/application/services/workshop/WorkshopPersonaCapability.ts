@@ -1064,6 +1064,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       throw this.abortError(analysis.inferenceCalls);
     }
     const failed =
+      analysis.hostRefusal === true ||
       isApiKeyNotConfiguredWarning(analysis.content) ||
       analysis.content.startsWith('Error:');
     // This door is intentionally non-conversational. Defensively discard a

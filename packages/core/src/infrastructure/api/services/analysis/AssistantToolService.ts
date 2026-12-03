@@ -523,7 +523,7 @@ export class AssistantToolService {
         ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
       : undefined;
     if (scansion?.status === 'refused') {
-      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message);
+      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
     }
     if (scansion) {
       streamingOptions?.onToken?.(scansion.section);

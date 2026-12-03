@@ -73,7 +73,7 @@ describe('AssistantToolService — Scansion measures before it sends', () => {
     await flush();
     const onToken = jest.fn();
     const result = await service.analyzeWritingTools('Alice nodded.', undefined, undefined, 'scansion', { onToken });
-    expect(result).toMatchObject({ toolName: 'writing_tools_scansion', content: 'TOO LONG' });
+    expect(result).toMatchObject({ toolName: 'writing_tools_scansion', content: 'TOO LONG', hostRefusal: true });
     expect(result.usage).toBeUndefined();
     expect(engine.runInitial).not.toHaveBeenCalled();
     expect(onToken).not.toHaveBeenCalled();
@@ -84,6 +84,7 @@ describe('AssistantToolService — Scansion measures before it sends', () => {
     await flush();
     const result = await service.analyzeWritingTools('Alice nodded.', undefined, undefined, 'scansion');
     expect(result.content).toContain('Scansion is unavailable');
+    expect(result.hostRefusal).toBe(true);
     expect(engine.runInitial).not.toHaveBeenCalled();
   });
 

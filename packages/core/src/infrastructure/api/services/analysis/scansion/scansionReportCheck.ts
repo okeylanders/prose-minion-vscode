@@ -14,7 +14,9 @@ const nouns = MEASURE_NOUNS.join('|');
 const counted = new RegExp(
   `(?<![\\p{L}\\p{N}])(?:\\p{Nd}+|${CADENCE_COUNT_WORDS.join('|')})[\\s-]+(?:\\p{L}+[\\s-]+)?(?:${nouns})(?![\\p{L}\\p{N}])`, 'iu'
 );
-const stressMap = /(?<![\p{L}\p{N}])[012?](?:[ \t]*[012?]){2,}(?![\p{L}\p{N}])/u;
+// A stress map as the Measured table writes one: marks grouped by word, groups set apart by space.
+// A lone number made of these digits (a year, a distance) is not one.
+const stressMap = /(?<![\p{L}\p{N}])[012?]+(?:[ \t]+[012?]+){2,}(?![\p{L}\p{N}])/u;
 
 /** Fenced blocks are the model's revised prose, where a number belongs to the story. */
 export function scansionFencedBlocks(markdown: string): { prose: string; blocks: string[] } {

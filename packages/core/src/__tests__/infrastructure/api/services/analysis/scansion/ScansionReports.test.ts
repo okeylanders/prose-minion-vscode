@@ -136,6 +136,13 @@ describe('the light check (SR7)', () => {
     expect(scansionStatedMeasureLines(report)).toBe(3);
   });
 
+  it('reads a stress map as marks set apart by space, never a year or a distance (PR #360 F-04)', () => {
+    expect(scansionStatedMeasureLines('He was born in 2001 and left.')).toBe(0);
+    expect(scansionStatedMeasureLines('It is 100 yards, or 1200 by the road, in 2002.')).toBe(0);
+    expect(scansionStatedMeasureLines('S1 runs 0 1 00 10 and lands.')).toBe(1);
+    expect(scansionStatedMeasureLines('The line goes 1 0 ? 1.')).toBe(1);
+  });
+
   it('leaves fenced revisions alone: a number there belongs to the story', () => {
     const report = ['Before.', '```markdown', 'She took three breaths and counted two beats.', '```', 'After.'].join('\n');
     expect(scansionFencedBlocks(report).blocks).toEqual(['She took three breaths and counted two beats.']);
