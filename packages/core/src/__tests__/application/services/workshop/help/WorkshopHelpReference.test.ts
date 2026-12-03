@@ -59,6 +59,13 @@ describe('the shipped help reference', () => {
     expect(result.content!.indexOf(sections[0])).toBeLessThan(result.content!.indexOf(sections[2]));
   });
 
+  it.each(['Claude account', 'OpenAI key', 'BYOK'])('finds the OpenRouter BYOK guide through help.search for %s', async (query) => {
+    const { capability } = await realReference();
+    const result = await capability.fulfill({ capability: 'help.search', query });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('- overview#using-your-openai-or-claude-account · Using your OpenAI or Claude account');
+  });
+
   it('finds and reads the measure instructions by their stable section id', async () => {
     const { reference, capability } = await realReference();
     const index = (await reference.load())!.sections;

@@ -47,8 +47,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | [#367](https://github.com/okeylanders/prose-minion-vscode/pull/367) | Merged | [15,855](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47195943783) |
 | 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | [#368](https://github.com/okeylanders/prose-minion-vscode/pull/368) | Merged | [15,893](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47202089264) |
 | 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | [#369](https://github.com/okeylanders/prose-minion-vscode/pull/369) | Merged | [15,917](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47205841134) |
-| 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` |  | In progress |  |
-| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` |  | Not started |  |
+| 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` | [#370](https://github.com/okeylanders/prose-minion-vscode/pull/370) | Merged | [15,932](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47209210744) |
+| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` |  | In progress |  |
 | 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` |  | Not started |  |
 | 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` |  | Not started |  |
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` |  | Not started |  |

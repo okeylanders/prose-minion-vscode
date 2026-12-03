@@ -38,6 +38,14 @@ Where you have not chosen a model, the Assistant, Workshop personas and conversa
 
 Temperature controls variation in generation. Max tokens limits response length. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
 
+## Using your OpenAI or Claude account
+
+Prose Minion reaches its models through OpenRouter, so it always needs an OpenRouter API key. To have requests for OpenAI or Anthropic (Claude) models billed to your own account with that company, add that company's API key to OpenRouter's Bring Your Own Key (BYOK) settings. OpenRouter then sends those requests with your key, and the provider bills you for them. OpenRouter may charge a small fee for BYOK use beyond a free allowance, and its terms change, so check [OpenRouter's BYOK guide](https://openrouter.ai/docs/guides/overview/auth/byok) for the current ones. There you also choose whether OpenRouter falls back to its own capacity when your key runs out or fails.
+
+BYOK needs an API key from the provider's developer platform: OpenAI's API platform or Anthropic's Console. A ChatGPT or Claude subscription is not an API key, and it can't be used this way.
+
+Then choose that provider's models in Prose Minion's Settings as usual, such as an `anthropic/…` or `openai/…` model ID.
+
 ## Speed, price and reasoning
 
 In the model picker, select a model. The **Settings for** panel below the model list names the selected model and tool. Choose **Speed & price** and **Reasoning** there. Each choice applies immediately. Select **Done** to close the picker. When you open the picker from Settings or an unpinned room, it remembers your choices for that model and tool. Returning to the model restores them. Each card compares input and output prices per million tokens. **Catalog** marks the published price for that exact model. **Standard** marks a rate shared by its Standard endpoints. If those endpoints disagree, the card shows **pricing unavailable**. The free edition of a model has its own prices and choices.
