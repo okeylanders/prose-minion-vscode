@@ -1,7 +1,7 @@
 # Feature #58: Personas Highlight Any Configured File, Not Only the Excerpt's
 
 **Date Identified:** 2026-12-02
-**Status:** Decided (Okey, 2026-12-02: Ada's leans on HX1–HX3). Astra builds it from [kickoff-prompt.md](kickoff-prompt.md). Small to medium.
+**Status:** Decided (Okey, 2026-12-02: Ada's leans on HX1–HX3). **On hold to be built with other conveniences work** (Okey, 2026-12-03). The one-sprint [kickoff-prompt.md](kickoff-prompt.md) still describes the work, and becomes one sprint of that bundle. Small to medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-02, with a request Jill (a persona) drafted. Extends [#39, persona highlights](../../epics/epic-workshop-persona-highlights/README.md), shipped in 2.17.
 
