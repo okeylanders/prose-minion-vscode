@@ -404,8 +404,8 @@ async function billing({ page, host }) {
   host.setResponse('cutoffEmpty');
   await startReading(page).press('Enter');
   const failure = section.getByRole('alert');
-  await failure.filter({ hasText: /cut off before any claim was complete/ }).waitFor();
-  assert.match(await failure.textContent(), /call was charged/);
+  await failure.filter({ hasText: /cut off before a complete section or finding was returned/ }).waitFor();
+  assert.match(await failure.textContent(), /provider may charge for this call/);
   assert.equal(await claims(page).count(), 0);
   assert.equal(host.providerCalls, 3);
   assert.equal(count(host, 'cadence_listen_run'), 4);

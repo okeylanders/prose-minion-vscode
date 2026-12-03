@@ -3,7 +3,7 @@ import type { CadenceSnapshotRecord } from '@/application/services/cadence/Caden
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { PromptLoader } from '@/tools/shared/prompts';
 
-const asks = ['claimSentences', 'momentWords', 'whoWords', 'readingWords', 'suggestionWords', 'lineWords'] as const;
+const asks = ['claimSentences', 'momentWords', 'whoWords', 'readingWords', 'suggestionWords', 'lineWords', 'sectionWords'] as const;
 
 export async function loadCadenceListenPrompt(loader: Pick<PromptLoader, 'loadPrompts'>): Promise<string> {
   let system = await loader.loadPrompts(['cadence-listen/00-cadence-listen.md', 'cadence-listen/10-example.md']);

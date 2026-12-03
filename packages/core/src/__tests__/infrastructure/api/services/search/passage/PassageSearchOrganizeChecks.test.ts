@@ -137,6 +137,40 @@ describe('Quoted spans', () => {
     expect(passageSearchQuotedSpans('The Rabbit’s ‘late!’ and it’s true.')).toEqual(['late!']);
   });
 
+  describe('Cadence report comparisons', () => {
+    const options = { allowMultipleSingleQuotedSpans: true, allowWordApostrophes: true };
+
+    it.each([
+      ['The turn from ‘We did.’ to ‘Both of you.’ draws out the reply.', ['We did.', 'Both of you.']],
+      ["The turn from 'We did.' to 'Both of you.' draws out the reply.", ['We did.', 'Both of you.']],
+      ["First ‘We did.’, then 'Both of you.', finally ‘Why?’", ['We did.', 'Both of you.', 'Why?']],
+      ["Alice’s ‘it’s done’ answers the Hatter's 'you didn't wait'.", ['it’s done', "you didn't wait"]],
+      ['The tune is ‘rock’n’roll’, then ‘don’t stop’.', ['rock’n’roll', 'don’t stop']],
+      ["The turn from 'wait' to 'go' lands.", ['wait', 'go']],
+      ['The word ‘here’, the sigh “oh,” and the reply ‘where?’ recur.', ['here', 'oh,', 'where?']]
+    ] as const)('reads every separately delimited phrase in %s', (text, expected) => {
+      expect(passageSearchQuotedSpans(text, options)).toEqual(expected);
+      expect(passageSearchQuotedSpans(text, { allowWordApostrophes: true })).toBeUndefined();
+      expect(passageSearchQuotedSpans(text)).toBeUndefined();
+    });
+
+    it.each([
+      'From ‘We did.’ to ‘Both of you.',
+      'From ‘We did.’ to ’Both of you.’',
+      "From ‘We did.' to ‘Both of you.’",
+      "From 'We did.’ to 'Both of you.'",
+      'From ‘We did.’ to ‘Both of you. ’',
+      'From ‘We did.’ to ‘ Both of you.’',
+      "From ‘We did.’ to ''.",
+      'From ‘We did.’ to the sailors’ names.',
+      'From ‘We did.’ to ‘both “of” you.’',
+      "From 'We did.' to ‘The sailors’ map was blue’.",
+      "It says 'The sailors' map, then 'tis all invented' outright."
+    ])('refuses unpaired, mismatched or ambiguous marks in %s', text => {
+      expect(passageSearchQuotedSpans(text, options)).toBeUndefined();
+    });
+  });
+
   it('does not read an apostrophe after a letter or digit as a quotation mark: contractions and bare possessives', () => {
     expect(passageSearchQuotedSpans('It’s the Rabbit’s watch, and it isn\'t the Queen\'s.')).toEqual([]);
     expect(passageSearchQuotedSpans('The Rabbits’ watches and the hedgehogs\' ground, in the 1860\'s.')).toEqual([]);

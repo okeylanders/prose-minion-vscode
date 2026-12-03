@@ -40,7 +40,8 @@ export interface PromptBudgets {
     listen: Readonly<{
       claimSentences: number; momentWords: number; whoWords: number; readingWords: number;
       suggestionWords: number; lineWords: number; safetyMultiple: number; claimsCeiling: number;
-      passageWords: number; outputTokens: number; typicalOutputTokens: number;
+      sectionWords: number; passageWords: number; outputTokens: number; minimumReplyTokens: number;
+      estimate: { baseTokens: number; perWord: number; perSentence: number; maxTokens: number };
     }>;
   }>;
   readonly workshopMeasure: Readonly<{
@@ -919,7 +920,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     snapshots: 8,
     listen: {
       claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40,
-      safetyMultiple: 4, claimsCeiling: 12, passageWords: 1500, outputTokens: 3000, typicalOutputTokens: 700
+      sectionWords: 80, safetyMultiple: 4, claimsCeiling: 48, passageWords: 1500, outputTokens: 8000, minimumReplyTokens: 128,
+      estimate: { baseTokens: 900, perWord: 2, perSentence: 55, maxTokens: 4200 }
     }
   },
   workshopMeasure: {

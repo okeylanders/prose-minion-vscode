@@ -19,6 +19,8 @@ export interface OpenRouterModel {
     completion: string;
   };
   context_length: number;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter catalog field names.
+  top_provider?: { max_completion_tokens?: number | null; context_length?: number | null } | null;
   // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire field.
   supported_parameters?: unknown;
   /**
@@ -1426,6 +1428,12 @@ export class OpenRouterModels {
     const live = this.findCachedModel(model);
     return live && !live.isFallback && Number.isSafeInteger(live.context_length) && live.context_length > 0
       ? live.context_length : undefined;
+  }
+
+  /** The top provider can advertise a smaller window than the model's overall context. */
+  static getCachedTopProviderLimits(model: string): OpenRouterModel['top_provider'] {
+    const live = this.findCachedModel(model);
+    return live?.isFallback ? undefined : live?.top_provider;
   }
 
   /**

@@ -61,9 +61,9 @@ function setup(projectPronunciations?: Record<string, string>) {
     const send = (type: MessageType, payload: object) => router.route({
       type, payload, source: 'webview.metrics.cadence', timestamp: 1
     } as WebviewToExtensionMessage);
-    async function measure() {
+    async function measure(source: 'selection' | 'file' = 'selection') {
       const requestId = 'measure-' + ++seq;
-      await send(CADENCE_MEASURE, { requestId, source: 'selection' });
+      await send(CADENCE_MEASURE, { requestId, source });
       const msg = sent.find(m => m.type === CADENCE_MEASURE_RESULT && m.payload.requestId === requestId);
       if (msg?.type !== CADENCE_MEASURE_RESULT || msg.payload.status !== 'measured') { throw new Error('Measurement missing'); }
       return msg.payload.snapshot.id;
@@ -91,6 +91,28 @@ function setup(projectPronunciations?: Record<string, string>) {
   }
   return { view, prices, provider, lifetime, editor, snapshots, writer, setText: (s: string) => { text = s; }, setModel: (s: string) => { model = s; } };
 }
+
+it('keeps the opening report for a 691-word file when generation stops inside its first detailed finding', async () => {
+  const host = setup();
+  const view = host.view();
+  host.setText([...Array<string>(55).fill('We wait for morning light.'),
+    ...Array<string>(104).fill('We wait for dawn.')].join(' '));
+  const snapshotId = await view.measure('file');
+  const measured = host.snapshots.lookup(snapshotId)!;
+  expect(measured.source).toMatchObject({ choice: 'activeFile', words: 691 });
+  expect(measured.sentences).toHaveLength(159);
+  const ids = await view.prepare(snapshotId);
+  const verdict = { kind: 'verdict', text: 'The repeated waiting holds the scene still.', sentences: ['F1:S1', 'F1:S159'] };
+  host.provider.mockImplementationOnce(async () => ({
+    content: '===CADENCE_LISTEN_V1===\n{"version":1,"sections":[' + JSON.stringify(verdict) + '],"claims":[{"sentences":["F1:S',
+    finishReason: 'length'
+  }));
+  await view.send(CADENCE_LISTEN_RUN, ids);
+  expect(view.sent.at(-1)?.payload).toMatchObject({ ...ids, status: 'read', reading: {
+    cutoff: true, sections: [verdict], claims: []
+  } });
+  expect(host.provider).toHaveBeenCalledTimes(1);
+});
 
 it('admits one provider call from the owning measured sidebar and preserves its priced text as the editor moves', async () => {
   const host = setup();

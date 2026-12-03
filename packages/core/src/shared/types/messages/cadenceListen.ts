@@ -1,49 +1,23 @@
 import type { MessageEnvelope, MessageType } from './base';
-import type { CadenceSentenceView } from './cadence';
+import type { CadenceListenReading } from '../cadenceListenReport';
 
-export type CadenceListenMeasure = 'syllables' | 'stress' | 'twin' | 'sags' | 'terminal' | 'breaths' | 'pileups';
-export type CadenceListenStance = 'serves' | 'works-against';
-export type CadenceListenLine = Pick<CadenceSentenceView, 'text' | 'words' | 'stress' | 'syllables' | 'terminal'>;
-
-export interface CadenceListenClaim {
-  readonly sentences: readonly string[];
-  readonly measure: CadenceListenMeasure;
-  readonly stance: CadenceListenStance;
-  readonly moment: string;
-  readonly who: string;
-  readonly reading: string;
-  /** Displayed figures and optional replacement scansion come from the frozen host scan. */
-  readonly evidence: string;
-  readonly suggestion: string | null;
-  readonly line: CadenceListenLine | null;
-}
-
-export interface CadenceListenReading {
-  readonly textIdentity: string;
-  /** Window-local equality of the passage and the sentence evidence available to Listen. */
-  readonly measurementIdentity: string;
-  readonly model: string;
-  readonly claims: readonly CadenceListenClaim[];
-  readonly dropped: number;
-  readonly ignoredFields: number;
-  readonly completeClaims: number;
-  readonly cutoff: boolean;
-}
+export * from '../cadenceListenReport';
 
 export type CadenceListenPlanPayload = { requestId: string; snapshotId: string };
 export type CadenceListenRunPayload = CadenceListenPlanPayload & { planKey: string; runId: string };
 export type CadenceListenStopPayload = CadenceListenPlanPayload & { runId: string };
-export type CadenceListenEstimateRefusal = 'noKey' | 'tooLong' | 'expired' | 'unavailable' | 'pronunciationsChanged';
-export type CadenceListenFailure = 'provider' | 'tierFallback' | 'unreadable' | 'allInvalid' | 'keyChanged' | 'cutoffEmpty' | 'expired';
+export type CadenceListenEstimateRefusal = 'noKey' | 'tooLong' | 'modelLimit' | 'expired' | 'unavailable' | 'pronunciationsChanged';
+export type CadenceListenFailure = 'provider' | 'tierFallback' | 'unreadable' | 'allInvalid' | 'keyChanged' | 'reasoningCutoff' | 'cutoffEmpty' | 'expired';
 
 export type CadenceListenEstimatePayload = CadenceListenPlanPayload & (
-  | { status: 'ready'; planKey: string; model: string; usd?: number }
+  | { status: 'ready'; planKey: string; model: string; estimatedOutputTokens?: number; usd?: number }
   | { status: 'refused'; reason: CadenceListenEstimateRefusal }
 );
 export type CadenceListenProgressPayload = CadenceListenRunPayload & { status: 'listening' };
+export type CadenceListenSectionDiagnostics = Pick<CadenceListenReading, 'droppedSections' | 'sectionOmissions'>;
 export type CadenceListenResultPayload = CadenceListenRunPayload & (
   | { status: 'read'; reading: CadenceListenReading }
-  | { status: 'failed'; reason: CadenceListenFailure }
+  | ({ status: 'failed'; reason: CadenceListenFailure } & CadenceListenSectionDiagnostics)
   | { status: 'priceChanged' | 'stopped' }
 );
 
