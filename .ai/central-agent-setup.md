@@ -1598,7 +1598,10 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
   - The list: `components/workshop/WorkshopComposerMentionList`, a listbox
     the textarea controls (`aria-controls`, `aria-activedescendant`); it
     never takes focus.
-- **Keys.** While an option is active, Enter and Tab pick it. With no
+- **Keys.** Shift+Enter and Alt/Option+Enter insert a newline, including
+  while the list is open. The composer hint above the controls names the
+  platform shortcut and describes the textarea. While an option is active,
+  plain Enter and Tab pick it. With no
   match nothing is active, so Enter sends as it always has. Escape closes
   the list for that `@` and keeps the draft. Nothing acts during IME
   composition, the send included.

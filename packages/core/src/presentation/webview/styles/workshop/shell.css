@@ -1531,7 +1531,13 @@
   border-color: var(--pm-border-2);
 }
 
-/* ---------- Composer (present but disabled until Sprint 3) ---------- */
+/* ---------- Composer ---------- */
+@media (max-width: 520px) {
+  /* Let the composer fit the grid column beside the collapsed rail. */
+  [data-pm-surface="workshop"] .pm-ws-main {
+    min-width: 0;
+  }
+}
 /* The thread/composer divider lives on the ALWAYS-MOUNTED status ticker
    (border-bottom), not here — so the participant rail sits below the line,
    visually grouped with the input it routes messages into. */
@@ -1605,7 +1611,7 @@
 /* Status follows the width left by the rail, independent of the tab width. */
 [data-pm-surface="workshop"] .pm-ws-composer-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   margin: 8px 2px 0;
@@ -1670,17 +1676,6 @@
 [data-pm-surface="workshop"] .pm-ws-foot-stat-cold svg {
   flex: none;
   margin-top: 2px;
-}
-[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-[data-pm-surface="workshop"] .has-cold-line .pm-ws-composer-hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 [data-pm-surface="workshop"] .pm-ws-foot-note {
   color: var(--pm-dim);
@@ -1785,18 +1780,6 @@
   }
   [data-pm-surface="workshop"] .has-cold-line .pm-ws-foot-right {
     justify-content: flex-end;
-  }
-  [data-pm-surface="workshop"] .pm-ws-composer-foot {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  /* The hint remains available as the textarea's description. */
-  [data-pm-surface="workshop"] .pm-ws-composer-hint {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 }
 @container pm-ws-composer (width < 480px) {
