@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prose Minion — Learner: The Storytelling Craft · Spread 05</title>
+<link rel="stylesheet" href="pm-mock.css">
+<link rel="stylesheet" href="pm-fulltab.css">
+<link rel="stylesheet" href="pm-widgets.css">
+<link rel="stylesheet" href="pm-gravity.css">
+<link rel="stylesheet" href="pm-svt.css">
+<link rel="stylesheet" href="pm-learner.css">
+<style>a{color:var(--accent-hi)}a:hover{color:var(--text)}</style>
+<template id="__bundler_thumbnail">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15110d"/><rect x="16" y="22" width="30" height="56" rx="5" fill="#221a13" stroke="#3a2c1f"/><rect x="54" y="22" width="30" height="56" rx="5" fill="#221a13" stroke="#3a2c1f"/><rect x="22" y="32" width="18" height="4" rx="2" fill="#e0673a"/><rect x="22" y="42" width="12" height="4" rx="2" fill="#36281b"/><rect x="60" y="32" width="18" height="4" rx="2" fill="#e2b24a"/><rect x="60" y="42" width="14" height="4" rx="2" fill="#36281b"/><rect x="46" y="18" width="8" height="64" rx="2" fill="#2b2017"/></svg>
+</template>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="canvas-head">
+    <div class="canvas-kicker">Prose Minion · Conversation Widgets — Concept Spring · Spread 05 · <a href="Prose Minion - Show vs Tell.html">← Spread 04 · Show vs. Tell</a> · <a href="Prose Minion - Prose Controller.html">03</a> · <a href="Prose Minion - Lexical Gravity.html">02</a> · <a href="Prose Minion - Gesture Playground.html">01</a> · <a href="Prose Minion - Conversation Widgets.html">Spread 00 · The system</a> · <a href="Prose Minion - Learner English.html">Spread 06 · Learner: English →</a></div>
+    <h1>Learner — The Storytelling Craft</h1>
+    <p>The first <b>Learner module</b>: an explorable craft textbook living inside the Workshop, on the shared Learner shell. Four modes — <b>Learn</b> a concept, <b>Inspect</b> how it is operating in the passage on the desk, <b>Practise</b> it on something bounded, <b>Bring</b> what was useful into the room. The curriculum teaches <i>choices and consequences</i>, not commandments: this spring authors one chapter, <b>Scene, Summary, Show, and Tell</b>, and hands <a href="Prose Minion - Show vs Tell.html">Show vs. Tell Playground</a> a prefilled drill rather than re-implementing it.</p>
+    <p class="note"><b>It's interactive:</b> in §1 open the Learner from Jill's chip or <b>Widgets</b>, then move through all four modes — expand the layered material, click sentences in <b>Inspect</b> and flag one, write and check a compression in <b>Practice</b>, launch the prefilled playground from drill 2, and assemble a payload in <b>Bring</b>. Committing is optional; the chip re-opens the whole lesson state.</p>
+    <p class="note"><b>The new argument on this page:</b> every widget before this one existed to commit. This one mostly exists to be <i>read</i> — so the load-bearing decision is that <b>browsing costs the conversation nothing</b>, and the rail is opt-in at the very end.</p>
+  </div>
+
+  <div class="sec" data-screen-label="01 Rail live">
+    <div class="sec-head"><span class="sec-num">01</span><h2>The rail, live — and mostly unused</h2><p>recommend → read → inspect → practise → optionally bring → chip → re-open</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Workshop thread + composer</span><span class="frame-tag accent">Interactive</span><span class="d">a full lesson, ending in one optional turn</span></div>
+        <div class="cw-stage" id="lrStage"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">What this frame decides</span></div>
+        <ul class="annot">
+          <li><b>The first widget where committing is optional.</b> Gesture, Gravity, the Controller and the playground all exist to produce a payload. A Learner session that ends with nothing on the rail is a <i>successful</i> session — the writer learned something. The commit button says <b>Bring to the room</b>, and it is allowed to stay unpressed.</li>
+          <li><b>No conversation rail while browsing.</b> Reading, inspecting and drilling never touch the thread — no partial turns, no "still reading" events, no context spend. The strip under the modes says so on every screen, because the whole surface is only affordable if that is true.</li>
+          <li><b>Same one-shot rail as Spread 01 when it does commit</b> — thread-artifact, visible turn, chip, clone-and-recommit. Learner brings a big pre-commit surface, not a new lifetime.</li>
+          <li><b>Jill recommends a chapter, not an answer.</b> Her chip carries the chapter and the passage to load — the same recommend-and-prefill protocol the other widgets use. She never marks a lesson complete and never commits on the writer's behalf.</li>
+          <li><b>Re-open restores the lesson, not a summary</b> — open layers, flagged sentences, the drill text and its feedback. A Learner session is authoring state like any other Draft.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="02 Learn mode">
+    <div class="sec-head"><span class="sec-num">02</span><h2>Learn — layered, authored, and arguable</h2><p>one line, then a diagram, then the cautions, then the diagnostics</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Learn mode</span><span class="frame-tag accent">Interactive</span><span class="d">ch. 03 · layers open on click</span></div>
+        <div class="cw-framebox lr" id="lrLearn"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>Two axes, not one virtue.</b> The chapter's whole claim is that <i>scene ↔ summary</i> is time and <i>shown ↔ told</i> is evidence, and that folding them together is what makes "show, don't tell" misfire. The 2×2 is the lesson — and the caption states outright that the diagonal is not a quality gradient.</li>
+          <li><b>Layered, not long.</b> One line always visible; the working idea, the cautions and the diagnostics are collapsed. A writer mid-draft can take twenty seconds of it; a writer procrastinating can take twenty minutes. Same chapter.</li>
+          <li><b>Curriculum is versioned content, not prompt.</b> Every authored block carries <span style="font-family:var(--mono);font-size:10.5px">craft-guides/scene-and-summary v0.2</span>. It is diffable, reviewable, and citable — and it answers the promotion question: existing guides need a chapter / example / caution / exercise schema, which is exactly what this frame renders.</li>
+          <li><b>Original synthesis, no imitation.</b> The tradition this chapter comes out of is real and mostly copyrighted. What ships is our own formulation, our own examples, written against the manuscript in the room — no quoted passages, no borrowed exercises, no house style transplanted.</li>
+          <li><b>Generated commentary is visually a different citizen</b> — dashed border, coral, "generated · grounded in ch. 03 + your passage", and a second tag saying <b>not curriculum</b>. Authored blocks are blue and solid. A reader can always tell which one is arguing.</li>
+          <li><b>Nine chapters listed, one authored.</b> The contents panel ships honest state, the same conviction as the widget browser: a roadmap, not a lie.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="03 Inspect mode">
+    <div class="sec-head"><span class="sec-num">03</span><h2>Inspect — the concept, running on your actual page</h2><p>a deterministic scan, an authored question, and a hard limit on what a score may claim</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Inspect mode</span><span class="frame-tag accent">Interactive</span><span class="d">sentence 2 selected and flagged</span></div>
+        <div class="cw-framebox lr" id="lrInspect"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>This is why the module beats a PDF.</b> The textbook is standing next to the manuscript. The chapter's categories are drawn <i>on the writer's own sentences</i>, which is the one thing a craft book can never do.</li>
+          <li><b>Deterministic where it is genuinely deterministic.</b> Tense, aspect, duration markers and stative verbs are countable, so the scan is free, instant, and marked <span style="color:var(--green)">deterministic · no model call</span>. It runs every time the passage changes.</li>
+          <li><b>And explicitly bounded.</b> The honesty line is part of the design: the scan can say a sentence <i>is</i> a told conclusion; it cannot say the sentence is wrong. Not every craft question gets flattened into a score — there is no "showing: 62%" anywhere on this surface, and there never will be.</li>
+          <li><b>Sentence 5 is the teaching case.</b> <i>She smiled.</i> — full scene time, still telling. The scan tags it <b>told, inside scene</b>, which is the 2×2 from Learn mode reappearing as a fact about the writer's page rather than a diagram.</li>
+          <li><b>Flagging is how Inspect feeds Bring.</b> A flag is local and free; it just becomes a candidate at the end. The counter on the tab is the only trace, and nothing has left the widget.</li>
+          <li><b>An observation carries its diagnostic question with it.</b> What commits is not "sentence 2 is telling" but the question the chapter would ask of it — so the room gets a frame to think in, not a verdict to obey.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="04 Practice mode">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Practice — bounded drills, and one door to another widget</h2><p>authored exercise + authored rubric + generated feedback · and a prefilled launch that never auto-commits</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Practice mode</span><span class="frame-tag accent">Interactive</span><span class="d">an attempt, checked against the rubric</span></div>
+        <div class="cw-framebox lr" id="lrPractice"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>The rubric is authored; only the reading is generated.</b> Four fixed criteria ship with the chapter, so feedback is graded against something stable rather than the model's mood on the day. The generated block is labelled as such, and the rubric is visible above it — the writer can disagree with the grader and still keep the criteria.</li>
+          <li><b>Bounded means finishable.</b> One or two sentences, one turn, one seed passage. A drill that takes a page is a writing session, and the writer already has one of those open.</li>
+          <li><b>Drill 2 is a cross-widget boundary, drawn on purpose.</b> Learner does <i>not</i> reimplement the continuum, the tradeoff readout, or the variant menu. It hands <a href="Prose Minion - Show vs Tell.html">Show vs. Tell Playground</a> a beat, a target position and an invariant, and gets out of the way. The prefill is shown as literal text before you press the button.</li>
+          <li><b>The launch produces a draft, never a commit.</b> The playground opens with its own banner saying where it came from, and its own commit button, unpressed. Cross-links launch with an explicit prefill; they never auto-commit and never silently change a standing directive.</li>
+          <li><b>Prose Controller is untouched by all of this.</b> Learner explains the levers and their consequences; it does not install them. No lesson has ever changed a standing directive, and the first slice deliberately has no "apply this chapter to the passage" button.</li>
+          <li><b>Attempts are ephemeral by default</b> — thrown away with the session unless brought to the room or, later, filed to the Scratch Pad. Which is the third promotion question, answered: no durable Learner record in the first slice.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="05 Shell and pack">
+    <div class="sec-head"><span class="sec-num">05</span><h2>One shell, two packs</h2><p>the host lifecycle and the interaction grammar do not vary; everything else is content</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">The Learner shell</span><span class="d">what is shared, and what a pack brings</span></div>
+        <div class="cw-railcard" style="width:560px">
+          <div class="cap">a pack is data · the shell is code</div>
+          <div class="lr-split">
+            <div class="lr-col"><div class="h" id="lrShellIc">The shell owns</div>
+              <ul><li>the four modes and their order — <b>learn · inspect · practise · bring</b></li>
+                <li>chapter navigation, layer disclosure, honest pack state</li>
+                <li>the authored / generated / deterministic <b>provenance tags</b></li>
+                <li>flagging, the candidate list, the payload ceiling</li>
+                <li>the one-shot commit, the chip, clone-and-recommit</li>
+                <li>the guarantee that <b>browsing spends nothing</b></li></ul></div>
+            <div class="lr-col pk"><div class="h" id="lrPackIc">A pack brings</div>
+              <ul><li>chapters, layered material, examples, cautions</li>
+                <li>the <b>inspection scan</b> its concepts need, and what that scan may claim</li>
+                <li>exercises with authored rubrics</li>
+                <li>model grounding — which material a generated answer must sit on</li>
+                <li>cross-links to specialised widgets, with prefills</li></ul></div>
+          </div>
+          <div class="lr-packs">
+            <div class="lr-prow"><span class="ic" id="lrPkA"></span><span class="bt"><span class="nm">The Storytelling Craft <span class="cw-stag">pack v0.2 · this spring</span></span><span class="bl">Nine chapters of craft: point of view, scene and summary, dialogue and subtext, tension, description, pacing, structure, revision. Scan: time and evidence. Cross-links: Show vs. Tell, Gesture Playground.</span></span></div>
+            <div class="lr-prow en"><span class="ic" id="lrPkB"></span><span class="bt"><span class="nm">Learner — English <span class="cw-stag">separate spring</span></span><span class="bl">Grammar, usage, register, punctuation. Different curriculum, different scan, different exercises — <b>identical shell</b>. Now drawn: <a href="Prose Minion - Learner English.html">Spread 06</a>, which cost the shell exactly one shared primitive.</span></span></div>
+          </div>
+          <p class="under">The test for this ADR is cheap to state: <b>Learner — English must be a content pull request.</b> If teaching commas requires new modes, new lifetimes or a new commit shape, the shell isn't a shell.</p>
+        </div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Boundaries this keeps</span></div>
+        <ul class="annot">
+          <li><b>Learner explains; it never installs.</b> Standing behaviour belongs to the Controller and to Gravity. A chapter may name a lever and say what it costs — it may not move it.</li>
+          <li><b>Learner teaches; it never rewrites.</b> No insert, no replace, no "fix my paragraph". The room writes prose; the textbook argues about it.</li>
+          <li><b>One vocabulary across three surfaces.</b> The continuum's five positions, the Controller's <i>narrative handling</i> lever and this chapter must use the same words — the mapping table on <a href="Prose Minion - Show vs Tell.html">Spread 04 §4</a> is the shared source, and the pack cites it rather than reinventing it.</li>
+          <li><b>No progress, no streaks, no completion.</b> A curriculum with a percentage is a curriculum that has started lying about what mastery is. Chapters have state (authored / not yet) — writers don't.</li>
+          <li><b>Never a knob on the participant.</b> Reading a chapter does not change Jill, her lens, her mode, or her behaviour. Only a committed artifact does, and only for one turn.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="06 What commits">
+    <div class="sec-head"><span class="sec-num">06</span><h2>What actually commits</h2><p>a whole textbook, and at most a paragraph of it ever reaches the model</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">What the model sees</span><span class="d">one-shot thread-artifact frame</span></div>
+        <div class="cw-railcard">
+          <div class="cap">rides exactly one turn · never re-shipped</div>
+          <div class="cw-code"><span class="tag">&lt;thread-artifact id="ta-14" kind="widget:learner"</span>
+<span class="tag">  pack="craft@0.2" chapter="03"&gt;</span>
+<span class="k">chapter:</span> scene, summary, show, and tell
+<span class="k">frame:</span> scene vs summary is time; showing vs telling
+is evidence — two axes, not one virtue
+<span class="k">observation:</span> "She hadn't trusted him since the
+funeral." — read as told conclusion; bridge or
+destination? A bridge can be told.
+<span class="k">exercise:</span> compression drill — "By June she had
+stopped asking about the house…"
+<span class="k">question:</span> is the funeral line a bridge or the
+destination?
+<span class="tag">&lt;/thread-artifact&gt;</span></div>
+          <p class="under">Staged through the existing rail — <span style="font-family:var(--mono);font-size:10.5px">pendingMessageAttachments → buildWorkshopThreadArtifactFrame</span> — under the same visible character ceiling the playground uses. The pack version rides in the frame so a later reader knows which curriculum said this.</p>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-label"><span class="t">What the writer sees</span><span class="d">presentation-only chip</span></div>
+        <div class="cw-railcard">
+          <div class="cap">layered over the transcript · zero model context</div>
+          <div class="cw-chipdemo"><button class="cw-chip" id="lrChip"><span id="lrChipIco"></span> Learner · ch. 03 <span class="m">3 brought · re-open</span></button></div>
+          <p class="under">Re-opens the lesson where it was left — open layers, flagged sentences, the drill and its feedback, the selected candidates. Try it: this one is live.</p>
+          <div class="cap" style="margin-top:18px">thrown away at session end</div>
+          <div class="cw-code">9-chapter contents · layered material · the 2×2
+the sentence scan and its metrics · the rubric
+generated commentary · drill feedback
+<span class="tag">→ curriculum is a resource, the session is scaffold</span></div>
+        </div>
+      </div>
+      <div class="frame" style="max-width:360px">
+        <div class="frame-label"><span class="t">Invariants</span></div>
+        <ul class="annot">
+          <li><b>Browsing is free.</b> No thread events, no partial commits, no context spend before the writer presses <i>Bring to the room</i>.</li>
+          <li><b>Authored and generated are never confusable</b> — different colour, different border, an explicit tag on each. This is a correctness requirement, not decoration.</li>
+          <li><b>Bounded payload, always</b> — one visible ceiling, shared with the playground, counted as you spend it.</li>
+          <li><b>Curriculum ships as versioned resources</b>, cited by id and version in the committed frame.</li>
+          <li><b>New reserved frame registers with the neutralizer</b> in the same change it ships.</li>
+          <li><b>Core stays host-agnostic</b>; only the composer mount touches the extension.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-foot">
+    <p class="muted"><b>Promotion questions, as staked here:</b> existing <span style="font-family:var(--mono);font-size:12.5px">craft-guides/</span> resources are <i>not</i> suitable as-is — this spring proposes the schema they need (chapter → layered material → examples → cautions → scan contract → exercise + rubric → cross-links), and §2 is the render target for it. The copyright question is answered by construction: original synthesis, our own examples, written against the manuscript in the room — no quotation, no imitation of a named teacher's voice. And completed exercises stay <b>ephemeral</b> in the first slice: they survive re-opening a chip, and otherwise die with the session unless brought to the room. The obvious next ask is a Scratch Pad hand-off — which is a <i>resource</i> rail, and should be argued on the Scratch Pad's own spread rather than smuggled in here.</p>
+  </div>
+
+</div>
+
+<script src="icons.js"></script>
+<script src="pm-widgets.js"></script>
+<script src="pm-svt.js"></script>
+<script src="pm-learner.js"></script>
+<script>
+const lrFlow = mountLearnerFlow('lrStage');
+mountLearnerFrame('lrLearn', {mode:'learn', layers:['03']});
+mountLearnerFrame('lrInspect', {mode:'inspect', selSen:1, flagged:[1]});
+mountLearnerFrame('lrPractice', {mode:'practice', attempt:'By June she had stopped asking about the house. The spare key stayed on his ring, and the Sunday calls had shrunk to the weather in a town she knew better than he did.', feedback:true});
+document.getElementById('lrChipIco').innerHTML = cwIc('book',{size:13,sw:1.8});
+document.getElementById('lrChip').addEventListener('click',()=> lrFlow.open({mode:'bring',banner:'clone',flagged:[1],sel:['frame','obs-1','attempt'],attempt:'By June she had stopped asking about the house. The spare key stayed on his ring, and the Sunday calls had shrunk to the weather in a town she knew better than he did.',feedback:true,question:'is the funeral line a bridge or the destination?'}));
+document.getElementById('lrShellIc').insertAdjacentHTML('afterbegin', cwIc('grid',{size:14,sw:1.8}));
+document.getElementById('lrPackIc').insertAdjacentHTML('afterbegin', cwIc('book',{size:14,sw:1.8}));
+document.getElementById('lrPkA').innerHTML = cwIc('book',{size:14,sw:1.7});
+document.getElementById('lrPkB').innerHTML = cwIc('cap',{size:14,sw:1.7});
+</script>
+</body>
+</html>

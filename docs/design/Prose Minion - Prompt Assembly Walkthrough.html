@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prose Minion — Prompt Assembly Walkthrough</title>
+<link rel="stylesheet" href="pm-wt.css">
+</head>
+<body>
+<aside class="wt-nav">
+<div class="wt-brand"><img src="assets/pixel-minion-icon.png" alt=""><div><div class="t">Prose Minion</div><div class="s">Prompt Assembly</div></div></div>
+<nav class="wt-toc" id="toc"></nav>
+<div class="wt-navfoot">verified 2026-08-13<br>packages/core/src<br>sprint/conversation-widgets-03</div>
+</aside>
+<main class="wt-main" id="main"></main>
+<script src="pm-wt-a.js"></script>
+<script src="pm-wt-b.js"></script>
+<script src="pm-wt-c.js"></script>
+<script src="pm-wt-d.js"></script>
+<script>
+const main=document.getElementById('main'),toc=document.getElementById('toc');
+for(const s of window.WT_SECTIONS){
+  const sec=document.createElement('section');sec.className='wt-sec';sec.id=s.id;sec.setAttribute('data-screen-label',s.num+' '+s.nav);sec.innerHTML=s.html;main.appendChild(sec);
+  const a=document.createElement('a');a.href='#'+s.id;a.innerHTML='<span class="n">'+s.num+'</span><span>'+s.nav+'</span>';toc.appendChild(a);
+}
+const links=[...toc.querySelectorAll('a')],secs=[...main.querySelectorAll('.wt-sec')];
+function spy(){
+  let cur=0;const y=window.scrollY+120;
+  secs.forEach((s,i)=>{if(s.offsetTop<=y)cur=i});
+  links.forEach((l,i)=>l.classList.toggle('on',i===cur));
+}
+window.addEventListener('scroll',spy,{passive:true});spy();
+</script>
+</body>
+</html>

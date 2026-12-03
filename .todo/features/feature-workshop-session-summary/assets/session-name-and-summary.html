@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session name draft and session summary (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for features #3 (the helper drafts a session's name) and #18
+  (a searchable summary for each session), designed as one surface.
+
+  It links the webview's real stylesheets, in the order index.tsx and
+  WorkshopApp.tsx import them, so the Save session sheet, the Export sheet
+  and the session browser are drawn by the product's own rules. Only the
+  rules under "PROPOSED" below are new. Everything under "MOCKUP ONLY" is the
+  page around the frames.
+
+  The text is Alice, never a writer's.
+
+  Render: node .todo/features/feature-workshop-session-summary/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/memory.css">
+<style>
+/* ============================================================
+   PROPOSED: the rules these two features would add to
+   styles/fulltab/savedItems.css (the sheet) and savedBrowser.css
+   (the row). Plain CSS on the frame's tokens; nothing above the
+   Chromium 114 floor.
+   ============================================================ */
+
+/* The line under the name field: drafting, suggested, or a suggestion held
+   beside a name the writer typed. */
+[data-pm-frame="fulltab"] .pm-ws-session-name-draft {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 18px;
+  margin: 8px 2px 0;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-name-draft b {
+  color: var(--pm-text-2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-draft-dot {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pm-accent-hi);
+  border-right-color: transparent;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-accent-hi);
+  font: 600 11.5px var(--pm-sans);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-link:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* The summary: two parts in one bordered section. */
+[data-pm-frame="fulltab"] .pm-ws-session-summary {
+  margin: 0 0 18px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 11px 14px 0;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-head h3 {
+  margin: 0;
+  color: var(--pm-dim);
+  font: 10.5px var(--pm-mono);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-head p {
+  margin: 0;
+  color: var(--pm-faint);
+  font-size: 10.5px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-part {
+  padding: 10px 14px 12px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-part + .pm-ws-session-summary-part {
+  border-top: 1px solid var(--pm-border-soft);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 6px;
+  color: var(--pm-text-2);
+  font: 600 12px var(--pm-sans);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-label small {
+  color: var(--pm-faint);
+  font: 10.5px var(--pm-mono);
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-label small.pm-over {
+  color: var(--pm-red);
+  font-weight: 600;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 66px;
+  resize: vertical;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  background: var(--pm-inset);
+  color: var(--pm-text);
+  font: 13px/1.5 var(--pm-sans);
+  padding: 9px 11px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary textarea::placeholder { color: var(--pm-dim); }
+[data-pm-frame="fulltab"] .pm-ws-session-summary textarea[aria-invalid="true"] {
+  border-color: var(--pm-red);
+  border-style: dashed;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-prov {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 7px 0 0;
+  color: var(--pm-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-prov .pm-ws-session-link { margin-left: auto; }
+[data-pm-frame="fulltab"] .pm-ws-session-summary-error {
+  margin: 7px 0 0;
+  color: var(--pm-red);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+/* A draft held beside the writer's own topics: never written over them. */
+[data-pm-frame="fulltab"] .pm-ws-session-summary-offer {
+  margin: 9px 0 0;
+  padding: 9px 11px;
+  border: 1px dashed var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  color: var(--pm-text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-offer strong {
+  display: block;
+  margin: 0 0 3px;
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-summary-offer div {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+/* Changes performed: the host's own lines, read-only. */
+[data-pm-frame="fulltab"] .pm-ws-session-changes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--pm-text-2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-changes li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-changes svg { margin-top: 3px; color: var(--pm-green); }
+[data-pm-frame="fulltab"] .pm-ws-session-changes code {
+  font: 11.5px var(--pm-mono);
+  color: var(--pm-muted);
+  overflow-wrap: anywhere;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-changes-none {
+  margin: 0;
+  color: var(--pm-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* The browser row's summary, in place of the preview line. */
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary {
+  display: grid;
+  gap: 3px;
+  margin-top: 7px;
+  color: var(--pm-text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary p { margin: 0; }
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary .pm-topics {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary .pm-topics.pm-open { display: block; }
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary .pm-changes { color: var(--pm-muted); font-size: 11.5px; }
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary i {
+  font-style: normal;
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-right: 6px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary .pm-prov { color: var(--pm-faint); font-size: 10.5px; }
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary mark {
+  background: color-mix(in srgb, var(--pm-amber) 26%, transparent);
+  color: var(--pm-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-match {
+  flex: none;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  padding: 2px 7px;
+  color: var(--pm-text-2);
+  font: 600 9.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary-edit {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary-edit .pm-ws-session-summary { margin: 0; }
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+[data-pm-frame="fulltab"] .pm-ws-session-row-summary-actions .pm-ws-session-link { margin-left: auto; }
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body {
+  margin: 0;
+  padding: 24px 24px 40px;
+  background: #0d0a08;
+  color: #c9bbab;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  overflow: auto;
+}
+.mk-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; color: #f3ece1; }
+.mk-lede { margin: 0 0 22px; max-width: 700px; line-height: 1.55; }
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 {
+  font: 600 11px ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px;
+}
+/* A modal, out of its fixed backdrop so each one can be cropped. */
+.mk-frame .pm-ws-tools-modal { position: relative; max-height: none; min-height: 0; height: auto; overflow: hidden; }
+.mk-frame .pm-ws-session-browser-modal { width: min(1180px, 100%); }
+.mk-frame .pm-ws-session-browser-layout { display: block; }
+.mk-frame .pm-ws-session-browser-scroll { overflow: visible; }
+.mk-frame .pm-ws-session-utility-actions.mk-show { opacity: 1; pointer-events: auto; }
+.mk-part { width: min(860px, 100%); border: 1px solid var(--pm-border); border-radius: var(--pm-r-card); background: var(--pm-bg); }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
+.mk-selected { background: rgba(224, 103, 58, 0.38); color: #fff; }
+.mk-fakeinput {
+  box-sizing: border-box; width: 100%; border: 1px solid var(--pm-accent); border-radius: var(--pm-r-input);
+  background: var(--pm-inset); color: var(--pm-text); font: 600 16px var(--pm-sans); padding: 12px 14px;
+  text-transform: none; letter-spacing: 0; outline: 1px solid var(--pm-accent); box-shadow: 0 0 0 3px var(--pm-accent-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mk-narrow { width: 432px; }
+.mk-narrow .pm-ws-session-sheet-head { padding: 18px 18px 12px; }
+.mk-narrow .pm-ws-session-sheet-head h2 { font-size: 20px; }
+.mk-narrow .pm-ws-save-session-body { padding: 4px 18px 8px; }
+.mk-narrow .pm-ws-session-sheet-foot { align-items: stretch; flex-wrap: wrap; }
+.mk-narrow .pm-ws-session-sheet-foot > span { flex-basis: 100%; }
+.mk-narrow .pm-ws-session-browser-row { grid-template-columns: 38px minmax(0, 1fr); }
+.mk-narrow .pm-ws-session-row-actions { grid-column: 2; }
+.mk-narrow .pm-ws-session-browser-toolbar { flex-wrap: wrap; padding: 0 18px 12px; }
+.mk-narrow .pm-ws-session-browser-scroll { padding: 8px 18px 18px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8"/></symbol>
+    <symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 11h16M4 16h10"/></symbol>
+    <symbol id="i-feather" viewBox="0 0 24 24"><path d="M20 4a6 6 0 0 0-8.5 0L5 10.5V19h8.5L20 12.5A6 6 0 0 0 20 4zM16 8L3 21"/></symbol>
+  </defs>
+</svg>
+
+<h1 class="mk-title">Session name draft and session summary</h1>
+<p class="mk-lede">Features #3 and #18. One helper call drafts the name's middle and the summary's topics while Save session is open. Each frame is drawn by the webview's own stylesheets; only the rules under PROPOSED are new.</p>
+
+<div id="frames" data-pm-frame="fulltab" data-pm-surface="workshop"></div>
+
+<script>
+/* The frames are built from a few small templates so a revision changes one
+   place. Nothing here is product code. */
+const icon = (name, size) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+const NAMES = {
+  fallback: 'alice-ch3.md - Jill - Nov 4, 2026',
+  drafted: 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026',
+  typed: 'Ch3 watch scene, second pass',
+  named: 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026'
+};
+const TOPICS = {
+  helper: 'Whether the White Rabbit’s watch should run backward from the start of the chapter or only after the fall. How much Alice notices, and where the reader should get ahead of her. Trimmed the garden-door paragraph.',
+  writer: 'Watch runs backward only after the fall. Alice doesn’t notice until the tea party. Keep the garden door short.',
+  long: 'Whether the White Rabbit’s watch should run backward from the start of the chapter or only after the fall. How much Alice notices, and where the reader should get ahead of her. Trimmed the garden-door paragraph. Also went through every place the Rabbit checks the time, the two places the Duchess is named too early, the order of the bottle and the cake, whether the key belongs on the table before Alice shrinks, and what the Dormouse can plausibly overhear from inside the teapot while the Hatter is still talking about Time as a person who has quarrelled with him since last March.'
+};
+const CHANGES = [
+  '2 file edits applied to <code>alice-ch3.md</code>',
+  'To-dos: 2 added, 1 completed',
+  'Project memory: 1 note saved, 1 updated',
+  '1 passage search run'
+];
+
+const slug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+
+/* The line under the name field. */
+const nameLine = (state) => ({
+  none: '',
+  drafting: `<p class="pm-ws-session-name-draft" role="status"><span class="pm-ws-session-draft-dot" aria-hidden="true"></span>Suggesting a name…</p>`,
+  suggested: `<p class="pm-ws-session-name-draft" role="status">Name suggested by the helper. <button class="pm-ws-session-link" type="button" aria-label="Undo the suggested name">Undo</button></p>`,
+  held: `<p class="pm-ws-session-name-draft" role="status">Suggested: <b>${NAMES.drafted}</b> <button class="pm-ws-session-link" type="button" aria-label="Use the suggested name">Use it</button></p>`
+}[state]);
+
+const changesPart = (changes) => `
+  <div class="pm-ws-session-summary-part" role="group" aria-labelledby="chg">
+    <div class="pm-ws-session-summary-label"><span id="chg">Changes performed</span><small>listed from this session’s records</small></div>
+    ${changes.length
+      ? `<ul class="pm-ws-session-changes">${changes.map((c) => `<li>${icon('check', 12)}<span>${c}</span></li>`).join('')}</ul>`
+      : `<p class="pm-ws-session-changes-none">No changes yet. This session hasn’t applied an edit, changed a to-do, saved a note or run a search.</p>`}
+  </div>`;
+
+/* The summary section. `t` describes the topics part. */
+const summary = (t, changes = CHANGES) => `
+  <section class="pm-ws-session-summary" aria-labelledby="sum-h">
+    <div class="pm-ws-session-summary-head">
+      <h3 id="sum-h">Summary</h3>
+      <p>Searchable in the session browser. Personas see it when they look through past sessions.</p>
+    </div>
+    <div class="pm-ws-session-summary-part">
+      <div class="pm-ws-session-summary-label"><label for="topics">Topics discussed</label>${t.count ? `<small class="${t.over ? 'pm-over' : ''}">${t.count}</small>` : ''}</div>
+      <textarea id="topics" rows="${t.rows || 3}" ${t.invalid ? 'aria-invalid="true"' : ''} class="${t.focus ? 'mk-focus' : ''}" placeholder="${t.placeholder || 'What was this session about? Optional.'}">${t.text || ''}</textarea>
+      ${t.error ? `<p class="pm-ws-session-summary-error" role="alert">${t.error}</p>` : ''}
+      ${t.prov ? `<p class="pm-ws-session-summary-prov" ${t.live ? 'role="status"' : ''}><span>${t.prov}</span>${t.action ? `<button class="pm-ws-session-link" type="button">${t.action}</button>` : ''}</p>` : ''}
+      ${t.offer ? `<div class="pm-ws-session-summary-offer" role="group" aria-label="The helper’s draft of the topics"><strong>The helper’s draft</strong>${t.offer}<div><button class="pm-ws-session-quiet" type="button">Use this draft</button><button class="pm-ws-session-quiet" type="button">Keep mine</button></div></div>` : ''}
+    </div>
+    ${changesPart(changes)}
+  </section>`;
+
+const nameField = (label, value, { selected, focus, line }) => `
+  <label class="pm-ws-save-session-field">
+    <span>${label}</span>
+    ${selected
+      ? `<div class="mk-fakeinput"><span class="mk-selected">${value}</span></div>`
+      : `<input value="${value}" class="${focus ? 'mk-focus' : ''}">`}
+  </label>
+  ${nameLine(line)}`;
+
+const manifest = `
+  <section class="pm-ws-save-session-manifest" aria-label="Included in this snapshot">
+    <div class="pm-ws-save-session-manifest-title">Included in this snapshot</div>
+    ${[['Excerpt', 'v3 · 1,284 words'], ['Transcript', '23 turns · complete'], ['Participants', 'Jill (host, solo)'], ['Context', '2 attachments'], ['To-do list', '3 items'], ['Room settings', 'Collaborative · Balanced · Familiar']]
+      .map(([l, d]) => `<div class="pm-ws-save-session-manifest-row">${icon('check', 14)}<span>${l}</span><span>${d}</span></div>`).join('')}
+  </section>`;
+
+const saveSheet = (o) => `
+  <div class="pm-ws-tools-modal pm-ws-save-session-modal ${o.narrow ? 'mk-narrow' : ''}" role="dialog" aria-modal="true" aria-labelledby="t">
+    <div class="pm-ws-session-sheet-head">
+      <div>
+        <div class="pm-ws-eyebrow">Workshop · Session</div>
+        <h2 id="t">Save session</h2>
+        <p>${o.updating
+          ? 'This named room already autosaves after each committed turn. Save now to update its title or force a checkpoint.'
+          : 'Writes a complete snapshot you can reopen later. Once named, this room will keep that checkpoint updated automatically.'}</p>
+      </div>
+      <button class="pm-ws-modal-close" type="button" aria-label="Close Save session">${icon('x', 16)}</button>
+    </div>
+    <div class="pm-ws-save-session-body">
+      ${nameField('Session name', o.name, o)}
+      <div class="pm-ws-save-session-path">${icon('doc', 12)}<span>prose-minion/sessions/<strong>${o.updating ? '20261104-213307-alice-ch3-md-the-rabbit-s-watch-runs-backward-nov-4-2026.json' : `YYYYMMDD-HHMMSS-${slug(o.name)}.json`}</strong></span></div>
+      <p class="pm-ws-save-session-identity-note">${o.updating
+        ? 'Updates this exact saved-session identity; another session with the same title is never selected by name.'
+        : 'The timestamped filename is permanent. Renaming later changes the session title, not its storage identity.'}</p>
+      ${summary(o.topics, o.changes)}
+      ${o.manifest === false ? '' : manifest}
+    </div>
+    <footer class="pm-ws-session-sheet-foot">
+      <span>${o.foot || (o.updating
+        ? 'This room autosaves to this tab’s checkpoint and its named session.'
+        : 'This room autosaves to this tab’s checkpoint. Save to create a named session.')}</span>
+      <button class="pm-ws-session-secondary" type="button">Cancel</button>
+      ${o.updating ? '<button class="pm-ws-session-secondary" type="button">Save as new</button>' : ''}
+      <button class="pm-ws-session-primary pm-ws-session-primary-large ${o.saveFocus ? 'mk-focus' : ''}" type="button" ${o.saveOff ? 'aria-disabled="true" style="opacity:.42"' : ''}>${icon('save', 14)}${o.updating ? 'Update session' : 'Save session'}</button>
+    </footer>
+  </div>`;
+
+const exportSheet = (o) => `
+  <div class="pm-ws-tools-modal pm-ws-save-session-modal pm-ws-export-session-modal" role="dialog" aria-modal="true" aria-labelledby="te">
+    <div class="pm-ws-session-sheet-head">
+      <div>
+        <div class="pm-ws-eyebrow">Workshop · Session</div>
+        <h2 id="te">Export transcript</h2>
+        <p>Saves the conversation as it reads in the thread — your messages and every reply — to share or hand to another agent.</p>
+      </div>
+      <button class="pm-ws-modal-close" type="button" aria-label="Close Export transcript">${icon('x', 16)}</button>
+    </div>
+    <div class="pm-ws-save-session-body">
+      <fieldset class="pm-ws-export-formats">
+        <legend>Format</legend>
+        ${[['Markdown', 'Reads anywhere; easy to paste.', true], ['JSON', 'For agents and scripts.', false], ['Styled HTML', 'Looks like the thread.', false]].map(([l, h, on]) => `
+          <label class="pm-ws-export-format${on ? ' pm-ws-export-format-selected' : ''}"><input type="radio" name="f" ${on ? 'checked' : ''}>${icon('doc', 16)}<span class="pm-ws-export-format-text"><strong>${l}</strong><span>${h}</span></span></label>`).join('')}
+      </fieldset>
+      ${nameField('Export name', o.name, o)}
+      <div class="pm-ws-save-session-path">${icon('doc', 12)}<span>prose-minion/transcripts/<strong>${slug(o.name)}.md</strong></span></div>
+      <p class="pm-ws-save-session-identity-note">The name titles the document. An earlier export is never replaced; a number is added instead.</p>
+    </div>
+    <footer class="pm-ws-session-sheet-foot">
+      <span>Opens in the editor when it’s written.</span>
+      <button class="pm-ws-session-secondary" type="button">Cancel</button>
+      <button class="pm-ws-session-primary pm-ws-session-primary-large" type="button">${icon('share', 14)}Export</button>
+    </footer>
+  </div>`;
+
+/* One browser row. */
+const row = (r) => `
+  <article class="pm-ws-session-browser-row ${r.active ? 'pm-ws-session-active' : ''}">
+    <div class="pm-ws-session-host-glyph" aria-hidden="true">${icon('person', 22)}${icon(r.glyph || 'feather', 11)}</div>
+    <div class="pm-ws-session-row-main">
+      <div class="pm-ws-session-row-title"><strong>${r.title}</strong>${r.active ? '<span class="pm-ws-session-badge">Open in this tab</span>' : ''}${r.match ? `<span class="pm-ws-session-match">${r.match}</span>` : ''}</div>
+      <div class="pm-ws-session-row-meta"><span class="pm-ws-session-host-name">${r.persona}</span><span>·</span><span>Excerpt</span><span>·</span><span>${r.turns} turns</span><span>·</span><span>${r.words} words</span><span>·</span><span>${r.when}</span><span>·</span><span>${r.excerpt}</span></div>
+      ${r.edit ? `
+        <div class="pm-ws-session-row-summary-edit">
+          <section class="pm-ws-session-summary" aria-label="Summary of ${r.title}">
+            <div class="pm-ws-session-summary-part">
+              <div class="pm-ws-session-summary-label"><label for="rt">Topics discussed</label></div>
+              <textarea id="rt" rows="3" class="mk-focus">${r.topics}</textarea>
+              <p class="pm-ws-session-summary-prov"><span>Drafted by the helper at 23 turns. Saving your changes marks it as written by you.</span></p>
+            </div>
+            ${changesPart(CHANGES)}
+            <div class="pm-ws-session-row-summary-actions">
+              <button class="pm-ws-session-primary" type="button">Save summary</button>
+              <button class="pm-ws-session-quiet" type="button">Cancel</button>
+              <button class="pm-ws-session-link" type="button">Draft again</button>
+            </div>
+          </section>
+        </div>` : r.topics || r.changes ? `
+        <div class="pm-ws-session-row-summary">
+          ${r.topics ? `<p class="pm-topics ${r.open ? 'pm-open' : ''}"><i>Topics</i>${r.topics}</p>` : ''}
+          ${r.changes ? `<p class="pm-changes"><i>Changes</i>${r.changes}</p>` : ''}
+          ${r.prov ? `<p class="pm-prov">${r.prov}</p>` : ''}
+        </div>` : r.preview ? `<div class="pm-ws-session-row-preview">${r.preview}</div>` : ''}
+    </div>
+    ${r.utilities ? `
+      <div class="pm-ws-session-utility-actions mk-show">
+        <button class="pm-ws-session-icon" type="button" aria-label="Rename ${r.title}">${icon('pen', 13)}</button>
+        <button class="pm-ws-session-icon ${r.utilities === 'focus' ? 'mk-focus' : ''}" type="button" aria-label="Edit the summary of ${r.title}">${icon('lines', 13)}</button>
+        <button class="pm-ws-session-icon" type="button" aria-label="Duplicate ${r.title}">${icon('copy', 13)}</button>
+        <button class="pm-ws-session-icon" type="button" aria-label="Reveal ${r.title} file">${icon('doc', 13)}</button>
+        <button class="pm-ws-session-icon pm-ws-session-delete" type="button" aria-label="Delete ${r.title}">${icon('trash', 14)}</button>
+      </div>` : ''}
+    <div class="pm-ws-session-row-actions"><button class="pm-ws-session-primary pm-ws-session-open" type="button">Open</button></div>
+  </article>`;
+
+const ROWS = {
+  watch: { title: NAMES.drafted, persona: 'Jill', turns: 23, words: '1,284', when: '2 hours ago', excerpt: 'alice-ch3.md', topics: TOPICS.helper, changes: '2 file edits applied · 2 to-dos added, 1 completed · 1 note saved, 1 updated · 1 passage search', prov: 'Topics drafted by the helper at 23 turns' },
+  tea: { title: 'alice-ch7.md - Who gets the last word at the tea party - Oct 29, 2026', persona: 'Wren', glyph: 'lines', turns: 41, words: '2,010', when: '5 days ago', excerpt: 'alice-ch7.md', topics: 'The Hatter’s riddle stays unanswered. Alice leaves on her own line, not the Dormouse’s. Decided the ending: she walks out before the treacle well story finishes.', changes: '5 file edits applied · 1 to-do completed', prov: 'Topics written by you' },
+  open: { title: 'Queen’s croquet ground, loose notes - Oct 21, 2026', persona: 'Jill', turns: 9, words: '0', when: '2 weeks ago', excerpt: 'No excerpt', topics: '', changes: 'No changes', prov: 'No topics yet' },
+  old: { title: 'alice-ch1.md — Jill — Sep 30', persona: 'Jill', turns: 14, words: '860', when: 'Sep 30', excerpt: 'alice-ch1.md', preview: 'Does the fall need the marmalade jar, or is it only there because the original has it?' }
+};
+
+const browser = (o) => `
+  <div class="pm-ws-tools-modal pm-ws-session-browser-modal ${o.narrow ? 'mk-narrow' : ''}" role="dialog" aria-modal="true">
+    <div class="pm-ws-session-browser-layout">
+      <div class="pm-ws-session-browser-toolbar" style="padding-top:18px">
+        <label class="pm-ws-sessions-search">${icon('search', 16)}
+          <input type="search" aria-label="Search session names, summaries and content" value="${o.query || ''}" placeholder="Search names, summaries and session content…">
+          <span class="pm-ws-session-search-scope">greps content</span>
+        </label>
+        <div class="pm-ws-sessions-group-control" aria-label="Group sessions"><span>Group by</span><div><button type="button" class="pm-ws-session-group-active">Date</button><button type="button">Excerpt</button><button type="button">Persona</button></div></div>
+      </div>
+      <div class="pm-ws-session-browser-scroll">
+        <section class="pm-ws-session-browser-section">
+          <div class="pm-ws-sessions-section-title">Named sessions <span>${o.note || 'newest first'}</span></div>
+          <div class="pm-ws-session-browser-group">${o.rows.map(row).join('')}</div>
+        </section>
+      </div>
+    </div>
+  </div>`;
+
+const mark = (text, word) => text.replace(new RegExp(word, 'g'), `<mark>${word}</mark>`);
+
+const FRAMES = [
+  ['s1', '1 · Save opens: today’s default, a name being suggested, topics being drafted', saveSheet({
+    name: NAMES.fallback, selected: true, line: 'drafting',
+    topics: { placeholder: 'Drafting topics…', prov: 'The helper is drafting the topics from a few of this session’s messages.', live: true }
+  })],
+  ['s2', '2 · The draft landed in fields the writer hadn’t touched', saveSheet({
+    name: NAMES.drafted, selected: true, line: 'suggested', manifest: false,
+    topics: { text: TOPICS.helper, count: '213 / 600', prov: 'Drafted by the helper.', action: 'Draft again', live: true }
+  })],
+  ['s3', '3 · The writer typed a name first: the suggestion waits beside it', saveSheet({
+    name: NAMES.typed, focus: true, line: 'held', manifest: false,
+    topics: { text: TOPICS.helper, count: '213 / 600', prov: 'Drafted by the helper.', action: 'Draft again' }
+  })],
+  ['s4', '4 · The draft failed: the default name stays, with one quiet line for the topics', saveSheet({
+    name: NAMES.fallback, selected: true, line: 'none', manifest: false,
+    topics: { prov: 'Couldn’t draft the topics.', action: 'Try again', live: true }
+  })],
+  ['s5', '5 · The writer’s own topics, and a draft asked for: never written over them', saveSheet({
+    name: NAMES.drafted, line: 'none', manifest: false,
+    topics: { text: TOPICS.writer, count: '113 / 600', prov: 'Written by you.', offer: TOPICS.helper }
+  })],
+  ['s6', '6 · Topics over the limit: Save says why', saveSheet({
+    name: NAMES.drafted, line: 'none', manifest: false, saveOff: true, saveFocus: true,
+    foot: 'Topics discussed is 62 characters over its 600. Shorten it to save.',
+    topics: { text: TOPICS.long, rows: 7, count: '662 / 600', over: true, invalid: true, error: 'Topics discussed holds at most 600 characters. This is 62 over.', prov: 'Written by you.' }
+  })],
+  ['s7', '7 · A named room: nothing is drafted; the topics say how old they are', saveSheet({
+    name: NAMES.named, updating: true, line: 'none', manifest: false,
+    topics: { text: TOPICS.helper, count: '213 / 600', prov: 'Drafted by the helper at 14 turns. 9 turns since.', action: 'Draft again' }
+  })],
+  ['s8', '8 · A room with no exchange yet: nothing to draft from', saveSheet({
+    name: 'alice-ch3.md - Jill - Nov 4, 2026', selected: true, line: 'none', manifest: false, changes: [],
+    topics: { prov: 'Nothing to draft from yet: the helper drafts once you and a persona have each said something.' }
+  })],
+  ['b1', '9 · The browser: a row shows its summary in place of the preview', browser({ rows: [
+    { ...ROWS.watch, active: true }, ROWS.tea, ROWS.open, ROWS.old
+  ] })],
+  ['b2', '10 · Search matching a summary', browser({ query: 'ending', note: '1 of 4 match “ending”', rows: [
+    { ...ROWS.tea, match: 'Matched in summary', open: true, topics: mark(ROWS.tea.topics, 'ending') }
+  ] })],
+  ['b3', '11 · Editing a summary from its row', browser({ rows: [
+    { ...ROWS.watch, edit: true, utilities: 'focus' }, ROWS.tea
+  ] })],
+  ['e1', '12 · Export on an unnamed room: the same suggestion', exportSheet({ name: NAMES.fallback, selected: true, line: 'drafting' })],
+  ['e2', '13 · Export: the suggested name', exportSheet({ name: NAMES.drafted, selected: true, line: 'suggested' })],
+  ['n2', 'Narrow · the Save sheet in a 480px tab', saveSheet({
+    name: NAMES.drafted, line: 'suggested', manifest: false, narrow: true,
+    topics: { text: TOPICS.helper, count: '213 / 600', prov: 'Drafted by the helper.', action: 'Draft again' }
+  })],
+  ['n9', 'Narrow · browser rows in a 480px tab', browser({ narrow: true, rows: [ROWS.watch, ROWS.open] })]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}" style="display:inline-block;max-width:100%">${html}</div></section>`).join('');
+</script>
+</body>
+</html>

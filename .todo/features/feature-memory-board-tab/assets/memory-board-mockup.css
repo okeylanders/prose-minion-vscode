@@ -1,0 +1,37 @@
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body { margin: 0; padding: 24px 24px 40px; background: #0d0a08; color: #c9bbab; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; overflow: auto; }
+.mk-frame { margin: 0 0 34px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px; }
+.mk-tab { border: 1px solid #3a2c1f; border-radius: 8px; overflow: hidden; }
+.mk-tab .pm-ws { height: auto; }
+.mk-tab .pm-ws-split { min-height: 0; }
+.mk-tab .pm-ws-rail, .mk-tab .pm-mb-board { overflow: visible; }
+.mk-tab .pm-ws-logo { font: 800 15px ui-monospace, monospace; color: #e0673a; }
+.mk-w1280 { width: 1280px; } .mk-w760 { width: 760px; } .mk-w480 { width: 480px; }
+/* A frame is not a viewport: apply the tab's narrow rules by hand. */
+.mk-w760 .pm-ws-split, .mk-w480 .pm-ws-split { display: block; }
+.mk-w760 .pm-ws-header, .mk-w480 .pm-ws-header { align-items: stretch; flex-direction: column; }
+.mk-w760 .pm-ws-header-actions, .mk-w480 .pm-ws-header-actions { flex-wrap: wrap; justify-content: flex-end; }
+.mk-w760 .pm-ws-rail, .mk-w480 .pm-ws-rail { border-right: 0; border-bottom: 1px solid var(--pm-border-soft); }
+.mk-w760 .pm-mb-kinds, .mk-w480 .pm-mb-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-w760 .pm-mb-kind, .mk-w480 .pm-mb-kind { width: auto; grid-template-columns: 22px auto auto; padding: 5px 9px 5px 5px; }
+.mk-w760 .pm-mb-kind-swatch, .mk-w480 .pm-mb-kind-swatch { width: 22px; height: 22px; }
+.mk-w760 .pm-mb-kind small, .mk-w480 .pm-mb-kind small { display: none; }
+.mk-w760 .pm-mb-board, .mk-w480 .pm-mb-board { padding: 14px 16px 22px; }
+.mk-w760 .pm-mb-search, .mk-w480 .pm-mb-search { width: auto; flex: 1 1 200px; }
+.mk-w760 .pm-mb-rail-foot, .mk-w480 .pm-mb-rail-foot { margin-top: 0; }
+.mk-w480 .pm-ws-header { padding: 16px 16px 18px; }
+.mk-sheet .pm-ws-tools-modal { position: relative; max-height: none; height: auto; overflow: hidden; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
+.mk-ways { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px; padding: 18px; width: 1100px; background: var(--pm-bg); border: 1px solid #3a2c1f; border-radius: 8px; }
+.mk-ways figure { margin: 0; }
+.mk-ways figcaption { margin: 0 0 8px; color: var(--pm-dim); font: 10.5px var(--pm-mono); letter-spacing: .1em; text-transform: uppercase; }
+.mk-ways .pm-ws-sessions-menu { position: static; width: 300px; }
+.mk-palette { width: 420px; padding: 6px; border: 1px solid #454545; border-radius: 6px; background: #252526; font: 13px -apple-system, "Segoe UI", sans-serif; color: #ccc; }
+.mk-palette div { padding: 5px 8px; border-radius: 3px; }
+.mk-palette div:first-child { margin-bottom: 4px; border: 1px solid #0078d4; background: #313131; }
+.mk-palette div.on { background: #04395e; color: #fff; }
+.mk-modal-head { width: 560px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-card); background: var(--pm-bg); }

@@ -1,0 +1,51 @@
+# Feature #69: A Reactions Screen, and Personas Search Reacted Messages Across Sessions
+
+**Date Identified:** 2026-12-03
+**Status:** Idea. Medium. R1–R4 are Ada's leans, open. The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
+**Priority:** Medium
+**Origin:** Okey, 2026-12-03: "It might also be cool to have an item that allows for viewing messages with reactions (similar to bookmarks) and the persona being able to search and see messages with reactions across all sessions."
+
+## What exists (checked on `release/v2.18.0`)
+
+- **Reactions are stored on the session** as `reactions`, beside `bookmarks`: `(turnId, part?, author, reaction)`, from a closed vocabulary (`WORKSHOP_REACTIONS`). The writer reacts to a persona's reply; a persona only to the writer's message its reply answers (ADR 2026-11-07).
+- **A persona hears of a reaction once,** in its next message (`<workshop-reactions>`). Nothing lets it look back at reactions later, in this room or another.
+- **Recall leaves reactions out on purpose:** the shared transcript projection omits them (ADR 2026-11-07 D7). Export adds them back on its own.
+- **The pattern exists twice over:** the Bookmarks screen for the writer, and `transcript.bookmarks` for personas, with `<scope>` (current, saved, all) and the open room read through a types-only port that only returns turns the reader could see (ADR 2026-11-05).
+
+## Idea
+
+1. **"Reactions…" in the sessions menu, under "To-dos…"** (R1). A screen built like the Bookmarks screen: messages with reactions, across the open room and saved sessions.
+   - Filter by reaction (the palette's glyphs as chips) and by who reacted (you, a persona).
+   - Search the message's text.
+   - Preview, **Open session**, **Open at message**.
+   - Read-only: reacting and un-reacting stay in the thread.
+2. **`transcript.reactions` for personas** (R2), shaped like `transcript.bookmarks`:
+   - `<scope>` current, saved or all; optional `<reaction>` ids and `<by>` (writer, persona);
+   - each row gives the turn's ref, its reactions and who made them, and a short snippet. The persona reads the whole message with `transcript.read`;
+   - the open room through a types-only port, only turns the reader could see; a result with an open-room row it couldn't see is withheld from publication, as bookmarks' are.
+3. **The ADR amendment:** D7 still keeps reactions out of the shared projection. `transcript.reactions` is the one door, and its rows carry ids and counts, never a glyph a model wrote.
+4. **Logs** carry reaction ids and counts, never message text.
+
+## Decisions (leans, open)
+
+| # | Question | Lean |
+|---|---|---|
+| R1 | One screen per menu item, or one screen with tabs (Bookmarks, To-dos, Reactions)? | Separate items, as Okey placed to-dos under Bookmarks. Fable may propose tabs in the design. |
+| R2 | Do personas' own reactions count? | Yes, labeled by who made them; `<by>` narrows. The writer's are the likely use ("the replies I loved"). |
+| R3 | Do a split reply's parts show apart? | Yes: a reaction on part two names the part, and Open at message lands on it. |
+| R4 | Does the screen come before the persona op? | The screen can ship first; the persona op waits for round three's slice 12. |
+
+## Completion criteria
+
+- [ ] "Reactions…" opens the screen; rows filter by reaction and author, search, preview and jump (tests).
+- [ ] `transcript.reactions` lists reacted messages by scope and filter; open-room rows follow the visibility rule and publication is withheld when they must be (tests).
+- [ ] Every taught form and continuation decodes through the codec (prompt sync test).
+- [ ] Help and `AGENTS.md`; the ADR 2026-11-07 D7 amendment.
+
+## Related files
+
+- `packages/core/src/shared/constants/workshopReactions.ts`
+- `packages/core/src/presentation/webview/components/workshop/bookmarks/` (the screen's pattern)
+- `packages/core/src/application/services/workshop/recall/` (`transcript.bookmarks`, `WorkshopLiveRoomBookmarks`)
+- [ADR 2026-11-07](../../../docs/adr/2026-11-07-workshop-message-reactions.md); [ADR 2026-11-05](../../../docs/adr/2026-11-05-workshop-bookmark-recall.md)
+- [Reactions in export](../feature-workshop-reactions-in-export/README.md)

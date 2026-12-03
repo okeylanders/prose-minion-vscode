@@ -66,7 +66,18 @@ styles, scripts, and assets — no build step.
   `cwXBtn` / `cwEsc` from `pm-widgets.js`, all present. Other drifted files in
   that bundle — Conversation Behavior, Persona Schematic, Notice Modal,
   `pm-sessions.js`, `pm-wk-*`, `pm-gravity.js` — were left alone for the same
-  reason; they need their own re-pull and review).
+  reason; they need their own re-pull and review);
+  **the remaining spreads pulled 2026-12-03, before standalone Claude Design
+  closes (by 2026-12-14)**, through `DesignSync get_file`, written verbatim
+  from the tool results: the Learner spreads (05, 06) for
+  [#67](../../.todo/features/feature-learner-widgets/README.md), the Prose
+  Controller (03), Topic and Genre Relationship Explorers (08, 09), Writer's
+  Dictionary (10), Lexical Gravity V2 and the Prompt Assembly Walkthrough. See
+  "Pulled 2026-12-03" below. **Only new files were written:** the shared files
+  these pages load (`icons.js`, `pm-mock.css`, `pm-fulltab.css`,
+  `pm-widgets.*`, `pm-gravity.*`, `pm-cvx.css`, `pm-svt.css`) are the repo's
+  copies, not re-checked against the remote. Every new page loads with no
+  script errors against them.
 - **Sync policy:** this folder is a snapshot, kept in sync by re-pulling from
   the design project (never hand-edit these files to change the design — edit
   in Claude Design, then re-pull). Local hand-edits are allowed only for
@@ -252,36 +263,28 @@ a test, because "an inline comment is not a fence against a re-pull" (PR #94
 review, Bria). Adjust the remote comp when convenient; do not silently widen
 these back.
 
-## Present on remote, not pulled yet (this epic, later sprints)
+## Pulled 2026-12-03 (the rest of the remote, before Claude Design closes)
 
-The Conversation Widgets epic started 2026-07-29; Spreads 00 + 01 + 02 + 04 + 07 are
-pulled above. The remote project has since grown **one page per widget**
-(Spread 00 indexes them all). Still deliberately left out of this snapshot until
-their sprint (or concept spring) starts — re-pull with `DesignSync get_file`:
+These pages were on the remote but deliberately left out until their sprint.
+They were pulled together on 2026-12-03 because standalone Claude Design closes
+by 2026-12-14. **They are concept references, not approved runtime contracts:**
+a feature's own ADR and sprint govern its behavior. The spreads' header and
+footer links to their neighbours, dead until now, all resolve.
 
-- `Prose Minion - Prose Controller.html` + `pm-controller.css` /
-  `pm-controller.js` — Spread 03 (Sprint 03): the seven-chapter craft control
-  surface.
-- `Prose Minion - Learner Storytelling Craft.html` /
-  `Prose Minion - Learner English.html` + `pm-learner.*` / `pm-english.*` —
-  Spreads 05 / 06 (concept springs, shared Learner shell).
-- `Prose Minion - Topic Relationship Explorer.html` + `pm-trx.*` /
-  `Prose Minion - Genre Relationship Explorer.html` + `pm-grx.*` — Explorer
-  concept springs.
-- `Prose Minion - Writers Dictionary.html` + `pm-dict.*` — Spread 10 (concept
-  spring): the first **report widget** — added to the remote 2026-07-28.
-- `Canvas.dc.html` + `support.js` — Claude Design's canvas-runtime scratch
-  frame, not a standalone prototype.
+| File(s) | What it is |
+|---|---|
+| `Prose Minion - Learner Storytelling Craft.html` + `pm-learner.css` / `pm-learner.js` | **Spread 05, Learner: The Storytelling Craft.** The shared Learner shell: four modes (Learn, Inspect, Practice, Bring to the room), chapter navigation and layer disclosure, flag → payload → ceiling, a one-shot `widget:learner` commit and a re-open chip. [#67](../../.todo/features/feature-learner-widgets/README.md). |
+| `Prose Minion - Learner English.html` + `pm-english.css` / `pm-english.js` | **Spread 06, Learner: English**, the second pack on the same shell. Adds the authority ladder (rule, convention, house style, choice, each with its cost), a parse that shows ambiguity as both readings, and the two doors (composer Widgets, prefilled; a Learning door, cold). [#67](../../.todo/features/feature-learner-widgets/README.md). |
+| `Prose Minion - Prose Controller.html` + `pm-controller.css` / `pm-controller.js` | **Spread 03, Prose Controller**: the seven-chapter standing craft-control surface. The Learner spreads load `pm-controller.*` for the directive a lesson may draft but never install. Not built. |
+| `Prose Minion - Topic Relationship Explorer.html` + `pm-trx.css` / `pm-trx.js` | **Spread 08**: a named topic read against the passage as an ordered, span-verified dossier (concept spring). |
+| `Prose Minion - Genre Relationship Explorer.html` + `pm-grx.css` / `pm-grx.js` | **Spread 09**: a chapter held against its genre shelf-neighbours (concept spring). |
+| `Prose Minion - Writers Dictionary.html` + `pm-dict.css` / `pm-dict.js` | **Spread 10**: the Writer's Dictionary as a one-shot report widget (concept spring). |
+| `Prose Minion - Lexical Gravity V2.html` + `pm-gravity-v2.js` | A second pass on Spread 02's Lexical Gravity. The remote's `Prose Minion - Lexical Gravity V2 copy.html` is a duplicate and wasn't pulled. |
+| `Prose Minion - Prompt Assembly Walkthrough.html` + `pm-wt.css` / `pm-wt-a.js` … `pm-wt-d.js` | An illustrated series on how the Workshop assembles prompts and talks to OpenRouter (verified source sweep, 2026-08-13). Documentation, not a UI design. |
 
-**Expected consequence:** each spread's header and footer link to its
-neighbours, so the pulled spreads carry dead links to the pages above. As of
-the 2026-10-08 Spread 04 pull, counted as distinct missing pages: 4 from
-Spread 00 (it indexes every widget), 1 each from Spreads 01 and 02, 4 from
-Spread 07 (its kicker walks the whole spring), and 2 from Spread 04
-(Spread 03 and Spread 05). Spread 07's `pm-svt.css` link now resolves. That is the
-staged-pull policy working, not a bad pull; the links resolve as each spread
-lands. Everything a pulled spread actually *renders* (stylesheets, scripts,
-images) is present.
+Still not pulled: `Canvas.dc.html` and `support.js`, Claude Design's
+canvas-runtime scratch frame and its generated runtime bundle. No page here
+loads either.
 
 ## Not pulled
 

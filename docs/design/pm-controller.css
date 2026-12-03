@@ -1,0 +1,29 @@
+/* Prose Controller — Spread 03 */
+.pc-body{display:flex;gap:12px;margin-top:14px}
+.pc-chaps{flex:none;width:176px;display:flex;flex-direction:column;gap:4px}
+.pc-chap{text-align:left;font-family:var(--sans);font-size:12px;font-weight:500;color:var(--text-2);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.pc-chap:hover{border-color:var(--border-2)}
+.pc-chap .num{font-family:var(--mono);font-size:9px;color:var(--faint)}
+.pc-chap .n{flex:1;line-height:1.3}
+.pc-chap .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:0;flex:none}
+.pc-chap.mod .dot{opacity:1}
+.pc-chap.on{background:var(--accent-soft);border-color:rgba(224,103,58,.5);color:var(--text)}
+.pc-pane{flex:1;min-width:0;background:var(--inset);border:1px solid var(--border-soft);border-radius:10px;padding:12px 13px}
+.pc-lesson{font-size:11.5px;color:var(--muted);line-height:1.6;font-style:italic;margin:0}
+.pc-lever{margin-top:12px}
+.pc-ll{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:6px;display:flex;gap:8px;align-items:baseline}
+.pc-ll .hint{font-size:9.5px;color:var(--faint);letter-spacing:.03em;text-transform:none}
+.pc-seg{display:flex;flex-wrap:wrap;gap:5px}
+.pc-seg button{font-family:var(--sans);font-size:11.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 11px;cursor:pointer}
+.pc-seg button:hover{border-color:var(--border-2)}
+.pc-seg button.on{background:var(--accent-soft);border-color:rgba(224,103,58,.5);color:var(--text)}
+.pc-ex{margin-top:14px;background:var(--surface);border:1px solid var(--border-soft);border-left:2px solid var(--amber);border-radius:0 8px 8px 0;padding:9px 11px}
+.pc-ex .cap{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:5px}
+.pc-ex .txt{font-size:12.5px;line-height:1.65;color:var(--text-2);font-style:italic}
+.pc-recipe{margin-top:13px;border:1px dashed var(--border-2);border-radius:9px;padding:9px 11px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.pc-recipe .cap{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.pc-recipe .chip{font-family:var(--mono);font-size:10.5px;color:var(--accent-hi);border:1px solid rgba(224,103,58,.4);background:var(--accent-soft);border-radius:999px;padding:2px 9px}
+.pc-recipe .none{font-size:11px;color:var(--faint)}
+.cw-modal:has(.pc-wide){width:min(700px,100%)}
+.cw-framebox.pc{width:640px}
+.lg-active .wic{display:grid;place-items:center;color:var(--amber);flex:none}

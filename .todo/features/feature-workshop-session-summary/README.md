@@ -1,7 +1,7 @@
 # Feature: A Searchable Summary for Each Workshop Session
 
 **Date Identified:** 2026-11-11
-**Status:** Idea. Small to medium: one session field, the search index, recall's catalog, and a helper task. Okey added what a summary holds on 2026-12-01: topics discussed and changes performed.
+**Status:** Designed on screen, with #3, on 2026-12-03; the design awaits Okey's approval. Small to medium: one session field, the search index, recall's catalog, and a helper task. Okey added what a summary holds on 2026-12-01: topics discussed and changes performed.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-11
 
@@ -71,6 +71,19 @@ one by one.
   - searches that ran.
 - **Topics are the model's to write,** from the projected turns.
 - **The helper task's input carries both:** the turns for topics, and the host's list of changes. A worked example shows each part, and its sync test holds the format to the codec.
+
+## Design
+
+[On-screen design](design.md), shared with the [session name draft](../feature-workshop-session-name-draft/README.md) (#3). It awaits Okey's approval.
+
+- **A Summary section in Save session,** under the name: **Topics discussed** (editable, 600 characters, with who wrote it) and **Changes performed** (read-only lines the host lists from the session's records).
+- **The writer's words are never written over.** A draft asked for beside them is offered with "Use this draft" and "Keep mine".
+- **The browser row shows the summary** in place of the preview, its search reads it, and a match is tagged "Matched in summary".
+- **The design recommends the host's own lines for the changes,** with no model wording them (its Q1). That differs from "the helper only words them" above.
+
+![Save session, drafted](assets/02-save-drafted.png)
+
+![Search matching a summary](assets/10-browser-search-match.png)
 
 ## Open questions
 

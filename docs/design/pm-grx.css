@@ -1,0 +1,87 @@
+/* Genre Relationship Explorer — Spread 09 (concept spring). Reuses lr-, cvx- and trx- primitives. */
+.cw-modal:has(.grx-wide){width:min(880px,100%)}
+.cw-framebox.grx{width:820px}
+.grx-wide .cw-sub{max-width:660px}
+/* chapter source card — the scale statement */
+.grx-src{display:flex;gap:11px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.grx-src .ic{flex:none;width:28px;height:28px;border-radius:8px;background:var(--surface);border:1px solid var(--border);display:grid;place-items:center;color:var(--accent-hi)}
+.grx-src .bt{flex:1;min-width:0}
+.grx-src .nm{font-size:12.5px;font-weight:650;color:var(--text)}
+.grx-src .mt{display:block;font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px}
+.grx-src .bl{display:block;font-size:11px;color:var(--dim);line-height:1.6;margin-top:5px}
+/* survey shelf */
+.grx-shelf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.grx-gc{text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;font-family:var(--sans)}
+.grx-gc:hover{border-color:var(--border-2)}
+.grx-gc.on{background:var(--accent-soft);border-color:rgba(224,103,58,.5)}
+.grx-gc.dis{cursor:not-allowed;opacity:.6}
+.grx-gc.dis:hover{border-color:var(--border)}
+.grx-gc .hd{display:flex;align-items:baseline;gap:8px}
+.grx-gc .nm{flex:1;min-width:0;font-size:12.5px;font-weight:650;color:var(--text)}
+.grx-affv{font-family:var(--mono);font-size:10.5px;color:var(--amber);font-variant-numeric:tabular-nums}
+.grx-aff{height:4px;border-radius:2px;background:var(--surface-3);margin-top:7px;overflow:hidden}
+.grx-aff i{display:block;height:100%;background:var(--amber);opacity:.75}
+.grx-gc .why{font-size:11px;line-height:1.6;color:var(--muted);margin:8px 0 0}
+.grx-gc .sig{display:block;font-family:var(--mono);font-size:9px;color:var(--faint);margin-top:8px}
+.grx-gc.on .sig,.grx-gc:not(.dis):hover .sig{color:var(--accent-hi)}
+/* add another */
+.grx-add{display:flex;gap:7px;margin-top:11px}
+.grx-add .cw-in{flex:1;margin:0}
+/* dimension + stance tags */
+.grx-dim{font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);border:1px solid rgba(90,162,240,.35);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.grx-st{font-family:var(--mono);font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;border-radius:999px;padding:2px 8px;white-space:nowrap;border:1px solid}
+.grx-st.matches{color:var(--green);border-color:rgba(111,201,138,.4)}
+.grx-st.departs{color:var(--amber);border-color:rgba(226,178,74,.45)}
+.grx-st.subverts{color:var(--accent-hi);border-color:rgba(224,103,58,.5)}
+/* tell cards — two-sided */
+.grx-tell{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.grx-tell + .grx-tell{margin-top:7px}
+.grx-tell .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grx-tell .hd .trx-chk{margin-left:auto}
+.grx-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grx-side{background:var(--inset);border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px}
+.grx-side.exp{border-style:dashed}
+.grx-side .cap{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:5px}
+.grx-side.ev .cap{color:var(--green)}
+.grx-side p{font-size:11.5px;line-height:1.6;color:var(--text-2);margin:0}
+.grx-side.ev p{font-style:italic}
+.grx-tell .rd{font-size:11.5px;line-height:1.65;color:var(--muted);margin:8px 0 0}
+.grx-tell .ft{display:flex;align-items:center;gap:8px;margin-top:8px}
+.grx-tell .ft .lr-flag{margin-top:0}
+/* chapter map */
+.grx-map{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;background:var(--inset);border:1px solid var(--border-soft);border-radius:10px;padding:11px}
+.grx-cell{aspect-ratio:1/1;border-radius:3px;background:var(--surface-2);border:1px solid var(--border-soft)}
+.grx-cell.hit{cursor:pointer;border-color:transparent}
+.grx-cell.matches{background:rgba(111,201,138,.4)}
+.grx-cell.departs{background:rgba(226,178,74,.42)}
+.grx-cell.subverts{background:rgba(224,103,58,.48)}
+.grx-cell.on{outline:2px solid var(--text-2);outline-offset:1px}
+.grx-lg.matches i{background:var(--green)}
+.grx-lg.departs i{background:var(--amber)}
+.grx-lg.subverts i{background:var(--accent)}
+/* pin block (Bring mode) */
+.grx-pin{margin-top:12px;border:1px dashed var(--border);border-radius:10px;padding:11px 12px}
+.grx-pin.on{border-style:solid;border-color:rgba(224,103,58,.45);background:var(--accent-soft)}
+.grx-pin .hd{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.grx-pintg{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 13px;font-family:var(--sans);font-size:11.5px;font-weight:650;color:var(--muted);cursor:pointer}
+.grx-pintg:hover{border-color:var(--border-2);color:var(--text)}
+.grx-pintg.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.grx-pintg.dis{cursor:not-allowed;opacity:.55}
+.grx-pin .ex{font-size:11px;line-height:1.6;color:var(--dim);margin:9px 0 0}
+.grx-pinls{margin-top:9px;background:var(--inset);border:1px solid var(--border-soft);border-radius:8px;padding:9px 11px;font-family:var(--mono);font-size:10px;line-height:1.75;color:var(--muted);white-space:pre-wrap}
+.grx-pinls .k{color:var(--accent-hi)}
+.grx-pin .nv{display:block;font-family:var(--mono);font-size:9px;color:var(--faint);margin-top:8px}
+/* pinned strip (flow demo) */
+.grx-pinstrip{display:flex;align-items:center;gap:10px;margin:0 14px 8px;background:var(--accent-soft);border:1px solid rgba(224,103,58,.4);border-radius:10px;padding:8px 12px}
+.grx-pinstrip .ic{flex:none;color:var(--accent-hi);display:grid;place-items:center}
+.grx-pinstrip .bt{flex:1;min-width:0}
+.grx-pinstrip .bt b{display:block;font-size:11.5px;color:var(--text)}
+.grx-pinstrip .bt .m{display:block;font-family:var(--mono);font-size:9px;color:var(--dim);margin-top:2px}
+.grx-pinstrip .unpin{flex:none;background:none;border:1px solid var(--border);border-radius:999px;padding:3px 11px;font-family:var(--sans);font-size:10.5px;color:var(--muted);cursor:pointer}
+.grx-pinstrip .unpin:hover{color:var(--text);border-color:var(--border-2)}
+.cw-msg .cw-event{font-family:var(--mono);font-size:9.5px;color:var(--faint)}
+/* run strip */
+.grx-run{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px;background:var(--inset);border:1px solid var(--border-soft);border-radius:10px;padding:8px 11px}
+.grx-run .tp{font-size:12.5px;font-weight:650;color:var(--text)}
+.grx-run .mono{font-family:var(--mono);font-size:9.5px;color:var(--dim)}
+.grx-run .cw-btn{margin-left:auto;padding:3px 11px;font-size:10.5px}
