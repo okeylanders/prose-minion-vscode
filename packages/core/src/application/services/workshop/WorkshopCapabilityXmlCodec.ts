@@ -15,6 +15,7 @@ import {
   WORKSHOP_PROJECT_MEMORY_FIELD_POLICY
 } from '@/application/services/workshop/memory/WorkshopProjectMemoryXmlCodec';
 import {
+  decodeWorkshopConfiguredPath,
   inspectWorkshopResourceCall,
   WORKSHOP_RESOURCE_FIELD_POLICY
 } from '@/application/services/workshop/WorkshopResourceXmlCodec';
@@ -40,7 +41,7 @@ import {
   WORKSHOP_MEASURE_FIELD_POLICY
 } from '@/application/services/workshop/measure/WorkshopMeasureXmlCodec';
 import { inspectWorkshopProblemsCall } from '@/application/services/workshop/problems/WorkshopProblemsXmlCodec';
-import type { WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
+import type { WorkshopCapabilityXmlCall, WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import { countWords } from '@/utils/textUtils';
 
 /** Each family's repeatable fields and attributes; every other field is unique and bare. */
@@ -55,6 +56,7 @@ export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy 
     WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_MEASURE_FIELD_POLICY.repeatable(operation, field),
   attributes: (operation, field) => [
+    ...(operation === 'analysis.run' && field === 'path' ? ['group'] : []),
     ...WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_HISTORY_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_LOCATIONS_FIELD_POLICY.attributes(operation, field),
@@ -212,7 +214,7 @@ export class WorkshopCapabilityXmlCodec {
       case 'dictionary.full-entry':
         return this.dictionaryRequest(operation, fields);
       case 'analysis.run':
-        return this.analysisRequest(fields);
+        return this.analysisRequest(document);
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -286,15 +288,15 @@ export class WorkshopCapabilityXmlCodec {
     };
   }
 
-  private analysisRequest(fields: ReadonlyMap<string, string>): WorkshopCapabilityInspection {
-    const fieldError = this.validateFields(
-      fields,
-      ['toolId', 'excerptMode', 'contextMode'],
-      ['excerptText', 'contextText']
-    );
+  private analysisRequest({ fields, elements }: WorkshopCapabilityXmlCall): WorkshopCapabilityInspection {
+    const toolId = fields.get('toolId');
+    const pathElement = elements.find(element => element.name === 'path');
+    const usePath = toolId === 'scansion' && !!pathElement;
+    const fieldError = usePath
+      ? this.validateFields(fields, ['toolId', 'path', 'contextMode'], ['contextText'])
+      : this.validateFields(fields, ['toolId', 'excerptMode', 'contextMode'], ['excerptText', 'contextText']);
     if (fieldError) return { ...fieldError, operation: 'analysis.run' };
-    const toolId = fields.get('toolId')!;
-    if (!isWorkshopToolId(toolId)) {
+    if (!toolId || !isWorkshopToolId(toolId)) {
       return {
         kind: 'invalid',
         reason: 'unknown-tool-id',
@@ -302,7 +304,9 @@ export class WorkshopCapabilityXmlCodec {
         operation: 'analysis.run'
       };
     }
-    const excerpt = this.analysisInput(fields, 'excerpt');
+    const path = usePath ? decodeWorkshopConfiguredPath(pathElement) : undefined;
+    if (path && 'kind' in path) return { ...path, operation: 'analysis.run' };
+    const excerpt = path ? { mode: 'inherit' as const } : this.analysisInput(fields, 'excerpt');
     if ('kind' in excerpt) return excerpt;
     const context = this.analysisInput(fields, 'context');
     if ('kind' in context) return context;
@@ -311,6 +315,7 @@ export class WorkshopCapabilityXmlCodec {
       request: {
         capability: 'analysis.run',
         toolId,
+        ...(path && { path }),
         excerpt,
         context
       }

@@ -34,35 +34,57 @@ function harness(reply = '### 1. Quick Diagnostic\n\nS2 leans on S1.') {
 
 const reports = (over: Partial<ScansionReports> = {}) => ({
   prepare: jest.fn().mockResolvedValue({ status: 'measured', section: '## 📏 Measured\n\nTABLE', supplement: 'ROWS' }),
-  finish: jest.fn().mockResolvedValue(''),
+  finish: jest.fn(async (_reply: string, section: string) => section),
   ...over
 }) as unknown as jest.Mocked<ScansionReports>;
 
 describe('AssistantToolService — Scansion measures before it sends', () => {
-  it('measures first, sends the rows under the passage, and opens the report with the host section', async () => {
+  it('measures before the call, streams the model first and stores exactly the streamed report, including its host tail', async () => {
     const { engine, service } = harness();
-    const host = reports({ finish: jest.fn().mockResolvedValue('## 📏 Measured revisions\n\nAFTER') as never });
+    const original = '## 📏 Measured\n\nTABLE';
+    const provenance = '### Context delivered to this run\n- Craft guides: dialogue';
+    const host = reports({ finish: jest.fn(async (_reply, section, _signal, delivered) =>
+      [delivered, '## 📏 Measured revisions\n\nAFTER', section].filter(Boolean).join('\n\n')) });
     service.setScansionReports(host);
     await flush();
     const signal = new AbortController().signal;
     const tokens: string[] = [];
+    const reply = '### 1. Quick Diagnostic\n\nS1 (line 42) opens slowly.';
+    const delivered = jest.fn(() => provenance);
     engine.runInitial.mockImplementationOnce(async request => {
-      // The host's section is on screen before the model's first token.
-      expect(tokens).toEqual(['## 📏 Measured\n\nTABLE']);
-      request.options?.onToken?.('model');
-      return { content: 'REPLY', usedGuides: [], requestedResources: [], artifacts: [], finishReason: 'stop' } as never;
+      expect(host.prepare).toHaveBeenCalledWith('Alice nodded.', signal, 42);
+      expect(tokens).toEqual([]);
+      request.options?.onToken?.(reply);
+      return { content: reply, usedGuides: ['dialogue'], requestedResources: [], artifacts: [], finishReason: 'stop' } as never;
     });
-
-    const result = await service.analyzeWritingTools('Alice nodded.', 'Tea party.', { displayPath: 'a.md' }, 'scansion', { signal, onToken: t => tokens.push(t) });
-
-    expect(host.prepare).toHaveBeenCalledWith('Alice nodded.', signal);
+    const result = await service.analyzeWritingTools('Alice nodded.', 'Tea party.', { displayPath: 'a.md', startLine: 42 },
+      'scansion', { signal, onToken: token => tokens.push(token), scansionDeliveredContext: delivered });
     const message = engine.runInitial.mock.calls[0][0].userMessage;
     expect(message.indexOf('Alice nodded.')).toBeLessThan(message.indexOf('### Host Measurements\nROWS'));
     expect(message.indexOf('### Host Measurements')).toBeLessThan(message.indexOf('Tea party.'));
-    expect(host.finish).toHaveBeenCalledWith('REPLY', signal);
+    expect(delivered).toHaveBeenCalledWith(expect.objectContaining({ usedGuides: ['dialogue'] }));
+    expect(host.finish).toHaveBeenCalledWith(reply, original, signal, provenance);
     expect(result.toolName).toBe('writing_tools_scansion');
-    expect(result.content).toBe('## 📏 Measured\n\nTABLE\n\nREPLY\n\n## 📏 Measured revisions\n\nAFTER');
-    expect(tokens).toEqual(['## 📏 Measured\n\nTABLE', 'model', '\n\n## 📏 Measured revisions\n\nAFTER']);
+    expect(result.content).toBe([reply, provenance, '## 📏 Measured revisions\n\nAFTER', original].join('\n\n'));
+    expect(tokens.join('')).toBe(result.content);
+  });
+
+  it.each(['', '### Quick Diagnostic\n\nAn unfinished thought'])('keeps the original measured section when a model run stops', async partial => {
+    const { engine, service } = harness();
+    const controller = new AbortController();
+    const tokens: string[] = [];
+    const host = reports();
+    service.setScansionReports(host);
+    await flush();
+    engine.runInitial.mockImplementationOnce(async request => {
+      if (partial) { request.options?.onToken?.(partial); }
+      controller.abort();
+      return { content: partial, cancelled: true, finishReason: 'length', usedGuides: [], requestedResources: [] } as never;
+    });
+    const result = await service.analyzeWritingTools('A nod.', undefined, undefined, 'scansion',
+      { signal: controller.signal, onToken: token => tokens.push(token) });
+    expect(result.content).toBe([partial, '## 📏 Measured\n\nTABLE'].filter(Boolean).join('\n\n'));
+    expect(tokens.join('')).toBe(result.content);
   });
 
   it('sends nothing when the measure refuses, and says why in the host\'s words', async () => {

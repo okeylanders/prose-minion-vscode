@@ -1773,13 +1773,13 @@ export class WorkshopSessionService {
    * artifact would be accepted.
    */
   describeCapabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     return this.capabilityArtifactRefusal(input);
   }
 
   private capabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     const active = this.activeRun;
     if (!active) {

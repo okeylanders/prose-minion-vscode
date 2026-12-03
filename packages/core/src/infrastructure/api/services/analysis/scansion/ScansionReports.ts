@@ -23,7 +23,7 @@ export const SCANSION_REFUSALS = {
 export type ScansionPreparation =
   | {
       readonly status: 'measured';
-      /** The host-written section that opens the report. */
+      /** The premeasured original passage, kept for the end of the report. */
       readonly section: string;
       /** The rows as the request carries them. */
       readonly supplement: string;
@@ -41,12 +41,12 @@ export const SCANSION_REVISIONS_HEADING = '## 📏 Measured revisions';
 export class ScansionReports {
   constructor(private readonly cadence: Pick<CadenceService, 'scan'>, private readonly log?: Pick<LogSink, 'appendLine'>) {}
 
-  async prepare(text: string, signal?: AbortSignal): Promise<ScansionPreparation> {
+  async prepare(text: string, signal?: AbortSignal, firstLine?: number): Promise<ScansionPreparation> {
     const words = countWords(text);
     if (words > bounds.passageWords || Buffer.byteLength(text, 'utf8') > PROMPT_BUDGETS.workshopMeasure.cadenceBytes) {
       return this.refuse('tooLong', SCANSION_REFUSALS.tooLong(words));
     }
-    const rows = await this.measure(text, signal);
+    const rows = await this.measure(text, signal, firstLine);
     if (!rows) { return this.refuse('unavailable', SCANSION_REFUSALS.unavailable); }
     if (!rows.some(row => row.words.length > 0)) { return this.refuse('noSentences', SCANSION_REFUSALS.noSentences); }
     const counts = scansionCounts(rows);
@@ -57,12 +57,12 @@ export class ScansionReports {
   }
 
   /**
-   * What the host adds after the model's reply: each fenced revision's
-   * figures, then the light check's note. When the reply ends inside a
+   * The host tail follows delivered-context provenance: a light-check note,
+   * the measured revisions and the original passage's figures. When the reply ends inside a
    * fence (stopped, or cut off at its ceiling), the text returned first
    * closes that fence, so nothing the host writes is drawn as code.
    */
-  async finish(reply: string, signal?: AbortSignal): Promise<string> {
+  async finish(reply: string, originalSection: string, signal?: AbortSignal, deliveredContext?: string): Promise<string> {
     // A revision keeps the number of its place in the report, measured or not.
     const { blocks, unclosed } = scansionFencedBlocks(reply);
     const entries: string[] = [];
@@ -100,6 +100,9 @@ export class ScansionReports {
     // The shared parser decides whether the document really ends inside a fence (containers end theirs).
     const open = unclosed ? findUnterminatedFence(reply) : undefined;
     if (open) { sections.push(open.char.repeat(open.length)); }
+    if (deliveredContext) { sections.push(deliveredContext); }
+    const note = scansionStatedMeasureNote(flagged);
+    if (note) { sections.push(note); }
     if (measured > 0) {
       sections.push([
         SCANSION_REVISIONS_HEADING,
@@ -109,15 +112,14 @@ export class ScansionReports {
         entries.join('\n\n')
       ].join('\n'));
     }
-    const note = scansionStatedMeasureNote(flagged);
-    if (note) { sections.push(note); }
+    sections.push(originalSection);
     return sections.join('\n\n');
   }
 
-  private async measure(text: string, signal?: AbortSignal) {
+  private async measure(text: string, signal?: AbortSignal, firstLine?: number) {
     try {
       const [sentences] = await this.cadence.scan([{ text }], signal);
-      return scansionRows(text, sentences);
+      return scansionRows(text, sentences, firstLine);
     } catch {
       // The engine's errors are already host words; nothing of the passage is logged.
       return undefined;

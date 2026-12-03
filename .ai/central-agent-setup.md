@@ -430,7 +430,7 @@ useMessageRouter({
 | useDictionaryHistory | DictionaryHandler (+ `DictionaryHistoryStore`) | Dictionary lookup history |
 | useDictionaryHistorySearch | DictionaryHistorySearchRoute (in DictionaryHandler; + `DictionaryHistoryStore.searchDefinitions`) | The history's definitions search |
 | useCadence | CadenceRoute (in MetricsHandler) | Source preview, measured sentences, copy, reveal and project pronunciations |
-| useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab's Scansion Report, run on a measured passage by id |
+| useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
 | useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Price and run a reading of a measured passage, stop it and link claims to sentences |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
@@ -1885,13 +1885,15 @@ operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026
 
 ### Assistant Excerpt Source
 
-The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt. A native paste takes the editor source only when the entire resulting excerpt matches the selection.
+The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt. A native paste takes the editor source only when the entire resulting excerpt matches the selection. Scansion reads the first file line from `excerptSource.startLine` for its original sentence rows.
 
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
 ### Scansion writing tool
 
-A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The host writes the report's **Measured** section and, after the reply, **Measured revisions** for each fenced block. The model's prose is checked lightly for stated measures (`scansionReportCheck`), and nothing is removed. The Cadence tab's **Scansion Report** button posts `CADENCE_SCANSION_REPORT` with a measurement id and the context brief; `AnalysisHandler` reads the passage host-side and the report opens in the Assistant tab. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
+A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
+
+The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and context brief. `AnalysisHandler` reads the frozen passage and its first line from `CadenceSnapshots`. A persona’s Scansion `analysis.run` can select one configured file with `<path group="…">…</path>` in place of the excerpt fields. That file starts on line 1. An inherited selection uses its recorded first line. A sentence takes the file line at its starting offset. Revision rows and passages without known file lines omit the line field and column. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
 
 ### Workshop Lens Reads
 

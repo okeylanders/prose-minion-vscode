@@ -108,6 +108,8 @@ export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'service
    * continue via continueConversation(); single-shot callers omit this.
    */
   retainConversation?: boolean;
+  /** Workshop's visible resource provenance, inserted before Scansion's measured tail. */
+  scansionDeliveredContext?: (delivery: Pick<AnalysisResult, 'requestedResources' | 'usedGuides'>) => string | undefined;
   /** Per-turn Workshop host capability; absent for retained tool sidecars. */
   capability?: AnyAgentCapability;
   /**
@@ -520,14 +522,11 @@ export class AssistantToolService {
 
     // Scansion is measured before anything is sent: no measurement, no model call.
     const scansion = focus === 'scansion'
-      ? await this.scansionReports?.prepare(text, streamingOptions?.signal)
+      ? await this.scansionReports?.prepare(text, streamingOptions?.signal, excerptSource?.startLine)
         ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
       : undefined;
     if (scansion?.status === 'refused') {
       return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
-    }
-    if (scansion) {
-      streamingOptions?.onToken?.(scansion.section);
     }
 
     try {
@@ -565,9 +564,10 @@ export class AssistantToolService {
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
         scansion
-          ? await this.scansionReport(scansion.section, executionResult.content, streamingOptions)
+          ? await this.scansionReport(scansion.section, executionResult, streamingOptions)
           : executionResult.content,
         {
+          ...(scansion && { finalizedScansion: true as const }),
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
           ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
@@ -590,13 +590,17 @@ export class AssistantToolService {
     }
   }
 
-  /** The host's Measured section, the model's reply, then what the host measured and checked after it. */
-  private async scansionReport(section: string, reply: string, streamingOptions?: AnalysisStreamingOptions): Promise<string> {
-    const after = await this.scansionReports?.finish(reply, streamingOptions?.signal) ?? '';
-    if (after) {
-      streamingOptions?.onToken?.(`\n\n${after}`);
-    }
-    return [section, reply, after].filter(Boolean).join('\n\n');
+  /** Stream the same tail the stored report receives, even after a stopped reply. */
+  private async scansionReport(
+    section: string, result: Pick<AnalysisResult, 'content' | 'requestedResources' | 'usedGuides'>, options?: AnalysisStreamingOptions
+  ): Promise<string> {
+    const deliveredContext = options?.scansionDeliveredContext?.({
+      requestedResources: result.requestedResources, usedGuides: result.usedGuides
+    });
+    const tail = await this.scansionReports?.finish(result.content, section, options?.signal, deliveredContext) ?? section;
+    const suffix = (result.content ? '\n\n' : '') + tail;
+    options?.onToken?.(suffix);
+    return result.content + suffix;
   }
 
   /**
