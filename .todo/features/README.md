@@ -109,6 +109,8 @@ Several of these notes still carry their build-time status line (for example
 | 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium; decided (HX1–HX3 as leaned). **On hold, to be built with the next conveniences bundle** (Okey, 2026-12-03). [Kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md) ready as one sprint. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
+| 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | Small to medium. F1–F4 open, with leans. A candidate for the next bundle. | [find in chat](feature-workshop-find-in-chat/README.md) |
+| 60 | Personas search the open room, with a results card and "take me to your message" | Medium | Medium. P1–P4 open, with leans. Shares #59's search and jump. | [persona room search](feature-workshop-persona-room-search/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -144,10 +146,18 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 2. **The Persona Measures epic: 35, then 31.** Review and B3 under way;
    step 1 then merges into `release/v2.18.0`. After that, Fable designs
    31's Cadence sidebar tool (C) and writes its Listen prompt.
-3. **Everyday Conveniences, round three:** 50 (the Memory modal's settings
-   link), 51 (after Fable's design), 32 (BYOK help, text drafted), 38's
-   rest, and 3 with 18 (session names and summaries, more useful with
-   tabs).
+3. **Everyday Conveniences, round three** (pinned by Okey, 2026-12-03: "this will probably be what we go with, maybe a few more small ones"). Proposed scope:
+   - #58 highlights in any file;
+   - #50 the Memory modal's settings link;
+   - #51 the Gesture Playground dictionary toggle;
+   - #52 a pick in a pinned room;
+   - #53 the picker's settings panel;
+   - #54 the newline hint;
+   - #56 Remove all in a fresh room;
+   - #38's rest (Branch into an unsaved tab, and Rewind's offer);
+   - #32 the BYOK help text.
+
+   Candidates: #59 find in chat, and #60 persona room search, which shares #59's search. #55, #57, and #3 with #18 come after.
 4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
    replies).
 
