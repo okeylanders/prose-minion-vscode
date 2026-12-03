@@ -65,6 +65,10 @@ export class WorkshopTurnLedger {
     return this.turns.map(cloneTurn);
   }
 
+  some(predicate: (turn: Readonly<WorkshopTurn>) => boolean): boolean {
+    return this.turns.some(predicate);
+  }
+
   count(): number {
     return this.turns.length;
   }

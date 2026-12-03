@@ -745,6 +745,29 @@ export class WorkshopSessionService {
     return this.recordContextEvent(content);
   }
 
+  private hasMessages(): boolean {
+    return this.turnLedger.some(turn => turn.kind !== 'divider');
+  }
+
+  /** Check the whole ledger and clear standing context in one synchronous room mutation. */
+  removeAllContextAttachments(roomRevision: number, contextRevision: number): number | 'room-changed' | 'has-messages' | 'context-changed' {
+    if (this.roomRevision !== roomRevision) {
+      return 'room-changed';
+    }
+    if (this.hasMessages()) {
+      return 'has-messages';
+    }
+    if (contextRevision !== this.contextRevision) {
+      return 'context-changed';
+    }
+    const removed = this.contextAttachments.length;
+    if (removed > 0) {
+      this.contextAttachments = [];
+      this.recordContextChange();
+    }
+    return removed;
+  }
+
   removeContextAttachment(id: string): { removed?: WorkshopContextAttachment; eventTurn?: WorkshopTurn } {
     const index = this.contextAttachments.findIndex((attachment) => attachment.id === id);
     if (index === -1) {
@@ -3008,6 +3031,7 @@ export class WorkshopSessionService {
       turns: thread.turns,
       turnRewindability: thread.turnRewindability,
       totalTurns: this.turnLedger.count(),
+      hasMessages: this.hasMessages(),
       truncatedTurns: this.turnLedger.count() - windowed.length,
       ...(modelsBeforeWindow ? { modelsBeforeWindow } : {}),
       roomHasMemory: this.hasRoomMemory(),

@@ -36,8 +36,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | [#362](https://github.com/okeylanders/prose-minion-vscode/pull/362) | Merged |
 | 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | [#363](https://github.com/okeylanders/prose-minion-vscode/pull/363) | Merged |
 | 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | [#364](https://github.com/okeylanders/prose-minion-vscode/pull/364) | Merged |
-| 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` |  | In progress |
-| 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | | Not started |
+| 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | [#365](https://github.com/okeylanders/prose-minion-vscode/pull/365) | Merged |
+| 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` |  | In progress |
 | 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | | Not started |
 | 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | | Not started |
 | 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | | Not started |
@@ -62,6 +62,7 @@ Astra records each default it takes here, with the slice and the reason.
 |---|---|---|
 | 2 | Keep the panel directly under the independently scrolling model list. | At 500 px and 1100 px a 360 px wheel scroll kept the panel and Done footer visible. Testing sticky placement produced the same result. |
 | 3 | Selecting the already-checked model keeps the current room pin. | A second click on the same card must preserve the writer’s room-only speed and reasoning edits. |
+| 5 | Bind Remove all to the displayed context revision as well as the room revision. | A file attached while confirmation is pending must survive until the writer confirms the new set. |
 
 ## Rules
 

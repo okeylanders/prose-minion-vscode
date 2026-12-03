@@ -180,6 +180,8 @@ import {
   WorkshopAddContextTextMessage,
   WorkshopAddContextFileMessage,
   WorkshopRefreshContextFilesMessage,
+  WorkshopRemoveAllContextAttachmentsMessage,
+  WorkshopRemoveAllContextAttachmentsResultMessage,
   WorkshopRemoveContextAttachmentMessage,
   WorkshopUpdateContextTextMessage,
   WorkshopRequestContextAttachmentMessage,
@@ -407,6 +409,7 @@ export type WebviewToExtensionMessage =
   | WorkshopAddContextTextMessage
   | WorkshopAddContextFileMessage
   | WorkshopRefreshContextFilesMessage
+  | WorkshopRemoveAllContextAttachmentsMessage
   | WorkshopRemoveContextAttachmentMessage
   | WorkshopUpdateContextTextMessage
   | WorkshopRequestContextAttachmentMessage
@@ -562,6 +565,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopSessionRecoveryNoticeMessage
   | WorkshopContextCatalogMessage
   | WorkshopContextSearchResultsMessage
+  | WorkshopRemoveAllContextAttachmentsResultMessage
   | WorkshopContextAttachmentContentMessage
   | WorkshopMessageAttachmentContentMessage
   | WorkshopReadInResourceContentMessage

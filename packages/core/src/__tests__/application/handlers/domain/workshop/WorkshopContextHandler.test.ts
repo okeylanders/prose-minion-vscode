@@ -5,7 +5,7 @@ import type {
   WorkshopRoomEffects
 } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import { WorkshopContextIntakeService } from '@/application/services/workshop/WorkshopContextIntakeService';
-import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
+import { WorkshopSessionService, WORKSHOP_SNAPSHOT_TURN_WINDOW } from '@/application/services/workshop/WorkshopSessionService';
 import { MessageType } from '@messages';
 import type { LogSink, ShellService } from '@/platform';
 import {
@@ -19,6 +19,7 @@ const MUTATION_ROUTES = [
   MessageType.WORKSHOP_ADD_CONTEXT_TEXT,
   MessageType.WORKSHOP_ADD_CONTEXT_FILE,
   MessageType.WORKSHOP_REMOVE_CONTEXT_ATTACHMENT,
+  MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS,
   MessageType.WORKSHOP_UPDATE_CONTEXT_TEXT,
   MessageType.WORKSHOP_ADD_CONTEXT_RESOURCES,
   MessageType.WORKSHOP_ATTACH_MESSAGE_RESOURCES,
@@ -76,6 +77,7 @@ describe('WorkshopContextHandler', () => {
   let log: LogSink;
   let effects: jest.Mocked<WorkshopRoomEffects>;
   let registerMutation: jest.MockedFunction<WorkshopMutationRouteRegistrar>;
+  let runRoomOperation: jest.Mock<Promise<void>, [() => Promise<void>]>;
   let contextFiles: Record<string, string>;
 
   const posted = (type: MessageType) => postMessage.mock.calls
@@ -125,6 +127,7 @@ describe('WorkshopContextHandler', () => {
       }),
       UNLISTED_GROUP_FILES
     );
+    runRoomOperation = jest.fn(work => work());
     handler = new WorkshopContextHandler(
       contextAssistant as never,
       session,
@@ -132,7 +135,7 @@ describe('WorkshopContextHandler', () => {
       intake,
       postMessage,
       log,
-      { ...effects, findReadInRecord: jest.fn() }
+      { ...effects, findReadInRecord: jest.fn(), runRoomOperation }
     );
     registerMutation = jest.fn((type, route) => {
       router.register(type, route as never);
@@ -152,6 +155,95 @@ describe('WorkshopContextHandler', () => {
     for (const readRoute of READ_ROUTES) {
       expect(router.hasHandler(readRoute)).toBe(true);
     }
+  });
+
+  const addRoomFile = (label: string) => session.addContextAttachment({
+    kind: 'file', origin: 'writer', label, content: 'One', words: 1, relativePath: label
+  });
+  const removeAll = (roomRevision = session.readRoomRevision()) => router.route(
+    message(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS, { roomRevision, contextRevision: session.getSnapshot().contextRevision, requestId: 'clear-1' }) as never
+  );
+
+  it('clears every standing attachment in one operation while retaining the excerpt, draft attachments and dividers', async () => {
+    pinExcerpt();
+    session.recordSessionMarker('start', 'Started');
+    addRoomFile('private.md');
+    session.addContextAttachment({ kind: 'text', origin: 'wizard', label: 'A note', content: 'Two', words: 1 });
+    session.addMessageAttachment({ label: 'draft.md', content: 'Three', words: 1 });
+    const before = session.getSnapshot();
+    expect(before.hasMessages).toBe(false);
+    await removeAll();
+    expect(session.getSnapshot()).toMatchObject({
+      hasMessages: false, turns: before.turns, excerpt: before.excerpt, contextAttachments: [],
+      pendingMessageAttachments: before.pendingMessageAttachments, contextRevision: before.contextRevision + 1
+    });
+    expect(runRoomOperation).toHaveBeenCalledTimes(1);
+    expect(effects.markDirty).toHaveBeenCalledTimes(1);
+    expect(effects.postSessionState).toHaveBeenCalledTimes(1);
+    expect(effects.postTurn).not.toHaveBeenCalled();
+    expect(posted(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT).map(item => item.payload))
+      .toEqual([{ requestId: 'clear-1', roomRevision: before.roomRevision, ok: true, message: 'Removed 2 context files from this room.' }]);
+    expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('removed=2'));
+    expect(log.appendLine).not.toHaveBeenCalledWith(expect.stringMatching(/private|draft\.md|A note/));
+    await removeAll();
+    expect(session.getSnapshot().contextRevision).toBe(before.contextRevision + 1);
+    expect(effects.markDirty).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['first message', 'replacement'] as const)('refuses a %s arriving before the queued operation executes', async change => {
+    addRoomFile('source.md');
+    const room = session.readRoomRevision();
+    runRoomOperation.mockImplementationOnce(async work => {
+      if (change === 'replacement') {
+        session.reset({ clearWorkingSet: true });
+        addRoomFile('replacement.md');
+      } else {
+        session.setSessionScope('open');
+        session.beginPersonaMessage('send-1', 'First message');
+      }
+      await work();
+    });
+    await removeAll(room);
+    expect(session.getSnapshot().contextAttachments.map(item => item.label))
+      .toEqual([change === 'replacement' ? 'replacement.md' : 'source.md']);
+    expect(effects.markDirty).not.toHaveBeenCalled();
+    expect(posted(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT)[0].payload).toEqual({
+      requestId: 'clear-1', roomRevision: room, ok: false,
+      message: expect.stringMatching(change === 'replacement' ? /room changed/i : /already has a message/i)
+    });
+  });
+
+  it('preserves files that arrived after confirmation and asks the writer to review the list again', async () => {
+    addRoomFile('confirmed.md');
+    runRoomOperation.mockImplementationOnce(async work => {
+      addRoomFile('arrived.md');
+      await work();
+    });
+    await removeAll();
+    expect(session.getSnapshot().contextAttachments.map(item => item.label)).toEqual(['confirmed.md', 'arrived.md']);
+    expect(effects.markDirty).not.toHaveBeenCalled();
+    expect(posted(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT)[0].payload).toMatchObject({
+      requestId: 'clear-1', ok: false, message: expect.stringMatching(/context files changed/i)
+    });
+  });
+
+  it('refuses a restored room whose messages are older than the snapshot window', async () => {
+    session.setSessionScope('open');
+    addRoomFile('keep.md');
+    session.beginPersonaMessage('sent', 'Already sent');
+    session.completeRun('sent', 'Read it.', undefined, false, 'host-1');
+    for (let i = 0; i < WORKSHOP_SNAPSHOT_TURN_WINDOW; i++) {
+      session.recordSessionMarker('resume', 'Resumed');
+    }
+    session.hydrateCommittedState(session.exportCommittedState(), { host: 'restored' }, session.getConversationBehavior());
+    const snapshot = session.getSnapshot();
+    expect(snapshot.truncatedTurns).toBeGreaterThan(0);
+    expect(snapshot.turns.every(turn => turn.kind === 'divider')).toBe(true);
+    expect(snapshot.hasMessages).toBe(true);
+    await removeAll();
+    expect(session.getSnapshot().contextAttachments).toEqual(snapshot.contextAttachments);
+    expect(posted(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT)[0].payload.ok).toBe(false);
+    expect(effects.markDirty).not.toHaveBeenCalled();
   });
 
   it('refreshes a wizard-picked file from its on-disk source without making it editable', async () => {
