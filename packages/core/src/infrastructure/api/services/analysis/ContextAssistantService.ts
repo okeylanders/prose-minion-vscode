@@ -16,7 +16,7 @@
  * - Provides clean extension point for context features
  */
 
-import { fileURLToPath } from 'url';
+import { fileURLToPath, URL } from 'url';
 import { TextDecoder } from 'util';
 import * as path from 'path';
 import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
