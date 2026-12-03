@@ -83,8 +83,8 @@ export class CadenceListenRoute {
         return;
       }
       this.offer = priced.plan;
-      const { planKey, model, usd } = priced.plan;
-      this.estimate({ requestId, snapshotId, status: 'ready', planKey, model, usd });
+      const { planKey, model, estimatedOutputTokens, usd } = priced.plan;
+      this.estimate({ requestId, snapshotId, status: 'ready', planKey, model, estimatedOutputTokens, usd });
     } catch {
       if (this.planning === generation) { this.estimate({ requestId, snapshotId, status: 'refused', reason: 'unavailable' }); }
     }

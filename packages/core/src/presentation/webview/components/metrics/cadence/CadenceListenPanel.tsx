@@ -63,7 +63,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
   const followedModel = models.modelSelections.assistant;
   const followedLabel = models.modelOptions.find(option => option.id === followedModel)?.label ?? followedModel;
   return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Listen">
-    <p className="pm-cad-hint">A model reads the passage and its measures, and says where the rhythm serves the moment and where it works against it.</p>
+    <p className="pm-cad-hint">A model reads how the rhythm carries the story and links its findings to the measured sentences.</p>
     {showModel && <ModelSelector scope="cadence" label="Listen Model" options={models.modelOptions} value={models.modelSelections.cadence}
       onChange={models.setModelSelection} onOpenBrowser={() => models.requestModelData(true)} disabled={running}
       trigger={follows && followedLabel ? { modelLabel: followedLabel } : undefined}
@@ -77,6 +77,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then start the reading.</p>}
       {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {estimate && <div className="pm-ps-estimate"><p className="pm-ps-estimate-line">{estimate.usd === undefined ? 'No price is listed for this model.' : `${formatApproximateUsd(estimate.usd)} · 1 call`}</p>
+        {estimate.estimatedOutputTokens !== undefined && <p className="pm-ps-meta">Estimated reply: about {estimate.estimatedOutputTokens.toLocaleString('en-US')} tokens.</p>}
         <p className="pm-ps-meta" id={sourceId}><span>Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</span><br />
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
     </>}

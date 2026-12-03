@@ -8,7 +8,7 @@ import type { AppMessagePort } from '../../ports/AppMessagePort';
 
 export type CadenceListenPlan =
   | { status: 'idle' | 'pricing' }
-  | { status: 'ready'; model: string; usd?: number }
+  | { status: 'ready'; model: string; estimatedOutputTokens?: number; usd?: number }
   | { status: 'refused'; reason: CadenceListenEstimateRefusal };
 
 export type CadenceClaimFilter = 'all' | CadenceListenStance;
@@ -114,7 +114,7 @@ export function useCadenceListen({ vscode, nextId, canStart, measurement, model,
       setPlan({ status: 'refused', reason: payload.reason });
     } else if (!model || model === payload.model) {
       offer.current = { planKey: payload.planKey, snapshotId: payload.snapshotId };
-      setPlan({ status: 'ready', model: payload.model, usd: payload.usd });
+      setPlan({ status: 'ready', model: payload.model, estimatedOutputTokens: payload.estimatedOutputTokens, usd: payload.usd });
     } else if (confirmedModel === model) {
       // A confirmed selection may cross a plan already in flight. Retry once after confirmation.
       if (retriedModel.current) { setPlan({ status: 'refused', reason: 'unavailable' }); }

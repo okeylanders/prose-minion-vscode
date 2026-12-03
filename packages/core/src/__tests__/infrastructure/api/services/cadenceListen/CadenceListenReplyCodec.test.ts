@@ -3,6 +3,7 @@ import { CadenceSnapshots, type CadenceSnapshotRecord } from '@/application/serv
 import { CadenceService } from '@services/measurement/CadenceService';
 import { decodeCadenceListenReply } from '@services/cadenceListen/CadenceListenReplyCodec';
 import { cadenceListenPhrasingFault } from '@services/cadenceListen/cadenceListenPhrasing';
+import { CADENCE_LISTEN_SECTION_KINDS } from '@shared/types/cadenceListenReport';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { buildCadenceTestAsset } from '@/__tests__/tools/measure/cadence/cadenceTestAsset';
 
@@ -39,11 +40,16 @@ it('reads the shipped example using the original dictionary and scans its one su
   const read = await decode(reply);
   expect(read.status).toBe('read');
   if (read.status !== 'read') { throw new Error(read.reason); }
-  expect(read).toMatchObject({ cutoff: false, dropped: 0, completeClaims: 4, ignoredFields: 0 });
+  expect(read).toMatchObject({ cutoff: false, dropped: 0, completeClaims: 5, ignoredFields: 0 });
   expect(read.claims.map(c => c.evidence)).toEqual([
     'Twin · S2 matches S1 · 8 syllables each', 'Pileup · cramped + script · 6 consonants',
-    'Ending · weak', 'Syllables · S6 13 · S7 4'
+    'Ending · weak', 'Syllables · S6 13 · S7 4', 'Breaths · 10 · 2 · 9 syllables'
   ]);
+  expect(read.sections.map(section => section.kind)).toEqual(CADENCE_LISTEN_SECTION_KINDS);
+  for (const section of read.sections) {
+    expect(section.claims.length).toBeGreaterThan(0);
+    for (const citation of section.claims) { expect(read.claims[citation - 1]).toBeDefined(); }
+  }
   expect(scan.mock.calls).toEqual([['Her name was on the front.']]);
   expect(read.claims[2].line).toMatchObject({ text: 'Her name was on the front.', stress: '011001', terminal: 'stressed', syllables: 6 });
 });
@@ -88,6 +94,70 @@ it('recovers only complete claims when a length stop cuts a fenced response at e
     expect(await decode(raw, true)).toMatchObject({ status: 'failed', reason: 'cutoffEmpty' });
   }
   expect(scan).not.toHaveBeenCalled();
+});
+
+describe('checked passage sections', () => {
+  const section = { kind: 'verdict', text: 'The hush leaves the narrator waiting.', claims: [1] };
+
+  it('maps original citations to the surviving claims and preserves the first valid section of each kind in report order', async () => {
+    const result = await decode(frame([null, basic, null, against], { sections: [
+      { ...section, kind: 'voice', claims: [2, 4] },
+      { ...section, claims: [1, 2] },
+      { ...section, claims: [4], invented: 'ignore' },
+      { ...section, claims: [2], text: 'An alternative verdict.' },
+      { ...section, kind: 'movement', claims: [2] },
+      { ...section, kind: 'drama', claims: [2] }
+    ] }));
+    expect(result).toMatchObject({ status: 'read', dropped: 2, completeClaims: 4, ignoredFields: 1, sections: [
+      { kind: 'verdict', text: section.text, claims: [2] },
+      { kind: 'movement', text: section.text, claims: [1] },
+      { kind: 'voice', text: section.text, claims: [1, 2] }
+    ] });
+    if (result.status !== 'read') { throw new Error(result.reason); }
+    expect(Object.keys(result.sections[0]).sort()).toEqual(['claims', 'kind', 'text']);
+    expect(result.claims.map(claim => claim.stance)).toEqual(['serves', 'works-against']);
+  });
+
+  it('omits ungrounded, malformed or over-ceiling citations without losing the legacy findings', async () => {
+    const { claimsCeiling } = PROMPT_BUDGETS.cadence.listen;
+    const invalid = [undefined, null, [], [0], [-1], [1.5], ['1'], [true], [1, 1], [1, 2, 1],
+      [claimsCeiling + 1], [1, claimsCeiling + 1], Array(claimsCeiling + 1).fill(1)];
+    const findings = Array(claimsCeiling + 1).fill(basic);
+    const result = await decode(frame(findings, { sections: [
+      null, {}, { ...section, kind: '__proto__' }, { ...section, text: null },
+      ...invalid.map(claims => ({ ...section, claims }))
+    ] }));
+    expect(result).toMatchObject({ status: 'read', completeClaims: claimsCeiling + 1, dropped: 1, sections: [] });
+    expect(await decode(frame([], { sections: [section] }))).toMatchObject({ status: 'read', claims: [], sections: [] });
+    for (const sections of [undefined, false, 'invalid', { verdict: section }]) {
+      expect(await decode(frame([basic], { sections }))).toMatchObject({ status: 'read', claims: [expect.any(Object)], sections: [] });
+    }
+  });
+
+  it('applies the same quotation, prose and length checks without measuring section text as a suggested line', async () => {
+    const invalid = ['Three weak beats carry it.', 'The brilliant writer waits.', 'The phrase lands, then move on.',
+      'The word ‘unwritten’ returns.', 'The word ‘saucer returns.'];
+    const { sectionWords, safetyMultiple } = PROMPT_BUDGETS.cadence.listen;
+    const words = Array(sectionWords * safetyMultiple).fill('quiet').join(' ');
+    const result = await decode(frame([basic], { sections: [
+      ...invalid.map(text => ({ ...section, text })),
+      { ...section, kind: 'voice', text: 'The word ‘saucer’ returns.' }, { ...section, text: words + ' again' }
+    ] }));
+    expect(result).toMatchObject({ status: 'read', dropped: 0, sections: [
+      { ...section, text: words + '…' }, { ...section, kind: 'voice', text: 'The word ‘saucer’ returns.' }
+    ] });
+    expect(scan).not.toHaveBeenCalled();
+  });
+
+  it('withholds a passage-wide reading on a length stop, even when a whole section precedes the unfinished member', async () => {
+    const sections = JSON.stringify([section]);
+    const claims = JSON.stringify([basic]);
+    const partialClaim = open + '{"version":1,"sections":' + sections + ',"claims":[' + JSON.stringify(basic) + ',{"who":"unfin';
+    const partialSection = open + '{"version":1,"claims":' + claims + ',"sections":[' + JSON.stringify(section) + ',{"kind":"vo';
+    for (const raw of [frame([basic], { sections: [section] }), partialClaim, partialSection]) {
+      expect(await decode(raw, true)).toMatchObject({ status: 'read', cutoff: true, completeClaims: 1, sections: [], claims: [expect.any(Object)] });
+    }
+  });
 });
 
 it('projects stress, sags and breaths from the frozen passage, including its unknown beats', async () => {

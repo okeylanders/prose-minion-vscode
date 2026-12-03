@@ -1,5 +1,8 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import type { CadenceListenClaim, CadenceListenLine } from '@messages/cadenceListen';
+import {
+  CADENCE_LISTEN_SECTION_KINDS, type CadenceListenClaim, type CadenceListenLine,
+  type CadenceListenSection, type CadenceListenSectionKind
+} from '@shared/types/cadenceListenReport';
 import type { CadenceDrawingSentence, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import { ModelJsonParseError, parseModelJson, salvageModelJson } from '@parsers/ModelJsonRepair';
 import { passageSearchComparableText, passageSearchQuotedSpans } from '../search/passage/PassageSearchOrganizeChecks';
@@ -9,7 +12,8 @@ import { cadenceListenEvidence } from './cadenceListenEvidence';
 const open = '===CADENCE_LISTEN_V1===';
 const close = '===END_CADENCE_LISTEN_V1===';
 const limits = PROMPT_BUDGETS.cadence.listen;
-const rootFields = new Set(['version', 'claims']);
+const rootFields = new Set(['version', 'claims', 'sections']);
+const sectionFields = new Set(['kind', 'text', 'claims']);
 const claimFields = new Set(['sentences', 'measure', 'stance', 'moment', 'who', 'reading', 'suggestion', 'line']);
 const measures = ['syllables', 'stress', 'twin', 'sags', 'terminal', 'breaths', 'pileups'] as const;
 
@@ -17,7 +21,7 @@ type Rejection = 'malformed' | 'citation' | 'measure' | 'figure' | 'forbidden' |
 type Tally = Partial<Record<Rejection, number>>;
 type MeasureLine = (text: string) => Promise<CadenceListenLine | undefined>;
 export type CadenceListenDecoded = {
-  readonly status: 'read'; readonly claims: readonly CadenceListenClaim[]; readonly dropped: number;
+  readonly status: 'read'; readonly claims: readonly CadenceListenClaim[]; readonly sections: readonly CadenceListenSection[]; readonly dropped: number;
   readonly ignoredFields: number; readonly completeClaims: number; readonly cutoff: boolean; readonly droppedByReason: Tally;
 } | { readonly status: 'failed'; readonly reason: 'unreadable' | 'allInvalid' | 'cutoffEmpty'; readonly droppedByReason: Tally };
 
@@ -133,6 +137,30 @@ async function checkClaim(
     evidence, suggestion: suggestion?.text ?? null, line };
 }
 
+/** Input citations number the model's original claim array, including rejected entries. */
+function checkedSections(raw: unknown, displayedOrdinals: ReadonlyMap<number, number>, passage: string) {
+  const byKind = new Map<CadenceListenSectionKind, CadenceListenSection>();
+  let ignoredFields = 0;
+  if (Array.isArray(raw) && displayedOrdinals.size) {
+    for (const item of raw) {
+      if (!record(item)) { continue; }
+      ignoredFields += ignored(item, sectionFields);
+      const kind = CADENCE_LISTEN_SECTION_KINDS.find(value => value === item.kind);
+      if (!kind || byKind.has(kind) || !Array.isArray(item.claims) || !item.claims.length || item.claims.length > displayedOrdinals.size) { continue; }
+      const claims: number[] = [];
+      for (const ordinal of item.claims) {
+        const displayed = displayedOrdinals.get(ordinal);
+        if (displayed === undefined || claims.includes(displayed)) { break; }
+        claims.push(displayed);
+      }
+      if (claims.length !== item.claims.length) { continue; }
+      const text = prose(item.text, limits.sectionWords, passage);
+      if (typeof text !== 'string') { byKind.set(kind, { kind, text: text.text, claims }); }
+    }
+  }
+  return { sections: CADENCE_LISTEN_SECTION_KINDS.flatMap(kind => byKind.get(kind) ?? []), ignoredFields };
+}
+
 /** Frame, check and project the reading. No unverified model numbers or field names leave this boundary. */
 export async function decodeCadenceListenReply(
   content: string, cutOff: boolean, snapshot: CadenceSnapshotRecord, measureLine: MeasureLine
@@ -145,17 +173,24 @@ export async function decodeCadenceListenReply(
   const byId = new Map(snapshot.sentences.map((row, order) => [row.id, { row, order }]));
   let ignoredFields = ignored(root, rootFields);
   const claims: CadenceListenClaim[] = [];
-  for (const item of root.claims) {
+  const displayedOrdinals = new Map<number, number>();
+  for (const [index, item] of root.claims.entries()) {
     if (record(item)) { ignoredFields += ignored(item, claimFields); }
     let claim: CadenceListenClaim | Rejection;
     if (claims.length >= limits.claimsCeiling) { claim = 'ceiling'; }
     else if (!record(item)) { claim = 'malformed'; }
     else { claim = await checkClaim(item, byId, passage, measureLine); }
     if (typeof claim === 'string') { droppedByReason[claim] = (droppedByReason[claim] ?? 0) + 1; }
-    else { claims.push(claim); }
+    else {
+      claims.push(claim);
+      displayedOrdinals.set(index + 1, claims.length);
+    }
   }
   const completeClaims = root.claims.length;
   if (!claims.length && completeClaims) { return { status: 'failed', reason: 'allInvalid', droppedByReason }; }
   if (cutOff && !completeClaims) { return { status: 'failed', reason: 'cutoffEmpty', droppedByReason }; }
-  return { status: 'read', claims, dropped: completeClaims - claims.length, ignoredFields, completeClaims, cutoff: cutOff, droppedByReason };
+  // A partial response can retain individual witnesses, but cannot establish the whole-passage reading.
+  const report = checkedSections(cutOff ? undefined : root.sections, displayedOrdinals, passage);
+  return { status: 'read', claims, sections: report.sections, dropped: completeClaims - claims.length,
+    ignoredFields: ignoredFields + report.ignoredFields, completeClaims, cutoff: cutOff, droppedByReason };
 }

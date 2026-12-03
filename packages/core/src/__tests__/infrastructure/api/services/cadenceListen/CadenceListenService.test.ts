@@ -22,7 +22,7 @@ const record: CadenceSnapshotRecord = {
 };
 const claim = { sentences: ['F1:S1'], measure: 'terminal', moment: 'The visitor waits.', who: 'The visitor',
   stance: 'works-against', reading: 'The ending sounds firm.', suggestion: 'The ending could fall quietly.', line: null };
-const frame = (claims: unknown[]) => '===CADENCE_LISTEN_V1===\n' + JSON.stringify({ version: 1, claims }) + '\n===END_CADENCE_LISTEN_V1===';
+const frame = (claims: unknown[], sections?: unknown[]) => '===CADENCE_LISTEN_V1===\n' + JSON.stringify({ version: 1, claims, sections }) + '\n===END_CADENCE_LISTEN_V1===';
 const reply = { content: frame([claim]), finishReason: 'stop' };
 /** Exercise the inclusive Listen boundary with a passage counted and scanned by the free service. */
 async function measuredPassage(count: number): Promise<CadenceSnapshotRecord> {
@@ -89,18 +89,41 @@ describe('Cadence Listen at the provider boundary', () => {
     const plan = await h.plan();
     expect(h.send).not.toHaveBeenCalled();
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
-    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + 700 * 0.02);
-    expect(Object.keys(plan).sort()).toEqual(['model', 'planKey', 'snapshotId', 'usd']);
+    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + 959 * 0.02);
+    expect(Object.keys(plan).sort()).toEqual(['estimatedOutputTokens', 'model', 'planKey', 'snapshotId', 'usd']);
     const press = () => h.service.run(plan, new AbortController().signal, () => true);
     const reading = press();
     expect(await press()).toEqual({ status: 'priceChanged' });
     expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, measurementIdentity: record.measurementIdentity, cutoff: false,
       completeClaims: 1, dropped: 0, ignoredFields: 0, claims: [{ evidence: expect.any(String), sentences: ['F1:S1'] }] } });
     expect(h.send).toHaveBeenCalledTimes(1);
-    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 3000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
+    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 8000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
     expect(h.prompts.loadPrompts).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|Private system|visitor waits|draft\.md|The ending/);
     expect(h.conversations.getActiveConversationCount()).toBe(0);
+  });
+
+  it('delivers passage-level sections with the validated finding ordinals', async () => {
+    const h = setup();
+    const verdict = { kind: 'verdict', text: 'The firm ending holds the visitor in place.', claims: [2] };
+    h.send.mockResolvedValueOnce({ content: frame([{ ...claim, sentences: ['absent'] }, claim], [verdict]), finishReason: 'stop' });
+    expect(await h.press()).toMatchObject({ status: 'read', reading: {
+      dropped: 1, claims: [expect.objectContaining({ sentences: ['F1:S1'] })], sections: [{ ...verdict, claims: [1] }]
+    } });
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('scales the quoted reply with the frozen passage and bounds the estimate independently of the generation limit', async () => {
+    const h = setup();
+    const quote = async (words: number, sentenceCount: number) => {
+      h.hold({ ...record, source: { ...record.source, words }, sentences: Array(sentenceCount).fill(record.sentences[0]) });
+      return (await h.plan()).estimatedOutputTokens;
+    };
+    const short = await quote(30, 2);
+    expect(await quote(300, 2)).toBeGreaterThan(short);
+    expect(await quote(30, 6)).toBeGreaterThan(short);
+    expect(await quote(1500, 150)).toBe(4200);
+    expect(h.send).not.toHaveBeenCalled();
   });
 
   it('refuses missing credentials, expired or changed snapshots, and 1,501 words without any call; 1,500 can run with no listed price', async () => {

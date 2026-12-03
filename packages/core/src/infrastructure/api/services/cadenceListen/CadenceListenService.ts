@@ -18,6 +18,7 @@ export interface CadenceListenPlan {
   readonly planKey: string;
   readonly model: string;
   readonly snapshotId: string;
+  readonly estimatedOutputTokens: number;
   readonly usd?: number;
 }
 
@@ -88,8 +89,13 @@ export class CadenceListenService {
       const price = facts.pricing && { ...facts.pricing };
       const userMessage = buildCadenceListenRequest(record);
       const inputTokens = estimateRequestTokens([{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }]);
-      const usd = price && (inputTokens * price.promptUsdPerToken + bounds.typicalOutputTokens * price.completionUsdPerToken);
-      const plan = Object.freeze({ model, snapshotId, planKey: randomUUID(), ...(usd !== undefined ? { usd } : {}) });
+      // The sectioned report has a fixed overhead, with more room for evidence on longer passages.
+      // This estimates cost only. The reading has the full reply budget regardless of passage length.
+      const rates = bounds.estimate;
+      const estimatedOutputTokens = Math.min(rates.maxTokens,
+        rates.baseTokens + rates.perWord * record.source.words + rates.perSentence * record.sentences.length);
+      const usd = price && (inputTokens * price.promptUsdPerToken + estimatedOutputTokens * price.completionUsdPerToken);
+      const plan = Object.freeze({ model, snapshotId, estimatedOutputTokens, planKey: randomUUID(), ...(usd !== undefined ? { usd } : {}) });
       this.plans.set(plan, { record, engine, lifetime, systemMessage, userMessage, options, completion, price });
       return { status: 'ready', plan };
     } catch {
@@ -154,7 +160,7 @@ export class CadenceListenService {
       if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason }; }
       const { claims, cutoff, completeClaims, ignoredFields, dropped } = decoded;
       return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity,
-        measurementIdentity: held.record.measurementIdentity, claims, cutoff, completeClaims, ignoredFields, dropped } };
+        measurementIdentity: held.record.measurementIdentity, sections: decoded.sections, claims, cutoff, completeClaims, ignoredFields, dropped } };
     } catch {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }

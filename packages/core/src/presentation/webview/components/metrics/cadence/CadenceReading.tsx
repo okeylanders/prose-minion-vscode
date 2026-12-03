@@ -3,6 +3,7 @@ import type { CadenceListenLine, CadenceListenReading, CadenceListenStance } fro
 import { TabBar } from '../../shared/TabBar';
 import { cadenceWordGaps, shortId, stressName, syllables } from './CadenceSentenceFacts';
 import { CadenceBeat } from './CadenceSentences';
+import { CadenceReadingReport } from './CadenceReadingReport';
 
 export type ClaimFilter = 'all' | CadenceListenStance;
 interface ReadingProps {
@@ -31,6 +32,7 @@ const SuggestedLine = ({ line }: { line: CadenceListenLine }) => {
 
 export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, setFilter, lit, onToggle, onSentence }: ReadingProps) => {
   const { claims, dropped, cutoff, completeClaims } = reading;
+  const hasReport = !!reading.sections?.length;
   const [roving, setRoving] = React.useState(1);
   const list = React.useRef<HTMLOListElement>(null);
   const earlierId = React.useId();
@@ -45,12 +47,16 @@ export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, set
     event.preventDefault();
     list.current?.children[destination]?.querySelector<HTMLButtonElement>('.pm-cad-claim-show')?.focus();
   }
-  return <section className="result-box pm-cad-view" aria-label="Cadence reading"><div className="pm-cad-claims-head">
-    <h3>{claims.length ? `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'}` : 'No claims'}</h3>
-    <p>{claims.length > 0 && `${serves} ${serves === 1 ? 'serves' : 'serve'} · ${against} ${against === 1 ? 'works' : 'work'} against · `}{modelLabel}</p></div>
+  const findingsHeader = <div className="pm-cad-claims-head">
+      <h3>{hasReport ? 'Detailed findings' : claims.length ? `${claims.length} ${claims.length === 1 ? 'claim' : 'claims'}` : 'No claims'}</h3>
+      <p>{claims.length > 0 && `${serves} ${serves === 1 ? 'serves' : 'serve'} · ${against} ${against === 1 ? 'works' : 'work'} against · `}{modelLabel}</p>
+    </div>;
+  return <section className="result-box pm-cad-view" aria-label="Cadence reading">
+    {!hasReport && findingsHeader}
     {earlier && <p id={earlierId} className="pm-cad-hint">{earlierNotice}</p>}
     {cutoff && <p className="pm-ps-refusal">The reply was cut off at its length limit. {completeClaims} {completeClaims === 1 ? 'claim was' : 'claims were'} read whole. Anything after them is missing.</p>}
     {dropped > 0 && <p className="pm-cad-hint">{dropped} {dropped === 1 ? "claim was left out: it didn't" : "claims were left out: they didn't"} match the measures.</p>}
+    {hasReport && <><CadenceReadingReport reading={reading} earlierNoticeId={earlier ? earlierId : undefined} onSentence={onSentence} />{findingsHeader}</>}
     {!claims.length && <div className="pm-cad-quiet">The reading found no place in this passage where the rhythm stands out, for the moment or against it. That is a common answer: most sentences are simply sentences.</div>}
     {claims.length > 5 && <TabBar<ClaimFilter> ariaLabel="Show claims" className="pm-cad-filter" activeTab={filter} onTabChange={setFilter}
       tabs={[{ id: 'all', label: `All ${claims.length}` }, { id: 'serves', label: `Serves ${serves}` }, { id: 'works-against', label: `Works against ${against}` }]} />}
@@ -62,7 +68,7 @@ export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, set
       return <li key={ordinal} value={ordinal} className={`pm-cad-claim ${claim.stance === 'serves' ? 'serves' : 'against'}${isLit ? ' is-lit' : ''}`}>
         <div className="pm-cad-claim-head"><button type="button" className="pm-cad-claim-show" aria-label={`${stance}, claim ${ordinal}`} data-cadence-claim={ordinal}
           tabIndex={tabIndex} onFocus={() => setRoving(ordinal)} onKeyDown={e => move(e, i)} aria-disabled={earlier} aria-describedby={earlier ? earlierId : undefined}
-          aria-pressed={isLit} onClick={() => { if (!earlier) { onToggle(ordinal); } }}><span className="pm-cad-stance-mark" aria-hidden="true" />{stance}</button>
+          aria-pressed={isLit} onClick={() => { if (!earlier) { onToggle(ordinal); } }}><span className="pm-cad-stance-mark" aria-hidden="true" />{hasReport && <span className="pm-cad-finding-number" aria-hidden="true">{ordinal}.</span>}{stance}</button>
           <span className="pm-cad-chips">{claim.sentences.map(id => <button type="button" className="pm-cad-id" key={id} tabIndex={tabIndex} aria-disabled={earlier}
             aria-describedby={earlier ? earlierId : undefined} onClick={() => { if (!earlier) { onSentence(ordinal, id); } }}>{shortId(id)}</button>)}</span></div>
         <p className="pm-cad-measure"><b>{measure}</b>{figures.length > 0 && ` · ${figures.join(' · ')}`}</p>

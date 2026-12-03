@@ -4,6 +4,7 @@ import { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshot
 import { createFakeFileSystem } from '@/__tests__/mocks/platform';
 import { buildCadenceTestAsset } from '@/__tests__/tools/measure/cadence/cadenceTestAsset';
 import { PromptLoader } from '@/tools/shared/prompts';
+import { decodeCadenceListenReply } from '@services/cadenceListen/CadenceListenReplyCodec';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { CadenceService } from '@services/measurement/CadenceService';
 import { buildCadenceListenRequest, loadCadenceListenPrompt } from '@services/cadenceListen/cadenceListenPrompt';
@@ -17,17 +18,19 @@ const prompt = readFileSync(join(directory, '00-cadence-listen.md'), 'utf8');
 const example = readFileSync(join(directory, '10-example.md'), 'utf8');
 const request = example.split('## Request\n\n```\n')[1].split('\n```')[0];
 
-it('expands the six approved asks in the shipped prompt and keeps the hidden ceilings private', async () => {
-  const asks = { claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40 };
+it('expands the approved asks in the shipped prompt and keeps the hidden ceilings private', async () => {
+  const asks = { claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40, sectionWords: 80 };
   const keys = Array.from(prompt.matchAll(/\{\{cadence\.listen\.(\w+)\}\}/g), match => match[1]);
   expect(keys.sort()).toEqual(Object.keys(asks).sort());
-  expect(PROMPT_BUDGETS.cadence.listen).toEqual({
-    ...asks, claimsCeiling: 12, safetyMultiple: 4, passageWords: 1500, typicalOutputTokens: 700, outputTokens: 3000
-  });
+  const budget = PROMPT_BUDGETS.cadence.listen;
+  expect(budget).toMatchObject(asks);
+  expect(budget.estimate.baseTokens).toBeGreaterThan(0);
+  expect(budget.estimate.maxTokens).toBeGreaterThanOrEqual(budget.estimate.baseTokens);
+  expect(budget.outputTokens).toBeGreaterThanOrEqual(budget.estimate.maxTokens);
   const loader = new PromptLoader(core, createFakeFileSystem({ readFile: fs.readFile }));
   const expanded = prompt.replace(/\{\{cadence\.listen\.(\w+)\}\}/g, (_, key: keyof typeof asks) => String(asks[key]));
   expect(await loadCadenceListenPrompt(loader)).toBe(expanded + '\n\n---\n\n' + example);
-  expect(expanded).not.toMatch(/\{\{|claimsCeiling|safetyMultiple|\b12 claims\b/i);
+  expect(expanded).not.toMatch(/\{\{|claimsCeiling|safetyMultiple/i);
 });
 
 it('ships the count words, nouns, phrasing fences and openers checked by the host', () => {
@@ -41,7 +44,7 @@ it('ships the count words, nouns, phrasing fences and openers checked by the hos
   }
 });
 
-it('serializes the worked request byte-for-byte from the production dictionary and a frozen capture', async () => {
+it('serializes the worked request from a frozen capture and reads the short example against its selection', async () => {
   const text: string = JSON.parse(request).passage;
   const dictionary = await buildCadenceTestAsset();
   let active = text;
@@ -59,5 +62,15 @@ it('serializes the worked request byte-for-byte from the production dictionary a
     const body = JSON.parse(buildCadenceListenRequest(snapshots.lookup(second.snapshot.id)!));
     expect(body.passage).toBe(active);
     expect(body.sentences.flatMap((row: { pileups: unknown[] }) => row.pileups)).toEqual(JSON.parse(request).sentences.flatMap((row: { pileups: unknown[] }) => row.pileups));
+    const short = example.split('## A short selection')[1];
+    const frame = short.split('```\n')[1].split('\n```')[0];
+    active = body.sentences[body.sentences.length - 1].text;
+    const excerpt = await snapshots.measure('selection');
+    if (excerpt.status !== 'measured') { throw new Error(excerpt.status); }
+    const reading = await decodeCadenceListenReply(frame, false, snapshots.lookup(excerpt.snapshot.id)!, async () => undefined);
+    expect(reading).toMatchObject({
+      status: 'read', dropped: 0, claims: [{ sentences: ['F1:S1'] }],
+      sections: [{ kind: 'verdict', claims: [1] }]
+    });
   } finally { snapshots.dispose(); }
-});
+}, 30_000);

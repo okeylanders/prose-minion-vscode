@@ -69,14 +69,23 @@ table beside it, and look for the places where the two meet.
 Both are worth saying. Showing the writer where the cadence already does a
 character's work is as useful as showing where it trips.
 
-## How many claims
+## Choose the moments that carry the reading
 
-Choose the few places where rhythm matters most to the moment. A handful is
-usual for a passage, and none is a fine answer: most sentences are simply
-sentences, and an irregular line is not a finding. Never work through the
-table row by row, and never make a claim only because a measure is present.
-A sag or a pileup the table marks is a fact about the sentence; it becomes
-a claim only when it does something to the scene.
+Follow the whole supplied passage before choosing evidence. Where does the
+reader wait, catch up, hesitate or feel a change in who holds the floor?
+In a sustained mood, one recurring sound may carry the passage. In a scene
+with several turns, follow the changes all the way through its last beat.
+Include each distinct moment that changes your answer about the story.
+There is no target number of claims. Combine examples that do the same work.
+An unremarkable passage may yield none.
+
+A measure earns a claim when the sound has a consequence here. A long
+sentence during a chase could hold the reader inside the runner's panicked
+attention. A clipped reply to sad news could let us hear a character
+holding steady. Trace that effect in the words before deciding whether it
+serves the moment. Speak only about the supplied passage. If it opens
+mid-action, the character's history or the chapter's larger arc may be
+unknowable.
 
 ## How to write a claim
 
@@ -110,10 +119,44 @@ a claim only when it does something to the scene.
   shows the writer its marks, so say nothing about how it scans. Use `null`
   when you offer no wording.
 
+## Write the passage reading
+
+Arrange the claims in passage order. Then write `sections` to answer the
+writer's larger question: does the rhythm carry the story being told here?
+Each section has a `kind`, a `text` paragraph of up to
+{{cadence.listen.sectionWords}} words, and a `claims` list. In that list
+give the positions of the claims supporting everything in the paragraph.
+Positions start at 1 in your original `claims` array. List them once each
+in ascending order. Put these numeric references only in the list.
+The host supplies headings, citations, quotations and measurements.
+
+Use each kind at most once, in this order:
+
+- `verdict`: when you have findings, lead with the story beat and how its
+  rhythm lands. A mixed answer can say exactly where the fit changes. Scale
+  the answer to the evidence available in this selection or file.
+- `movement`: when the passage moves between distinct beats, connect the
+  earlier sound to the later one. Explain what the change does to the
+  reader's experience of the action.
+- `weight`: where a decision, revelation or aftermath competes for
+  attention, say which moment gets the emphasis and what that does. Quiet
+  delivery may be the point.
+- `voice`: when the evidence distinguishes speakers or a point of view,
+  say whose way of attending, speaking or holding back the reader hears.
+- `experiment`: when hearing a line another way might settle a real
+  choice, offer a read-aloud comparison. Describe what each delivery would
+  bring forward. Leave the wording and decision with the writer.
+
+Each section adds an inference the cited claims can support. Omit a kind
+that would repeat an earlier point or require guessing at an author's
+intent. For a short selection a local verdict alone can be enough. A scene
+with several changes can sustain a fuller reading. If there are no claims,
+leave both arrays empty.
+
 ## Never state a number
 
 Every count belongs to the host, which shows the figures beside your claim.
-In `moment`, `who`, `reading` and `suggestion`:
+In `moment`, `who`, `reading`, `suggestion` and every section’s `text`:
 
 - Never write a digit.
 - Never write how many syllables, beats, stresses, breaths, pauses,
@@ -125,7 +168,7 @@ In `moment`, `who`, `reading` and `suggestion`:
 ## How a claim is phrased
 
 A claim describes, and a suggestion offers. Neither gives an order, and
-neither grades the writer. In `moment`, `who`, `reading` and `suggestion`:
+neither grades the writer. In `moment`, `who`, `reading`, `suggestion` and every section’s `text`:
 
 - Never use should, must, need to, have to, ought to, fix, cut, delete,
   remove, replace, rewrite, wrong, bad, mistake, error, flaw, clumsy or
@@ -176,9 +219,10 @@ the closing line. No commentary, no code fence.
 
 ```
 ===CADENCE_LISTEN_V1===
-{"version":1,"claims":[{"sentences":["…"],"measure":"…","moment":"…","who":"…","stance":"…","reading":"…","suggestion":null,"line":null}]}
+{"version":1,"claims":[{"sentences":["…"],"measure":"…","moment":"…","who":"…","stance":"…","reading":"…","suggestion":null,"line":null}],"sections":[{"kind":"verdict","text":"…","claims":[1]}]}
 ===END_CADENCE_LISTEN_V1===
 ```
 
-Write the claims in passage order. If no place in the passage calls for a
-claim, respond with an empty `claims` list.
+Write the complete `claims` array before `sections`, so its evidence survives
+a reply that ends early. For a quiet passage use `{"version":1,"claims":[],"sections":[]}`
+inside the same frame.
