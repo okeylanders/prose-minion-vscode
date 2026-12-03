@@ -9,18 +9,21 @@ function launch() {
   return chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 }
 
-async function openWorkshop(browser, { width, theme, height = 920, platform }) {
+async function openWebview(browser, { width, theme, height = 920, platform }, surface) {
   const page = await browser.newPage({ viewport: { width, height }, colorScheme: theme });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const light = theme === 'light';
+  const background = light ? '#ffffff' : '#1e1e1e';
+  const rootAttrs = surface === 'workshop' ? 'data-pm-surface="workshop" data-pm-frame="fulltab"' : '';
   await page.setContent(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>html, body, #root { height: 100%; margin: 0 }
-    body { background: ${light ? '#fff' : '#1e1e1e'}; --vscode-font-family: sans-serif;
+    body { background: ${background}; --vscode-editor-background: ${background}; --vscode-font-family: sans-serif;
+           --vscode-descriptionForeground: ${light ? '#616161' : '#9d9d9d'};
            --vscode-foreground: ${light ? '#333' : '#ccc'} }</style></head>
     <body class="vscode-${theme}" data-vscode-theme-kind="vscode-${theme}">
-    <div id="root" data-pm-surface="workshop" data-pm-frame="fulltab"></div></body></html>`);
+    <div id="root" ${rootAttrs}></div></body></html>`);
   await page.evaluate(platform => {
     if (platform) Object.defineProperty(navigator, 'platform', { value: platform });
     let state;
@@ -32,9 +35,16 @@ async function openWorkshop(browser, { width, theme, height = 920, platform }) {
     window.proseMinionAssets = { vhsLoadingGif: '', loadingGifs: [], loadingGifList: [], loadingGifCredits: {}, noticeShots: {} };
   }, platform);
   await page.addScriptTag({ path: bundle });
-  await page.waitForFunction(() => window.posted.some(m => m.type === 'workshop_request_session'));
+  if (surface === 'workshop') {
+    await page.waitForFunction(() => window.posted.some(m => m.type === 'workshop_request_session'));
+  } else {
+    await page.waitForSelector('.app-container');
+  }
   return { page, errors };
 }
+
+const openWorkshop = (browser, options) => openWebview(browser, options, 'workshop');
+const openSidebar = (browser, options) => openWebview(browser, options, 'sidebar');
 
 async function post(page, type, payload) {
   await page.evaluate(message => window.postMessage(message, '*'),
@@ -57,4 +67,4 @@ function room(overrides = {}) {
   };
 }
 
-module.exports = { launch, openWorkshop, post, room };
+module.exports = { launch, openWorkshop, openSidebar, post, room };
