@@ -34,7 +34,8 @@ brief `text` paragraph (up to {{cadence.listen.sectionWords}} words) and
 `sentences` naming the measured rows that support it. Cite only the rows
 the reader needs to hear the effect. Copy their IDs once each in passage
 order. A comparison cites both sides. When quoting fragments from different
-sentences, put each in its own matching quotation marks. Each fragment must
+sentences, put each in its own matching quotation marks. Use curly or double
+marks: a straight single mark can read as an apostrophe. Each fragment must
 appear in a cited sentence. The host displays the source and all figures.
 
 Begin with a `verdict` whenever the passage supports a reading. Lead

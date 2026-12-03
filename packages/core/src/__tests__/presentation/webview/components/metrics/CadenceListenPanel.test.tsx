@@ -667,6 +667,18 @@ it('shows bounded reasons beside an all-invalid refusal and uses a neutral title
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
 });
 
+it('drops a failed reading’s alert and omission reasons once another passage is measured', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'failed', reason: 'allInvalid', droppedSections: 1,
+    sectionOmissions: [{ kind: 'verdict', reason: 'unmatchedQuote' }] });
+  expect(openEstimate().getByText('Why sections were left out', { selector: 'summary' })).toBeTruthy();
+  ui.measure(drawing('another-file', 'other text'));
+  const quote = within(screen.getByRole('region', { name: 'Listen' }));
+  expect(quote.queryByText(/couldn’t verify any report sections/)).toBeNull();
+  expect(quote.queryByText('1 report section was left out.')).toBeNull();
+  expect(quote.queryByText('Why sections were left out')).toBeNull();
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
 it('keeps a legacy omission count without showing or guessing reasons', () => {
   const ui = setup(); ui.start(); ui.done({ status: 'read', reading: reading({ droppedSections: 3 }) });
   expect(screen.getByText('3 report sections were left out.')).toBeTruthy();

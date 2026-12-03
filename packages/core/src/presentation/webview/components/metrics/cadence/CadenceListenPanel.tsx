@@ -38,7 +38,10 @@ function spokenPrice(usd: number) {
 export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
   cadence: UseCadenceReturn; models: UseModelsSettingsReturn; measuredSourceLabel: string | undefined;
 }) => {
-  const { measurement, listenPlan, listenRun, listenResult, priceChanged } = cadence;
+  const { measurement, listenPlan, listenRun } = cadence;
+  // A failed, stopped or repriced request describes the measurement it was sent for, not a later one.
+  const listenResult = cadence.listenResult?.snapshotId === measurement?.id ? cadence.listenResult : undefined;
+  const priceChanged = listenResult?.status === 'priceChanged';
   const reasonId = React.useId();
   const sourceId = React.useId();
   const running = listenRun !== 'idle';
