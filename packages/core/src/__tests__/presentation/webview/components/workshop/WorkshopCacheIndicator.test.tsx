@@ -12,7 +12,7 @@ const Footer = ({ recipientLabel, cacheRequestModelId = 'openai/gpt-5.6', estima
 }) => (
   <WorkshopComposerFooter recipientLabel={recipientLabel} openrouter={null}
     usage={{ promptTokens: 0, completionTokens: 0, totalTokens: 0 }}
-    hintId="hint" coldDescriptionId="cold-description"
+    coldDescriptionId="cold-description"
     cacheEstimate={estimatedExpiresAt === undefined ? undefined : {
       cacheRequestModelId, estimatedCacheExpiresAt: estimatedExpiresAt, coldRead
     }}
