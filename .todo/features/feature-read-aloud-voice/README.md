@@ -1,7 +1,7 @@
 # Feature #61: A Voice Model Reads the Passage Aloud
 
 **Date Identified:** 2026-12-03
-**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. V1–V5 open, with leans. Revisits #31's R6 ("No audio playback for now").
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (V2–V5 among them). Medium. V1, the provider check, is still open. Revisits #31's R6 ("No audio playback for now").
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -27,11 +27,11 @@
 
 ## Design
 
-[On-screen design](design.md). It awaits Okey's approval.
+[On-screen design](design.md). Okey approved it on 2026-12-03 and took its recommendations (its Q1–Q14).
 
 - **"Read aloud" is a fourth button in the Cadence tool.** Its panel shows the voice model, the voice, "Read with the measured rhythm" and the price, then **Generate audio**, then a player.
 - **A persona's card** is the paid-search card's shape: what will be read, the voice, the price and **Generate**, then the same player. The persona never hears the audio.
-- **The design recommends a bound of about 1,500 words** (its Q5), lower than V3's lean, and raises that "Listen" doesn't play sound (its Q1).
+- **Decided: a bound of about 1,500 words** (its Q5), which replaces V3's lean; and, since "Listen" doesn't play sound, renaming Listen before 2.18 ships if that's still possible (its Q1).
 
 ![Read aloud, priced](assets/01-priced.png)
 

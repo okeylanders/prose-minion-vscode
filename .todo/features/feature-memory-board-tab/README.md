@@ -1,7 +1,7 @@
 # Feature #63: A Memory Board Tab (Sticky Notes by Category)
 
 **Date Identified:** 2026-12-03
-**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. M1–M4 open, with leans.
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (M1–M4 among them). Medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "New tab: visualize memories: groups of post-its organized by memory category."
 
@@ -22,11 +22,11 @@
 
 ## Design
 
-[On-screen design](design.md). It awaits Okey's approval.
+[On-screen design](design.md). Okey approved it on 2026-12-03 and took its recommendations (its Q1–Q14).
 
 - **Bands, not columns:** one band per kind, its notes wrapping under it. Each kind has a color, an icon and its word on every note. Memories loaded in full come first.
 - **A note opens in a sheet** with the manager's own actions (Edit, Always load in full, Archive, Restore, Open file). Delete stays in the manager.
-- **The design uses the modal's words:** "memories", and "Always load in full" for pinned (its Q2).
+- **Decided: the modal's words,** "memories", and "Always load in full" for pinned (its Q2).
 
 ![The board](assets/01-board.png)
 
