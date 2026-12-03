@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A voice model reads the passage aloud (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #61: Read aloud in the Cadence tool, and a
+  persona's read-aloud card in the Workshop.
+
+  It links the webview's real stylesheets. Cadence's own sheet is not on
+  main yet, so cadence-as-built.css beside this file is a copy of it from
+  release/v2.18.0. Only the rules under "PROPOSED" are new. Everything
+  under "MOCKUP ONLY" is the page around the frames.
+
+  The sidebar follows the VS Code theme ([data-pm-theme="follow"]); the two
+  wrappers below stand in for VS Code's Dark Modern and Light Modern
+  variables. The Workshop is warm-dark only.
+
+  The passage is made up, with Alice-style names.
+
+  Render: node .todo/features/feature-read-aloud-voice/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/contextPathsSuggestion.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/passageSearch.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="cadence-as-built.css">
+<style>
+/* ============================================================
+   PROPOSED: the rules Read aloud would add. The player is one
+   component for the sidebar and the Workshop card, so its rules
+   use only tokens both surfaces define. Plain CSS; nothing above
+   the Chromium 114 floor.
+   ============================================================ */
+
+/* The voice: a native select under the model picker. */
+.pm-voice-field { display: grid; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--pm-text-2); }
+.pm-voice-field select {
+  min-width: 0; width: 100%; min-height: 30px; padding: 4px 8px;
+  border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input);
+  background: var(--pm-inset); color: var(--pm-text); font: inherit;
+}
+.pm-voice-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.pm-voice-inline select { width: auto; }
+
+/* "Read with the measured rhythm": a checkbox, a bold label and its caveat. */
+.pm-voice-rhythm { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-voice-rhythm input { flex: none; margin: 2px 0 0; accent-color: var(--pm-primary, var(--pm-accent)); }
+.pm-voice-rhythm b { display: block; color: var(--pm-text); font-weight: 600; }
+.pm-voice-rhythm small { display: block; font-size: 11.5px; color: var(--pm-muted); }
+.pm-voice-rhythm[aria-disabled="true"] { padding: 7px 9px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); }
+.pm-voice-rhythm[aria-disabled="true"] b { color: var(--pm-muted); }
+.pm-voice-rhythm[aria-disabled="true"] small { color: var(--pm-text-2); }
+
+/* The player: Play or Pause, a seek slider, the time, then one line of facts. */
+.pm-audio { margin: 10px 0 0; padding: 9px 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); }
+.pm-audio-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.pm-audio-play {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--pm-border-2); border-radius: 50%;
+  background: var(--pm-primary, var(--pm-accent)); color: var(--pm-primary-text, #fff); cursor: pointer;
+}
+.pm-audio-play:focus-visible, .pm-audio-seek:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-hi)); outline-offset: 2px; }
+.pm-audio-seek { position: relative; height: 16px; cursor: pointer; }
+.pm-audio-seek::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 4px; border-radius: 2px; background: var(--pm-border-2); }
+.pm-audio-seek > i { position: absolute; left: 0; top: 6px; height: 4px; border-radius: 2px; background: var(--pm-primary, var(--pm-accent)); }
+.pm-audio-seek > b { position: absolute; top: 2px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--pm-text); }
+.pm-audio-time { font: 11.5px var(--pm-mono); color: var(--pm-text-2); white-space: nowrap; }
+.pm-audio-facts { margin: 7px 0 0; font: 11px var(--pm-mono); line-height: 1.5; color: var(--pm-muted); overflow-wrap: anywhere; }
+.pm-audio-facts b { color: var(--pm-text-2); font-weight: 600; }
+.pm-audio-gone { margin: 10px 0 0; padding: 8px 10px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); font-size: 12px; line-height: 1.45; color: var(--pm-text-2); }
+.pm-audio-gone b { display: block; color: var(--pm-text); }
+
+/* The Workshop card: what will be read, quoted. */
+.pm-ws-read-aloud-card .pm-voice-quote { margin: 4px 0 0; padding-left: 9px; border-left: 2px solid var(--pm-border-2); color: var(--pm-text-2); font-size: 12.5px; line-height: 1.5; }
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames, the stand-ins for
+   VS Code's theme variables, and a stub of a Workshop reply.
+   ============================================================ */
+html, body { margin: 0; height: auto; background: #6b6b6b; overflow: auto; }
+body { padding: 24px; font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+#root { height: auto; overflow: visible; }
+.state { display: inline-flex; align-items: flex-start; gap: 14px; padding: 14px; margin: 0 0 28px; background: #6b6b6b; }
+.state-title { display: block; margin: 0 0 6px 14px; font: 600 12px ui-monospace, Menlo, monospace; color: #fff; }
+.frame-wrap { display: flex; flex-direction: column; gap: 6px; }
+.frame-cap { font: 600 11px ui-monospace, Menlo, monospace; color: #f2f2f2; }
+.frame { border-radius: 4px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.frame .app-container { height: auto; overflow: visible; }
+.frame .app-main { overflow: visible; padding: 12px; }
+.vsc-dark {
+  --vscode-editor-background: #1f1f1f; --vscode-foreground: #cccccc; --vscode-descriptionForeground: #9d9d9d;
+  --vscode-disabledForeground: #7d7d7d; --vscode-button-background: #0078d4; --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: #026ec1; --vscode-button-secondaryBackground: #313131; --vscode-button-secondaryForeground: #cccccc;
+  --vscode-textLink-foreground: #4daafc; --vscode-focusBorder: #0078d4; --vscode-testing-iconPassed: #73c991;
+  --vscode-editorWarning-foreground: #cca700; --vscode-editorError-foreground: #f14c4c;
+}
+.vsc-light {
+  --vscode-editor-background: #ffffff; --vscode-foreground: #3b3b3b; --vscode-descriptionForeground: #616161;
+  --vscode-disabledForeground: #8a8a8a; --vscode-button-background: #005fb8; --vscode-button-foreground: #ffffff;
+  --vscode-button-hoverBackground: #0258a8; --vscode-button-secondaryBackground: #e5e5e5; --vscode-button-secondaryForeground: #3b3b3b;
+  --vscode-textLink-foreground: #005fb8; --vscode-focusBorder: #005fb8; --vscode-testing-iconPassed: #388a34;
+  --vscode-editorWarning-foreground: #bf8803; --vscode-editorError-foreground: #e51400;
+}
+.frame .field-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 500; }
+.frame .model-selector-label { display: block; margin-bottom: 6px; font-size: 12px; }
+.frame .model-selector-trigger { display: flex; justify-content: space-between; width: 100%; }
+.frame .pm-ps-bar.is-indeterminate .pm-ps-bar-fill { animation: none; width: 38%; margin-left: 22%; }
+.focus-demo { outline: 2px solid var(--vscode-focusBorder, #ee7d49) !important; outline-offset: 2px; }
+/* The Workshop stub: a reply's bubble, its text, then its card. */
+.ws-frame { border-radius: 6px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.35); background: var(--pm-bg); padding: 14px; color: var(--pm-text-2); font: 13px/1.5 var(--pm-sans); }
+.ws-bubble { padding: 12px 14px; border: 1px solid var(--pm-border); border-radius: 12px; background: var(--pm-surface); color: var(--pm-text-2); font: 13px/1.55 var(--pm-sans); }
+.ws-bubble > .ws-who { font: 600 10.5px var(--pm-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--pm-accent-hi); margin: 0 0 6px; }
+.ws-bubble > p { margin: 0 0 4px; color: var(--pm-text); }
+.ws-frame .pm-cps-sheet { font-size: 12.5px; }
+.ws-frame .pm-ps-bar.is-indeterminate .pm-ps-bar-fill { animation: none; width: 38%; margin-left: 22%; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+/* The frames are built from small templates. Nothing here is product code. */
+const SOURCE = '<b>alice-ch3.md</b> · lines 12–18 · 58 words selected';
+const MEASURED = 'alice-ch3.md · lines 12–18';
+const QUOTE = 'The Rabbit set the saucer down. The Hatter pushed the letter back. Nobody spoke. … She opened it.';
+
+const svg = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">${d}</svg>`;
+const PLAY = svg('<path d="M7 4l13 8-13 8z"/>');
+const PAUSE = svg('<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>');
+
+const picker = (model, helper) => `<div class="model-selector"><label class="model-selector-label">Voice model (Read aloud)</label>
+  <button type="button" class="model-selector-trigger"><span class="model-selector-current">${model}</span><span>⌄</span></button>
+  ${helper ? `<p class="model-selector-helper" style="margin:6px 0 0;font-size:11.5px;color:var(--pm-muted)">${helper}</p>` : ''}</div>`;
+
+const voice = (name, inline) => `<label class="pm-voice-field ${inline ? 'pm-voice-inline' : ''}"><span>Voice</span>
+  <select aria-label="Voice">${['Sage', 'Alder', 'Marlow', 'Wren'].map((v) => `<option ${v === name ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+
+const rhythm = (state) => state === 'off'
+  ? `<div class="pm-voice-rhythm" aria-disabled="true"><input type="checkbox" aria-disabled="true" aria-labelledby="rl" aria-describedby="rn" class="focus-demo"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Not available: this voice model doesn’t take reading instructions. Choose another voice model to try it.</small></span></div>`
+  : `<div class="pm-voice-rhythm"><input type="checkbox" ${state === 'on' ? 'checked' : ''} aria-labelledby="rl" aria-describedby="rn"><span><b id="rl">Read with the measured rhythm</b><small id="rn">Tells the voice model where the breaths fall and which words carry the stress. It may not follow them.</small></span></div>`;
+
+const player = ({ at = '0:07', of = '0:25', share = 28, playing = false, facts, focus }) => `
+  <div class="pm-audio" role="group" aria-label="Read-aloud audio">
+    <div class="pm-audio-row">
+      <button type="button" class="pm-audio-play ${focus ? 'focus-demo' : ''}" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? PAUSE : PLAY}</button>
+      <div class="pm-audio-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="25" aria-valuenow="7" aria-valuetext="7 seconds of 25"><i style="width:${share}%"></i><b style="left:${share}%"></b></div>
+      <span class="pm-audio-time">${at} / ${of}</span>
+    </div>
+    <p class="pm-audio-facts">${facts}</p>
+  </div>`;
+
+const estimate = (extra = '') => `<div class="pm-ps-estimate"><p class="pm-ps-estimate-line">≈ $0.04 · 1 call</p>
+  <p class="pm-ps-meta"><span>Reads the passage as measured: 7 sentences, 58 words, about 25 seconds of audio.</span><br>Measured source: <strong>${MEASURED}</strong></p>${extra}</div>`;
+
+const HINT = '<p class="pm-cad-hint">A voice model reads the measured passage aloud. The audio is kept on this computer, outside your project.</p>';
+
+/* The Cadence tool: the source box, the Read aloud panel under it, the result tabs. */
+const cadence = (panel, { open = true, hint = '' } = {}) => `
+  <div class="pm-cad-panel">
+    <div class="input-container pm-cad-source">
+      <span class="field-label">Read:</span>
+      <div class="pm-seg" role="tablist" aria-label="What Cadence reads"><button class="pm-seg-btn active" role="tab" aria-selected="true">Selection</button><button class="pm-seg-btn" role="tab">Active File</button></div>
+      <p class="pm-cad-source-line">${SOURCE}</p>
+      <div class="pm-ps-actions pm-cad-source-actions">
+        <button type="button" class="btn btn-primary">Measure again</button>
+        <button type="button" class="btn btn-secondary" aria-expanded="false">Listen</button>
+        <button type="button" class="btn btn-secondary">Scansion Report</button>
+        <button type="button" class="btn btn-secondary" aria-expanded="${open}">Read aloud</button>
+      </div>
+      ${hint}
+      ${open ? `<section class="pm-cad-listen pm-cad-estimate-panel" aria-label="Read aloud">${panel}</section>` : ''}
+    </div>
+    <div class="pm-seg pm-cad-result-tabs" role="tablist" aria-label="Cadence results"><button class="pm-seg-btn active" role="tab" aria-selected="true"><span class="pm-tab-label">Measured</span></button><button class="pm-seg-btn" role="tab" aria-selected="false"><span class="pm-tab-label">Analysis</span></button></div>
+  </div>`;
+
+const actions = (...buttons) => `<div class="pm-ps-actions pm-cad-confirm-actions">${buttons.join('')}</div>`;
+const btn = (label, { primary, off, focus } = {}) => `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} ${focus ? 'focus-demo' : ''}" ${off ? 'aria-disabled="true"' : ''}>${label}</button>`;
+
+const SIDEBAR = [
+  ['s1', '1 · Read aloud, priced before anything is sent', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('clear')}${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
+  ['s2', '2 · Generating', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('on')}<div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>${actions(btn('Generate audio', { primary: true, off: true }), btn('Stop'))}`, { hint: '<p class="pm-cad-hint">Wait for the audio, or Stop.</p>' })],
+  ['s3', '3 · The player', cadence(`${player({ focus: true, facts: `<b>${MEASURED}</b><br>Sage · GPT Audio Mini · with the measured rhythm` })}${actions(btn('Generate again…'), btn('Delete audio'))}`)],
+  ['s4', '4 · The rhythm checkbox, unavailable for this model', cadence(`${HINT}${picker('Lyra Speech 2')}${voice('Alder')}${rhythm('off')}${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
+  ['s5', '5 · Over the limit', cadence(`${HINT}${picker('GPT Audio Mini')}<p class="pm-ps-refusal" role="alert">Read aloud reads a passage of up to about 1,500 words. This one is about 4,812. Measured covers the whole passage. Select a shorter passage to hear it.</p>${actions(btn('Generate audio', { primary: true, off: true, focus: true }))}`)],
+  ['s6', '6 · No voice model available', cadence(`${HINT}<p class="pm-ps-refusal" role="alert">No voice model is available with your OpenRouter key, so there is nothing to read with. Measure, Listen and Scansion Report work as they did.</p>${actions(btn('Generate audio', { primary: true, off: true }), btn('Check again'))}`)],
+  ['s7', '7 · The audio file is no longer available', cadence(`<div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed. Generate it again to listen.</div>${estimate()}${actions(btn('Generate audio', { primary: true }))}`)],
+  ['s8', '8 · Failed', cadence(`${HINT}${picker('GPT Audio Mini')}${voice('Sage')}${rhythm('clear')}<p class="pm-ps-refusal pm-cad-alert" role="alert">The audio didn’t come back: the provider returned an error. Nothing was kept, and the call may still be charged.</p>${estimate()}${actions(btn('Generate audio', { primary: true }))}`)]
+];
+
+/* The Workshop card, under a persona's reply. */
+const cardShell = (body, note) => `
+  <div class="ws-bubble"><div class="ws-who">Jill</div><p>That fourth sentence is carrying three clauses on one breath. Hear it before you cut it: I think the drag is the point.</p></div>
+  <section class="pm-cps-sheet pm-ws-paid-search-card pm-ws-read-aloud-card" aria-label="Read aloud Jill asked for">
+    <div class="pm-cps-applies">Read aloud: the excerpt, 7 sentences</div>
+    <div class="pm-voice-quote">${QUOTE}</div>
+    <div class="pm-cps-applied">Where: alice-ch3.md, lines 12–18 · 58 words</div>
+    ${body}
+    ${note ? `<div class="pm-cps-status" role="status">${note}</div>` : ''}
+  </section>`;
+const sb = (label, { off, focus } = {}) => `<button type="button" class="settings-button ${focus ? 'focus-demo' : ''}" ${off ? 'aria-disabled="true" disabled' : ''}>${label}</button>`;
+
+const CARDS = [
+  ['c1', '9 · A persona’s request: what, the voice, the price, Generate', cardShell(`
+    <div class="pm-cps-applied">${voice('Sage', true)}${rhythm('clear')}</div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.04 on GPT Audio Mini · about 25 seconds of audio</div><div>The price covers the audio. Jill doesn’t hear it, and nothing is sent until you press Generate.</div><div>The audio is kept on this computer, outside your project and this session’s file.</div></div>
+    <div class="pm-cps-actions">${sb('Generate')}${sb('Cancel')}</div>`)],
+  ['c2', '10 · Generating', cardShell(`
+    <div class="pm-ps-progress"><div class="pm-ps-progress-line">Generating audio…</div><div class="pm-ps-bar is-indeterminate" aria-hidden="true"><span class="pm-ps-bar-fill"></span></div></div>
+    <div class="pm-cps-actions">${sb('Stop')}</div>`)],
+  ['c3', '11 · The player on the card', cardShell(`
+    ${player({ playing: true, at: '0:12', share: 48, facts: 'Sage · GPT Audio Mini · kept on this computer' })}
+    <div class="pm-cps-actions">${sb('Generate again…')}${sb('Delete audio')}</div>`)],
+  ['c4', '12 · The audio is no longer available', cardShell(`
+    <div class="pm-audio-gone" role="status"><b>This audio is no longer available.</b>It was kept on this computer and has been removed, or this session was opened on another one.</div>
+    <div class="pm-cps-applied"><div>1 call · ≈ $0.04 on GPT Audio Mini · about 25 seconds of audio</div></div>
+    <div class="pm-cps-actions">${sb('Generate again')}</div>`)],
+  ['c5', '13 · A request that can’t be read', cardShell(`
+    <div class="pm-cps-applied">No voice model is available with your OpenRouter key, so this can’t be read aloud.</div>
+    <div class="pm-cps-actions">${sb('Check again')}${sb('Cancel')}</div>`)]
+];
+
+const sidebarFrame = (html, theme, w) => `<div class="frame-wrap"><div class="frame-cap">${w}px · ${theme}</div>
+  <div class="frame vsc-${theme}" style="width:${w}px"><div class="app-container" data-pm-theme="follow"><main class="app-main">${html}</main></div></div></div>`;
+const wsFrame = (html, w) => `<div class="frame-wrap"><div class="frame-cap">Workshop thread · ${w}px · dark</div>
+  <div class="ws-frame" data-pm-frame="fulltab" data-pm-surface="workshop" style="width:${w}px">${html}</div></div>`;
+
+document.getElementById('root').innerHTML =
+  SIDEBAR.map(([id, title, html]) => `<span class="state-title">${title}</span><div class="state" id="${id}">${[['dark', 300], ['light', 300], ['dark', 440], ['light', 440]].map(([t, w]) => sidebarFrame(html, t, w)).join('')}</div><br>`).join('') +
+  CARDS.map(([id, title, html]) => `<span class="state-title">${title}</span><div class="state" id="${id}">${wsFrame(html, 380)}${wsFrame(html, 680)}</div><br>`).join('');
+</script>
+</body>
+</html>

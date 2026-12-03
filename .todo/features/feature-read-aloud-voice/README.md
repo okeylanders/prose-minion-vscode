@@ -1,7 +1,7 @@
 # Feature #61: A Voice Model Reads the Passage Aloud
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Medium. V1–V5 open, with leans. Revisits #31's R6 ("No audio playback for now").
+**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. V1–V5 open, with leans. Revisits #31's R6 ("No audio playback for now").
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -24,6 +24,18 @@
    - **Playback** goes through the webview's resource URI, with `localResourceRoots` and the CSP's `media-src` allowing that folder only.
 4. **Rhythm guidance, an optional checkbox:** "Read with the measured rhythm". It sends the voice model short instructions drawn from the measure (where the breaths fall, which words carry stress), for models that take instructions. It's off by default, and the checkbox says the model may not follow them.
 5. **Later:** a persona listens back with an audio-input model and compares the reading with the measure. Not in the first build.
+
+## Design
+
+[On-screen design](design.md). It awaits Okey's approval.
+
+- **"Read aloud" is a fourth button in the Cadence tool.** Its panel shows the voice model, the voice, "Read with the measured rhythm" and the price, then **Generate audio**, then a player.
+- **A persona's card** is the paid-search card's shape: what will be read, the voice, the price and **Generate**, then the same player. The persona never hears the audio.
+- **The design recommends a bound of about 1,500 words** (its Q5), lower than V3's lean, and raises that "Listen" doesn't play sound (its Q1).
+
+![Read aloud, priced](assets/01-priced.png)
+
+![The persona's card](assets/09-card-request.png)
 
 ## Open questions
 
