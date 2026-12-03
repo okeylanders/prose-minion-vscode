@@ -81,7 +81,7 @@ Several of these notes still carry their build-time status line (for example
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
 | Cadence: the Scansion Report (Okey, 2026-12-03) | **Done in `release/v2.18.0`:** #359, the expanded Listen reading, and #360, the Scansion Report writing tool and the Cadence tab's button, approved by the release reviewer. Not yet done: a manual run in the Extension Development Host. Follow-up: [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) (Medium). |
-| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Under way** (Astra). Slices 0–5 merged into `epic/everyday-conveniences-round-three` (PRs #361–#366); slice 6 in review (#367). Twelve slices since the [addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md) added #59 and #60 as 11 and 12. One release PR into `release/v2.18.0` through the release reviewer. |
+| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Under way** (Astra). Slices 0–5 merged into `epic/everyday-conveniences-round-three` (PRs #361–#366); slice 6 in review (#367). Sixteen slices: [addendum one](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md) added #59 and #60 as 11 and 12; [addendum two](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md) added the context bot's source fix, #64, #65 and #66 as 13–16. One release PR into `release/v2.18.0` through the release reviewer. |
 
 ## ⏳ Not started
 
@@ -116,9 +116,9 @@ Several of these notes still carry their build-time status line (for example
 | 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
 | 62 | Generate a song from an excerpt (for fun) | Low | Medium, later. After #61; likely waits on #5. | [song from excerpt](feature-song-from-excerpt/README.md) |
 | 63 | A Memory board tab: sticky notes grouped by memory kind | Medium | Medium. M1–M4 open; a short Fable design pass first. Pairs with #49. | [memory board](feature-memory-board-tab/README.md) |
-| 64 | The Scansion Report opens on its Quick Diagnostic, ends on Measured, and cites sentences with their file lines | Medium | Small. L1–L4 open, with leans. Lines need the passage's first line carried through the Assistant, the Cadence button and a persona's call. | [diagnostic first and lines](feature-scansion-report-diagnostic-first-and-lines/README.md) |
-| 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | Small to medium. FS1–FS5 open, with leans: Okey's item 3 with item 5's chooser, searched by the host at paste, with no model. Needs the context bot's source fix first. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
-| 66 | Choose a whole file as the Assistant's excerpt | Medium | Small. C1–C3 open, with leans: the Lightbox's picker pair; a file over the limit is refused, never cut. | [choose file](feature-assistant-excerpt-choose-file/README.md) |
+| 64 | The Scansion Report opens on its Quick Diagnostic, ends on Measured, and cites sentences with their file lines | Medium | **Round three, slice 14** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; L1–L4 decided (Okey, 2026-12-03: Ada's leans). | [diagnostic first and lines](feature-scansion-report-diagnostic-first-and-lines/README.md) |
+| 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | **Round three, slice 15**, after the context bot's fix (slice 13) ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small to medium; FS1–FS5 decided (Okey, 2026-12-03: Ada's leans): Okey's item 3 with item 5's chooser, searched by the host at paste. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
+| 66 | Choose a whole file as the Assistant's excerpt | Medium | **Round three, slice 16** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; C1–C3 decided (Okey, 2026-12-03: Ada's leans). | [choose file](feature-assistant-excerpt-choose-file/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -135,7 +135,7 @@ Several of these notes still carry their build-time status line (for example
 |---|---|---|
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
-| The Assistant tab's context bot never reads its source file: the webview sends a relative path, and the host reads it as a URL (`Invalid URL`), since v2.6.0 | Medium | [context bot source](../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
+| The Assistant tab's context bot never reads its source file: the webview sends a relative path, and the host reads it as a URL (`Invalid URL`), since v2.6.0. **Round three, slice 13.** | Medium | [context bot source](../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
 | The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
 | Passage Search reads fail without a retry, and the files it skipped aren't named: **fixed in `release/v2.18.0` (#347)** | Medium | [reads without retry](../tech-debt/2026-12-01-passage-search-retries/README.md) |
 | The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
@@ -166,9 +166,10 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    - #38's rest (Branch into an unsaved tab, and Rewind's offer);
    - #32 the BYOK help text;
    - #55's one 200-session window for to-dos and the catalog;
-   - #59 find in chat and #60 persona room search (added 2026-12-03 as slices 11 and 12).
+   - #59 find in chat and #60 persona room search (added 2026-12-03 as slices 11 and 12);
+   - the context bot's source fix, #64 the Scansion Report's order and lines, and #65 and #66 the Assistant excerpt's file (added 2026-12-03 as slices 13–16).
 
-   Candidates for later slices: the context bot's source fix (tech debt, Medium), #64 the Scansion Report's order and lines, #65 and #66 the Assistant excerpt's file, and #55's paging. #57, and #3 with #18, come after.
+   Candidates for later slices: #55's paging. #57, and #3 with #18, come after.
 4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
    replies).
 
