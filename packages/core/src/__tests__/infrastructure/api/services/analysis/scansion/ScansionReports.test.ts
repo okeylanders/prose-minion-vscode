@@ -90,16 +90,33 @@ describe('the Scansion report\'s host side', () => {
     expect(after).toContain('**Revision 2**');
     expect(after.indexOf('Revision 1')).toBeLessThan(after.indexOf('Revision 2'));
     expect(after).not.toContain('A note from Prose Minion');
-    expect(log.appendLine.mock.calls.flat().join('\n')).toContain('fencedBlocks=2 revisionsMeasured=2 statedMeasureLines=0');
+    expect(log.appendLine.mock.calls.flat().join('\n')).toContain('fencedBlocks=2 revisionsMeasured=2 revisionsSkipped=0 statedMeasureLines=0');
   });
 
-  it('bounds how many revisions it measures and skips an over-long block', async () => {
-    const { revisions, revisionWords } = PROMPT_BUDGETS.cadence.scansion;
+  it('keeps each revision\'s place in the report when one is skipped, and says why', async () => {
+    const { revisionWords } = PROMPT_BUDGETS.cadence.scansion;
     const block = (text: string) => ['```markdown', text, '```'].join('\n');
-    const long = block(Array(revisionWords + 1).fill('tea').join(' '));
-    const many = [long, ...Array(revisions + 3).fill(block('A nod.'))].join('\n\n');
-    const after = await new ScansionReports(cadence).finish(many);
+    const reply = [block(Array(revisionWords + 1).fill('tea').join(' ')), block('A nod, and nothing else.'), block('…')].join('\n\n');
+    const log = { appendLine: jest.fn() };
+    const after = await new ScansionReports(cadence, log).finish(reply);
+    // The bounded second revision is never labelled as the first.
+    expect(after).toContain(`**Revision 1**\n\n*Not measured: it is over ${revisionWords} words.*`);
+    expect(after).toMatch(/\*\*Revision 2\*\*\n\n\| # \|[^]*\| S1 \| A nod, and nothing else\. \|/);
+    expect(after).toContain('**Revision 3**\n\n*Not measured: no sentences were found in it.*');
+    expect(after.match(/\*\*Revision \d+\*\*/g)).toEqual(['**Revision 1**', '**Revision 2**', '**Revision 3**']);
+    expect(log.appendLine.mock.calls.flat().join('\n')).toContain('fencedBlocks=3 revisionsMeasured=1 revisionsSkipped=2');
+  });
+
+  it('bounds how many revisions it measures and names the ones past the bound', async () => {
+    const { revisions } = PROMPT_BUDGETS.cadence.scansion;
+    const block = (text: string) => ['```markdown', text, '```'].join('\n');
+    const after = await new ScansionReports(cadence).finish(Array(revisions + 3).fill(block('A nod.')).join('\n\n'));
     expect(after.match(/\*\*Revision \d+\*\*/g)).toHaveLength(revisions);
+    expect(after).toContain(`*Revisions ${revisions + 1}–${revisions + 3} were not measured: a report's first ${revisions} revisions are.*`);
+  });
+
+  it('adds no section when no revision could be measured', async () => {
+    expect(await new ScansionReports(cadence).finish(['```markdown', '…', '```'].join('\n'))).toBe('');
   });
 
   it('adds nothing when the reply has no revision and states no measure', async () => {

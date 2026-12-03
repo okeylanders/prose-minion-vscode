@@ -40,7 +40,7 @@ function CadenceResultTabs({ prefix, selected, onSelect }: { prefix: string; sel
 }
 
 /** The Scansion writing tool, run on the measured passage; its report opens in the Assistant tab. */
-export interface CadenceScansionAction { run(): void; canRun: boolean; busy: boolean }
+export interface CadenceScansionAction { run(): void; canRun: boolean; busy: boolean; sourceLabel: string | undefined }
 
 export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { cadence: UseCadenceReturn; modelsSettings?: UseModelsSettingsReturn; scansion?: CadenceScansionAction; children?: React.ReactNode }) => {
   const { measurement, project, sheet, refusal, actionNotice, focusRequest, requestSource, releaseSource } = cadence;
@@ -194,8 +194,9 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
           aria-describedby={hintId + '-scansion'} onClick={() => { if (scansion.canRun) { scansion.run(); } }}>Scansion Report</button>}
         {scansion && measurement && <span id={hintId + '-scansion'} hidden>{scansion.busy
           ? 'An analysis is already running in the Assistant tab.'
-          : 'A full read-aloud report on this measured passage, with your context and craft guides. It opens in the Assistant tab and is sent to your Assistant model.'}</span>}
+          : `Reads the measured passage: ${measurement.source.label}. A full read-aloud report with your context and craft guides. It opens in the Assistant tab and is sent to your Assistant model.`}</span>}
       </div>
+      {scansion && measurement && <p className="pm-cad-source-line" data-cadence-scansion-source>Scansion Report reads what was measured: <b>{measurement.source.fileName}</b>{measurement.source.label.slice(measurement.source.fileName.length)}</p>}
       {readingActive && <p id={hintId + '-reading'} className="pm-cad-hint">Wait for the reading, or Stop.</p>}
       {initial && <p id={hintId} className="pm-cad-hint">Measuring is instant and free. It never calls a model.</p>}
       {cadence.writingPronunciation && <p id={hintId + '-writing'} className="pm-cad-hint">Saving the project pronunciation list…</p>}

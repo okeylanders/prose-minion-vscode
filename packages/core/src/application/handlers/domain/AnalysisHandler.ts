@@ -35,7 +35,7 @@ const generateRequestId = (type: string) => `${type}-${Date.now()}-${++requestId
 
 /** What the Cadence tab's Scansion Report reads of a held measurement. */
 export interface CadencePassages {
-  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string } } | undefined;
+  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string } } | undefined;
 }
 
 export class AnalysisHandler {
@@ -358,6 +358,12 @@ export class AnalysisHandler {
       this.sendError('analysis.writing_tools', 'This measurement is unavailable. Measure again, then run the Scansion Report.');
       return;
     }
+    void this.postMessage({
+      type: MessageType.CADENCE_SCANSION_STARTED,
+      source: 'extension.analysis',
+      payload: { snapshotId, excerpt: record.text, sourceLabel: record.source.label },
+      timestamp: Date.now()
+    });
     await this.runWritingTool(
       record.text,
       typeof contextText === 'string' && contextText.trim() ? contextText : undefined,

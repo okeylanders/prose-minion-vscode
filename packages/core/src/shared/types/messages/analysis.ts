@@ -95,6 +95,22 @@ export interface CadenceScansionReportMessage extends MessageEnvelope<CadenceSca
   type: MessageType.CADENCE_SCANSION_REPORT;
 }
 
+/**
+ * Sent as a Cadence-tab Scansion Report starts: the passage exactly as it
+ * was measured and the measurement's own source label, so Copy and Save
+ * record what was read and never the editor's current selection.
+ */
+export interface CadenceScansionStartedPayload {
+  snapshotId: string;
+  excerpt: string;
+  /** The frozen source as the Cadence tab names it, e.g. "tea-party.md · lines 2–3". */
+  sourceLabel: string;
+}
+
+export interface CadenceScansionStartedMessage extends MessageEnvelope<CadenceScansionStartedPayload> {
+  type: MessageType.CADENCE_SCANSION_STARTED;
+}
+
 export interface AnalysisResultPayload {
   result: string;
   toolName: string;

@@ -34,7 +34,9 @@ interface AnalysisTabProps {
   unsavedSessions: UnsavedWorkshopSessions;
   onManageUnsavedSessions: () => void;
   /** A run another tab started (the Cadence tab's Scansion Report), recorded for Copy and Save. */
-  externalSubmission?: { toolName: string; excerpt: string; context: string; relativePath?: string };
+  externalSubmission?: { toolName: string; excerpt: string; context: string; relativePath?: string; external: true };
+  /** This tab started a run of its own, so an external submission no longer describes the result. */
+  onOwnSubmission?: () => void;
 }
 
 export const AnalysisTab = React.memo<AnalysisTabProps>(({
@@ -47,7 +49,8 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   recentSessions,
   unsavedSessions,
   onManageUnsavedSessions,
-  externalSubmission
+  externalSubmission,
+  onOwnSubmission
 }) => {
   const [text, setText] = React.useState(selection.selectedText);
   const [showContextPreview, setShowContextPreview] = React.useState(false);
@@ -92,6 +95,8 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     context: string;
     sourceUri?: string;
     relativePath?: string;
+    /** A run another tab started: its source is the host's, never the live selection. */
+    external?: true;
   } | null>(null);
 
   React.useEffect(() => {
@@ -109,6 +114,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
     lastSubmissionRef.current = {
       toolName: 'dialogue_analysis',
@@ -137,6 +143,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
     lastSubmissionRef.current = {
       toolName: `writing_tools_${focus}`,
@@ -165,6 +172,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
     lastSubmissionRef.current = {
       toolName: 'prose_analysis',
@@ -307,8 +315,9 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
         metadata: {
           excerpt: submission?.excerpt ?? text,
           context: submission?.context ?? context.contextText,
-          sourceFileUri: submission?.sourceUri ?? selection.selectedSourceUri,
-          relativePath: submission?.relativePath ?? selection.selectedRelativePath,
+          // A report on a measured passage records that passage's source, or none.
+          sourceFileUri: submission?.external ? undefined : submission?.sourceUri ?? selection.selectedSourceUri,
+          relativePath: submission?.external ? submission.relativePath : submission?.relativePath ?? selection.selectedRelativePath,
           timestamp: Date.now()
         }
       },

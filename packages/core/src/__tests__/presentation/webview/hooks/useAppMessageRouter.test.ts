@@ -20,6 +20,7 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.SELECTION_DATA,
   MessageType.ANALYSIS_RESULT,
   MessageType.METRICS_RESULT,
+  MessageType.CADENCE_SCANSION_STARTED,
   MessageType.CADENCE_SOURCE,
   MessageType.CADENCE_MEASURE_RESULT,
   MessageType.CADENCE_ACTION_RESULT,

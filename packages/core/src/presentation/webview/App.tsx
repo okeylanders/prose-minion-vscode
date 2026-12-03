@@ -127,6 +127,7 @@ export const App: React.FC = () => {
 
   // Message routing using Strategy pattern (the route map lives in useAppMessageRouter)
   useAppMessageRouter({
+    scansion,
     analysis,
     metrics,
     cadence,
@@ -345,6 +346,7 @@ export const App: React.FC = () => {
               modelsSettings={modelsSettings}
               settings={settings}
               externalSubmission={scansion.submission}
+              onOwnSubmission={scansion.clearSubmission}
             />
           </ErrorBoundary>
         )}

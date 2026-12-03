@@ -57,28 +57,44 @@ export class ScansionReports {
 
   /** What the host adds after the model's reply: each fenced revision's figures, then the light check's note. */
   async finish(reply: string, signal?: AbortSignal): Promise<string> {
-    const { blocks } = scansionFencedBlocks(reply);
-    const candidates = blocks.filter(block => block.trim() && countWords(block) <= bounds.revisionWords).slice(0, bounds.revisions);
-    const tables: string[] = [];
-    for (const block of candidates) {
-      if (signal?.aborted) { break; }
+    // A revision keeps the number of its place in the report, measured or not.
+    const blocks = scansionFencedBlocks(reply).blocks.filter(block => block.trim());
+    const entries: string[] = [];
+    let measured = 0;
+    let attempted = 0;
+    for (const [index, block] of blocks.entries()) {
+      const name = `**Revision ${index + 1}**`;
+      if (signal?.aborted || attempted >= bounds.revisions) { break; }
+      if (countWords(block) > bounds.revisionWords) {
+        entries.push(`${name}\n\n*Not measured: it is over ${format.format(bounds.revisionWords)} words.*`);
+        continue;
+      }
+      attempted++;
       const rows = await this.measure(block, signal);
       if (rows?.some(row => row.words.length > 0)) {
-        tables.push(`**Revision ${tables.length + 1}**\n\n${scansionTable(rows)}`);
+        measured++;
+        entries.push(`${name}\n\n${scansionTable(rows)}`);
+      } else {
+        entries.push(`${name}\n\n*Not measured: ${rows ? 'no sentences were found in it' : 'it could not be measured'}.*`);
       }
+    }
+    const reached = entries.length;
+    if (reached < blocks.length && measured > 0) {
+      const left = blocks.length - reached;
+      entries.push(`*Revision${left === 1 ? ` ${reached + 1} was` : `s ${reached + 1}–${blocks.length} were`} not measured: a report's first ${bounds.revisions} revisions are.*`);
     }
     const flagged = scansionStatedMeasureLines(reply);
     this.log?.appendLine(
-      `[ScansionReports] Finished: fencedBlocks=${blocks.length} revisionsMeasured=${tables.length} statedMeasureLines=${flagged}`
+      `[ScansionReports] Finished: fencedBlocks=${blocks.length} revisionsMeasured=${measured} revisionsSkipped=${blocks.length - measured} statedMeasureLines=${flagged}`
     );
     const sections: string[] = [];
-    if (tables.length) {
+    if (measured > 0) {
       sections.push([
         SCANSION_REVISIONS_HEADING,
         '',
-        '*Each revised passage above, in the order the report gives them, measured by Prose Minion the same way as the original. Compare with **Measured** to see what a revision changes aloud.*',
+        '*Each fenced passage in the report above, numbered by its place in the report and measured by Prose Minion the same way as the original. Compare with **Measured** to see what a revision changes aloud.*',
         '',
-        tables.join('\n\n')
+        entries.join('\n\n')
       ].join('\n'));
     }
     const note = scansionStatedMeasureNote(flagged);

@@ -248,7 +248,7 @@ describe('AnalysisHandler', () => {
     const posted = (type: MessageType) => mockPostMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
 
     it('reads the measured passage host-side by id and runs the scansion tool with the context', async () => {
-      const lookup = jest.fn().mockReturnValue({ text: 'The Hatter poured the tea.', source: { fileName: 'tea-party.md' } });
+      const lookup = jest.fn().mockReturnValue({ text: 'The Hatter poured the tea.\n\nAlice nodded.', source: { fileName: 'tea-party.md', label: 'tea-party.md · lines 2–4' } });
       mockService.analyzeWritingTools = jest.fn().mockResolvedValue({ content: 'REPORT', toolName: 'writing_tools_scansion' }) as never;
       handler = new AnalysisHandler(mockService, mockPostMessage, createFakeSettings(), { lookup });
       handler.registerRoutes(router);
@@ -258,9 +258,13 @@ describe('AnalysisHandler', () => {
 
       expect(lookup).toHaveBeenCalledWith('snapshot-1');
       expect(mockService.analyzeWritingTools).toHaveBeenCalledWith(
-        'The Hatter poured the tea.', 'The seal is broken.', 'tea-party.md', 'scansion', expect.objectContaining({ onToken: expect.any(Function) })
+        'The Hatter poured the tea.\n\nAlice nodded.', 'The seal is broken.', 'tea-party.md', 'scansion', expect.objectContaining({ onToken: expect.any(Function) })
       );
       expect(posted(MessageType.ANALYSIS_RESULT)[0].payload).toMatchObject({ result: 'REPORT', toolName: 'writing_tools_scansion' });
+      // The webview is told what was read: the frozen passage with its breaks, and its own source.
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)[0].payload).toEqual({
+        snapshotId: 'snapshot-1', excerpt: 'The Hatter poured the tea.\n\nAlice nodded.', sourceLabel: 'tea-party.md · lines 2–4'
+      });
     });
 
     it.each([
@@ -273,6 +277,7 @@ describe('AnalysisHandler', () => {
       handler.registerRoutes(router);
       await router.route(report(payload));
       expect(mockService.analyzeWritingTools).not.toHaveBeenCalled();
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)).toHaveLength(0);
       expect(posted(MessageType.ERROR)[0].payload.message).toBe('This measurement is unavailable. Measure again, then run the Scansion Report.');
     });
   });

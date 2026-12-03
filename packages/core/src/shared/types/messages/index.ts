@@ -48,6 +48,7 @@ import {
   AnalyzeProseMessage,
   AnalyzeWritingToolsMessage,
   CadenceScansionReportMessage,
+  CadenceScansionStartedMessage,
   AnalysisResultMessage
 } from './analysis';
 import {
@@ -510,6 +511,7 @@ export type WebviewToExtensionMessage =
   | CadenceListenWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
+  | CadenceScansionStartedMessage
   | AnalysisResultMessage
   | MetricsResultMessage
   | SearchResultMessage
