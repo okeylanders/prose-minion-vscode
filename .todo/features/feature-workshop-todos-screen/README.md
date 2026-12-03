@@ -1,7 +1,7 @@
 # Feature #68: A To-dos Screen in the Sessions Menu (and the Decisions Widget Retired)
 
 **Date Identified:** 2026-12-03
-**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. T1 decided by Okey; T2–T6 are Ada's leans, open. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations (its Q1–Q6) and T2–T6 as the design has them. Medium. T1 decided by Okey; T2–T6 are Ada's leans, open. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -32,11 +32,11 @@
 
 ## Design
 
-[On-screen design](design.md), a short note. It awaits Okey's approval.
+[On-screen design](design.md), a short note. Okey approved it on 2026-12-03 and took its recommendations: "go with your leans on the questions."
 
 - **The Bookmarks screen's shape,** with a Show filter (Open, Completed, Dismissed, All), rows grouped by session, and a Details disclosure for the finding.
 - **Complete, Dismiss and Reopen on the row,** each leaving the row in place with Undo. A changed, busy or recovery-required session says so on the row.
-- **It agrees with T2–T6,** and recommends "to-dos" over the rail's "tasks" (its Q1) and one screen with three tabs once #69 arrives (its Q6).
+- **It agrees with T2–T6,** and decides "to-dos" over the rail's "tasks" (its Q1) and one screen with three tabs once #69 arrives (its Q6).
 
 ![The screen](assets/02-screen-open.png)
 

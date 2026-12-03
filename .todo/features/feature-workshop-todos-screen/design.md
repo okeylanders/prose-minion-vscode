@@ -1,7 +1,7 @@
 # A To-dos Screen in the Sessions Menu: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design proposed, for Okey's review. No product code. A short note: the screen follows the Bookmarks screen closely.
+**Status:** Design approved by Okey on 2026-12-03, with every recommendation below (Q1–Q6) and the leans it agrees with (T2–T6). No product code. A short note: the screen follows the Bookmarks screen closely.
 **Feature:** [README](README.md) (#68). T1 is decided; T2–T6 are leans, and this design agrees with each.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
 
@@ -193,9 +193,11 @@ and wrap, and the filter's chips wrap under the search.
 | T5 | Saved sessions through the compare-and-swap; an open tab through its room | **Agrees.** The row's "changed, try again" and "Open in another tab" are its two visible faces. |
 | T6 | No edit, add or reorder | **Agrees.** The footer says where those are. Reordering across sessions has no meaning anyway. |
 
-## Open questions
+## Questions, decided
 
-| # | Question | Recommendation |
+Okey, 2026-12-03: "go with your leans on the questions." Each recommendation below is the decision.
+
+| # | Question | Decision |
 |---|---|---|
 | Q1 | "To-dos" or "tasks"? | **"To-dos" everywhere,** and rename the rail's accessible names to match ("Mark to-do complete"). Okey's words and the menu item both say to-dos. |
 | Q2 | Does a just-changed row stay in a filter it no longer matches? | **Yes, until the filter changes or the screen closes,** with Undo. |
