@@ -68,6 +68,8 @@ Press a dotted-underlined word or **Say how it’s stressed** to correct an unkn
 
 A completed reading opens **Analysis**. Press a claim to highlight the sentences it cites. Choose a sentence chip to switch to **Measured** and focus that sentence. Choose the claim tag beside the sentence to return to the claim in **Analysis**. To switch results directly, focus either result tab and use the Left or Right arrow. Home selects the first tab and End selects the last. Cadence measures suggested wording locally. **No claims** is a completed, charged reading. Measuring the same text again keeps its reading linked when its measures still match. If a pronunciation correction changes the figures, the cards say **Read from an earlier measurement of this text** and their sentence links are inactive. After you measure changed text, the old cards say **Read from an earlier version of this text** and their sentence links are inactive.
 
+Once a passage is measured, **Scansion Report** sits beside **Measure** and **Listen**. It runs the [Scansion](#scansion) writing tool on the measured passage, with the context brief from the Assistant tab, and opens the report in the Assistant tab. It is sent to your Assistant model.
+
 Reloading the window clears the measurement and reading. Cadence remembers your source choice and four overlay switches. Saved pronunciations and the Listen model setting stay in Settings.
 
 ## Craft Steering
@@ -76,7 +78,7 @@ In the Assistant's Writing Tools picker, open **Craft & Voice → Craft Steering
 
 ## Scansion
 
-In the Assistant's Writing Tools picker, open **Craft & Voice → Scansion**. The same pass is in the Workshop Tools picker, and you can ask a persona to run it on a passage. Use it when you want a full report on how a passage sounds read aloud and whether that rhythm serves the moment. Scansion takes your context and craft guides like the other writing tools.
+In the Assistant's Writing Tools picker, open **Craft & Voice → Scansion**. The same pass is in the Workshop Tools picker, you can ask a persona to run it on a passage, and the Cadence tab's **Scansion Report** button runs it on the passage you measured. Use it when you want a full report on how a passage sounds read aloud and whether that rhythm serves the moment. Scansion takes your context and craft guides like the other writing tools.
 
 Before anything is sent to a model, Prose Minion measures the passage with the Cadence engine, for free. The report opens with **Measured**: one row per sentence with its syllables, stress word by word, breaths, ending, twin, sags and pileups. Those figures are Prose Minion's. The model then reads the passage beside them and writes the rest: a quick diagnostic, a read-aloud walkthrough, echoes and twins, sags and breath, endings and peak lines, mouth traps, voice, revision priorities, sample revisions, creative variations and craft notes. It cites sentences by their ids (S1, S2 and so on) so you can find each figure in the table.
 

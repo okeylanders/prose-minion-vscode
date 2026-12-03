@@ -12,6 +12,8 @@ import {
   AnalyzeDialogueMessage,
   AnalyzeProseMessage,
   AnalyzeWritingToolsMessage,
+  CadenceScansionReportMessage,
+  WritingToolsFocus,
   AnalysisResultMessage,
   StreamStartedMessage,
   CancelAnalysisRequestMessage,
@@ -31,6 +33,11 @@ import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
 let requestIdCounter = 0;
 const generateRequestId = (type: string) => `${type}-${Date.now()}-${++requestIdCounter}`;
 
+/** What the Cadence tab's Scansion Report reads of a held measurement. */
+export interface CadencePassages {
+  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string } } | undefined;
+}
+
 export class AnalysisHandler {
   // Track active abort controllers by request ID for cancellation
   private activeRequests = new Map<string, AbortController>();
@@ -40,7 +47,9 @@ export class AnalysisHandler {
   constructor(
     private readonly assistantToolService: AssistantToolService,
     private readonly postMessage: MessageTransport,
-    private readonly settings: SettingsStore
+    private readonly settings: SettingsStore,
+    /** The window's measurements, for the Cadence tab's Scansion Report. Absent, that route refuses. */
+    private readonly cadencePassages?: CadencePassages
   ) {
     // Guide-loading status is forwarded ONLY while this handler has a run in
     // flight: the service is shared across webviews (sidebar + Workshop), and
@@ -75,6 +84,7 @@ export class AnalysisHandler {
     router.register(MessageType.ANALYZE_DIALOGUE, this.handleAnalyzeDialogue.bind(this));
     router.register(MessageType.ANALYZE_PROSE, this.handleAnalyzeProse.bind(this));
     router.register(MessageType.ANALYZE_WRITING_TOOLS, this.handleAnalyzeWritingTools.bind(this));
+    router.register(MessageType.CADENCE_SCANSION_REPORT, this.handleCadenceScansionReport.bind(this));
     router.register(MessageType.CANCEL_ANALYSIS_REQUEST, this.handleCancelRequest.bind(this));
   }
 
@@ -337,6 +347,28 @@ export class AnalysisHandler {
       this.sendError('analysis.writing_tools', 'Writing tools analysis requires text to analyze');
       return;
     }
+    await this.runWritingTool(text, contextText, sourceFileUri, focus);
+  }
+
+  /** The Cadence tab's button: the Scansion writing tool on the passage a measurement froze, read host-side by id. */
+  async handleCadenceScansionReport(message: CadenceScansionReportMessage): Promise<void> {
+    const { snapshotId, contextText } = message.payload ?? {};
+    const record = typeof snapshotId === 'string' && snapshotId.length <= 128 ? this.cadencePassages?.lookup(snapshotId) : undefined;
+    if (!record) {
+      this.sendError('analysis.writing_tools', 'This measurement is unavailable. Measure again, then run the Scansion Report.');
+      return;
+    }
+    await this.runWritingTool(
+      record.text,
+      typeof contextText === 'string' && contextText.trim() ? contextText : undefined,
+      record.source.fileName === 'Untitled' ? undefined : record.source.fileName,
+      'scansion'
+    );
+  }
+
+  private async runWritingTool(
+    text: string, contextText: string | undefined, sourceFileUri: string | undefined, focus: WritingToolsFocus
+  ): Promise<void> {
 
     const requestId = generateRequestId(`writing_tools_${focus}`);
     const controller = new AbortController();

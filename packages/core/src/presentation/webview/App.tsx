@@ -26,6 +26,7 @@ import { useAppMessageRouter } from './hooks/useAppMessageRouter';
 // Domain hooks
 import { useAnalysis } from './hooks/domain/useAnalysis';
 import { useCadence } from './hooks/domain/useCadence';
+import { useScansionReport } from './hooks/domain/useScansionReport';
 import { useMetrics } from './hooks/domain/useMetrics';
 import { useDictionary } from './hooks/domain/useDictionary';
 import { useDictionaryHistory } from './hooks/domain/useDictionaryHistory';
@@ -88,6 +89,18 @@ export const App: React.FC = () => {
 
   // UI-only state
   const [activeTab, setActiveTab] = React.useState<TabId>(TabId.ANALYSIS);
+  const { setLoading: setAnalysisLoading } = analysis;
+  const showScansionReport = React.useCallback(() => {
+    setAnalysisLoading(true);
+    setActiveTab(TabId.ANALYSIS);
+  }, [setAnalysisLoading]);
+  const scansion = useScansionReport({
+    vscode,
+    measurement: cadence.measurement,
+    contextText: context.contextText,
+    analysisBusy: analysis.loading || analysis.isStreaming,
+    onStarted: showScansionReport
+  });
   const [error, setError] = React.useState('');
   // Balance disclosure: collapsed pill in the header → full in-flow strip below.
   const [balancesExpanded, setBalancesExpanded] = React.useState(false);
@@ -330,6 +343,7 @@ export const App: React.FC = () => {
               selection={selection}
               modelsSettings={modelsSettings}
               settings={settings}
+              externalSubmission={scansion.submission}
             />
           </ErrorBoundary>
         )}
@@ -364,6 +378,7 @@ export const App: React.FC = () => {
               vscode={vscode}
               metrics={metrics}
               cadence={cadence}
+              scansion={scansion}
               modelsSettings={modelsSettings}
               publishingSettings={publishingSettings}
               wordFrequencySettings={wordFrequencySettings}

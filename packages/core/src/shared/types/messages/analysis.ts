@@ -81,6 +81,20 @@ export interface AnalyzeWritingToolsMessage extends MessageEnvelope<AnalyzeWriti
   type: MessageType.ANALYZE_WRITING_TOOLS;
 }
 
+/**
+ * The Cadence tab's Scansion Report: the same writing tool, run on the
+ * passage a measurement froze. The webview names the measurement by id and
+ * never sends its text.
+ */
+export interface CadenceScansionReportPayload {
+  snapshotId: string;
+  contextText?: string;
+}
+
+export interface CadenceScansionReportMessage extends MessageEnvelope<CadenceScansionReportPayload> {
+  type: MessageType.CADENCE_SCANSION_REPORT;
+}
+
 export interface AnalysisResultPayload {
   result: string;
   toolName: string;

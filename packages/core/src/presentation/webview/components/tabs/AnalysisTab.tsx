@@ -33,6 +33,8 @@ interface AnalysisTabProps {
   recentSessions: RecentWorkshopSessions;
   unsavedSessions: UnsavedWorkshopSessions;
   onManageUnsavedSessions: () => void;
+  /** A run another tab started (the Cadence tab's Scansion Report), recorded for Copy and Save. */
+  externalSubmission?: { toolName: string; excerpt: string; context: string; relativePath?: string };
 }
 
 export const AnalysisTab = React.memo<AnalysisTabProps>(({
@@ -44,7 +46,8 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   settings,
   recentSessions,
   unsavedSessions,
-  onManageUnsavedSessions
+  onManageUnsavedSessions,
+  externalSubmission
 }) => {
   const [text, setText] = React.useState(selection.selectedText);
   const [showContextPreview, setShowContextPreview] = React.useState(false);
@@ -90,6 +93,10 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     sourceUri?: string;
     relativePath?: string;
   } | null>(null);
+
+  React.useEffect(() => {
+    if (externalSubmission) { lastSubmissionRef.current = externalSubmission; }
+  }, [externalSubmission]);
 
   const canCopyAnalysis = Boolean(analysis.result && analysis.result.trim().length > 0);
   const canSaveAnalysis = Boolean(

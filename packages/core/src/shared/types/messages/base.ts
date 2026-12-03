@@ -8,6 +8,7 @@ export enum MessageType {
   ANALYZE_DIALOGUE = 'analyze_dialogue',
   ANALYZE_PROSE = 'analyze_prose',
   ANALYZE_WRITING_TOOLS = 'analyze_writing_tools',
+  CADENCE_SCANSION_REPORT = 'cadence_scansion_report',
   LOOKUP_DICTIONARY = 'lookup_dictionary',
   GENERATE_CONTEXT = 'generate_context',
   COPY_RESULT = 'copy_result',

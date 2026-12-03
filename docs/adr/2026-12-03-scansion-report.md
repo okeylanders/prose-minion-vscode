@@ -25,4 +25,4 @@ Cadence's Listen is a claims reading: JSON, checked claim by claim against the m
 - A Workshop tool run's retained conversation holds the model's reply; the turn's content also holds the host's sections. The rows ride the run's opening message.
 - The light check can miss a restated figure and can count a line about the scene's own numbers. The note says "appears".
 - The Listen reading, its codec and its sentence links are unchanged.
-- The Cadence tab's own button for this report is a later sprint.
+- **The Cadence tab's button names a measurement, never text.** `CADENCE_SCANSION_REPORT { snapshotId, contextText? }` is registered by `AnalysisHandler`, which reads the frozen passage from the window's `CadenceSnapshots` and runs the same streaming path as any writing tool. `useScansionReport` posts it, marks the Assistant tab loading and brings it forward; the report is the Assistant tab's result. An unknown measurement is refused in host words.
