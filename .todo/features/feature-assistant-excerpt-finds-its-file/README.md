@@ -1,7 +1,7 @@
 # Feature #65: A Pasted Excerpt Finds Its File
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. FS1–FS5 open, with leans; Okey offered two shapes (his items 3 and 4, or 5), and the lean combines them. Small to medium. Its first step is the [context bot's source fix](../../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md).
+**Status:** Decided (Okey, 2026-12-03: Ada's leans on FS1–FS5: his item 3 with item 5's chooser, not item 4). Small to medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 15, after slice 13 (the context bot's source fix), added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -43,9 +43,9 @@
 6. **The context bot never opens anything** (Okey's item 4). The chooser is already beside the excerpt when the writer presses Generate context.
 7. **Logs** carry counts only: files read, matches, outcome. Never the excerpt, a path or a line.
 
-## Open questions
+## Decisions (Okey, 2026-12-03: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | FS1 | Which groups are searched? | `chapters` and `manuscript`, the writer's own prose ("Drafts/Manuscript"). Not characters, locations or notes. |
 | FS2 | How exact is a match? | Exact, with line endings and runs of whitespace folded. No case, quote or accent folding: text copied from a file matches itself. A light edit before pasting finds nothing, and Choose file is the way then. |

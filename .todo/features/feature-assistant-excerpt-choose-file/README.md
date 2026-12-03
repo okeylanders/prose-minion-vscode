@@ -1,7 +1,7 @@
 # Feature #66: Choose a Whole File as the Assistant's Excerpt
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. C1–C3 open, with leans. Small.
+**Status:** Decided (Okey, 2026-12-03: Ada's leans on C1–C3). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 16, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "On the analysis sidebar tab Assistant, add a choose file button for the excerpt, and the user can pick a whole file."
 
@@ -22,9 +22,9 @@
 4. **The excerpt is replaced,** as Paste replaces it (C3).
 5. **Logs** carry counts and outcomes, never a path or the text.
 
-## Open questions
+## Decisions (Okey, 2026-12-03: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | C1 | Which picker? | The Lightbox's pair: the shared project picker (configured groups), with "Explore project folders…" for any other text file in the workspace. It's one way of choosing a file across the app. If the shared picker can't be shown in the sidebar, use VS Code's file dialog alone, opened at the workspace. |
 | C2 | A file over 100,000 characters? | Refused in words: "This file is about 31,000 words, more than the excerpt holds. Select a scene and use Paste." It's never cut, since the cut text would read as the whole file. |
