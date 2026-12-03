@@ -105,7 +105,7 @@ Several of these notes still carry their build-time status line (for example
 | 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
 | 53 | The model picker's run settings stand apart from the list | Low | Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
 | 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
-| 55 | Session search (`transcript.search`) continues past its limits with `<page>` | Medium | Small to medium; decided: pages by older session windows. The writer's browser is checked separately. | [session search pages](feature-workshop-session-search-pages/README.md) |
+| 55 | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. To-dos and the catalog read search's 200-session window, not 50 (Okey, 2026-12-03), and all three page by older windows. To-dos also page past 60 items. | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium; decided (HX1–HX3 as leaned). **On hold, to be built with the next conveniences bundle** (Okey, 2026-12-03). [Kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md) ready as one sprint. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
@@ -157,7 +157,7 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    - #38's rest (Branch into an unsaved tab, and Rewind's offer);
    - #32 the BYOK help text.
 
-   Candidates: #59 find in chat, and #60 persona room search, which shares #59's search. #55, #57, and #3 with #18 come after.
+   Candidates: #59 find in chat; #60 persona room search, which shares #59's search; and #55 recall pages, now including open to-dos. #57, and #3 with #18, come after.
 4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
    replies).
 
