@@ -1,7 +1,7 @@
 # Feature: Workshop Session Name Draft
 
 **Date Identified:** 2026-11-06
-**Status:** Idea. Ready to build: the [Helper Agent](#related) reached `main` with #243. A helper task under that ADR's D1, so it may need only a short amendment, not a new ADR.
+**Status:** Designed on screen, with #18, on 2026-12-03; the design awaits Okey's approval. Ready to build after that: the [Helper Agent](#related) reached `main` with #243. A helper task under that ADR's D1, so it may need only a short amendment, not a new ADR.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-06
 
@@ -111,6 +111,18 @@ The engine gets no branch for it.
 **Ships without the helper.** N1 and N2 change the default
 (`excerpt - persona - Nov 6, 2026`) with no model at all, so that part can
 land on its own, ahead of the draft.
+
+## Design
+
+[On-screen design](../feature-workshop-session-summary/design.md), in #18's folder: the two features share the Save session sheet and one helper call. It awaits Okey's approval.
+
+- **The field opens with the default** (`alice-ch3.md - Jill - Nov 4, 2026`) and a line under it reads "Suggesting a name…".
+- **An untouched field takes the draft,** with "Name suggested by the helper. Undo". A touched one keeps the writer's name, and the line reads "Suggested: … Use it".
+- **Failure shows nothing.** Export's name field behaves the same way.
+
+![Save session, drafting](../feature-workshop-session-summary/assets/01-save-drafting.png)
+
+![The writer typed a name first](../feature-workshop-session-summary/assets/03-save-writer-typed-a-name.png)
 
 ## Open questions
 

@@ -1,7 +1,7 @@
 # Feature #63: A Memory Board Tab (Sticky Notes by Category)
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Medium. M1–M4 open, with leans. Likely needs a design pass first.
+**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. M1–M4 open, with leans.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "New tab: visualize memories: groups of post-its organized by memory category."
 
@@ -19,6 +19,18 @@
   - Superseded and archived notes stay behind a "Show older notes" toggle.
 - **Opening a note** shows it whole, with the manager's actions (edit, pin, archive), all through Project Memory's existing write path. **No second way to write a note.**
 - **Opened from** a command ("Open Memory Board"), the Memory manager, and the Workshop's sessions menu.
+
+## Design
+
+[On-screen design](design.md). It awaits Okey's approval.
+
+- **Bands, not columns:** one band per kind, its notes wrapping under it. Each kind has a color, an icon and its word on every note. Memories loaded in full come first.
+- **A note opens in a sheet** with the manager's own actions (Edit, Always load in full, Archive, Restore, Open file). Delete stays in the manager.
+- **The design uses the modal's words:** "memories", and "Always load in full" for pinned (its Q2).
+
+![The board](assets/01-board.png)
+
+![A memory, opened](assets/03-memory-opened.png)
 
 ## Open questions
 

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prose Minion — Genre Relationship Explorer · Spread 09</title>
+<link rel="stylesheet" href="pm-mock.css">
+<link rel="stylesheet" href="pm-fulltab.css">
+<link rel="stylesheet" href="pm-widgets.css">
+<link rel="stylesheet" href="pm-gravity.css">
+<link rel="stylesheet" href="pm-svt.css">
+<link rel="stylesheet" href="pm-learner.css">
+<link rel="stylesheet" href="pm-cvx.css">
+<link rel="stylesheet" href="pm-trx.css">
+<link rel="stylesheet" href="pm-grx.css">
+<style>a{color:var(--accent-hi)}a:hover{color:var(--text)}</style>
+<template id="__bundler_thumbnail">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15110d"/><rect x="16" y="24" width="14" height="52" rx="3" fill="#2b2017" stroke="#e0673a" stroke-width="2.5"/><rect x="36" y="24" width="14" height="52" rx="3" fill="#2b2017" stroke="#e2b24a" stroke-width="2.5"/><rect x="56" y="24" width="14" height="52" rx="3" fill="#2b2017" stroke="#4d3a28" stroke-width="2.5"/><rect x="74" y="30" width="12" height="46" rx="3" transform="rotate(8 80 53)" fill="#2b2017" stroke="#4d3a28" stroke-width="2.5"/></svg>
+</template>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="canvas-head">
+    <div class="canvas-kicker">Prose Minion · Conversation Widgets — Concept Spring · Spread 09 · <a href="Prose Minion - Writers Dictionary.html">Spread 10 · Writer’s Dictionary →</a> · <a href="Prose Minion - Topic Relationship Explorer.html">← 08 · Topic Relationship</a> · <a href="Prose Minion - Creative Variations Explorer.html">07</a> · <a href="Prose Minion - Learner English.html">06</a> · <a href="Prose Minion - Learner Storytelling Craft.html">05</a> · <a href="Prose Minion - Show vs Tell.html">04</a> · <a href="Prose Minion - Prose Controller.html">03</a> · <a href="Prose Minion - Lexical Gravity.html">02</a> · <a href="Prose Minion - Gesture Playground.html">01</a> · <a href="Prose Minion - Conversation Widgets.html">Spread 00 · The system</a></div>
+    <h1>Genre Relationship Explorer — a chapter, held against its shelf-neighbors</h1>
+    <p><a href="Prose Minion - Topic Relationship Explorer.html">Spread 08</a>, one scale up. Same rail, same dossier grammar, same span discipline — but the subject is a <b>whole chapter</b> and the relatum is a <b>genre</b> rather than a thinker. Two things change at that scale. First, the lifecycle grows a step: a <b>survey</b> call proposes the genres the chapter is already in conversation with, then the writer chooses which one to <b>derive</b> — one call per genre, cached. Second, every tell is <b>two-sided</b>: the genre's <i>expectation</i> (a claim about a population of books — it has no address in your text and doesn't pretend to) against the chapter's <i>evidence</i> (a verbatim span with a ¶ address, checked). The stance verdict per tell — <b>matches, departs, subverts</b> — is the compare/contrast, typed.</p>
+    <p class="note"><b>It's interactive:</b> in §1, open the Explorer from Jill's chip or <b>Widgets</b>. Press <b>Survey</b>, click <i>quiet domestic noir</i> to derive it, flag a tell, open <b>Map</b> and click the lit paragraphs, flag a friction, assemble a payload in <b>Bring</b> — and if your selection includes a subverted tell or a caution, arm <b>Pin</b> to also hold the position as a standing influence (§07). Try adding <i>fiction</i> as a genre — the too-broad refusal is live.</p>
+    <p class="note"><b>The load-bearing sentence:</b> the dossier grades <b>resemblance, never quality</b>. <i>Departs</i> is not a deficiency and <i>matches</i> is not a grade — "failing a genre" is a sentence this surface cannot construct.</p>
+  </div>
+
+  <div class="sec" data-screen-label="01 One-shot rail, live">
+    <div class="sec-head"><span class="sec-num">01</span><h2>The one-shot rail, live</h2><p>survey → choose a genre → derive → read the tells → flag → optionally bring → chip</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Workshop thread + composer</span><span class="frame-tag accent">Interactive</span><span class="d">the "what shelf is this?" question, answered as relationships</span></div>
+        <div class="cw-stage" id="grxStage"></div>
+      </div>
+      <div class="frame" style="max-width:390px">
+        <div class="frame-label"><span class="t">What this frame decides</span></div>
+        <ul class="annot">
+          <li><b>Same rail as Spread 08, deliberately.</b> One-shot thread-artifact, optional bring, chip, clone-and-recommit. The two Relationship Explorers are siblings the way the two Learner packs are: what varies is the relatum and the scale, never the lifecycle.</li>
+          <li><b>The survey is a press, not a side effect of opening.</b> The concept said "on startup"; the system says spending is always explicit. The compromise costs one click: the panel opens <i>onto</i> the survey button, one press away, with the cost stated. Every widget's promotion case has leaned on "only Generate spends" — this spread doesn't break the streak.</li>
+          <li><b>Two call shapes, both closed.</b> <span style="font-family:var(--mono);font-size:11px">genre-survey</span> returns 3–6 candidates (name, claimed affinity, why, signal spans); <span style="font-family:var(--mono);font-size:11px">genre-dossier</span> returns the ordered five blocks (§3). Derivations cache per genre for the session — clicking back to a derived genre is free.</li>
+          <li><b>Jill proposes the survey; she never picks the genre.</b> Choosing which neighbor to interrogate is the interesting decision, and the shelf exists so the writer makes it looking at four honest numbers rather than one confident suggestion.</li>
+          <li><b>The writer's real fear is named in the flow:</b> "is it failing one?" The widget's grammar makes that unaskable — stances are findings, and the friction block guards against the genre grading the chapter.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="02 Chapter scale">
+    <div class="sec-head"><span class="sec-num">02</span><h2>Chapter scale — the seed that stays on the desk</h2><p>no textarea, no pasted passage: the subject is too big to hold in a panel, and that's the design</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Input state</span><span class="frame-tag accent">Interactive</span><span class="d">the chapter as a source card · one survey press</span></div>
+        <div class="cw-framebox grx" id="grxSeed"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>The chapter is a source card, not an input.</b> Every prior widget carried its text — a phrase, a beat, a passage in a textarea. Six thousand words don't fit in a panel and shouldn't pretend to: the chapter stays on the desk, the survey reads it there, and the card states the consequence — every claim must come back with a ¶ address.</li>
+          <li><b>The ¶ address is the span check at scale.</b> Verbatim matching alone gets weaker as the haystack grows ("she smiled" appears nine times in a chapter). Span + paragraph address keeps the guard deterministic and keeps every claim clickable.</li>
+          <li><b>No posture control here.</b> Spread 08 needed one because a topic can meet a passage three ways. A genre relationship has one honest posture — comparison — and the stance enum expresses the outcomes. Fewer controls is what the narrower question affords.</li>
+          <li><b>POV pill persists.</b> Constraint, never variable — unchanged through four springs.</li>
+          <li><b>The seam names both call shapes and their prices</b> before anything is pressed: one survey, one derivation per genre, cached, nothing on open.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="03 The survey shelf">
+    <div class="sec-head"><span class="sec-num">03</span><h2>The survey shelf</h2><p>candidates with claimed affinity, drawn low matches included — and a refusal for categories that aren't shelves</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Survey mode</span><span class="frame-tag accent">Interactive</span><span class="d">4 candidates · noir derived · try adding "fiction"</span></div>
+        <div class="cw-framebox grx" id="grxShelf"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>Affinity is claimed, and labelled as a claim.</b> The Variations Explorer measured distinctness after the fact; nothing deterministic can measure "how noir" a chapter is. So the number wears its epistemics — <i>a hypothesis, not a measurement</i> — and the dossier is where hypotheses get anchored to addresses.</li>
+          <li><b>Low affinity is drawn, not hidden.</b> Second-chance romance at 0.18 is on the shelf because a near-miss teaches: the furniture matches, the reader promise doesn't. A survey that only returned flattering numbers would be the genre version of a dossier without a distortion block.</li>
+          <li><b>The writer's own genre is addable, and gets the same honesty.</b> An added genre is surveyed, not humored — it can come back at 0.11, and the number is the answer. The one thing the field refuses is a category that isn't a shelf: <i>fiction</i> would match everything and mean nothing, and the refusal says so.</li>
+          <li><b>Four to six candidates, hard.</b> Same conviction as the Explorer's 3–5: a shelf is a comparison, a longlist is a cloud.</li>
+          <li><b>The honesty line closes the loop:</b> the survey describes the neighborhood; it never recommends moving. What the chapter <i>should</i> be is not a model call.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="04 The genre dossier schema">
+    <div class="sec-head"><span class="sec-num">04</span><h2>The ordered response structure, one scale up</h2><p>same five-block contract as Spread 08 — with a two-sided evidence block</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">genre-dossier v0</span><span class="d">what one derivation call must return</span></div>
+        <div class="cw-railcard" style="width:600px">
+          <div class="cap">ordered · closed · streams block by block · validated per block</div>
+          <div class="cw-code"><span class="tag">genre-dossier v0</span>
+<span class="k">1 verdict</span>     exactly 1 · ≤240 chars · restates the
+              claimed affinity it is arguing for
+<span class="k">2 tell</span>        4–6 · dimension ∈ {diction &amp; register ·
+              rhythm &amp; pacing · subject &amp; topic ·
+              structure &amp; convention · imagery &amp; motif ·
+              reader promise} · <b>expectation</b> ≤160 (about
+              the genre — no address, and no checkmark) ·
+              <b>evidence</b> = verbatim span + ¶ address ·
+              stance ∈ {matches · departs · subverts} ·
+              note ≤220
+<span class="k">3 friction</span>    1–2 · ≤240 · where reading for this genre
+              would push the chapter — <b>required</b>
+<span class="k">4 question</span>    exactly 1 · ≤180 · a frame, not a verdict
+<span class="k">5 neighbors</span>   0–3 · genre names only, never prose</div>
+          <div class="trx-map">
+            <div class="trx-mrow hd2"><span>block</span><span>lands in — the same Learner frame slots</span><span>deterministic guard</span></div>
+            <div class="trx-mrow"><span class="b">1 verdict</span><span class="s">the chapter head — kicker, title, one-line frame</span><span class="g">length bound · affinity restated</span></div>
+            <div class="trx-mrow"><span class="b">2 tell ×4–6</span><span class="s">two-sided cards in Dossier · lit cells in Map</span><span class="g">span + ¶ verified · both enums · withheld on failure</span></div>
+            <div class="trx-mrow"><span class="b">3 friction ×1–2</span><span class="s">the cautions block — amber, flaggable</span><span class="g">count bound · dossier fails without one</span></div>
+            <div class="trx-mrow"><span class="b">4 question ×1</span><span class="s">the diagnostic slot</span><span class="g">exactly one</span></div>
+            <div class="trx-mrow"><span class="b">5 neighbors ×0–3</span><span class="s">suggestion chips — the next survey, never a link</span><span class="g">strings only</span></div>
+          </div>
+          <p class="under">The deserialization contract is Spread 08's, reused: block index → frame slot, one-to-one, streamable, withheld-by-name on per-block failure. What's new is inside block 2: <b>a tell has two halves with different epistemics</b>, and the card renders that difference instead of flattening it — the expectation side is dashed and unchecked, the evidence side is solid and verified.</p>
+        </div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Why two-sided</span></div>
+        <ul class="annot">
+          <li><b>Compare/contrast is a pair, so the card is a pair.</b> "The genre expects / the chapter answers" puts the two halves of the writer's actual question side by side, and the stance tag is the verdict on that pair — not a floating adjective.</li>
+          <li><b>The expectation half can't be span-checked, and doesn't fake it.</b> It's a claim about a population of books — closest kin to Spread 08's <i>canonical</i> grounding, worn structurally: dashed border, no checkmark, ever. The asymmetry between the halves <i>is</i> the honesty design of this widget.</li>
+          <li><b>The dimension enum is the "what defines a genre" answer, made arguable.</b> Six dimensions: diction, rhythm, subject, structure, imagery, reader promise. Closed so cards are comparable across genres; short so the enum is a real editorial position. Who owns the seventh dimension is a foot question.</li>
+          <li><b>Stance needs three values, not two.</b> Matches/departs is a checklist; <i>subverts</i> is the finding writers are actually hunting — the convention invoked and declined on purpose. It gets the accent color because it's the one worth flagging most.</li>
+          <li><b>Reader promise is the dimension that earns the widget.</b> Style tells are surface; the promise tell is contractual — it's where "what genre is this?" becomes "what have I told the reader to expect?", which is a revision question, not a taxonomy question.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="05 Dossier and map">
+    <div class="sec-head"><span class="sec-num">05</span><h2>The dossier, rendered — and the chapter as a ribbon</h2><p>five two-sided tells, the friction block, and Trace at a scale where the text can't fit on screen</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Dossier mode</span><span class="frame-tag accent">Interactive</span><span class="d">quiet domestic noir · one tell flagged · one friction flagged</span></div>
+        <div class="cw-framebox grx" id="grxDossier"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>The verdict names a position, not a score.</b> "Borrows the withholding, refuses the reveal" is something a writer can hold on purpose — it converts an affinity number into a stance the chapter is taking, which is the whole point of deriving.</li>
+          <li><b>Five of six dimensions returned, and the header says so.</b> A genre doesn't have to speak on every dimension; imagery &amp; motif returning nothing for noir is honest state, not a gap to paper over.</li>
+          <li><b>Friction is distortion, renamed for the sharper risk.</b> A topic lens misreads; a genre lens <i>pushes</i> — toward the reveal, toward the payoff, toward the shelf. The required block warns about pressure on the writing, not just error in the reading.</li>
+          <li><b>The teaching case is ¶14.</b> "Somebody had to." sits where noir places a payoff and declines to pay — <i>subverts</i>, on the reader-promise dimension. One card carries the whole argument for why stance needs a third value.</li>
+          <li><b>Same quarantine as Spread 08:</b> nothing here can instruct the room to <i>write more noir</i>. What can ride is a verdict, tells, a caution, a question.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="row" style="margin-top:34px">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Map mode</span><span class="frame-tag accent">Interactive</span><span class="d">48 paragraphs · tells lit by stance · ¶14 selected</span></div>
+        <div class="cw-framebox grx" id="grxMap"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>Map is Trace at chapter scale.</b> Spread 08 drew spans on the passage because the passage fit on screen. A chapter doesn't — so the <i>shape</i> renders instead: one cell per paragraph, lit where a tell touches, colored by stance. Click a lit cell and the evidence appears with its ¶ address, same detail grammar as every Inspect descendant.</li>
+          <li><b>Distribution is a finding cards can't show.</b> Five tells clustered in the opening third would mean the chapter starts in genre and walks away — a structural fact about the chapter, free once the ribbon exists.</li>
+          <li><b>The ribbon is deterministic given the dossier.</b> Cells light from verified ¶ addresses; no additional model claims are drawn. The legend's tag says which half is checked, continuing the trace-honesty line.</li>
+          <li><b>Flag from either surface.</b> Dossier card and map cell are the same tell; flagging in one is flagged in the other. One candidate list, two doors.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="06 What commits">
+    <div class="sec-head"><span class="sec-num">06</span><h2>What actually commits</h2><p>a survey and a dossier derived; a verdict, two tells and a caution ride</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">What the model sees</span><span class="d">one-shot thread-artifact frame</span></div>
+        <div class="cw-railcard">
+          <div class="cap">rides exactly one turn · never re-shipped</div>
+          <div class="cw-code"><span class="tag">&lt;thread-artifact id="ta-33" kind="widget:genre-dossier"</span>
+<span class="tag">  genre="quiet domestic noir" chapter="03"&gt;</span>
+<span class="k">verdict:</span> borrows the genre's withholding, refuses
+its reveal — a position worth holding on purpose
+[affinity 0.44, claimed]
+<span class="k">tell:</span> ¶14 "Somebody had to." — reader promise —
+subverts: sits where noir pays off and declines to
+<span class="k">tell:</span> ¶30 "By June she had stopped asking about
+the house." — rhythm &amp; pacing — departs: grief
+pacing, not case pacing
+<span class="k">caution:</span> read for resemblance, never push toward
+the reveal — the engine is grief, not concealment
+<span class="k">question:</span> does the reader know which contract
+they're in by page three?
+<span class="tag">&lt;/thread-artifact&gt;</span></div>
+          <p class="under">Staged through the existing rail — <span style="font-family:var(--mono);font-size:10.5px">pendingMessageAttachments → buildWorkshopThreadArtifactFrame</span> — under one visible ceiling. Stances and ¶ addresses ride inside the frame: the room inherits the typed findings, not a prose summary of them.</p>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-label"><span class="t">What the writer sees</span><span class="d">presentation-only chip</span></div>
+        <div class="cw-railcard">
+          <div class="cap">layered over the transcript · zero model context</div>
+          <div class="cw-chipdemo"><button class="cw-chip" id="grxChip"><span id="grxChipIco"></span> Genre · noir <span class="m">4 brought · re-open</span></button></div>
+          <p class="under">Re-opens the survey and the derived dossier where they were left — flags, the map selection, the payload. ¶ addresses are re-verified on hydrate; a chapter edited since commit withholds its stale tells the same way failed ones are. Try it: this one is live.</p>
+          <div class="cap" style="margin-top:18px">thrown away at commit</div>
+          <div class="cw-code">the other three candidates · their affinity claims
+the unflagged tells · the ribbon · the neighbors
+the too-broad refusal · the survey's signal spans
+<span class="tag">→ the shelf never rides; only the chosen relationship does</span></div>
+        </div>
+      </div>
+      <div class="frame" style="max-width:360px">
+        <div class="frame-label"><span class="t">Invariants</span></div>
+        <ul class="annot">
+          <li><b>Grades resemblance, never quality</b> — no stance is a deficiency, and no surface here can say "failing".</li>
+          <li><b>Never rewrites the writer's text</b>, and never instructs the room to write toward a genre.</li>
+          <li><b>Every committed tell carries span + ¶ address + stance</b> — claims ride with their addresses.</li>
+          <li><b>Bounded payload, always</b> — one visible ceiling, counted as spent.</li>
+          <li><b>Closed, typed, ordered schemas for both calls</b>, per-block validation, cancellation, drawn refusal state.</li>
+          <li><b>Config persists by stable id</b> in <span style="font-family:var(--mono);font-size:11px">WorkshopSessionService</span>; hydrate re-verifies addresses.</li>
+          <li><b>New reserved frame registers with the neutralizer</b> in the same change; core stays host-agnostic.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="07 Bring vs Bring + Pin">
+    <div class="sec-head"><span class="sec-num">07</span><h2>Bring + Pin — the position as a standing influence</h2><p>pin is a superset of bring, never a sibling: the report-back always ships, so influence is never invisible</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Bring mode, pin armed</span><span class="frame-tag accent">Interactive</span><span class="d">verdict + subverted tell + caution selected · toggle the pin</span></div>
+        <div class="cw-framebox grx" id="grxPin"></div>
+      </div>
+      <div class="frame" style="max-width:400px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>You pin the position, never the genre.</b> The standing artifact holds “borrows the withholding, refuses the reveal” — a stance the chapter is taking — the way Gravity pins a lexical field. “Write more noir” remains unbuildable: no affinity dial, no slider, no direction toward the shelf.</li>
+          <li><b>Pin nests inside bring.</b> A pin without the report-back would be invisible influence — the writing changes and the transcript never says why. So the one-turn payload always ships, and the pin is an <i>additional</i> scope on the same commit: one assembly, two reaches.</li>
+          <li><b>Pinning requires a commitment.</b> At least one <i>subverted</i> tell or accepted caution must be in the selection — you pin a position you’ve taken, not a vibe. The verdict alone can’t pin; matches and departs never pin at all (they’re findings, not stances).</li>
+          <li><b>The killer use case is drift.</b> The model “helpfully” restoring the genre payoff — paying off ¶14 — is exactly the failure a one-turn artifact can’t prevent. The pinned hold says <i>subverted on purpose; never restore</i>, every turn.</li>
+          <li><b>Unpinning is its own visible event</b> in the thread, same honesty rule: the room always knows what’s standing.</li>
+        </ul>
+      </div>
+      <div class="frame" style="max-width:420px">
+        <div class="frame-label"><span class="t">What the model sees, every turn</span><span class="d">standing-influence frame · same rail as Gravity and Prose Controller</span></div>
+        <div class="cw-railcard">
+          <div class="cap">rides every turn until unpinned · ¶ re-verified per turn</div>
+          <div class="cw-code"><span class="tag">&lt;standing-influence id="si-7"</span>
+<span class="tag">  kind="widget:genre-position"</span>
+<span class="tag">  genre="quiet domestic noir"&gt;</span>
+<span class="k">position:</span> borrows the withholding,
+refuses the reveal
+<span class="k">hold:</span> ¶14 “Somebody had to.” — reader
+promise — subverted on purpose; never
+restore the payoff
+<span class="k">caution:</span> read for resemblance; never
+push toward the reveal
+<span class="tag">&lt;/standing-influence&gt;</span></div>
+          <div class="cap" style="margin-top:16px">what never pins</div>
+          <div class="cw-code">the affinity number · unflagged tells
+matches &amp; departs · the survey shelf
+any “more/less noir” phrasing
+<span class="tag">→ no knob exists, so no quality-grader can grow on it</span></div>
+          <p class="under">Mechanically it’s the Prose Controller rail reused: a persistent frame with a visible pinned chip above the composer, unpin anytime, one per genre. The one-shot dossier stays one-shot — pinning mints a <i>separate, smaller, stricter</i> artifact from it.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-foot">
+    <p class="muted"><b>Promotion questions, as staked here:</b> the smallest useful slice is <i>chapter source + one survey + per-genre derivation (cached) + two-sided span-verified tells + stance enum + map ribbon + flags + opt-in bring + chip re-open</i> — genre-vs-genre side-by-side (Jung and grief psychology already disagree usefully across spreads; noir and memoir would too, via the Explorer's comparison tray, not a new one), multi-chapter surveys, and any "write toward this genre" affordance all deferred, the last one permanently — §07's pin is not that affordance: it holds the chapter's position <i>against</i> the genre, never a pull toward it. Both call results cross closed ordered schemas with per-block validation; the ¶-address check is deterministic and re-runs on hydrate. Still open, and worth arguing before this becomes a sprint: <b>who owns the dimension enum</b> (six is an editorial position, and the seventh candidate — <i>paratext &amp; framing</i> — has a real constituency); whether claimed affinity should be visually distinguished from measured numbers <b>everywhere in the product</b>, not just here (a system-level typography question the shelf makes urgent); and whether the survey may ever run on a whole manuscript, where "one press" stops being a meaningful cost statement.</p>
+  </div>
+
+</div>
+
+<script src="icons.js"></script>
+<script src="pm-widgets.js"></script>
+<script src="pm-grx.js"></script>
+<script>
+const grxFlow = mountGrxFlow('grxStage');
+mountGrxFrame('grxSeed', {state:'input'});
+mountGrxFrame('grxShelf', {state:'dossier', mode:'survey'});
+mountGrxFrame('grxDossier', {state:'dossier', mode:'dossier', flagged:['t4'], fAcc:['f1']});
+mountGrxFrame('grxMap', {state:'dossier', mode:'map', selCell:14, flagged:['t4']});
+mountGrxFrame('grxPin', {state:'dossier', mode:'bring', flagged:['t4'], fAcc:['f1'], sel:['c-t4','d-f1'], pinOn:true});
+document.getElementById('grxChipIco').innerHTML = cwIc('cards',{size:13,sw:1.8});
+document.getElementById('grxChip').addEventListener('click',()=> grxFlow.open({state:'dossier',mode:'bring',banner:'clone',flagged:['t4','t3'],fAcc:['f1'],sel:['verdict','c-t4','c-t3','d-f1'],question:'can we keep the withholding without ever promising a reveal?'}));
+</script>
+</body>
+</html>
