@@ -1,7 +1,7 @@
 # Cadence: the Scansion Report (design addendum)
 
 **Date:** 2026-12-03
-**Status:** Built: [#360](https://github.com/okeylanders/prose-minion-vscode/pull/360) into `release/v2.18.0`, in release review (all three sprints in one PR). Target settled with Okey, 2026-12-03 (SR1–SR3 are his answers; SR4–SR9 are the orchestrator's, recorded for review).
+**Status:** Shipped to `release/v2.18.0` in [#360](https://github.com/okeylanders/prose-minion-vscode/pull/360) (merged 2026-12-03; all three sprints in one PR). Not yet run in an Extension Development Host. Follow-up: [same-named file labels](../../tech-debt/2026-12-03-cadence-same-named-file-labels.md). Target settled with Okey, 2026-12-03 (SR1–SR3 are his answers; SR4–SR9 are the orchestrator's, recorded for review).
 **Feature:** [README](README.md) (#31). **Branch:** `epic/cadence-scansion-report`, cut from `release/v2.18.0`.
 
 ## Why this exists
