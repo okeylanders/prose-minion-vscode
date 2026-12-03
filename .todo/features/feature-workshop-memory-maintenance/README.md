@@ -1,7 +1,7 @@
 # Feature #49: The Helper Reviews Project Memory
 
 **Date Identified:** 2026-11-29
-**Status:** Idea. Medium. A helper task under ADR 2026-11-05 (one more policy, no engine change), with a short addendum for what Apply may write.
+**Status:** Designed on screen on 2026-12-03, provisionally (Ada is confirming with Okey that the "#47" he asked for is this feature); the design awaits Okey's approval. Medium. A helper task under ADR 2026-11-05 (one more policy, no engine change), with a short addendum for what Apply may write.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29
 
@@ -60,6 +60,18 @@
    reviewed by kind, and the result says that overlaps across kinds weren't
    compared (MM2).
 8. **Logs** carry counts and proposal kinds, never a title, a body or a why.
+
+## Design
+
+[On-screen design](design.md), provisional, as the [Memory board](../feature-memory-board-tab/design.md)'s companion. It awaits Okey's approval.
+
+- **"Review memories · ≈ $0.02"** in the Memory modal's footer and the board's header. The result is a Review section above the memories; on the board, the notes a proposal names are marked "In review".
+- **Four cards** (Merge, Tighten, Retitle, Drop), each with its why, now and after, one line saying what Apply does, and Apply and Dismiss. An applied card folds to a line with Undo.
+- **What changes this note's plan:** superseded is derived, so a merge is one new file (its design.md, finding 2); and a Tighten or Retitle can be undone only while the review is open (its Q4).
+
+![The four kinds of proposal](assets/03-proposals.png)
+
+![The review on the board](assets/12-board-review.png)
 
 ## Decisions to make
 

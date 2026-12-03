@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The helper reviews project memory (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #49, the helper reviews project memory,
+  designed as the Memory board's companion (#63).
+
+  It links the full tabs' real stylesheets and the Workshop's memory sheet,
+  then #63's proposed board rules, then memory-review.css, which holds every
+  rule this feature would add. The board frames are built from #63's
+  templates (../../feature-memory-board-tab/assets/memory-board.js).
+
+  Full tabs are pinned warm-dark; there is no light theme to draw.
+  The memories are Alice, never a writer's.
+
+  Render: node .todo/features/feature-workshop-memory-maintenance/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/memory.css">
+<link rel="stylesheet" href="../../feature-memory-board-tab/assets/memory-board.css">
+<link rel="stylesheet" href="../../feature-memory-board-tab/assets/memory-board-mockup.css">
+<link rel="stylesheet" href="memory-review.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-decision" viewBox="0 0 24 24"><path d="M8 3h8l-1 7h3v4H6v-4h3z"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-canon" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 19v2H6"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17v4M17 19h4"/></symbol>
+    <symbol id="i-open-thread" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 2.6 1.9c-.5.2-.6.6-.6 1.1M12 14h0"/></symbol>
+    <symbol id="i-preference" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><line x1="12" y1="8" x2="12" y2="8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 4v5a5 5 0 0 0 5 5h7M6 20v-5M15 11l3 3-3 3"/></symbol>
+    <symbol id="i-tighten" viewBox="0 0 24 24"><path d="M4 6h16M4 12h9M4 18h5M17 10l-3 2 3 2M20 10l-3 2 3 2"/></symbol>
+    <symbol id="i-retitle" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 12l.7 1.3L21 14l-1.3.7L19 16l-.7-1.3L17 14l1.3-.7z"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames" data-pm-frame="fulltab"></div>
+
+<script src="../../feature-memory-board-tab/assets/memory-board.js"></script>
+<script src="memory-review-frames.js"></script>
+</body>
+</html>
