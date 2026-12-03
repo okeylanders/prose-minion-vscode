@@ -98,8 +98,9 @@ describe('Assistant excerpt source', () => {
   it('accepts only the latest verified paste with an actual editor source', () => {
     render(<Assistant />);
     pasteSelection();
-    const input = screen.getByPlaceholderText(/Select text in your editor/);
+    const input = screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/);
     const pasteText = (text: string) => {
+      input.select();
       fireEvent.paste(input, { clipboardData: { getData: () => text } });
       fireEvent.change(input, { target: { value: text } });
       return message(MessageType.REQUEST_SELECTION).payload;
@@ -114,6 +115,31 @@ describe('Assistant excerpt source', () => {
     const clipboard = pasteText('From the clipboard');
     reply({ ...clipboard, content: 'From the clipboard' });
     expect(selection.excerptSource).toBeUndefined();
+  });
+
+  it.each([
+    ['insertion at the caret', false],
+    ['replacement of the whole excerpt', true]
+  ] as const)('attributes a native paste only when the complete excerpt matches: %s', (_case, replaceAll) => {
+    render(<Assistant />);
+    pasteSelection();
+    const input = screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/);
+    const fragment = 'A silver key.';
+    const offset = excerpt.indexOf('cup');
+    const fromOtherFile = { sourceUri: 'file:///draft/key.md', relativePath: 'key.md', startLine: 9, endLine: 9 };
+    input.setSelectionRange(replaceAll ? 0 : offset, replaceAll ? excerpt.length : offset);
+    const completeExcerpt = excerpt.slice(0, input.selectionStart) + fragment + excerpt.slice(input.selectionEnd);
+    fireEvent.paste(input, { clipboardData: { getData: () => fragment } });
+    fireEvent.change(input, { target: { value: completeExcerpt } });
+    reply({ ...message(MessageType.REQUEST_SELECTION).payload, content: fragment, ...fromOtherFile });
+    const expectedSource = replaceAll ? {
+      uri: fromOtherFile.sourceUri, displayPath: fromOtherFile.relativePath, startLine: 9, endLine: 9
+    } : undefined;
+    expect(selection.excerptSource).toEqual(expectedSource);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate context with assistant' }));
+    expect(message(MessageType.GENERATE_CONTEXT).payload).toMatchObject({
+      excerpt: completeExcerpt, excerptSource: expectedSource
+    });
   });
 
   it('saves the original selection after the live source is cleared and the view reopened', () => {

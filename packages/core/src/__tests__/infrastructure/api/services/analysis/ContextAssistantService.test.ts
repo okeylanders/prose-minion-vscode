@@ -1,6 +1,7 @@
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { FileType } from '@/platform';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 
 jest.mock('@/infrastructure/context/ContextResourceResolver', () => ({
@@ -54,6 +55,7 @@ describe('ContextAssistantService', () => {
 
   beforeEach(() => {
     engine.runInitial.mockClear();
+    settings.get.mockImplementation((_section, _key, fallback) => fallback);
     workspace.workspaceFolders.mockReset().mockReturnValue([{ path: root, name: 'Story' }]);
   });
 
@@ -78,6 +80,37 @@ describe('ContextAssistantService', () => {
     const prompt: string = engine.runInitial.mock.calls[0][0].userMessage;
     expect(prompt).toContain('source document trimmed to 50000 words');
     expect((prompt.match(/\bword\b/g) ?? []).length).toBeLessThanOrEqual(50_000);
+  });
+
+  it.each([true, false])('refuses a known oversized single word without reading it, with trimming set to %s', async trim => {
+    settings.get.mockImplementation((_section, key, fallback) => key === 'applyContextWindowTrimming' ? trim : fallback);
+    const over = 'x'.repeat(PROMPT_BUDGETS.sourceDocument.bytes + 1);
+    const fs = { ...makeFiles(over), readFileBounded: jest.fn() };
+    await makeService(fs).generateContext({ excerpt: 'Selected excerpt.', excerptSource: source });
+    expect(fs.readFileBounded).not.toHaveBeenCalled();
+    expect(fs.readFile).not.toHaveBeenCalled();
+    const prompt: string = engine.runInitial.mock.calls[0][0].userMessage;
+    expect(prompt).toContain('Selected excerpt.');
+    expect(prompt).toContain('exceeds the source-document byte limit');
+    expect(prompt).not.toContain('x'.repeat(80));
+  });
+
+  it('checks actual bytes when a whole-read provider returns more than the admitted metadata', async () => {
+    const fs = makeFiles();
+    fs.readFile.mockResolvedValue(Buffer.alloc(PROMPT_BUDGETS.sourceDocument.bytes + 1, 0x61));
+    await makeService(fs).generateContext({ excerpt: 'Selected excerpt.', excerptSource: source });
+    expect(fs.readFile).toHaveBeenCalledTimes(1);
+    const prompt: string = engine.runInitial.mock.calls[0][0].userMessage;
+    expect(prompt).toContain('exceeds the source-document byte limit');
+    expect(prompt).not.toContain('a'.repeat(80));
+  });
+
+  it('uses the bounded port when supported and never retries a too-large source with a whole-file read', async () => {
+    const fs = { ...makeFiles(), readFileBounded: jest.fn().mockResolvedValue('too-large') };
+    await makeService(fs).generateContext({ excerpt: 'Selected excerpt.', excerptSource: source });
+    expect(fs.readFileBounded).toHaveBeenCalledWith(chapter, PROMPT_BUDGETS.sourceDocument.bytes);
+    expect(fs.readFile).not.toHaveBeenCalled();
+    expect(engine.runInitial.mock.calls[0][0].userMessage).toContain('exceeds the source-document byte limit');
   });
 
   it.each([

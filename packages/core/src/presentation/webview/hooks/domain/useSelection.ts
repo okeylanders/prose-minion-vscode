@@ -30,7 +30,7 @@ export interface SelectionActions {
   handleSelectionUpdated: (message: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => void;
   handleSelectionData: (message: SelectionDataMessage, onTabChange: (tab: TabId) => void, onContextSet?: (context: string) => void) => void;
   requestSelection: (target: SelectionTarget) => void;
-  requestSelectionVerify: (pastedText: string) => void;
+  requestSelectionVerify: (completeExcerpt: string) => void;
   handleDictionaryInjectionHandled: () => void;
   setSelectedText: (text: string) => void;
   clearExcerptSource: () => void;
@@ -57,7 +57,7 @@ export const useSelection = (): UseSelectionReturn => {
   }));
   const [dictionaryInjection, setDictionaryInjection] = React.useState<DictionaryInjection | null>(null);
   const nextRequest = React.useRef(0);
-  const pending = React.useRef<{ requestId: string; pastedText?: string }>();
+  const pending = React.useRef<{ requestId: string; completeExcerpt?: string }>();
 
   const clearExcerptSource = React.useCallback(() => {
     pending.current = undefined;
@@ -66,6 +66,9 @@ export const useSelection = (): UseSelectionReturn => {
 
   const setSelectedText = React.useCallback((text: string) => {
     setText(text);
+    if (pending.current?.completeExcerpt !== undefined && pending.current.completeExcerpt !== text) {
+      pending.current = undefined;
+    }
     if (!text.trim()) { clearExcerptSource(); }
   }, [clearExcerptSource]);
 
@@ -97,7 +100,7 @@ export const useSelection = (): UseSelectionReturn => {
           break;
         case 'assistant_excerpt_verify':
           if (!pending.current || requestId !== pending.current.requestId) { return; }
-          setExcerptSource(content === pending.current.pastedText ? sourceFromSelection(payload) : undefined);
+          setExcerptSource(content.replace(/\r\n?/g, '\n') === pending.current.completeExcerpt ? sourceFromSelection(payload) : undefined);
           pending.current = undefined;
           break;
         case 'assistant_context':
@@ -116,11 +119,11 @@ export const useSelection = (): UseSelectionReturn => {
     }, []);
 
   const requestSelection = React.useCallback(
-    (target: SelectionTarget, pastedText?: string) => {
+    (target: SelectionTarget, completeExcerpt?: string) => {
       let requestId: string | undefined;
       if (target === 'assistant_excerpt' || target === 'assistant_excerpt_verify') {
         requestId = `assistant-excerpt-${++nextRequest.current}`;
-        pending.current = { requestId, pastedText };
+        pending.current = { requestId, completeExcerpt };
       }
       vscode.postMessage({
         type: MessageType.REQUEST_SELECTION,
@@ -130,9 +133,9 @@ export const useSelection = (): UseSelectionReturn => {
       });
     }, [vscode]);
 
-  const requestSelectionVerify = React.useCallback((pastedText: string) => {
+  const requestSelectionVerify = React.useCallback((completeExcerpt: string) => {
     setExcerptSource(undefined);
-    requestSelection('assistant_excerpt_verify', pastedText);
+    requestSelection('assistant_excerpt_verify', completeExcerpt);
   }, [requestSelection]);
 
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);

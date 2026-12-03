@@ -1885,9 +1885,9 @@ operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026
 
 ### Assistant Excerpt Source
 
-The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt.
+The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt. A native paste takes the editor source only when the entire resulting excerpt matches the selection.
 
-Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It reads through the `FileSystem` port and applies `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
 ### Scansion writing tool
 

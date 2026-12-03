@@ -17,6 +17,7 @@
  */
 
 import { fileURLToPath } from 'url';
+import { TextDecoder } from 'util';
 import * as path from 'path';
 import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
 import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
@@ -229,12 +230,17 @@ export class ContextAssistantService {
 
     const checked = await inspectWorkspaceResource(this.fileSystem, root, filePath);
     if (checked.kind !== 'ok' || checked.fileType !== FileType.File) { return { sourceUnavailableReason: 'unverified-file' }; }
+    const byteLimit = PROMPT_BUDGETS.sourceDocument.bytes;
+    if (!Number.isSafeInteger(checked.sizeBytes) || checked.sizeBytes < 0) { return { sourceUnavailableReason: 'unverified-file' }; }
+    if (checked.sizeBytes > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
     const stillOpen = () => this.workspace.workspaceFolders().some(folder => folder.path === root);
     if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
     try {
-      const raw = await this.fileSystem.readFile(filePath);
+      const raw = await (this.fileSystem.readFileBounded?.(filePath, byteLimit) ?? this.fileSystem.readFile(filePath));
       if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
-      return { sourceDisplayPath, sourceContent: this.boundSourceContent(Buffer.from(raw).toString('utf8')) };
+      if (raw === 'too-large' || raw.byteLength > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+      return { sourceDisplayPath, sourceContent: this.boundSourceContent(content) };
     } catch {
       return { sourceDisplayPath, sourceUnavailableReason: 'read-failed' };
     }

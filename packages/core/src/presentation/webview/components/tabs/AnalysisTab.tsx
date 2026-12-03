@@ -199,20 +199,17 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     selection.requestSelection('assistant_context');
   }, [selection]);
 
-  /**
-   * Handle native Ctrl/Cmd+V paste in excerpt textarea.
-   * Requests the current editor selection and compares with pasted text.
-   * If they match, applies source metadata; otherwise clears it.
-   */
+  // Native paste replaces only the selected range. Verify the complete resulting
+  // excerpt, so inserting a fragment from another file cannot claim its source.
   const handleExcerptNativePaste = React.useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedText = e.clipboardData.getData('text');
-
-    const maxVerifiedLength = 100_000;
-    if (!pastedText.trim() || pastedText.length > maxVerifiedLength) {
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const pastedText = e.clipboardData.getData('text').replace(/\r\n?/g, '\n');
+    const completeExcerpt = value.slice(0, selectionStart) + pastedText + value.slice(selectionEnd);
+    if (!pastedText.trim() || completeExcerpt.length > 100_000) {
       selection.clearExcerptSource();
       return;
     }
-    selection.requestSelectionVerify(pastedText);
+    selection.requestSelectionVerify(completeExcerpt);
   }, [selection]);
 
   const handleCancelAnalysisStreaming = React.useCallback(() => {

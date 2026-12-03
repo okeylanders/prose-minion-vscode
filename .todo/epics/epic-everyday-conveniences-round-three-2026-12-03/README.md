@@ -80,6 +80,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 11 | Limit each find query to 200 Unicode code points and return up to 200 matching turns. | A single host read can search the full ledger while bounding the request and the number of turn IDs sent back. |
 | 12 | Search the current room in memory-only workspaces. The `all` scope returns current hits and reports when saved history is unavailable. | Writers in a folderless or multi-root window can still ask about messages visible in the open room. |
 | 13 | Derive the context prompt’s source label from the verified file’s path relative to its workspace folder. | The label names the document the host actually read, including when the sidebar supplies a stale or different display label. |
+| 13 | Limit the optional source document to 1 MiB before applying the configured word limit. | One long run of characters can occupy substantial memory while counting as a single word. A larger source leaves the selected excerpt and other evidence available for the brief. |
 
 ## Rules
 
