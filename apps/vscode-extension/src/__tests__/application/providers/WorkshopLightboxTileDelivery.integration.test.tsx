@@ -55,6 +55,7 @@ jest.mock('@prose-minion/core', () => {
     SURFACE_WORKSHOP: 'workshop',
     WORKSHOP_SEED_TIMEOUT_MS: delivery.WORKSHOP_SEED_TIMEOUT_MS,
     ...jest.requireActual('@/application/services/workshop/WorkshopRoomSlot'),
+    isWorkshopBranchTitle: jest.requireActual('@/application/services/workshop/WorkshopSessionTitles').isWorkshopBranchTitle,
     WorkshopSeedDelivery: delivery.WorkshopSeedDelivery,
     // The panel's MessageHandler: the tile's two routes reach the real tile handler; nothing else is routed.
     MessageHandler: jest.fn((_services: unknown, postMessage: (message: unknown) => Promise<void>) => {

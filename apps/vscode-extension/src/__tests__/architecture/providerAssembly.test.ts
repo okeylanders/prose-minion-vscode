@@ -114,7 +114,11 @@ describe('app-shell provider assembly', () => {
 
   it('binds the Workshop handler to services acquired for its attached room', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
-    expect(source).toMatch(/const \{ services, ready \} = this\.rooms\.acquire\(roomId\)/);
+    expect(source).toContain([
+      "const { services, ready } = opening?.purpose === 'branch'",
+      '      ? this.rooms.acquire(roomId, opening.checkpoint)',
+      '      : this.rooms.acquire(roomId);'
+    ].join('\n'));
     expect(source).toMatch(/new WorkshopPanelTab\(\s*roomId, panel, this\.extensionUri, services, ready/);
     const extension = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(extension).toMatch(/new WorkshopPanelProvider\(\s*context\.extensionUri,\s*workshopRooms,/);
@@ -149,7 +153,7 @@ describe('app-shell provider assembly', () => {
     const providerSource = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(providerSource).toContain('implements vscode.Disposable, vscode.WebviewPanelSerializer');
     expect(providerSource).toContain('return this.attachPanel(panel, roomId, panel.active).ready');
-    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, namedOpening)');
+    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, opening)');
 
     // VS Code may activate the extension from any of these saved editor types.
     // The activation integration test checks which provider actually receives each registration.

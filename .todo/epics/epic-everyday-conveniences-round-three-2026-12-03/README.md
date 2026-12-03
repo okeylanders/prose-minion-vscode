@@ -38,7 +38,7 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | [#364](https://github.com/okeylanders/prose-minion-vscode/pull/364) | Merged | [15,845](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47165008173) |
 | 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | [#365](https://github.com/okeylanders/prose-minion-vscode/pull/365) | Merged | [15,846](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47168464937) |
 | 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | [#366](https://github.com/okeylanders/prose-minion-vscode/pull/366) | Merged | [15,853](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47174406429) |
-| 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` |  | In progress |  |
+| 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | [#367](https://github.com/okeylanders/prose-minion-vscode/pull/367) | In review |  |
 | 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` |  | Not started |  |
 | 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` |  | Not started |  |
 | 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` |  | Not started |  |
