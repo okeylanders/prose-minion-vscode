@@ -1,6 +1,8 @@
 # Kickoff prompt: highlights in any configured file (#58)
 
-Okey, 2026-12-02. For Astra, in its own thread. Run it unattended. This is one sprint, with its PR straight into the release branch, through the release reviewer loop below.
+Okey, 2026-12-02. For Astra.
+
+> **Superseded in part (2026-12-03):** #58 is slice 7 of [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/kickoff-prompt.md). Its "What to build", "Tests" and "Hard stops" below are that slice's spec. Its "Branch" and "Shipping" sections don't apply: the slice is a sprint PR into the epic, and the epic ships through the release reviewer.
 
 ---
 

@@ -1,0 +1,67 @@
+# Epic: Everyday Conveniences, Round Three
+
+**Status:** Not started. The [kickoff](kickoff-prompt.md) is ready for Astra.
+**Priority:** Medium
+**Opened:** 2026-12-03 (Okey: "this will probably be what we go with, maybe a few more small ones"; the recall window added the same day)
+**Branch:** `epic/everyday-conveniences-round-three`, cut from `release/v2.18.0`. Its one release PR goes into `release/v2.18.0` through the release reviewer ([queue](../../releases/v2.18.0-review-queue.md)).
+**ADR:** none of its own. Every item is decided in its note. Each slice amends the ADR its change touches, before its code.
+**Sequel to:** [Round Two](../epic-everyday-conveniences-round-two-2026-11-17/README.md) (v2.15.0).
+
+## Goal
+
+Ten small writer features, built as one epic and shipped in 2.18:
+
+| Slice | What the writer gets | Okey's # | Source note |
+|---|---|---|---|
+| 1 | The composer's newline hint shows above the buttons, and Alt/Option+Enter makes a new line too | 54 | [newline hint](../../features/feature-workshop-composer-newline-hint/README.md) |
+| 2 | The model picker's run settings read as their own panel | 53 | [run settings divider](../../features/feature-model-picker-run-settings-divider/README.md) |
+| 3 | A pick in a pinned room changes that room's model | 52 | [pinned room model pick](../../features/feature-workshop-pinned-room-model-pick/README.md) |
+| 4 | The Memory modal opens the Memory settings tab | 50 | [memory modal settings link](../../features/feature-workshop-memory-modal-settings-link/README.md) |
+| 5 | Remove all context files in a room with no messages yet | 56 | [remove all](../../features/feature-workshop-context-remove-all/README.md) |
+| 6 | Branch opens an unsaved room in a new tab from any room, and Rewind's confirm offers it | 38 (rest) | [branch in new tab](../../features/feature-workshop-branch-in-new-tab/README.md) |
+| 7 | Personas highlight any configured file | 58 | [highlights in any file](../../features/feature-workshop-highlights-any-file/README.md) and its [kickoff](../../features/feature-workshop-highlights-any-file/kickoff-prompt.md) |
+| 8 | Gesture Playground can skip the Gesture Dictionary | 51 | [gesture dictionary toggle](../../features/feature-gesture-playground-dictionary-toggle/README.md) and its [design](../../features/feature-gesture-playground-dictionary-toggle/design.md) |
+| 9 | Open to-dos and the session catalog read the same 200 sessions as search | 55 (part) | [session search pages](../../features/feature-workshop-session-search-pages/README.md), "One session limit" only |
+| 10 | Help explains using an OpenAI or Claude account through OpenRouter's BYOK | 32 | [help: OpenRouter BYOK](../../features/feature-help-openrouter-byok/README.md) |
+
+**Not in this round:** #55's paging (`<page>` for search, to-dos and the catalog), #59 find in chat and #60 persona room search. They can join as later slices once their open questions are decided.
+
+## Slices
+
+Astra keeps this table current on the epic branch. Ada doesn't edit this README on `main` once the epic starts, so the two never conflict.
+
+| # | Item | Okey's # | Branch | PR | Status |
+|---|---|---|---|---|---|
+| 0 | Runway and ADR amendments | | `sprint/conveniences-r3-00-runway` | | Not started |
+| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | | Not started |
+| 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | | Not started |
+| 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | | Not started |
+| 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | | Not started |
+| 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | | Not started |
+| 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | | Not started |
+| 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | | Not started |
+| 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | | Not started |
+| 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` | | Not started |
+| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` | | Not started |
+| Close | Live-pass checklist, AGENTS.md check, memory bank, release PR | | `sprint/conveniences-r3-11-close` | | Not started |
+
+## Decisions
+
+Every item's decisions are in its note's Decisions table, and they're settled. Two additions, made on 2026-12-03 while writing the kickoff:
+
+| # | Item | Decision | By |
+|---|---|---|---|
+| P3 | 52 | In a pinned room, the picker's Speed & price and Reasoning rows change the room's pin too, and the saved preference stays as it is. Otherwise they'd look ignored, which is the same bug as the pick. | Ada's lean; Okey confirms in the live pass |
+| W1 | 55 (part) | This round moves to-dos and the catalog onto search's 200-session window, read from one shared number. Paging stays #55. | Okey, 2026-12-03 ("Add 3 into 1") |
+
+## Defaults taken
+
+Astra records each default it takes here, with the slice and the reason.
+
+| Slice | Default | Why |
+|---|---|---|
+
+## Rules
+
+- **The source notes and `.todo/features/README.md` stay as they are on the epic branch.** Status lives in the Slices table above. Ada updates the notes and the index on `main` once the release PR merges.
+- **The release reviewer** reviews only the epic's release PR. Sprint PRs into the epic merge on green.

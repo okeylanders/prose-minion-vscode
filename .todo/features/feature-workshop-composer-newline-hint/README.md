@@ -1,7 +1,7 @@
 # Feature #54: The Composer's Newline Hint Shows Above the Buttons
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01). Small.
+**Status:** Decided (Okey, 2026-12-01). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 1 (kickoff 2026-12-03).
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "The alt(command)+enter for new line should probably come back and go above the widgets|tools|send button."
 

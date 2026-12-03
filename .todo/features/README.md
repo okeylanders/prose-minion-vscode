@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-11-30. 2.17.0 goes out today from `release/v2.17.0`, carrying Workshop tabs, persona highlights and the Room Controls epic (PRs #312, #322, #333).
+**As of:** 2026-12-03. `release/v2.18.0` holds Persona Measures, Cadence (with Listen and the Scansion Report) and the Passage Search reliability fix. Round three of Everyday Conveniences is kicked off. 2.17.0 shipped on 2026-11-30; its Marketplace publish waits for Okey.
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -81,6 +81,7 @@ Several of these notes still carry their build-time status line (for example
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
 | Cadence: the Scansion Report (Okey, 2026-12-03) | **Done in `release/v2.18.0`:** #359, the expanded Listen reading, and #360, the Scansion Report writing tool and the Cadence tab's button, approved by the release reviewer. Not yet done: a manual run in the Extension Development Host. Follow-up: [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) (Medium). |
+| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Kickoff ready for Astra** ([kickoff](../epics/epic-everyday-conveniences-round-three-2026-12-03/kickoff-prompt.md)). Ten slices on `epic/everyday-conveniences-round-three`, one release PR into `release/v2.18.0` through the release reviewer: #54, #53, #52, #50, #56, #38's rest, #58, #51, #55's one 200-session window, and #32. |
 
 ## ⏳ Not started
 
@@ -97,19 +98,19 @@ Several of these notes still carry their build-time status line (for example
 | 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. A summary holds topics discussed and changes performed, with the changes listed by the host from the ledger (Okey, 2026-12-01). | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
 | 31 (rest) | Cadence: the chapter pass (D) | Medium | The Cadence sidebar (#355, with #357's layout), Listen (#359) and the Scansion Report (#360) are in `release/v2.18.0`. D leans toward a Lightbox lane (R7). | [read aloud cadence](feature-read-aloud-cadence/README.md) |
-| 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
-| 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
+| 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | **Round three, slice 10.** Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
+| 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | **Round three, slice 6.** Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
-| 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
-| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
-| 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
-| 53 | The model picker's run settings stand apart from the list | Low | Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
-| 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
-| 55 | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. To-dos and the catalog read search's 200-session window, not 50 (Okey, 2026-12-03), and all three page by older windows. To-dos also page past 60 items. | [session search pages](feature-workshop-session-search-pages/README.md) |
-| 56 | Remove all context files in a room with no messages yet | Medium | Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
+| 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | **Round three, slice 4.** Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
+| 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | **Round three, slice 8.** Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
+| 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | **Round three, slice 3.** Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
+| 53 | The model picker's run settings stand apart from the list | Low | **Round three, slice 2.** Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
+| 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | **Round three, slice 1.** Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
+| 55 | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. **Its one 200-session window for to-dos and the catalog is round three's slice 9** (Okey, 2026-12-03). Paging (`<page>` for all three, and to-dos past 60 items) is not started. | [session search pages](feature-workshop-session-search-pages/README.md) |
+| 56 | Remove all context files in a room with no messages yet | Medium | **Round three, slice 5.** Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
-| 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium; decided (HX1–HX3 as leaned). **On hold, to be built with the next conveniences bundle** (Okey, 2026-12-03). [Kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md) ready as one sprint. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
+| 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | **Round three, slice 7.** Small to medium; decided (HX1–HX3 as leaned). Its [kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md)'s "What to build" and "Tests" are the slice's spec. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
 | 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | Small to medium. F1–F4 open, with leans. A candidate for the next bundle. | [find in chat](feature-workshop-find-in-chat/README.md) |
 | 60 | Personas search the open room, with a results card and "take me to your message" | Medium | Medium. P1–P4 open, with leans. Shares #59's search and jump. | [persona room search](feature-workshop-persona-room-search/README.md) |
 | 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
@@ -150,7 +151,7 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 2. **The Persona Measures epic: 35, then 31.** Review and B3 under way;
    step 1 then merges into `release/v2.18.0`. After that, Fable designs
    31's Cadence sidebar tool (C) and writes its Listen prompt.
-3. **Everyday Conveniences, round three** (pinned by Okey, 2026-12-03: "this will probably be what we go with, maybe a few more small ones"). Proposed scope:
+3. **Everyday Conveniences, round three** (pinned by Okey, 2026-12-03: "this will probably be what we go with, maybe a few more small ones"). **Kicked off 2026-12-03** ([epic](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md)), with #55's one 200-session window added. Scope:
    - #58 highlights in any file;
    - #50 the Memory modal's settings link;
    - #51 the Gesture Playground dictionary toggle;
@@ -159,9 +160,10 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    - #54 the newline hint;
    - #56 Remove all in a fresh room;
    - #38's rest (Branch into an unsaved tab, and Rewind's offer);
-   - #32 the BYOK help text.
+   - #32 the BYOK help text;
+   - #55's one 200-session window for to-dos and the catalog.
 
-   Candidates: #59 find in chat; #60 persona room search, which shares #59's search; and #55 recall pages, now including open to-dos. #57, and #3 with #18, come after.
+   Candidates for later slices: #59 find in chat; #60 persona room search, which shares #59's search; and #55's paging. #57, and #3 with #18, come after.
 4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
    replies).
 
