@@ -1,7 +1,7 @@
 # Feature: Branch or Rewind Into a New Workshop Tab
 
 **Date Identified:** 2026-11-25
-**Status:** Core shipped in 2.17.0 (Workshop tabs Sprint 08, [PR #310](https://github.com/okeylanders/prose-minion-vscode/pull/310)): Branch from here opens the saved branch in a new tab, and the source tab stays (ADR 2026-09-30, multi-tab amendment). B1 and B2 decided (Okey, 2026-11-30). Not started: the new tab holds an unsaved room from any source (B1), and Rewind's confirm offers "Branch in new tab instead" (B2).
+**Status:** Core shipped in 2.17.0 (Workshop tabs Sprint 08, [PR #310](https://github.com/okeylanders/prose-minion-vscode/pull/310)): Branch from here opens the saved branch in a new tab, and the source tab stays (ADR 2026-09-30, multi-tab amendment). B1 and B2 decided (Okey, 2026-11-30). Not started: the new tab holds an unsaved room from any source (B1), and Rewind's confirm offers "Branch in new tab instead" (B2). The rest is in [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 6 (kickoff 2026-12-03).
 **Priority:** Medium
 **Origin:** Okey, 2026-11-25: "Branch|Rewind in new workshop tab"
 

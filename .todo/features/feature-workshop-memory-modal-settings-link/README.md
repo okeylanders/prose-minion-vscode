@@ -1,7 +1,7 @@
 # Feature #50: The Memory Modal Opens the Memory Settings
 
 **Date Identified:** 2026-11-29
-**Status:** Idea, decided (Okey, 2026-11-29). Small. No ADR.
+**Status:** Decided (Okey, 2026-11-29). Small. No ADR. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 4 (kickoff 2026-12-03).
 **Priority:** Low
 **Origin:** Okey, 2026-11-29
 

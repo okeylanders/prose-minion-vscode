@@ -1,7 +1,7 @@
 # Feature #56: Remove All Context Files in a Fresh Room
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01). Small.
+**Status:** Decided (Okey, 2026-12-01). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 5 (kickoff 2026-12-03).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01 (with a screenshot of "30 attachments · 30 pinned"): "for new sessions (that haven't had a message yet), in case the user forgot to hit full reset. We should also include a button at the top that clears all pinned files."
 

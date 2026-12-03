@@ -1,7 +1,7 @@
 # Feature #52: Picking a Model in a Pinned Room Changes the Room's Model
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01). Small.
+**Status:** Decided (Okey, 2026-12-01; P3 is Ada's lean, 2026-12-03, for Okey to confirm in the live pass). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 3 (kickoff 2026-12-03).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "when clicking to change a model in the workshop tab. If that tab has the model pinned, the change is ignored. The user has to remember to unpin before changing. … It's confusing."
 
@@ -25,11 +25,13 @@
 |---|---|---|
 | P1 | In a pinned room, does a pick re-pin the room, ask each time, or unpin and change the setting? | Re-pin. The pin means "this room's model"; the picker should change what the chip shows. Asking every time adds a step to the common case. |
 | P2 | Does a pick in a pinned room also change the Workshop setting? | No. That's what Settings and unpinned rooms are for. |
+| P3 | In a pinned room, what do the picker's Speed & price and Reasoning rows change? | The room's pin too, and the saved preference stays as it is. Otherwise they'd look ignored, the same bug as the pick. (Ada's lean, 2026-12-03; Okey confirms in round three's live pass.) |
 
 ## Completion criteria
 
 - [ ] A pick in a pinned room changes the room's pinned model, speed and reasoning, and the Workshop setting doesn't change (tests).
 - [ ] A pick in an unpinned room changes the Workshop setting, as today (test).
+- [ ] In a pinned room, the Speed & price and Reasoning rows change the room's pin, and the saved preference doesn't change (P3; tests).
 - [ ] The notice's words match what a pick does (test).
 - [ ] The help section on pinning is updated.
 

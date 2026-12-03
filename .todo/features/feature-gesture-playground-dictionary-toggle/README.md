@@ -1,7 +1,7 @@
 # Feature #51: Gesture Playground Can Skip the Gesture Dictionary
 
 **Date Identified:** 2026-11-29
-**Status:** Designed (Fable, 2026-11-30) and approved (Okey, 2026-12-01, with Fable's recommendations on Q1–Q9). Ready to build. Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call.
+**Status:** Designed (Fable, 2026-11-30) and approved (Okey, 2026-12-01, with Fable's recommendations on Q1–Q9). Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 8 (kickoff 2026-12-03).
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29: "Generate gesture runway flag. The gesture runway report can be a little slow; on the widget there should be a flag to turn it on and off."
 
