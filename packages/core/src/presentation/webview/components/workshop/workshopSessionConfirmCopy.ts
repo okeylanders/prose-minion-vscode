@@ -11,7 +11,7 @@ export interface WorkshopSessionConfirmCopy {
 }
 
 const REWIND_KEEPS =
-  'Your excerpt and context stay as they are now. To keep this conversation too, use Branch instead.';
+  'Your excerpt and context stay as they are now.';
 
 const turnsLabel = (count: number): string => `${count} ${count === 1 ? 'turn' : 'turns'}`;
 
@@ -86,13 +86,6 @@ export function workshopSessionConfirmCopy(
             body: `${turnsLabel(confirm.removedCount)} will be removed. ${REWIND_KEEPS}`,
             confirmLabel: 'Rewind'
           };
-    case 'save-before-branch':
-      return {
-        title: 'Save before branching',
-        body: 'Branching creates a new session from this point. ' +
-          "Save this session first so it isn't replaced.",
-        confirmLabel: 'Save session…'
-      };
     case 'new':
     case undefined:
       return {

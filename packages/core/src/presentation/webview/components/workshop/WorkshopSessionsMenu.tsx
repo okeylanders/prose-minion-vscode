@@ -11,15 +11,17 @@
  */
 
 import * as React from 'react';
-import { WorkshopSessionSummary } from '@messages';
+import type { WorkshopSessionSaveStatusMessage, WorkshopSessionSummary } from '@messages';
 import { SavedItemsMenu } from '@components/fulltab/SavedItemsMenu';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { relativeSessionTime } from '@utils/relativeSessionTime';
 
+type SessionSaveStatus = WorkshopSessionSaveStatusMessage['payload']['status'];
+
 interface WorkshopSessionsMenuProps {
   open: boolean;
   activeSessionTitle?: string;
-  saveStatus?: 'saving' | 'saved' | 'error';
+  saveStatus?: SessionSaveStatus;
   sessions: WorkshopSessionSummary[];
   disabled: boolean;
   newSessionDisabled: boolean;
@@ -56,7 +58,8 @@ interface WorkshopSessionsMenuProps {
   onOpenSession: (session: WorkshopSessionSummary) => void;
 }
 
-const SAVE_STATUS_TEXT: Readonly<Record<'saving' | 'saved' | 'error', string>> = {
+const SAVE_STATUS_TEXT: Readonly<Record<SessionSaveStatus, string>> = {
+  unsaved: 'Unsaved',
   saving: 'Saving…',
   saved: 'Saved',
   error: 'Save failed'
@@ -101,7 +104,7 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
     <SavedItemsMenu
       open={open}
       label={activeSessionTitle ?? 'Sessions'}
-      status={{ state, text: SAVE_STATUS_TEXT[state] }}
+      status={{ state: state === 'unsaved' ? 'session' : state, text: SAVE_STATUS_TEXT[state] }}
       menuId="pm-ws-sessions-menu"
       menuLabel="Workshop session commands"
       triggerTitle="Session commands and recent Workshop rooms"

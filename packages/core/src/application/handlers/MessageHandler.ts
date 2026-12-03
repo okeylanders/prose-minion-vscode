@@ -386,7 +386,7 @@ export class MessageHandler {
         contextPathProposals,
         workshopPassageSearch,
         this.uiActions.revealWorkshopRoom,
-        this.uiActions.openWorkshopBranch,
+        this.uiActions.reserveWorkshopBranch,
         room.workshopHighlights,
         () => resolveOwnModelSelection(this.platform.settings, 'assistant').trim(),
         id => readModelRunPreferences(this.platform.settings, 'assistant', id),

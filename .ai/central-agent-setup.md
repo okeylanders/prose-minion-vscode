@@ -1134,11 +1134,14 @@ touching retained histories or whole-room operations:
 - **Room replacement.** New, Open and Rewind share the coordinator's
   room-replacement transaction. A new whole-room operation joins it rather
   than hand-rolling rollback.
-- **Branch.** Branch never writes its source session file. It refuses an
-  unnamed room, a named room with unsaved work, and a room whose file on
-  disk no longer matches it. The source checks its saved checkpoint before
-  and after creating the named branch. A fresh Workshop tab opens the
-  branch and receives its restored writer draft or widget.
+- **Branch.** From any room, Branch reserves a fresh tab in the source editor
+  group before the first await. It opens the live cut as an unsaved room with
+  its own session identity and rolling slot, retaining the model pin and cache
+  key. Only an explicit Save creates a named session. A writer cut restores
+  its draft or widget in the destination. The source
+  keeps its named claim, file, held results and composer. Folderless and
+  multi-root branches use the ordinary in-memory tab rules. Rewind's
+  **Branch in new tab instead** uses the same operation.
 - **The composer's restore keeps newer typing.** The message a Rewind or
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;

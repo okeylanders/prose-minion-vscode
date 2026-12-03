@@ -184,13 +184,13 @@ describe('a reply\'s edit offers through Branch and reopen, by the real coordina
     const before = new TextDecoder().decode(await harness.fs.readFile(harness.sourcePath));
 
     const withAnswer = await harness.coordinator.branchFrom(after(harness.answer.id));
-    const carried = (await harness.store.readNamed(withAnswer.branch.sessionId))!.workshop.turns;
+    const carried = withAnswer.branch.workshop.turns;
     expect(status(carried, harness.source, 'fixes').state).toBe('answered');
     expect(carried.filter((turn) => turn.editOfferRequest || turn.editOfferAnswer)).toHaveLength(2);
 
     await harness.coordinator.openNamed('offers');
     const withoutAnswer = await harness.coordinator.branchFrom(after(harness.source.id));
-    const alone = (await harness.store.readNamed(withoutAnswer.branch.sessionId))!.workshop.turns;
+    const alone = withoutAnswer.branch.workshop.turns;
     expect(alone.find((turn) => turn.id === harness.source.id)?.editOffers).toHaveLength(2);
     expect(alone.some((turn) => turn.editOfferRequest || turn.editOfferAnswer)).toBe(false);
     expect(status(alone, harness.source, 'fixes')).toEqual({ state: 'open' });
@@ -274,12 +274,12 @@ describe('a rewrites offer\'s versions across whole-room operations (second adde
     expect(reopened.find((turn) => turn.id === answer.id)?.fileEditProposals?.map((card) => card.intent)).toEqual(['rewrites']);
 
     const before = await harness.coordinator.branchFrom(after(source.id));
-    const alone = (await harness.store.readNamed(before.branch.sessionId))!.workshop.turns;
+    const alone = before.branch.workshop.turns;
     expect(alone.find((turn) => turn.id === source.id)?.editOffers?.[1].options).toEqual(LABELS);
     expect(states(alone, source)).toEqual(['open', 'open', 'open']);
 
     await harness.coordinator.openNamed('versions');
     const withAnswer = await harness.coordinator.branchFrom(after(answer.id));
-    expect(states((await harness.store.readNamed(withAnswer.branch.sessionId))!.workshop.turns, source)).toEqual(['open', 'answered', 'open']);
+    expect(states(withAnswer.branch.workshop.turns, source)).toEqual(['open', 'answered', 'open']);
   });
 });

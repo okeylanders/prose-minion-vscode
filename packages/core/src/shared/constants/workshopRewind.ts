@@ -31,21 +31,3 @@ export function workshopRewindUnavailableReason(
       return action === 'branch' ? "Can't branch from this point" : "Can't rewind to this point";
   }
 }
-
-/**
- * Branch requires an up-to-date named source. The coordinator verifies its
- * file before saving the cut as an independent named session.
- */
-export type WorkshopBranchRefusalReason = 'unsaved-session' | 'unsaved-changes' | 'source-changed';
-
-export function workshopBranchUnavailableReason(reason: WorkshopBranchRefusalReason): string {
-  switch (reason) {
-    case 'unsaved-session':
-      return 'Save this session before branching';
-    case 'unsaved-changes':
-      return "Save this session's latest changes before branching";
-    case 'source-changed':
-      return "This session's saved file is missing or changed on disk. " +
-        'Reopen it from Sessions, or use Save as new to keep this room, before branching';
-  }
-}

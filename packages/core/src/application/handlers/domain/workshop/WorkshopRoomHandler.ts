@@ -359,7 +359,7 @@ export class WorkshopRoomHandler {
     /** A persona's passage search (ADR 2026-11-20 D20): the engine, the listing and the report file, built in `extension.ts`. */
     passageSearch?: WorkshopPassageSearchPorts,
     revealWorkshopRoom?: (roomId: string) => boolean,
-    openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'],
+    reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'],
     private readonly workshopHighlights?: WorkshopHighlightEditor,
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
@@ -400,7 +400,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, openWorkshopBranch,
+        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch,
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },

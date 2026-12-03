@@ -9,15 +9,16 @@ import {
   PRIMARY_WORKSHOP_ROOM_ID,
   WorkshopExcerptSource,
   WorkshopSeedOutcome,
+  type WorkshopPersistedSessionV2,
   type WorkshopRoomCloseDestination,
   WorkshopUiActions
 } from '@prose-minion/core';
-import { WorkshopPanelTab, type WorkshopNamedOpening } from './WorkshopPanelTab';
+import { WorkshopPanelTab, type WorkshopPanelOpening } from './WorkshopPanelTab';
 import { WorkshopUnsavedSessions, type WorkshopUnsavedRoomStore } from './WorkshopUnsavedSessions';
 import { nativeWorkshopEditors, revealNativeWorkshopEditor, waitForWorkshopEditor, WORKSHOP_EDITOR, type NativeWorkshopEditor } from './WorkshopNativeEditors';
 
 export interface WorkshopPanelRooms extends WorkshopUnsavedRoomStore {
-  acquire(roomId: string): { services: CoreServices; ready: Promise<void> };
+  acquire(roomId: string, branch?: WorkshopPersistedSessionV2): { services: CoreServices; ready: Promise<void> };
   retainedNamedRoom(sessionId: string): string | undefined;
   release(roomId: string, canTrim?: () => boolean): Promise<void | WorkshopRoomCloseDestination>;
   recoverRollingRoom(roomId: string, recoveryToken: string): Promise<string>;
@@ -326,14 +327,14 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     };
   }
 
-  private createPanel(roomId: string, namedOpening?: WorkshopNamedOpening, column = vscode.ViewColumn.Active): WorkshopPanelTab {
+  private createPanel(roomId: string, opening?: WorkshopPanelOpening, column = vscode.ViewColumn.Active): WorkshopPanelTab {
     if (roomId !== PRIMARY_WORKSHOP_ROOM_ID) { ++this.navigation; }
     const panel = vscode.window.createWebviewPanel(
       roomId === PRIMARY_WORKSHOP_ROOM_ID ? WORKSHOP_EDITOR.primary : WORKSHOP_EDITOR.secondary, 'Workshop', column,
       { enableScripts: true, localResourceRoots: [this.extensionUri], retainContextWhenHidden: true }
     );
     try {
-      return this.attachPanel(panel, roomId, true, namedOpening);
+      return this.attachPanel(panel, roomId, true, opening);
     } catch (error) {
       // A concurrent deletion claim can refuse attachment after VS Code creates the shell.
       panel.dispose();
@@ -356,9 +357,11 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     return this.attachPanel(panel, roomId, panel.active).ready;
   }
 
-  private attachPanel(panel: vscode.WebviewPanel, roomId: string, focused: boolean, namedOpening?: WorkshopNamedOpening): WorkshopPanelTab {
+  private attachPanel(panel: vscode.WebviewPanel, roomId: string, focused: boolean, opening?: WorkshopPanelOpening): WorkshopPanelTab {
     this.unsavedSessions.invalidate(roomId);
-    const { services, ready } = this.rooms.acquire(roomId);
+    const { services, ready } = opening?.purpose === 'branch'
+      ? this.rooms.acquire(roomId, opening.checkpoint)
+      : this.rooms.acquire(roomId);
     const number = this.nextNumber++;
     if (roomId === PRIMARY_WORKSHOP_ROOM_ID) {
       ++this.legacyAttachment;
@@ -366,22 +369,31 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     const tab: WorkshopPanelTab = new WorkshopPanelTab(
       roomId, panel, this.extensionUri, services, ready, this.outputChannel, this.platform, {
         ...this.uiActions,
-        openWorkshopBranch: async (sessionId, drafts) => {
-          if (this.tabs.get(roomId) !== tab || !services.workshopSessionPersistenceCoordinator.recallScope().available) {
-            throw new Error('The source room closed or its workspace changed.');
-          }
-          const target = this.createPanel(randomUUID(), { purpose: 'new-branch', sessionId, drafts }, tab.panel.viewColumn);
-          await target.ready;
-          if (this.tabs.get(target.roomId) !== target) {
-            throw new Error('The new Workshop tab could not open the branch.');
-          }
+        reserveWorkshopBranch: () => {
+          const destinationId = randomUUID();
+          const column = tab.panel.viewColumn ?? vscode.window.tabGroups?.activeTabGroup?.viewColumn ?? vscode.ViewColumn.Active;
+          const revision = tab.roomRevision();
+          const workspace = workspaceIdentity();
+          return {
+            sourceTitle: tab.branchSourceTitle(),
+            open: async (checkpoint, drafts) => {
+              if (this.disposed || this.tabs.get(roomId) !== tab || !tab.stillShowsRoom(revision) || workspaceIdentity() !== workspace) {
+                throw new Error('The source room closed or its workspace changed.');
+              }
+              const target = this.createPanel(destinationId, { purpose: 'branch', checkpoint, drafts }, column);
+              await target.ready;
+              if (this.tabs.get(destinationId) !== target) {
+                throw new Error('The new Workshop tab could not open the branch.');
+              }
+            }
+          };
         }
       },
       () => {
         if (this.nativeProbe === undefined && this.focusOrder[0] !== tab && roomId !== PRIMARY_WORKSHOP_ROOM_ID) { ++this.navigation; }
         this.focus(tab);
       }, () => this.detach(tab), () => this.refreshTitles(),
-      roomId === PRIMARY_WORKSHOP_ROOM_ID ? 'Workshop' : `Workshop · Room ${number}`, namedOpening
+      roomId === PRIMARY_WORKSHOP_ROOM_ID ? 'Workshop' : `Workshop · Room ${number}`, opening
     );
     this.tabs.set(roomId, tab);
     this.refreshTitles();

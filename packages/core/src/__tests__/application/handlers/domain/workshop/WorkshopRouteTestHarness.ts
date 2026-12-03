@@ -97,6 +97,7 @@ const widgetRuntime = (
 export interface WorkshopRouteTestHarness {
   session: WorkshopSessionService;
   postMessage: jest.Mock;
+  reserveWorkshopBranch: jest.Mock;
   openWorkshopBranch: jest.Mock;
   log: LogSink;
   service: jest.Mocked<AssistantToolService>;
@@ -178,6 +179,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   const retainedHistory = new Map<string, number>();
   const postMessage = jest.fn().mockResolvedValue(undefined);
   const openWorkshopBranch = jest.fn().mockResolvedValue(undefined);
+  const reserveWorkshopBranch = jest.fn(() => ({ open: openWorkshopBranch }));
   const log = { appendLine: jest.fn() } as unknown as LogSink;
   const disposeStatusListener = jest.fn();
   const disposeSessionSaveStatusListener = jest.fn();
@@ -417,7 +419,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     undefined,
     options.passageSearch,
     undefined,
-    openWorkshopBranch,
+    reserveWorkshopBranch,
     options.workshopHighlights,
     options.readSettingModel,
     options.readModelPreferences,
@@ -457,6 +459,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   return {
     session,
     postMessage,
+    reserveWorkshopBranch,
     openWorkshopBranch,
     log,
     service,

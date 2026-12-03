@@ -5,6 +5,7 @@ import {
   isWorkshopRoomId,
   PRIMARY_WORKSHOP_ROOM_ID,
   type WorkshopLightboxTray,
+  type WorkshopPersistedSessionV2,
   type WorkshopRoomCloseDestination,
   type WorkshopSessionStore,
   workshopLightboxTray
@@ -225,9 +226,12 @@ export class WorkshopRoomRegistry {
     }
   };
 
-  acquire(roomId: string): { services: CoreServices; ready: Promise<void> } {
+  acquire(roomId: string, branch?: WorkshopPersistedSessionV2): { services: CoreServices; ready: Promise<void> } {
     this.observations.delete(roomId);
     let room = this.rooms.get(roomId);
+    if (room && branch) {
+      throw new Error('The destination Workshop room is already in use.');
+    }
     if (!room) {
       const services = this.build(roomId);
       const sessions = services.workshopSessionPersistenceCoordinator;
@@ -235,7 +239,8 @@ export class WorkshopRoomRegistry {
       const ephemeral = !location.available;
       const workspaceRoot = location.available && secondaryRoom(roomId) ? location.rootPath : undefined;
       const presence = workspaceRoot ? this.presence.enter(workspaceRoot, roomId) : undefined;
-      const hydrated = sessions.initialize().then(() => undefined, error => {
+      const initial = branch ? sessions.installBranch(branch) : sessions.initialize();
+      const hydrated = initial.then(() => undefined, error => {
         // A failed hydration never saw a panel route. A fresh acquire may retry from disk.
         presence?.dispose();
         sessions.releaseNamedOwnership();

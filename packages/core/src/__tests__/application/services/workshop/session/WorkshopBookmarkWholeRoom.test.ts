@@ -111,7 +111,7 @@ describe('bookmarks across whole-room operations (ADR 2026-11-03 D6)', () => {
     const sourceBookmarks = harness.session.getSnapshot().bookmarks;
     const outcome = await harness.coordinator.branchFrom(after(harness.replies[0].id));
 
-    const branch = (await harness.store.readNamed(outcome.branch.sessionId))!;
+    const branch = outcome.branch;
     expect(branch.workshop.bookmarks).toEqual([expect.objectContaining({
       turnId: harness.replies[0].id,
       label: 'First answer'

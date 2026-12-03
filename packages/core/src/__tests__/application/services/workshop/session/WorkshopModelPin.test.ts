@@ -210,7 +210,7 @@ describe('Workshop session model pin', () => {
     expect(restored.session.getPinnedModel()).toEqual({ modelId, serviceTier: 'standard' });
     const cut = { kind: 'afterTurn' as const, turnId: first.id };
     const branch = await coordinator.branchFrom(cut);
-    expect((await store.readNamed(branch.branch.sessionId))?.workshop.pinnedModel).toEqual({ modelId, serviceTier: 'standard' });
+    expect(branch.branch.workshop.pinnedModel).toEqual({ modelId, serviceTier: 'standard' });
     await coordinator.rewindTo(cut, { origin: 'writer' });
     expect(session.getSnapshot().pinnedModel).toEqual({ modelId, serviceTier: 'standard' });
     await coordinator.resetSession({ start: 'carry' });

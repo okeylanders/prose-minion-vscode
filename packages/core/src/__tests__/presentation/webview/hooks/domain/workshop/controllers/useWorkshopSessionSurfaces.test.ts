@@ -30,7 +30,7 @@ const options = (
   sessionMutationsDisabled: false,
   hasReplaceableSessionState: false,
   hasWorkingSet: false,
-  roomIsNamed: false,
+  roomRevision: 1,
   sessionSearchQuery: '',
   requestSessions: jest.fn(),
   setSessionSearchQuery: jest.fn(),
@@ -126,6 +126,7 @@ describe('useWorkshopSessionSurfaces', () => {
     act(() => result.current.requestRewind('turn-3-assistant-3', 2));
     expect(result.current.sessionConfirm).toEqual({
       kind: 'rewind',
+      roomRevision: 1,
       turnId: 'turn-3-assistant-3',
       removedCount: 2
     });
@@ -142,38 +143,30 @@ describe('useWorkshopSessionSurfaces', () => {
     expect(result.current.sessionConfirm).toBeNull();
   });
 
-  it('branches a saved room at once: Branch is non-destructive (D4)', () => {
-    const props = options({ roomIsNamed: true });
+  it('branches directly from the selected turn without a confirmation', () => {
+    const props = options();
     const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
 
     act(() => result.current.requestBranch('turn-3-assistant-3'));
 
-    expect(props.branchFrom).toHaveBeenCalledWith('turn-3-assistant-3');
+    expect(props.branchFrom).toHaveBeenCalledWith('turn-3-assistant-3', 1);
     expect(result.current.sessionConfirm).toBeNull();
   });
 
-  it('asks an unsaved room to save first, posts nothing, and opens Save (D2)', () => {
-    const props = options({ roomIsNamed: false });
+  it('branches at the selected rewind point and dismisses the confirmation', () => {
+    const props = options();
     const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
 
+    act(() => result.current.requestRewind('turn-3-assistant-3', 2));
     act(() => result.current.requestBranch('turn-3-assistant-3'));
-    expect(result.current.sessionConfirm).toEqual({ kind: 'save-before-branch' });
-    expect(props.branchFrom).not.toHaveBeenCalled();
 
-    let resumption: ReturnType<typeof result.current.acceptSessionConfirm>;
-    act(() => { resumption = result.current.acceptSessionConfirm(); });
-    expect(resumption!).toBeUndefined();
-    expect(result.current.saveSessionModalOpen).toBe(true);
-    // Saving never branches by itself: the writer clicks Branch again.
-    expect(props.branchFrom).not.toHaveBeenCalled();
-
-    act(() => result.current.requestBranch('turn-3-assistant-3'));
-    act(() => result.current.cancelSessionConfirm());
+    expect(props.branchFrom).toHaveBeenCalledWith('turn-3-assistant-3', 1);
+    expect(props.rewindTo).not.toHaveBeenCalled();
     expect(result.current.sessionConfirm).toBeNull();
-    expect(props.branchFrom).not.toHaveBeenCalled();
+    expect(result.current.saveSessionModalOpen).toBe(false);
   });
 
-  it.each([true, false])('refreshes the session list authoritatively after a branch (ok=%s)', (ok) => {
+  it.each([true, false])('settles a branch without re-reading the saved-session list (ok=%s)', (ok) => {
     const props = options();
     const { rerender } = renderHook(() => useWorkshopSessionSurfaces(props));
     (props.requestSessions as jest.Mock).mockClear();
@@ -181,8 +174,7 @@ describe('useWorkshopSessionSurfaces', () => {
     props.sessionActionResult = { action: 'branch', ok, message: 'Branch result.' };
     rerender();
 
-    // The branch can be saved even if its tab fails to open. Preserve the source browser's query.
-    expect(props.requestSessions).toHaveBeenLastCalledWith();
+    expect(props.requestSessions).not.toHaveBeenCalled();
     expect(props.onResult).toHaveBeenCalledWith(props.sessionActionResult);
   });
 

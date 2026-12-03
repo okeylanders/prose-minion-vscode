@@ -1,3 +1,4 @@
+import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopLightboxTray } from '@/application/services/workshop/WorkshopLightboxTray';
 import type { LightboxWorkshopPorts } from '@handlers/domain/LightboxHandoffRoute';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
@@ -97,6 +98,13 @@ export type MessageTransport = (
 
 export type WorkshopBranchDraftMessage = WorkshopComposerDraftRestoredMessage | WorkshopWidgetConfigRestoredMessage;
 
+/** A fresh room slot and editor group bound to the Branch gesture. */
+export interface WorkshopBranchDestination {
+  /** The source tab’s visible room label when it differs from its session title. */
+  readonly sourceTitle?: string;
+  open(checkpoint: WorkshopPersistedSessionV2, drafts: readonly WorkshopBranchDraftMessage[]): Promise<void>;
+}
+
 /**
  * UI capabilities owned by the host shell and exposed to core message handlers.
  * Kept named so new cross-surface actions extend one contract instead of
@@ -112,7 +120,8 @@ export interface WorkshopUiActions {
   surface?: 'sidebar' | 'lightbox' | 'workshop';
   /** The window's MRU Workshop tray, read-only from the Lightbox. */
   workshopTray?: WorkshopLightboxTray;
-  openWorkshopBranch?: (sessionId: string, drafts: readonly WorkshopBranchDraftMessage[]) => Promise<void>;
+  /** Capture the destination synchronously, before the source cut enters its operation queue. */
+  reserveWorkshopBranch?: () => WorkshopBranchDestination;
   revealWorkshopRoom?: (roomId: string) => boolean;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;

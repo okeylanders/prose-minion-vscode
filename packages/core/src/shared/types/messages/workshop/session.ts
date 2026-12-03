@@ -907,17 +907,13 @@ export interface WorkshopRewindSessionMessage extends MessageEnvelope<{
 }
 
 /**
- * Branch from one thread bubble (ADR 2026-09-30 §7): the host maps the bubble
- * to its cut exactly as Rewind does, saves the cut room as a new named
- * session, and opens it. The source session is never modified. Only a saved
- * room can branch: the webview asks an unnamed room to save first, and the
- * host refuses one anyway. `title` overrides the default
- * `"<source title> — branch"`. A writer-message branch is an edit in the
- * branch, restored through the same messages as a writer-message rewind.
+ * Open the cut at this bubble in a fresh unsaved tab (ADR 2026-09-30 §7).
+ * The host binds the destination, derives the cut and title from the live
+ * source, and sends any composer or widget restore only to the new tab.
  */
 export interface WorkshopBranchSessionMessage extends MessageEnvelope<{
   turnId: string;
-  title?: string;
+  roomRevision: number;
 }> {
   type: MessageType.WORKSHOP_BRANCH_SESSION;
 }
@@ -1238,10 +1234,10 @@ export interface WorkshopSessionContextScanMessage extends MessageEnvelope<{
   type: MessageType.WORKSHOP_SESSION_CONTEXT_SCAN;
 }
 
-/** Actual rolling/named persistence state emitted by the ordered write queue. */
+/** A fresh branch is unsaved until its first rolling or named checkpoint write. */
 export interface WorkshopSessionSaveStatusMessage extends MessageEnvelope<{
   sessionId: string;
-  status: 'saving' | 'saved' | 'error';
+  status: 'unsaved' | 'saving' | 'saved' | 'error';
   error?: string;
 }> {
   type: MessageType.WORKSHOP_SESSION_SAVE_STATUS;
