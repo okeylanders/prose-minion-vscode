@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prose Minion — Prose Controller · Spread 03</title>
+<link rel="stylesheet" href="pm-mock.css">
+<link rel="stylesheet" href="pm-fulltab.css">
+<link rel="stylesheet" href="pm-widgets.css">
+<link rel="stylesheet" href="pm-gravity.css">
+<link rel="stylesheet" href="pm-controller.css">
+<style>a{color:var(--accent-hi)}a:hover{color:var(--text)}</style>
+<template id="__bundler_thumbnail">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#15110d"/><rect x="22" y="26" width="8" height="48" rx="4" fill="#2b2017"/><rect x="46" y="26" width="8" height="48" rx="4" fill="#2b2017"/><rect x="70" y="26" width="8" height="48" rx="4" fill="#2b2017"/><circle cx="26" cy="60" r="7" fill="#e0673a"/><circle cx="50" cy="36" r="7" fill="#e2b24a"/><circle cx="74" cy="50" r="7" fill="#e0673a"/></svg>
+</template>
+</head>
+<body>
+<div class="canvas">
+
+  <div class="canvas-head">
+    <div class="canvas-kicker">Prose Minion · Conversation Widgets — Spread 03 · <a href="Prose Minion - Lexical Gravity.html">← Spread 02 · Lexical Gravity</a> · <a href="Prose Minion - Conversation Widgets.html">Spread 00 · The system</a> · <a href="Prose Minion - Gesture Playground.html">01</a> · <a href="Prose Minion - Show vs Tell.html">04</a></div>
+    <h1>Prose Controller — how the passage is made</h1>
+    <p>The other half of the prose-shaping pair. <b>Gravity is <i>what words</i>; the Controller is <i>how</i></b> — diction and register, sentence architecture, rhythm and sound, density, figurative texture, narrative handling, punctuation. Per the epic's re-spec it is an <b>"Art of the Craft"-style control surface</b>: seven teachable chapters with a live craft example under every lever, not a thin bank of sliders. Same standing rail as Gravity — and this spread proves they <b>coexist</b>: two families, two strips, two kill switches.</p>
+    <p class="note"><b>It's interactive:</b> in §1 Gravity is already riding (Photography · 40%). Install the Controller via Jill's chip — two amber strips stack above the composer, each editable and killable alone. In the panel, every lever redraws the teaching example instantly; <b>only moved levers ride the rail</b> (watch the "What commits" strip).</p>
+  </div>
+
+  <div class="sec" data-screen-label="01 Two families, one rail">
+    <div class="sec-head"><span class="sec-num">01</span><h2>Two families, one rail, live</h2><p>Gravity + Controller active together — the standing rail generalizes</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Workshop thread + composer</span><span class="frame-tag accent">Interactive</span><span class="d">coexisting standing directives</span></div>
+        <div class="cw-stage" id="pcStage"></div>
+      </div>
+      <div class="frame" style="max-width:380px">
+        <div class="frame-label"><span class="t">What this frame decides</span></div>
+        <ul class="annot">
+          <li><b>One strip per family.</b> Gravity and the Controller stack above the composer as distinct active directives — a writer runs both at once, each with its own Edit and one-click kill. Killing one never touches the other.</li>
+          <li><b>The standing rail generalizes.</b> The Controller reuses everything Sprint 02 built — coordinator mold, edit-in-place, shift marker, between-runs guard — proving the rail is a substrate, not a Gravity feature.</li>
+          <li><b>The shift marker speaks recipe</b> — <span style="font-family:var(--mono);font-size:10.5px">recipe shifted — now distance: close · cadence: clipped…</span> — so the thread stays an auditable record of how the making changed.</li>
+          <li><b>Personas propose, never install.</b> Jill's chip prefills three levers; the writer commits.</li>
+          <li><b>Precedence under conflict is the open ADR question</b> — a punctuation-heavy recipe vs. a terse lexical field. Leaning: the Controller owns mechanics, Gravity owns lexis, and the split is <i>stated to the model</i>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="02 The control surface">
+    <div class="sec-head"><span class="sec-num">02</span><h2>The control surface</h2><p>seven craft chapters · teachable levers · a live example under every setting</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">Opened via Jill's chip</span><span class="d">Narrative handling · close / clipped / spare prefilled</span></div>
+        <div class="cw-framebox pc" id="pcFrameA"></div>
+      </div>
+      <div class="frame">
+        <div class="frame-label"><span class="t">Pushed to saturation</span><span class="d">Figurative texture · saturated, after Preview</span></div>
+        <div class="cw-framebox pc" id="pcFrameB"></div>
+      </div>
+      <div class="frame" style="max-width:360px">
+        <div class="frame-label"><span class="t">Decisions</span></div>
+        <ul class="annot">
+          <li><b>Chapters, not a slider wall.</b> Each of the seven families opens as a textbook chapter: a one-line lesson, two or three discrete levers, and <b>the same beat re-rendered under the current setting</b> — the lever teaches what it does before it costs anything.</li>
+          <li><b>Examples are deterministic scaffold</b> — canned craft variants, redrawn instantly. <b>Preview the pass</b> is the one model call: the whole recipe applied to the beat, fast tier.</li>
+          <li><b>Defaults ride free.</b> The recipe strip shows exactly what commits — only moved levers. Nothing moved, nothing shipped, commit stays off.</li>
+          <li><b>Discrete positions over percentages</b> — "clipped / balanced / flowing" is teachable and diffable; 63% is neither. The shift marker reads like an editor's note because the config does.</li>
+          <li><b>Modified chapters carry a coral dot</b> in the rail, so a deep recipe stays scannable.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" data-screen-label="03 What rides the rail">
+    <div class="sec-head"><span class="sec-num">03</span><h2>What rides the rail</h2><p>a recipe-shaped directive, next to Gravity's, both consulted at prose time</p></div>
+    <div class="row">
+      <div class="frame">
+        <div class="frame-label"><span class="t">What the model sees</span><span class="d">only the moved levers ship</span></div>
+        <div class="cw-railcard">
+          <div class="cap">re-shipped each run while active · never in history</div>
+          <div class="cw-code"><span class="tag">&lt;prose-directive family="prose-controller" id="pd-3"&gt;</span>
+<span class="k">recipe:</span> distance: close · cadence: clipped · modifiers: spare
+When writing prose for the workshopped passage: stay close to
+the POV body; keep the cadence clipped, one action to a breath;
+spend modifiers reluctantly. Every lever not named here stays
+at the room’s default. This shapes the work, not the speaker.
+<span class="tag">&lt;/prose-directive&gt;</span></div>
+          <p class="under">Instruction-shaped and short — the seven-chapter surface is exploration scaffold, thrown away at commit. The directive is the recipe, never the textbook.</p>
+        </div>
+      </div>
+      <div class="frame">
+        <div class="frame-label"><span class="t">Coexistence at prose time</span><span class="d">the frames, stacked</span></div>
+        <div class="cw-railcard">
+          <div class="cap">two families · two frames · one consultation point</div>
+          <div class="cw-code"><span class="tag">&lt;prose-directive family="lexical-gravity" id="pd-2"&gt;</span>
+lens: photography · weight: 40% · reach: 2°
+<span class="tag">&lt;/prose-directive&gt;</span>
+<span class="tag">&lt;prose-directive family="prose-controller" id="pd-3"&gt;</span>
+recipe: distance: close · cadence: clipped · modifiers: spare
+<span class="tag">&lt;/prose-directive&gt;</span>
+<span class="k">precedence:</span> controller owns the making (syntax, rhythm,
+punctuation); gravity owns the lexis. Where they collide,
+favor the controller and ease the pull.</div>
+          <p class="under">The precedence clause is the ADR's open question made concrete — stated to the model rather than resolved deterministically. To be decided; this spread stakes the leaning.</p>
+        </div>
+      </div>
+      <div class="frame" style="max-width:360px">
+        <div class="frame-label"><span class="t">Invariants</span></div>
+        <ul class="annot">
+          <li><b>Never crosses the persona boundary</b> — register and rhythm are properties of the passage's prose, honored uniformly by every persona and mode. Nobody's voice changes.</li>
+          <li><b>Same coordinator discipline</b> — active-run guard, serialization, changes only between runs, config persisted by stable id, Edit re-hydrates the exact recipe.</li>
+          <li><b>Reserved frame registers with the neutralizer</b> in the same change it ships.</li>
+          <li><b>One directive per family</b> — a second Controller commit edits in place; it never stacks recipes.</li>
+          <li><b>Core-only logic</b>; the composer mount is the only adapter touch.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="canvas-foot">
+    <p class="muted">That completes the committed prose-shaping pair on the standing rail. Next spread: <b>Lens Blending</b> (Sprint 04) — multiple gravity lenses with explicit dominance weighting, never an unweighted average. First concept spring on the one-shot rail is drawn: <a href="Prose Minion - Show vs Tell.html"><b>Show vs. Tell Playground → Spread 04</b></a> — which shares the <i>show : tell</i> vocabulary with chapter 06 above. Still queued: Decisions, Project Scratch Pad, the Learners.</p>
+  </div>
+
+</div>
+
+<script src="icons.js"></script>
+<script src="pm-widgets.js"></script>
+<script src="pm-gravity.js"></script>
+<script src="pm-controller.js"></script>
+<script>
+mountControllerFlow('pcStage');
+mountControllerFrame('pcFrameA', {banner:'seed', chapter:'narr', cfg:{distance:1, cadence:0, mods:0}});
+mountControllerFrame('pcFrameB', {chapter:'fig', cfg:{figuration:2, senses:[0,2]}, preview:true});
+</script>
+</body>
+</html>
