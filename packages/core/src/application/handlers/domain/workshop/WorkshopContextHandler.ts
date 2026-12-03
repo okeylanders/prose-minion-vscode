@@ -47,6 +47,8 @@ import {
   WorkshopContextSearchResultsMessage,
   WorkshopOpenContextAttachmentFileMessage,
   WorkshopRemoveContextAttachmentMessage,
+  WorkshopRemoveAllContextAttachmentsMessage,
+  WorkshopRemoveAllContextAttachmentsResultMessage,
   WorkshopRemoveMessageAttachmentMessage,
   WorkshopRequestContextAttachmentMessage,
   WorkshopRequestContextCatalogMessage,
@@ -91,7 +93,10 @@ const WORKSHOP_CONTEXT_EDIT_REFUSALS: Readonly<
 type WorkshopContextEffects = Pick<
   WorkshopRoomEffects,
   'postSessionState' | 'postTurn' | 'markDirty' | 'reportError' | 'sendStatus'
-> & { findReadInRecord: WorkshopReadInRecordLookup };
+> & {
+  findReadInRecord: WorkshopReadInRecordLookup;
+  runRoomOperation: (work: () => Promise<void>) => Promise<void>;
+};
 
 /**
  * Owns Workshop's context/resource routes and the independent Context wizard
@@ -135,6 +140,13 @@ export class WorkshopContextHandler {
       (message) => pastedText.handle(message), undefined, (reason, message) => { void pastedText.handle(message, reason); });
     registerMutation(MessageType.WORKSHOP_ADD_CONTEXT_TEXT, this.handleAddContextText.bind(this));
     registerMutation(MessageType.WORKSHOP_ADD_CONTEXT_FILE, this.handleAddContextFile.bind(this));
+    registerMutation(
+      MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS,
+      this.handleRemoveAllContextAttachments.bind(this), undefined,
+      (reason, message: WorkshopRemoveAllContextAttachmentsMessage) => {
+        void this.answerRemoveAll(message.payload, false, reason);
+      }
+    );
     registerMutation(
       MessageType.WORKSHOP_REMOVE_CONTEXT_ATTACHMENT,
       this.handleRemoveContextAttachment.bind(this)
@@ -345,6 +357,52 @@ export class WorkshopContextHandler {
     } else if (origin === 'manual') {
       this.effects.sendStatus('Context files are unchanged.');
     }
+  }
+
+  private async handleRemoveAllContextAttachments(message: WorkshopRemoveAllContextAttachmentsMessage): Promise<void> {
+    const request = message.payload;
+    if (!request || typeof request.requestId !== 'string' || request.requestId.length === 0 ||
+      request.requestId.length > 128 || !Number.isSafeInteger(request.roomRevision) || !Number.isSafeInteger(request.contextRevision)) {
+      return;
+    }
+    let outcome: ReturnType<WorkshopSessionService['removeAllContextAttachments']> | undefined;
+    try {
+      await this.effects.runRoomOperation(async () => {
+        if (this.disposed) {
+          return;
+        }
+        outcome = this.session.removeAllContextAttachments(request.roomRevision, request.contextRevision);
+        if (typeof outcome === 'number' && outcome > 0) {
+          this.effects.markDirty('room context cleared');
+          this.effects.postSessionState();
+        }
+      });
+    } catch {
+      return this.answerRemoveAll(request, false, 'The room could not remove its context files. Try again.');
+    }
+    if (typeof outcome === 'number') {
+      return this.answerRemoveAll(request, true, `Removed ${outcome} context ${outcome === 1 ? 'file' : 'files'} from this room.`, outcome);
+    }
+    const reasons = {
+      'room-changed': 'The room changed. Its context files were kept.',
+      'has-messages': 'This room already has a message. Remove individual context files instead.',
+      'context-changed': 'The context files changed. Review the list and try Remove all again.'
+    };
+    return this.answerRemoveAll(request, false, reasons[outcome ?? 'room-changed']);
+  }
+
+  private async answerRemoveAll(
+    request: WorkshopRemoveAllContextAttachmentsMessage['payload'], ok: boolean, message: string, count = 0
+  ): Promise<void> {
+    if (this.disposed || !request) {
+      return;
+    }
+    this.outputChannel.appendLine(`[WorkshopContextHandler] Remove all context (ok=${ok}, removed=${count})`);
+    const result: WorkshopRemoveAllContextAttachmentsResultMessage = {
+      type: MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT, source: 'extension.workshop',
+      timestamp: Date.now(), payload: { roomRevision: request.roomRevision, requestId: request.requestId, ok, message }
+    };
+    await this.postMessage(result);
   }
 
   async handleRemoveContextAttachment(

@@ -150,7 +150,8 @@ export class WorkshopSliceComposition {
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopContextHandler'),
         sendStatus: host.sendStatus,
-        findReadInRecord: host.findReadInRecord
+        findReadInRecord: host.findReadInRecord,
+        runRoomOperation: work => sessionPersistence.runContextRefresh(work)
       }
     );
     this.excerptScopeHandler = new WorkshopExcerptScopeHandler(

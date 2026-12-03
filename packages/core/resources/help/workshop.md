@@ -88,6 +88,8 @@ To pin a file, open **Conversation settings → Pinned context** in the Workshop
 
 Each new conversation copies these files once, in order, subject to its context limits. The project list holds up to 50 files in prose-minion/pinned-context.json. To bring newly pinned files into the current room, choose **Attach missing to this conversation** after the current reply finishes. Removing a room attachment leaves the pin in place. Unpinning leaves existing conversations as they were. **New session: full reset, empty context** skips the template.
 
+Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place. After the first message, use the remove button on each context file you want to drop.
+
 ## What a participant's context holds
 
 The context gauge in the Workshop shows how much of the selected participant's context window its conversation fills, measured by the provider after its last reply. Open it to see **By part**: a bar and a table that split the total into persona and behavior, tool-use instructions, project memory, to-dos, room notes, the excerpt and context, what the persona requested, and the conversation itself. Select a part to see its sections, such as the interaction mode or the memory start block. Prose Minion estimates each part as it writes it. Conversation is the rest of the measured total, so the parts add up. In conversations started before 2.15.0, some parts can appear as unmeasured. Each host and guest shows its own conversation. A writing tool's private thread shows the total only.

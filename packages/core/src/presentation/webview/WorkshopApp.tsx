@@ -618,6 +618,16 @@ export const WorkshopApp: React.FC = () => {
   const roomMutationLocked =
     sessionLoading || workshop.isRunning || workshop.wizardRunning ||
     workshopSessions.sessionActionPending !== undefined;
+  const [removeAllConfirmation, setRemoveAllConfirmation] = React.useState<{ room: number; context: number }>();
+  const canRemoveAll = workshop.freshContext && workshop.contextAttachments.length > 0;
+  const removeAllLocked = roomMutationLocked || workshop.submissionPending || workshop.removingAllContext;
+  const confirmRemoveAll = canRemoveAll && !removeAllLocked &&
+    removeAllConfirmation?.room === workshop.roomRevision && removeAllConfirmation.context === workshop.contextRevision;
+  React.useEffect(() => {
+    if (removeAllConfirmation && !confirmRemoveAll) {
+      setRemoveAllConfirmation(undefined);
+    }
+  }, [confirmRemoveAll, removeAllConfirmation]);
   const modelPinDisabledReason = workshop.isRunning || workshop.wizardRunning || workshop.submissionPending
     ? 'Wait for the reply to finish.'
     : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
@@ -1336,6 +1346,11 @@ export const WorkshopApp: React.FC = () => {
         onRefreshFiles: workshop.refreshContextFiles,
         onOpenAttachment: openAttachmentSheet,
         onRemove: workshop.removeContextAttachment,
+        onAskRemoveAll: canRemoveAll ? () => setRemoveAllConfirmation({
+          room: workshop.roomRevision, context: workshop.contextRevision
+        }) : undefined,
+        removingAll: workshop.submissionPending || workshop.removingAllContext,
+        removeAllNotice: workshop.removeAllContextNotice,
         wizardRunning: workshop.wizardRunning,
         onRunWizard: workshop.runContextWizard,
         onCancelWizard: workshop.cancelContextWizard,
@@ -2075,6 +2090,19 @@ export const WorkshopApp: React.FC = () => {
         onRecover={sessionRecovery.ask}
       />
       <WorkshopNamedSessionRecoveryMount recovery={sessionRecovery} />
+      <WorkshopConfirmDialog
+        open={confirmRemoveAll}
+        title={`Remove all ${workshop.contextAttachments.length} file${workshop.contextAttachments.length === 1 ? '' : 's'} from this room?`}
+        body="Your pinned list isn't changed."
+        confirmLabel="Remove all"
+        onConfirm={() => {
+          if (confirmRemoveAll) {
+            workshop.removeAllContextAttachments();
+          }
+          setRemoveAllConfirmation(undefined);
+        }}
+        onCancel={() => setRemoveAllConfirmation(undefined)}
+      />
       <WorkshopConfirmDialog
         open={sessionConfirm !== null}
         {...workshopSessionConfirmCopy(sessionConfirm, { shelvedExcerptTitle, pinnedFileCount: pinnedContext.pinnedFileCount })}

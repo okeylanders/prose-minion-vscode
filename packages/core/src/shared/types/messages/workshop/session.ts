@@ -744,6 +744,8 @@ export interface WorkshopSessionSnapshot {
   turnRewindability: Record<string, WorkshopTurnRewindability>;
   /** Total turns held host-side (>= turns.length). */
   totalTurns: number;
+  /** Covers the whole room ledger, including messages outside the turn window. */
+  hasMessages?: boolean;
   /** Older turns omitted from this snapshot's window. */
   truncatedTurns: number;
   /**

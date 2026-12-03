@@ -211,6 +211,7 @@ export function buildWorkshopAppMessageRoutes(
         handleShowVsTellPassage: showVsTellAuthoring.handlePassageSelection
       });
     },
+    [MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT]: workshopRoom.handleRemoveAllContextResult,
     [MessageType.WORKSHOP_CONTEXT_CATALOG]: workshopRoom.handleContextCatalog,
     [MessageType.WORKSHOP_CONTEXT_ATTACHMENT_CONTENT]: workshopRoom.handleContextAttachmentContent,
     [MessageType.WORKSHOP_MESSAGE_TEXT_RESULT]: (message) => pastedText?.handleResult(message),

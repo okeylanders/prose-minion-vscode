@@ -171,6 +171,7 @@ const WORKSHOP_ROUTE_OWNERS = [
       'WORKSHOP_ADD_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_FILE',
       'WORKSHOP_REMOVE_CONTEXT_ATTACHMENT',
+      'WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS',
       'WORKSHOP_UPDATE_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_RESOURCES',
       'WORKSHOP_ATTACH_MESSAGE_RESOURCES',
@@ -2542,9 +2543,10 @@ describe('architectural boundaries', () => {
     // Reading a sent attachment and opening its current file are both direct.
     // Highlight questions can be answered while the originating Workshop run is waiting.
     // Room Controls adds the session model pin mutation.
-    expect(expectedOwnerPairs).toHaveLength(115);
+    // Everyday Conveniences round three adds Remove all room context as one mutation.
+    expect(expectedOwnerPairs).toHaveLength(116);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(59);
+      .toHaveLength(60);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(56);
     expect(duplicateLedgerEntries).toEqual([]);

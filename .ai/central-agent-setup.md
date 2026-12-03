@@ -1994,6 +1994,11 @@ settings tab, or how a room start attaches it:
     (PR #217).
   - Attach missing runs as a room operation (`runContextRefresh`), so a room
     replacement cannot roll back what it reported (PR #210 F02).
+  - Remove all in the Context panel uses one `WorkshopContextHandler` request
+    with the initiating `roomRevision` and a webview-minted `requestId`.
+    Under `runContextRefresh`, the host checks the revision and that the room
+    still has no messages, then clears the room’s context attachments together.
+    Preserve the excerpt, staged message attachments and project pinned list.
   - Every list answer carries the store's `observation`. The hook never
     replaces a list with an older one, but still shows that answer's own
     outcome (PR #210 F03).
