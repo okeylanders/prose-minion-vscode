@@ -1,6 +1,6 @@
 # Epic: Everyday Conveniences, Round Three
 
-**Status:** Not started. The [kickoff](kickoff-prompt.md) is ready for Astra.
+**Status:** In progress. The [runway](runway.md) traces all ten slices from release commit `ee7d56ce8`. Sprint PRs target the epic in the order below.
 **Priority:** Medium
 **Opened:** 2026-12-03 (Okey: "this will probably be what we go with, maybe a few more small ones"; the recall window added the same day)
 **Branch:** `epic/everyday-conveniences-round-three`, cut from `release/v2.18.0`. Its one release PR goes into `release/v2.18.0` through the release reviewer ([queue](../../releases/v2.18.0-review-queue.md)).
@@ -32,7 +32,7 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 
 | # | Item | Okey's # | Branch | PR | Status |
 |---|---|---|---|---|---|
-| 0 | Runway and ADR amendments | | `sprint/conveniences-r3-00-runway` | | Not started |
+| 0 | Runway and ADR amendments | | `sprint/conveniences-r3-00-runway` | | In review |
 | 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | | Not started |
 | 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | | Not started |
 | 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | | Not started |
