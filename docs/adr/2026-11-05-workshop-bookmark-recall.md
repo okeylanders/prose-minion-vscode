@@ -58,6 +58,10 @@ The code this builds on is already on this branch:
 - **Today's bookmarks read unchanged.** The stored shape doesn't change. A session saved by the Wayfinding release reads into every new surface, and a fixture pins this.
 - **The writer's labels are shown.** A label is the writer's own short text, like a to-do's, and is quoted as record text under recall's framing line. An unnamed bookmark shows its default label (`workshopBookmarkDefaultLabel`), which is computed at read and never stored.
 
+### Amendment 2026-12-03 — open-room search reuses the bookmark rules
+
+In addition to bookmarks, `transcript.search` can read this conversation's messages on request. Its separate types-only port follows D1's composition and visibility rules. Search adopts `current`, `saved` and `all` and the room-qualified ref form. For search, the segment after the slash identifies a turn. Search defaults to saved sessions. Every search result that includes an open-room hit withholds publication, including hits on messages visible to the whole room. These rules also govern the refs an asking persona may use for **Go to message**. See the [session recall amendment](2026-10-05-workshop-session-transcript-recall.md#amendment-2026-12-03--personas-can-search-this-conversation).
+
 ### D2. A fifth recall operation: `transcript.bookmarks`
 
 ```text
