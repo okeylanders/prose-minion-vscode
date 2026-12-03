@@ -1,7 +1,7 @@
 # Feature #59: Find in Chat (Ctrl/Cmd+F in a Workshop Tab)
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Small to medium. F1–F4 open, with leans. A candidate for the next conveniences bundle.
+**Status:** Decided (Okey, 2026-12-03: Ada's leans on F1–F4). Small to medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 11, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "I'd like the ctrl|(mac equivalent)+f to work in a workshop tab. And scroll to the appropriate messages. < > buttons (x results found)."
 
@@ -24,9 +24,9 @@
 - **The text is folded the shared way** (`shared/utils/foldedTextSearch.ts`: case and accents). It's plain substring search, never a pattern built from what was typed.
 - **Nothing is persisted, and nothing of the query is logged.**
 
-## Open questions
+## Decisions (Okey, 2026-12-03: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | F1 | VS Code's built-in webview find, or the Workshop's own find bar? | **Its own.** The built-in find sees only what's drawn, so it misses earlier turns, and it can't jump to them. One switch would add it, but two finds would confuse. |
 | F2 | What's searched? | The message text of the writer and the personas as shown, split replies included. Not card bodies, attachments or host-only frames, the same line the transcript projection draws. |
