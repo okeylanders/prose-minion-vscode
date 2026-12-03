@@ -7,6 +7,8 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 ### Added
 
 - **GLM 5.4** joins the shared model pickers and Category Search as an opt-in choice with a 1M-token context window.
+- **MiniMax M4 and Amazon Ergo** join the shared model pickers and Category Search as opt-in choices.
+- **GLM 5.4 in Workshop** shows an estimated five-minute cache window after the first reported cache read. The footer explains that the provider's retention period is unpublished.
 
 ## [2.17.0] - 2026-11-30
 

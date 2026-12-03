@@ -3,6 +3,8 @@ import { ClaudeCacheTtl, coerceClaudeCacheTtl, TokenUsage } from '@messages';
 import {
   isMetaMuseCacheEstimateModel,
   isGoogleImplicitCacheEstimateModel,
+  isGlm54CacheEstimateModel,
+  GLM_5_4_CACHE_ESTIMATE_SECONDS,
   GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
   META_MUSE_CACHE_ESTIMATE_SECONDS
 } from '@shared/constants/promptCacheEstimates';
@@ -120,6 +122,13 @@ const PROMPT_CACHE_POLICIES = {
     startsEstimate: usage => (usage.cachedTokens ?? 0) > 0,
     retainFirstHit: true
   },
+  glm54Implicit: {
+    supports: isGlm54CacheEstimateModel,
+    prepare: messages => ({ messages }),
+    ttlSeconds: () => GLM_5_4_CACHE_ESTIMATE_SECONDS,
+    startsEstimate: usage => (usage.cachedTokens ?? 0) > 0,
+    retainFirstHit: true
+  },
   native: {
     supports: () => true,
     prepare: messages => ({ messages }),
@@ -134,7 +143,7 @@ function resolvePromptCachePolicy(model: string): OpenRouterPromptCachePolicy {
     ?? PROMPT_CACHE_POLICIES.native;
 }
 
-/** Cache window for display; Muse uses a disclosed five-minute guideline. */
+/** Cache window for display, including disclosed guidelines for Muse and GLM 5.4. */
 export function getOpenRouterPromptCacheTtlSeconds(model: string, ttl?: ClaudeCacheTtl): number | undefined {
   return resolvePromptCachePolicy(model).ttlSeconds(coerceClaudeCacheTtl(ttl));
 }

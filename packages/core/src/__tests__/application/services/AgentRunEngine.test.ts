@@ -678,22 +678,24 @@ describe('AgentRunEngine', () => {
     expect(engine.getConversationCacheEstimate(result.conversationId, model)).toBeUndefined();
   });
 
-  it('preserves the first observed explicit-Standard hit through a cold round with no reported tier', async () => {
-    const model = '~google/gemini-4-neon:nitro';
+  it.each([
+    ['google/gemini-4-neon', 190_000], ['z-ai/glm-5.4', 310_000]
+  ])('preserves the first explicit-Standard cache hit for %s through a cold round', async (baseModel, expiresAt) => {
+    const model = `~${baseModel}:nitro`;
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
     const observation = { ...usage, modelId: model, requestedMaxOutputTokens: 1000, contextCompression: 'unknown', measuredAt: 10_000 };
     client.createChatCompletion
       .mockResolvedValueOnce({ content: GUIDE_REQUEST, usage, standardCacheRoute: true,
-        observation: { ...observation, estimatedCacheExpiresAt: 190_000, cacheRequestModelId: model } })
+        observation: { ...observation, estimatedCacheExpiresAt: expiresAt, cacheRequestModelId: model } })
       .mockResolvedValueOnce({ content: 'Final reply', usage, standardCacheRoute: true, observation });
     const result = await engine.runInitial({
       toolName: 'dialogue', systemMessage: 'System', userMessage: 'Analyze',
       policy: { ...AGENT_RUN_POLICIES.assistant, retention: 'retain' }, capability: capability(),
       options: { model, serviceTier: 'standard' }
     });
-    expect(engine.getConversationCacheEstimate(result.conversationId, model)?.estimatedCacheExpiresAt).toBe(190_000);
+    expect(engine.getConversationCacheEstimate(result.conversationId, model)?.estimatedCacheExpiresAt).toBe(expiresAt);
     expect(engine.getConversationCacheEstimate(result.conversationId, model, 'economy')).toBeUndefined();
-    expect(engine.getConversationCacheEstimate(result.conversationId, '~google/gemini-4-neon:floor')).toBeUndefined();
+    expect(engine.getConversationCacheEstimate(result.conversationId, `~${baseModel}:floor`)).toBeUndefined();
     expect(result.serviceTiers?.served).toBeUndefined();
   });
 

@@ -373,6 +373,18 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context multimodal model with mandatory reasoning for category matching; prose quality in Prose Minion is unverified'
   },
   {
+    id: 'minimax/minimax-m4',
+    name: 'MiniMax M4',
+    family: 'MiniMax',
+    description: '1M-context multimodal flagship with mandatory reasoning for complex category matching'
+  },
+  {
+    id: 'amazon/ergo-1.0',
+    name: 'Amazon Ergo',
+    family: 'Amazon Ergo',
+    description: '1M-context text model with mandatory reasoning for complex category matching'
+  },
+  {
     id: 'tencent/hy4',
     name: 'Hy4',
     family: 'Tencent Hy',
@@ -763,6 +775,18 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'MiniMax M3.1 Flash',
     family: 'MiniMax',
     description: 'Low-cost 1M-context multimodal model with mandatory reasoning, tools, and structured outputs. An opt-in choice for editorial analysis; prose quality in Prose Minion is unverified.'
+  },
+  {
+    id: 'minimax/minimax-m4',
+    name: 'MiniMax M4',
+    family: 'MiniMax',
+    description: '1M-context flagship with text, image, and video input, mandatory reasoning, and tools. Try it for long-document analysis.'
+  },
+  {
+    id: 'amazon/ergo-1.0',
+    name: 'Amazon Ergo',
+    family: 'Amazon Ergo',
+    description: '1M-context text model with mandatory reasoning and tool support on compatible routes. Try it for multi-step editorial analysis.'
   },
   {
     id: 'tencent/hy4',

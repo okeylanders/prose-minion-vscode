@@ -20,3 +20,11 @@ const GOOGLE_IMPLICIT_CACHE_ESTIMATE_MODELS = new Set(['google/gemini-4-neon']);
 export function isGoogleImplicitCacheEstimateModel(model: string): boolean {
   return GOOGLE_IMPLICIT_CACHE_ESTIMATE_MODELS.has(model.replace(/^~/, '').split(':')[0]);
 }
+
+/** Display guideline for GLM 5.4. Its serving providers do not publish a common lifetime. */
+export const GLM_5_4_CACHE_ESTIMATE_SECONDS = 300;
+const GLM_5_4_CACHE_ESTIMATE_MODELS = new Set(['z-ai/glm-5.4', 'z-ai/glm-5.4-20261202']);
+
+export function isGlm54CacheEstimateModel(model: string): boolean {
+  return GLM_5_4_CACHE_ESTIMATE_MODELS.has(model.replace(/^~/, '').split(':')[0]);
+}
