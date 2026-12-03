@@ -116,11 +116,19 @@ function smallestLimit(values: readonly unknown[]): number | undefined {
 export function getModelRunTokenLimits(modelId: string, tier: ModelServiceTier | undefined): TokenLimits {
   generation();
   const top = OpenRouterModels.getCachedTopProviderLimits(modelId);
-  const source = pricingSource(modelId, tier);
-  const endpoint = source && source !== 'catalog' ? readings.get(baseId(modelId))?.tokenLimits[source] : undefined;
+  const caps = readings.get(baseId(modelId))?.tokenLimits;
+  const selected = caps?.[tier ?? 'standard'];
+  // Automatic keeps Standard eligible. The routing suffix admits one additional pool,
+  // even when (as with reduced-precision Flex) the picker omits an explicit tier.
+  let alternate: TokenLimits | undefined;
+  if (tier === undefined) {
+    const id = modelId.trim().toLowerCase();
+    if (id.endsWith(':floor')) { alternate = caps?.economy; }
+    if (id.endsWith(':nitro')) { alternate = caps?.fast; }
+  }
   return {
-    context: smallestLimit([OpenRouterModels.getCachedContextLength(modelId), top?.context_length, endpoint?.context]),
-    output: smallestLimit([top?.max_completion_tokens, endpoint?.output])
+    context: smallestLimit([OpenRouterModels.getCachedContextLength(modelId), top?.context_length, selected?.context, alternate?.context]),
+    output: smallestLimit([top?.max_completion_tokens, selected?.output, alternate?.output])
   };
 }
 
@@ -154,12 +162,13 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
   const inputPrices: Partial<Record<ModelServiceTier, number>> = {};
   const outputPrices: Partial<Record<ModelServiceTier, number>> = {};
   const tokenLimits: Partial<Record<ModelServiceTier, TokenLimits>> = {};
-  for (const tier of tiers) {
+  for (const tier of MODEL_SERVICE_TIERS) {
     const selected = rows.filter(row => tierOf(row) === tier);
     tokenLimits[tier] = {
       context: smallestLimit(selected.map(row => row.context_length)),
       output: smallestLimit(selected.map(row => row.max_completion_tokens))
     };
+    if (!tiers.includes(tier)) { continue; }
     const input = commonPrice(selected, 'prompt');
     const output = commonPrice(selected, 'completion');
     if (input !== undefined) inputPrices[tier] = input;

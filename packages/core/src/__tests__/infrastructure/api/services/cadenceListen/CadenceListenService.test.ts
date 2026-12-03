@@ -3,7 +3,7 @@ import { CadenceService } from '@services/measurement/CadenceService';
 import { CadenceSnapshots, type CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
 import { buildCadenceListenRequest } from '@services/cadenceListen/cadenceListenPrompt';
-import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
+import { liveCatalogFacts, type PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { ConversationManager } from '@orchestration/ConversationManager';
 import { estimateRequestTokens, measureContextWindow } from '@orchestration/RequestContextPreflight';
@@ -201,6 +201,62 @@ describe('Cadence Listen at the provider boundary', () => {
       OpenRouterModels.clearCache();
     }
   });
+
+  it.each([['nitro', 2048], ['floor', 1024]] as const)(
+    'bounds the Automatic :%s request, keeps its price unknown, and detects refreshed limits at dispatch', async (suffix, cap) => {
+      const h = setup();
+      h.send.mockRestore();
+      const alias = model + ':' + suffix;
+      h.engine.setModel(alias);
+      h.setOptions({});
+      const prices = liveCatalogFacts(h.log, async () => h.manager.cachedRunPreferences());
+      const service = new CadenceListenService(h.snapshots, h.manager, h.prompts, prices);
+      OpenRouterModels.clearCache();
+      let standardLimit = 6000;
+      /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter catalog, endpoint and completion JSON. */
+      const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => {
+        if (String(url).endsWith('/chat/completions')) {
+          return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: reply.content }, finish_reason: 'stop' }] }));
+        }
+        const data = String(url).endsWith('/endpoints') ? { endpoints: [
+          { service_tier: 'default', max_completion_tokens: standardLimit },
+          { service_tier: 'priority', max_completion_tokens: 2048 },
+          { service_tier: 'flex', max_completion_tokens: 1024, quantization: 'fp8' }
+        ] } : [{ id: model, context_length: 128000, top_provider: { max_completion_tokens: 8000 }, pricing: { prompt: '.01', completion: '.02' } }];
+        return new Response(JSON.stringify({ data }));
+      });
+      /* eslint-enable @typescript-eslint/naming-convention */
+      const chatRequests = () => fetch.mock.calls.filter(([url]) => String(url).endsWith('/chat/completions'));
+      try {
+        await catalog.ensureModelRunCapabilities(alias);
+        const estimate = await service.plan(record.id);
+        if (estimate.status !== 'ready') { throw new Error('Expected an Automatic plan'); }
+        expect(estimate.plan.usd).toBeUndefined();
+        expect(chatRequests()).toHaveLength(0);
+        expect(await service.run(estimate.plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
+        expect(chatRequests()).toHaveLength(1);
+        const request = JSON.parse(String(chatRequests()[0][1]?.body));
+        expect(request.model).toBe(alias);
+        expect(request.max_tokens).toBe(cap);
+        expect(request.service_tier).toBeUndefined();
+
+        const second = await service.plan(record.id);
+        if (second.status !== 'ready') { throw new Error('Expected a second Automatic plan'); }
+        const run = h.engine.runInitial.bind(h.engine);
+        jest.spyOn(h.engine, 'runInitial').mockImplementationOnce(async input => {
+          standardLimit = 512;
+          OpenRouterModels.clearCache();
+          await catalog.ensureModelRunCapabilities(alias);
+          return run(input);
+        });
+        expect(await service.run(second.plan, new AbortController().signal, () => true)).toEqual({ status: 'priceChanged' });
+        expect(chatRequests()).toHaveLength(1);
+        expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/endpoints'))).toHaveLength(2);
+      } finally {
+        OpenRouterModels.clearCache();
+      }
+    }
+  );
 
   it.each(['context', 'output'] as const)('requotes when the selected route’s %s limit changes between the quote and the press', async kind => {
     const h = setup();

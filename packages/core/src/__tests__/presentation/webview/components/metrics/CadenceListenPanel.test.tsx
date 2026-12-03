@@ -538,18 +538,21 @@ it('shows the actual host-quoted reply length when provided, including for an un
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(0);
 });
 
-it.each(['success', 'failure', 'stopped'] as const)('changes the model after a %s using the picker and requires the new confirmed quote before a rerun', outcome => {
+it.each(['success', 'failure', 'stopped', 'priceChanged'] as const)('changes the model after a %s using the picker and requires the new confirmed quote before a rerun', outcome => {
   const ui = setup();
   ui.start();
   selectTab('Analysis');
   if (outcome === 'success') { ui.done({ status: 'read', reading: reading() }); }
   else if (outcome === 'failure') { ui.done({ status: 'failed', reason: 'cutoffEmpty' }); }
-  else { ui.done({ status: 'stopped' }); }
+  else { ui.done({ status: outcome }); }
   ui.price(0.02);
   const quote = openEstimate();
   if (outcome === 'failure') {
     expect(screen.getByText('The last request returned no reading.')).toBeTruthy();
     expect(screen.queryByText('Open Listen to price and start a reading.')).toBeNull();
+  }
+  if (outcome === 'priceChanged') {
+    expect(quote.getByText('The price changed. Check it, then start the reading.')).toBeTruthy();
   }
   const picker = quote.getByRole('button', { name: 'Browse cadence model (listen) options. Current model: Claude Sonnet 5' });
   fireEvent.click(picker);
@@ -571,6 +574,8 @@ it.each(['success', 'failure', 'stopped'] as const)('changes the model after a %
     expect(screen.queryByText('The last request returned no reading.')).toBeNull();
   }
   ui.price(0.09, 5000, 'test/reader-b', 'new-model-plan');
+  expect(quote.queryByText('The price changed. Check it, then start the reading.')).toBeNull();
+  expect(screen.getByRole('status').textContent).not.toContain('The price changed');
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
   const start = quote.getByRole('button', { name: 'Start reading. About 9 cents, one call to Reader B.' });
   fireEvent.click(start);

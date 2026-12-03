@@ -48,6 +48,10 @@ it('reads live catalog and selected endpoint context and completion caps without
   expect(getModelRunTokenLimits(id, 'standard')).toEqual({ output: 8000, context: 64000 });
   expect(getModelRunTokenLimits(id, 'economy')).toEqual({ output: 4096, context: 16384 });
   expect(getModelRunTokenLimits('~reader/model:nitro', 'fast')).toEqual({ output: 2048, context: 8192 });
+  expect(getModelRunTokenLimits('~reader/model:nitro', undefined)).toEqual({ output: 2048, context: 8192 });
+  expect(getModelRunTokenLimits('reader/model:floor', undefined)).toEqual({ output: 4096, context: 16384 });
+  expect(getModelRunTokenLimits('reader/model:floor', 'standard')).toEqual({ output: 8000, context: 64000 });
+  expect(getModelRunTokenLimits(id, undefined)).toEqual({ output: 8000, context: 64000 });
   for (const missing of ['reader/invalid', 'reader/unknown', 'reader/fallback', 'other/model']) {
     expect(getModelRunTokenLimits(missing, undefined)).toEqual({ output: undefined, context: undefined });
   }

@@ -88,7 +88,7 @@ export function useCadenceListen({ vscode, nextId, canStart, measurement, model,
     const previous = previouslyConfirmed.current;
     previouslyConfirmed.current = confirmedModel;
     if (previous && confirmedModel && previous !== confirmedModel) {
-      setResult(result => result?.status === 'failed' || result?.status === 'stopped' ? undefined : result);
+      setResult(result => result?.status === 'read' ? result : undefined);
     }
   }, [confirmedModel]);
 
