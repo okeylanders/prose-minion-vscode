@@ -252,7 +252,7 @@ describe('memory cards and receipts in the session', () => {
       await harness.coordinator.openNamed('carded');
 
       const outcome = await harness.coordinator.branchFrom({ kind: 'beforeTurn', turnId: lastQuestion.id });
-      const branch = (await harness.store.readNamed(outcome.branch.sessionId))!;
+      const branch = outcome.branch;
       expect(branch.workshop.turns.filter((turn) => turn.memoryProposals)).toHaveLength(1);
       expect(branch.workshop.turns.filter((turn) => turn.projectMemoryReceipt)).toHaveLength(1);
 

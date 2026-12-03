@@ -186,8 +186,9 @@ export class WorkshopSliceComposition {
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopSessionMessageHandler'),
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
-        openWorkshopBranch: dependencies.openWorkshopBranch,
+        reserveWorkshopBranch: dependencies.reserveWorkshopBranch,
         activeRunLabel: host.activeRunLabel,
+        readRoomRevision: () => session.readRoomRevision(),
         rewindCutForBubble: (turnId) => session.rewindCutForBubble(turnId)
       }
     );

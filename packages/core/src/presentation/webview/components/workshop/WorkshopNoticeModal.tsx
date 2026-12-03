@@ -139,7 +139,7 @@ const PAGES: readonly NoticePage[] = [
       <>
         The arrow beside <b>+</b> lists <b>Recent Saved Sessions</b> and{' '}
         <b>Unsaved Sessions</b>, the closed rooms that still hold work you haven&rsquo;t saved.{' '}
-        <b>Branch from here</b> now opens the saved branch in a new tab. Before you send a
+        <b>Branch from here</b> opens an unsaved copy at that turn in a new tab. Before you send a
         selection or a Lightbox tile to the Workshop, focus the tab that should receive it.
       </>
     ),
@@ -1574,9 +1574,9 @@ const PAGES: readonly NoticePage[] = [
         point, and everything after it is removed. On a message you sent, <b>Edit from here</b>{' '}
         removes it and everything after it, then puts it back in the composer (or reopens its
         widget) so you can change it and send it again. <b>Branch from here</b> leaves this
-        tab open and opens the saved branch in a new Workshop tab. Branch from a writer message
-        to edit it in the new tab’s composer, or reopen its widget there. Save the session before you branch. Your excerpt and context
-        always stay as they are now.
+        tab open and opens an unsaved copy in a new Workshop tab. Branch from a writer message
+        to edit it in the new tab’s composer, or reopen its widget there. You can also choose <b>Branch in new tab instead</b> when
+        confirming a rewind. Your excerpt and context always stay as they are now.
       </>
     ),
     wellTitle: 'Where to look',
@@ -1602,7 +1602,7 @@ const PAGES: readonly NoticePage[] = [
     legend: [
       { label: '1', term: 'Rewind to here', detail: 'keep this reply; remove everything after it.' },
       { label: '2', term: 'Edit from here', detail: 'your message comes back to edit and send again.' },
-      { label: '3', term: 'Branch from here', detail: 'open a saved branch in a new Workshop tab.' }
+      { label: '3', term: 'Branch from here', detail: 'open an unsaved copy in a new Workshop tab.' }
     ]
   },
   {

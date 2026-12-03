@@ -1,6 +1,7 @@
 import type { WorkshopPersistedSessionV2 } from './WorkshopPersistedSession';
 import type { WorkshopSessionStateV1 } from './WorkshopSessionStateV1';
 import { DEFAULT_WORKSHOP_PERSONA_ID } from '@shared/constants/workshopPersonas';
+import { isWorkshopBranchTitle } from './WorkshopSessionTitles';
 import type { WorkshopTurn } from '@messages';
 
 export type WorkshopUnsavedRoomStatus = 'empty' | 'saved' | 'unsaved';
@@ -15,7 +16,8 @@ function isStartupTurn(turn: WorkshopTurn): boolean {
 /** An untouched room still contains host-generated identity, counters, timestamps and a start marker. */
 export function hasWorkshopRoomWork(session: WorkshopPersistedSessionV2): boolean {
   const room = session.workshop;
-  return Boolean(room.excerpt || room.shelvedExcerpt || room.scope || room.selectedToolId ||
+  // A writer can branch before their first message. Keep that intentional room on the closed-room shelf.
+  return Boolean(isWorkshopBranchTitle(session.title) || room.excerpt || room.shelvedExcerpt || room.scope || room.selectedToolId ||
     room.turns.some(turn => !isStartupTurn(turn)) ||
     room.contextAttachments.length || room.pendingMessageAttachments.length || room.threadArtifacts?.length ||
     room.todos.length || room.bookmarks?.length || room.reactions?.length || room.widgetConfigs?.length ||

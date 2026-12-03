@@ -107,7 +107,7 @@ export function setupCoordinator(
     store,
     options.roomSeed ?? WORKSHOP_NO_ROOM_SEED,
     log,
-    { now: harnessNow, idFactory: () => `room-${++nextId}`, ensureAssistantReady: async () => undefined, roomId: options.roomId }
+    { now: harnessNow, idFactory: () => `${options.roomId ?? 'room'}-${++nextId}`, ensureAssistantReady: async () => undefined, roomId: options.roomId }
   );
   return { fs, store, session, manager, assistant, time, coordinator, log };
 }

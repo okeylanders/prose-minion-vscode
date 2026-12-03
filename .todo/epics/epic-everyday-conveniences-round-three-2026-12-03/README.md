@@ -30,20 +30,20 @@ Ten small writer features, built as one epic and shipped in 2.18:
 
 Astra keeps this table current on the epic branch. Ada doesn't edit this README on `main` once the epic starts, so the two never conflict.
 
-| # | Item | Okey's # | Branch | PR | Status |
-|---|---|---|---|---|---|
-| 0 | Runway and ADR amendments |  | `sprint/conveniences-r3-00-runway` | [#361](https://github.com/okeylanders/prose-minion-vscode/pull/361) | Merged |
-| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | [#362](https://github.com/okeylanders/prose-minion-vscode/pull/362) | Merged |
-| 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | [#363](https://github.com/okeylanders/prose-minion-vscode/pull/363) | Merged |
-| 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | [#364](https://github.com/okeylanders/prose-minion-vscode/pull/364) | Merged |
-| 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | [#365](https://github.com/okeylanders/prose-minion-vscode/pull/365) | Merged |
-| 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` |  | In progress |
-| 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | | Not started |
-| 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | | Not started |
-| 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | | Not started |
-| 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` | | Not started |
-| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` | | Not started |
-| Close | Live-pass checklist, AGENTS.md check, memory bank, release PR | | `sprint/conveniences-r3-11-close` | | Not started |
+| # | Item | Okey's # | Branch | PR | Status | Full CI · tests passed |
+|---|---|---|---|---|---|---|
+| 0 | Runway and ADR amendments |  | `sprint/conveniences-r3-00-runway` | [#361](https://github.com/okeylanders/prose-minion-vscode/pull/361) | Merged | [15,833](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47151751111) |
+| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | [#362](https://github.com/okeylanders/prose-minion-vscode/pull/362) | Merged | [15,838](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47156436588) |
+| 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | [#363](https://github.com/okeylanders/prose-minion-vscode/pull/363) | Merged | [15,838](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47159822446) |
+| 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | [#364](https://github.com/okeylanders/prose-minion-vscode/pull/364) | Merged | [15,845](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47165008173) |
+| 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | [#365](https://github.com/okeylanders/prose-minion-vscode/pull/365) | Merged | [15,846](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47168464937) |
+| 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | [#366](https://github.com/okeylanders/prose-minion-vscode/pull/366) | Merged | [15,853](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47174406429) |
+| 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | [#367](https://github.com/okeylanders/prose-minion-vscode/pull/367) | In review |  |
+| 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` |  | Not started |  |
+| 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` |  | Not started |  |
+| 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` |  | Not started |  |
+| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` |  | Not started |  |
+| Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | Not started |  |
 
 ## Decisions
 
@@ -63,6 +63,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 2 | Keep the panel directly under the independently scrolling model list. | At 500 px and 1100 px a 360 px wheel scroll kept the panel and Done footer visible. Testing sticky placement produced the same result. |
 | 3 | Selecting the already-checked model keeps the current room pin. | A second click on the same card must preserve the writer’s room-only speed and reasoning edits. |
 | 5 | Bind Remove all to the displayed context revision as well as the room revision. | A file attached while confirmation is pending must survive until the writer confirms the new set. |
+| 6 | Use the excerpt name or visible room label when branching from an unnamed room. | The new tab identifies its source even when the writer has never given it a session name. |
 
 ## Rules
 

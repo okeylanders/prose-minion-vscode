@@ -154,7 +154,7 @@ describe('reactions across whole-room operations (ADR 2026-11-07 D3)', () => {
 
     const outcome = await harness.coordinator.branchFrom(after(harness.replies[1].id));
 
-    const branch = (await harness.store.readNamed(outcome.branch.sessionId))!;
+    const branch = outcome.branch;
     expect(reactedTurns(branch.workshop.reactions)).toEqual([
       `${harness.replies[0].id}:fire`,
       `${harness.replies[1].id}:heart`,

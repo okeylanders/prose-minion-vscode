@@ -14,6 +14,7 @@ interface WorkshopConfirmDialogProps {
   body: string;
   confirmLabel: string;
   cancelLabel?: string;
+  alternative?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -24,6 +25,7 @@ export const WorkshopConfirmDialog: React.FC<WorkshopConfirmDialogProps> = ({
   body,
   confirmLabel,
   cancelLabel = 'Cancel',
+  alternative,
   onConfirm,
   onCancel
 }) => {
@@ -50,6 +52,11 @@ export const WorkshopConfirmDialog: React.FC<WorkshopConfirmDialogProps> = ({
         <button className="pm-ws-session-secondary" type="button" onClick={onCancel}>
           {cancelLabel}
         </button>
+        {alternative && (
+          <button className="pm-ws-session-secondary" type="button" onClick={alternative.onClick}>
+            {alternative.label}
+          </button>
+        )}
         <button
           className="pm-ws-session-primary pm-ws-session-primary-large"
           type="button"

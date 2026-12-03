@@ -606,12 +606,14 @@ export class WorkshopSessionStore {
       : undefined;
   }
 
-  async list(query?: string, signal?: AbortSignal): Promise<WorkshopSessionListResult> {
+  async list(query?: string, signal?: AbortSignal, unwrittenCurrent?: WorkshopPersistedSessionV2): Promise<WorkshopSessionListResult> {
     const paths = this.requireAvailability();
     const normalized = normalizedQuery(query);
     const entries = await this.readNamedBrowserSessions(paths, normalized, signal);
     throwIfAborted(signal);
-    const current = await this.readCurrentForBrowser(paths, normalized, signal);
+    const current = unwrittenCurrent
+      ? this.browserSummaryForSession(unwrittenCurrent, this.currentFileName, normalized)
+      : await this.readCurrentForBrowser(paths, normalized, signal);
     return {
       ...(current.summary ? { current: current.summary }
         : {}),
@@ -1052,11 +1054,15 @@ export class WorkshopSessionStore {
     if (!full.session) {
       return { searchTruncated: full.limited && query !== undefined };
     }
-    const summary = workshopStoredSessionSummary(full.session, fileName);
+    return this.browserSummaryForSession(full.session, fileName, query);
+  }
+
+  private browserSummaryForSession(session: WorkshopPersistedSessionV2, fileName: string, query?: string) {
+    const summary = workshopStoredSessionSummary(session, fileName);
     if (!query) {
       return { summary, searchTruncated: false };
     }
-    const match = fullSessionMatches(full.session, query, this.limits.maximumSearchCharacters);
+    const match = fullSessionMatches(session, query, this.limits.maximumSearchCharacters);
     return {
       ...(match.matches ? { summary } : {}),
       searchTruncated: match.truncated

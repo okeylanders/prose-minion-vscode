@@ -12,6 +12,7 @@ jest.mock('@prose-minion/core', () => ({
   // whole barrel cannot load under jest, so its module is required directly.)
   // eslint-disable-next-line @typescript-eslint/naming-convention -- the mocked barrel's export name.
   ...jest.requireActual('@/application/services/workshop/WorkshopRoomSlot'),
+  isWorkshopBranchTitle: jest.requireActual('@/application/services/workshop/WorkshopSessionTitles').isWorkshopBranchTitle,
   WorkshopSeedDelivery: jest.requireActual('@/application/services/workshop/WorkshopSeedDelivery').WorkshopSeedDelivery,
   MessageHandler: jest.fn(() => ({
     handleMessage: jest.fn().mockResolvedValue(undefined),

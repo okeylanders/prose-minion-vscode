@@ -12,9 +12,7 @@ import { WorkshopSessionOwnedError } from '@/application/services/workshop/Works
 import { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport, WorkshopBranchDraftMessage, WorkshopUiActions } from '@handlers/MessageHandlerContracts';
 import {
-  WorkshopBranchNotOpenedError,
   WorkshopBranchOutcome,
-  WorkshopBranchRefusedError,
   WorkshopRewindCut,
   WorkshopRewindOutcome,
   WorkshopRewindRefusedError,
@@ -49,10 +47,7 @@ import type {
 } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import { workshopPersonaLabel, isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel, isWorkshopToolId } from '@shared/constants/workshopTools';
-import {
-  workshopBranchUnavailableReason,
-  workshopRewindUnavailableReason
-} from '@shared/constants/workshopRewind';
+import { workshopRewindUnavailableReason } from '@shared/constants/workshopRewind';
 import {
   WORKSHOP_SESSION_START_REFUSAL,
   workshopSessionStartLog,
@@ -67,7 +62,7 @@ const generateSessionRequestId = (): string =>
   `workshop_sessions-${Date.now()}-${++sessionRequestCounter}`;
 
 export interface WorkshopSessionMessageHandlerOptions {
-  openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'];
+  reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string) => boolean;
   postSessionState: () => void;
   /** Re-read file-backed context with explicit or automatic persistence semantics. */
@@ -76,6 +71,7 @@ export interface WorkshopSessionMessageHandlerOptions {
   reportError: (message: string, details?: string) => void;
   /** Human label for a run currently blocking state replacement. */
   activeRunLabel: () => 'Context wizard' | 'response' | undefined;
+  readRoomRevision: () => number;
   /** The cut a thread bubble offers (ADR 2026-09-30 §1), if any. */
   rewindCutForBubble: (turnId: string) => WorkshopRewindCut | undefined;
 }
@@ -216,55 +212,41 @@ export class WorkshopSessionMessageHandler {
     }
   }
 
-  /**
-   * Branch from one bubble (ADR 2026-09-30 §7). The bubble maps to its cut
-   * here, as for Rewind; the coordinator refuses an unsaved source, re-checks
-   * the cut and saves a new named session. Only the new editor receives the
-   * composer text or reopened widget for a writer-message cut.
-   */
+  /** Bind the new tab before the cut enters the source room's operation queue. */
   async handleBranchSession(message: WorkshopBranchSessionMessage): Promise<void> {
-    if (this.rejectWhileRunning('branch the conversation', 'branch')) {
+    if (message.payload?.roomRevision !== this.options.readRoomRevision()) {
+      this.postActionResult('branch', false, 'The room changed before it could be branched.');
+      return;
+    }
+    if (this.options.activeRunLabel()) {
+      this.postActionResult('branch', false, `${workshopRewindUnavailableReason('busy')}.`);
       return;
     }
     const turnId = typeof message.payload?.turnId === 'string' ? message.payload.turnId : '';
-    const title = typeof message.payload?.title === 'string' ? message.payload.title : undefined;
     const cut = this.options.rewindCutForBubble(turnId);
     if (!cut) {
       this.postActionResult('branch', false, `${workshopRewindUnavailableReason('not-a-rest-point', 'branch')}.`);
       return;
     }
     try {
-      const outcome = await this.persistence.branchFrom(cut, title === undefined ? {} : { title });
-      try {
-        if (!this.options.openWorkshopBranch) {
-          throw new Error('Opening a new Workshop tab is unavailable.');
-        }
-        await this.options.openWorkshopBranch(outcome.branch.sessionId, this.editRestoreMessages(outcome));
-      } catch (error) {
-        throw new WorkshopBranchNotOpenedError(outcome.branch, this.errorMessage(error));
+      const destination = this.options.reserveWorkshopBranch?.();
+      if (!destination) {
+        this.postActionResult('branch', false, 'Opening a new Workshop tab is unavailable.');
+        return;
       }
-      this.options.postSessionState();
+      const outcome = await this.persistence.branchFrom(cut, destination.sourceTitle);
+      await destination.open(outcome.branch, this.editRestoreMessages(outcome));
       this.postActionResult('branch', true, describeBranchOutcome(outcome));
     } catch (error) {
-      this.options.postSessionState();
-      if (error instanceof WorkshopBranchRefusedError) {
-        this.outputChannel.appendLine(
-          `[WorkshopSessionMessageHandler] Branch refused (turn=${turnId}, reason=${error.reason})`
-        );
-        this.postActionResult('branch', false, `${workshopBranchUnavailableReason(error.reason)}.`);
-      } else if (error instanceof WorkshopRewindRefusedError) {
+      if (error instanceof WorkshopRewindRefusedError) {
         this.outputChannel.appendLine(
           `[WorkshopSessionMessageHandler] Branch refused (turn=${turnId}, reason=${error.reason})`
         );
         this.postActionResult('branch', false, `${workshopRewindUnavailableReason(error.reason, 'branch')}.`);
-      } else if (error instanceof WorkshopBranchNotOpenedError) {
-        // The existing named branch can be reopened from Sessions.
-        this.postActionResult('branch', false, describeBranchNotOpened(error));
       } else {
-        this.postActionFailure('branch', error);
+        this.outputChannel.appendLine(`[WorkshopSessionMessageHandler] Branch failed (turn=${turnId})`);
+        this.postActionResult('branch', false, 'Could not open the branch in a new Workshop tab.');
       }
-    } finally {
-      this.postRecoveryNotices();
     }
   }
 
@@ -302,12 +284,13 @@ export class WorkshopSessionMessageHandler {
     try {
       await this.persistence.waitForSessionOperations();
       if (!this.options.activeRunLabel()) {
-        await this.persistence.refreshNamedSession(async (changed) => {
+        await this.persistence.refreshNamedSession(async (changed, liveBranch) => {
           if (changed) {
             this.initialContextRefreshCompleted = false;
           }
           if (!this.initialContextRefreshCompleted && !this.options.activeRunLabel()) {
-            await this.scanContextFiles();
+            // A live cut already carries the source room's working context.
+            if (!liveBranch) { await this.scanContextFiles(); }
             this.initialContextRefreshCompleted = true;
           }
         });
@@ -593,22 +576,6 @@ function describeRewindOutcome(outcome: WorkshopRewindOutcome): string {
     sentences.push(`Re-attach ${unrestored.join(', ')} before you send it again.`);
   }
   return sentences.join(' ');
-}
-
-/** End a borrowed error message as a sentence, whatever punctuation it brought. */
-function asSentence(text: string): string {
-  const trimmed = text.trim();
-  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-}
-
-function describeBranchNotOpened(error: WorkshopBranchNotOpenedError): string {
-  const saved = `Saved the branch as “${error.branch.title}”, but`;
-  if (error.refusal === 'source-changed') {
-    return `${saved} didn't open it: this session's saved file went missing or changed on disk ` +
-      'while branching. Your room is unchanged. Open the saved branch from Sessions.';
-  }
-  return `${saved} couldn't open it: ${asSentence(error.detail)} ` +
-    'Your room is unchanged. Open the branch from Sessions to continue there.';
 }
 
 /**

@@ -62,12 +62,11 @@ describe('durable Workshop archive cache metadata', () => {
     const cut = { kind: 'afterTurn' as const, turnId: first.id };
     if (action === 'branch') {
       const result = await coordinator.branchFrom(cut);
-      expect((await store.readNamed(result.branch.sessionId))!.conversations[0]).toMatchObject({ routingKey, ...clock });
+      expect(result.branch.conversations[0]).toMatchObject({ routingKey, ...clock });
       expect((await store.readNamed('source'))!.conversations[0].messages).toHaveLength(4);
       expect(session.getHostConversationId()).toBe(oldRuntimeId);
       destination = setupCoordinator({ fileSystem: source.fs, roomId: '733461ab-3483-4b3b-976f-a12345678901' });
-      await destination.coordinator.initialize();
-      await destination.coordinator.openNamed(result.branch.sessionId);
+      await destination.coordinator.installBranch(result.branch);
     } else {
       await coordinator.rewindTo(cut, { origin: 'writer' });
       expect((await store.readNamed('source'))!.conversations[0]).toMatchObject({ routingKey, ...clock });

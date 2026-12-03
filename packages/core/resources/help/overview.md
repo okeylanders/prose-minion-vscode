@@ -10,7 +10,7 @@ Any Workshop host or guest can look up a product question with help.search and r
 
 ## What's new in 2.17.0
 
-Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens a saved copy at that turn in a new tab.
+Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens an unsaved copy at that turn in a new tab, even when the original room is unsaved.
 
 Use **Pin** to keep the model, speed tier and reasoning level with a Workshop session. The model picker shows available choices and prices. The footer shows an estimated cache time where available, and a reply shows its tier, tokens and billed cost when OpenRouter reports them.
 

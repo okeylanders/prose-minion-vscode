@@ -24,12 +24,7 @@ export type WorkshopSessionConfirm =
    * Rewind to one bubble (ADR 2026-09-30, D4: Rewind confirms). `edit` marks a
    * writer message, which returns for editing; a reply has none.
    */
-  | { kind: 'rewind'; turnId: string; removedCount: number; edit?: WorkshopRewindEdit }
-  /**
-   * Branch from an unsaved room (ADR 2026-09-30, D2): nothing is sent. The
-   * writer saves first, then branches again; nothing saves automatically.
-   */
-  | { kind: 'save-before-branch' };
+  | { kind: 'rewind'; turnId: string; roomRevision: number; removedCount: number; edit?: WorkshopRewindEdit };
 
 /** Work this controller cannot resolve alone; the shell must finish it. */
 export type WorkshopSessionConfirmResumption = { resume: 'paste' | 'choose' };
@@ -40,8 +35,7 @@ export interface UseWorkshopSessionSurfacesOptions {
   sessionMutationsDisabled: boolean;
   hasReplaceableSessionState: boolean;
   hasWorkingSet: boolean;
-  /** The live room is a saved, named session: the one kind Branch accepts (D2). */
-  roomIsNamed: boolean;
+  roomRevision: number;
   sessionSearchQuery: string;
   sessionActionResult?: WorkshopSessionActionResultMessage['payload'];
   requestSessions: (query?: string) => void;
@@ -49,7 +43,7 @@ export interface UseWorkshopSessionSurfacesOptions {
   resetSession: (start: WorkshopSessionStart) => void;
   openSession: (sessionId: string) => void;
   rewindTo: (turnId: string) => void;
-  branchFrom: (turnId: string) => void;
+  branchFrom: (turnId: string, roomRevision: number) => void;
   consumeSessionActionResult: () => void;
   onResult: (result: WorkshopSessionActionResultMessage['payload']) => void;
 }
@@ -97,7 +91,7 @@ export function useWorkshopSessionSurfaces({
   sessionMutationsDisabled,
   hasReplaceableSessionState,
   hasWorkingSet,
-  roomIsNamed,
+  roomRevision,
   sessionSearchQuery,
   sessionActionResult,
   requestSessions,
@@ -113,7 +107,10 @@ export function useWorkshopSessionSurfaces({
   const [saveSessionModalOpen, setSaveSessionModalOpen] = React.useState(false);
   const [exportSessionModalOpen, setExportSessionModalOpen] = React.useState(false);
   const [sessionBrowserOpen, setSessionBrowserOpen] = React.useState(false);
-  const [sessionConfirm, setSessionConfirm] = React.useState<WorkshopSessionConfirm | null>(null);
+  const [pendingConfirm, setSessionConfirm] = React.useState<WorkshopSessionConfirm | null>(null);
+  const sessionConfirm = pendingConfirm?.kind === 'rewind' && pendingConfirm.roomRevision !== roomRevision
+    ? null
+    : pendingConfirm;
   const sessionListInitializedRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -151,11 +148,12 @@ export function useWorkshopSessionSurfaces({
     ) {
       setSessionBrowserOpen(false);
     }
-    // Reveal and Export read sessions; neither changes the saved-session index.
+    // Branch opens an unsaved tab. Its result leaves the saved-session index alone.
     const sessionIndexChanged =
       sessionActionResult.ok &&
       sessionActionResult.action !== 'reveal' &&
-      sessionActionResult.action !== 'export';
+      sessionActionResult.action !== 'export' &&
+      sessionActionResult.action !== 'branch';
     const activeRoomIdentityChanged = sessionActionResult.ok && (
       sessionActionResult.action === 'save' ||
       sessionActionResult.action === 'open' ||
@@ -163,7 +161,7 @@ export function useWorkshopSessionSurfaces({
     );
     if (activeRoomIdentityChanged) {
       requestSessions('');
-    } else if (sessionBrowserOpen || sessionsMenuOpen || sessionIndexChanged || sessionActionResult.action === 'branch') {
+    } else if (sessionBrowserOpen || sessionsMenuOpen || sessionIndexChanged) {
       requestSessions();
     }
     consumeSessionActionResult();
@@ -253,20 +251,15 @@ export function useWorkshopSessionSurfaces({
 
   const requestRewind = React.useCallback(
     (turnId: string, removedCount: number, edit?: WorkshopRewindEdit) => {
-      setSessionConfirm({ kind: 'rewind', turnId, removedCount, ...(edit ? { edit } : {}) });
+      setSessionConfirm({ kind: 'rewind', turnId, roomRevision, removedCount, ...(edit ? { edit } : {}) });
     },
-    []
+    [roomRevision]
   );
 
-  // D4: Branch is non-destructive, so a saved room branches without a
-  // confirmation. An unsaved room is asked to save first (D2).
   const requestBranch = React.useCallback((turnId: string) => {
-    if (roomIsNamed) {
-      branchFrom(turnId);
-      return;
-    }
-    setSessionConfirm({ kind: 'save-before-branch' });
-  }, [branchFrom, roomIsNamed]);
+    setSessionConfirm(null);
+    branchFrom(turnId, roomRevision);
+  }, [branchFrom, roomRevision]);
 
   const acceptSessionConfirm = React.useCallback(() => {
     if (!sessionConfirm) {
@@ -283,13 +276,11 @@ export function useWorkshopSessionSurfaces({
       openSession(sessionConfirm.sessionId);
     } else if (sessionConfirm.kind === 'rewind') {
       rewindTo(sessionConfirm.turnId);
-    } else if (sessionConfirm.kind === 'save-before-branch') {
-      openSaveSessionModal();
     } else {
       return { resume: sessionConfirm.resume };
     }
     return undefined;
-  }, [openSaveSessionModal, openSession, resetSession, rewindTo, sessionConfirm]);
+  }, [openSession, resetSession, rewindTo, sessionConfirm]);
 
   const cancelSessionConfirm = React.useCallback(() => setSessionConfirm(null), []);
 

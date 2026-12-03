@@ -731,7 +731,7 @@ export const WorkshopApp: React.FC = () => {
     sessionMutationsDisabled,
     hasReplaceableSessionState,
     hasWorkingSet,
-    roomIsNamed: workshopSessions.activeNamedSessionSummary !== undefined,
+    roomRevision: workshop.roomRevision,
     sessionSearchQuery: workshopSessions.sessionSearchQuery,
     sessionActionResult: workshopSessions.sessionActionResult,
     requestSessions: workshopSessions.requestSessions,
@@ -975,20 +975,17 @@ export const WorkshopApp: React.FC = () => {
 
   // Rewind and Branch (ADR 2026-09-30 §4, §6, §7): the host verdict decides
   // each bubble; the room's own busy states pause every bubble at once, with
-  // one reason. Both write sessions, so both need persistence (D7).
+  // one reason. Only the in-place rewind needs persistence (D7).
   const roomPausedReason = showLiveTurn || workshop.isRunning || workshop.wizardRunning
     ? workshopRewindUnavailableReason('busy')
     : roomMutationLocked
       ? 'Wait for the current session change to finish'
       : undefined;
-  const storagePausedReason = (action: 'Rewind' | 'Branch'): string | undefined =>
-    workshop.persistenceAvailable
-      ? undefined
-      : workshop.persistenceUnavailableReason === 'multi-root'
-        ? `${action} needs a single-root workspace`
-        : `${action} needs an open workspace folder`;
-  const rewindPausedReason = roomPausedReason ?? storagePausedReason('Rewind');
-  const branchPausedReason = roomPausedReason ?? storagePausedReason('Branch');
+  const rewindPausedReason = roomPausedReason ?? (workshop.persistenceAvailable
+    ? undefined
+    : workshop.persistenceUnavailableReason === 'multi-root'
+      ? 'Rewind needs a single-root workspace'
+      : 'Rewind needs an open workspace folder');
   // The latest reply is already where the room stands: rewinding there would
   // change nothing, so it offers no Rewind. Branch keeps it: a branch from the
   // head is a new session that continues from here.
@@ -1516,7 +1513,7 @@ export const WorkshopApp: React.FC = () => {
             rewindPausedReason={rewindPausedReason}
             onRewind={requestRewind}
             turnBranchability={workshop.turnRewindability}
-            branchPausedReason={branchPausedReason}
+            branchPausedReason={roomPausedReason}
             onBranch={requestBranch}
             bookmarkedTurnIds={bookmarks.bookmarkedTurnIds}
             bookmarkDisabled={roomMutationLocked}
@@ -2106,6 +2103,10 @@ export const WorkshopApp: React.FC = () => {
       <WorkshopConfirmDialog
         open={sessionConfirm !== null}
         {...workshopSessionConfirmCopy(sessionConfirm, { shelvedExcerptTitle, pinnedFileCount: pinnedContext.pinnedFileCount })}
+        alternative={sessionConfirm?.kind === 'rewind' ? {
+          label: 'Branch in new tab instead',
+          onClick: () => sessionSurfaces.requestBranch(sessionConfirm.turnId)
+        } : undefined}
         onConfirm={acceptSessionConfirm}
         onCancel={cancelSessionConfirm}
       />

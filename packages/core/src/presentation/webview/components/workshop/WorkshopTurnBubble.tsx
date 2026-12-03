@@ -169,7 +169,7 @@ const WorkshopRewindAction: React.FC<{
 };
 
 /**
- * The bubble's Branch action (ADR 2026-09-30 §7): a new saved session from
+ * The bubble's Branch action (ADR 2026-09-30 §7): an unsaved tab from
  * this point, leaving this one as it is. A writer message's branch is an edit
  * there, as its rewind is here. A disabled action carries the reason.
  */
@@ -183,10 +183,10 @@ const WorkshopBranchAction: React.FC<{
     ? pausedReason
     : workshopRewindUnavailableReason(branchability.reason, 'branch');
   const hint = turn.role !== 'user'
-    ? 'Start a new session that ends with this reply; this one stays as it is'
+    ? 'Open an unsaved tab ending with this reply'
     : turn.widgetCommit
-      ? 'Start a new session from just before this message; its widget reopens there'
-      : 'Start a new session from just before this message; its text returns to the composer there';
+      ? 'Open an unsaved tab before this message and edit its widget there'
+      : 'Open an unsaved tab before this message and edit its text there';
   return (
     <button
       type="button"

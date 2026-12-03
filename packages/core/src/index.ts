@@ -41,6 +41,7 @@ export type {
   MessageTransport,
   ResultCache,
   SecretsPort,
+  WorkshopBranchDestination,
   WorkshopBranchDraftMessage,
   WorkshopUiActions
 } from '@/application/handlers/MessageHandlerContracts';
@@ -76,6 +77,7 @@ export type {
   WorkshopSessionTimeRuntimeState,
   WorkshopTimeNoticeReason
 } from '@/application/services/workshop/WorkshopSessionTimeService';
+export { isWorkshopBranchTitle } from '@/application/services/workshop/WorkshopSessionTitles';
 export { PRIMARY_WORKSHOP_ROOM_ID, isWorkshopRoomId } from '@/application/services/workshop/WorkshopRoomSlot';
 export { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 export {
