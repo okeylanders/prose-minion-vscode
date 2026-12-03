@@ -4,6 +4,7 @@ import { TabBar } from '../../shared/TabBar';
 import { cadenceWordGaps, shortId, stressName, syllables } from './CadenceSentenceFacts';
 import { CadenceBeat } from './CadenceSentences';
 import { CadenceReadingReport } from './CadenceReadingReport';
+import { CadenceSectionOmissions } from './CadenceSectionOmissions';
 
 export type ClaimFilter = 'all' | CadenceListenStance;
 interface ReadingProps {
@@ -57,8 +58,7 @@ export const CadenceReading = ({ reading, modelLabel, earlierNotice, filter, set
     {earlier && <p id={earlierId} className="pm-cad-hint">{earlierNotice}</p>}
     {cutoff && <p className="pm-ps-refusal">The reply was cut off at its length limit. {hasReport ? 'Showing the complete sections and findings received.' : <>{completeClaims} {completeClaims === 1 ? 'claim was' : 'claims were'} read whole. Anything after them is missing.</>}</p>}
     {dropped > 0 && <p className="pm-cad-hint">{dropped} {dropped === 1 ? "claim was left out: it didn't" : "claims were left out: they didn't"} match the measures.</p>}
-    {!!reading.droppedSections && <p className="pm-cad-hint">{reading.droppedSections} {reading.droppedSections === 1
-      ? 'report section could not be verified and was left out.' : 'report sections could not be verified and were left out.'}</p>}
+    <CadenceSectionOmissions total={reading.droppedSections} omissions={reading.sectionOmissions} />
     {hasReport && <><CadenceReadingReport reading={reading} earlierNoticeId={earlier ? earlierId : undefined} onSentence={onSentence} onSectionSentence={onSectionSentence} />{claims.length ? findingsHeader : <p className="pm-cad-hint">{modelLabel}</p>}</>}
     {!claims.length && !hasReport && <div className="pm-cad-quiet">The reading found no place in this passage where the rhythm stands out, for the moment or against it. That is a common answer: most sentences are simply sentences.</div>}
     {claims.length > 5 && <TabBar<ClaimFilter> ariaLabel="Show claims" className="pm-cad-filter" activeTab={filter} onTabChange={setFilter}

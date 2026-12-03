@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MessageType, type CadenceDrawingView, type CadenceListenClaim, type CadenceListenReading,
-  type CadenceListenFailure, type CadenceListenEstimateRefusal } from '@messages';
+  type CadenceListenFailure, type CadenceListenSectionDiagnostics, type CadenceListenEstimateRefusal } from '@messages';
 import { useCadence, type UseCadenceReturn } from '@hooks/domain/useCadence';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { useModelsSettings } from '@hooks/domain/useModelsSettings';
@@ -74,7 +74,7 @@ function setup(words = 2, entries: { entryId: string; word: string; stress: stri
       ...last(MessageType.CADENCE_LISTEN_PLAN), status: 'refused', reason } }));
   }
   function start() { const disclosure = openEstimate(); price(0.02); fireEvent.click(disclosure.getByRole('button', { name: /^Start reading\./ })); }
-  type Outcome = {status: 'read'; reading: CadenceListenReading} | {status: 'failed'; reason: CadenceListenFailure} | {status: 'stopped' | 'priceChanged'};
+  type Outcome = {status: 'read'; reading: CadenceListenReading} | ({status: 'failed'; reason: CadenceListenFailure} & CadenceListenSectionDiagnostics) | {status: 'stopped' | 'priceChanged'};
   function done(outcome: Outcome) {
     act(() => cadence.handleListenResult({ ...host, type: MessageType.CADENCE_LISTEN_RESULT, payload: { ...last(MessageType.CADENCE_LISTEN_RUN), ...outcome } }));
   }
@@ -605,7 +605,7 @@ it('keeps a checked report without local findings, follows direct sentence evide
   expect(within(analysis).queryByText(/No claims|common answer|Detailed findings/)).toBeNull();
   expect(within(analysis).getByText('No verified overall rhythm assessment was available.')).toBeTruthy();
   expect(within(analysis).getByText(/Showing the complete sections and findings received/)).toBeTruthy();
-  expect(within(analysis).getByText('1 report section could not be verified and was left out.')).toBeTruthy();
+  expect(within(analysis).getByText('1 report section was left out.')).toBeTruthy();
   expect(screen.getByRole('status').textContent).toBe('Partial reading available.');
   const chip = within(movement).getByRole('button', { name: 'Show sentence S2' });
   act(() => chip.focus());
@@ -621,4 +621,54 @@ it('keeps a checked report without local findings, follows direct sentence evide
   fireEvent.click(chip);
   expect(tab('Analysis').getAttribute('aria-selected')).toBe('true');
   expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('explains the three omitted sections in host order without changing findings, filters or call count', () => {
+  const ui = setup();
+  ui.start(); ui.done({ status: 'read', reading: reading({ droppedSections: 3, sectionOmissions: [
+    { kind: 'movement', reason: 'unmatchedQuote' },
+    { kind: 'weight', reason: 'malformed' },
+    { kind: 'voice', reason: 'duplicateKind' }
+  ] }) });
+  const analysis = within(screen.getByRole('tabpanel', { name: 'Analysis' }));
+  expect(analysis.getByText('3 report sections were left out.')).toBeTruthy();
+  const summary = analysis.getByText('Why sections were left out', { selector: 'summary' });
+  const details = summary.closest('details')!;
+  expect(details.open).toBe(false);
+  act(() => summary.focus());
+  expect(document.activeElement).toBe(summary);
+  fireEvent.click(summary);
+  expect(details.open).toBe(true);
+  const explanations = within(details).getAllByRole('listitem');
+  expect(explanations.map(item => item.querySelector('strong')?.textContent)).toEqual([
+    'How the passage moves', 'Where the weight lands', 'Voice and counterpoint'
+  ]);
+  expect(explanations[0].textContent).toContain('A quotation did not match the text of the cited sentences.');
+  expect(explanations[1].textContent).toContain('The section was incomplete or had an invalid format.');
+  expect(explanations[2].textContent).toContain('The reply already contained a verified section of this type.');
+  fireEvent.click(analysis.getByRole('tab', { name: 'Works against 2' }));
+  expect(details.open).toBe(true);
+  expect(within(details).getAllByRole('listitem')).toHaveLength(3);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('shows bounded reasons beside an all-invalid refusal and uses a neutral title for an unidentified section', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'failed', reason: 'allInvalid', droppedSections: 15,
+    sectionOmissions: Array.from({ length: 12 }, () => ({ kind: null, reason: 'unknownKind' })) });
+  const quote = openEstimate();
+  expect(quote.getByRole('alert').textContent).toContain('couldn’t verify any report sections or findings');
+  expect(quote.getByText('15 report sections were left out.')).toBeTruthy();
+  const summary = quote.getByText('Why sections were left out', { selector: 'summary' });
+  fireEvent.click(summary);
+  const details = within(summary.closest('details')!);
+  expect(details.getByText('Showing reasons for 12 of 15 sections.')).toBeTruthy();
+  expect(details.getAllByText('Unidentified section')).toHaveLength(12);
+  expect(details.getAllByText('The reply used an unrecognized section type.')).toHaveLength(12);
+  expect(ui.sent(MessageType.CADENCE_LISTEN_RUN)).toHaveLength(1);
+});
+
+it('keeps a legacy omission count without showing or guessing reasons', () => {
+  const ui = setup(); ui.start(); ui.done({ status: 'read', reading: reading({ droppedSections: 3 }) });
+  expect(screen.getByText('3 report sections were left out.')).toBeTruthy();
+  expect(screen.queryByText('Why sections were left out')).toBeNull();
 });

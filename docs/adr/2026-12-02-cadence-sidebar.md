@@ -57,6 +57,8 @@ measurement. The decoder checks those IDs and quoted text, then retains complete
 supported sections and findings even on a provider length stop. Older responses
 can still cite checked findings by their original ordinals. A rejected finding
 does not invalidate a section independently supported by measured sentences.
+The report records a bounded list of section names and reasons for omissions.
+The webview can explain a missing section without retaining its unverified prose.
 
 The shared report contract, prompt loader, request builder and decoder are
 independent of the sidebar. The sidebar owns displaying the report and navigating

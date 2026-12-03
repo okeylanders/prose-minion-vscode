@@ -1,7 +1,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   CADENCE_LISTEN_SECTION_KINDS, type CadenceListenClaim, type CadenceListenLine,
-  type CadenceListenSection, type CadenceListenSectionKind
+  type CadenceListenSection, type CadenceListenSectionKind, type CadenceListenSectionOmission, type CadenceListenSectionOmissionReason
 } from '@shared/types/cadenceListenReport';
 import type { CadenceDrawingSentence, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
 import { ModelJsonParseError, parseModelJson, salvageModelJson } from '@parsers/ModelJsonRepair';
@@ -12,6 +12,8 @@ import { cadenceListenEvidence } from './cadenceListenEvidence';
 const open = '===CADENCE_LISTEN_V1===';
 const close = '===END_CADENCE_LISTEN_V1===';
 const limits = PROMPT_BUDGETS.cadence.listen;
+// Bound the detail sent to the sidebar independently of the total number of omissions.
+const maxSectionOmissions = 12;
 const rootFields = new Set(['version', 'claims', 'sections']);
 const sectionFields = new Set(['kind', 'text', 'claims', 'sentences']);
 const requiredClaimFields = ['sentences', 'measure', 'stance', 'moment', 'who', 'reading'];
@@ -22,9 +24,11 @@ type Rejection = 'malformed' | 'citation' | 'measure' | 'figure' | 'forbidden' |
 type Tally = Partial<Record<Rejection, number>>;
 type MeasureLine = (text: string) => Promise<CadenceListenLine | undefined>;
 export type CadenceListenDecoded = {
+  readonly droppedSections?: number; readonly sectionOmissions?: readonly CadenceListenSectionOmission[];
+} & ({
   readonly status: 'read'; readonly claims: readonly CadenceListenClaim[]; readonly sections: readonly CadenceListenSection[]; readonly dropped: number;
-  readonly droppedSections?: number; readonly ignoredFields: number; readonly completeClaims: number; readonly cutoff: boolean; readonly droppedByReason: Tally;
-} | { readonly status: 'failed'; readonly reason: 'unreadable' | 'allInvalid' | 'cutoffEmpty'; readonly droppedByReason: Tally };
+  readonly ignoredFields: number; readonly completeClaims: number; readonly cutoff: boolean; readonly droppedByReason: Tally;
+} | { readonly status: 'failed'; readonly reason: 'unreadable' | 'allInvalid' | 'cutoffEmpty'; readonly droppedByReason: Tally });
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const ignored = (value: object, fields: ReadonlySet<string>) => Object.keys(value).filter(key => !fields.has(key)).length;
@@ -83,21 +87,30 @@ function readFrame(content: string, cut: boolean): Record<string, unknown> | 'cu
   }
 }
 
-function prose(
-  value: unknown, ask: number, quotedInSource: (quote: string) => boolean, phrasingFault = cadenceListenPhrasingFault
-): { text: string } | Rejection {
-  if (typeof value !== 'string' || !value.trim()) { return 'malformed'; }
+function checkedProse(
+  value: unknown, ask: number, quotedInSource: (quote: string) => boolean, report = false
+) {
+  if (typeof value !== 'string' || !value.trim()) { return 'malformed' as const; }
   const text = value.trim();
-  const fault = phrasingFault(text);
+  const fault = report ? cadenceListenReportFault(text) : cadenceListenPhrasingFault(text);
   if (fault) { return fault; }
   const words = text.split(/\s+/u);
   const ceiling = ask * limits.safetyMultiple;
   const shown = words.length > ceiling ? words.slice(0, ceiling).join(' ') + '…' : text;
-  const quoteOptions = { allowWordApostrophes: true };
+  const quoteOptions = { allowWordApostrophes: true, allowMultipleSingleQuotedSpans: report };
   const quotes = passageSearchQuotedSpans(text, quoteOptions);
-  if (!quotes || !quotes.map(passageSearchComparableText).every(quote => !!quote && quotedInSource(quote)) ||
-      (shown !== text && !passageSearchQuotedSpans(shown, quoteOptions))) { return 'quoted'; }
+  if (!quotes || (shown !== text && !passageSearchQuotedSpans(shown, quoteOptions))) { return 'unreadableQuote' as const; }
+  for (const span of quotes) {
+    const quote = passageSearchComparableText(span);
+    if (!quote) { return 'unreadableQuote' as const; }
+    if (!quotedInSource(quote)) { return 'unmatchedQuote' as const; }
+  }
   return { text: shown };
+}
+
+function prose(value: unknown, ask: number, quotedInSource: (quote: string) => boolean): { text: string } | Rejection {
+  const result = checkedProse(value, ask, quotedInSource);
+  return result === 'unreadableQuote' || result === 'unmatchedQuote' ? 'quoted' : result;
 }
 
 interface IndexedRow { row: CadenceDrawingSentence; order: number }
@@ -149,43 +162,78 @@ async function checkClaim(
     evidence, suggestion: suggestion?.text ?? null, line };
 }
 
-/** Input citations number the model's original claim array, including rejected entries. */
-function checkedClaimOrdinals(raw: unknown, displayedOrdinals: ReadonlyMap<number, number>): number[] | undefined {
-  if (!Array.isArray(raw) || !raw.length || raw.length > displayedOrdinals.size) { return undefined; }
+/** Input citations number the model's original finding array, including rejected entries. */
+function checkedClaimOrdinals(raw: unknown, displayedOrdinals: ReadonlyMap<number, number>, completeClaims: number) {
+  if (!Array.isArray(raw) || raw.length > limits.claimsCeiling) { return 'invalidFinding' as const; }
   const claims: number[] = [];
   for (const ordinal of raw) {
+    if (!Number.isInteger(ordinal) || ordinal < 1 || ordinal > completeClaims) { return 'invalidFinding' as const; }
     const displayed = displayedOrdinals.get(ordinal);
-    if (displayed === undefined || claims.includes(displayed)) { return undefined; }
+    if (displayed === undefined) { return 'rejectedFinding' as const; }
+    if (claims.includes(displayed)) { return 'invalidFinding' as const; }
     claims.push(displayed);
   }
   return claims;
 }
 
+/** Report citations form a set. A finding's ordered comparison still uses checkedSentences. */
+function reportSentences(raw: unknown, byId: ReadonlyMap<string, IndexedRow>) {
+  if (!Array.isArray(raw) || raw.length > limits.claimSentences * limits.safetyMultiple) { return undefined; }
+  const rows = new Set<IndexedRow>();
+  for (const id of raw) {
+    const entry = typeof id === 'string' && byId.get(id);
+    if (!entry) { return undefined; }
+    rows.add(entry);
+  }
+  return [...rows].sort((a, b) => a.order - b.order).map(entry => entry.row.id);
+}
+
+function checkSection(
+  kind: CadenceListenSectionKind, item: Record<string, unknown>, byId: ReadonlyMap<string, IndexedRow>,
+  displayedOrdinals: ReadonlyMap<number, number>, findings: readonly CadenceListenClaim[], completeClaims: number
+): CadenceListenSection | CadenceListenSectionOmissionReason {
+  const sentences = 'sentences' in item ? reportSentences(item.sentences, byId) : [];
+  if (!sentences) { return 'invalidSentence'; }
+  const claims = 'claims' in item ? checkedClaimOrdinals(item.claims, displayedOrdinals, completeClaims) : [];
+  if (typeof claims === 'string') { return claims; }
+  if (!sentences.length && !claims.length) { return 'missingEvidence'; }
+  const cited = new Set([...sentences, ...claims.flatMap(n => findings[n - 1].sentences)]);
+  const spans = [...cited].map(id => passageSearchComparableText(byId.get(id)!.row.text));
+  const text = checkedProse(item.text, limits.sectionWords, quote => spans.some(span => span.includes(quote)), true);
+  if (text === 'unreadableQuote' || text === 'unmatchedQuote') { return text; }
+  if (text === 'figure') { return 'quantitativeProse'; }
+  if (typeof text === 'string') { return 'malformed'; }
+  return { kind, text: text.text, claims, ...(sentences.length && { sentences }) };
+}
+
 function checkedSections(
   raw: unknown, byId: ReadonlyMap<string, IndexedRow>, displayedOrdinals: ReadonlyMap<number, number>,
-  findings: readonly CadenceListenClaim[]
+  findings: readonly CadenceListenClaim[], completeClaims: number
 ) {
   const byKind = new Map<CadenceListenSectionKind, CadenceListenSection>();
+  const sectionOmissions: CadenceListenSectionOmission[] = [];
   let ignoredFields = 0;
   const entries: unknown[] = Array.isArray(raw) ? raw : [];
   for (const item of entries) {
-    if (!record(item)) { continue; }
-    ignoredFields += ignored(item, sectionFields);
-    const kind = CADENCE_LISTEN_SECTION_KINDS.find(value => value === item.kind);
-    if (!kind || byKind.has(kind)) { continue; }
-    // Models sometimes serialize an unused citation list as []. It declares no dependency.
-    const direct = Array.isArray(item.sentences) && !item.sentences.length ? [] : checkedSentences(item.sentences, byId);
-    const claims = Array.isArray(item.claims) && !item.claims.length ? [] : checkedClaimOrdinals(item.claims, displayedOrdinals);
-    // Every declared dependency must survive, even when the other citation form is valid.
-    if ((!direct?.length && !claims?.length) || ('sentences' in item && !direct) || ('claims' in item && !claims)) { continue; }
-    const sentences = direct?.length ? direct.map(row => row.id) : undefined;
-    const cited = new Set([...(sentences ?? []), ...(claims ?? []).flatMap(n => findings[n - 1].sentences)]);
-    const spans = [...cited].map(id => passageSearchComparableText(byId.get(id)!.row.text));
-    const text = prose(item.text, limits.sectionWords, quote => spans.some(span => span.includes(quote)), cadenceListenReportFault);
-    if (typeof text !== 'string') { byKind.set(kind, { kind, text: text.text, claims: claims ?? [], ...(sentences && { sentences }) }); }
+    let kind: CadenceListenSectionKind | null = null;
+    let reason: CadenceListenSectionOmissionReason = 'malformed';
+    if (record(item)) {
+      ignoredFields += ignored(item, sectionFields);
+      kind = CADENCE_LISTEN_SECTION_KINDS.find(value => value === item.kind) ?? null;
+      if (kind && byKind.has(kind)) { reason = 'duplicateKind'; }
+      else if (kind) {
+        const section = checkSection(kind, item, byId, displayedOrdinals, findings, completeClaims);
+        if (typeof section !== 'string') {
+          byKind.set(kind, section);
+          continue;
+        }
+        reason = section;
+      } else if (typeof item.kind === 'string') { reason = 'unknownKind'; }
+    }
+    if (sectionOmissions.length < maxSectionOmissions) { sectionOmissions.push({ kind, reason }); }
   }
   return { sections: CADENCE_LISTEN_SECTION_KINDS.flatMap(kind => byKind.get(kind) ?? []),
-    droppedSections: entries.length - byKind.size, ignoredFields };
+    droppedSections: entries.length - byKind.size, sectionOmissions, ignoredFields };
 }
 
 /** Frame, check and project the reading. No unverified model numbers or field names leave this boundary. */
@@ -215,15 +263,16 @@ export async function decodeCadenceListenReply(
     }
   }
   const completeClaims = items.length;
-  const report = checkedSections(root.sections, byId, displayedOrdinals, claims);
+  const report = checkedSections(root.sections, byId, displayedOrdinals, claims, completeClaims);
+  const omissions = report.droppedSections ? { droppedSections: report.droppedSections, sectionOmissions: report.sectionOmissions } : {};
   if (!claims.length && !report.sections.length) {
-    if (completeClaims || report.droppedSections) { return { status: 'failed', reason: 'allInvalid', droppedByReason }; }
+    if (completeClaims || report.droppedSections) { return { status: 'failed', reason: 'allInvalid', droppedByReason, ...omissions }; }
     if (root.sections !== undefined && !Array.isArray(root.sections)) {
       return { status: 'failed', reason: 'unreadable', droppedByReason };
     }
     if (cutOff) { return { status: 'failed', reason: 'cutoffEmpty', droppedByReason }; }
   }
   return { status: 'read', claims, sections: report.sections, dropped: completeClaims - claims.length,
-    ...(report.droppedSections && { droppedSections: report.droppedSections }),
+    ...omissions,
     ignoredFields: ignoredFields + report.ignoredFields, completeClaims, cutoff: cutOff, droppedByReason };
 }

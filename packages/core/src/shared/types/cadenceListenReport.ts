@@ -4,6 +4,16 @@ import type { CadenceSentenceView } from './cadenceMeasurement';
 export const CADENCE_LISTEN_SECTION_KINDS = ['verdict', 'movement', 'weight', 'voice', 'experiment'] as const;
 export type CadenceListenSectionKind = typeof CADENCE_LISTEN_SECTION_KINDS[number];
 
+export type CadenceListenSectionOmissionReason =
+  | 'unknownKind' | 'duplicateKind' | 'malformed' | 'missingEvidence' | 'invalidSentence'
+  | 'invalidFinding' | 'rejectedFinding' | 'unreadableQuote' | 'unmatchedQuote' | 'quantitativeProse';
+
+/** Closed, host-produced diagnostics. Unknown model labels and source text never leave the decoder. */
+export interface CadenceListenSectionOmission {
+  readonly kind: CadenceListenSectionKind | null;
+  readonly reason: CadenceListenSectionOmissionReason;
+}
+
 export interface CadenceListenSection {
   readonly kind: CadenceListenSectionKind;
   readonly text: string;
@@ -40,6 +50,7 @@ export interface CadenceListenReading {
   readonly dropped: number;
   /** Complete report entries omitted during checking. */
   readonly droppedSections?: number;
+  readonly sectionOmissions?: readonly CadenceListenSectionOmission[];
   readonly ignoredFields: number;
   readonly completeClaims: number;
   readonly cutoff: boolean;

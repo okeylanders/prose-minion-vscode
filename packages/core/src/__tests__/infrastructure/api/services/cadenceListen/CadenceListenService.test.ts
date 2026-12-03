@@ -277,6 +277,18 @@ describe('Cadence Listen at the provider boundary', () => {
     expect(h.send).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])('returns omission reasons without echoing rejected prose (kept report: %s)', async keepVerdict => {
+    const h = setup();
+    const kept = { kind: 'verdict', sentences: ['F1:S1'], text: 'The visitor waits.' };
+    const missing = { kind: 'weight', sentences: ['not-a-measured-id'], text: 'Unverified private prose.' };
+    h.send.mockResolvedValueOnce({ content: frame([], keepVerdict ? [kept, missing] : [missing]), finishReason: 'stop' });
+    const result = await h.press();
+    const diagnostics = { droppedSections: 1, sectionOmissions: [{ kind: 'weight', reason: 'invalidSentence' }] };
+    expect(result).toMatchObject(keepVerdict ? { status: 'read', reading: diagnostics } : { status: 'failed', reason: 'allInvalid', ...diagnostics });
+    expect(JSON.stringify(result)).not.toMatch(/Unverified private prose|not-a-measured-id/);
+    expect(h.send).toHaveBeenCalledTimes(1);
+  });
+
   it('scales the quoted reply with the frozen passage and bounds the estimate independently of the generation limit', async () => {
     const h = setup();
     h.setOptions({ reasoning: { effort: 'none' } });

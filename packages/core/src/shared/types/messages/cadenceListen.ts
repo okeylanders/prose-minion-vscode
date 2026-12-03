@@ -14,9 +14,10 @@ export type CadenceListenEstimatePayload = CadenceListenPlanPayload & (
   | { status: 'refused'; reason: CadenceListenEstimateRefusal }
 );
 export type CadenceListenProgressPayload = CadenceListenRunPayload & { status: 'listening' };
+export type CadenceListenSectionDiagnostics = Pick<CadenceListenReading, 'droppedSections' | 'sectionOmissions'>;
 export type CadenceListenResultPayload = CadenceListenRunPayload & (
   | { status: 'read'; reading: CadenceListenReading }
-  | { status: 'failed'; reason: CadenceListenFailure }
+  | ({ status: 'failed'; reason: CadenceListenFailure } & CadenceListenSectionDiagnostics)
   | { status: 'priceChanged' | 'stopped' }
 );
 

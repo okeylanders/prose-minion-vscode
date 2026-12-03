@@ -211,7 +211,7 @@ describe('checked passage sections', () => {
   });
 
   it('rejects malformed or foreign direct anchors and quotes outside the cited sentence spans', async () => {
-    const invalid = [null, ['S1'], [1], ['F1:S0'], ['F2:S1'], ['F1:S100'], ['F1:S1', 'F1:S1'], ['F1:S2', 'F1:S1'],
+    const invalid = [null, ['S1'], [1], ['F1:S0'], ['F2:S1'], ['F1:S100'], ['F1:S2', 'F1:S99', 'F1:S2'],
       Array(PROMPT_BUDGETS.cadence.listen.claimSentences * PROMPT_BUDGETS.cadence.listen.safetyMultiple + 1).fill('F1:S1')];
     const sections = [
       ...invalid.map(sentences => ({ ...anchored, sentences, claims: [1] })),
@@ -226,6 +226,56 @@ describe('checked passage sections', () => {
     const clean = await decode(frame([], { sections: [anchored] }));
     expect(clean).toMatchObject({ status: 'read', sections: [{ ...anchored, claims: [] }], claims: [] });
     expect(clean).not.toHaveProperty('droppedSections');
+  });
+
+  it('checks every report quotation against the normalized direct citation set and leaves finding order strict', async () => {
+    const sentences = ['F1:S2', 'F1:S1', 'F1:S2'];
+    const text = "Where ‘saucer’ anchors the waiting, 'letter' interrupts it.";
+    const multi = { ...anchored, sentences, text };
+    const outside = { ...multi, kind: 'voice', text: text.replace('letter', 'Duchess') };
+    const result = await decode(frame([{ ...basic, sentences }], { sections: [multi, outside] }));
+    expect(result).toMatchObject({
+      status: 'read', dropped: 1, droppedByReason: { citation: 1 }, droppedSections: 1,
+      sections: [{ ...multi, sentences: ['F1:S1', 'F1:S2'], claims: [] }],
+      sectionOmissions: [{ kind: 'voice', reason: 'unmatchedQuote' }]
+    });
+  });
+
+  it('explains each omitted entry using only host-known kinds and reasons, including legacy finding citations', async () => {
+    const secret = 'PRIVATE_SOURCE_SENTINEL';
+    const cases = [
+      [null, null, 'malformed'], [{ kind: secret }, null, 'unknownKind'],
+      [{ ...anchored, text: [] }, 'movement', 'malformed'],
+      [{ kind: 'weight', text: secret }, 'weight', 'missingEvidence'],
+      [{ ...anchored, sentences: [secret] }, 'movement', 'invalidSentence'],
+      [{ ...section, claims: [1] }, 'verdict', 'rejectedFinding'],
+      [{ ...section, claims: [5] }, 'verdict', 'invalidFinding'],
+      [{ ...section, claims: [2, 2] }, 'verdict', 'invalidFinding'],
+      [{ ...anchored, text: 'The word ‘' + secret }, 'movement', 'unreadableQuote'],
+      [{ ...anchored, text: 'The word ‘' + secret + '’.' }, 'movement', 'unmatchedQuote'],
+      [{ ...anchored, text: secret + ' holds three beats.' }, 'movement', 'quantitativeProse']
+    ];
+    const result = await decode(frame([null, basic], { sections: [...cases.map(([item]) => item), anchored, anchored] }));
+    expect(result).toMatchObject({ status: 'read', droppedSections: 12 });
+    expect(result.sectionOmissions).toEqual([...cases.map(([, kind, reason]) => ({ kind, reason })),
+      { kind: 'movement', reason: 'duplicateKind' }]);
+    expect(JSON.stringify(result.sectionOmissions)).not.toContain(secret);
+    const emptyQuote = await decode(frame([], { sections: [{ ...anchored, text: 'The narrator says “”.' }] }));
+    expect(emptyQuote.sectionOmissions).toEqual([{ kind: 'movement', reason: 'unreadableQuote' }]);
+    const incompleteRef = open + '{"version":1,"sections":[' + JSON.stringify(section) + '],"claims":[{"text":"unfinished';
+    expect(await decode(incompleteRef, true)).toMatchObject({ status: 'failed', reason: 'allInvalid', droppedSections: 1,
+      sectionOmissions: [{ kind: 'verdict', reason: 'invalidFinding' }] });
+  });
+
+  it('bounds omission detail while counting every completed entry and leaves clean legacy readings untouched', async () => {
+    const malformed = Array.from({ length: 80 }, () => ({ kind: 'PRIVATE_LABEL', text: 'PRIVATE_TEXT' }));
+    const result = await decode(frame([], { sections: malformed }));
+    expect(result).toMatchObject({ status: 'failed', reason: 'allInvalid', droppedSections: malformed.length });
+    expect(result.sectionOmissions).toEqual(Array.from({ length: 12 }, () => ({ kind: null, reason: 'unknownKind' })));
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    const legacy = await decode(frame([basic]));
+    expect(legacy).not.toHaveProperty('sectionOmissions');
+    expect(legacy).not.toHaveProperty('droppedSections');
   });
 });
 

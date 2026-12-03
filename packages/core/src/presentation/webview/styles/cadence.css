@@ -216,6 +216,11 @@
 
 /* Listen. */
 .pm-cad-listen .model-selector { margin: 10px 0 0; }
+.pm-cad-omissions { margin: 4px 0 10px; font: 12px/1.45 var(--pm-sans); color: var(--pm-muted); overflow-wrap: anywhere; }
+.pm-cad-omissions summary { cursor: pointer; color: var(--pm-text); }
+.pm-cad-omissions ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.pm-cad-omissions li + li, .pm-cad-omissions p { margin-top: 4px; }
+.pm-cad-omissions strong { display: block; color: var(--pm-text-2); }
 .pm-cad-report { overflow-wrap: anywhere; }
 .pm-cad-report-section + .pm-cad-report-section { margin-top: 14px; }
 .pm-cad-report-section h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }

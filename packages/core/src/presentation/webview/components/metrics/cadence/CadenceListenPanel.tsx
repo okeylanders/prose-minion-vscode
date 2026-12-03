@@ -5,6 +5,7 @@ import { formatApproximateUsd } from '@shared/utils/approximateUsd';
 import type { UseCadenceReturn } from '@hooks/domain/useCadence';
 import type { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import { ModelSelector } from '../../shared/ModelSelector';
+import { CadenceSectionOmissions } from './CadenceSectionOmissions';
 import { MODEL_FOLLOW_COPY, modelFollowLabel } from '../../shared/modelFollowing';
 
 const failures: Record<CadenceListenFailure, string> = {
@@ -73,6 +74,8 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
     {running ? <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
       <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div> : <>
       {listenResult?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[listenResult.reason]}</p>}
+      {listenResult?.status === 'failed' && listenResult.reason === 'allInvalid' &&
+        <CadenceSectionOmissions total={listenResult.droppedSections} omissions={listenResult.sectionOmissions} />}
       {listenResult?.status === 'stopped' && <p className="pm-ps-refusal">{stoppedMessage}</p>}
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then start the reading.</p>}
       {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}

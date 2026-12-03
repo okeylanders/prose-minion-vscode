@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { CadenceSnapshots, CadenceSnapshotRecord } from '@/application/services/cadence/CadenceSnapshots';
-import type { CadenceListenReading, CadenceListenEstimateRefusal, CadenceListenFailure } from '@messages/cadenceListen';
+import type { CadenceListenReading, CadenceListenEstimateRefusal, CadenceListenFailure, CadenceListenSectionDiagnostics } from '@messages/cadenceListen';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
@@ -29,7 +29,7 @@ export type CadenceListenEstimate =
 
 export type CadenceListenResult =
   | { readonly status: 'read'; readonly reading: CadenceListenReading }
-  | { readonly status: 'failed'; readonly reason: CadenceListenFailure }
+  | ({ readonly status: 'failed'; readonly reason: CadenceListenFailure } & CadenceListenSectionDiagnostics)
   | { readonly status: 'priceChanged' | 'stopped' };
 
 type Manager = Pick<AIResourceManager, 'ensureInitialized' | 'getEngine' | 'cachedRunPreferences'>;
@@ -204,10 +204,12 @@ export class CadenceListenService {
         async text => interrupted() ? undefined : this.snapshots.measureSuggestedLine(plan.snapshotId, text));
       const afterDecode = interrupted();
       if (afterDecode) { return afterDecode; }
-      if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason }; }
+      const diagnostics: CadenceListenSectionDiagnostics = decoded.droppedSections
+        ? { droppedSections: decoded.droppedSections, sectionOmissions: decoded.sectionOmissions } : {};
+      if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason, ...diagnostics }; }
       const { claims, cutoff, completeClaims, ignoredFields, dropped } = decoded;
       return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity,
-        measurementIdentity: held.record.measurementIdentity, sections: decoded.sections, droppedSections: decoded.droppedSections, claims, cutoff, completeClaims, ignoredFields, dropped } };
+        measurementIdentity: held.record.measurementIdentity, sections: decoded.sections, ...diagnostics, claims, cutoff, completeClaims, ignoredFields, dropped } };
     } catch {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }
