@@ -49,6 +49,7 @@ interface PendingApply {
 
 interface WorkshopConversationBehaviorModalProps {
   open: boolean;
+  initialTab?: WorkshopConversationSettingsTab;
   behavior: WorkshopConversationBehavior;
   writerProfile: WorkshopWriterProfile;
   webResearch: WorkshopWebResearchSettings;
@@ -90,6 +91,7 @@ const FIRST_TAB = WORKSHOP_CONVERSATION_SETTINGS_TABS[0].id;
 
 export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBehaviorModalProps> = ({
   open,
+  initialTab,
   behavior,
   writerProfile,
   webResearch,
@@ -128,7 +130,10 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
 
   React.useEffect(() => {
     if (open) {
-      setTab(FIRST_TAB);
+      setTab(initialTab ?? FIRST_TAB);
+      if (initialTab) {
+        tabRefs.current[initialTab]?.focus();
+      }
       setBehaviorDraft({ ...behavior });
       setProfileDraft({ ...writerProfile });
       setWebResearchDraft({ ...webResearch });

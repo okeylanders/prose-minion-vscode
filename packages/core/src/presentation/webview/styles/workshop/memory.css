@@ -793,3 +793,7 @@
   max-width: 720px;
   margin: 10px auto 0;
 }
+
+[data-pm-surface="workshop"] .pm-ws-memory-settings-link {
+  margin-top: 8px;
+}

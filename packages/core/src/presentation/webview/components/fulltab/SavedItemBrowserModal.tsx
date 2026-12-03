@@ -58,6 +58,7 @@ export interface SavedItemBrowserModalProps<T> {
   eyebrow: string;
   title: string;
   description: React.ReactNode;
+  headerAction?: React.ReactNode;
   search: {
     label: string;
     placeholder: string;
@@ -106,6 +107,7 @@ export function SavedItemBrowserModal<T>({
   eyebrow,
   title,
   description,
+  headerAction,
   search,
   groupLabel,
   groupings,
@@ -348,6 +350,7 @@ export function SavedItemBrowserModal<T>({
             <div className="pm-ws-eyebrow">{eyebrow}</div>
             <h2 id={titleId}>{title}</h2>
             <p>{description}</p>
+            {headerAction}
           </div>
           <WorkshopModalShell.CloseButton />
         </div>

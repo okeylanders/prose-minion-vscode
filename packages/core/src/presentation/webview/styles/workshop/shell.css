@@ -3010,11 +3010,14 @@
 [data-pm-surface="workshop"] .pm-ws-settings-tabs {
   display: flex;
   flex: none;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
   gap: 4px;
   padding: 0 20px;
   border-bottom: 1px solid var(--pm-border-soft);
 }
 [data-pm-surface="workshop"] .pm-ws-settings-tabs button {
+  flex: none;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -3024,6 +3027,9 @@
   font-weight: 600;
   padding: 10px 12px 9px;
   cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-settings-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 [data-pm-surface="workshop"] .pm-ws-settings-tabs button[aria-selected="true"] {
   color: var(--pm-text);

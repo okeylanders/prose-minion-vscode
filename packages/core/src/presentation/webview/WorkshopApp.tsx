@@ -347,7 +347,8 @@ export const WorkshopApp: React.FC = () => {
   const startupNotice = useStartupNotice('webview.workshop');
   const [toolsModalOpen, setToolsModalOpen] = React.useState(false);
   const [widgetsModalOpen, setWidgetsModalOpen] = React.useState(false);
-  const [behaviorModalOpen, setBehaviorModalOpen] = React.useState(false);
+  const [settingsEntry, setSettingsEntry] = React.useState<'default' | 'memory'>();
+  const behaviorModalOpen = settingsEntry !== undefined;
   const [personaModalOpen, setPersonaModalOpen] = React.useState(false);
   const [schematicPersonaId, setSchematicPersonaId] = React.useState<WorkshopPersonaId | null>(null);
   const [contextSelectorOpen, setContextSelectorOpen] = React.useState(false);
@@ -767,15 +768,15 @@ export const WorkshopApp: React.FC = () => {
     [startupNotice.dismissStartupNotice]
   );
   const { requestListing: requestMemoryListing, setSettingsVisible: setMemorySettingsVisible } = memoryManager;
-  const openBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(true);
+  const openBehaviorModal = React.useCallback((entry: 'default' | 'memory') => {
+    setSettingsEntry(entry);
     setMemorySettingsVisible(true);
     requestMemoryListing();
   }, [requestMemoryListing, setMemorySettingsVisible]);
   // Settings' Manage memories… and the sessions menu's Memory… open the manager unfocused.
   const openMemoryManager = React.useCallback(() => memoryManager.openManager(), [memoryManager.openManager]);
   const closeBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(false);
+    setSettingsEntry(undefined);
     setMemorySettingsVisible(false);
   }, [setMemorySettingsVisible]);
   const openContextSelector = React.useCallback((mode: 'attach' | 'excerpt' | 'message' = 'attach') => {
@@ -1662,7 +1663,7 @@ export const WorkshopApp: React.FC = () => {
           onOpenContext={openContext}
           onAttachToMessage={openMessageAttachSelector}
           onRemoveMessageAttachment={workshop.removeMessageAttachment}
-          onOpenConversationSettings={openBehaviorModal}
+          onOpenConversationSettings={() => openBehaviorModal('default')}
           onOpenTools={openToolsModal}
           onOpenWidgets={openWidgetsModal}
         />
@@ -1944,6 +1945,7 @@ export const WorkshopApp: React.FC = () => {
           for the host round-trip, so no optimistic state lives here either. */}
       <WorkshopConversationBehaviorModal
         open={behaviorModalOpen}
+        initialTab={settingsEntry === 'memory' ? settingsEntry : undefined}
         behavior={workshop.conversationBehavior}
         writerProfile={workshop.writerProfile}
         webResearch={workshop.webResearch}
@@ -1969,6 +1971,12 @@ export const WorkshopApp: React.FC = () => {
         mode={workshop.projectMemoryMode}
         onEdit={projectMemory.editMemory}
         onNewMemory={projectMemory.newMemory}
+        onOpenSettings={() => {
+          if (!behaviorModalOpen) {
+            openBehaviorModal('memory');
+          }
+          memoryManager.closeManager();
+        }}
       />
         <WorkshopContextSelectorModal
           open={contextSelectorOpen}

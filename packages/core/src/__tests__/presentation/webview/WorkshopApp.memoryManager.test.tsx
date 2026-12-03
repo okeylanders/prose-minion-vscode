@@ -148,6 +148,29 @@ describe('WorkshopApp · the Memory tab and the manager (Slice 4b)', () => {
     expect(posted(MessageType.WORKSHOP_SET_CONVERSATION_SETTINGS).map((entry) => entry.payload.projectMemory)).toEqual(['auto']);
   });
 
+  it('returns to Manage memories with the Memory draft still selected', () => {
+    render(<WorkshopApp />);
+    deliver(session());
+    const settings = openMemoryTab();
+    const draft = within(settings).getByRole('button', { name: /^Save and tell me/ });
+    fireEvent.click(draft);
+    const manage = within(settings).getByRole('button', { name: 'Manage memories…' });
+    manage.focus();
+    fireEvent.click(manage);
+    answerListing();
+
+    const manager = screen.getByRole('dialog', { name: 'Project memories' });
+    const link = within(manager).getByRole('button', { name: 'Open memory settings' });
+    link.focus();
+    fireEvent.click(link);
+    act(() => { jest.runOnlyPendingTimers(); });
+    expect(screen.queryByRole('dialog', { name: 'Project memories' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Conversation settings' })).toBe(settings);
+    expect(document.activeElement).toBe(manage);
+    expect(draft.getAttribute('aria-pressed')).toBe('true');
+    expect(posted(MessageType.WORKSHOP_SET_CONVERSATION_SETTINGS)).toHaveLength(0);
+  });
+
   const reply = (proposal: Record<string, unknown>): WorkshopTurn => ({
     id: 'turn-4-assistant-1008', role: 'assistant', kind: 'message', participant: 'host', artifact: 'persona_message',
     personaId: 'jill', personaLabel: 'Jill', excerptVersion: 1, content: 'Good. It earns its place.', timestamp: 1,
@@ -319,6 +342,18 @@ describe('WorkshopApp · the Memory tab and the manager (Slice 4b)', () => {
     const manager = screen.getByRole('dialog', { name: 'Project memories' });
     expect(manager.textContent).toContain('The Rabbit’s watch runs backward');
     expect(screen.queryByRole('dialog', { name: 'Conversation settings' })).toBeNull();
+
+    fireEvent.click(within(manager).getByRole('button', { name: 'Open memory settings' }));
+    act(() => { jest.runOnlyPendingTimers(); });
+    expect(screen.queryByRole('dialog', { name: 'Project memories' })).toBeNull();
+    const settings = screen.getByRole('dialog', { name: 'Conversation settings' });
+    const memoryTab = within(settings).getByRole('tab', { name: 'Memory', selected: true });
+    expect(document.activeElement).toBe(memoryTab);
+    expect(within(settings).getByRole('tabpanel', { name: 'Memory' })).toBeTruthy();
+
+    fireEvent.click(within(settings).getByRole('button', { name: 'Close conversation settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Conversation settings:/ }));
+    expect(screen.getByRole('tab', { name: 'Behavior', selected: true })).toBeTruthy();
   });
 });
 
