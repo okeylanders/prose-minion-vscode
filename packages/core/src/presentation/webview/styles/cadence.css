@@ -220,6 +220,7 @@
 .pm-cad-report-section + .pm-cad-report-section { margin-top: 14px; }
 .pm-cad-report-section h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
 .pm-cad-report-section p { margin: 4px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); white-space: pre-line; }
+.pm-cad-report-sentences { margin-top: 6px; }
 .pm-cad-report-evidence { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 0; margin: 6px 0 0; }
 .pm-cad-report-evidence li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font: 11px var(--pm-mono); color: var(--pm-muted); }
 .pm-cad-report + .pm-cad-claims-head { border-top: 1px solid var(--pm-border-2); padding-top: 12px; margin-top: 14px; }

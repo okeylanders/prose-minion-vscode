@@ -17,6 +17,7 @@ const directory = join(core, 'resources/system-prompts/cadence-listen');
 const prompt = readFileSync(join(directory, '00-cadence-listen.md'), 'utf8');
 const example = readFileSync(join(directory, '10-example.md'), 'utf8');
 const request = example.split('## Request\n\n```\n')[1].split('\n```')[0];
+const fullFrame = example.split('## Response\n\n```\n')[1].split('\n```')[0];
 
 it('expands the approved asks in the shipped prompt and keeps the hidden ceilings private', async () => {
   const asks = { claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40, sectionWords: 80 };
@@ -44,7 +45,7 @@ it('ships the count words, nouns, phrasing fences and openers checked by the hos
   }
 });
 
-it('serializes the worked request from a frozen capture and reads the short example against its selection', async () => {
+it('grounds the shipped verdict before any finding, including at a length stop and on a short selection', async () => {
   const text: string = JSON.parse(request).passage;
   const dictionary = await buildCadenceTestAsset();
   let active = text;
@@ -56,7 +57,19 @@ it('serializes the worked request from a frozen capture and reads the short exam
     const first = await snapshots.measure('selection');
     if (first.status !== 'measured') { throw new Error(first.status); }
     active = '🫖\r\n\r\n' + text;
-    expect(buildCadenceListenRequest(snapshots.lookup(first.snapshot.id)!)).toBe(request);
+    const frozen = snapshots.lookup(first.snapshot.id)!;
+    expect(buildCadenceListenRequest(frozen)).toBe(request);
+    const wire = JSON.parse(fullFrame.split('===CADENCE_LISTEN_V1===\n')[1].split('\n===END_CADENCE_LISTEN_V1===')[0]);
+    expect(Object.keys(wire)).toEqual(['version', 'sections', 'claims']);
+    const verdict = wire.sections[0];
+    expect(verdict).toMatchObject({ kind: 'verdict', sentences: ['F1:S6', 'F1:S7', 'F1:S8'] });
+    expect(verdict).not.toHaveProperty('claims');
+    const encodedVerdict = JSON.stringify(verdict);
+    const verdictStart = fullFrame.indexOf(encodedVerdict);
+    expect(verdictStart).toBeGreaterThan(0);
+    const verdictEnd = verdictStart + encodedVerdict.length;
+    const cutoff = await decodeCadenceListenReply(fullFrame.slice(0, verdictEnd), true, frozen, async () => undefined);
+    expect(cutoff).toMatchObject({ status: 'read', claims: [], sections: [verdict], cutoff: true });
     const second = await snapshots.measure('selection');
     if (second.status !== 'measured') { throw new Error(second.status); }
     const body = JSON.parse(buildCadenceListenRequest(snapshots.lookup(second.snapshot.id)!));
@@ -69,8 +82,8 @@ it('serializes the worked request from a frozen capture and reads the short exam
     if (excerpt.status !== 'measured') { throw new Error(excerpt.status); }
     const reading = await decodeCadenceListenReply(frame, false, snapshots.lookup(excerpt.snapshot.id)!, async () => undefined);
     expect(reading).toMatchObject({
-      status: 'read', dropped: 0, claims: [{ sentences: ['F1:S1'] }],
-      sections: [{ kind: 'verdict', claims: [1] }]
+      status: 'read', dropped: 0, claims: [],
+      sections: [{ kind: 'verdict', sentences: ['F1:S1'] }]
     });
   } finally { snapshots.dispose(); }
 }, 30_000);

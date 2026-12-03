@@ -4,6 +4,8 @@ import type { UseCadenceReturn } from '@hooks/domain/useCadence';
 import type { UseModelsSettingsReturn } from '@hooks/domain/useModelsSettings';
 import { CadenceListenPanel, stoppedMessage } from './CadenceListenPanel';
 import { CadenceReading } from './CadenceReading';
+import { sectionTitles } from './CadenceReadingReport';
+import type { CadenceListenReading, CadenceListenSectionKind } from '@messages/cadenceListen';
 import { shortId, stressName } from './CadenceSentenceFacts';
 import { Icon } from '../../shared/Icon';
 import { TabBar } from '../../shared/TabBar';
@@ -46,7 +48,8 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
   const [resultTab, setResultTab] = React.useState<ResultTab>(() => currentResult?.status === 'read' ? 'analysis' : 'measured');
   const [estimateOpen, setEstimateOpen] = React.useState(() => cadence.listenRun === 'running' || cadence.listenRun === 'stopping' ||
     currentResult?.status === 'failed' || currentResult?.status === 'stopped' || currentResult?.status === 'priceChanged');
-  const [destination, setDestination] = React.useState<{ sentence: string } | { claim: number }>();
+  const [destination, setDestination] = React.useState<{ sentence: string } | { claim: number } | { citation: string }>();
+  const [sectionCitation, setSectionCitation] = React.useState<{ reading: CadenceListenReading; kind: CadenceListenSectionKind; sentence: string }>();
   const estimateId = hintId + '-estimate';
   React.useEffect(() => {
     requestSource();
@@ -73,6 +76,7 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     if (control && !control.closest('[hidden]')) { control.focus(); }
   }, [focusRequest]);
   const reading = cadence.listenReading;
+  const returnCitation = sectionCitation && sectionCitation.reading === reading && !cadence.earlierReading ? sectionCitation : undefined;
   let earlierNotice: string | undefined;
   if (cadence.earlierReading) {
     earlierNotice = measurement && reading?.textIdentity !== measurement.textIdentity
@@ -110,7 +114,8 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
   }, [reading, cadence.earlierReading]);
   React.useLayoutEffect(() => {
     if (!destination) { return; }
-    const selector = 'claim' in destination ? `[data-cadence-claim="${destination.claim}"]` : `[data-cadence-sentence-id="${destination.sentence}"]`;
+    const selector = 'claim' in destination ? `[data-cadence-claim="${destination.claim}"]` :
+      'citation' in destination ? `[data-cadence-section-sentence="${destination.citation}"]` : `[data-cadence-sentence-id="${destination.sentence}"]`;
     const target = panel.current?.querySelector<HTMLButtonElement>(selector);
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'nearest' });
@@ -132,8 +137,9 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     else if (cadence.listenResult?.status === 'stopped') { message = stoppedMessage; }
     else if (cadence.priceChanged) { message = 'The price changed. Check it, then start the reading.'; }
     else if (reading) {
-      message = reading.cutoff ? `The reply was cut off. ${countLabel(reading.completeClaims, 'claim')} read whole.`
-        : reading.claims.length ? `Reading complete. ${countLabel(reading.claims.length, 'claim')}.` : 'Reading complete. No claims.';
+      if (reading.sections?.length) { message = reading.cutoff ? 'Partial reading available.' : 'Reading complete.'; }
+      else { message = reading.cutoff ? `The reply was cut off. ${countLabel(reading.completeClaims, 'claim')} read whole.`
+        : reading.claims.length ? `Reading complete. ${countLabel(reading.claims.length, 'claim')}.` : 'Reading complete. No claims.'; }
     }
     setAnnouncement(message);
   }, [lit, reading, readingActive, cadence.listenRun, cadence.earlierReading, earlierNotice, cadence.listenResult, cadence.priceChanged]);
@@ -157,6 +163,10 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
     busy={cadence.editing} reading={readingActive} onSave={cadence.savePronunciation} onCancel={cadence.closeSheet} />;
   const skippedEntries = project ? project.storedCount - project.entries.length : 0;
   const refreshRequired = actionNotice?.status === 'refreshRequired';
+  let analysisHint = estimateOpen ? 'The analysis will appear here after a reading.' : 'Open Listen to price and start a reading.';
+  if (readingActive) { analysisHint = 'The reading will appear here.'; }
+  else if (currentResult?.status === 'failed') { analysisHint = 'The last request returned no reading.'; }
+  else if (currentResult?.status === 'stopped') { analysisHint = 'The reading was stopped.'; }
   const initial = !cadence.measuring && !measurement && !refusal && !refreshRequired;
   return <div ref={panel} className="pm-cad-panel" onFocusCapture={event => {
     lastResultControl.current = event.target.closest('.pm-cad-estimate-panel, [role="tabpanel"]') ? event.target : undefined;
@@ -204,8 +214,13 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
         <CadenceKey overlays={cadence.overlays} onToggle={cadence.toggleOverlay} />
         <CadenceSentences key={measurement.textIdentity} sentences={measurement.sentences} overlays={cadence.overlays} onReveal={cadence.showSentence} onEditWord={openWord}
           editingWord={sheet?.target.kind === 'word' ? sheet.target : undefined}
-          claimRefs={claimRefs} litClaim={lit} onClaim={ordinal => { cadence.selectClaim(ordinal); setResultTab('analysis'); setDestination({ claim: ordinal }); }}
-          renderAfterSentence={id => sheet?.target.kind === 'word' && sheet.target.sentenceId === id ? editSheet : null} />
+          claimRefs={claimRefs} litClaim={lit} onClaim={ordinal => { setSectionCitation(undefined); cadence.selectClaim(ordinal); setResultTab('analysis'); setDestination({ claim: ordinal }); }}
+          renderAfterSentence={id => <>
+            {sheet?.target.kind === 'word' && sheet.target.sentenceId === id && editSheet}
+            {returnCitation?.sentence === id && <button type="button" className="pm-cad-link" onClick={() => {
+              setResultTab('analysis'); setDestination({ citation: returnCitation.kind + '/' + id }); setSectionCitation(undefined);
+            }}>Back to {sectionTitles[returnCitation.kind]}</button>}
+          </>} />
         {skippedEntries > 0 && <p className="pm-cad-note">Cadence skipped {skippedEntries.toLocaleString('en-US')} {skippedEntries === 1 ? 'entry' : 'entries'} in the project pronunciation list. Check Workspace Settings for invalid names or pronunciations, duplicate names, or entries beyond the workspace limit.</p>}
       {!!project?.entries.length && <details className="pm-cad-names" open><summary>Pronunciations in this project ({project.entries.length})</summary>
           <ul>{project.entries.map(entry => {
@@ -225,11 +240,14 @@ export const CadencePanel = ({ cadence, modelsSettings, children }: { cadence: U
       </div>}
     </div>
     <div className="pm-cad-results-panel" role="tabpanel" tabIndex={0} id={hintId + '-panel-analysis'} aria-labelledby={hintId + '-tab-analysis'} hidden={resultTab !== 'analysis'}>
-      {!reading && <div className="pm-cad-quiet">{readingActive ? 'The reading will appear here.' : 'Open Listen to price and start a reading.'}</div>}
+      {!reading && <div className="pm-cad-quiet">{analysisHint}</div>}
       {modelsSettings && reading && <CadenceReading reading={reading} earlierNotice={earlierNotice}
         modelLabel={modelsSettings.modelOptions.find(model => model.id === reading.model)?.label ?? reading.model}
-        filter={cadence.claimFilter} setFilter={cadence.setClaimFilter} lit={lit} onToggle={cadence.toggleClaim}
-        onSentence={(ordinal, id) => { cadence.selectClaim(ordinal); setResultTab('measured'); setDestination({ sentence: id }); }} />}
+        filter={cadence.claimFilter} setFilter={cadence.setClaimFilter} lit={lit} onToggle={ordinal => { setSectionCitation(undefined); cadence.toggleClaim(ordinal); }}
+        onSectionSentence={(kind, id) => {
+          cadence.clearClaim(); setSectionCitation({ reading, kind, sentence: id }); setResultTab('measured'); setDestination({ sentence: id });
+        }}
+        onSentence={(ordinal, id) => { setSectionCitation(undefined); cadence.selectClaim(ordinal); setResultTab('measured'); setDestination({ sentence: id }); }} />}
     </div>
     {actionNotice && <p className={actionNotice.status === 'refused' ? 'pm-ps-refusal' : 'pm-cad-hint'} role={actionNotice.status === 'refused' ? 'alert' : 'status'}>{actionNotice.message}</p>}
     {modelsSettings && <div role="status" aria-live="polite" aria-atomic="true" className="pm-cad-live">{announcement}</div>}

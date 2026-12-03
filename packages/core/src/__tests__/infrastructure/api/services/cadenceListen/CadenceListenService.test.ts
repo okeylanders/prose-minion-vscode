@@ -6,7 +6,9 @@ import { buildCadenceListenRequest } from '@services/cadenceListen/cadenceListen
 import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { ConversationManager } from '@orchestration/ConversationManager';
-import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
+import { estimateRequestTokens, measureContextWindow } from '@orchestration/RequestContextPreflight';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import * as catalog from '@providers/ModelRunCapabilities';
 import { OpenRouterApiError, OpenRouterClient } from '@providers/OpenRouterClient';
 
 const model = 'test/reader';
@@ -50,6 +52,7 @@ function deferred<T>() {
 const engines: AgentRunEngine[] = [];
 afterEach(() => {
   for (const engine of engines.splice(0)) { engine.dispose(); }
+  jest.restoreAllMocks();
 });
 
 function setup() {
@@ -89,7 +92,7 @@ describe('Cadence Listen at the provider boundary', () => {
     const plan = await h.plan();
     expect(h.send).not.toHaveBeenCalled();
     const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
-    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + 959 * 0.02);
+    expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * 0.01 + (959 + 512) * 0.02);
     expect(Object.keys(plan).sort()).toEqual(['estimatedOutputTokens', 'model', 'planKey', 'snapshotId', 'usd']);
     const press = () => h.service.run(plan, new AbortController().signal, () => true);
     const reading = press();
@@ -97,10 +100,115 @@ describe('Cadence Listen at the provider boundary', () => {
     expect(await reading).toMatchObject({ status: 'read', reading: { model, textIdentity: record.textIdentity, measurementIdentity: record.measurementIdentity, cutoff: false,
       completeClaims: 1, dropped: 0, ignoredFields: 0, claims: [{ evidence: expect.any(String), sentences: ['F1:S1'] }] } });
     expect(h.send).toHaveBeenCalledTimes(1);
-    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 8000, serviceTier: 'fast', reasoning: { effort: 'low' } }));
+    expect(h.send).toHaveBeenCalledWith(messages, expect.objectContaining({ model, maxTokens: 9024, serviceTier: 'fast', reasoning: { effort: 'low' } }));
     expect(h.prompts.loadPrompts).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toMatch(/Quillaby|Private system|visitor waits|draft\.md|The ending/);
     expect(h.conversations.getActiveConversationCount()).toBe(0);
+  });
+
+  it.each([
+    [undefined, false, 8000, 959], [undefined, true, 12000, 2959],
+    [{ effort: 'none' }, false, 8000, 959], [{ effort: 'minimal' }, false, 9024, 1471],
+    [{ effort: 'medium' }, false, 12000, 2959], [{ effort: 'xhigh' }, false, 20000, 6959],
+    [{ effort: 'max' }, false, 20000, 6959], [{ maxTokens: 6144 }, false, 14144, 4031]
+  ] as const)('prices the effective preference %j with mandatory=%s and preserves it at dispatch', async (reasoning, mandatory, ceiling, typical) => {
+    const h = setup();
+    jest.spyOn(OpenRouterModels, 'getCachedAlwaysReasons').mockReturnValue(mandatory);
+    h.setOptions({ reasoning });
+    const plan = await h.plan();
+    expect(plan.estimatedOutputTokens).toBe(typical);
+    expect(h.send).not.toHaveBeenCalled();
+    await h.service.run(plan, new AbortController().signal, () => true);
+    expect(h.send).toHaveBeenCalledTimes(1);
+    expect(h.send.mock.calls[0][1]).toMatchObject({ maxTokens: ceiling, reasoning });
+  });
+
+  it('uses a mandatory reasoner’s default when stale preferences still request none', async () => {
+    const h = setup();
+    jest.spyOn(OpenRouterModels, 'getCachedAlwaysReasons').mockReturnValue(true);
+    h.setOptions({ reasoning: { effort: 'none' } });
+    const plan = await h.plan();
+    expect(plan.estimatedOutputTokens).toBe(2959);
+    await h.service.run(plan, new AbortController().signal, () => true);
+    expect(h.send.mock.calls[0][1]).toMatchObject({ reasoning: undefined, maxTokens: 12000 });
+  });
+
+  it('sends one non-streaming OpenRouter HTTP request with the selected high effort, tier and combined ceiling', async () => {
+    const h = setup();
+    h.send.mockRestore();
+    h.setOptions({ serviceTier: 'standard', reasoning: { effort: 'high' } });
+    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter response JSON.
+      id: 'test-response', model, choices: [{ message: { role: 'assistant', content: reply.content }, finish_reason: 'stop' }]
+    }), { status: 200 }));
+    const plan = await h.plan();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(plan.estimatedOutputTokens).toBe(6959);
+    expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const wire = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+    expect(wire.max_tokens).toBe(20000);
+    expect(wire).toMatchObject({ model, reasoning: { effort: 'high' } });
+    expect(wire.stream).toBeUndefined();
+  });
+
+  it('bounds request and price by the smaller of the routed output cap and the remaining context, without rejecting a shorter viable reply', async () => {
+    const h = setup();
+    h.setOptions({ reasoning: { effort: 'high' } });
+    const limits = jest.spyOn(catalog, 'getModelRunTokenLimits').mockReturnValue({ output: 1024, context: 2000 });
+    const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
+    const send = async (expected: number) => {
+      const plan = await h.plan();
+      expect(plan.estimatedOutputTokens).toBe(expected);
+      expect(plan.usd).toBeCloseTo(estimateRequestTokens(messages) * .01 + expected * .02);
+      expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
+      expect(h.send.mock.calls.at(-1)?.[1]?.maxTokens).toBe(expected);
+    };
+    await send(1024);
+    limits.mockReturnValue({ output: 1024, context: 700 });
+    await send(measureContextWindow(messages, 700, 0).freeInputTokens);
+    h.setOptions({ reasoning: { maxTokens: 1024 } });
+    expect(await h.service.plan(record.id)).toEqual({ status: 'refused', reason: 'modelLimit' });
+    h.setOptions({});
+    limits.mockReturnValue({ context: 20 });
+    expect(await h.service.plan(record.id)).toEqual({ status: 'refused', reason: 'modelLimit' });
+    limits.mockReturnValue({ output: 127 });
+    expect(await h.service.plan(record.id)).toEqual({ status: 'refused', reason: 'modelLimit' });
+    expect(h.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('fits the counted request in a selected Fast endpoint’s 8K context even when its catalog model has 128K', async () => {
+    const h = setup();
+    OpenRouterModels.clearCache();
+    /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter model and endpoint fixtures. */
+    const models = [{ id: model, context_length: 128000, top_provider: { max_completion_tokens: 32000 } }];
+    const endpoints = [{ service_tier: 'priority', context_length: 8192, max_completion_tokens: 12000 }];
+    /* eslint-enable @typescript-eslint/naming-convention */
+    const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation(async url => new Response(JSON.stringify({
+      data: String(url).endsWith('/endpoints') ? { endpoints } : models
+    })));
+    try {
+      await catalog.ensureModelRunCapabilities(model);
+      const messages = [{ role: 'system', content: sys }, { role: 'user', content: buildCadenceListenRequest(record) }] as const;
+      const available = measureContextWindow(messages, 8192, 0).freeInputTokens;
+      const plan = await h.plan();
+      expect(h.send).not.toHaveBeenCalled();
+      expect(plan.estimatedOutputTokens).toBeLessThanOrEqual(available);
+      expect(await h.service.run(plan, new AbortController().signal, () => true)).toMatchObject({ status: 'read' });
+      expect(h.send.mock.calls[0][1]).toMatchObject({ maxTokens: available, serviceTier: 'fast' });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      OpenRouterModels.clearCache();
+    }
+  });
+
+  it.each(['context', 'output'] as const)('requotes when the selected route’s %s limit changes between the quote and the press', async kind => {
+    const h = setup();
+    const limit = jest.spyOn(catalog, 'getModelRunTokenLimits').mockReturnValue({ output: 9000, context: 128000 });
+    const plan = await h.plan();
+    limit.mockReturnValue({ output: 9000, context: 128000, [kind]: 2048 });
+    expect(await h.service.run(plan, new AbortController().signal, () => true)).toEqual({ status: 'priceChanged' });
+    expect(h.send).not.toHaveBeenCalled();
   });
 
   it('delivers passage-level sections with the validated finding ordinals', async () => {
@@ -115,6 +223,7 @@ describe('Cadence Listen at the provider boundary', () => {
 
   it('scales the quoted reply with the frozen passage and bounds the estimate independently of the generation limit', async () => {
     const h = setup();
+    h.setOptions({ reasoning: { effort: 'none' } });
     const quote = async (words: number, sentenceCount: number) => {
       h.hold({ ...record, source: { ...record.source, words }, sentences: Array(sentenceCount).fill(record.sentences[0]) });
       return (await h.plan()).estimatedOutputTokens;
@@ -185,6 +294,17 @@ describe('Cadence Listen at the provider boundary', () => {
     expect(h.send).toHaveBeenCalledTimes(1);
     expect(h.send.mock.calls[0][1]?.serviceTier).toBe(tier);
     expect(JSON.stringify(h.log.appendLine.mock.calls)).not.toContain('private rejected reply');
+  });
+
+  it.each([
+    [600, 'reasoningCutoff'],
+    [0, 'cutoffEmpty'],
+    [undefined, 'cutoffEmpty']
+  ] as const)('diagnoses an empty length stop using reported reasoning usage (%s)', async (reasoningTokens, reason) => {
+    const h = setup();
+    h.send.mockResolvedValueOnce({ content: '', finishReason: 'length', reasoningTokens });
+    expect(await h.press()).toEqual({ status: 'failed', reason });
+    expect(h.send).toHaveBeenCalledTimes(1);
   });
 
   it('reports a provider failure when no tier fallback was offered', async () => {

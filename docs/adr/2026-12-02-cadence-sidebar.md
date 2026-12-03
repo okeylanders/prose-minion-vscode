@@ -38,7 +38,7 @@ Decode complete replies within the versioned sentinel frame. At a provider lengt
 | Snapshot retention | Eight successful measurements, oldest first, matching Workshop's bounded window. Each holds at most 64 KiB of source. |
 | First use | Selection, four overlays enabled, key disclosure open, consistent with Fable's initial view. |
 | Pronunciation form | Space-separated digits 0, 1 or 2, using the existing 32-token bound. The workspace list admits 128 entries. |
-| Listen input and output | 1,500 passage words and 8,000 output tokens. Price the frozen input plus an estimated reply of 900 tokens, two per passage word and 55 per measured sentence, up to 4,200 tokens. The estimate does not set a target finding count. |
+| Listen input and output | 1,500 passage words. Allow 8,000 tokens for the visible reply and room for the selected model’s reasoning within known model and context limits. Price the frozen input, a visible reply estimate (900 tokens plus two per word and 55 per sentence, up to 4,200), and expected reasoning. Each press of Start reading authorizes one call. |
 | Prompt asks | Four cited sentences, 25 words for the moment, eight for who, 45 for the reading, 25 for the suggestion and 40 for the line. Exceeding an ask alone does not reject a claim. |
 | Unpublished safety limits | 48 claims as a defensive ceiling. Apply a fourfold safety multiple to field asks, following the bounded-reply pattern. Store these values in PROMPT_BUDGETS and keep them out of prompt instructions. |
 | Logging | Counts, durations and outcome categories only. Source text, words, names, pronunciations, paths, model reply text and suggested wording stay out of logs. |
@@ -51,11 +51,12 @@ Live-following the editor would move sentence IDs under a reading. Resolving a p
 ## Expanded Listen reading
 
 The packaged Cadence Listen prompt lives beside the other analysis prompts in
-`packages/core/resources/system-prompts/`. Its framed response adds optional
-passage-level sections after the findings. A section refers to whole findings by
-their original ordinals. The decoder resolves every reference against accepted
-findings before a section can appear. A length stop keeps complete findings and
-withholds synthesis. Older findings-only responses still render.
+`packages/core/resources/system-prompts/`. Its framed response opens with the passage reading so the verdict can arrive
+before the first detailed finding. Each section cites sentences from the frozen
+measurement. The decoder checks those IDs and quoted text, then retains complete,
+supported sections and findings even on a provider length stop. Older responses
+can still cite checked findings by their original ordinals. A rejected finding
+does not invalidate a section independently supported by measured sentences.
 
 The shared report contract, prompt loader, request builder and decoder are
 independent of the sidebar. The sidebar owns displaying the report and navigating

@@ -1,7 +1,6 @@
 # Worked example
 
-The passage below is made up for this example. It borrows only the names of
-Lewis Carroll's characters.
+This original passage uses the names of Lewis Carroll’s characters.
 
 ## Request
 
@@ -22,43 +21,38 @@ Lewis Carroll's characters.
 
 ```
 ===CADENCE_LISTEN_V1===
-{"version":1,"claims":[
-{"sentences":["F1:S1","F1:S2"],"measure":"twin","moment":"The Rabbit sets the saucer down, and the Hatter answers by pushing the letter back across the table.","who":"the Rabbit and the Hatter","stance":"serves","reading":"The second sentence repeats the first beat for beat, so the two gestures read as a move and its reply, each as careful as the other.","suggestion":null,"line":null},
-{"sentences":["F1:S4"],"measure":"pileups","moment":"Alice studies the handwriting on the envelope before she takes in anything else.","who":"Alice","stance":"serves","reading":"The consonants crowd where cramped meets script, and the mouth slows there as her eye slows on the tight hand.","suggestion":null,"line":null},
-{"sentences":["F1:S5"],"measure":"terminal","moment":"Alice learns the letter is meant for her, the fact the scene turns on.","who":"Alice","stance":"works-against","reading":"The sentence starts on a run of weak beats and falls away after its only stress, so the news arrives quietly and the word that names her passes without weight.","suggestion":"The sentence could close on a stressed word that says whose letter it is.","line":"Her name was on the front."},
-{"sentences":["F1:S6","F1:S7"],"measure":"syllables","moment":"The Hatter lays out the choice at his leisure, and Alice makes it at once.","who":"Alice","stance":"serves","reading":"His offer takes its time across its pauses, and her answer is over almost as it starts, which makes the choice sound already made.","suggestion":null,"line":null},
-{"sentences":["F1:S8"],"measure":"breaths","moment":"Alice reaches the name at the bottom of the letter and stops. The Hatter looks down.","who":"Alice and the Hatter","stance":"serves","reading":"The pauses isolate she stopped between the sweep down the page and the turn toward the Hatter. His glance into his cup fills the space her silence leaves.","suggestion":null,"line":null}
-],"sections":[
-{"kind":"verdict","text":"The Rabbit and the Hatter begin by keeping time with each other. Alice breaks their measured exchange by opening the letter almost at once. By the time she stops at the name, the Hatter takes his cue from her. The change of pace puts her in charge of the silence.","claims":[1,4,5]},
-{"kind":"movement","text":"Alice spends longer with the handwriting on the envelope than with the decision to open it. The hesitation we might expect at the seal comes later, between reaching the name and seeing the Hatter lower his eyes.","claims":[2,4,5]},
-{"kind":"weight","text":"The addressee slips by softly. The name inside gets time to register in the silence that follows, moving the emphasis from who received the letter to whose name has stopped her.","claims":[3,5]},
-{"kind":"voice","text":"The Hatter gives each alternative room to sound equally possible. Alice answers with her hands so quickly that his speech sounds like a formality.","claims":[4]},
-{"kind":"experiment","text":"A reading that leans on her would make being singled out the first shock. With her passing lightly, the surprise can gather around the name at the bottom.","claims":[3,5]}
+{"version":1,"sections":[
+{"kind":"verdict","text":"The rhythm makes Alice’s choice feel swift and its consequence slow. She opens the letter almost before the Hatter’s offer has died away. At the name, the pauses leave him time to answer her silence with his eyes.","sentences":["F1:S6","F1:S7","F1:S8"]},
+{"kind":"movement","text":"The Rabbit and the Hatter trade gestures in matching time. At cramped script the consonants hold up the mouth, and we linger over the handwriting with Alice while the exchange waits.","sentences":["F1:S1","F1:S2","F1:S4"]},
+{"kind":"weight","text":"The address to Alice falls away softly. The later name at the bottom brings her to a halt, giving the person inside the letter more weight than the person receiving it.","sentences":["F1:S5","F1:S8"]},
+{"kind":"voice","text":"The pauses in the Hatter’s offer give each alternative room to sound plausible. Alice’s brief action in reply makes his permission sound like a formality.","sentences":["F1:S6","F1:S7"]},
+{"kind":"experiment","text":"Leaning on her in the address would let Alice feel singled out immediately. A lighter reading leaves more surprise for the name at the bottom.","sentences":["F1:S5","F1:S8"]}
+],"claims":[
+{"sentences":["F1:S1","F1:S2"],"measure":"twin","who":"the Rabbit and the Hatter","moment":"The saucer goes down. The letter goes back.","stance":"serves","reading":"Matching stresses make each careful gesture sound like an answer to the other."},
+{"sentences":["F1:S4"],"measure":"pileups","who":"Alice","moment":"Alice studies the handwriting.","stance":"serves","reading":"The mouth catches where cramped meets script, holding the eye on the marks before it reaches the cracked seal."},
+{"sentences":["F1:S5"],"measure":"terminal","who":"Alice","moment":"The letter is meant for Alice.","stance":"works-against","reading":"The stress falls on addressed. The recipient passes quietly just when her identity might land as news.","suggestion":"The sentence could close on a stressed word identifying her.","line":"Her name was on the front."},
+{"sentences":["F1:S6","F1:S7"],"measure":"syllables","who":"Alice","moment":"The Hatter offers a choice. Alice acts.","stance":"serves","reading":"His leisurely offer makes her brief answer sound already settled."},
+{"sentences":["F1:S8"],"measure":"breaths","who":"Alice and the Hatter","moment":"Alice stops at the name.","stance":"serves","reading":"The pauses isolate she stopped. The Hatter fills the silence with a glance into his cup."}
 ]}
 ===END_CADENCE_LISTEN_V1===
 ```
 
-Other measured features can pass without a claim. The third sentence is short and ends on a stress,
-and it is simply a silence being reported. The fourth sentence has several
-marked runs of weak beats, and they pass under small linking words while
-Alice's eye travels, which is what a long look sounds like; a sag that does
-nothing to the scene is not a finding. The table marks consonants meeting
-at pushed and the, and at wax and had, and neither slows a reader. The
-fourth sentence also holds a name whose stress is not known, so no claim
-leans on how that name is said.
+The unknown stress in Quillaby’s does not affect the observation about
+cramped script. The sentence *Nobody spoke.* is brief, but its silence
+needs no separate finding here.
 
 ## A short selection
 
-If the writer selects only the last sentence, it becomes F1:S1 in that
-request. Its internal pause still has an effect. The earlier exchange is
-outside the selection. A local reading can stand on its own.
+If the writer selects only the final sentence, that sentence becomes F1:S1.
+The verdict can carry the whole observation.
 
 ```
 ===CADENCE_LISTEN_V1===
-{"version":1,"claims":[{"sentences":["F1:S1"],"measure":"breaths","moment":"The reader of the letter stops at the name. The Hatter looks down.","who":"the reader of the letter and the Hatter","stance":"serves","reading":"The pauses isolate she stopped. The glance into the cup takes longer to say, leaving the Hatter in view after she goes still.","suggestion":null,"line":null}],"sections":[{"kind":"verdict","text":"The rhythm gives the Hatter time to answer a silence with his eyes. The name itself stays private while his response is there to be seen.","claims":[1]}]}
+{"version":1,"sections":[
+{"kind":"verdict","text":"The pauses hold ‘she stopped’ apart from the surrounding action. The longer stretch on the Hatter lets him answer her silence with his eyes.","sentences":["F1:S1"]}
+],"claims":[]}
 ===END_CADENCE_LISTEN_V1===
 ```
 
-A selection containing only the sentence *Nobody spoke.* gives little
-evidence of what the silence does. The reply in the same frame is
-`{"version":1,"claims":[],"sections":[]}`.
+With only *Nobody spoke.* selected, the silence has too little context for
+that judgment. The response body is `{"version":1,"sections":[],"claims":[]}`.

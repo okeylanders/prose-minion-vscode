@@ -76,12 +76,21 @@ export function useCadenceListen({ vscode, nextId, canStart, measurement, model,
   const active = React.useRef<CadenceListenRunPayload>();
   const stopping = React.useRef(false);
   const retriedModel = React.useRef(false);
+  const previouslyConfirmed = React.useRef(confirmedModel);
   const live = React.useRef(true);
   const isListenRunning = React.useCallback(() => !!active.current, []);
 
   React.useLayoutEffect(() => {
     retriedModel.current = false;
   }, [snapshotId, model, confirmedModel, credentialRevision]);
+
+  React.useLayoutEffect(() => {
+    const previous = previouslyConfirmed.current;
+    previouslyConfirmed.current = confirmedModel;
+    if (previous && confirmedModel && previous !== confirmedModel) {
+      setResult(result => result?.status === 'failed' || result?.status === 'stopped' ? undefined : result);
+    }
+  }, [confirmedModel]);
 
   React.useLayoutEffect(() => {
     live.current = true;

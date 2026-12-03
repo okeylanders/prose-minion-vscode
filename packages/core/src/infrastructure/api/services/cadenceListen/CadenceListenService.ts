@@ -7,8 +7,9 @@ import type { AIResourceManager } from '@orchestration/AIResourceManager';
 import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
-import { estimateRequestTokens } from '@orchestration/RequestContextPreflight';
-import { getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { estimateRequestTokens, measureContextWindow } from '@orchestration/RequestContextPreflight';
+import { getModelRunTokenLimits, getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
 import type { PassageSearchPriceSource, PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
 import type { PromptLoader } from '@/tools/shared/prompts';
 import { buildCadenceListenRequest, loadCadenceListenPrompt } from './cadenceListenPrompt';
@@ -44,6 +45,7 @@ interface Held {
   readonly completion: PassageSearchCompletion;
   readonly options: AgentRunOptions;
   readonly price: Price;
+  readonly limits: ReturnType<typeof modelLimits>;
 }
 
 const bounds = PROMPT_BUDGETS.cadence.listen;
@@ -52,6 +54,27 @@ const refused = (reason: CadenceListenEstimateRefusal): CadenceListenEstimate =>
 function completionOf(options: PassageSearchCompletion): PassageSearchCompletion {
   return { serviceTier: options.serviceTier, requestedServiceTier: options.requestedServiceTier,
     reasoning: options.reasoning && { ...options.reasoning } };
+}
+
+function modelLimits(model: string, completion: PassageSearchCompletion) {
+  return {
+    ...getModelRunTokenLimits(model, completion.serviceTier),
+    mandatoryReasoning: OpenRouterModels.getCachedAlwaysReasons(model) === true
+  };
+}
+
+/** OpenRouter counts reasoning and visible output against the same max_tokens. Keep the
+ * writer's effort on the wire. These reserves are planning allowances, not provider guarantees. */
+function reasoningReserve(reasoning: PassageSearchCompletion['reasoning'], mandatory: boolean): number {
+  const { light, standard, deep } = PROMPT_BUDGETS.reasoning;
+  if (!reasoning) { return mandatory ? standard : 0; }
+  if ('maxTokens' in reasoning) { return reasoning.maxTokens; }
+  switch (reasoning.effort) {
+    case 'none': return 0;
+    case 'minimal': case 'low': return light;
+    case 'medium': return standard;
+    default: return deep;
+  }
 }
 
 /** A route holds its one preview. Dropping a plan releases its passage and model request;
@@ -85,18 +108,36 @@ export class CadenceListenService {
       if (!currentEngine?.isProviderAvailable()) { return refused('noKey'); }
       if (lifetime.aborted || currentEngine !== engine || model !== engine.getModel()) { return refused('unavailable'); }
       const completion = completionOf(facts.completion ?? this.manager.cachedRunPreferences('cadence', model));
-      const options = { ...completion, model, maxTokens: bounds.outputTokens };
+      const limits = modelLimits(model, completion);
       const price = facts.pricing && { ...facts.pricing };
       const userMessage = buildCadenceListenRequest(record);
-      const inputTokens = estimateRequestTokens([{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }]);
-      // The sectioned report has a fixed overhead, with more room for evidence on longer passages.
-      // This estimates cost only. The reading has the full reply budget regardless of passage length.
+      const messages = [{ role: 'system', content: systemMessage }, { role: 'user', content: userMessage }] as const;
+      const context = Math.min(limits.context ?? Infinity, facts.contextLength ?? Infinity);
+      const window = Number.isFinite(context) ? measureContextWindow(messages, context, 0) : undefined;
+      const inputTokens = window?.requestTokens ?? estimateRequestTokens(messages);
+      const requested = completion.reasoning;
+      // The manager normally filters this combination. A mandatory reasoner cannot honor
+      // 'none', even if stale endpoint preferences still contain it.
+      const reasoning = limits.mandatoryReasoning && requested && 'effort' in requested && requested.effort === 'none'
+        ? undefined : requested;
+      if (reasoning && 'maxTokens' in reasoning && (!Number.isSafeInteger(reasoning.maxTokens) || reasoning.maxTokens <= 0)) {
+        return refused('modelLimit');
+      }
+      const thinking = reasoningReserve(reasoning, limits.mandatoryReasoning);
+      const maxTokens = Math.min(bounds.outputTokens + Math.min(thinking, PROMPT_BUDGETS.reasoning.deep),
+        limits.output ?? Infinity, window?.freeInputTokens ?? Infinity);
+      // An explicit numeric budget must fit as requested. Effort settings are adaptive, so
+      // even a smaller model may still produce a useful short reading.
+      const explicitThinking = reasoning && 'maxTokens' in reasoning ? thinking : 0;
+      if (maxTokens - explicitThinking < bounds.minimumReplyTokens) { return refused('modelLimit'); }
+      const options = { ...completion, model, maxTokens, reasoning };
       const rates = bounds.estimate;
-      const estimatedOutputTokens = Math.min(rates.maxTokens,
+      const typicalReply = Math.min(rates.maxTokens,
         rates.baseTokens + rates.perWord * record.source.words + rates.perSentence * record.sentences.length);
+      const estimatedOutputTokens = Math.min(maxTokens, typicalReply + Math.round(thinking / 2));
       const usd = price && (inputTokens * price.promptUsdPerToken + estimatedOutputTokens * price.completionUsdPerToken);
       const plan = Object.freeze({ model, snapshotId, estimatedOutputTokens, planKey: randomUUID(), ...(usd !== undefined ? { usd } : {}) });
-      this.plans.set(plan, { record, engine, lifetime, systemMessage, userMessage, options, completion, price });
+      this.plans.set(plan, { record, engine, lifetime, systemMessage, userMessage, options, completion, price, limits });
       return { status: 'ready', plan };
     } catch {
       return refused('unavailable');
@@ -119,7 +160,8 @@ export class CadenceListenService {
         return !interrupted() && plan.model === held.engine.getModel()
           && this.snapshots.isCurrentPronunciation(plan.snapshotId)
           && isDeepStrictEqual(held.completion, completionOf(this.manager.cachedRunPreferences('cadence', plan.model)))
-          && isDeepStrictEqual(held.price, this.currentPrice(plan.model, held.completion.serviceTier));
+          && isDeepStrictEqual(held.price, this.currentPrice(plan.model, held.completion.serviceTier))
+          && isDeepStrictEqual(held.limits, modelLimits(plan.model, held.completion));
       } catch {
         return false;
       }
@@ -153,14 +195,19 @@ export class CadenceListenService {
       if (ended) { return ended; }
       if (reply.cancelled) { return { status: 'stopped' }; }
       if (reply.finishReason === 'provider-interrupted') { return { status: 'failed', reason: 'provider' }; }
-      const decoded = await decodeCadenceListenReply(reply.rawContent ?? reply.content, reply.finishReason === 'length', held.record,
+      const content = reply.rawContent ?? reply.content;
+      const cutOff = reply.finishReason === 'length';
+      if (cutOff && !content.trim() && (reply.reasoningTokens ?? 0) > 0) {
+        return { status: 'failed', reason: 'reasoningCutoff' };
+      }
+      const decoded = await decodeCadenceListenReply(content, cutOff, held.record,
         async text => interrupted() ? undefined : this.snapshots.measureSuggestedLine(plan.snapshotId, text));
       const afterDecode = interrupted();
       if (afterDecode) { return afterDecode; }
       if (decoded.status === 'failed') { return { status: 'failed', reason: decoded.reason }; }
       const { claims, cutoff, completeClaims, ignoredFields, dropped } = decoded;
       return { status: 'read', reading: { model: plan.model, textIdentity: held.record.textIdentity,
-        measurementIdentity: held.record.measurementIdentity, sections: decoded.sections, claims, cutoff, completeClaims, ignoredFields, dropped } };
+        measurementIdentity: held.record.measurementIdentity, sections: decoded.sections, droppedSections: decoded.droppedSections, claims, cutoff, completeClaims, ignoredFields, dropped } };
     } catch {
       const ended = interrupted();
       if (ended?.status === 'stopped') { return ended; }

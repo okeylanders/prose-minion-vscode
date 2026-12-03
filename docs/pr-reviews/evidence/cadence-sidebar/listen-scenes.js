@@ -89,7 +89,7 @@ async function prepareListenScene(id, { page, host }) {
   };
   assert.equal(await measuredTab.getAttribute('aria-selected'), 'true');
   await togglePrice(true);
-  const modelPicker = region.getByRole('button', { name: /Browse listen model options/ });
+  const modelPicker = region.getByRole('button', { name: /Browse cadence model \(listen\) options/ });
   await region.waitFor();
   const drawing = latest(host, 'cadence_measure_result').snapshot;
   const facts = { sentences: drawing.sentences.length, words: drawing.source.words, paidRequestsOnDisclosure: 0 };
@@ -98,7 +98,7 @@ async function prepareListenScene(id, { page, host }) {
     const reason = 'Listen reads a passage of up to about 1,500 words. This one is about 4,300. Measured covers the whole passage. Select a shorter passage to hear a reading.';
     await region.getByText(reason, { exact: true }).waitFor();
     assert.equal(drawing.source.words, 4300);
-    assert.equal(await modelPicker.count(), 0);
+    assert.equal(await modelPicker.isEnabled(), true);
     const blocked = region.getByRole('button', { name: 'Start reading', exact: true });
     assert.equal(await blocked.getAttribute('aria-disabled'), 'true');
     assert.equal(await blocked.evaluate(node => document.getElementById(node.getAttribute('aria-describedby')).textContent), reason);
@@ -113,7 +113,7 @@ async function prepareListenScene(id, { page, host }) {
   const { button, display, accessible } = await readyPrice(region, host);
   await region.getByText('Sends the passage and its measures: 7 sentences, 57 words.', { exact: true }).waitFor();
   if (id === 7) {
-    const picker = region.getByRole('button', { name: 'Browse listen model options. Current model: Claude Sonnet 5', exact: true });
+    const picker = region.getByRole('button', { name: 'Browse cadence model (listen) options. Current model: Claude Sonnet 5', exact: true });
     await picker.waitFor();
     assert.equal(await picker.innerText(), model);
     const clipped = await picker.locator('.model-selector-current').evaluate(label => label.scrollWidth > label.clientWidth + 1);
@@ -147,7 +147,7 @@ async function prepareListenScene(id, { page, host }) {
     await alert.waitFor();
     assert.equal(await alert.innerText(), 'The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.');
     const retry = await readyPrice(region, host);
-    assert.equal(await modelPicker.count(), 0);
+    assert.equal(await modelPicker.isEnabled(), true);
     assert.ok((await retry.button.getAttribute('class')).includes('btn-primary'));
     assert.equal(await resultRegion(page).count(), 0);
     return { regions: [[metrics, regionsTabs]], facts: { ...facts, providerCalls: host.providerCalls, retryPrice: retry.display, failure: latest(host, 'cadence_listen_result').reason } };
@@ -158,7 +158,7 @@ async function prepareListenScene(id, { page, host }) {
   assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
   await togglePrice(true);
   await readyPrice(region, host);
-  assert.equal(await modelPicker.count(), 0);
+  assert.equal(await modelPicker.isEnabled(), true);
   await togglePrice(false);
   Object.assign(facts, { providerCalls: host.providerCalls, claims: count, stances, dropped: reading.dropped });
   if (id === 10) {

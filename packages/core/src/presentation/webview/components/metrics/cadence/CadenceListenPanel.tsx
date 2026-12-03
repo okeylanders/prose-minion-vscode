@@ -10,15 +10,17 @@ import { MODEL_FOLLOW_COPY, modelFollowLabel } from '../../shared/modelFollowing
 const failures: Record<CadenceListenFailure, string> = {
   provider: 'The reading didn’t come back: the provider returned an error. Nothing is shown, and the call may still be charged.',
   tierFallback: 'The selected service tier was unavailable. Listen stopped before sending a second request at the Standard rate. The first request may still be charged.',
-  unreadable: 'The reading came back in a form Cadence couldn’t read. Nothing is shown. The call was charged.',
-  allInvalid: 'The reading’s claims didn’t match the measures, so none is shown. The call was charged.',
+  unreadable: 'The reading came back in a form Cadence couldn’t read. Nothing is shown. The provider may charge for this call.',
+  allInvalid: 'Cadence couldn’t verify any report sections or findings against the measures. Nothing is shown. The provider may charge for this call.',
   keyChanged: 'The API key changed while Listen was running. Nothing is shown.',
-  cutoffEmpty: 'The reply was cut off before any claim was complete. Nothing is shown. The call was charged.',
+  reasoningCutoff: 'The model reached its output limit while reasoning and returned no report. You can change the Cadence model before starting another reading. The provider may charge for this call.',
+  cutoffEmpty: 'The reply was cut off before a complete section or finding was returned. The provider may charge for this call.',
   expired: 'This measurement is unavailable. Measure again.'
 };
 export const stoppedMessage = 'Stopped. Nothing was read. The call may still be charged.';
 function planReason(reason: CadenceListenEstimateRefusal, words: number): string {
   switch (reason) {
+    case 'modelLimit': return 'This model has too little room for the passage and its reading. Choose another model or measure a shorter passage.';
     case 'noKey': return 'Add an OpenRouter key in Settings to use Listen.';
     case 'tooLong': return `Listen reads a passage of up to about ${PROMPT_BUDGETS.cadence.listen.passageWords.toLocaleString('en-US')} words. This one is about ${words.toLocaleString('en-US')}. Measured covers the whole passage. Select a shorter passage to hear a reading.`;
     case 'expired': return failures.expired;
@@ -38,12 +40,22 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
   const { measurement, listenPlan, listenRun, listenResult, priceChanged } = cadence;
   const reasonId = React.useId();
   const sourceId = React.useId();
+  const running = listenRun !== 'idle';
+  const follows = models.followingModelScopes.includes('cadence');
+  const followedModel = models.modelSelections.assistant;
+  const followedLabel = models.modelOptions.find(option => option.id === followedModel)?.label ?? followedModel;
+  const picker = <ModelSelector scope="cadence" label="Cadence model (Listen)" options={models.modelOptions} value={models.modelSelections.cadence}
+      onChange={models.setModelSelection} onOpenBrowser={() => models.requestModelData(true)} disabled={running}
+      trigger={follows && followedLabel ? { modelLabel: followedLabel } : undefined}
+      helperText={follows ? 'Following the Workshop model.' : undefined}
+      follow={{ label: modelFollowLabel('cadence', models.modelSelections.assistant, models.modelOptions),
+        description: MODEL_FOLLOW_COPY.cadence.description, following: follows, onFollow: () => models.followModelSelection('cadence') }} />;
   if (!measurement || cadence.measuring) {
     return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Listen">
+      {picker}
       <p className="pm-cad-hint">{cadence.measuring ? 'Measuring the passage…' : 'Measure a passage first to see the price.'}</p>
     </section>;
   }
-  const running = listenRun !== 'idle';
   const pricing = listenPlan.status === 'pricing' || listenPlan.status === 'idle';
   const estimate = listenPlan.status === 'ready' ? listenPlan : undefined;
   const { words } = measurement.source;
@@ -55,21 +67,9 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
   const label = 'Start reading';
   const namedPrice = estimate?.usd === undefined ? 'No listed price' : spokenPrice(estimate.usd);
   const spoken = estimate && !running ? `${label}. ${namedPrice}, one call to ${modelLabel}.` : label;
-  const retry = listenResult?.status === 'failed' || listenResult?.status === 'stopped';
-  const finishedHere = listenResult?.snapshotId === measurement.id && (listenResult.status === 'read' || retry);
-  const passageTooLong = listenPlan.status === 'refused' && listenPlan.reason === 'tooLong';
-  const showModel = !finishedHere && !passageTooLong;
-  const follows = models.followingModelScopes.includes('cadence');
-  const followedModel = models.modelSelections.assistant;
-  const followedLabel = models.modelOptions.find(option => option.id === followedModel)?.label ?? followedModel;
   return <section className="pm-cad-listen pm-cad-estimate-panel" aria-label="Listen">
     <p className="pm-cad-hint">A model reads how the rhythm carries the story and links its findings to the measured sentences.</p>
-    {showModel && <ModelSelector scope="cadence" label="Listen Model" options={models.modelOptions} value={models.modelSelections.cadence}
-      onChange={models.setModelSelection} onOpenBrowser={() => models.requestModelData(true)} disabled={running}
-      trigger={follows && followedLabel ? { modelLabel: followedLabel } : undefined}
-      helperText={follows ? 'Following the Workshop model.' : undefined}
-      follow={{ label: modelFollowLabel('cadence', models.modelSelections.assistant, models.modelOptions),
-        description: MODEL_FOLLOW_COPY.cadence.description, following: follows, onFollow: () => models.followModelSelection('cadence') }} />}
+    {picker}
     {running ? <div className="pm-ps-progress"><div id={reasonId} className="pm-ps-progress-line">{reason}</div>
       <div className="pm-ps-bar is-indeterminate" aria-hidden="true"><span className="pm-ps-bar-fill" /></div></div> : <>
       {listenResult?.status === 'failed' && <p className="pm-ps-refusal pm-cad-alert" role="alert">{failures[listenResult.reason]}</p>}
@@ -77,7 +77,7 @@ export const CadenceListenPanel = ({ cadence, models, measuredSourceLabel }: {
       {priceChanged && <p className="pm-ps-refusal">The price changed. Check it, then start the reading.</p>}
       {reason && <p id={reasonId} role={listenPlan.status === 'refused' ? 'alert' : undefined} className={pricing ? 'pm-ps-estimate-line' : 'pm-ps-refusal'}>{reason}</p>}
       {estimate && <div className="pm-ps-estimate"><p className="pm-ps-estimate-line">{estimate.usd === undefined ? 'No price is listed for this model.' : `${formatApproximateUsd(estimate.usd)} · 1 call`}</p>
-        {estimate.estimatedOutputTokens !== undefined && <p className="pm-ps-meta">Estimated reply: about {estimate.estimatedOutputTokens.toLocaleString('en-US')} tokens.</p>}
+        {estimate.estimatedOutputTokens !== undefined && <p className="pm-ps-meta">Estimated output: about {estimate.estimatedOutputTokens.toLocaleString('en-US')} tokens, including any reasoning.</p>}
         <p className="pm-ps-meta" id={sourceId}><span>Sends the passage and its measures: {sentences.toLocaleString('en-US')} {sentences === 1 ? 'sentence' : 'sentences'}, {words.toLocaleString('en-US')} {words === 1 ? 'word' : 'words'}.</span><br />
           Measured source: <strong>{measuredSourceLabel}</strong></p></div>}
     </>}

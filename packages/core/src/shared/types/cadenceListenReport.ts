@@ -7,6 +7,8 @@ export type CadenceListenSectionKind = typeof CADENCE_LISTEN_SECTION_KINDS[numbe
 export interface CadenceListenSection {
   readonly kind: CadenceListenSectionKind;
   readonly text: string;
+  /** Direct citations into the frozen measurement, in passage order. */
+  readonly sentences?: readonly string[];
   /** One-based ordinals into the checked reading's displayed claims. */
   readonly claims: readonly number[];
 }
@@ -36,6 +38,8 @@ export interface CadenceListenReading {
   readonly claims: readonly CadenceListenClaim[];
   readonly sections?: readonly CadenceListenSection[];
   readonly dropped: number;
+  /** Complete report entries omitted during checking. */
+  readonly droppedSections?: number;
   readonly ignoredFields: number;
   readonly completeClaims: number;
   readonly cutoff: boolean;

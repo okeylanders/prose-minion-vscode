@@ -32,9 +32,9 @@ beforeAll(async () => {
   const result = await snapshots.measure('activeFile');
   if (result.status !== 'measured') { throw new Error('Cadence fixture did not scan'); }
   snapshot = snapshots.lookup(result.snapshot.id)!;
-});
+}, 30_000);
 beforeEach(() => scan.mockClear());
-afterAll(() => snapshots.dispose());
+afterAll(() => snapshots?.dispose());
 
 it('reads the shipped example using the original dictionary and scans its one suggested line once', async () => {
   const read = await decode(reply);
@@ -47,11 +47,22 @@ it('reads the shipped example using the original dictionary and scans its one su
   ]);
   expect(read.sections.map(section => section.kind)).toEqual(CADENCE_LISTEN_SECTION_KINDS);
   for (const section of read.sections) {
-    expect(section.claims.length).toBeGreaterThan(0);
-    for (const citation of section.claims) { expect(read.claims[citation - 1]).toBeDefined(); }
+    expect(section.claims).toEqual([]);
+    expect(section.sentences!.length).toBeGreaterThan(0);
+    for (const citation of section.sentences!) { expect(snapshot.sentences.some(row => row.id === citation)).toBe(true); }
   }
   expect(scan.mock.calls).toEqual([['Her name was on the front.']]);
   expect(read.claims[2].line).toMatchObject({ text: 'Her name was on the front.', stress: '011001', terminal: 'stressed', syllables: 6 });
+});
+
+it('reads the shipped short selection as a directly cited report with zero findings', async () => {
+  const shortReply = example.slice(example.indexOf('## A short selection')).match(/===CADENCE_LISTEN_V1===[\s\S]*?===END_CADENCE_LISTEN_V1===/u)![0];
+  const last = snapshot.sentences.at(-1)!;
+  const selection = { ...snapshot, text: last.text, sentences: [{ ...last, id: 'F1:S1' }] };
+  expect(await decode(shortReply, false, selection)).toMatchObject({
+    status: 'read', dropped: 0, completeClaims: 0, claims: [],
+    sections: [{ kind: 'verdict', text: expect.stringContaining('‘she stopped’'), sentences: ['F1:S1'], claims: [] }]
+  });
 });
 
 it.each([
@@ -108,7 +119,7 @@ describe('checked passage sections', () => {
       { ...section, kind: 'movement', claims: [2] },
       { ...section, kind: 'drama', claims: [2] }
     ] }));
-    expect(result).toMatchObject({ status: 'read', dropped: 2, completeClaims: 4, ignoredFields: 1, sections: [
+    expect(result).toMatchObject({ status: 'read', dropped: 2, droppedSections: 3, completeClaims: 4, ignoredFields: 1, sections: [
       { kind: 'verdict', text: section.text, claims: [2] },
       { kind: 'movement', text: section.text, claims: [1] },
       { kind: 'voice', text: section.text, claims: [1, 2] }
@@ -128,35 +139,93 @@ describe('checked passage sections', () => {
       ...invalid.map(claims => ({ ...section, claims }))
     ] }));
     expect(result).toMatchObject({ status: 'read', completeClaims: claimsCeiling + 1, dropped: 1, sections: [] });
-    expect(await decode(frame([], { sections: [section] }))).toMatchObject({ status: 'read', claims: [], sections: [] });
+    expect(await decode(frame([], { sections: [section] }))).toMatchObject({ status: 'failed', reason: 'allInvalid' });
+    expect(await decode(frame([], { sections: { verdict: section } }))).toMatchObject({ status: 'failed', reason: 'unreadable' });
+    expect(await decode(frame([], { sections: [] }))).toMatchObject({ status: 'read', claims: [], sections: [] });
     for (const sections of [undefined, false, 'invalid', { verdict: section }]) {
       expect(await decode(frame([basic], { sections }))).toMatchObject({ status: 'read', claims: [expect.any(Object)], sections: [] });
     }
   });
 
-  it('applies the same quotation, prose and length checks without measuring section text as a suggested line', async () => {
-    const invalid = ['Three weak beats carry it.', 'The brilliant writer waits.', 'The phrase lands, then move on.',
-      'The word ‘unwritten’ returns.', 'The word ‘saucer returns.'];
+  it('retains descriptive editorial prose and applies figure, local quotation and length checks', async () => {
+    const invalid = ['Three weak beats carry it.', 'The awkward silence lasts ٣.', 'The awkward three weak beats linger.',
+      'The stress trails x / x.', 'The word “saucer” returns.', 'The word ‘unwritten’ returns.',
+      'The word ‘Duchess’ returns.', 'The word ‘saucer returns.'];
     const { sectionWords, safetyMultiple } = PROMPT_BUDGETS.cadence.listen;
     const words = Array(sectionWords * safetyMultiple).fill('quiet').join(' ');
     const result = await decode(frame([basic], { sections: [
       ...invalid.map(text => ({ ...section, text })),
-      { ...section, kind: 'voice', text: 'The word ‘saucer’ returns.' }, { ...section, text: words + ' again' }
+      { ...section, kind: 'voice', text: 'The sharp cut to ‘saucer’ makes the silence awkward.' }, { ...section, text: words + ' again' }
     ] }));
     expect(result).toMatchObject({ status: 'read', dropped: 0, sections: [
-      { ...section, text: words + '…' }, { ...section, kind: 'voice', text: 'The word ‘saucer’ returns.' }
+      { ...section, text: words + '…' }, { ...section, kind: 'voice', text: 'The sharp cut to ‘saucer’ makes the silence awkward.' }
     ] });
     expect(scan).not.toHaveBeenCalled();
   });
 
-  it('withholds a passage-wide reading on a length stop, even when a whole section precedes the unfinished member', async () => {
+  it('keeps complete sections backed by a recovered finding when either array is interrupted', async () => {
     const sections = JSON.stringify([section]);
     const claims = JSON.stringify([basic]);
     const partialClaim = open + '{"version":1,"sections":' + sections + ',"claims":[' + JSON.stringify(basic) + ',{"who":"unfin';
     const partialSection = open + '{"version":1,"claims":' + claims + ',"sections":[' + JSON.stringify(section) + ',{"kind":"vo';
     for (const raw of [frame([basic], { sections: [section] }), partialClaim, partialSection]) {
-      expect(await decode(raw, true)).toMatchObject({ status: 'read', cutoff: true, completeClaims: 1, sections: [], claims: [expect.any(Object)] });
+      expect(await decode(raw, true)).toMatchObject({ status: 'read', cutoff: true, completeClaims: 1, sections: [section], claims: [expect.any(Object)] });
     }
+  });
+
+  const anchored = { kind: 'movement', text: 'The cut to ‘saucer’ interrupts an awkward silence.', sentences: ['F1:S1'] };
+  const opening = open + '{"version":1,"sections":[';
+
+  it('keeps completed directly anchored prose across length stops before any complete finding', async () => {
+    const prefix = opening + JSON.stringify(anchored);
+    for (const tail of ['', ',', ',{"kind":"voice","text":"unfinished', ']', '],', '],"cla', '],"claims":', '],"claims":[',
+      '],"claims":[{"sentences":["F1:S1"],"reading":"unfinished']) {
+      expect(await decode(prefix + tail, true)).toMatchObject({
+        status: 'read', cutoff: true, completeClaims: 0, dropped: 0, sections: [{ ...anchored, claims: [] }], claims: []
+      });
+    }
+    for (const partial of [opening, opening + '{"kind":"movement"']) {
+      expect(await decode(partial, true)).toMatchObject({ status: 'failed', reason: 'cutoffEmpty' });
+    }
+    expect(await decode(opening + JSON.stringify(section), true)).toMatchObject({ status: 'failed', reason: 'allInvalid' });
+    for (const cut of [false, true]) {
+      expect(await decode(prefix + ']}' + end, cut)).toMatchObject({ status: 'read', cutoff: cut, sections: [{ ...anchored, claims: [] }] });
+    }
+  });
+
+  it('keeps independent report prose when findings are cut or rejected, resolving every declared ordinal exactly', async () => {
+    const linked = { ...section, claims: [2], sentences: ['F1:S2'], text: 'The echo of ‘saucer’ reaches the letter.' };
+    const sections = [anchored, linked, { ...section, kind: 'weight', claims: [1], sentences: ['F1:S1'] },
+      { ...section, kind: 'voice', claims: [3] }];
+    const partial = opening + sections.map(s => JSON.stringify(s)).join(',') + '],"claims":[null,' + JSON.stringify(basic) + ',{"measure":"twin"';
+    expect(await decode(partial, true)).toMatchObject({
+      status: 'read', cutoff: true, dropped: 1, droppedSections: 2, completeClaims: 2, claims: [expect.any(Object)],
+      sections: [{ ...linked, claims: [1] }, { ...anchored, claims: [] }]
+    });
+    for (const bad of [null, { ...basic, who: 'the brilliant narrator' }, { ...basic, measure: 'twin' }]) {
+      expect(await decode(frame([bad], { sections }))).toMatchObject({
+        status: 'read', cutoff: false, completeClaims: 1, dropped: 1, droppedSections: 3,
+        sections: [{ ...anchored, claims: [] }], claims: []
+      });
+    }
+  });
+
+  it('rejects malformed or foreign direct anchors and quotes outside the cited sentence spans', async () => {
+    const invalid = [null, ['S1'], [1], ['F1:S0'], ['F2:S1'], ['F1:S100'], ['F1:S1', 'F1:S1'], ['F1:S2', 'F1:S1'],
+      Array(PROMPT_BUDGETS.cadence.listen.claimSentences * PROMPT_BUDGETS.cadence.listen.safetyMultiple + 1).fill('F1:S1')];
+    const sections = [
+      ...invalid.map(sentences => ({ ...anchored, sentences, claims: [1] })),
+      { ...anchored, text: 'The cut to ‘letter’ interrupts the silence.' },
+      { ...anchored, text: 'The words ‘down. The Hatter’ run together.', sentences: ['F1:S1', 'F1:S2'] },
+      { ...anchored, claims: [] }
+    ];
+    expect(await decode(frame([basic], { sections }))).toMatchObject({
+      status: 'read', dropped: 0, droppedSections: sections.length - 1, sections: [{ ...anchored, claims: [] }]
+    });
+    expect(await decode(frame([basic], { sections: [{ ...section, sentences: [] }] }))).toMatchObject({ status: 'read', sections: [section] });
+    const clean = await decode(frame([], { sections: [anchored] }));
+    expect(clean).toMatchObject({ status: 'read', sections: [{ ...anchored, claims: [] }], claims: [] });
+    expect(clean).not.toHaveProperty('droppedSections');
   });
 });
 
@@ -181,6 +250,16 @@ it('drops false measures, invalid cites, unsuitable stances and missing fields, 
   expect(await decode(raw, false, { ...snapshot, sentences: [unknown, ...snapshot.sentences.slice(1)] })).toMatchObject({
     status: 'read', dropped: 17, ignoredFields: 2, claims: [{ evidence: 'Syllables · S2 8' }],
     droppedByReason: { measure: 8, citation: 6, malformed: 3 }
+  });
+});
+
+it('accepts compact findings without optional suggestions or lines and checks each supplied suggestion', async () => {
+  const { suggestion: _suggestion, line: _line, ...compact } = basic;
+  expect(await decode(frame([compact, { ...compact, stance: 'works-against' },
+    { ...compact, stance: 'works-against', suggestion: false }, { ...compact, suggestion: '' }]))).toMatchObject({
+    status: 'read', dropped: 2, droppedByReason: { malformed: 2 }, claims: [
+      { stance: 'serves', suggestion: null, line: null }, { stance: 'works-against', suggestion: null, line: null }
+    ]
   });
 });
 
