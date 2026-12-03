@@ -40,6 +40,7 @@ function corpusOf(sessions: WorkshopPersistedSessionV2[]) {
       await gate.hold;
       return sessions.find((session) => session.sessionId === sessionId);
     }),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string, sessionId: string) => {
       await gate.hold;
       return cursor === sessionId ? sessions.find((session) => session.sessionId === sessionId) : undefined;

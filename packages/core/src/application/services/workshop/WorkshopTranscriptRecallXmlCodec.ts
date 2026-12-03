@@ -356,7 +356,7 @@ class TranscriptRequestValidator {
     });
   }
 
-  private recent(value: string, ceiling = this.budgets.todoSessions): number {
+  private recent(value: string, ceiling = this.budgets.sessionWindow): number {
     const recent = RECENT.test(value) ? Number(value) : Number.NaN;
     if (!(recent >= 1 && recent <= ceiling)) {
       throw new Refusal('invalid-recent', 'recent');

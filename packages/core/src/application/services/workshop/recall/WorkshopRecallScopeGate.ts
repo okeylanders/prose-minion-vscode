@@ -47,7 +47,7 @@ export class WorkshopRecallScopeGate {
    */
   async open<L, T>(
     signal: AbortSignal | undefined,
-    list: (signal?: AbortSignal) => Promise<L>,
+    list: (signal: AbortSignal | undefined, scope: WorkshopRecallOpenScope) => Promise<L>,
     work: (scope: WorkshopRecallOpenScope, listing: L) => Promise<T>
   ): Promise<T | WorkshopRecallUnavailable> {
     throwIfRecallAborted(signal);
@@ -58,7 +58,7 @@ export class WorkshopRecallScopeGate {
     const opened = { liveSessionId: current.liveSessionId, generation: this.cache.generation };
     const scope: WorkshopRecallOpenScope = { ...opened, assertHolds: () => this.assertScope(opened) };
     try {
-      const listing = await list(signal);
+      const listing = await list(signal, scope);
       throwIfRecallAborted(signal);
       this.assertScope(scope);
       const result = await work(scope, listing);

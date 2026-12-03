@@ -212,32 +212,32 @@ export interface WorkshopRecallTodoCandidates {
   readonly candidates: readonly WorkshopRecallSessionSummary[];
   /** The newest `sessionLimit` of them. */
   readonly scanned: readonly WorkshopRecallSessionSummary[];
-  /** `<recent>`, else `todoSessions`. */
+  /** `<recent>`, else `sessionWindow`. */
   readonly sessionLimit: number;
   readonly match?: WorkshopRecallSessionMatchResult;
 }
 
 /**
  * Choose a to-do call's sessions (D6). Throws on a `<recent>` outside
- * 1–`todoSessions`, or on both `<recent>` and `<session>`: the codec
+ * 1–`sessionWindow`, or on both `<recent>` and `<session>`: the codec
  * refuses both first, so either is a programming error here.
  */
 export function todoCandidates(
   sessions: readonly WorkshopRecallSessionSummary[],
   request: WorkshopRecallTodosRequest,
   liveSessionId: string,
-  todoSessions: number
+  sessionWindow: number
 ): WorkshopRecallTodoCandidates | { readonly unknown: WorkshopRecallUnknownSession } {
   const { recent } = request;
-  if (recent !== undefined && (request.sessionId !== undefined || !Number.isSafeInteger(recent) || recent < 1 || recent > todoSessions)) {
-    throw new Error(`Invalid session-recall recent count ${recent}; it must be 1-${todoSessions}, without a session.`);
+  if (recent !== undefined && (request.sessionId !== undefined || !Number.isSafeInteger(recent) || recent < 1 || recent > sessionWindow)) {
+    throw new Error(`Invalid session-recall recent count ${recent}; it must be 1-${sessionWindow}, without a session.`);
   }
   const narrowed = narrowedSessions(sessions, request, liveSessionId);
   if ('unknown' in narrowed) {
     return narrowed;
   }
   const { sessions: candidates, match } = matchedSessions(narrowed.sessions, request.match);
-  const sessionLimit = recent ?? todoSessions;
+  const sessionLimit = recent ?? sessionWindow;
   return { candidates, scanned: candidates.slice(0, sessionLimit), sessionLimit, ...(match ? { match } : {}) };
 }
 

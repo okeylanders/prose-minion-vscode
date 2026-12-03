@@ -88,6 +88,7 @@ function corpusOf(sessions: WorkshopPersistedSessionV2[]) {
     availability: () => ({ available: true as const }),
     list: jest.fn(async () => ({ sessions: sessions.map(summary), truncated: false })),
     readNamed: jest.fn(async (sessionId: string) => sessions.find((session) => session.sessionId === sessionId)),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string, sessionId: string) =>
       (cursor === sessionId ? sessions.find((session) => session.sessionId === sessionId) : undefined)),
     listPage: jest.fn(async () => ({ entries: sessions.map((session) => ({ cursor: session.sessionId, summary: summary(session) })), remaining: 0 }))

@@ -74,6 +74,7 @@ class FakeSessionStore implements WorkshopRecallCorpusPort {
     };
   });
   /** The page's own file: here, the session by id (the cursor is its id). */
+  readonly openTodoCorpus = jest.fn(() => { throw new Error('Unexpected to-do scan'); });
   readonly readPagedSession = jest.fn(async (_cursor: string, sessionId: string) => this.readNamed(sessionId));
   readonly readNamed = jest.fn(async (sessionId: string) => {
     this.onRead?.(sessionId);
@@ -251,7 +252,7 @@ describe('WorkshopTranscriptRecallService', () => {
     });
 
     it('filters by participant, and caps the catalog while counting every match', async () => {
-      replaceBudgets({ catalogSessions: 2 });
+      replaceBudgets({ sessionWindow: 2 });
       for (const n of [1, 2, 3, 4]) {
         store.sessions.push({
           ...numbered(n),
@@ -342,7 +343,7 @@ describe('WorkshopTranscriptRecallService', () => {
       for (const n of [1, 2, 3]) {
         store.sessions.push(numbered(n));
       }
-      replaceBudgets({ searchSessions: 2 });
+      replaceBudgets({ sessionWindow: 2 });
 
       const result = await service.search({ query: 'lantern' });
 

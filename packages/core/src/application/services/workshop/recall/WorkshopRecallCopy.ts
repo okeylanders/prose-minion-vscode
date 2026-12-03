@@ -65,12 +65,15 @@ function unavailableReason(reason: WorkshopRecallUnavailable['reason']): string 
   }
 }
 
-export function recallUnknownSession(result: Pick<WorkshopRecallUnknownSession, 'sessionId' | 'liveSession'>): string {
+export function recallUnknownSession(result: Pick<WorkshopRecallUnknownSession, 'sessionId' | 'liveSession' | 'incompleteListing'>): string {
   return recallBody([recallUnknownSessionLine(result)]);
 }
 
 /** Why an id named nothing recall may read: the live room, or an id outside the corpus. */
-export function recallUnknownSessionLine(result: Pick<WorkshopRecallUnknownSession, 'sessionId' | 'liveSession'>): string {
+export function recallUnknownSessionLine(result: Pick<WorkshopRecallUnknownSession, 'sessionId' | 'liveSession' | 'incompleteListing'>): string {
+  if (result.incompleteListing) {
+    return `Session ${recallLabel(result.sessionId)} was not found in the files this lookup could identify. Other saved files were not checked.`;
+  }
   return result.liveSession
     ? `Session ${recallLabel(result.sessionId)} is the current session. Session recall reads other saved sessions only.`
     : `No saved session in this workspace has id ${recallLabel(result.sessionId)}. transcript.catalog lists the ids.`;

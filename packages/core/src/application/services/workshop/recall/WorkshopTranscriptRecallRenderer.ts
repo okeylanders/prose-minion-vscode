@@ -108,8 +108,12 @@ export function renderWorkshopRecallCatalog(
     ...(result.personaId ? [` that include ${workshopPersonaLabel(result.personaId)}`] : []),
     ...(result.match ? [` with a ${recallMatchWords(result.match)}`] : [])
   ].join(',');
-  if (result.sessions.length === 0) {
-    return recallBody([`No other saved Workshop sessions in this workspace${which}.`, ...recallListingNote(result.listingTruncated)]);
+  const listingNote = result.listingTruncated
+    ? ['Some workspace session files were not listed. The count covers the listed files only.']
+    : [];
+  if (result.matchingSessions === 0) {
+    const location = result.listingTruncated ? 'among the listed files' : 'in this workspace';
+    return recallBody([`No other saved Workshop sessions ${location}${which}.`, ...listingNote]);
   }
   const shown = result.sessions.length;
   return recallBody([
@@ -121,9 +125,9 @@ export function renderWorkshopRecallCatalog(
       ...catalogEntry(session, index + 1, options.now)
     ]),
     ...(shown < result.matchingSessions
-      ? ['', `Showing ${shown} of ${result.matchingSessions} ${result.match ? 'matching ' : ''}sessions; the rest are older.`]
+      ? ['', `Showing ${shown} of ${result.matchingSessions} ${result.match ? 'matching ' : ''}sessions. ${result.matchingSessions - shown} omitted.`]
       : []),
-    ...recallListingNote(result.listingTruncated)
+    ...listingNote
   ]);
 }
 

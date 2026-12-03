@@ -56,7 +56,7 @@ export class WorkshopTranscriptRecallCapability {
     throwIfRecallTurnAborted(this.turn.signal);
     switch (request.capability) {
       case 'transcript.catalog':
-        return runWorkshopRecallCatalog(this.recall, this.context, request);
+        return runWorkshopRecallCatalog(this.recall, this.context, request, window);
       case 'transcript.search':
         return runWorkshopRecallSearch(this.recall, this.context, request);
       case 'transcript.read':

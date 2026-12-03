@@ -34,7 +34,7 @@ export async function runWorkshopRecallTodos(
   if (!result.available || result.outcome === 'unknown-session') {
     return {
       result: recallFailedResult(request, rendered.content, result.available
-        ? { outcome: 'unknown-session', liveSession: result.liveSession }
+        ? { outcome: 'unknown-session', liveSession: result.liveSession, ...(result.incompleteListing && { truncated: true }) }
         : { outcome: 'unavailable', unavailableReason: result.reason })
     };
   }
@@ -57,8 +57,13 @@ export async function runWorkshopRecallTodos(
       notShownForSpace: rendered.notShownForSpace,
       omittedByItemLimit: bounds.omittedByItemLimit,
       ...recallScanCosts(bounds),
+      notScannedBySessionLimit: bounds.notScannedBySessionLimit,
+      notScannedByByteBudget: bounds.notScannedByByteBudget,
+      ...(bounds.unidentifiedByBudget && { unidentifiedByBudget: bounds.unidentifiedByBudget }),
+      ...(bounds.unidentifiedUnreadable && { unidentifiedUnreadable: bounds.unidentifiedUnreadable }),
       truncated: rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
-        bounds.notScannedBySessionLimit > 0 || bounds.notScannedByByteBudget > 0 || bounds.listingTruncated,
+        bounds.notScannedBySessionLimit > 0 || bounds.notScannedByByteBudget > 0 || bounds.listingTruncated ||
+        bounds.unreadableSessions > 0 || Boolean(bounds.unidentifiedByBudget || bounds.unidentifiedUnreadable),
       characters: rendered.content.length
     }
   };

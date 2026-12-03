@@ -89,8 +89,8 @@ export interface PromptBudgets {
     sessionIdCharacters: number;
     turnSelectionCharacters: number;
     turnRanges: number;
-    catalogSessions: number;
-    searchSessions: number;
+    /** Newest eligible saved sessions for catalog, search and to-dos; also the largest to-do `<recent>`. */
+    sessionWindow: number;
     /** Cold parsing for transcript.search. Cached documents cost nothing. */
     searchSourceBytes: number;
     /** Cold parsing for the other recall reads. */
@@ -113,8 +113,6 @@ export interface PromptBudgets {
      */
     readCharactersPerTurn: number;
     readsPerTurn: number;
-    /** `transcript.todos` (D6): the most sessions one call scans, and the largest `<recent>`. */
-    todoSessions: number;
     todoItems: number;
     /** The rendered list's hard cap; the renderer takes it as an overridable option. */
     todoCharacters: number;
@@ -955,8 +953,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sessionIdCharacters: 100,
     turnSelectionCharacters: 200,
     turnRanges: 10,
-    catalogSessions: 50,
-    searchSessions: 200,
+    sessionWindow: 200,
     searchSourceBytes: 256 * 1024 * 1024,
     readSourceBytes: 64 * 1024 * 1024,
     searchHits: 20,
@@ -966,7 +963,6 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     readSessions: 10,
     readCharactersPerTurn: 300_000,
     readsPerTurn: 10,
-    todoSessions: 50,
     todoItems: 60,
     todoCharacters: 16_000,
     todoMatchCharacters: 200,
