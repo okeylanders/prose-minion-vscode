@@ -252,6 +252,8 @@ import {
   WorkshopRenameBookmarkResultMessage,
   WorkshopRequestTurnPreviewMessage,
   WorkshopTurnPreviewMessage,
+  WorkshopFindInChatMessage,
+  WorkshopFindInChatResultMessage,
   WorkshopRequestEarlierTurnsMessage,
   WorkshopEarlierTurnsMessage,
   WorkshopRequestBookmarkPageMessage,
@@ -461,6 +463,7 @@ export type WebviewToExtensionMessage =
   | WorkshopOpenPinnedContextFileMessage
   | WorkshopRenameBookmarkMessage
   | WorkshopRequestTurnPreviewMessage
+  | WorkshopFindInChatMessage
   | WorkshopRequestEarlierTurnsMessage
   | WorkshopRequestBookmarkPageMessage
   | WorkshopCancelBookmarkPageMessage
@@ -570,6 +573,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopMessageAttachmentContentMessage
   | WorkshopReadInResourceContentMessage
   | WorkshopTurnPreviewMessage
+  | WorkshopFindInChatResultMessage
   | WorkshopEarlierTurnsMessage
   | WorkshopBookmarkPageMessage
   | WorkshopLiveBookmarksMessage

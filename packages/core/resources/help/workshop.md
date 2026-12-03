@@ -4,7 +4,7 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
-Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type.
+Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
 
 ## Pin a model to a session
 
@@ -103,6 +103,10 @@ Use **Side pane** in the Workshop header to fold or reveal the rail. The **Mater
 Bookmark a message to find it again. **Sessions → Bookmarks…** includes saved sessions as well as this room. Preview a bookmark, open its session, or use **Remember this** to create a project note. To-dos track actions from the discussion. A persona can read bookmarks visible to it. Open a bookmark on an older message and the thread loads the earlier turns back to it, then scrolls there; while it loads, press Escape on the bookmark to stop. A bookmark more than three pages of earlier turns back opens in a read-only preview instead.
 
 ## Earlier turns and saved sessions
+
+With the Workshop tab focused, press **Ctrl+F** (**⌘F** on macOS) to find a message anywhere in the open conversation. Type part of a word or phrase. Find ignores case and accents and searches your messages and persona replies, including replies in several parts. The count shows your position. Use the arrow buttons or **Enter** and **Shift+Enter** to move between matches. The current match has its own highlight.
+
+An older match loads into the thread when it is within three earlier pages. A match farther back opens in the read-only reader. If more than 200 turns match, narrow the query to reach the rest. Press **Escape** to close Find and return focus. The query belongs only to this view.
 
 At the top of a long conversation, press **Show earlier turns** to load the preceding page. The count tells you how many turns remain hidden. Repeat to reach the start of the thread. Earlier turns stay in the saved conversation and are available to export and recall while off screen.
 

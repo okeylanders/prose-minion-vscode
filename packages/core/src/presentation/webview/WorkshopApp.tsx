@@ -64,6 +64,8 @@ import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorks
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
 import { useWorkshopFileEditControls } from '@components/workshop/fileEdits/useWorkshopFileEditControls';
 import { useWorkshopEditOffers } from '@hooks/domain/workshop/useWorkshopEditOffers';
+import { WorkshopChatFindBar } from '@components/workshop/WorkshopChatFindBar';
+import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -303,6 +305,16 @@ export const WorkshopApp: React.FC = () => {
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
+  const pendingFindMove = React.useRef<string>();
+  const { cancelJump } = earlierTurns;
+  const cancelEarlierJump = React.useCallback(() => {
+    pendingFindMove.current = undefined;
+    cancelJump();
+  }, [cancelJump]);
+  const cancelFindMove = React.useCallback(() => {
+    if (pendingFindMove.current !== undefined) { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const find = useWorkshopFind(workshop.sessionReady ? workshop.roomRevision : undefined, cancelFindMove);
   const memoryManager = useWorkshopMemoryManager();
   const memorySuggestions = useWorkshopMemorySuggestions();
   const pinnedContext = useWorkshopPinnedContext({ attachments: workshop.contextAttachments, running: workshop.isRunning || workshop.wizardRunning });
@@ -515,6 +527,7 @@ export const WorkshopApp: React.FC = () => {
     fileEdits,
     editOffers,
     earlierTurns,
+    find,
     workshopRoom: workshop,
     workshopSessions,
     widgetHost,
@@ -1092,11 +1105,23 @@ export const WorkshopApp: React.FC = () => {
   // jump still loading (PR #281 P2): its late page must not take focus back,
   // nor its refusal open a reader. The pages already shown stay. Only the
   // jump's own outcome scrolls through `scrollToTurn` directly.
-  const { cancelJump: cancelEarlierJump } = earlierTurns;
-  const jumpToTurn = React.useCallback((turnId: string, label?: string): boolean => {
+  const { loadThrough: loadEarlierThrough, threadTurns } = earlierTurns;
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, source?: 'find'): boolean => {
     cancelEarlierJump();
-    return scrollToTurn(turnId, label);
-  }, [cancelEarlierJump, scrollToTurn]);
+    if (source === 'find' && !threadTurns.some(turn => turn.id === turnId)) {
+      pendingFindMove.current = turnId;
+      loadEarlierThrough({ turnId, label, source });
+      return false;
+    }
+    return scrollToTurn(turnId, label, source !== 'find');
+  }, [cancelEarlierJump, scrollToTurn, loadEarlierThrough, threadTurns]);
+  const landedFind = React.useRef<typeof find.current>();
+  React.useEffect(() => {
+    if (find.current && landedFind.current !== find.current) {
+      jumpToTurn(find.current.turnId, undefined, 'find');
+    }
+    landedFind.current = find.current;
+  }, [find.current, jumpToTurn]);
   const jumpAfterClosing = React.useCallback((turnId: string) => {
     cancelEarlierJump();
     scrollAfterClosing(turnId);
@@ -1123,9 +1148,12 @@ export const WorkshopApp: React.FC = () => {
   // scrolls there (ADR 2026-11-17 D6, amended 2026-11-18). The host's
   // `inWindow` decides; the thread is never searched to re-derive it. A jump
   // the host refuses (gone, or past `jumpPages`) opens the reader instead.
-  const { loadThrough: loadEarlierThrough, jumpOutcome: earlierJumpOutcome } = earlierTurns;
+  const { jumpOutcome: earlierJumpOutcome } = earlierTurns;
   const showInThreadThroughEarlier = React.useCallback(
-    (turnId: string, label?: string) => loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) }),
+    (turnId: string, label?: string) => {
+      pendingFindMove.current = undefined;
+      loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
+    },
     [loadEarlierThrough]
   );
   const openBookmark = React.useCallback(
@@ -1147,9 +1175,13 @@ export const WorkshopApp: React.FC = () => {
       return;
     }
     handledJumpSerial.current = earlierJumpOutcome.serial;
+    if (earlierJumpOutcome.source === 'find') {
+      if (pendingFindMove.current !== earlierJumpOutcome.turnId) { return; }
+      pendingFindMove.current = undefined;
+    }
     if (earlierJumpOutcome.kind === 'landed') {
       // The pages are drawn by now: the one jump path scrolls and focuses.
-      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
+      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label, earlierJumpOutcome.source !== 'find');
     } else {
       openTurnPreviewSheet(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
     }
@@ -1414,6 +1446,10 @@ export const WorkshopApp: React.FC = () => {
         onError={handleBoundaryError}
       >
         <div className="pm-ws-thread" ref={threadRef}>
+          {find.open && <WorkshopChatFindBar
+            inputRef={find.inputRef} query={find.query} countLabel={find.countLabel} canNavigate={find.canNavigate}
+            onQueryChange={find.changeQuery} onPrevious={find.previous} onNext={find.next} onClose={find.close}
+          />}
           {/* §1: the center view keys off SCOPE. Unchosen → the path
               chooser; open → the honest open-chat block (with the scope
               strip above it, which stays visible once an excerpt lands);
@@ -1489,6 +1525,8 @@ export const WorkshopApp: React.FC = () => {
           )}
 
           <WorkshopThread
+            findRootRef={threadRef}
+            findMatches={find.open ? { query: find.query, hits: find.hits, current: find.current } : undefined}
             hiddenTurns={workshop.hiddenTurns}
             earlier={earlierTurns.thread}
             turns={earlierTurns.threadTurns}

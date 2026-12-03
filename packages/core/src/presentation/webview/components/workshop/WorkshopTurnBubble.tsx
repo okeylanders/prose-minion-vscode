@@ -728,7 +728,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       ) : turn.editOfferAnswer ? (
         <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
       ) : (
-        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body pm-ws-find-markdown" />
       )}
     </>
   );
@@ -865,7 +865,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           renderPart={(content, index) => (
             <>
               {index === 0 && replyHead}
-              <MarkdownRenderer content={content} className="pm-ws-turn-body" />
+              <MarkdownRenderer content={content} className="pm-ws-turn-body pm-ws-find-markdown" />
               {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} part={index} />}
               {index === parts.length - 1 && replyFoot}
             </>

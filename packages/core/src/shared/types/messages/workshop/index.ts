@@ -17,6 +17,7 @@
 
 export * from './participants';
 export * from './bookmarks';
+export * from './findInChat';
 export * from './bookmarkBrowser';
 export * from './reactions';
 export * from './projectMemory';

@@ -132,6 +132,120 @@ describe('WorkshopApp — show earlier turns', () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  describe('Find in chat', () => {
+    const scroll = jest.fn();
+    let previousScroll: typeof HTMLElement.prototype.scrollIntoView;
+    beforeEach(() => {
+      previousScroll = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = scroll;
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      HTMLElement.prototype.scrollIntoView = previousScroll;
+      jest.useRealTimers();
+    });
+    const search = (input: HTMLElement, query: string) => {
+      fireEvent.change(input, { target: { value: query } });
+      act(() => jest.advanceTimersByTime(250));
+      return posted(MessageType.WORKSHOP_FIND_IN_CHAT).at(-1)!.payload;
+    };
+    const found = (request: { requestId: string; roomRevision: number }, hits: { turnId: string; matchCount: number }[], truncated = false) =>
+      deliver({ type: MessageType.WORKSHOP_FIND_IN_CHAT_RESULT, source: 'extension.workshop',
+        payload: { requestId: request.requestId, roomRevision: request.roomRevision, outcome: 'found', hits, truncated }, timestamp: 1 });
+
+    it('handles the focused composer shortcut before the workbench key forwarder on window', () => {
+      const relay = jest.fn((event: KeyboardEvent) => event.preventDefault());
+      window.addEventListener('keydown', relay);
+      try {
+        const composer = screen.getByRole('textbox');
+        composer.focus();
+        fireEvent.keyDown(composer, { key: 'g', ctrlKey: true });
+        expect(relay).toHaveBeenCalledTimes(1);
+        fireEvent.keyDown(composer, { key: 'f', ctrlKey: true });
+        expect(relay).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Find in chat' }));
+      } finally {
+        window.removeEventListener('keydown', relay);
+      }
+    });
+
+    it('walks occurrences in thread order, loads an earlier hit once and leaves typing focus in Find', () => {
+      const composer = screen.getByRole('textbox');
+      composer.focus();
+      fireEvent.keyDown(composer, { key: 'f', metaKey: true });
+      const input = screen.getByRole('textbox', { name: 'Find in chat' });
+      expect(document.activeElement).toBe(input);
+      const request = search(input, 'tea');
+      found(request, [{ turnId: 'turn-3', matchCount: 1 }, { turnId: 'turn-7', matchCount: 2 }], true);
+      expect(screen.getByText('1 of 3+ results')).toBeTruthy();
+      expect(asked()).toHaveLength(1);
+      expect(asked()[0].targetTurnId).toBe('turn-3');
+      answer(asked()[0], { page: page(1, 4) });
+      expect(scroll.mock.instances.at(-1)).toBe(bubble('turn-3'));
+      expect(document.activeElement).toBe(input);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(screen.getByText('2 of 3+ results')).toBeTruthy();
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(screen.getByText('3 of 3+ results')).toBeTruthy();
+      expect(scroll.mock.instances.at(-1)).toBe(bubble('turn-7'));
+      fireEvent.click(screen.getByRole('button', { name: 'Next result' }));
+      expect(asked()).toHaveLength(1);
+      expect(scroll.mock.instances.at(-1)).toBe(bubble('turn-3'));
+      fireEvent.keyDown(input, { key: 'Enter', shiftKey: true });
+      expect(screen.getByText('3 of 3+ results')).toBeTruthy();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      expect(screen.queryByRole('textbox', { name: 'Find in chat' })).toBeNull();
+      expect(document.activeElement).toBe(composer);
+      expect(JSON.stringify(vscode.setState.mock.calls)).not.toContain('"tea"');
+    });
+
+    it('drops superseded queries, late page refusals and answers after a room replacement', () => {
+      fireEvent.keyDown(document, { key: 'f', ctrlKey: true });
+      const input = screen.getByRole('textbox', { name: 'Find in chat' });
+      const superseded = search(input, 'first');
+      const current = search(input, 'next');
+      found(superseded, [{ turnId: 'turn-1', matchCount: 1 }]);
+      expect(asked()).toHaveLength(0);
+      found(current, [{ turnId: 'turn-1', matchCount: 1 }]);
+      const pending = asked()[0];
+      const replacing = search(input, 'last');
+      answer(pending, { error: 'Out of range.' });
+      expect(posted(MessageType.WORKSHOP_REQUEST_TURN_PREVIEW)).toHaveLength(0);
+      deliver(session({ roomRevision: 2 }));
+      found(replacing, [{ turnId: 'turn-1', matchCount: 2 }]);
+      expect(asked()).toHaveLength(1);
+      expect(screen.queryByRole('textbox', { name: 'Find in chat' })).toBeNull();
+    });
+
+    it('debounces edits, accepts Unicode code points, and ignores answers for another room or closed bar', () => {
+      fireEvent.keyDown(document, { key: 'f', ctrlKey: true });
+      const input = screen.getByRole('textbox', { name: 'Find in chat' });
+      fireEvent.change(input, { target: { value: 'provisional' } });
+      const query = '🪻'.repeat(200);
+      fireEvent.change(input, { target: { value: query + 'X' } });
+      expect(posted(MessageType.WORKSHOP_FIND_IN_CHAT)).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(250));
+      const requests = posted(MessageType.WORKSHOP_FIND_IN_CHAT);
+      expect(requests).toHaveLength(1);
+      const request = requests[0].payload;
+      expect(request.query).toBe(query);
+      found({ ...request, roomRevision: 2 }, [{ turnId: 'turn-1', matchCount: 1 }]);
+      expect(asked()).toHaveLength(0);
+      fireEvent.keyDown(input, { key: 'Escape' });
+      found(request, [{ turnId: 'turn-1', matchCount: 1 }]);
+      expect(asked()).toHaveLength(0);
+      expect(JSON.stringify(vscode.setState.mock.calls)).not.toContain(query);
+    });
+
+    it('opens the reader when the host says a current hit is beyond the bounded jump', () => {
+      fireEvent.keyDown(document, { key: 'f', ctrlKey: true });
+      const input = screen.getByRole('textbox', { name: 'Find in chat' });
+      found(search(input, 'tea'), [{ turnId: 'turn-1', matchCount: 1 }]);
+      answer(asked()[0], { error: 'The turn is too far back to load into the thread.' });
+      expect(posted(MessageType.WORKSHOP_REQUEST_TURN_PREVIEW).map(message => message.payload.turnId)).toEqual(['turn-1']);
+    });
+  });
+
   it('waits only on the provisional writer’s pill and enables the same button after commitment', () => {
     const old = { ...turn(5), messageAttachments: [{ id: 'ta-5', label: 'Selected Text', words: 3 }] };
     const fresh = { ...turn(7), messageAttachments: [{ id: 'ta-7', label: 'Selected Text', words: 2 }] };

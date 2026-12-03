@@ -76,6 +76,7 @@ import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
+import type { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import type { UseWorkshopEarlierTurnsReturn } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 
 export interface WorkshopAppMessageRouterDeps {
@@ -109,6 +110,7 @@ export interface WorkshopAppMessageRouterDeps {
   /** A pressed edit offer's answer (Reply Edit Actions Slice 3); absent reads as none. */
   editOffers?: Pick<UseWorkshopEditOffersReturn, 'handleResult' | 'noteSessionState'>;
   /** A long room's earlier turns (ADR 2026-11-17 D5); absent reads as none. */
+  find?: Pick<ReturnType<typeof useWorkshopFind>, 'handleResult' | 'handleRoomRevision'>;
   earlierTurns?: Pick<UseWorkshopEarlierTurnsReturn, 'handleEarlierTurns' | 'handleSessionState'>;
   widgetHost: UseWorkshopWidgetHostReturn;
   gesturePlayground: UseGesturePlaygroundReturn;
@@ -155,6 +157,7 @@ export function buildWorkshopAppMessageRoutes(
     fileEdits,
     editOffers,
     earlierTurns,
+    find,
     widgetHost,
     gesturePlayground,
     lexicalGravity,
@@ -187,6 +190,7 @@ export function buildWorkshopAppMessageRoutes(
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
       editOffers?.noteSessionState();
+      find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);
     },
     [MessageType.WORKSHOP_TURN]: (message) => {
@@ -243,6 +247,7 @@ export function buildWorkshopAppMessageRoutes(
       [MessageType.WORKSHOP_FILE_EDIT_PREVIEW_RESULT]: fileEdits.handlePreviewResult
     } : {}),
     ...(editOffers ? { [MessageType.WORKSHOP_EDIT_OFFER_RESULT]: editOffers.handleResult } : {}),
+    ...(find ? { [MessageType.WORKSHOP_FIND_IN_CHAT_RESULT]: find.handleResult } : {}),
     ...(earlierTurns ? { [MessageType.WORKSHOP_EARLIER_TURNS]: earlierTurns.handleEarlierTurns } : {}),
     [MessageType.WORKSHOP_MEMORY_ESTIMATE_RESULT]: projectMemory.handleEstimateResult,
     [MessageType.WORKSHOP_MEMORY_DRAFT_RESULT]: projectMemory.handleMemoryDraftResult,

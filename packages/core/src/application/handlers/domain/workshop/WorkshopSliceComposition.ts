@@ -24,6 +24,7 @@ import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/Workshop
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
+import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
@@ -89,6 +90,7 @@ export class WorkshopSliceComposition {
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
+  private readonly findInChatHandler: WorkshopFindInChatHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
@@ -324,6 +326,7 @@ export class WorkshopSliceComposition {
       sessionPersistence
     );
     // A long room's earlier turns (ADR 2026-11-17 D4): a read beside the preview, never behind the gate.
+    this.findInChatHandler = new WorkshopFindInChatHandler(session, sessionPersistence, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
       session, outputChannel, postMessage, sessionPersistence, host.editOfferRoomView
     );
@@ -486,6 +489,7 @@ export class WorkshopSliceComposition {
       this.createMutationRegistrar(router, 'WorkshopBookmarkHandler')
     );
     this.earlierTurnsHandler.registerRoutes(router);
+    this.findInChatHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.lightboxTileHandler.registerRoutes(

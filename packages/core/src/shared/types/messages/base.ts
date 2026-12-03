@@ -250,6 +250,10 @@ export enum MessageType {
   WORKSHOP_REQUEST_EARLIER_TURNS = 'workshop_request_earlier_turns',
   // eslint-disable-next-line @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours.
   WORKSHOP_EARLIER_TURNS = 'workshop_earlier_turns',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT = 'workshop_find_in_chat',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT_RESULT = 'workshop_find_in_chat_result',
   /* eslint-disable @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours; the rule's camelCase default predates the enum. */
   WORKSHOP_REQUEST_BOOKMARK_PAGE = 'workshop_request_bookmark_page',
   WORKSHOP_CANCEL_BOOKMARK_PAGE = 'workshop_cancel_bookmark_page',

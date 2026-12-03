@@ -48,8 +48,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | [#368](https://github.com/okeylanders/prose-minion-vscode/pull/368) | Merged | [15,893](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47202089264) |
 | 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | [#369](https://github.com/okeylanders/prose-minion-vscode/pull/369) | Merged | [15,917](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47205841134) |
 | 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` | [#370](https://github.com/okeylanders/prose-minion-vscode/pull/370) | Merged | [15,932](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47209210744) |
-| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` |  | In progress |  |
-| 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` |  | Not started |  |
+| 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` | [#371](https://github.com/okeylanders/prose-minion-vscode/pull/371) | Merged | [15,935](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47213168883) |
+| 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` |  | In progress |  |
 | 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` |  | Not started |  |
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` |  | Not started |  |
 | 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` |  | Not started |  |
@@ -77,6 +77,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 5 | Bind Remove all to the displayed context revision as well as the room revision. | A file attached while confirmation is pending must survive until the writer confirms the new set. |
 | 6 | Use the excerpt name or visible room label when branching from an unnamed room. | The new tab identifies its source even when the writer has never given it a session name. |
 | 7 | Report `file-unverified` if the configured pair resolves to a different host file at Apply, and tell the writer nothing was applied. | The pair still exists, but the new file differs from the one the writer approved. |
+| 11 | Limit each find query to 200 Unicode code points and return up to 200 matching turns. | A single host read can search the full ledger while bounding the request and the number of turn IDs sent back. |
 
 ## Rules
 

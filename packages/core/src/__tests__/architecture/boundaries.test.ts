@@ -83,6 +83,8 @@ const WORKSHOP_TODO_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTodoHandler.ts';
 const WORKSHOP_BOOKMARK_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopBookmarkHandler.ts';
+const WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopFindInChatHandler.ts';
 const WORKSHOP_EARLIER_TURNS_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEarlierTurnsHandler.ts';
 const WORKSHOP_REACTION_HANDLER_OWNER =
@@ -243,6 +245,11 @@ const WORKSHOP_ROUTE_OWNERS = [
     owner: WORKSHOP_BOOKMARK_HANDLER_OWNER,
     registration: 'direct',
     messageTypes: ['WORKSHOP_REQUEST_TURN_PREVIEW']
+  },
+  {
+    owner: WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_FIND_IN_CHAT']
   },
   {
     // A read (ADR 2026-11-17 D4): it writes nothing and joins no gate.
@@ -522,6 +529,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopExcerptScopeHandler',
   'WorkshopCreativeVariationsHandler',
   'WorkshopEarlierTurnsHandler',
+  'WorkshopFindInChatHandler',
   'WorkshopEditOfferHandler',
   'WorkshopFileEditHandler',
   'WorkshopGesturePlaygroundHandler',
@@ -2545,11 +2553,12 @@ describe('architectural boundaries', () => {
     // Highlight questions can be answered while the originating Workshop run is waiting.
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
-    expect(expectedOwnerPairs).toHaveLength(116);
+    // Find in Chat reads the open room directly.
+    expect(expectedOwnerPairs).toHaveLength(117);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(60);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(56);
+      .toHaveLength(57);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3260,6 +3269,7 @@ describe('architectural boundaries', () => {
       'creativeVariations.ts',
       'editOffers.ts',
       'fileEdits.ts',
+      'findInChat.ts',
       'gesturePlayground.ts',
       'highlights.ts',
       'index.ts',
