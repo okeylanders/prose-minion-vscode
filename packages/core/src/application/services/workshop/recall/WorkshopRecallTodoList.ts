@@ -246,6 +246,8 @@ function footerLines(result: Listed, notShownForSpace: number, firstCut: string 
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]
       : []),
+    ...(bounds.unidentifiedByBudget ? [`${recallCount(bounds.unidentifiedByBudget, 'additional file')} could not be identified within the reading budget.`] : []),
+    ...(bounds.unidentifiedUnreadable ? [`${recallCount(bounds.unidentifiedUnreadable, 'additional file')} could not be identified or checked for to-dos.`] : []),
     ...recallListingNote(bounds.listingTruncated),
     ...(bounds.sessionsWithoutMatchingTodos > 0
       ? [`${recallCount(bounds.sessionsWithoutMatchingTodos, 'scanned session')} had no to-do matching the filters.`]

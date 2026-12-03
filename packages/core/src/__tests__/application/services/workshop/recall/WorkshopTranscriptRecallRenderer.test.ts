@@ -385,9 +385,19 @@ describe('renderWorkshopRecallCatalog', () => {
       '   Host Cliff · participants Cliff',
       '   open conversation · last turn 9',
       '',
-      'Showing 2 of 7 sessions; the rest are older.',
-      'This workspace holds more session files than one listing reads; the oldest were not listed.'
+      'Showing 2 of 7 sessions. 5 omitted.',
+      'Some workspace session files were not listed. The count covers the listed files only.'
     ]);
+  });
+
+  it('distinguishes zero rows fitting from zero known matches in an incomplete listing', () => {
+    const emptyPage = { available: true, outcome: 'catalog', sessions: [], listingTruncated: true } as const;
+    const omitted = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 4 }, { now: NOW });
+    expect(omitted).toContain('Showing 0 of 4 sessions. 4 omitted.');
+    expect(omitted).not.toContain('No other saved Workshop sessions');
+    const empty = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 0 }, { now: NOW });
+    expect(empty).toContain('No other saved Workshop sessions among the listed files.');
+    expect(empty).toContain('The count covers the listed files only.');
   });
 
   it('says plainly when no session qualifies', () => {

@@ -98,6 +98,7 @@ function corpusOf(sessions: WorkshopPersistedSessionV2[]) {
     availability: () => ({ available: true as const }),
     list: jest.fn(async () => ({ sessions: sessions.map(summary), truncated: false })),
     readNamed: jest.fn(async (sessionId: string) => sessions.find((session) => session.sessionId === sessionId)),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string, sessionId: string) =>
       (cursor === sessionId ? sessions.find((session) => session.sessionId === sessionId) : undefined)),
     listPage: jest.fn(async (request: { after?: string; limit: number }) => {
@@ -133,6 +134,7 @@ function splitDuplicateCorpus(saved: WorkshopPersistedSessionV2[]): WorkshopReca
     readNamed: jest.fn(async (sessionId: string) => {
       throw new WorkshopNamedSessionIdentityConflictError(sessionId);
     }),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string) => files.find((file) => file.cursor === cursor)?.session),
     listPage: jest.fn(async (request: { after?: string; limit: number }) => {
       const left = files.filter((file) => request.after === undefined || file.cursor < request.after);

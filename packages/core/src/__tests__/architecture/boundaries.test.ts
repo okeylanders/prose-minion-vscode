@@ -1247,6 +1247,7 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',
   'WorkshopRecallTime.ts',
+  'WorkshopRecallTodoCorpus.ts',
   'WorkshopRecallTodoList.ts',
   'WorkshopRecallTodosOperation.ts',
   'WorkshopTranscriptRecallCapability.ts',

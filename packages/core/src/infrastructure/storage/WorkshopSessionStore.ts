@@ -9,6 +9,7 @@
  */
 
 import * as path from 'path';
+import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
 import { createHash, randomUUID } from 'crypto';
 import { PRIMARY_WORKSHOP_ROOM_ID, isNamedSessionFileName, roomIdFromWorkshopFile, workshopRoomFileName } from '@/application/services/workshop/WorkshopRoomSlot';
 import { hasSameWorkshopRecoveryContent } from '@/application/services/workshop/WorkshopSessionRecoveryEquality';
@@ -623,6 +624,22 @@ export class WorkshopSessionStore {
     };
   }
 
+  /** A to-do call has one allowance for every snapshot read, including legacy discovery. */
+  openTodoCorpus(byteBudget: number, check: () => void) {
+    const paths = this.requireAvailability();
+    return openWorkshopTodoCorpus({
+      fs: this.fileSystem, directory: paths.sessionsDirectory, byteBudget, check,
+      maximumFiles: this.limits.maximumFiles, maximumFileBytes: this.limits.maximumFileBytes,
+      maximumExactFileBytes: this.limits.maximumExactFileBytes,
+      index: async fileName => {
+        const indexPath = this.namedPath(paths, workshopSessionSearchIndexFileName(fileName));
+        const index = await this.readSearchIndex(indexPath, fileName).catch(() => undefined);
+        return index && workshopStoredSummaryFromSearchIndex(index);
+      },
+      decode: (bytes, fileName) => decodeSessionFile(bytes, fileName).session
+    });
+  }
+
   /** Saved filenames retain their creation date, so the three most recently updated rooms can be anywhere in the directory. */
   async listRecentNamed(signal?: AbortSignal): Promise<WorkshopStoredSessionSummary[]> {
     if (!this.availability().available) { return []; }
@@ -1104,9 +1121,7 @@ export class WorkshopSessionStore {
     try {
       this.assertExactFileSize(bytes.byteLength, displayName);
       observed?.(bytes);
-      const text = decoder.decode(bytes);
-      assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
-      return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
+      return decodeSessionFile(bytes, displayName);
     } catch (error) {
       if (error instanceof WorkshopSessionFileReadError) {
         throw error;
@@ -1152,23 +1167,25 @@ export class WorkshopSessionStore {
     expectedFullFileName: string
   ): Promise<WorkshopSessionSearchIndexV1 | undefined> {
     try {
-      const stat = await this.fileSystem.stat(filePath);
-      if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      const bytes = await this.fileSystem.readFile(filePath);
-      if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
+      return await this.readSearchIndex(filePath, expectedFullFileName);
     } catch (error) {
       if (!isMissingFileError(error)) {
         this.skip(displayName, errorMessage(error));
       }
       return undefined;
     }
+  }
+
+  private async readSearchIndex(filePath: string, expectedFullFileName: string): Promise<WorkshopSessionSearchIndexV1> {
+    const stat = await this.fileSystem.stat(filePath);
+    if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    const bytes = await this.fileSystem.readFile(filePath);
+    if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
   }
 
   private async writeSearchIndex(
@@ -1371,6 +1388,12 @@ export class WorkshopSessionStore {
   private skip(fileName: string, reason: string): void {
     this.log.appendLine(`[WorkshopSessionStore] Skipped ${fileName}: ${reason}`);
   }
+}
+
+function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {
+  const text = decoder.decode(bytes);
+  assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
+  return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
 }
 
 function compareSummariesNewestFirst(left: WorkshopStoredSessionSummary, right: WorkshopStoredSessionSummary): number {

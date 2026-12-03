@@ -55,8 +55,10 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
-    [/`<recent>` reads the newest N sessions that `<match>` and `<persona>` keep, at most ([\d,]+); without it, the newest ([\d,]+)\./,
-      [budgets.todoSessions, budgets.todoSessions]],
+    [/The catalog, search and to-do list each consider up to the newest ([\d,]+) eligible saved sessions\./,
+      [budgets.sessionWindow]],
+    [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, the limit is ([\d,]+)\./,
+      [1, budgets.sessionWindow, budgets.sessionWindow]],
     // transcript.bookmarks (ADR 2026-11-05 D3).
     [/`<recent>` reads the newest N saved sessions, at most ([\d,]+); without it, the newest ([\d,]+)\./,
       [budgets.bookmarkSessions, budgets.bookmarkSessions]],
@@ -74,6 +76,15 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     const match = pattern.exec(prose);
     expect(match).not.toBeNull();
     expect(match!.slice(1).map(number)).toEqual(expected);
+  });
+
+  it('teaches the shared saved-session window and the allowed recent range in Workshop help', () => {
+    const help = fs.readFileSync(path.resolve(__dirname, '../../../resources/help/workshop.md'), 'utf8');
+    const sessions = help.split('## Earlier turns and saved sessions\n')[1]?.split('\n## ')[0];
+    expect(sessions).toContain(
+      `Session search, the session catalog and open to-do lookups each consider the newest ${budgets.sessionWindow} saved sessions`
+    );
+    expect(sessions).toContain(`the most recent 1–${budgets.sessionWindow} sessions`);
   });
 
   it('quotes no number it does not pin', () => {

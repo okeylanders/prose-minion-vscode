@@ -1413,6 +1413,16 @@ sessions:
   `WORKSHOP_CAPABILITY_OPERATIONS`; the compiler then requires a case in
   `workshopCapabilityFamily()` and every family switch. A switch that can
   return `undefined` carries an explicit `never` default.
+- **One saved-session window.** Search, open to-dos and the catalog admit
+  the newest matching sessions through `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`
+  (200). The to-do call's optional `recent` runs from 1 to that limit.
+  `bookmarkSessions` keeps its own bound. To-do reads stay within
+  `readSourceBytes` and report the actual number of sessions scanned if
+  they stop short. The catalog fits complete newest-first rows to half the
+  available input tokens, including the omission notice in the estimate.
+  With no window estimate, the session count still bounds the list.
+  Count known matching sessions omitted by either limit and report a
+  truncated source listing separately.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
