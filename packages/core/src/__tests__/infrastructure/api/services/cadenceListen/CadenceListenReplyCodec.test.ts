@@ -149,16 +149,16 @@ describe('checked passage sections', () => {
 
   it('retains descriptive editorial prose and applies figure, local quotation and length checks', async () => {
     const invalid = ['Three weak beats carry it.', 'The awkward silence lasts ٣.', 'The awkward three weak beats linger.',
-      'The stress trails x / x.', 'The word “saucer” returns.', 'The word ‘unwritten’ returns.',
+      'The stress trails x / x.', 'The word “Duchess” returns.', 'The word ‘unwritten’ returns.',
       'The word ‘Duchess’ returns.', 'The word ‘saucer returns.'];
     const { sectionWords, safetyMultiple } = PROMPT_BUDGETS.cadence.listen;
     const words = Array(sectionWords * safetyMultiple).fill('quiet').join(' ');
     const result = await decode(frame([basic], { sections: [
       ...invalid.map(text => ({ ...section, text })),
-      { ...section, kind: 'voice', text: 'The sharp cut to ‘saucer’ makes the silence awkward.' }, { ...section, text: words + ' again' }
+      { ...section, kind: 'voice', text: 'The sharp cut from “Rabbit” to “saucer” makes the silence awkward.' }, { ...section, text: words + ' again' }
     ] }));
     expect(result).toMatchObject({ status: 'read', dropped: 0, sections: [
-      { ...section, text: words + '…' }, { ...section, kind: 'voice', text: 'The sharp cut to ‘saucer’ makes the silence awkward.' }
+      { ...section, text: words + '…' }, { ...section, kind: 'voice', text: 'The sharp cut from “Rabbit” to “saucer” makes the silence awkward.' }
     ] });
     expect(scan).not.toHaveBeenCalled();
   });
@@ -292,7 +292,7 @@ it('fences each model-written field before publishing or scanning a proposed lin
 });
 
 it('checks quoted source spans in the passage and rejects an invented, partial or double-quoted quotation', async () => {
-  const quoted = ['The word ‘saucer’ returns.', 'The word ‘invented’ returns.', 'The word ‘saucer returns.', 'The word “saucer” returns.'];
+  const quoted = ['The word ‘saucer’ returns.', 'The word ‘invented’ returns.', 'The word ‘saucer returns.', 'The word “Duchess” returns.'];
   expect(await decode(frame(quoted.map(reading => ({ ...basic, reading }))))).toMatchObject({
     status: 'read', claims: [{ reading: quoted[0] }], dropped: 3, droppedByReason: { quoted: 3 }
   });

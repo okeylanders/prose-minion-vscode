@@ -36,7 +36,7 @@ export function cadenceListenPhrasingFault(text: string): CraftFlagPhrasingFault
 
 /** Passage-level editorial prose can describe an awkward silence or a cut. Its figures still belong to the host. */
 export function cadenceListenReportFault(text: string): CraftFlagPhrasingFault | undefined {
-  if (/["“”„«»]/u.test(text)) { return 'quoted'; }
+  // Report quotations are verified against the section's cited sentences by the decoder.
   return /\p{Nd}/u.test(text) || countPhrase.test(text) || map.test(text) ? 'figure' : undefined;
 }
 

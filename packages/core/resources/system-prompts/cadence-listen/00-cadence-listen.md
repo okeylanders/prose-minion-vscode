@@ -85,9 +85,10 @@ In every section's `text` and each finding's `moment`, `who`, `reading`
 and `suggestion`, describe the sound in ordinary words. Leave digits,
 stress maps and all counts of syllables, beats, breaths and other measures
 to the host. A count about the scene, such as two gestures, can stand.
-Describe a possibility in the writer's hands. Avoid grading, praise,
-commands and double quotation marks. Say a sentence could close on her
-name. A suggested `line` keeps the digit and double-quotation fences.
+Describe a possibility in the writer's hands. Avoid grading, praise and
+commands. A section can quote a short phrase exactly as it appears in its
+cited sentence. In a detailed finding, avoid double quotation marks. Say
+a sentence could close on her name. A suggested `line` keeps the digit and double-quotation fences.
 
 The host checks count words and measure nouns in sections and findings.
 A count word before a measure noun, including with an adjective between
