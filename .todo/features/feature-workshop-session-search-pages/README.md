@@ -1,9 +1,17 @@
-# Feature #55: Session Search Continues Past Its Limits
+# Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01). Small to medium.
+**Status:** Idea, decided (Okey, 2026-12-01; widened to to-dos on 2026-12-03, with the catalog as Ada's lean). Small to medium.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
+
+## Widened on 2026-12-03: open to-dos hit the same wall
+
+> Okey, with a persona's reply that said "The lookup scanned 50 of 142 saved sessions, so older open to-dos may exist": "Looks like the open todos is being limited to 50 sessions. It should have the same limits as the session search and pagination if needed."
+
+- **`transcript.todos`** reads the newest `todoSessions` (50) sessions, and lists at most `todoItems` (60) to-dos (`WorkshopRecallCorpusSelection.ts`, `WorkshopRecallTodoList.ts`).
+- **`transcript.catalog`** lists the newest `catalogSessions` (50) sessions, with the same gap.
+- **None of the three recall reads can continue** past its limit.
 
 ## What exists
 
@@ -17,6 +25,13 @@
 
 ## Idea
 
+**For all three reads:**
+- **One session limit.** `transcript.todos` and `transcript.catalog` read the same newest window as search: 200 sessions, from one shared number in `PROMPT_BUDGETS.workshopRecall`, so the limits can't drift apart again.
+- **Every read pages** by the shared rule, as below.
+- **`transcript.todos` also pages its items** past `todoItems` within a window, so a window with more open to-dos than one page holds continues too.
+
+**For search, as decided on 2026-12-01:**
+
 - **A `<page>` continuation through the shared rule** (`workshopCapabilityPage`, as `memory.catalog` and `resource.catalog` page). Each page is the next window of `searchSessions` older sessions, with up to `searchHits` hits.
 - **The result says what it covered,** for example "Searched sessions 1–200 of 640, newest first". The next page's whole call is written exactly when a later window exists.
 - **Every continuation decodes as written;** the recall prompt sync test follows them.
@@ -28,10 +43,15 @@
 |---|---|---|
 | SP1 | Page by sessions (older windows), by hits (beyond 20), or both? | By sessions. It's what the limits cut off. Hits stay ranked within a window. |
 | SP2 | Does the writer's own session browser search need paging too? | Separate. It lists through the store's `listPage` already; check its search on its own. |
+| SP3 | Do to-dos get the same limit and paging as search? | **Yes** (Okey, 2026-12-03). |
+| SP4 | Does the catalog get them too? | Yes (Ada's lean, the same rule): it has the same 50-session limit. |
 
 ## Completion criteria
 
 - [ ] A search over more sessions than one window continues with `<page>`, with no session searched twice or skipped (tests).
+- [ ] `transcript.todos` reads the same window as search, and continues past it and past `todoItems`, with no to-do repeated or skipped (tests).
+- [ ] `transcript.catalog` reads the same window, and continues past it (test).
+- [ ] One shared session limit in `PROMPT_BUDGETS` serves all three reads (test).
 - [ ] Every continuation decodes as written, held by the sync test.
 - [ ] The help section on recall mentions paging.
 - [ ] Logs carry counts only.
