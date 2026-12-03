@@ -80,7 +80,7 @@ Several of these notes still carry their build-time status line (for example
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
-| Cadence: the Scansion Report (Okey, 2026-12-03) | The **Cadence orchestrator** (Fable, `session_01UrwceuXwgVfc9mMgeCMpxi`) settles with Okey what the Scansion Report is: a writing-tool-style report with context and guides, running the measure in the background. It then builds it on `epic/cadence-scansion-report` → `release/v2.18.0`, and decides #359's fate. |
+| Cadence: the Scansion Report (Okey, 2026-12-03) | Target settled with Okey ([scansion-report.md](feature-read-aloud-cadence/scansion-report.md), SR1–SR9): a `scansion` writing-tool focus (tools menu, Workshop tools, a persona's analysis call) plus a Cadence-tab button. The host measures first and writes every figure; revisions and variations are included; Listen stays. Built on `epic/cadence-scansion-report`; its PR goes into `release/v2.18.0` (queued for review) once #359 lands. #359 is with a sub-session Okey delegated. Astra is paused. Orchestrator: `session_01UrwceuXwgVfc9mMgeCMpxi`. |
 
 ## ⏳ Not started
 
