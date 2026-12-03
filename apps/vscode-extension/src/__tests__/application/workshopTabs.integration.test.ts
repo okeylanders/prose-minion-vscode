@@ -1254,6 +1254,75 @@ describe.each([
       }
     });
 
+    it('uses the initiating room for picker changes while another tab follows the Workshop setting', async () => {
+      const setting = 'example/workshop-default';
+      const selected = 'example/room-choice';
+      const preferences = { assistant: { [selected]: { serviceTier: 'fast', reasoningEffort: 'high' } } };
+      const update = jest.fn();
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) => {
+            if (section === 'proseMinion' && key === 'assistantModel') {
+              return setting;
+            }
+            if (section === 'proseMinion' && key === 'modelRunPreferences') {
+              return preferences;
+            }
+            return config.get(key, fallback);
+          },
+          update
+        } as vscode.WorkspaceConfiguration;
+      });
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
+      try {
+        OpenRouterModels.clearCache();
+        fetch.mockImplementation(async (url, init) => {
+          if (String(url).endsWith('/models')) {
+            /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter response fields. */
+            return Response.json({ data: [
+              { id: setting, name: 'Workshop default' },
+              { id: selected, name: 'Room choice', reasoning: { mandatory: true, supported_efforts: ['low', 'high'] } }
+            ] });
+          }
+          if (String(url).endsWith('/endpoints')) {
+            return Response.json({ data: { endpoints: [{ service_tier: 'standard' }, { service_tier: 'priority' }] } });
+          }
+          /* eslint-enable @typescript-eslint/naming-convention */
+          return offline(url, init);
+        });
+        const room = await open('newWorkshopTab', 'An oar rested on the bank.');
+        const other = await open('newWorkshopTab', 'A bell sounded over the water.');
+        const displayed = () => {
+          const model = room.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
+            .at(-1)!.payload.effectiveModel!;
+          return {
+            roomRevision: room.snapshot().roomRevision, pinned: true,
+            modelId: model.modelId, serviceTier: model.serviceTier, reasoningEffort: model.reasoningEffort,
+            settingModelId: model.settingModelId, settingServiceTier: model.settingServiceTier,
+            settingReasoningEffort: model.settingReasoningEffort
+          };
+        };
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, displayed());
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...displayed(), pick: { modelId: selected } });
+        expect(room.snapshot().pinnedModel).toEqual({ modelId: selected, serviceTier: 'fast', reasoningEffort: 'high' });
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...displayed(), pick: { modelId: selected, preferences: { reasoningEffort: 'low' } } });
+        expect(room.snapshot().pinnedModel).toEqual({ modelId: selected, serviceTier: 'fast', reasoningEffort: 'low' });
+        await other.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(other.snapshot().pinnedModel).toBeUndefined();
+        expect(other.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.effectiveModel)
+          .toMatchObject({ modelId: setting, pinned: false });
+        expect(update.mock.calls.filter(([key]) => key === 'assistantModel' || key === 'modelRunPreferences')).toEqual([]);
+      } finally {
+        configuration.mockRestore();
+        fetch.mockImplementation(offline);
+        OpenRouterModels.clearCache();
+      }
+    });
+
     it('refreshes stale Pin and Unpin choices when another tab changes the Workshop setting', async () => {
       const first = 'anthropic/claude-sonnet-5';
       const second = 'openai/gpt-5.6-terra';

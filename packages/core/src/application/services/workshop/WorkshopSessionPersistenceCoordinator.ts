@@ -7,6 +7,7 @@
  */
 
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -656,13 +657,19 @@ export class WorkshopSessionPersistenceCoordinator {
     request: WorkshopSetModelPinMessage['payload'],
     readEffectiveModel: () => WorkshopEffectiveModel,
     runActive: () => boolean,
-    prepareEffectiveModel?: () => Promise<void>
+    prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>,
+    readPick?: WorkshopModelPickReader
   ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
-      await prepareEffectiveModel?.();
+      const pick = request.pick;
+      if (pick !== undefined && (!request.pinned || !this.session.getPinnedModel() ||
+        typeof pick?.modelId !== 'string' || !pick.modelId.trim() || pick.modelId !== pick.modelId.trim())) {
+        return 'model-changed';
+      }
+      await prepareEffectiveModel?.(pick?.modelId);
       if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
       // Read the authoritative tuple after metadata work and commit in the
@@ -676,6 +683,20 @@ export class WorkshopSessionPersistenceCoordinator {
         return 'model-changed';
       }
       if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
+      if (pick) {
+        const current = this.session.getPinnedModel();
+        const next = current && readPick?.(pick, current);
+        if (!next) {
+          return 'model-changed';
+        }
+        if (current.modelId === next.modelId && current.serviceTier === next.serviceTier &&
+          current.reasoningEffort === next.reasoningEffort) {
+          return 'unchanged';
+        }
+        this.session.setPinnedModel(next);
+        this.markDirty('model-pin');
+        return 'updated';
+      }
       if (request.pinned === choice.pinned) return 'unchanged';
       const choiceChanges = choice.modelId !== choice.settingModelId ||
         (choice.serviceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard') ||

@@ -1078,10 +1078,16 @@ while Workshop features are under active development. Follow [ADR
   the model. Keep the group’s accessible name `Options for {model}` and
   the radio group names `Speed and price` and `Reasoning`.
 
-- The picker stores speed tier and reasoning effort in
+- Settings and unpinned room pickers store speed tier and reasoning effort in
   `proseMinion.modelRunPreferences`, keyed by scope and model id.
   A room without a pin follows the Workshop scope. Pinning copies the
   effective model id, tier and effort into the session's `pinnedModel`.
+  In a pinned room, picking a model copies its saved Workshop speed and
+  reasoning, with Standard and the model’s default reasoning as fallbacks.
+  Speed & price and Reasoning edits in that picker update the corresponding
+  pin field. Keep the Workshop model setting and its saved preferences intact.
+  Bind each edit to the initiating room revision and pin, and recheck both
+  under the session operation gate before applying it.
   Rewind retains the room's current pin and Branch copies it. A model-only
   pin uses Standard and the model's default reasoning. An unavailable pin
   requires the writer to unpin before sending. [Room controls ADR](docs/adr/2026-11-29-workshop-room-controls.md)

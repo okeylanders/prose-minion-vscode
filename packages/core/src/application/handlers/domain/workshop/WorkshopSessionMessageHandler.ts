@@ -7,6 +7,7 @@
  */
 
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 import { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport, WorkshopBranchDraftMessage, WorkshopUiActions } from '@handlers/MessageHandlerContracts';
@@ -97,11 +98,12 @@ export class WorkshopSessionMessageHandler {
     router: MessageRouter,
     registerMutation: WorkshopMutationRouteRegistrar,
     readEffectiveModel: () => WorkshopEffectiveModel,
-    prepareEffectiveModel?: () => Promise<void>
+    prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>,
+    readPickedModel?: WorkshopModelPickReader
   ): void {
     registerMutation(MessageType.WORKSHOP_REFRESH_CONTEXT_FILES, this.handleRefreshContextFiles.bind(this));
     registerMutation(MessageType.WORKSHOP_SET_MODEL_PIN, (message: WorkshopSetModelPinMessage) =>
-      this.handleSetModelPin(message, readEffectiveModel, prepareEffectiveModel));
+      this.handleSetModelPin(message, readEffectiveModel, prepareEffectiveModel, readPickedModel));
     registerMutation(MessageType.WORKSHOP_RESET_SESSION, this.handleResetSession.bind(this), 'new');
     registerMutation(MessageType.WORKSHOP_REWIND_SESSION, this.handleRewindSession.bind(this), 'rewind');
     registerMutation(MessageType.WORKSHOP_BRANCH_SESSION, this.handleBranchSession.bind(this), 'branch');
@@ -134,11 +136,12 @@ export class WorkshopSessionMessageHandler {
   private async handleSetModelPin(
     message: WorkshopSetModelPinMessage,
     readEffectiveModel: () => WorkshopEffectiveModel,
-    prepareEffectiveModel?: () => Promise<void>
+    prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>,
+    readPickedModel?: WorkshopModelPickReader
   ): Promise<void> {
     try {
       const outcome = await this.persistence.setModelPin(
-        message.payload, readEffectiveModel, () => !!this.options.activeRunLabel(), prepareEffectiveModel
+        message.payload, readEffectiveModel, () => !!this.options.activeRunLabel(), prepareEffectiveModel, readPickedModel
       );
       if (outcome === 'run-active') {
         this.options.reportError('Wait for the reply to finish before changing the model pin.');

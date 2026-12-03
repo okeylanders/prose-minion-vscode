@@ -265,7 +265,7 @@ export interface WorkshopRoomActions {
   todoAction: (action: WorkshopTodoAction) => void;
   cancelRun: () => void;
   requestSession: () => void;
-  setModelPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
+  setModelPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode, pick?: WorkshopSetModelPinMessage['payload']['pick']) => void;
   clearError: () => void;
   handleSessionState: (message: WorkshopSessionStateMessage) => void;
   handleTurn: (message: WorkshopTurnMessage) => void;
@@ -400,15 +400,20 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     [vscode]
   );
 
-  const setModelPinned = React.useCallback((pinned: boolean, unpinMode?: WorkshopUnpinMode) => {
-    if (!effectiveModel || effectiveModel.pinned === pinned) {
+  const setModelPinned = React.useCallback((
+    pinned: boolean, unpinMode?: WorkshopUnpinMode, pick?: WorkshopSetModelPinMessage['payload']['pick']
+  ) => {
+    if (!effectiveModel || (pick ? !effectiveModel.pinned : effectiveModel.pinned === pinned)) {
       return;
     }
     const { modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort } = effectiveModel;
-    modelPinIntent.current = { pinned, effectiveModelId: pinned ? modelId : settingModelId };
+    modelPinIntent.current = pick?.preferences ? undefined : {
+      pinned, effectiveModelId: pick?.modelId ?? (pinned ? modelId : settingModelId)
+    };
     setModelPinAnnouncement('');
     const payload: WorkshopSetModelPinMessage['payload'] = {
       roomRevision, pinned, modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort,
+      ...(pick && { pick }),
       ...(!pinned && unpinMode && { unpinMode })
     };
     post(MessageType.WORKSHOP_SET_MODEL_PIN, payload);

@@ -645,6 +645,11 @@ export interface WorkshopPinnedModel extends ModelRunPreferences {
   modelId: string;
 }
 
+export interface WorkshopModelPick {
+  modelId: string;
+  preferences?: ModelRunPreferences;
+}
+
 export type WorkshopUnpinMode = 'confirmed' | 'unavailable';
 
 export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPreferences & {
@@ -655,6 +660,8 @@ export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPref
   /** The model on the chip and the setting shown when the writer acted. */
   modelId: string;
   settingModelId: string;
+  /** A pinned picker action. A row edit names exactly one preference of the displayed pin. */
+  pick?: WorkshopModelPick;
   /** Model-changing Unpin requires fresh confirmation or a still-unavailable pin. */
   unpinMode?: WorkshopUnpinMode;
 }> {
