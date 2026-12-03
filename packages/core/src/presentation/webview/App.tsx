@@ -287,6 +287,7 @@ export const App: React.FC = () => {
           onClose={settings.close}
           vscode={vscode}
           modelsSettings={modelsSettings}
+          cadenceRunning={cadence.listenRun !== 'idle'}
           tokensSettings={tokensSettings}
           tokenTracking={tokenTracking}
           contextPathsSettings={contextPathsSettings}

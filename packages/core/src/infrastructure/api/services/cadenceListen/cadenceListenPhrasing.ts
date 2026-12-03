@@ -34,5 +34,11 @@ export function cadenceListenPhrasingFault(text: string): CraftFlagPhrasingFault
     (countPhrase.test(text) || map.test(text) ? 'figure' : undefined);
 }
 
+/** Passage-level editorial prose can describe an awkward silence or a cut. Its figures still belong to the host. */
+export function cadenceListenReportFault(text: string): CraftFlagPhrasingFault | undefined {
+  // Report quotations are verified against the section's cited sentences by the decoder.
+  return /\p{Nd}/u.test(text) || countPhrase.test(text) || map.test(text) ? 'figure' : undefined;
+}
+
 /** A suggested sentence is prose the model offers. It has only the quote and digit fences. */
 export const cadenceLineForbidden = (text: string): boolean => /[\p{Nd}"“”„«»]/u.test(text);

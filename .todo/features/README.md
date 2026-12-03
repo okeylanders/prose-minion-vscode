@@ -80,7 +80,7 @@ Several of these notes still carry their build-time status line (for example
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
-| Cadence: the Scansion Report (Okey, 2026-12-03) | The **Cadence orchestrator** (Fable, `session_01UrwceuXwgVfc9mMgeCMpxi`) settles with Okey what the Scansion Report is: a writing-tool-style report with context and guides, running the measure in the background. It then builds it on `epic/cadence-scansion-report` → `release/v2.18.0`, and decides #359's fate. |
+| Cadence: the Scansion Report (Okey, 2026-12-03) | Target settled with Okey ([scansion-report.md](feature-read-aloud-cadence/scansion-report.md), SR1–SR9): a `scansion` writing-tool focus (tools menu, Workshop tools, a persona's analysis call) plus a Cadence-tab button. The host measures first and writes every figure; revisions and variations are included; Listen stays. Built on `epic/cadence-scansion-report`; its PR goes into `release/v2.18.0` (queued for review) once #359 lands. #359 is with a sub-session Okey delegated. Astra is paused. Orchestrator: `session_01UrwceuXwgVfc9mMgeCMpxi`. |
 
 ## ⏳ Not started
 
@@ -112,6 +112,9 @@ Several of these notes still carry their build-time status line (for example
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | Small to medium; decided (HX1–HX3 as leaned). **On hold, to be built with the next conveniences bundle** (Okey, 2026-12-03). [Kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md) ready as one sprint. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
 | 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | Small to medium. F1–F4 open, with leans. A candidate for the next bundle. | [find in chat](feature-workshop-find-in-chat/README.md) |
 | 60 | Personas search the open room, with a results card and "take me to your message" | Medium | Medium. P1–P4 open, with leans. Shares #59's search and jump. | [persona room search](feature-workshop-persona-room-search/README.md) |
+| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
+| 62 | Generate a song from an excerpt (for fun) | Low | Medium, later. After #61; likely waits on #5. | [song from excerpt](feature-song-from-excerpt/README.md) |
+| 63 | A Memory board tab: sticky notes grouped by memory kind | Medium | Medium. M1–M4 open; a short Fable design pass first. Pairs with #49. | [memory board](feature-memory-board-tab/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
