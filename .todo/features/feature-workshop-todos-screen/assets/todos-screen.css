@@ -1,0 +1,64 @@
+/* ============================================================
+   PROPOSED: the rules the To-dos screen would add
+   (styles/workshop/session.css, beside the Bookmarks screen's).
+   Plain CSS on the frame's tokens; nothing above the Chromium
+   114 floor.
+   ============================================================ */
+
+/* The status filter: a radio group of chips under the toolbar. */
+[data-pm-surface="workshop"] .pm-ws-todoscreen-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-filter > span { color: var(--pm-faint); font: 9.5px var(--pm-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-filter button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-pill); background: var(--pm-surface-2); color: var(--pm-muted); font: 600 11.5px var(--pm-sans); cursor: pointer; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-filter button[aria-checked="true"] { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-filter button small { font: 11px var(--pm-mono); color: inherit; opacity: 0.8; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-coverage { color: var(--pm-text-2); font-size: 12px; }
+
+/* A row: the status mark, the to-do's own words, where it came from. */
+[data-pm-surface="workshop"] .pm-ws-todoscreen-mark { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-tile); background: var(--pm-surface-3); color: var(--pm-accent-hi); }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-row-closed .pm-ws-todoscreen-mark { color: var(--pm-dim); }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-row .pm-ws-session-row-title { align-items: flex-start; flex-wrap: wrap; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-row .pm-ws-session-row-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; line-height: 1.35; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-row-closed .pm-ws-session-row-title strong { color: var(--pm-muted); text-decoration: line-through; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-badge-quiet { border-color: var(--pm-border-2); background: transparent; color: var(--pm-muted); }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-details { margin-top: 8px; padding: 9px 11px; border-left: 2px solid var(--pm-border-2); background: var(--pm-inset); color: var(--pm-text-2); font-size: 12px; line-height: 1.5; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-details dt { color: var(--pm-dim); font: 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; padding-top: 2px; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-details dd { margin: 0; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-details > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-note { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; margin: 7px 0 0; color: var(--pm-text-2); font-size: 12px; line-height: 1.45; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-note-warn { color: var(--pm-amber); }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-link { padding: 0; border: 0; background: none; color: var(--pm-accent-hi); font: 600 11.5px var(--pm-sans); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+[data-pm-surface="workshop"] .pm-ws-todoscreen-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* The sketch for Q1: one screen, three tabs. */
+[data-pm-surface="workshop"] .pm-ws-marks-tabs { display: inline-flex; padding: 2px; margin-top: 10px; border-radius: var(--pm-r-input); background: var(--pm-surface-2); }
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: var(--pm-r-button); background: transparent; color: var(--pm-muted); font: 600 12px var(--pm-sans); padding: 7px 12px; }
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button[aria-selected="true"] { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body { margin: 0; padding: 24px 24px 40px; background: #0d0a08; color: #c9bbab; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; overflow: auto; }
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px; }
+.mk-modal { width: 1100px; }
+.mk-modal.mk-narrow { width: 440px; }
+.mk-modal .pm-ws-tools-modal { position: relative; width: 100%; height: auto; max-height: none; overflow: hidden; }
+.mk-modal .pm-ws-session-browser-layout { display: block; }
+.mk-modal .pm-ws-session-browser-scroll { overflow: visible; }
+.mk-narrow .pm-ws-session-sheet-head { padding: 18px 18px 12px; }
+.mk-narrow .pm-ws-session-sheet-head h2 { font-size: 20px; }
+.mk-narrow .pm-ws-session-browser-toolbar { flex-wrap: wrap; padding: 0 18px 12px; }
+.mk-narrow .pm-ws-session-browser-status { padding: 0 18px; }
+.mk-narrow .pm-ws-session-browser-scroll { padding: 8px 18px 18px; }
+.mk-narrow .pm-ws-session-browser-row { grid-template-columns: 38px minmax(0, 1fr); }
+.mk-narrow .pm-ws-session-row-actions { grid-column: 2; }
+.mk-narrow .pm-ws-todoscreen-actions { justify-content: flex-start; }
+.mk-narrow .pm-ws-session-sheet-foot { flex-wrap: wrap; }
+.mk-narrow .pm-ws-session-sheet-foot > span { flex-basis: 100%; }
+.mk-menu { display: flex; gap: 26px; align-items: flex-start; padding: 18px; background: var(--pm-bg); border: 1px solid #3a2c1f; border-radius: 8px; }
+.mk-menu figure { margin: 0; }
+.mk-menu figcaption { margin: 0 0 8px; color: var(--pm-dim); font: 10.5px var(--pm-mono); letter-spacing: .1em; text-transform: uppercase; }
+.mk-menu .pm-ws-sessions-menu { position: static; width: 300px; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
