@@ -116,6 +116,7 @@ export {
 export {
   WorkshopTranscriptRecallService
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
+export { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 export { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
 export { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
 export { ProjectMemoryLibrary } from '@/application/services/workshop/memory/ProjectMemoryLibrary';

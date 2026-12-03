@@ -118,6 +118,10 @@ Choose **Rewind to here** to remove later turns from the current room, or **Edit
 
 Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
 
+To find something in the room you have open, ask a persona, for example, “Find my message about the lighthouse in this conversation.” It can search your messages and the replies it could see, even if they are off screen. You can also ask it to search this conversation and your saved sessions together. The open conversation comes first. Its results stay between you and the persona you asked.
+
+Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
+
 Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. If a to-do lookup reaches its file-reading limit, it reports how many sessions it scanned. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.

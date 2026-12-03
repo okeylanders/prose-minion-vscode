@@ -20,7 +20,8 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
     case 'transcript.catalog':
       return `${speaker} is listing saved Workshop sessions…`;
     case 'transcript.search':
-      return `${speaker} is searching saved Workshop sessions for ${recallQuoted(request.query)}…`;
+      return `${speaker} is searching ${request.scope === 'all' ? 'this conversation and saved Workshop sessions' :
+        request.scope === 'current' ? 'this conversation' : 'saved Workshop sessions'} for ${recallQuoted(request.query)}…`;
     case 'transcript.read':
       return `${speaker} is reading ${request.sessions.length === 1 ? 'a saved session' : recallCount(request.sessions.length, 'saved session')}…`;
     case 'transcript.todos':
@@ -51,13 +52,13 @@ export function workshopTranscriptRecallStatusTicker(request: WorkshopTranscript
   }
 }
 
-/** Counts and ids only; ids and a query are bounded by the codec, and a query is quoted as JSON. */
+/** Diagnostics count search input. The query and snippets can contain the writer’s words. */
 export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTranscriptRecallRequest): string {
   switch (request.capability) {
     case 'transcript.catalog':
       return `persona=${request.personaId ?? 'any'}; matchChars=${request.match?.length ?? 0}`;
     case 'transcript.search':
-      return `query=${JSON.stringify(request.query)}; session=${request.sessionId ?? 'any'}; persona=${request.personaId ?? 'any'}`;
+      return `scope=${request.scope ?? 'saved'}; page=${request.page ?? 1}; queryChars=${request.query.length}; matchChars=${request.match?.length ?? 0}; session=${request.sessionId ?? 'any'}; persona=${request.personaId ?? 'any'}`;
     case 'transcript.read':
       // Ids as the persona wrote them, so a live pass can tell a garbled id from a shortened one (U2).
       return `sessions=${request.sessions.length}; ids=${request.sessions.map(({ sessionId }) => sessionId).join(',')}; ` +
@@ -92,6 +93,9 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         ...(request.personaId ? [`with ${workshopPersonaLabel(request.personaId)}`] : [])
       ].join(' ');
     case 'transcript.search':
+      if (request.scope === 'current' || request.scope === 'all') {
+        return `${recallQuoted(request.query)} in ${request.scope === 'current' ? 'this conversation' : 'this conversation and saved sessions'}`;
+      }
       return `${recallQuoted(request.query)}${request.sessionId ? ' in one session' : ''}`;
     case 'transcript.read': {
       const [first] = request.sessions;

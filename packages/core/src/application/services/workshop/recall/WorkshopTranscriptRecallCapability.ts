@@ -9,7 +9,8 @@
  * propagates.
  */
 
-import type { StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
+import { acceptWorkshopReadDelivery, type StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
+import { isWorkshopLiveSearchHit, WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD } from '@shared/types/workshopCapabilities';
 import type { LogSink } from '@/platform';
 import type { CapabilityContextWindow, CapabilityDeliveredSource } from '@orchestration/AgentRunContracts';
 import type {
@@ -36,6 +37,7 @@ export type { WorkshopTranscriptRecallTurnContext } from '@/application/services
 export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService, 'catalog' | 'search' | 'read' | 'todos' | 'bookmarks'>;
 
 export class WorkshopTranscriptRecallCapability {
+  private readonly liveSearchRefs = new Set<string>();
   private readonly sources = new WeakMap<WorkshopCapabilityResult, readonly CapabilityDeliveredSource[]>();
   private readonly context: WorkshopRecallOperationContext;
   private readonly reads: WorkshopRecallReadOperation;
@@ -57,8 +59,14 @@ export class WorkshopTranscriptRecallCapability {
     switch (request.capability) {
       case 'transcript.catalog':
         return runWorkshopRecallCatalog(this.recall, this.context, request, window);
-      case 'transcript.search':
-        return runWorkshopRecallSearch(this.recall, this.context, request);
+      case 'transcript.search': {
+        const result = await runWorkshopRecallSearch(this.recall, this.context, request, window);
+        const refs = deliveredLiveSearchRefs(result);
+        if (refs.length) {
+          (stageDelivery ?? acceptWorkshopReadDelivery)(() => refs.forEach(ref => this.liveSearchRefs.add(ref)));
+        }
+        return result;
+      }
       case 'transcript.read':
         return this.recorded(await this.reads.run(request, window, stageDelivery));
       case 'transcript.todos':
@@ -68,6 +76,10 @@ export class WorkshopTranscriptRecallCapability {
       default:
         return assertNeverRecallValue(request);
     }
+  }
+
+  wasCurrentSearchRefDelivered(ref: string): boolean {
+    return this.liveSearchRefs.has(ref);
   }
 
   /** Manifest rows for what a result put in context: none for a catalog, a search, or a failure. */
@@ -87,4 +99,12 @@ export class WorkshopTranscriptRecallCapability {
       `[WorkshopTranscriptRecallCapability] request=${this.turn.requestId} persona=${this.turn.personaId} ${line}`
     );
   }
+}
+
+/** Only whole, fitted rows in an admitted private search result are navigation evidence. */
+export function deliveredLiveSearchRefs(result: Pick<WorkshopCapabilityResult, 'status' | 'metadata'>): string[] {
+  if ((result.status !== 'success' && result.status !== 'partial')
+    || result.metadata?.[WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD] !== 'live-room-search') { return []; }
+  const hits = result.metadata.liveSearchHits;
+  return Array.isArray(hits) ? hits.filter(isWorkshopLiveSearchHit).map(hit => hit.ref) : [];
 }

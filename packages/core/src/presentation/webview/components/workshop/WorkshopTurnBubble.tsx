@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
 import { WorkshopTurnTime } from './WorkshopTurnTime';
@@ -129,6 +130,7 @@ interface WorkshopTurnBubbleProps {
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
   onHighlightAction?: WorkshopHighlightAction;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
   /** The reaction corner: its cluster and the "Add reaction" palette (ADR 2026-11-07 D8). */
   reactions?: WorkshopReactionControls;
   /** The footer's edit-offer chips, and the press's and answer's lines (ADR 2026-11-10 U1–U4). */
@@ -396,6 +398,7 @@ export const workshopPrivateThreadLabel = (instrument: string): string => `Priva
 
 export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(({
   turn,
+  roomSearchNavigation,
   writerName,
   quickActionToolId,
   quickActionsDisabled = false,
@@ -690,7 +693,9 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
               {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
             </ul>
           )}
-          <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+          {turn.capability.operation === 'transcript.search'
+            ? <WorkshopRoomSearchResults turn={turn} navigation={roomSearchNavigation} />
+            : <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />}
         </details>
       ) : parsedVariations ? (
         <div className="pm-ws-turn-body">
@@ -826,6 +831,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         {branchAction}
       </div>
       <WorkshopTurnFoot
+        roomSearchNavigation={roomSearchNavigation}
         onHighlightAction={onHighlightAction}
         turn={turn}
         offers={editOffers}

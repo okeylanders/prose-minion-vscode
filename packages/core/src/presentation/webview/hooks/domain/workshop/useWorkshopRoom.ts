@@ -255,7 +255,7 @@ export interface WorkshopRoomActions {
   quickAction: (toolId: WorkshopToolId, reportTurnId: string, label: string) => void;
   /** `selectedText`: the snapshot the composer's live Selected Text pill showed and the room it was drawn in, when it rides this send. */
   submissionPending: boolean;
-  sendMessage: (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number) => boolean;
+  sendMessage: (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number, onSubmitted?: (id: string, roomRevision: number) => void) => boolean;
   handleSendAcknowledged: (message: WorkshopSendAcknowledgedMessage) => void;
   seedComposerDraft: (text: string, keepDraft?: boolean) => void;
   selectPersona: (personaId: WorkshopPersonaId) => void;
@@ -615,7 +615,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   );
 
   const sendMessage = React.useCallback(
-    (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number) => {
+    (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number,
+      onSubmitted?: (id: string, roomRevision: number) => void) => {
       // The ref closes the gap before React rerenders or the host announces the running turn.
       if (activeSubmissionId.current || liveRunRef.current?.phase === 'streaming') {
         return false;
@@ -630,6 +631,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
         post(MessageType.WORKSHOP_SEND_MESSAGE, {
           text, roomRevision: room, submissionId: id, ...(selectedText && { selectedTextSnapshotId: selectedText.snapshotId })
         });
+        onSubmitted?.(id, room);
         return true;
       } catch {
         submittedDrafts.current.delete(id);

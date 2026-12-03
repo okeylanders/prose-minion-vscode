@@ -1,8 +1,8 @@
 /**
  * Session recall's engine (ADR 2026-10-05 §2, §4–§5, D6): catalog, search,
  * read, to-dos and bookmarks over the writer's other saved Workshop
- * sessions. Bookmarks alone also read the open room, through its read-only
- * port (ADR 2026-11-05 D1). It returns data,
+ * sessions. Bookmarks and scoped searches also read the open room through read-only
+ * ports (ADR 2026-12-03). It returns data,
  * never prose; the renderer writes the model-facing text, and a persona
  * capability is one consumer among several to come.
  *
@@ -22,6 +22,9 @@
  */
 
 import type { WorkshopPersonaId, WorkshopSessionScope } from '@messages';
+import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
+import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
+import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -153,6 +156,7 @@ export interface WorkshopTranscriptRecallServiceOptions {
    * room's bookmarks are reported unavailable.
    */
   liveRoom?: WorkshopLiveRoomBookmarks;
+  liveSearch?: WorkshopLiveRoomSearch;
 }
 
 interface RecallCorpus {
@@ -168,6 +172,7 @@ export class WorkshopTranscriptRecallService {
   private readonly loader: WorkshopRecallDocumentLoader;
   private readonly gate: WorkshopRecallScopeGate;
   private readonly pager: WorkshopRecallBookmarkPager;
+  private readonly liveSearch?: WorkshopLiveRoomSearch;
   private readonly liveRoom?: WorkshopLiveRoomBookmarks;
 
   constructor(
@@ -181,6 +186,7 @@ export class WorkshopTranscriptRecallService {
     this.cache = new WorkshopRecallDocumentCache(this.limits);
     this.pager = new WorkshopRecallBookmarkPager(corpus, this.limits, this.limits.unreadableSessionBytes, (line) => this.log(line));
     this.liveRoom = options.liveRoom;
+    this.liveSearch = options.liveSearch;
     this.gate = new WorkshopRecallScopeGate(corpus, scope, this.cache, (line) => this.log(line));
     this.loader = new WorkshopRecallDocumentLoader(
       corpus,
@@ -219,9 +225,15 @@ export class WorkshopTranscriptRecallService {
   }
 
   search(
-    request: { query: string; sessionId?: string; personaId?: WorkshopPersonaId },
-    signal?: AbortSignal
+    request: WorkshopRoomSearchRequest, signal?: AbortSignal, reader?: WorkshopCapabilityPrincipal
   ): Promise<WorkshopRecallSearchResult> {
+    if (request.scope === 'current' || request.scope === 'all') {
+      return searchWorkshopRoom(request, request.scope, this.scope, this.liveSearch, reader, signal, () => this.searchSaved(request, signal));
+    }
+    return this.searchSaved(request, signal);
+  }
+
+  private searchSaved(request: WorkshopRoomSearchRequest, signal?: AbortSignal): Promise<WorkshopRecallSearchResult> {
     const started = this.now();
     const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
     return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallSearchResult> => {
@@ -229,7 +241,7 @@ export class WorkshopTranscriptRecallService {
       if ('unknown' in narrowed) {
         return narrowed.unknown;
       }
-      const candidates = narrowed.sessions;
+      const { sessions: candidates } = matchedSessions(narrowed.sessions, request.match);
       const scanned = candidates.slice(0, budgets.sessionWindow);
       const loaded = await this.loader.loadAll(scanned, budgets.searchSourceBytes, corpus.scope, signal);
       const query = parseWorkshopRecallQuery(request.query);

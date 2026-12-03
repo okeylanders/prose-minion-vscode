@@ -71,6 +71,7 @@ import {
 import { assertWorkshopProjectMemoryDeliveryShape } from '@/application/services/workshop/session/WorkshopProjectMemoryDeliveryRecords';
 import { assertWorkshopReactionDeliveryShape } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
 import { assertWorkshopLocationsProposalShape } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
@@ -653,7 +654,7 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'todoStatusChanges',
       // A persona's context-paths card (ADR 2026-11-19 D27; additive).
       'locationsProposal',
-      'highlights',
+      'highlights', 'goToTurn',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
@@ -769,6 +770,14 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   }
   if (turn.locationsProposal !== undefined) {
     assertWorkshopLocationsProposalShape(turn.locationsProposal, `${path}.locationsProposal`, turn);
+  }
+  if (turn.goToTurn !== undefined) {
+    const at = `${path}.goToTurn`;
+    const target = exactObject(turn.goToTurn, at, ['ref']);
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+      || typeof target.ref !== 'string' || !parseWorkshopCurrentTurnRef(target.ref)) {
+      shapeError(at, 'a canonical current-room search ref on a persona reply');
+    }
   }
   if (turn.highlights !== undefined) {
     assertWorkshopHighlightRecord(turn, path);

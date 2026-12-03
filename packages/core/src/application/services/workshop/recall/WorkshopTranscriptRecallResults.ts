@@ -9,6 +9,7 @@ import type {
   WorkshopSessionScope
 } from '@messages';
 import type {
+  WorkshopLiveSearchHit,
   WorkshopRecallReadDetail,
   WorkshopRecallTodoSourceId,
   WorkshopRecallTodoStatusFilter
@@ -20,6 +21,7 @@ import type {
 } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallBookmark } from '@/application/services/workshop/recall/WorkshopRecallBookmarks';
 import type {
+  WorkshopRecallHit,
   WorkshopRecallMatchMode,
   WorkshopRecallQuery,
   WorkshopRecallSearchOutcome
@@ -116,6 +118,21 @@ export interface WorkshopRecallSearchBounds extends WorkshopRecallScanBounds {
   readonly notSearchedByByteBudget: number;
 }
 
+export interface WorkshopRecallRoomSearchPage {
+  readonly scope: 'current' | 'all';
+  readonly page: number;
+  readonly pages: number;
+  readonly pastEnd: boolean;
+  readonly next?: number;
+  readonly total: number;
+  readonly continuation?: string;
+  readonly liveTotal: number;
+  readonly liveAvailable: boolean;
+  readonly liveHits: readonly WorkshopLiveSearchHit[];
+  readonly savedRows: readonly { header: WorkshopRecallHeader; hit: WorkshopRecallHit }[];
+  readonly savedUnavailable?: WorkshopRecallUnavailable | WorkshopRecallUnknownSession;
+}
+
 export type WorkshopRecallSearchResult =
   | WorkshopRecallUnavailable
   | WorkshopRecallUnknownSession
@@ -128,6 +145,7 @@ export type WorkshopRecallSearchResult =
       readonly personaId?: WorkshopPersonaId;
       readonly sessionId?: string;
       readonly search: WorkshopRecallSearchOutcome;
+      readonly roomPage?: WorkshopRecallRoomSearchPage;
       readonly bounds: WorkshopRecallSearchBounds;
     };
 

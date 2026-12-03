@@ -1234,6 +1234,63 @@
   background: var(--pm-surface-2);
   overflow: hidden;
 }
+[data-pm-surface="workshop"] .pm-ws-room-search-rows {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  background: var(--pm-surface);
+  color: var(--pm-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-byline .pm-ws-turn-time {
+  max-width: 100%;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-snippet {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button > svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:hover:not(:disabled),
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:focus-visible {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-go-to-message:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:disabled,
+[data-pm-surface="workshop"] .pm-ws-go-to-message:disabled {
+  cursor: default;
+  color: var(--pm-muted);
+}
 [data-pm-surface="workshop"] .pm-ws-capability-artifact summary {
   display: flex;
   align-items: center;

@@ -125,6 +125,12 @@ describe('the Workshop\'s native tool-call translator', () => {
     expect(decode(operation, args)).toEqual({ kind: 'request', request: { capability: operation, ...request } });
   });
 
+  it('translates open-room search, saved filters and the shared page field', () => {
+    expect(decode('transcript.search', { query: 'tea party', scope: 'all', match: 'tea', session: SESSION, page: 2 }))
+      .toEqual({ kind: 'request', request: { capability: 'transcript.search', query: 'tea party',
+        scope: 'all', match: 'tea', sessionId: SESSION, page: 2 } });
+  });
+
   it('reads a name whose separators a provider changed, and no name outside the closed list', () => {
     expect(workshopNativeCallOperation('transcript_catalog')).toBe('transcript.catalog');
     expect(workshopNativeCallOperation('Dictionary_Full_Entry')).toBe('dictionary.full-entry');

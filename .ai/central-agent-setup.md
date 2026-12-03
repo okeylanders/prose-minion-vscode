@@ -1454,9 +1454,25 @@ sessions:
   - The fit and the fair shares live in `reads/` (`WORKSHOP_READS_MODULES`),
     not `recall/`. Recall may import `reads/`; `reads/` imports nothing of
     recall. See **Workshop File Reads**.
+- **Search the open room.** Search defaults to saved sessions. `current`
+  reads only the open conversation. `all` puts its hits before the bounded
+  saved results. Current-only calls refuse saved filters. Current and all
+  scopes page by the shared capability paging rule. Return only text the
+  asking participant can see, using Find in chat’s projection and the
+  full ledger. The types-only search port is implemented outside recall
+  and built in `extension.ts`. Every result with a live hit receives
+  `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`.
+- **Go to message.** A reply may cite one `current@{liveSessionId}/{turnId}`
+  copied from a search result delivered to that participant. The one-pass
+  reply-control extractor strips the trailer. Settlement checks the room,
+  result provenance, target and audience before the turn commits. The
+  resulting optional exact reference supports the chip after reload. A
+  fresh reply may scroll once if the writer has stayed in place since
+  sending. Opening a saved room or receiving an earlier page cannot replay
+  it. Both results and chips use the wrapped turn jump.
 - **Bookmarks and the open room** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md)).
-  `transcript.bookmarks` is the one operation that reads the open room, and
-  only its bookmarks, through `WorkshopLiveRoomBookmarks`: a types-only port
+  `transcript.bookmarks` reads open-room bookmarks through
+  `WorkshopLiveRoomBookmarks`, a types-only port
   in `recall/`, implemented by `WorkshopLiveRoomBookmarkReader` over the full
   ledger and built only in `extension.ts`. Recall never imports the session
   service or the reader. The port returns only bookmarks on turns the reader
@@ -1749,6 +1765,8 @@ frame, `memory.catalog`, or how readily personas suggest notes:
   while keeping the saved set available to Show again.
 
 ### Workshop Trailer Outcomes
+
+Go-to controls join the reply’s trailer outcomes. Count each eligible or dropped frame once and report closed reasons. Keep the query, snippet and reply text out of those diagnostics.
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D13–D15 and the D15 addendum (round two, item D; PR #276) when touching

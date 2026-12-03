@@ -1933,7 +1933,8 @@ export class WorkshopSessionService {
     serviceTiers?: WorkshopTurn['serviceTiers'],
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
     replyPartStarts?: readonly number[],
-    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit
+    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
+    goToTurn?: WorkshopTurn['goToTurn']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2061,6 +2062,9 @@ export class WorkshopSessionService {
       turn.locationsProposal = cloneWorkshopLocationsProposal(locationsProposal);
     }
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
+    if ((isHost || isGuest) && goToTurn) {
+      turn.goToTurn = { ref: goToTurn.ref };
+    }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).

@@ -25,6 +25,10 @@ export const WORKSHOP_TRAILER_OUTCOMES_FRAME_NOTE = 'From the host: what became 
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the recorded reasons' kebab-case words. */
 export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailerDropReason, string>> = Object.freeze({
+  'room-changed': 'it names a different conversation',
+  'turn-not-found': 'the message is no longer here',
+  'not-visible': 'the message is no longer visible to you',
+  'not-delivered': 'you did not receive that link in a search result',
   malformed: 'malformed',
   misplaced: 'not at the end of the reply',
   duplicate: 'a repeat of another in the same reply',
@@ -130,6 +134,11 @@ export function workshopTrailerOutcomeLines(
   todoRows: readonly Pick<WorkshopTodoStatusChange, 'state' | 'reason'>[] = []
 ): string[] {
   const lines: string[] = [];
+  if (outcomes.goTo) {
+    const { kept, dropped } = outcomes.goTo;
+    const parts = [...(kept ? ['1 shown as a message link'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply's message link: ${parts.join(', ')}.`);
+  }
   if (outcomes.highlights) {
     const { placed, closed, dropped, rejected } = outcomes.highlights;
     const parts = [`${placed} placed`,

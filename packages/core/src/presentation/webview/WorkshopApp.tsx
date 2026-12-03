@@ -66,6 +66,8 @@ import { useWorkshopFileEditControls } from '@components/workshop/fileEdits/useW
 import { useWorkshopEditOffers } from '@hooks/domain/workshop/useWorkshopEditOffers';
 import { WorkshopChatFindBar } from '@components/workshop/WorkshopChatFindBar';
 import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -305,14 +307,19 @@ export const WorkshopApp: React.FC = () => {
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
-  const pendingFindMove = React.useRef<string>();
+  const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
   const { cancelJump } = earlierTurns;
   const cancelEarlierJump = React.useCallback(() => {
-    pendingFindMove.current = undefined;
+    pendingSearchMove.current = undefined;
     cancelJump();
   }, [cancelJump]);
+  const cancelAutoPage = React.useCallback(() => {
+    if (pendingSearchMove.current?.automatic) { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const roomSearch = useWorkshopRoomSearchView(cancelAutoPage);
+  const { noteMovement, canJump, takeLanding } = roomSearch;
   const cancelFindMove = React.useCallback(() => {
-    if (pendingFindMove.current !== undefined) { cancelEarlierJump(); }
+    if (pendingSearchMove.current?.source === 'find') { cancelEarlierJump(); }
   }, [cancelEarlierJump]);
   const find = useWorkshopFind(workshop.sessionReady ? workshop.roomRevision : undefined, cancelFindMove);
   const memoryManager = useWorkshopMemoryManager();
@@ -527,6 +534,7 @@ export const WorkshopApp: React.FC = () => {
     fileEdits,
     editOffers,
     earlierTurns,
+    roomSearch,
     find,
     workshopRoom: workshop,
     workshopSessions,
@@ -618,6 +626,7 @@ export const WorkshopApp: React.FC = () => {
   useWorkshopThreadAutoscroll({
     threadRef,
     latestTurnId,
+    holdScroll: roomSearch.holdScroll,
     streamingContent: visibleStreamingReply.content,
     isRunning: workshop.isRunning,
     errorMessage: workshop.errorMessage
@@ -1106,15 +1115,25 @@ export const WorkshopApp: React.FC = () => {
   // nor its refusal open a reader. The pages already shown stay. Only the
   // jump's own outcome scrolls through `scrollToTurn` directly.
   const { loadThrough: loadEarlierThrough, threadTurns } = earlierTurns;
-  const jumpToTurn = React.useCallback((turnId: string, label?: string, source?: 'find'): boolean => {
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, source?: 'find' | 'room-search', automatic = false): boolean => {
+    if (!automatic) { noteMovement(); }
     cancelEarlierJump();
-    if (source === 'find' && !threadTurns.some(turn => turn.id === turnId)) {
-      pendingFindMove.current = turnId;
+    if (source && !threadTurns.some(turn => turn.id === turnId)) {
+      pendingSearchMove.current = { source, turnId, automatic };
       loadEarlierThrough({ turnId, label, source });
       return false;
     }
     return scrollToTurn(turnId, label, source !== 'find');
-  }, [cancelEarlierJump, scrollToTurn, loadEarlierThrough, threadTurns]);
+  }, [noteMovement, cancelEarlierJump, scrollToTurn, loadEarlierThrough, threadTurns]);
+  const jumpRoomRef = React.useCallback((ref: string, automatic = false) => {
+    const target = parseWorkshopCurrentTurnRef(ref);
+    if (target && canJump(ref)) { jumpToTurn(target.turnId, undefined, 'room-search', automatic); }
+  }, [canJump, jumpToTurn]);
+  const roomSearchNavigation = React.useMemo(() => ({ canJump, jump: jumpRoomRef }), [canJump, jumpRoomRef]);
+  React.useEffect(() => {
+    const ref = takeLanding();
+    if (ref) { jumpRoomRef(ref, true); }
+  }, [workshop.turns, takeLanding, jumpRoomRef]);
   const landedFind = React.useRef<typeof find.current>();
   React.useEffect(() => {
     if (find.current && landedFind.current !== find.current) {
@@ -1123,9 +1142,10 @@ export const WorkshopApp: React.FC = () => {
     landedFind.current = find.current;
   }, [find.current, jumpToTurn]);
   const jumpAfterClosing = React.useCallback((turnId: string) => {
+    noteMovement();
     cancelEarlierJump();
     scrollAfterClosing(turnId);
-  }, [cancelEarlierJump, scrollAfterClosing]);
+  }, [noteMovement, cancelEarlierJump, scrollAfterClosing]);
   // A reply's edit offers (ADR 2026-11-10 U1–U5): the chips ask through the hook; an answered chip and the
   // lines' links move focus on the thread's one scroll-and-focus path.
   const editOfferControls = React.useMemo<WorkshopEditOfferControls>(() => ({
@@ -1151,10 +1171,11 @@ export const WorkshopApp: React.FC = () => {
   const { jumpOutcome: earlierJumpOutcome } = earlierTurns;
   const showInThreadThroughEarlier = React.useCallback(
     (turnId: string, label?: string) => {
-      pendingFindMove.current = undefined;
+      noteMovement();
+      pendingSearchMove.current = undefined;
       loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
     },
-    [loadEarlierThrough]
+    [loadEarlierThrough, noteMovement]
   );
   const openBookmark = React.useCallback(
     (bookmark: WorkshopBookmarkSummary) => {
@@ -1175,9 +1196,10 @@ export const WorkshopApp: React.FC = () => {
       return;
     }
     handledJumpSerial.current = earlierJumpOutcome.serial;
-    if (earlierJumpOutcome.source === 'find') {
-      if (pendingFindMove.current !== earlierJumpOutcome.turnId) { return; }
-      pendingFindMove.current = undefined;
+    if (earlierJumpOutcome.source) {
+      const pending = pendingSearchMove.current;
+      if (pending?.source !== earlierJumpOutcome.source || pending.turnId !== earlierJumpOutcome.turnId) { return; }
+      pendingSearchMove.current = undefined;
     }
     if (earlierJumpOutcome.kind === 'landed') {
       // The pages are drawn by now: the one jump path scrolls and focuses.
@@ -1445,7 +1467,7 @@ export const WorkshopApp: React.FC = () => {
         }
         onError={handleBoundaryError}
       >
-        <div className="pm-ws-thread" ref={threadRef}>
+        <div className="pm-ws-thread" ref={threadRef} {...roomSearch.threadMovement}>
           {find.open && <WorkshopChatFindBar
             inputRef={find.inputRef} query={find.query} countLabel={find.countLabel} canNavigate={find.canNavigate}
             onQueryChange={find.changeQuery} onPrevious={find.previous} onNext={find.next} onClose={find.close}
@@ -1525,6 +1547,7 @@ export const WorkshopApp: React.FC = () => {
           )}
 
           <WorkshopThread
+            roomSearchNavigation={roomSearchNavigation}
             findRootRef={threadRef}
             findMatches={find.open ? { query: find.query, hits: find.hits, current: find.current } : undefined}
             hiddenTurns={workshop.hiddenTurns}
@@ -1708,7 +1731,8 @@ export const WorkshopApp: React.FC = () => {
           }}
           submissionPending={workshop.submissionPending}
           onSend={(text) => workshop.sendMessage(text, selectedText.sendSelection,
-            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined)}
+            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined,
+            roomSearch.noteSubmission)}
           onCancel={workshop.cancelRun}
           onOpenContext={openContext}
           onAttachToMessage={openMessageAttachSelector}

@@ -132,6 +132,109 @@ describe('WorkshopApp — show earlier turns', () => {
 
   afterEach(() => jest.clearAllMocks());
 
+  describe('room-search navigation', () => {
+    const scroll = jest.fn();
+    let originalScroll: typeof HTMLElement.prototype.scrollIntoView;
+    beforeEach(() => {
+      originalScroll = HTMLElement.prototype.scrollIntoView;
+      HTMLElement.prototype.scrollIntoView = scroll;
+      deliver(session({ liveSessionId: 'notebooks' }));
+    });
+    afterEach(() => { HTMLElement.prototype.scrollIntoView = originalScroll; });
+    const send = () => {
+      const composer = screen.getByRole('textbox');
+      fireEvent.change(composer, { target: { value: 'Take me to the tea table.' } });
+      fireEvent.keyDown(composer, { key: 'Enter' });
+      const { submissionId, roomRevision } = posted(MessageType.WORKSHOP_SEND_MESSAGE).at(-1)!.payload;
+      return { submissionId, roomRevision };
+    };
+    const reply = (n: number) => ({ ...turn(10), goToTurn: { ref: `current@notebooks/turn-${n}` } });
+    const deliveredReply = (turn: WorkshopTurn, writerSubmission?: { submissionId: string; roomRevision: number }) =>
+      deliver({ type: MessageType.WORKSHOP_TURN, source: 'extension.workshop', timestamp: 1, payload: { turn, writerSubmission } });
+
+    it('moves once for the originating send, skips replay and keeps the chip for an intentional return', () => {
+      const origin = send();
+      const received = reply(6);
+      deliveredReply(received, origin);
+      expect(scroll.mock.instances).toEqual([bubble('turn-6')]);
+      deliveredReply(received, origin);
+      deliver(session({ liveSessionId: 'notebooks', turns: [...turns(5, 8), received] }));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(bubble(received.id)).getByRole('button', { name: 'Go to message' }));
+      expect(scroll.mock.instances).toEqual([bubble('turn-6'), bubble('turn-6')]);
+    });
+
+    it.each(['wheel', 'keyboard', 'touch', 'scrollbar', 'blur'])('a writer’s %s movement keeps their place when the reply arrives', action => {
+      const origin = send();
+      const thread = document.querySelector<HTMLElement>('.pm-ws-thread')!;
+      Object.defineProperty(thread, 'scrollHeight', { configurable: true, value: 800 });
+      thread.scrollTop = 120;
+      if (action === 'wheel') { fireEvent.wheel(thread, { deltaY: -70 }); }
+      if (action === 'keyboard') { fireEvent.keyDown(thread, { key: 'PageUp' }); }
+      if (action === 'touch') { fireEvent.touchMove(thread); }
+      if (action === 'scrollbar') {
+        fireEvent.pointerDown(thread);
+        thread.scrollTop = 119;
+        fireEvent.scroll(thread);
+        fireEvent.pointerUp(thread);
+        thread.scrollTop = 120;
+      }
+      if (action === 'blur') { fireEvent(window, new Event('blur')); }
+      deliveredReply(reply(1), origin);
+      expect(asked()).toEqual([]);
+      expect(scroll).not.toHaveBeenCalled();
+      expect(thread.scrollTop).toBe(120);
+      fireEvent.click(screen.getByRole('button', { name: 'Go to message' }));
+      expect(asked().at(-1)?.targetTurnId).toBe('turn-1');
+    });
+
+    it('keeps normal following after the correlated stream cancels', () => {
+      const origin = send();
+      const payload = { domain: 'workshop', requestId: 'cancelled-send' };
+      deliver({ type: MessageType.STREAM_STARTED, source: 'extension.workshop', timestamp: 1, payload });
+      const thread = document.querySelector<HTMLElement>('.pm-ws-thread')!;
+      fireEvent.wheel(thread, { deltaY: -30 });
+      deliver({ type: MessageType.STREAM_COMPLETE, source: 'extension.workshop', timestamp: 2,
+        payload: { ...payload, content: '', cancelled: true } });
+      Object.defineProperty(thread, 'scrollHeight', { configurable: true, value: 800 });
+      deliveredReply(reply(1), origin);
+      expect(asked()).toHaveLength(0);
+      expect(thread.scrollTop).toBe(800);
+    });
+
+    it('ignores a replay, another tab’s fresh reply, and a send from a replaced room', () => {
+      const origin = send();
+      const received = reply(6);
+      deliver(session({ liveSessionId: 'notebooks', turns: [...turns(5, 8), received] }));
+      deliveredReply(received);
+      deliveredReply(received, { ...origin, submissionId: 'other-window' });
+      expect(scroll).not.toHaveBeenCalled();
+      deliver(session({ roomRevision: 2, liveSessionId: 'branch', turns: [...turns(5, 8), received] }));
+      deliveredReply(received, origin);
+      expect(scroll).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Go to message' }).hasAttribute('disabled')).toBe(true);
+    });
+
+    it('allows a manual jump made after sending to supersede the requested reply jump', () => {
+      const old = { ...reply(7), id: 'turn-10' };
+      deliver(session({ liveSessionId: 'notebooks', turns: [...turns(5, 8), old] }));
+      const origin = send();
+      fireEvent.click(screen.getByRole('button', { name: 'Go to message' }));
+      deliveredReply({ ...reply(1), id: 'turn-12' }, origin);
+      expect(scroll.mock.instances).toEqual([bubble('turn-7')]);
+      expect(asked()).toEqual([]);
+    });
+
+    it('cancels a pending automatic earlier page if the writer moves before it lands', () => {
+      deliveredReply(reply(1), send());
+      expect(asked()).toHaveLength(1);
+      fireEvent.wheel(document.querySelector('.pm-ws-thread')!);
+      answer(asked()[0], { page: page(1, 4) });
+      expect(scroll).not.toHaveBeenCalled();
+      expect(bubble('turn-1')).toBeNull();
+    });
+  });
+
   describe('Find in chat', () => {
     const scroll = jest.fn();
     let previousScroll: typeof HTMLElement.prototype.scrollIntoView;
