@@ -108,7 +108,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
 import type { ModelRunPreferences } from '@messages';
-import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -416,11 +416,15 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
-        prepareEffectiveModel: async () => {
+        prepareEffectiveModel: async pickedModelId => {
           const setting = this.readSettingModel();
           const pin = this.session.getPinnedModel();
-          await Promise.all([this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId)]);
+          await Promise.all([
+            this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId),
+            pickedModelId && this.prepareModel?.(pickedModelId)
+          ]);
         },
+        readPickedModel: (pick, pin) => workshopPickedModel(pick, pin, this.readModelPreferences),
         readEffectiveModel: () => this.readEffectiveRoomModel(),
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),

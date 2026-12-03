@@ -1,4 +1,5 @@
-import { resolveWorkshopEffectiveModel } from '@/application/services/workshop/WorkshopEffectiveModel';
+import * as capabilities from '@providers/ModelRunCapabilities';
+import { resolveWorkshopEffectiveModel, workshopPickedModel } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
@@ -117,6 +118,71 @@ describe('Workshop session model pin', () => {
     expect(read).toHaveBeenCalledTimes(1);
     expect(session.getPinnedModel()?.serviceTier).toBe(action === 'pin' ? undefined : 'fast');
     expect(session.readRoomRevision()).toBe(gesture.roomRevision);
+  });
+
+  it('stores the selected model’s Workshop preferences or defaults and edits just one pinned row', async () => {
+    const { coordinator, session, store } = setupCoordinator();
+    await coordinator.initialize();
+    session.setPinnedModel({ modelId, serviceTier: 'standard' });
+    const saved = { serviceTier: 'fast', reasoningEffort: 'high' } as const;
+    const readSaved = jest.fn((id: string) => id === 'test/pick' ? saved : {});
+    const metadata = jest.spyOn(capabilities, 'getCachedModelRunCapabilities').mockReturnValue({
+      tiers: ['standard', 'economy', 'fast'], reasoningEfforts: ['low', 'high'], mandatoryReasoning: true,
+      percentChange: {}, reducedPrecisionEconomy: false
+    });
+    try {
+      const read = projected(session);
+      const prepare = jest.fn(async () => undefined);
+      const pick = (model: string, preferences?: Parameters<typeof workshopPickedModel>[0]['preferences']) =>
+        coordinator.setModelPin({
+          ...read(), pinned: true, roomRevision: session.readRoomRevision(),
+          pick: { modelId: model, preferences }
+        }, read, idle, prepare, (action, pin) => workshopPickedModel(action, pin, readSaved));
+      expect(await pick('test/pick')).toBe('updated');
+      expect(prepare).toHaveBeenCalledWith('test/pick');
+      expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', ...saved });
+      expect(await pick('test/pick', { serviceTier: 'economy' })).toBe('updated');
+      expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'high' });
+      expect(await pick('test/pick', { reasoningEffort: 'low' })).toBe('updated');
+      expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'low' });
+      expect(await pick('test/pick')).toBe('unchanged');
+      expect(session.getPinnedModel()).toEqual({ modelId: 'test/pick', serviceTier: 'economy', reasoningEffort: 'low' });
+      expect(await pick('test/pick', { reasoningEffort: 'medium' })).toBe('model-changed');
+      expect(await pick('test/pick', { serviceTier: 'fast', reasoningEffort: 'high' })).toBe('model-changed');
+      expect(await pick('test/different', { serviceTier: 'fast' })).toBe('model-changed');
+      expect(readSaved.mock.calls).toEqual([['test/pick']]);
+      expect(saved).toEqual({ serviceTier: 'fast', reasoningEffort: 'high' });
+      expect(await pick('test/new')).toBe('updated');
+      await coordinator.flush();
+      expect((await store.readCurrent())?.workshop.pinnedModel)
+        .toEqual({ modelId: 'test/new', serviceTier: 'standard', reasoningEffort: 'low' });
+    } finally {
+      metadata.mockRestore();
+    }
+  });
+
+  it.each(['room', 'busy', 'unpin'] as const)('drops a pending pick after a %s change during metadata lookup', async change => {
+    const { coordinator, session } = setupCoordinator();
+    await coordinator.initialize();
+    session.setPinnedModel({ modelId });
+    const read = projected(session);
+    const gesture = { ...read(), roomRevision: session.readRoomRevision(), pick: { modelId: 'test/other' } };
+    let busy = false;
+    const readPick = jest.fn();
+    const outcome = await coordinator.setModelPin(gesture, read, () => busy, async () => {
+      if (change === 'room') {
+        session.reset();
+      }
+      if (change === 'busy') {
+        busy = true;
+      }
+      if (change === 'unpin') {
+        session.setPinnedModel(undefined);
+      }
+    }, readPick);
+    expect(outcome).toBe(change === 'room' ? 'room-changed' : change === 'busy' ? 'run-active' : 'model-changed');
+    expect(readPick).not.toHaveBeenCalled();
+    expect(session.getPinnedModel()).toEqual(change === 'busy' ? { modelId } : undefined);
   });
 
   it.each([null, modelId, {}, { modelId: '' }, { modelId: '   ' }, { modelId: ' padded ' },

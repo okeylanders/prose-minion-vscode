@@ -1,4 +1,5 @@
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
@@ -256,7 +257,8 @@ export interface WorkshopSliceCompositionDependencies {
  */
 export interface WorkshopSliceHostEffects {
   readEffectiveModel: () => WorkshopEffectiveModel;
-  prepareEffectiveModel?: () => Promise<void>;
+  prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>;
+  readPickedModel?: WorkshopModelPickReader;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (
