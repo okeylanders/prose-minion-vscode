@@ -12,14 +12,13 @@ export interface WorkshopWindowStats {
 }
 
 interface WorkshopComposerFooterProps extends WorkshopWindowStats {
-  hintId: string;
   recipientLabel: string;
   coldDescriptionId: string;
   cacheEstimate?: LabeledContextBudgetSnapshot['cacheEstimate'];
 }
 
 export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
-  hintId, coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
+  coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
 }) => {
   const remainingMs = useCacheRemainingMs(cacheEstimate?.estimatedCacheExpiresAt);
   const expired = remainingMs === 0;
@@ -39,9 +38,6 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
           coldDescriptionId={coldDescriptionId}
         />
       </span>
-      <p className="pm-ws-composer-hint" id={hintId}>
-        Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> for a new line
-      </p>
       <span className="pm-ws-foot-right">
         <WorkshopFooterStat label={`${WINDOW_TOKEN_USAGE_LABEL}: ${total}`}
           description={<>{explanation} <small>{breakdown}</small></>}>

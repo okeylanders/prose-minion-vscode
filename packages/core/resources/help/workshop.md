@@ -4,6 +4,8 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type.
+
 ## Pin a model to a session
 
 Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.

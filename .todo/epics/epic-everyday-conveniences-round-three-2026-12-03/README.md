@@ -32,8 +32,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 
 | # | Item | Okey's # | Branch | PR | Status |
 |---|---|---|---|---|---|
-| 0 | Runway and ADR amendments | | `sprint/conveniences-r3-00-runway` | | In review |
-| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | | Not started |
+| 0 | Runway and ADR amendments |  | `sprint/conveniences-r3-00-runway` | [#361](https://github.com/okeylanders/prose-minion-vscode/pull/361) | Merged |
+| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` |  | In progress |
 | 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | | Not started |
 | 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | | Not started |
 | 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | | Not started |

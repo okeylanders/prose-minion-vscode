@@ -208,6 +208,32 @@ describe('WorkshopComposer @ mentions', () => {
     expect(mentions.onAttach).not.toHaveBeenCalled();
   });
 
+  it('uses the editor newline command on the textarea selection with a mention active', () => {
+    const { input, type, props, mentions } = renderComposer();
+    type('compare @ali later');
+    input.focus();
+    input.setSelectionRange(12, 13);
+    fireEvent.select(input);
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    // jsdom has no editing commands. The Chromium harness checks the resulting text and Undo.
+    const command = jest.fn(() => {
+      expect(document.activeElement).toBe(input);
+      expect([input.selectionStart, input.selectionEnd]).toEqual([12, 13]);
+      return true;
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: command });
+    try {
+      const event = createEvent.keyDown(input, { key: 'Enter', altKey: true });
+      fireEvent(input, event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(command).toHaveBeenCalledWith('insertLineBreak');
+      expect(mentions.onAttach).not.toHaveBeenCalled();
+      expect(props.onSend).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+
   it('Browse project… opens the picker for this message and takes the typed @… out', () => {
     const { input, type, props, mentions } = renderComposer();
     type('look at @zz');
@@ -264,6 +290,7 @@ describe('WorkshopComposer @ mentions', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
 
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Enter', altKey: true, isComposing: true });
     expect(props.onSend).not.toHaveBeenCalled();
     expect(mentions.onAttach).not.toHaveBeenCalled();
     expect(input.value).toBe('@ali');
