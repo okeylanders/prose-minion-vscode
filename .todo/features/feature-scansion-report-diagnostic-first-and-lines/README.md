@@ -1,7 +1,7 @@
 # Feature #64: The Scansion Report Opens on Its Diagnostic and Cites Lines
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. L1–L4 open, with leans. Small. A follow-up to the Scansion Report ([PR #360](https://github.com/okeylanders/prose-minion-vscode/pull/360), in `release/v2.18.0`).
+**Status:** Decided (Okey, 2026-12-03: Ada's leans on L1–L4). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 14, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md). A follow-up to the Scansion Report ([PR #360](https://github.com/okeylanders/prose-minion-vscode/pull/360)).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -46,9 +46,9 @@
 5. **The light check never flags "line 42"** as a stated measure.
 6. **The prompt, help and worked example** move together, held by the existing Scansion sync tests.
 
-## Open questions
+## Decisions (Okey, 2026-12-03: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | L1 | Where does the light check's note go? | Right after the model's prose, before both tables. It comments on the prose, and the report still ends on Measured. |
 | L2 | Measured revisions before or after Measured? | Before, so the report ends on the longest footnote, as asked. Revisions still say "Compare with Measured". |

@@ -1,7 +1,7 @@
 # Tech debt: the Assistant tab's context bot never reads its source file
 
 **Date:** 2026-12-03
-**Status:** Open
+**Status:** Scheduled: [round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 13 (Okey, 2026-12-03), added by its [addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
 **Priority:** Medium. The context brief is written without the source document it was meant to read, and the model is told the file "could not be read". Since v2.6.0.
 **Found by:** Ada, reading the code while researching #65 (2026-12-03). Checked on `release/v2.18.0`. No test covers it.
 
