@@ -1,7 +1,7 @@
 # Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01; widened to to-dos on 2026-12-03, with the catalog as Ada's lean). Small to medium.
+**Status:** Decided (Okey, 2026-12-01; widened to to-dos on 2026-12-03, with the catalog as Ada's lean). Small to medium. **"One session limit" moves into [round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 9** (Okey, 2026-12-03): to-dos and the catalog read search's 200-session window from one shared number. Paging stays here, not started.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 

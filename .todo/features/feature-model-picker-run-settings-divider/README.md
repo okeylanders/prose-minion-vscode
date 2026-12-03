@@ -1,7 +1,7 @@
 # Feature #53: The Model Picker's Run Settings Stand Apart From the List
 
 **Date Identified:** 2026-12-01
-**Status:** Idea. Small styling change.
+**Status:** Idea. Small styling change. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 2 (kickoff 2026-12-03).
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "The divider to set the settings for the selected model in the model pick should pop more. It currently looks like part of the model list."
 

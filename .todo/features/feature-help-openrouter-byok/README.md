@@ -1,7 +1,7 @@
 # Feature: Help Explains Using an OpenAI or Claude Account Through OpenRouter's BYOK
 
 **Date Identified:** 2026-11-20
-**Status:** Idea. Small: one new help section, drafted below. Until [Model Providers](../feature-model-providers/README.md) adds direct connections, this is the answer.
+**Status:** Idea, drafted below. Small: one new help section. Until [Model Providers](../feature-model-providers/README.md) adds direct connections, this is the answer. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 10 (kickoff 2026-12-03).
 **Priority:** Medium. A persona asked "can I use my Claude account?" has no section to answer from.
 **Origin:** Okey, 2026-11-20
 
