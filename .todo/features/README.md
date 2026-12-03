@@ -81,27 +81,28 @@ Several of these notes still carry their build-time status line (for example
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
 | Cadence: the Scansion Report (Okey, 2026-12-03) | **Done in `release/v2.18.0`:** #359, the expanded Listen reading, and #360, the Scansion Report writing tool and the Cadence tab's button, approved by the release reviewer. Not yet done: a manual run in the Extension Development Host. Follow-up: [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) (Medium). |
-| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Kickoff ready for Astra** ([kickoff](../epics/epic-everyday-conveniences-round-three-2026-12-03/kickoff-prompt.md)). Ten slices on `epic/everyday-conveniences-round-three`, one release PR into `release/v2.18.0` through the release reviewer: #54, #53, #52, #50, #56, #38's rest, #58, #51, #55's one 200-session window, and #32. |
+| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Under way** (Astra). Slices 0–5 merged into `epic/everyday-conveniences-round-three` (PRs #361–#366); slice 6 in review (#367). Sixteen slices: [addendum one](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md) added #59 and #60 as 11 and 12; [addendum two](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md) added the context bot's source fix, #64, #65 and #66 as 13–16. One release PR into `release/v2.18.0` through the release reviewer. |
+| Designs for #3 + #18, #61, #63 and #49 (Okey, 2026-12-03) | **Fable designing**, one session, committing each design to its feature folder on `main` as it's finished, in that order. Each waits for Okey's approval. #49 is provisional until Okey confirms it's what "#47" meant. |
 
 ## ⏳ Not started
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
-| 3 | Helper drafts the session name | Medium | Small; N1–N4 decided. Pairs with 18. More useful with tabs: more rooms to tell apart. | [session name draft](feature-workshop-session-name-draft/README.md) |
+| 3 | Helper drafts the session name | Medium | **Fable designing** (2026-12-03). Small; N1–N4 decided. Pairs with 18. More useful with tabs: more rooms to tell apart. | [session name draft](feature-workshop-session-name-draft/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
 | 9 (Lightbox) | Several Lightbox tabs | Medium | Follow-up to the Workshop tabs epic. | [multiple tabs](feature-multiple-workshop-and-lightbox-tabs/README.md) |
 | 11 | Basic WYSIWYG Markdown editor | Medium | Large; ADR first. | [markdown writing editor](feature-markdown-writing-editor/README.md) |
 | 13+ | Lexical Gravity fix 4 and the helper's repair | — | Deferred pending recurrence. The existing repair passed its 30 regression tests on 2026-11-27. | [tech debt](../tech-debt/2026-11-09-lexical-gravity-reads-json-without-repair.md) |
 | 17 | Compaction that keeps the whole history | High | Epic. | [compaction keeps history](feature-workshop-compaction-keeps-history/README.md) |
-| 18 | Searchable session summary | Medium | Small to medium. Pairs with 3. A summary holds topics discussed and changes performed, with the changes listed by the host from the ledger (Okey, 2026-12-01). | [session summary](feature-workshop-session-summary/README.md) |
+| 18 | Searchable session summary | Medium | **Fable designing** (2026-12-03). Small to medium. Pairs with 3. A summary holds topics discussed and changes performed, with the changes listed by the host from the ledger (Okey, 2026-12-01). | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
 | 31 (rest) | Cadence: the chapter pass (D) | Medium | The Cadence sidebar (#355, with #357's layout), Listen (#359) and the Scansion Report (#360) are in `release/v2.18.0`. D leans toward a Lightbox lane (R7). | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | **Round three, slice 10.** Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
 | 38 (rest) | Branch from any room into an unsaved new tab; "Branch in new tab instead" in Rewind's confirm | Medium | **Round three, slice 6.** Small. B1 and B2 decided (Okey, 2026-11-30): the new tab is unsaved from any source, so Branch writes no "— branch" file; no chevron. | [branch in new tab](feature-workshop-branch-in-new-tab/README.md) |
 | 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
-| 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
+| 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | **Fable designing, provisional** (2026-12-03: Okey asked for "#47", which shipped; read as #49 per #63's M4, to confirm). Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 50 | The Memory modal opens the Memory settings tab (or just closes, when opened from there) | Low | **Round three, slice 4.** Small; G0 decided (Okey, 2026-11-29). | [memory modal settings link](feature-workshop-memory-modal-settings-link/README.md) |
 | 51 | Gesture Playground can skip the Gesture Dictionary (faster) | Medium | **Round three, slice 8.** Small to medium. **Designed and approved** (Okey, 2026-12-01, with Fable's Q1–Q9 recommendations); ready to build. Commit and More gestures must work without a dictionary. | [gesture dictionary toggle](feature-gesture-playground-dictionary-toggle/README.md) |
 | 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | **Round three, slice 3.** Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
@@ -111,11 +112,14 @@ Several of these notes still carry their build-time status line (for example
 | 56 | Remove all context files in a room with no messages yet | Medium | **Round three, slice 5.** Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | **Round three, slice 7.** Small to medium; decided (HX1–HX3 as leaned). Its [kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md)'s "What to build" and "Tests" are the slice's spec. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
-| 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | Small to medium. F1–F4 open, with leans. A candidate for the next bundle. | [find in chat](feature-workshop-find-in-chat/README.md) |
-| 60 | Personas search the open room, with a results card and "take me to your message" | Medium | Medium. P1–P4 open, with leans. Shares #59's search and jump. | [persona room search](feature-workshop-persona-room-search/README.md) |
-| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
+| 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | **Round three, slice 11** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md)). Small to medium; F1–F4 decided (Okey, 2026-12-03: Ada's leans). | [find in chat](feature-workshop-find-in-chat/README.md) |
+| 60 | Personas search the open room, with a results card and "take me to your message" | Medium | **Round three, slice 12**, after #59 ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md)). Medium; P1–P4 decided (Okey, 2026-12-03: Ada's leans; P1 uses `<scope>`, as bookmarks do). | [persona room search](feature-workshop-persona-room-search/README.md) |
+| 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **Fable designing** (2026-12-03). Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
 | 62 | Generate a song from an excerpt (for fun) | Low | Medium, later. After #61; likely waits on #5. | [song from excerpt](feature-song-from-excerpt/README.md) |
-| 63 | A Memory board tab: sticky notes grouped by memory kind | Medium | Medium. M1–M4 open; a short Fable design pass first. Pairs with #49. | [memory board](feature-memory-board-tab/README.md) |
+| 63 | A Memory board tab: sticky notes grouped by memory kind | Medium | **Fable designing** (2026-12-03). Medium. M1–M4 open; a short Fable design pass first. Pairs with #49. | [memory board](feature-memory-board-tab/README.md) |
+| 64 | The Scansion Report opens on its Quick Diagnostic, ends on Measured, and cites sentences with their file lines | Medium | **Round three, slice 14** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; L1–L4 decided (Okey, 2026-12-03: Ada's leans). | [diagnostic first and lines](feature-scansion-report-diagnostic-first-and-lines/README.md) |
+| 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | **Round three, slice 15**, after the context bot's fix (slice 13) ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small to medium; FS1–FS5 decided (Okey, 2026-12-03: Ada's leans): Okey's item 3 with item 5's chooser, searched by the host at paste. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
+| 66 | Choose a whole file as the Assistant's excerpt | Medium | **Round three, slice 16** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; C1–C3 decided (Okey, 2026-12-03: Ada's leans). | [choose file](feature-assistant-excerpt-choose-file/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -132,6 +136,7 @@ Several of these notes still carry their build-time status line (for example
 |---|---|---|
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
+| The Assistant tab's context bot never reads its source file: the webview sends a relative path, and the host reads it as a URL (`Invalid URL`), since v2.6.0. **Round three, slice 13.** | Medium | [context bot source](../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
 | The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
 | Passage Search reads fail without a retry, and the files it skipped aren't named: **fixed in `release/v2.18.0` (#347)** | Medium | [reads without retry](../tech-debt/2026-12-01-passage-search-retries/README.md) |
 | The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
@@ -161,9 +166,11 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    - #56 Remove all in a fresh room;
    - #38's rest (Branch into an unsaved tab, and Rewind's offer);
    - #32 the BYOK help text;
-   - #55's one 200-session window for to-dos and the catalog.
+   - #55's one 200-session window for to-dos and the catalog;
+   - #59 find in chat and #60 persona room search (added 2026-12-03 as slices 11 and 12);
+   - the context bot's source fix, #64 the Scansion Report's order and lines, and #65 and #66 the Assistant excerpt's file (added 2026-12-03 as slices 13–16).
 
-   Candidates for later slices: #59 find in chat; #60 persona room search, which shares #59's search; and #55's paging. #57, and #3 with #18, come after.
+   Candidates for later slices: #55's paging. #57, and #3 with #18, come after.
 4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
    replies).
 
