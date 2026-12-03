@@ -1,4 +1,5 @@
 import { CADENCE_COUNT_WORDS } from '@services/cadenceListen/cadenceListenPhrasing';
+import { closesFence, parseFenceOpener, type FenceDelimiter } from '@/utils/markdownFences';
 
 /**
  * The report is free markdown, so this is a light check and never a fence
@@ -18,20 +19,27 @@ const counted = new RegExp(
 // A lone number made of these digits (a year, a distance) is not one.
 const stressMap = /(?<![\p{L}\p{N}])[012?]+(?:[ \t]+[012?]+){2,}(?![\p{L}\p{N}])/u;
 
-/** Fenced blocks are the model's revised prose, where a number belongs to the story. */
-export function scansionFencedBlocks(markdown: string): { prose: string; blocks: string[] } {
+/**
+ * Fenced blocks are the model's revised prose, where a number belongs to the
+ * story. A fence opens and closes by CommonMark's delimiter rule (the shared
+ * helpers), so a `~~~` line inside a backtick fence is its text. `unclosed`
+ * is true when the report ends inside its last block: a reply that was
+ * stopped or cut off there.
+ */
+export function scansionFencedBlocks(markdown: string): { prose: string; blocks: string[]; unclosed: boolean } {
   const blocks: string[] = [];
   const prose: string[] = [];
-  let open: string[] | undefined;
+  let open: { opener: FenceDelimiter; lines: string[] } | undefined;
   for (const line of markdown.split('\n')) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      if (open) { blocks.push(open.join('\n')); open = undefined; } else { open = []; }
+    if (open) {
+      if (closesFence(line, open.opener)) { blocks.push(open.lines.join('\n')); open = undefined; } else { open.lines.push(line); }
       continue;
     }
-    (open ?? prose).push(line);
+    const opener = parseFenceOpener(line);
+    if (opener) { open = { opener, lines: [] }; } else { prose.push(line); }
   }
-  if (open) { blocks.push(open.join('\n')); }
-  return { prose: prose.join('\n'), blocks };
+  if (open) { blocks.push(open.lines.join('\n')); }
+  return { prose: prose.join('\n'), blocks, unclosed: open !== undefined };
 }
 
 export function scansionStatedMeasureLines(markdown: string): number {

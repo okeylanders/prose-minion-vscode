@@ -2,6 +2,7 @@ import type { LogSink } from '@/platform';
 import type { CadenceService } from '@services/measurement/CadenceService';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { countWords } from '@/utils/textUtils';
+import { findUnterminatedFence } from '@/utils/markdownFences';
 import {
   scansionCounts, scansionMeasuredSection, scansionRequestSupplement, scansionRows, scansionTable
 } from './scansionRows';
@@ -55,19 +56,31 @@ export class ScansionReports {
     return { status: 'measured', section: scansionMeasuredSection(rows), supplement: scansionRequestSupplement(rows) };
   }
 
-  /** What the host adds after the model's reply: each fenced revision's figures, then the light check's note. */
+  /**
+   * What the host adds after the model's reply: each fenced revision's
+   * figures, then the light check's note. When the reply ends inside a
+   * fence (stopped, or cut off at its ceiling), the text returned first
+   * closes that fence, so nothing the host writes is drawn as code.
+   */
   async finish(reply: string, signal?: AbortSignal): Promise<string> {
     // A revision keeps the number of its place in the report, measured or not.
-    const blocks = scansionFencedBlocks(reply).blocks.filter(block => block.trim());
+    const { blocks, unclosed } = scansionFencedBlocks(reply);
     const entries: string[] = [];
     let measured = 0;
     let attempted = 0;
     for (const [index, block] of blocks.entries()) {
       const name = `**Revision ${index + 1}**`;
-      if (signal?.aborted || attempted >= bounds.revisions) { break; }
-      if (countWords(block) > bounds.revisionWords) {
-        entries.push(`${name}\n\n*Not measured: it is over ${format.format(bounds.revisionWords)} words.*`);
-        continue;
+      const skipped = (why: string) => entries.push(`${name}\n\n*Not measured: ${why}.*`);
+      if (unclosed && index === blocks.length - 1) { skipped('the report ended inside it'); continue; }
+      if (!block.trim()) { skipped('it is empty'); continue; }
+      if (countWords(block) > bounds.revisionWords) { skipped(`it is over ${format.format(bounds.revisionWords)} words`); continue; }
+      if (signal?.aborted || attempted >= bounds.revisions) {
+        const last = unclosed ? blocks.length - 1 : blocks.length;
+        if (index < last) {
+          entries.push(`*Revision${last - index === 1 ? ` ${index + 1} was` : `s ${index + 1}–${last} were`} not measured: Prose Minion measures up to ${bounds.revisions} revisions in a report.*`);
+        }
+        if (unclosed) { entries.push(`**Revision ${blocks.length}**\n\n*Not measured: the report ended inside it.*`); }
+        break;
       }
       attempted++;
       const rows = await this.measure(block, signal);
@@ -75,19 +88,18 @@ export class ScansionReports {
         measured++;
         entries.push(`${name}\n\n${scansionTable(rows)}`);
       } else {
-        entries.push(`${name}\n\n*Not measured: ${rows ? 'no sentences were found in it' : 'it could not be measured'}.*`);
+        skipped(rows ? 'no sentences were found in it' : 'it could not be measured');
       }
-    }
-    const reached = entries.length;
-    if (reached < blocks.length && measured > 0) {
-      const left = blocks.length - reached;
-      entries.push(`*Revision${left === 1 ? ` ${reached + 1} was` : `s ${reached + 1}–${blocks.length} were`} not measured: a report's first ${bounds.revisions} revisions are.*`);
     }
     const flagged = scansionStatedMeasureLines(reply);
     this.log?.appendLine(
-      `[ScansionReports] Finished: fencedBlocks=${blocks.length} revisionsMeasured=${measured} revisionsSkipped=${blocks.length - measured} statedMeasureLines=${flagged}`
+      `[ScansionReports] Finished: fencedBlocks=${blocks.length} revisionsMeasured=${measured} revisionsSkipped=${blocks.length - measured} ` +
+      `endedInFence=${unclosed} statedMeasureLines=${flagged}`
     );
     const sections: string[] = [];
+    // The shared parser decides whether the document really ends inside a fence (containers end theirs).
+    const open = unclosed ? findUnterminatedFence(reply) : undefined;
+    if (open) { sections.push(open.char.repeat(open.length)); }
     if (measured > 0) {
       sections.push([
         SCANSION_REVISIONS_HEADING,

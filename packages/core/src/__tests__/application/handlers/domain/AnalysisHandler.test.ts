@@ -268,6 +268,19 @@ describe('AnalysisHandler', () => {
     });
 
     it.each([
+      ['a document with no file', 'Untitled', 'Untitled · line 1', undefined],
+      ['a file whose name only starts with Untitled', 'Untitled-notes.md', 'Untitled-notes.md · line 1', 'Untitled-notes.md · line 1']
+    ])('names the source of %s correctly', async (_, fileName, label, expected) => {
+      mockService.analyzeWritingTools = jest.fn().mockResolvedValue({ content: 'REPORT', toolName: 'writing_tools_scansion' }) as never;
+      handler = new AnalysisHandler(mockService, mockPostMessage, createFakeSettings(), {
+        lookup: jest.fn().mockReturnValue({ text: 'Alice nodded.', source: { fileName, label } })
+      });
+      handler.registerRoutes(router);
+      await router.route(report({ snapshotId: 'snapshot-1' }));
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)[0].payload.sourceLabel).toBe(expected);
+    });
+
+    it.each([
       ['an unknown measurement', { snapshotId: 'gone' }],
       ['a malformed id', { snapshotId: 7 }],
       ['no payload', undefined]

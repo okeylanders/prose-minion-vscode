@@ -103,8 +103,8 @@ export interface CadenceScansionReportMessage extends MessageEnvelope<CadenceSca
 export interface CadenceScansionStartedPayload {
   snapshotId: string;
   excerpt: string;
-  /** The frozen source as the Cadence tab names it, e.g. "tea-party.md · lines 2–3". */
-  sourceLabel: string;
+  /** The frozen source as the Cadence tab names it, e.g. "tea-party.md · lines 2–3". Absent for a document with no file. */
+  sourceLabel?: string;
 }
 
 export interface CadenceScansionStartedMessage extends MessageEnvelope<CadenceScansionStartedPayload> {

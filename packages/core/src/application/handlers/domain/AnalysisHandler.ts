@@ -361,7 +361,8 @@ export class AnalysisHandler {
     void this.postMessage({
       type: MessageType.CADENCE_SCANSION_STARTED,
       source: 'extension.analysis',
-      payload: { snapshotId, excerpt: record.text, sourceLabel: record.source.label },
+      // 'Untitled' is the host's exact name for a document with no file; a file named Untitled-notes.md keeps its label.
+      payload: { snapshotId, excerpt: record.text, ...(record.source.fileName !== 'Untitled' && { sourceLabel: record.source.label }) },
       timestamp: Date.now()
     });
     await this.runWritingTool(

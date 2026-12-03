@@ -16,7 +16,7 @@ const measurement: CadenceDrawingView = {
   sentences: [sentence('F1:S1', 'The Hatter poured the tea. '), sentence('F1:S2', 'Alice nodded.')]
 };
 const host = { source: 'extension.analysis', timestamp: 1 } as const;
-const started = (snapshotId: string, excerpt: string, sourceLabel: string) =>
+const started = (snapshotId: string, excerpt: string, sourceLabel?: string) =>
   ({ ...host, type: MessageType.CADENCE_SCANSION_STARTED as const, payload: { snapshotId, excerpt, sourceLabel } });
 
 describe('useScansionReport', () => {
@@ -67,7 +67,7 @@ describe('useScansionReport', () => {
   it('names no source for an untitled document, and forgets its record when the Assistant tab runs its own tool', () => {
     const { hook } = setup();
     act(() => hook.result.current.run());
-    act(() => hook.result.current.handleStarted(started('snapshot-1', 'Alice nodded.', 'Untitled · line 1')));
+    act(() => hook.result.current.handleStarted(started('snapshot-1', 'Alice nodded.')));
     expect(hook.result.current.submission).toEqual({ toolName: 'writing_tools_scansion', excerpt: 'Alice nodded.', context: '', external: true });
     act(() => hook.result.current.clearSubmission());
     expect(hook.result.current.submission).toBeUndefined();

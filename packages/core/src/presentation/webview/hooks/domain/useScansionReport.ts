@@ -88,7 +88,7 @@ export function useScansionReport({ vscode, measurement, contextText, analysisBu
       toolName: 'writing_tools_scansion',
       excerpt: payload.excerpt,
       context: waiting.context,
-      ...(payload.sourceLabel && !payload.sourceLabel.startsWith('Untitled') && { relativePath: payload.sourceLabel }),
+      ...(payload.sourceLabel && { relativePath: payload.sourceLabel }),
       external: true
     });
   }, []);

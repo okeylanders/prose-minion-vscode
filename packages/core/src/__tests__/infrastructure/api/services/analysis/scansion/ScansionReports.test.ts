@@ -8,6 +8,7 @@ import {
   scansionFencedBlocks, scansionStatedMeasureLines, scansionStatedMeasureNote
 } from '@services/analysis/scansion/scansionReportCheck';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { Marked } from 'marked';
 
 // The feature note's own exchange, with its made-up names.
 const passage = 'The Hare didn\'t answer. His eyes went to Alice. A nod.';
@@ -90,7 +91,7 @@ describe('the Scansion report\'s host side', () => {
     expect(after).toContain('**Revision 2**');
     expect(after.indexOf('Revision 1')).toBeLessThan(after.indexOf('Revision 2'));
     expect(after).not.toContain('A note from Prose Minion');
-    expect(log.appendLine.mock.calls.flat().join('\n')).toContain('fencedBlocks=2 revisionsMeasured=2 revisionsSkipped=0 statedMeasureLines=0');
+    expect(log.appendLine.mock.calls.flat().join('\n')).toContain('fencedBlocks=2 revisionsMeasured=2 revisionsSkipped=0 endedInFence=false statedMeasureLines=0');
   });
 
   it('keeps each revision\'s place in the report when one is skipped, and says why', async () => {
@@ -112,7 +113,45 @@ describe('the Scansion report\'s host side', () => {
     const block = (text: string) => ['```markdown', text, '```'].join('\n');
     const after = await new ScansionReports(cadence).finish(Array(revisions + 3).fill(block('A nod.')).join('\n\n'));
     expect(after.match(/\*\*Revision \d+\*\*/g)).toHaveLength(revisions);
-    expect(after).toContain(`*Revisions ${revisions + 1}–${revisions + 3} were not measured: a report's first ${revisions} revisions are.*`);
+    expect(after).toContain(`*Revisions ${revisions + 1}–${revisions + 3} were not measured: Prose Minion measures up to ${revisions} revisions in a report.*`);
+  });
+
+  describe('a report that ends inside a fence (PR #360 F-05)', () => {
+    const cut = ['Intro.', '', '```markdown', 'His eyes went straight to Alice.', '```', '', 'Then:', '', '```markdown', 'A nod, and noth'].join('\n');
+    const stored = (reply: string, after: string) => [reply, after].filter(Boolean).join('\n\n');
+
+    it('closes the fence first, so the host\'s heading and tables are drawn as a heading and tables', async () => {
+      const after = await new ScansionReports(cadence).finish(cut);
+      expect(after.startsWith('```\n\n' + SCANSION_REVISIONS_HEADING)).toBe(true);
+      const tokens = new Marked({ gfm: true }).lexer(stored(cut, after)).filter(token => token.type !== 'space');
+      const heading = tokens.find(token => token.type === 'heading');
+      expect(heading?.raw).toContain('Measured revisions');
+      expect(tokens.filter(token => token.type === 'table')).toHaveLength(1);
+      // Nothing the host wrote sits inside a code block.
+      for (const code of tokens.filter(token => token.type === 'code')) { expect(code.raw).not.toContain('Measured revisions'); }
+    });
+
+    it('keeps the cut revision\'s number and says it was cut, never measuring the fragment as whole', async () => {
+      const log = { appendLine: jest.fn() };
+      const after = await new ScansionReports(cadence, log).finish(cut);
+      expect(after).toMatch(/\*\*Revision 1\*\*\n\n\| # \|/);
+      expect(after).toContain('**Revision 2**\n\n*Not measured: the report ended inside it.*');
+      expect(after).not.toContain('A nod, and noth');
+      expect(log.appendLine.mock.calls.flat().join('\n')).toContain('revisionsMeasured=1 revisionsSkipped=1 endedInFence=true');
+    });
+
+    it('closes a longer or tilde fence with its own delimiter, and still closes when it has nothing else to add', async () => {
+      expect(await new ScansionReports(cadence).finish(['Intro.', '', '~~~~markdown', 'A nod, and noth'].join('\n'))).toBe('~~~~');
+      const withNote = await new ScansionReports(cadence).finish(['S1 has six syllables.', '', '````markdown', 'A nod'].join('\n'));
+      expect(withNote.startsWith('````\n\n> **A note from Prose Minion:**')).toBe(true);
+    });
+  });
+
+  it('reads fences by the Markdown rule: a tilde line inside a backtick fence is its text, and an empty fence keeps its number', async () => {
+    expect(scansionFencedBlocks(['```markdown', 'One.', '~~~', 'Two.', '```'].join('\n'))).toEqual({ prose: '', blocks: ['One.\n~~~\nTwo.'], unclosed: false });
+    const after = await new ScansionReports(cadence).finish(['```markdown', '', '```', '', '```markdown', 'A nod, and nothing else.', '```'].join('\n'));
+    expect(after).toContain('**Revision 1**\n\n*Not measured: it is empty.*');
+    expect(after).toMatch(/\*\*Revision 2\*\*\n\n\| # \|/);
   });
 
   it('adds no section when no revision could be measured', async () => {
@@ -145,7 +184,7 @@ describe('the light check (SR7)', () => {
 
   it('leaves fenced revisions alone: a number there belongs to the story', () => {
     const report = ['Before.', '```markdown', 'She took three breaths and counted two beats.', '```', 'After.'].join('\n');
-    expect(scansionFencedBlocks(report).blocks).toEqual(['She took three breaths and counted two beats.']);
+    expect(scansionFencedBlocks(report)).toMatchObject({ blocks: ['She took three breaths and counted two beats.'], unclosed: false });
     expect(scansionStatedMeasureLines(report)).toBe(0);
   });
 
