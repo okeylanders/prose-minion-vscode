@@ -1,7 +1,7 @@
 # Feature #60: Personas Search the Open Room, and Take You to a Message
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Medium. P1–P4 open, with leans. Shares its host search and jump with [#59 Find in chat](../feature-workshop-find-in-chat/README.md).
+**Status:** Decided (Okey, 2026-12-03: Ada's leans on P1–P4; P1 refined to `<scope>`, below). Medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 12, after #59, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md). Shares #59's host search and jump.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "I'd like the persona also to be able to search in session and trigger scrolls to messages (and have a card that includes the results with clickable links). But be able to say, take me to your message where you talked about breath as character, and it scroll there would be awesome."
 
@@ -25,11 +25,11 @@
    - When the writer asked to be taken there, the view also scrolls once when the reply lands (P2).
 4. **Logs** carry counts and ids, never a query or a snippet.
 
-## Open questions
+## Decisions (Okey, 2026-12-03: Ada's leans, taken)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
-| P1 | A new operation, or `transcript.search` with the open room as a source? | `transcript.search` gains the open room as a source (`<session>current</session>`). One grammar for searching sessions, and it amends recall's ADR, which today keeps the open room to bookmarks. |
+| P1 | A new operation, or `transcript.search` with the open room as a source? | `transcript.search` gains the open room as a source. One grammar for searching sessions, and it amends recall's ADR, which today keeps the open room to bookmarks. **Refined while writing the kickoff:** the source is chosen with `<scope>`, the word and values `transcript.bookmarks` already teaches (`current`, `saved`, `all`), not `<session>current</session>`. Search's default stays `saved`, so a call written today means what it did. `all` searches the open room first. Open-room hits are named by bookmarks' ref form (`current@{liveSessionId}/{turnId}`). |
 | P2 | Does the view scroll by itself, or only through the chip? | It scrolls once when the reply lands, if the trailer is there and the writer hasn't moved to another turn since sending. The chip stays, for going back. |
 | P3 | Only the persona's own messages, or the writer's too? | Any turn the persona could see, the writer's included. |
 | P4 | Is the results card shared with guests? | No. It's the asking persona's, like other private discovery reads. |
