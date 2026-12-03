@@ -583,6 +583,7 @@ export interface PromptBudgets {
     gestureSourceReferenceCharacters: number;
     gestureReferencedSourceCharacters: number;
     gestureOutputTokens: number;
+    gestureMenuOnlyOutputTokens: number;
     gestureMoreOutputTokens: number;
     gestureRecommendationFrameAllowanceCharacters: number;
     gestureDictionaryCharacters: number;
@@ -1176,6 +1177,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     gestureSourceReferenceCharacters: 500,
     gestureReferencedSourceCharacters: CONTEXT_ATTACHMENTS.characters + PERSONA_EXCERPT.characters,
     gestureOutputTokens: 50_000,
+    gestureMenuOnlyOutputTokens: 8_000,
     gestureMoreOutputTokens: 8_000,
     gestureRecommendationFrameAllowanceCharacters: 2_000,
     gestureDictionaryCharacters: 64_000,

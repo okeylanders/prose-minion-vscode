@@ -188,6 +188,10 @@ When a persona proposes a memory note, file edit, context-path change or paid se
 
 Choose a widget in the Workshop to explore an idea before committing it to the conversation. **Gesture Playground** explores a gesture's associations and alternatives. **Creative Variations Explorer** compares different versions of a passage while preserving the constraints you specify. **Show vs. Tell Playground** moves a beat between stating and inhabiting it. Select the choices that fit and commit the result to the thread. These actions leave the manuscript for you to edit. The widget model setting controls model-powered widget generation.
 
+In **Gesture Playground**, **Write the Gesture Dictionary first** starts on. Leave it on for a craft scan followed by alternatives, or turn it off to generate alternatives directly. Workshop remembers this preference in the window. Changing it keeps the result on screen. **Regenerate all** uses the new choice. **More gestures** adds alternatives using the dictionary already on screen, if there is one.
+
+Select a direction to commit it to the conversation. When the result includes a dictionary, you can also choose **Include the full Gesture Dictionary for the room**. An alternatives-only result can be committed on its own. Reopen a committed chip to see the choices it held.
+
 ## Lexical Gravity
 
 Open **Lexical Gravity** in Widgets to explore how a lens changes which details, vocabulary and associations a passage foregrounds. Preview it, adjust its weight and reach, and install it as a standing influence until you remove it. A lens build can offer the usable candidates even when some returned candidates fail validation. A count tells you how many could not be used. The preview and builder accept supported minor JSON formatting mistakes when the original content can be preserved.

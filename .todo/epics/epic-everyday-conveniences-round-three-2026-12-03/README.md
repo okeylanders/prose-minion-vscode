@@ -1,6 +1,6 @@
 # Epic: Everyday Conveniences, Round Three
 
-**Status:** In progress. The [runway](runway.md) traces all ten slices from release commit `ee7d56ce8`. Sprint PRs target the epic in the order below.
+**Status:** In progress. The [runway](runway.md) traces the original ten slices from release commit `ee7d56ce8`. The [search addendum](addendum-59-60.md) and [Assistant and Scansion addendum](addendum-13-16.md) extend the epic through slice 16. Sprint PRs target the epic in the order below.
 **Priority:** Medium
 **Opened:** 2026-12-03 (Okey: "this will probably be what we go with, maybe a few more small ones"; the recall window added the same day)
 **Branch:** `epic/everyday-conveniences-round-three`, cut from `release/v2.18.0`. Its one release PR goes into `release/v2.18.0` through the release reviewer ([queue](../../releases/v2.18.0-review-queue.md)).
@@ -9,7 +9,7 @@
 
 ## Goal
 
-Ten small writer features, built as one epic and shipped in 2.18:
+Sixteen writer features are planned for 2.18.
 
 | Slice | What the writer gets | Okey's # | Source note |
 |---|---|---|---|
@@ -23,8 +23,14 @@ Ten small writer features, built as one epic and shipped in 2.18:
 | 8 | Gesture Playground can skip the Gesture Dictionary | 51 | [gesture dictionary toggle](../../features/feature-gesture-playground-dictionary-toggle/README.md) and its [design](../../features/feature-gesture-playground-dictionary-toggle/design.md) |
 | 9 | Open to-dos and the session catalog read the same 200 sessions as search | 55 (part) | [session search pages](../../features/feature-workshop-session-search-pages/README.md), "One session limit" only |
 | 10 | Help explains using an OpenAI or Claude account through OpenRouter's BYOK | 32 | [help: OpenRouter BYOK](../../features/feature-help-openrouter-byok/README.md) |
+| 11 | Find in chat | 59 | [Source note](../../features/feature-workshop-find-in-chat/README.md) |
+| 12 | Personas search the open room | 60 | [Source note](../../features/feature-workshop-persona-room-search/README.md) |
+| 13 | The Assistant context bot reads the excerpt’s source file | tech debt | [Source note](../../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
+| 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | [Source note](../../features/feature-scansion-report-diagnostic-first-and-lines/README.md) |
+| 15 | A pasted Assistant excerpt finds its file | 65 | [Source note](../../features/feature-assistant-excerpt-finds-its-file/README.md) |
+| 16 | Choose a whole file as the Assistant excerpt | 66 | [Source note](../../features/feature-assistant-excerpt-choose-file/README.md) |
 
-**Not in this round:** #55's paging (`<page>` for search, to-dos and the catalog), #59 find in chat and #60 persona room search. They can join as later slices once their open questions are decided.
+Paging for saved-session search, to-dos and the catalog remains in #55.
 
 ## Slices
 
@@ -39,10 +45,16 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | [#365](https://github.com/okeylanders/prose-minion-vscode/pull/365) | Merged | [15,846](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47168464937) |
 | 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | [#366](https://github.com/okeylanders/prose-minion-vscode/pull/366) | Merged | [15,853](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47174406429) |
 | 6 | Branch into an unsaved tab | 38 (rest) | `sprint/conveniences-r3-06-branch-unsaved-tab` | [#367](https://github.com/okeylanders/prose-minion-vscode/pull/367) | Merged | [15,855](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47195943783) |
-| 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` |  | In progress |  |
-| 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` |  | Not started |  |
+| 7 | Highlights in any file | 58 | `sprint/conveniences-r3-07-highlights-any-file` | [#368](https://github.com/okeylanders/prose-minion-vscode/pull/368) | Merged | [15,893](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47202089264) |
+| 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` |  | In progress |  |
 | 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` |  | Not started |  |
 | 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` |  | Not started |  |
+| 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` |  | Not started |  |
+| 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` |  | Not started |  |
+| 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` |  | Not started |  |
+| 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` |  | Not started |  |
+| 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` |  | Not started |  |
+| 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` |  | Not started |  |
 | Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | Not started |  |
 
 ## Decisions

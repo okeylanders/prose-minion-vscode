@@ -86,6 +86,8 @@ const renderModal = (
 ) => {
   const props = {
     open: true,
+    writeDictionaryFirst: true,
+    onWriteDictionaryFirstChange: jest.fn(),
     opening,
     menuResult: null,
     generationProgress: null,
@@ -339,10 +341,11 @@ describe('WorkshopGesturePlaygroundModal', () => {
 
     expect(screen.getByRole('status').textContent)
       .toContain('Building the gesture dictionary');
-    expect(screen.getByRole('status').textContent)
-      .toContain('~2,345 estimated visible tokens');
+    expect(screen.getByRole('status').textContent).toBe('Building the gesture dictionary…');
+    expect(screen.getByText('~2,345 estimated visible tokens')).toBeTruthy();
     const progressbar = screen.getByRole('progressbar');
     expect(progressbar.hasAttribute('aria-valuenow')).toBe(false);
+    expect(progressbar.getAttribute('aria-valuetext')).toContain('approximately 2,345 estimated visible tokens');
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel generation' }));
     expect(props.onCancelGenerate).toHaveBeenCalledTimes(1);
@@ -394,8 +397,8 @@ describe('WorkshopGesturePlaygroundModal', () => {
     }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it('requests more gestures from the on-screen result and keeps existing selections', () => {
-    const { props, view } = renderModal({ kind: 'clone', config });
+  it.each([true, false])('requests more from the on-screen dictionary and keeps selections (preference %s)', (writeDictionaryFirst) => {
+    const { props, view } = renderModal({ kind: 'clone', config }, { writeDictionaryFirst });
     fireEvent.click(screen.getByRole('button', {
       name: /She turned her mug a quarter-turn, then back/
     }));
@@ -474,32 +477,97 @@ describe('WorkshopGesturePlaygroundModal', () => {
       .toBe(true);
   });
 
-  it('keeps Regenerate available when a successful result has a menu but no dictionary', () => {
-    const { props, view } = renderModal({ kind: 'new' });
-    fireEvent.change(screen.getByPlaceholderText('e.g. she smiled'), {
-      target: { value: 'she smiled' }
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Generate alternatives/ }));
-    const token = (props.onGenerate as jest.Mock).mock.calls[0][0].token as string;
+  it('keeps an alternatives-only result and its selected directions when the next run preference changes', () => {
+    const opening: WorkshopGesturePlaygroundOpening = { kind: 'new', seedTargetPhrase: 'she smiled' };
+    const { props, view } = renderModal(opening);
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Write the Gesture Dictionary first',
+      description: "Takes longer, but can be more helpful. It's a craft scan of the beat, written before the alternatives."
+    }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(screen.getByText('one deliberate model call · craft scan + alternatives · commit never re-runs it')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Include the full Gesture Dictionary for the room' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(props.onWriteDictionaryFirstChange).toHaveBeenCalledWith(false);
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} writeDictionaryFirst={false} />);
+    expect(screen.getByText('one deliberate model call · alternatives only · commit never re-runs it')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate alternatives' }));
+    const request = (props.onGenerate as jest.Mock).mock.calls[0][0];
+    expect(request).toMatchObject({ mode: 'full', writeDictionaryFirst: false });
+    expect(toggle.disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('Preparing the request…');
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} writeDictionaryFirst={false} generationProgress={{
+      widgetId: 'gesture-playground', token: request.token, phase: 'streaming', stage: 'checking-alternatives',
+      outputCharacters: 500, estimatedOutputTokens: 125, outputTokenLimit: 2000
+    }} />);
+    expect(screen.getByRole('status').textContent).toBe('Checking the alternatives…');
 
-    view.rerender(<WorkshopGesturePlaygroundModal
-      {...props}
-      menuResult={{
-        widgetId: 'gesture-playground',
-        token,
-        mode: 'full',
-        ok: true,
-        menu,
-        dictionaryMarkdown: ''
-      }}
-    />);
+    const menuResult = {
+      widgetId: 'gesture-playground' as const, token: request.token, mode: 'full' as const, ok: true,
+      menu, dictionaryMarkdown: ''
+    };
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} writeDictionaryFirst={false} menuResult={menuResult} />);
+    const include = screen.getByRole('checkbox', {
+      name: 'Include the full Gesture Dictionary for the room',
+      description: 'Not available: this run made alternatives only. To get a Gesture Dictionary, turn on "Write the Gesture Dictionary first" and choose Regenerate all.'
+    }) as HTMLInputElement;
+    expect(include.disabled).toBe(false);
+    expect(include.getAttribute('aria-disabled')).toBe('true');
+    include.focus();
+    expect(document.activeElement).toBe(include);
+    fireEvent.click(include);
+    expect(include.checked).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Copy Gesture Dictionary' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save Gesture Dictionary' })).toBeNull();
+    expect(screen.queryByText('Regenerate all will write the Gesture Dictionary too.')).toBeNull();
+    const selection = screen.getByRole('button', { name: menu[0].options[0] });
+    fireEvent.click(selection);
+    fireEvent.click(toggle);
+    expect(props.onWriteDictionaryFirstChange).toHaveBeenCalledWith(true);
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} writeDictionaryFirst menuResult={menuResult} />);
+    expect(screen.getByText('Regenerate all will write the Gesture Dictionary too.')).toBeTruthy();
+    expect(selection.getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByRole('button', { name: 'More gestures' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Commit to thread' }));
+    expect(props.onCommit).toHaveBeenCalledWith(expect.objectContaining({
+      dictionaryMarkdown: '', selections: [menu[0].options[0]], includeDictionaryInCommit: false
+    }), undefined);
+  });
 
-    expect((screen.getByRole('button', { name: 'More gestures' }) as HTMLButtonElement).disabled)
-      .toBe(true);
+  it('extends a reopened alternatives-only draft without sending a dictionary even when the preference is on', () => {
+    const clone = { ...config, draft: { ...config.draft, dictionaryMarkdown: '', includeDictionaryInCommit: false } };
+    const { props, view } = renderModal({ kind: 'clone', config: clone });
+    expect(screen.getByText('Regenerate all will write the Gesture Dictionary too.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'More gestures' }));
+    const request = (props.onGenerate as jest.Mock).mock.calls[0][0];
+    expect(request).toMatchObject({ mode: 'more', menu });
+    expect(request).not.toHaveProperty('dictionaryMarkdown');
+    expect(request).not.toHaveProperty('writeDictionaryFirst');
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} menuResult={{
+      widgetId: 'gesture-playground', token: request.token, mode: 'more', ok: true,
+      menu: [...menu, { heading: 'Movement', options: ['She moved the chair.'] }]
+    }} />);
+    expect(screen.getByRole('button', { name: 'She moved the chair.' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate all' }));
-    expect(props.onGenerate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ mode: 'full', targetPhrase: 'she smiled' })
-    );
+    expect(props.onGenerate).toHaveBeenLastCalledWith(expect.objectContaining({
+      mode: 'full', writeDictionaryFirst: true, targetPhrase: 'she smiled'
+    }));
+  });
+
+  it('keeps the preference and shows one error when regenerating without a dictionary fails', () => {
+    const { props, view } = renderModal({ kind: 'clone', config }, { writeDictionaryFirst: false });
+    expect(screen.getByRole('button', { name: 'Copy Gesture Dictionary' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate all' }));
+    const request = (props.onGenerate as jest.Mock).mock.calls[0][0];
+    expect(request.writeDictionaryFirst).toBe(false);
+    view.rerender(<WorkshopGesturePlaygroundModal {...props} menuResult={{
+      widgetId: 'gesture-playground', token: request.token, mode: 'full', ok: false, error: 'Could not read the alternatives.'
+    }} />);
+    expect(screen.getByRole('alert').textContent).toBe('Could not read the alternatives.');
+    expect(screen.queryByRole('button', { name: 'Copy Gesture Dictionary' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More gestures' })).toBeNull();
+    expect((screen.getByRole('checkbox', { name: 'Write the Gesture Dictionary first' }) as HTMLInputElement).checked).toBe(false);
+    expect(props.onWriteDictionaryFirstChange).not.toHaveBeenCalled();
   });
 
   it('locks generation inputs in flight and invalidates artifacts when an input later changes', () => {

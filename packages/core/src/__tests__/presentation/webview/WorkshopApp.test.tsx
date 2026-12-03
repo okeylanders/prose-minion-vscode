@@ -442,6 +442,7 @@ describe('WorkshopApp', () => {
     });
 
     it('edits a widget message in its widget: the host\'s restore reopens the released config', () => {
+      vscode.getState.mockReturnValue({ writeDictionaryFirst: false });
       render(<WorkshopApp />);
       const widgetMessage: WorkshopTurn = {
         ...question,
@@ -508,8 +509,8 @@ describe('WorkshopApp', () => {
                   characterNotes: '',
                   sourceReferences: [],
                   dictionaryMarkdown: '',
-                  menu: [],
-                  selections: [],
+                  menu: [{ heading: 'Hands', options: ['She gathered the ribbons.'] }],
+                  selections: ['She gathered the ribbons.'],
                   note: '',
                   includeDictionaryInCommit: false
                 }
@@ -520,6 +521,12 @@ describe('WorkshopApp', () => {
       });
 
       expect(screen.getByText(/Reopened from a message you rewound/)).not.toBeNull();
+      const preference = screen.getByRole('checkbox', { name: 'Write the Gesture Dictionary first' }) as HTMLInputElement;
+      expect(preference.checked).toBe(false);
+      fireEvent.click(preference);
+      expect(vscode.setState).toHaveBeenLastCalledWith(expect.objectContaining({ writeDictionaryFirst: true }));
+      expect(screen.getByRole('button', { name: /She gathered the ribbons/ }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByText('Regenerate all will write the Gesture Dictionary too.')).not.toBeNull();
     });
 
     describe('Branch (§7)', () => {

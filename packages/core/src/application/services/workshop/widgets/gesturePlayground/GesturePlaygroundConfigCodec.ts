@@ -101,10 +101,13 @@ function assertGesturePlaygroundDraftShapeInternal(
     draft.dictionaryMarkdown,
     `${path}.dictionaryMarkdown`,
     budget.gestureDictionaryCharacters,
-    false
+    draft.dictionaryMarkdown === ''
   );
   if (draft.includeDictionaryInCommit !== undefined) {
     booleanAt(draft.includeDictionaryInCommit, `${path}.includeDictionaryInCommit`);
+    if (draft.includeDictionaryInCommit && draft.dictionaryMarkdown === '') {
+      shapeError(`${path}.includeDictionaryInCommit`, 'false when the dictionary is empty');
+    }
   }
   boundedArrayAt(
     draft.selections,

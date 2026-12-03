@@ -71,6 +71,34 @@ The note predates the existing new-tab delivery. `apps/vscode-extension/src/appl
 
 `packages/core/resources/help/overview.md` supplies the stable headings. Insert the drafted section immediately after “Settings and models”. `application/services/workshop/help/WorkshopHelpReference.ts` discovers it by heading. Verify the link and three real bundled-resource searches through `help.search`. The closed manifest `packages/core/resources/help/index.json` maps command/setting IDs; BYOK introduces neither. Keep the existing Settings mapping and section IDs. No provider integration is involved.
 
+## Additional slices approved December 3
+
+Both addenda were present at planning commit `4d1f6b4a7` and arrived on the epic through the release sync. The six branches follow slice 10 in the README. Amend the Earlier Turns ADR before slice 11 code and the recall and bookmark-recall ADRs before slice 12 code. [Search addendum](addendum-59-60.md) · [Assistant source and Scansion addendum](addendum-13-16.md)
+
+### 11. Find in chat
+
+`WorkshopEarlierTurnsHandler.ts` provides the read-route pattern for waiting out replacements and checking the displayed room revision. Factor the searchable message text from `projectWorkshopTranscriptTurn` in `services/workshop/transcript/WorkshopTranscript.ts`, including split replies and excluding card or attachment bodies. Use `shared/utils/foldedTextSearch.ts` for substring matches and original offsets. Return ordered turn IDs and counts under host budgets. The Workshop webview owns the focused shortcut, navigation and marks. Use its wrapped `jumpToTurn` and the earlier-turns reader beyond the existing jump bound. Test offscreen turns, replacement, capped results, focus restoration and query privacy.
+
+### 12. Personas search the open room
+
+Extend `recall/WorkshopRecallSearchOperation.ts` and its XML codec with saved, current and all scopes. `WorkshopLiveRoomBookmarks.ts`, `WorkshopLiveRoomBookmarkReader.ts` and `WorkshopRecallBookmarksOperation.ts` show where the types-only port, participant visibility and publication-withheld metadata belong. Build the live search port in the extension composition root. Reuse slice 11’s text function and jump, bookmark refs for live hits and the existing paging rule. Add the go-to control in `utils/workshopReplyControls.ts`, a settled optional exact field on the reply, counted rejection reasons, result rows and a `WorkshopTurnFoot.tsx` chip. Test private hits, stale or invisible refs, older saved rooms, hints that decode and the writer moving before a reply arrives.
+
+### 13. Assistant excerpt source
+
+`shared/types/messages/{analysis,context,ui}.ts`, `useSelection.ts` and `components/tabs/AnalysisTab.tsx` currently pass the editor URI and display path through different fields. The context request prefers the path while `ContextAssistantService.ts` expects a file URI. Carry one source shape for context and the three analysis calls. Check the URI and workspace containment before reading through the filesystem port, retain content bounds and pass only the display path to `tools/assist/contextAssistant.ts`. Test an actual selection-to-prompt path with a fictional file, clearing the source, and refused inputs with zero filesystem reads. Add **Assistant Excerpt Source** to AGENTS.
+
+### 14. Diagnostic first, with file lines
+
+`analysis/scansion/{ScansionReports,scansionRows,scansionReportCheck}.ts` owns the measurement rows, finish order and prose check. Thread the known first line from the Assistant source, `services/cadence/CadenceSnapshots.ts` and the persona measurement call. Compute sentence lines from their source offsets. Put Measured last even on a stopped report. Revision rows and unlocated passages have no file line. Update the Scansion prompt, worked example, help and Cadence guidance. Test multiline sentences and each entry point.
+
+### 15. A pasted excerpt finds its file
+
+Only the native unmatched paste and clipboard fallback in `AnalysisTab.tsx` start a host read. Use the request correlation in `useSelection.ts` and the selection/source routes for stale-answer handling. List chapters and manuscript once each, bound work in `PROMPT_BUDGETS`, and fold whitespace while mapping matches back to original lines. Test repeated passages, partial scans, None, a superseding paste, clearing and the four-word minimum lean. A single complete match feeds slice 13’s source contract.
+
+### 16. Choose a whole excerpt file
+
+`components/lightbox/LightboxProjectPicker.tsx`, `components/fulltab/ProjectResourcePickerModal.tsx` and `styles/fulltab/modal.css` supply the picker and styling precedents. Use catalog keys or a host dialog result, check workspace membership and read only text. Refuse files above 100,000 characters before replacing the excerpt. Test line coverage, unchanged text on refusal, sidebar layout and existing Workshop picker parity. Document any need for the specified native-dialog fallback.
+
 ## Review gate and verification
 
 | Scenario / quality | Admission and measurable outcome | Witness |
