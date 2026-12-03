@@ -328,7 +328,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
-    && target.excerptVersion === session.getExcerptVersion() && session.personaReplyReactionTarget(requestId) ? target : undefined;
+    && (target.targetKind !== 'excerpt' || target.excerptVersion === session.getExcerptVersion())
+    && session.personaReplyReactionTarget(requestId) ? target : undefined;
   const highlightTarget = highlightChoice?.kind === 'approved' ? highlightChoice : undefined;
   const keepsHighlights = highlightTarget !== undefined && controls.highlights?.set !== undefined;
   const kinds = { highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };

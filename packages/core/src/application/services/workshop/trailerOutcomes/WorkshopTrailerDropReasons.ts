@@ -13,6 +13,7 @@
 
 import type {
   WorkshopFileEditTrailerDropReason,
+  WorkshopHighlightFrameReason,
   WorkshopLocationsTrailerDropReason,
   WorkshopMemoryTrailerDropReason,
   WorkshopPassageSearchTrailerDropReason,
@@ -20,6 +21,7 @@ import type {
   WorkshopTrailerDropReason
 } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
+import type { WorkshopReplyHighlightsControl } from '@/utils/workshopReplyHighlights';
 import type { WorkshopReplyMemoryRejection } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
@@ -154,6 +156,29 @@ export function workshopMemoryTrailerDropReason(drop: WorkshopMemoryProposalDrop
 /** The recorded reason for a file-edit frame's drop, whichever step dropped it. */
 export function workshopFileEditTrailerDropReason(drop: WorkshopFileEditProposalDrop): WorkshopFileEditTrailerDropReason {
   return workshopTrailerDropReason(drop.reason);
+}
+
+/** The one recorded frame reason for each highlight parse or settlement verdict. */
+export function workshopHighlightFrameReason(
+  code: WorkshopReplyHighlightsControl['rejections'][number] | WorkshopHighlightFrameReason
+): WorkshopHighlightFrameReason {
+  if (isMalformed(code)) {
+    return 'malformed';
+  }
+  switch (code) {
+    case 'malformed':
+    case 'misplaced':
+    case 'extra':
+    case 'unavailable':
+    case 'skipped':
+    case 'no-target':
+    case 'file-not-found':
+    case 'file-ambiguous':
+    case 'file-unverified':
+      return code;
+    default:
+      return assertNever(code);
+  }
 }
 
 function assertNever(value: never): never {

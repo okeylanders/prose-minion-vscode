@@ -271,8 +271,8 @@ const PAGES: readonly NoticePage[] = [
     tag: 'new',
     body: (
       <>
-        With a file as your excerpt, ask a persona to &ldquo;highlight where Alice stops to
-        think, and leave a note on each.&rdquo; Workshop asks before anything is drawn.{' '}
+        Name a configured project file or use your pinned excerpt. Ask a persona to
+        &ldquo;highlight where Alice stops to think, and leave a note on each.&rdquo; Workshop asks before anything is drawn.{' '}
         <b>Apply highlights</b> keeps the set with the reply and, when the file is open, marks
         the passages in your editor. <b>Skip</b> discards it. Hover a mark to read its note, or
         step through the marks in the <b>Problems</b> panel.
