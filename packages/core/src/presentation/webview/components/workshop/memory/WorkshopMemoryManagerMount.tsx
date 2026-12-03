@@ -20,10 +20,11 @@ interface WorkshopMemoryManagerMountProps {
   mode: WorkshopProjectMemoryMode;
   onEdit: (memoryId: string) => void;
   onNewMemory: () => void;
+  onOpenSettings: () => void;
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopMemoryManagerMount: React.FC<WorkshopMemoryManagerMountProps> = ({ manager, mode, onEdit, onNewMemory }) => (
+export const WorkshopMemoryManagerMount: React.FC<WorkshopMemoryManagerMountProps> = ({ manager, mode, onEdit, onNewMemory, onOpenSettings }) => (
   <WorkshopMemoryBrowserModal
     open={manager.managerOpen}
     mode={mode}
@@ -41,6 +42,7 @@ export const WorkshopMemoryManagerMount: React.FC<WorkshopMemoryManagerMountProp
     onDelete={manager.remove}
     onOpenFolder={manager.openFolder}
     onNewMemory={onNewMemory}
+    onOpenSettings={onOpenSettings}
     onClose={manager.closeManager}
     onEdit={onEdit}
     onRestore={manager.restore}

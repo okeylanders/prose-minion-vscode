@@ -48,6 +48,7 @@ function props(overrides: Partial<WorkshopMemoryBrowserModalProps> = {}): Worksh
     onDelete: jest.fn(),
     onOpenFolder: jest.fn(),
     onNewMemory: jest.fn(),
+    onOpenSettings: jest.fn(),
     onClose: jest.fn(),
     onEdit: jest.fn(),
     onRestore: jest.fn(),

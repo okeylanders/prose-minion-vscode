@@ -1639,6 +1639,11 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
 
 ### Workshop Memory Index and Suggestion Level
 
+- `WorkshopApp` owns the Memory settings action in the Project memories header.
+  From Sessions, it opens Conversation settings on the Memory tab and focuses
+  that tab. From settings, close only the memory manager so the open drafts
+  and the opener’s focus survive.
+
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D8–D12 (round two, items B and C) when touching the `<project-memory>`
 frame, `memory.catalog`, or how readily personas suggest notes:
