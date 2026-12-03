@@ -1,7 +1,7 @@
 # Cadence: the Scansion Report (design addendum)
 
 **Date:** 2026-12-03
-**Status:** Target settled with Okey, 2026-12-03 (SR1–SR3 are his answers; SR4–SR9 are the orchestrator's, recorded for review).
+**Status:** Built: [#360](https://github.com/okeylanders/prose-minion-vscode/pull/360) into `release/v2.18.0`, in release review (all three sprints in one PR). Target settled with Okey, 2026-12-03 (SR1–SR3 are his answers; SR4–SR9 are the orchestrator's, recorded for review).
 **Feature:** [README](README.md) (#31). **Branch:** `epic/cadence-scansion-report`, cut from `release/v2.18.0`.
 
 ## Why this exists
@@ -38,7 +38,7 @@ craft guides, and offers revisions.
 | SR6 | **The model cites sentence ids and states no measure.** The request carries the same rows Listen's does (`cadenceListenSentence`). The prompt tells the model to point at rows by id and describe the sound in words. | Same rule as Listen, by instruction. |
 | SR7 | **A light check, not a fence.** The report is free markdown, so there is no codec, no dropped claims and no phrasing fence. Host code reads the finished report with Listen's count-word and measure-noun rule and digit-before-measure-noun rule; when the prose appears to state a measure, it appends one host line saying figures outside the Measured section were written by the model and may be miscounted. Nothing is removed. | Deliberately lighter than Listen: a report that is checked into silence would not be a writing-tool report. |
 | SR8 | **Revisions are measured by the host.** Each fenced revision in the report is scanned after the reply ends, and the host appends a **Measured revisions** section with each one's rows, so the writer sees whether a rewrite broke the twin or filled the sag. | Sprint 3. |
-| SR9 | **Bounds are `PROMPT_BUDGETS.cadence.scansion`.** `passageWords` bounds what a run reads; the prompt names no number that is not from the budgets, held by a sync test. | The measure's own 64 KiB bound still applies. |
+| SR9 | **Bounds are `PROMPT_BUDGETS.cadence.scansion`** (`passageWords`, `opensWords`, `revisions`, `revisionWords`). The prompt names no bound; a sync test holds its field list to the rows the request carries, and the persona grammar's and help's stated bound to the budget. | The measure's own 64 KiB bound still applies. |
 
 ## What it reads
 
