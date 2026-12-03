@@ -1073,6 +1073,11 @@ while Workshop features are under active development. Follow [ADR
 
 ### Workshop room model controls
 
+- Every model picker uses `ModelBrowserOptions` for the selected model’s
+  settings panel below the independently scrolling list. Its heading names
+  the model. Keep the group’s accessible name `Options for {model}` and
+  the radio group names `Speed and price` and `Reasoning`.
+
 - The picker stores speed tier and reasoning effort in
   `proseMinion.modelRunPreferences`, keyed by scope and model id.
   A room without a pin follows the Workshop scope. Pinning copies the

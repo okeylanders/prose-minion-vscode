@@ -3206,19 +3206,21 @@ select:focus {
 /* --- Part B: the chosen model's options, docked above the picker's foot --- */
 .mb-choice {
   padding: 12px 16px 13px;
-  border-top: 1px solid var(--pm-border);
-  background: var(--pm-surface-2);
+  border-top: 2px solid var(--pm-accent);
+  background: color-mix(in srgb, var(--pm-accent) 9%, var(--pm-surface));
 }
 .mb-choice-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 9px;
 }
 .mb-choice-model {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--pm-text);
-  font-size: 13px;
   font-weight: 700;
 }
 .mb-choice-scope {

@@ -56,6 +56,7 @@ describe('the selected model options in the shared browser', () => {
     const first = read();
     expect(first).toMatchObject({ modelId: A, scope: 'proofread' });
     expect(options('Model A').getAttribute('aria-busy')).toBe('true');
+    expect(within(options('Model A')).getByRole('heading', { name: 'Settings for Model A' })).toBeTruthy();
 
     const browser = within(screen.getByRole('dialog'));
     fireEvent.click(browser.getByRole('button', { name: /^Model B/ }));
@@ -70,7 +71,10 @@ describe('the selected model options in the shared browser', () => {
     fireEvent.click(browser.getByRole('button', { name: 'Try again' }));
     expect(read().requestId).not.toBe(failed.requestId);
     answer(read());
-    expect(within(options('Model B')).getByText('For Proofread')).toBeTruthy();
+    const panel = within(options('Model B'));
+    expect(panel.getByRole('heading', { name: 'Settings for Model B' })).toBeTruthy();
+    expect(panel.getByText('For Proofread')).toBeTruthy();
+    expect(panel.getByRole('radiogroup', { name: 'Speed and price' })).toBeTruthy();
     fireEvent.click(browser.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

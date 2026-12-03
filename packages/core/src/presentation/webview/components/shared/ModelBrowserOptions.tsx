@@ -120,7 +120,7 @@ export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
   return (
     <div className="mb-choice" role="group" aria-label={`Options for ${modelLabel}`} aria-busy={!result || undefined}>
       <div className="mb-choice-head">
-        <span className="mb-choice-model">{modelLabel}</span>
+        <h2 className="pm-eyebrow mb-choice-model">Settings for {modelLabel}</h2>
         <span className="mb-choice-scope">For {scopeName}</span>
       </div>
       {!result ? <p className="mb-choice-quiet">Checking what this model offers…</p>

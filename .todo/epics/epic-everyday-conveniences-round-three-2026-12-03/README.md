@@ -33,8 +33,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | # | Item | Okey's # | Branch | PR | Status |
 |---|---|---|---|---|---|
 | 0 | Runway and ADR amendments |  | `sprint/conveniences-r3-00-runway` | [#361](https://github.com/okeylanders/prose-minion-vscode/pull/361) | Merged |
-| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | [#362](https://github.com/okeylanders/prose-minion-vscode/pull/362) | In review |
-| 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` | | Not started |
+| 1 | Newline hint | 54 | `sprint/conveniences-r3-01-newline-hint` | [#362](https://github.com/okeylanders/prose-minion-vscode/pull/362) | Merged |
+| 2 | Picker settings panel | 53 | `sprint/conveniences-r3-02-picker-settings-panel` |  | In progress |
 | 3 | A pick in a pinned room | 52 | `sprint/conveniences-r3-03-pinned-room-pick` | | Not started |
 | 4 | Memory modal settings link | 50 | `sprint/conveniences-r3-04-memory-settings-link` | | Not started |
 | 5 | Remove all | 56 | `sprint/conveniences-r3-05-remove-all` | | Not started |
@@ -60,6 +60,7 @@ Astra records each default it takes here, with the slice and the reason.
 
 | Slice | Default | Why |
 |---|---|---|
+| 2 | Keep the panel directly under the independently scrolling model list. | At 500 px and 1100 px a 360 px wheel scroll kept the panel and Done footer visible. Testing sticky placement produced the same result. |
 
 ## Rules
 
