@@ -538,6 +538,8 @@ export interface WorkshopTurn {
    * replies only. Apply is the writer's.
    */
   locationsProposal?: WorkshopLocationsProposalCard;
+  /** Message link settled against the asking persona’s delivered search results. */
+  goToTurn?: { ref: string };
   /** Host-owned redraw data. The webview receives only highlightSummary. */
   highlights?: {
     source: { sourceUri: string; relativePath: string };
@@ -669,6 +671,8 @@ export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPref
 }
 
 export interface WorkshopSessionSnapshot {
+  /** The durable identity used by current-room refs, supplied by the host to the webview. */
+  liveSessionId?: string;
   pinnedModel?: WorkshopPinnedModel;
   excerpt?: WorkshopExcerptSnapshot;
   /**
@@ -1016,6 +1020,8 @@ export interface WorkshopExportSessionMessage extends MessageEnvelope<{
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface WorkshopTurnPayload {
+  /** Only a newly completed reply to this webview's composer send carries its origin. */
+  writerSubmission?: { submissionId: string; roomRevision: number };
   turn: WorkshopTurn;
 }
 

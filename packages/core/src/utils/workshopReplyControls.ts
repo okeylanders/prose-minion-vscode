@@ -1,3 +1,4 @@
+import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG, type WorkshopReplyGoToControl } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_REDACTION, WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
 import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
 /**
@@ -172,6 +173,7 @@ export interface WorkshopTrailerKinds {
   readonly passageSearch?: boolean;
   readonly categorySearch?: boolean;
   readonly highlights?: boolean;
+  readonly goTo?: boolean;
 }
 
 /** The same, for a reply that was only a context-paths proposal (ADR 2026-11-19 D27). */
@@ -187,6 +189,10 @@ const REACTION_OBJECT = "the writer's message";
  * nothing to name, it is `WORKSHOP_NO_MESSAGE_REPLY_LINE`.
  */
 export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): string {
+  if (kinds.goTo) {
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false });
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? 'Pointed to a message.' : `${others.slice(0, -1)}, and pointed to a message.`;
+  }
   if (kinds.highlights) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, highlights: false });
     return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? 'Proposed highlights.' : `${others.slice(0, -1)}, and proposed highlights.`;
@@ -267,6 +273,7 @@ export interface WorkshopReplyControls {
   /** The reply's passage-search request frames, judged (ADR 2026-11-20 D16); absent when it held none. */
   readonly passageSearch?: WorkshopReplyPassageSearchControl;
   readonly categorySearch?: WorkshopReplyCategorySearchControl;
+  readonly goTo?: WorkshopReplyGoToControl;
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The trailer kinds it held, for the host's line (R1). */
   readonly trailers: WorkshopTrailerKinds;
@@ -294,7 +301,8 @@ const TRAILER_TAGS = [
   WORKSHOP_LOCATIONS_PROPOSAL_TAG,
   WORKSHOP_PASSAGE_SEARCH_TAG,
   WORKSHOP_CATEGORY_SEARCH_TAG,
-  WORKSHOP_HIGHLIGHTS_TAG
+  WORKSHOP_HIGHLIGHTS_TAG,
+  WORKSHOP_GO_TO_TAG
 ] as const;
 
 const NO_TRAILERS: WorkshopTrailerKinds = { memory: false, fileEdits: false };
@@ -309,6 +317,7 @@ const REDACTIONS: Readonly<Record<string, string>> = {
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: WORKSHOP_LOCATIONS_PROPOSAL_REDACTION,
   [WORKSHOP_CATEGORY_SEARCH_TAG]: WORKSHOP_CATEGORY_SEARCH_REDACTION,
   [WORKSHOP_PASSAGE_SEARCH_TAG]: WORKSHOP_PASSAGE_SEARCH_REDACTION,
+  [WORKSHOP_GO_TO_TAG]: '[go-to message removed]',
   [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION
 };
 
@@ -340,6 +349,7 @@ export function extractWorkshopReplyControls(
     delete categorySearch.request;
     categorySearch.rejections.push('extra');
   }
+  const goToFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_GO_TO_TAG);
   const highlightsFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_HIGHLIGHTS_TAG);
   // The first well-formed known id: the one the judge keeps whenever it keeps one, read from the text alone.
   const named = reactionFrames
@@ -371,6 +381,7 @@ export function extractWorkshopReplyControls(
     ...(locationsFrames.length > 0 ? { locations: judgeWorkshopReplyLocations(locationsFrames) } : {}),
     ...(categorySearchFrames.length && { categorySearch }),
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
+    ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
     trailers: {
       memory: memoryFrames.length > 0,
@@ -380,6 +391,7 @@ export function extractWorkshopReplyControls(
       ...(locationsFrames.length > 0 ? { locations: true } : {}),
       ...(passageSearchFrames.length > 0 ? { passageSearch: true } : {}),
       ...(categorySearchFrames.length && { categorySearch: true }),
+      ...(goToFrames.length > 0 ? { goTo: true } : {}),
       ...(highlightsFrames.length > 0 ? { highlights: true } : {})
     }
   };
@@ -428,7 +440,7 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   const { trailers } = controls;
   // An offer-only reply names nothing, so its line is "Replied without a message." (ADR 2026-11-10 addendum).
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
-    || trailers.locations || trailers.passageSearch || trailers.categorySearch || controls.highlights)
+    || trailers.locations || trailers.passageSearch || trailers.categorySearch || controls.goTo || controls.highlights)
     && controls.rest.trim().length === 0) {
     return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
   }

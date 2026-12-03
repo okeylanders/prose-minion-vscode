@@ -83,7 +83,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     endLine: TEXT
   },
   'transcript.catalog': { persona: TEXT, match: TEXT },
-  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT },
+  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT },
   'transcript.read': {
     session: { repeatable: true, plural: 'sessions', attributes: ['turns'], textKeys: ['id'] },
     turns: TEXT,

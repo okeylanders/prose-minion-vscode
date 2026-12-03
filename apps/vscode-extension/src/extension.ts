@@ -64,6 +64,7 @@ import {
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
+  WorkshopLiveRoomSearchReader,
   WorkshopSavedSessionTodoStore,
   ProjectMemoryStore,
   ProjectMemoryLibrary,
@@ -678,7 +679,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // consumers: the persona capability factory, project memory's provenance,
     // and, through its CoreServices field, the Bookmarks screen's read-only
     // routes (ADR 2026-11-05 D8); no handler constructs it. Its bookmarks
-    // operation alone also reads the open room's bookmarks, through a
+    // operation also reads the open room's bookmarks, through a
     // read-only port over the session's full ledger, in the room's own
     // timezone (ADR 2026-11-05 D1).
     const workshopTranscriptRecallService = new WorkshopTranscriptRecallService(
@@ -686,6 +687,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopSessionPersistenceCoordinator,
       outputChannel,
       {
+        liveSearch: new WorkshopLiveRoomSearchReader(
+          workshopSessionService, () => workshopSessionPersistenceCoordinator.openRoomIdentity().sessionId
+        ),
         liveRoom: new WorkshopLiveRoomBookmarkReader(
           workshopSessionService,
           () => workshopSessionTimeService.exportState().timezone

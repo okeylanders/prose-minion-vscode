@@ -710,6 +710,9 @@ export class WorkshopRoomHandler {
     await this.executeMessage(text, text, undefined, {
       writerComposed: true,
       onComposerAccepted: accepted,
+      ...(typeof message.payload.submissionId === 'string' && typeof message.payload.roomRevision === 'number' && {
+        writerSubmission: { submissionId: message.payload.submissionId, roomRevision: message.payload.roomRevision }
+      }),
       onModelRefused: restoreOnRefusal,
       includeMessageAttachments: true,
       restoreDraftOnRollback: true
@@ -921,6 +924,12 @@ export class WorkshopRoomHandler {
         ]);
         const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
         const assistantTurn = completeWorkshopRun({
+          goTo: {
+            principal: { kind: 'personaGuest', personaId },
+            roomRevision: joinRoomRevision,
+            liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref)
+          },
           memory: replyMemory,
           memoryAutoSave: memoryAutoSave.hand,
           memoryAutoSavesInRoom: memoryAutoSave.inRoom,
@@ -1239,6 +1248,7 @@ export class WorkshopRoomHandler {
       writerComposed?: true;
       /** The running snapshot and stream start were posted; the composer can release its local send guard. */
       onComposerAccepted?: () => void;
+      writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission'];
       onModelRefused?: () => void;
       /** Restore writer-owned composer text if transient rollback removes its turn. */
       restoreDraftOnRollback?: boolean;
@@ -1546,6 +1556,12 @@ export class WorkshopRoomHandler {
       ]);
       const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
       const assistantTurn = (directedRun?.complete ?? completeWorkshopRun)({
+        goTo: participantCapability && participantOwner ? {
+          principal: participantOwner,
+          roomRevision: messageRoomRevision,
+          liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref)
+        } : undefined,
         memory: replyMemory,
         memoryAutoSave: memoryAutoSave.hand,
         memoryAutoSavesInRoom: memoryAutoSave.inRoom,
@@ -1623,7 +1639,7 @@ export class WorkshopRoomHandler {
         events: {
           streamCompleted: (id, content, cancelled, usage, truncated) =>
             this.sendStreamComplete(id, content, cancelled, usage, truncated),
-          turnCompleted: (turn) => this.postTurn(turn),
+          turnCompleted: (turn) => this.postTurn(turn, executeOptions?.writerSubmission),
           status: (status) => this.sendStatus(status),
           error: (errorMessage, details) =>
             this.sendError('workshop.send_message', errorMessage, details),
@@ -1899,11 +1915,11 @@ export class WorkshopRoomHandler {
 
   // Message helpers (domain owns its message lifecycle)
 
-  private postTurn(turn: WorkshopTurn): void {
+  private postTurn(turn: WorkshopTurn, writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission']): void {
     const message: WorkshopTurnMessage = {
       type: MessageType.WORKSHOP_TURN,
       source: 'extension.workshop',
-      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()) },
+      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()), ...(writerSubmission && { writerSubmission }) },
       timestamp: Date.now()
     };
     void this.postMessage(message);
@@ -1967,7 +1983,7 @@ export class WorkshopRoomHandler {
     // A file-edit card's `documentUri` is host-only (ADR 2026-11-05 D4.3); an offer's status is derived here (ADR 2026-11-10 D3).
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
     const activePersonaReply = snapshot.activeRequestId === this.activeRun?.requestId ? this.activeRun?.personaReply : undefined;
-    const session = { ...snapshot, ...(activePersonaReply && { activePersonaReply }),
+    const session = { ...snapshot, liveSessionId: this.sessionPersistence.openRoomIdentity().sessionId, ...(activePersonaReply && { activePersonaReply }),
       turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
     const effectiveModel = this.readEffectiveRoomModel();
     // Warm the displayed models when the window catalog is ready. A cold-start

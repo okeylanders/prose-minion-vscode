@@ -119,7 +119,13 @@ export const WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS = [
 ] as const;
 export type WorkshopPassageSearchTrailerDropReason = typeof WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS[number];
 
+export const WORKSHOP_GO_TO_DROP_REASONS = [
+  'malformed', 'misplaced', 'duplicate', 'room-changed', 'turn-not-found', 'not-visible', 'not-delivered'
+] as const;
+export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
+
 export type WorkshopTrailerDropReason =
+  | WorkshopGoToDropReason
   | WorkshopMemoryTrailerDropReason
   | WorkshopFileEditTrailerDropReason
   | WorkshopTodoTrailerDropReason
@@ -203,6 +209,7 @@ export interface WorkshopHighlightTrailerOutcomes {
 
 /** A side is present only when the reply carried that kind of trailer; a reply with none has no record. */
 export interface WorkshopTrailerOutcomes {
+  goTo?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopGoToDropReason>[] };
   highlights?: WorkshopHighlightTrailerOutcomes;
   memory?: WorkshopMemoryTrailerOutcomes;
   fileEdits?: WorkshopFileEditTrailerOutcomes;

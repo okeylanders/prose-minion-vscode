@@ -14,6 +14,7 @@
 import type {
   WorkshopFileEditTrailerDropReason,
   WorkshopHighlightFrameReason,
+  WorkshopGoToDropReason,
   WorkshopLocationsTrailerDropReason,
   WorkshopMemoryTrailerDropReason,
   WorkshopPassageSearchTrailerDropReason,
@@ -40,7 +41,7 @@ export type WorkshopTodoTrailerDropCode = WorkshopTodoStatusDropCode;
 export type WorkshopLocationsTrailerDropCode = WorkshopLocationsDropCode;
 /** Every reason code a passage-search request frame can end with no card for (ADR 2026-11-20 D17). */
 export type WorkshopPassageSearchTrailerDropCode = WorkshopPassageSearchDropCode;
-type DropCode = WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
+type DropCode = WorkshopGoToDropReason | WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
   | WorkshopLocationsTrailerDropCode | WorkshopPassageSearchTrailerDropCode;
 
 const isMalformed = <Code extends string>(code: Code): code is Extract<Code, `malformed:${string}`> => code.startsWith('malformed:');
@@ -51,14 +52,20 @@ export function workshopTrailerDropReason(code: WorkshopFileEditTrailerDropCode)
 export function workshopTrailerDropReason(code: WorkshopTodoTrailerDropCode): WorkshopTodoTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopLocationsTrailerDropCode): WorkshopLocationsTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopPassageSearchTrailerDropCode): WorkshopPassageSearchTrailerDropReason;
+export function workshopTrailerDropReason(code: WorkshopGoToDropReason): WorkshopGoToDropReason;
 export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropReason {
   if (isMalformed(code)) {
     return 'malformed';
   }
   switch (code) {
     // Read, either kind.
+    case 'malformed':
+    case 'room-changed':
+    case 'turn-not-found':
+    case 'not-visible':
+    case 'not-delivered':
     case 'misplaced':
-      return 'misplaced';
+      return code;
     case 'duplicate':
       return 'duplicate';
     case 'over-cap':

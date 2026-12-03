@@ -13,6 +13,7 @@ import type {
   SaveResultSuccessMessage,
   StatusMessage
 } from '@messages';
+import type { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import type { UseStartupNoticeReturn } from '@hooks/domain/useStartupNotice';
 import {
   buildFullTabChromeRoutes,
@@ -110,6 +111,7 @@ export interface WorkshopAppMessageRouterDeps {
   /** A pressed edit offer's answer (Reply Edit Actions Slice 3); absent reads as none. */
   editOffers?: Pick<UseWorkshopEditOffersReturn, 'handleResult' | 'noteSessionState'>;
   /** A long room's earlier turns (ADR 2026-11-17 D5); absent reads as none. */
+  roomSearch?: Pick<ReturnType<typeof useWorkshopRoomSearchView>, 'handleSessionState' | 'handleTurn' | 'handleAcknowledged' | 'handleStreamStarted' | 'handleStreamComplete'>;
   find?: Pick<ReturnType<typeof useWorkshopFind>, 'handleResult' | 'handleRoomRevision'>;
   earlierTurns?: Pick<UseWorkshopEarlierTurnsReturn, 'handleEarlierTurns' | 'handleSessionState'>;
   widgetHost: UseWorkshopWidgetHostReturn;
@@ -158,6 +160,7 @@ export function buildWorkshopAppMessageRoutes(
     editOffers,
     earlierTurns,
     find,
+    roomSearch,
     widgetHost,
     gesturePlayground,
     lexicalGravity,
@@ -182,6 +185,7 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SESSION_STATE]: (message) => {
       highlightPrompts.handleSessionState(message);
       pastedText?.handleSessionState(message);
+      roomSearch?.handleSessionState(message);
       workshopRoom.handleSessionState(message);
       bookmarks.handleSessionState(message);
       reactions.handleSessionState(message);
@@ -194,10 +198,14 @@ export function buildWorkshopAppMessageRoutes(
       earlierTurns?.handleSessionState(message);
     },
     [MessageType.WORKSHOP_TURN]: (message) => {
+      roomSearch?.handleTurn(message);
       workshopRoom.handleTurn(message);
       reactions.noteLiveTurn(message);
     },
-    [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: workshopRoom.handleSendAcknowledged,
+    [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: message => {
+      roomSearch?.handleAcknowledged(message);
+      workshopRoom.handleSendAcknowledged(message);
+    },
     [MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED]:
       workshopRoom.handleComposerDraftRestored,
     [MessageType.WORKSHOP_SESSIONS_DATA]: workshopSessions.handleSessionsData,
@@ -297,9 +305,15 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SELECTED_TEXT_OFFERED]: selectedText.handleSelectedTextOffered,
     [MessageType.WORKSHOP_SELECTED_TEXT_STAGED]: selectedText.handleSelectedTextStaged,
     [MessageType.WORKSHOP_SELECTED_TEXT_CURRENT]: selectedText.handleSelectedTextCurrent,
-    [MessageType.STREAM_STARTED]: workshopRoom.handleStreamStarted,
+    [MessageType.STREAM_STARTED]: message => {
+      roomSearch?.handleStreamStarted(message);
+      workshopRoom.handleStreamStarted(message);
+    },
     [MessageType.STREAM_CHUNK]: workshopRoom.handleStreamChunk,
-    [MessageType.STREAM_COMPLETE]: workshopRoom.handleStreamComplete,
+    [MessageType.STREAM_COMPLETE]: message => {
+      roomSearch?.handleStreamComplete(message);
+      workshopRoom.handleStreamComplete(message);
+    },
     [MessageType.STATUS]: handleStatusMessage,
     [MessageType.ERROR]: handleErrorMessage,
     [MessageType.STARTUP_NOTICE_DATA]: startupNotice.handleStartupNoticeData,

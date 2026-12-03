@@ -17,6 +17,7 @@
  *   is the DOM's: the action row above, these offers, then the reactions.
  */
 
+import { STALE_ROOM_SEARCH_MESSAGE, type WorkshopRoomSearchNavigation } from '../WorkshopRoomSearchResults';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
 import { WORKSHOP_EDIT_OFFER_KINDS, type WorkshopTurn } from '@messages';
@@ -33,6 +34,7 @@ export interface WorkshopTurnFootProps {
   /** Absent reads as no offers drawn. */
   offers?: WorkshopEditOfferControls;
   onHighlightAction?: WorkshopHighlightAction;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
   /** The persona's widget recommendation chip, when the reply carries one. */
   widgetChip?: React.ReactNode;
   /** The reaction corner's controls; the corner is composed unchanged. */
@@ -41,7 +43,7 @@ export interface WorkshopTurnFootProps {
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers, widgetChip, reactions, onHighlightAction, wholeReplyReactionsOnly = false }) => {
+export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers, widgetChip, reactions, onHighlightAction, roomSearchNavigation, wholeReplyReactionsOnly = false }) => {
   // Fixes, then rewrites, whatever order the reply declared them in (U1; PR #253 N1).
   const editOffers = offers && turn.personaLabel
     ? [...(turn.editOffers ?? [])].sort((left, right) =>
@@ -49,7 +51,9 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
     : [];
   const personaLabel = turn.personaLabel ?? '';
   const summary = turn.highlightSummary;
-  const hasOffers = editOffers.length > 0 || !!widgetChip || (!!summary && !!onHighlightAction);
+  const goTo = turn.goToTurn;
+  const canGoTo = goTo && roomSearchNavigation?.canJump(goTo.ref);
+  const hasOffers = !!goTo || editOffers.length > 0 || !!widgetChip || (!!summary && !!onHighlightAction);
   const cornerDrawn = !!reactions && ((!wholeReplyReactionsOnly && isWorkshopReactableTurn(turn, WRITER))
     || reactions.reactionsOf(turn.id).some(reaction => reaction.part === undefined));
   return (
@@ -90,6 +94,13 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
               <button className="pm-ws-offer" type="button" onClick={() => onHighlightAction('show', turn.id)}>Show</button>
               <button className="pm-ws-offer" type="button" onClick={() => onHighlightAction('clear', turn.id)}>Clear</button>
             </div>
+          )}
+          {goTo && (
+            <button type="button" className="pm-ws-offer pm-ws-go-to-message" disabled={!canGoTo}
+              title={canGoTo ? 'Show this message in the conversation' : STALE_ROOM_SEARCH_MESSAGE}
+              onClick={() => roomSearchNavigation?.jump(goTo.ref)}>
+              <Icon name="link" size={12} /> Go to message
+            </button>
           )}
           {widgetChip}
         </div>

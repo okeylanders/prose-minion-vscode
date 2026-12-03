@@ -22,6 +22,8 @@ import {
   renderWorkshopRecallSearch
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import type { WorkshopCapabilityInspection } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { workshopRoomSearchContinuation } from '@/application/services/workshop/recall/WorkshopRecallRoomSearch';
+import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { WORKSHOP_RECALL_READ_DETAILS, type WorkshopRecallReadDetail } from '@shared/types/workshopCapabilities';
 import { RECALL_ROOT, saveRecallRoom } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
@@ -107,6 +109,8 @@ describe('session-recall prompt examples, through the real codec', () => {
   const expected: WorkshopCapabilityInspection[] = [
     { kind: 'request', request: { capability: 'transcript.catalog', match: '6.7', personaId: 'cliff' } },
     { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse mother', personaId: 'margot' } },
+    { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse', scope: 'current' } },
+    { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse', scope: 'all', page: 2 } },
     {
       kind: 'request',
       request: { capability: 'transcript.read', sessions: [{ sessionId: A, turns: [{ from: 38, to: 46 }, { from: 52, to: 52 }] }] }
@@ -151,6 +155,27 @@ describe('session-recall prompt examples, through the real codec', () => {
       expect(named).toBe(inspection.kind === 'invalid' ? inspection.reason : undefined);
     }
   );
+
+  it('follows the current and mixed-room continuation exactly, including escaped search text', () => {
+    const query = 'café & <tide>';
+    const current = { capability: 'transcript.search', scope: 'current', query } as const;
+    const all = { ...current, scope: 'all', personaId: 'jill', match: 'port & coast', sessionId: A } as const;
+    for (const original of [current, all]) {
+      const next = workshopRoomSearchContinuation(original, 2);
+      expect(codec.inspect(next)).toEqual({ kind: 'request', request: { ...original, page: 2 } });
+    }
+    const example = blocks.find(({ xml }) => xml.includes('<scope>all</scope>') && xml.includes('<page>2</page>'));
+    expect(example?.xml.replace(/>\s+</g, '><')).toBe(workshopRoomSearchContinuation({
+      capability: 'transcript.search', query: 'lighthouse', scope: 'all'
+    }, 2));
+  });
+
+  it('extracts the exact Go to message control shown in the prompt', () => {
+    const example = /`(<prose-minion-go-to-turn>[^<]+<\/prose-minion-go-to-turn>)`/.exec(PROMPT);
+    expect(example).toBeTruthy();
+    const controls = extractWorkshopReplyControls('Here it is.\n' + example![1], { memoryOpen: false });
+    expect(controls.goTo).toEqual({ ref: 'current@room-id/turn-12', rejections: [] });
+  });
 
   it('names persona labels the codec accepts', () => {
     for (const persona of ['agnes', 'Sister Agnes']) {

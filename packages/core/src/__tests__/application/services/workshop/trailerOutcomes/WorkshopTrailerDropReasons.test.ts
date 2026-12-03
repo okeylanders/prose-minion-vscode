@@ -10,6 +10,7 @@
 
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import {
+  WORKSHOP_GO_TO_DROP_REASONS,
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
@@ -181,7 +182,8 @@ describe('each recorded reason has one phrase (D14)', () => {
     ...WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
     ...WORKSHOP_TODO_TRAILER_DROP_REASONS,
     ...WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
-    ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS
+    ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
+    ...WORKSHOP_GO_TO_DROP_REASONS
   ])];
 
   it.each([

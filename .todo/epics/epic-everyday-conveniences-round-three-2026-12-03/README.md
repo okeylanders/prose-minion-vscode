@@ -49,8 +49,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 8 | Gesture Dictionary toggle | 51 | `sprint/conveniences-r3-08-gesture-dictionary-toggle` | [#369](https://github.com/okeylanders/prose-minion-vscode/pull/369) | Merged | [15,917](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47205841134) |
 | 9 | One recall window | 55 (part) | `sprint/conveniences-r3-09-recall-window` | [#370](https://github.com/okeylanders/prose-minion-vscode/pull/370) | Merged | [15,932](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47209210744) |
 | 10 | BYOK help | 32 | `sprint/conveniences-r3-10-byok-help` | [#371](https://github.com/okeylanders/prose-minion-vscode/pull/371) | Merged | [15,935](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47213168883) |
-| 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` |  | In progress |  |
-| 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` |  | Not started |  |
+| 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` | [#372](https://github.com/okeylanders/prose-minion-vscode/pull/372) | Merged | [15,960](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47218453595) |
+| 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` |  | In progress |  |
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` |  | Not started |  |
 | 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` |  | Not started |  |
 | 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` |  | Not started |  |
@@ -78,6 +78,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 6 | Use the excerpt name or visible room label when branching from an unnamed room. | The new tab identifies its source even when the writer has never given it a session name. |
 | 7 | Report `file-unverified` if the configured pair resolves to a different host file at Apply, and tell the writer nothing was applied. | The pair still exists, but the new file differs from the one the writer approved. |
 | 11 | Limit each find query to 200 Unicode code points and return up to 200 matching turns. | A single host read can search the full ledger while bounding the request and the number of turn IDs sent back. |
+| 12 | Search the current room in memory-only workspaces. The `all` scope returns current hits and reports when saved history is unavailable. | Writers in a folderless or multi-root window can still ask about messages visible in the open room. |
 
 ## Rules
 

@@ -1,5 +1,6 @@
 /** Render completed Workshop history with sidecar-correlated affordances. */
 
+import type { WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { workshopFindVisibleRanges, type WorkshopFindMatches } from '@utils/workshopFindHighlights';
 import type { WorkshopTurnMemoryControls } from './memory/WorkshopTurnMemory';
 import type { WorkshopFileEditControls } from './fileEdits/WorkshopFileEditCard';
@@ -35,6 +36,7 @@ import {
 interface WorkshopThreadProps {
   findRootRef?: React.RefObject<HTMLElement>;
   findMatches?: WorkshopFindMatches;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
   turns: readonly WorkshopTurn[];
   /** Current display name for all writer turns, including the earlier pages. */
   writerName?: string;
@@ -117,6 +119,7 @@ function slicesByTurn(slices: readonly WorkshopModelSlice[]): ReadonlyMap<string
 export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   findRootRef,
   findMatches,
+  roomSearchNavigation,
   turns,
   writerName,
   hiddenTurns = 0,
@@ -253,6 +256,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
             ))}
             <WorkshopTurnBubble
               turn={turn}
+              roomSearchNavigation={roomSearchNavigation}
               writerName={turn.role === 'user' ? writerName : undefined}
               quickActionToolId={quickActionToolId}
               quickActionsDisabled={quickActionsDisabled || !ownsLiveSidecar}

@@ -83,7 +83,7 @@ export interface WorkshopEarlierTurnsThreadView extends WorkshopEarlierTurnsThre
 
 /** A turn to load the earlier turns back through, and the bookmark label it is known by. */
 export interface WorkshopEarlierTurnsJumpTarget {
-  readonly source?: 'find';
+  readonly source?: 'find' | 'room-search';
   readonly turnId: string;
   readonly label?: string;
 }
