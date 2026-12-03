@@ -209,6 +209,12 @@ src/tools/ (unchanged - wrapped by services)
 
 ---
 
+#### Amendment 2026-12-03 — the sidebar Assistant excerpt’s source
+
+An editor selection gives the Assistant an optional source with a file URI, its display path and the known one-based first and last lines. Context generation and the three analysis requests use the same shared message type. The source line’s × clears that source and preserves the excerpt text.
+
+Before reading the source document, the host validates the URI as a file inside a workspace folder. The filesystem port reads an admitted file and the context service applies its existing source-content bound. An invalid URI, a file outside the workspace or an unreadable file leaves the excerpt available for context generation. The model sees the display path for an admitted source and a fixed explanation for a failed read. URI strings and filesystem errors stay out of the prompt.
+
 ### 3. **ProseStatsService** (~80-100 lines)
 **Single Responsibility**: Wrap PassageProseStats measurement tool
 
