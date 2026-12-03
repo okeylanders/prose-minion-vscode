@@ -53,7 +53,7 @@ describe('AssistantToolService — Scansion measures before it sends', () => {
       return { content: 'REPLY', usedGuides: [], requestedResources: [], artifacts: [], finishReason: 'stop' } as never;
     });
 
-    const result = await service.analyzeWritingTools('Alice nodded.', 'Tea party.', 'file:///a.md', 'scansion', { signal, onToken: t => tokens.push(t) });
+    const result = await service.analyzeWritingTools('Alice nodded.', 'Tea party.', { displayPath: 'a.md' }, 'scansion', { signal, onToken: t => tokens.push(t) });
 
     expect(host.prepare).toHaveBeenCalledWith('Alice nodded.', signal);
     const message = engine.runInitial.mock.calls[0][0].userMessage;

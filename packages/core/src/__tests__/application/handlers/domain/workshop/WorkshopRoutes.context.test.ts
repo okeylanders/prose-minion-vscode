@@ -250,7 +250,7 @@ describe('Workshop composed routing — context owner', () => {
       expect(contextAssistant.generateContext).toHaveBeenCalledWith(
         expect.objectContaining({
           excerpt: 'A pinned excerpt.',
-          sourceFileUri: 'file:///chapter-one.md'
+          excerptSource: expect.objectContaining({ uri: 'file:///chapter-one.md', displayPath: 'chapter-one.md' })
         }),
         expect.objectContaining({ signal: expect.anything() })
       );

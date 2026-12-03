@@ -16,11 +16,16 @@
  * - Provides clean extension point for context features
  */
 
-import { fileURLToPath } from 'url';
-import { FileSystem, LogSink, SettingsStore, Workspace } from '@/platform';
-import { API_KEY_NOT_CONFIGURED_HEADING } from '@messages';
+import { fileURLToPath, URL } from 'url';
+import { TextDecoder } from 'util';
+import * as path from 'path';
+import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
+import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
+import { FileSystem, FileType, LogSink, SettingsStore, Workspace } from '@/platform';
+import { API_KEY_NOT_CONFIGURED_HEADING, type AssistantExcerptSource } from '@messages';
+import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { countWords, trimToWordLimit } from '@/utils/textUtils';
-import { ContextAssistant } from '@/tools/assist/contextAssistant';
+import { ContextAssistant, type ContextAssistantInput } from '@/tools/assist/contextAssistant';
 import { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { ResourceLoaderService } from '@orchestration/ResourceLoaderService';
@@ -152,22 +157,7 @@ export class ContextAssistantService {
       const resourceProvider = await this.createContextResourceProvider(groups);
       const capability = this.aiResourceManager.createContextFileCapability(resourceProvider);
 
-      // Try to read the full source document if provided, to prime the model
-      let sourceContent: string | undefined;
-      let sourceUnavailableReason: string | undefined;
-      if (request.sourceFileUri) {
-        try {
-          const fsPath = fileURLToPath(request.sourceFileUri);
-          const raw = await this.fileSystem.readFile(fsPath);
-          sourceContent = this.boundSourceContent(Buffer.from(raw).toString('utf8'));
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          sourceUnavailableReason = message;
-          this.outputChannel?.appendLine(
-            `[ContextAssistantService] Failed to read source file for context: ${message}`
-          );
-        }
-      }
+      const source = request.excerptSource !== undefined ? await this.readSource(request.excerptSource) : {};
 
       // Get options from ToolOptionsProvider
       const toolOptions = this.toolOptions.getOptions();
@@ -183,9 +173,7 @@ export class ContextAssistantService {
         {
           excerpt: request.excerpt,
           existingContext: request.existingContext,
-          sourceFileUri: request.sourceFileUri,
-          sourceContent,
-          sourceUnavailableReason,
+          ...source,
           requestedGroups: groups
         },
         {
@@ -216,6 +204,45 @@ export class ContextAssistantService {
         content: `Error generating context: ${message}`,
         timestamp: new Date()
       };
+    }
+  }
+
+  /** The URI selects the file. Derive its prompt label from the containing workspace folder. */
+  private async readSource(source: AssistantExcerptSource): Promise<Pick<ContextAssistantInput,
+    'sourceDisplayPath' | 'sourceContent' | 'sourceUnavailableReason'>> {
+    let filePath: string;
+    try {
+      if (typeof source?.uri !== 'string' || !/^file:\//i.test(source.uri) || /[\u0000-\u001f\u007f\\]/u.test(source.uri)) {
+        return { sourceUnavailableReason: 'invalid-file-uri' };
+      }
+      const uri = new URL(source.uri);
+      if (uri.search || uri.hash) { return { sourceUnavailableReason: 'invalid-file-uri' }; }
+      filePath = fileURLToPath(uri);
+    } catch {
+      return { sourceUnavailableReason: 'invalid-file-uri' };
+    }
+
+    const root = this.workspace.workspaceFolders().filter(folder => isPathWithinRoot(folder.path, filePath))
+      .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+    if (!root) { return { sourceUnavailableReason: 'outside-workspace' }; }
+    const sourceDisplayPath = assistantSourceDisplayPath(path.relative(root, filePath).split(path.sep).join('/'));
+    if (!sourceDisplayPath) { return { sourceUnavailableReason: 'unverified-file' }; }
+
+    const checked = await inspectWorkspaceResource(this.fileSystem, root, filePath);
+    if (checked.kind !== 'ok' || checked.fileType !== FileType.File) { return { sourceUnavailableReason: 'unverified-file' }; }
+    const byteLimit = PROMPT_BUDGETS.sourceDocument.bytes;
+    if (!Number.isSafeInteger(checked.sizeBytes) || checked.sizeBytes < 0) { return { sourceUnavailableReason: 'unverified-file' }; }
+    if (checked.sizeBytes > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
+    const stillOpen = () => this.workspace.workspaceFolders().some(folder => folder.path === root);
+    if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
+    try {
+      const raw = await (this.fileSystem.readFileBounded?.(filePath, byteLimit) ?? this.fileSystem.readFile(filePath));
+      if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
+      if (raw === 'too-large' || raw.byteLength > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+      return { sourceDisplayPath, sourceContent: this.boundSourceContent(content) };
+    } catch {
+      return { sourceDisplayPath, sourceUnavailableReason: 'read-failed' };
     }
   }
 

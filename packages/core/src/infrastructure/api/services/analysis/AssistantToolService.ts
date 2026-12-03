@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
 import { ListenerSet } from '@/utils/ListenerSet';
@@ -413,7 +414,7 @@ export class AssistantToolService {
    *
    * @param text - Dialogue text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Dialogue focus: 'dialogue', 'microbeats', or 'both' (default)
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -421,7 +422,7 @@ export class AssistantToolService {
   async analyzeDialogue(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus?: DialogueFocus,
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
@@ -446,7 +447,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,
@@ -498,7 +499,7 @@ export class AssistantToolService {
    *
    * @param text - Text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Writing tools focus: 'cliche', 'continuity', 'style', or 'editor'
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -506,7 +507,7 @@ export class AssistantToolService {
   async analyzeWritingTools(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus: WritingToolsFocus = 'editor',
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
@@ -541,7 +542,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri,
+          excerptSource,
           ...(scansion && { supplements: [{ heading: 'Host Measurements', body: scansion.supplement }] })
         },
         {
@@ -603,14 +604,14 @@ export class AssistantToolService {
    *
    * @param text - Prose text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
    */
   async analyzeProse(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
     if (!this.proseAssistant) {
@@ -634,7 +635,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,

@@ -411,7 +411,7 @@ export interface PromptBudgets {
   readonly guestOpening: Readonly<{ characters: number }>;
   readonly contextFiles: Readonly<{ words: number; catalogItems: number }>;
   readonly guides: Readonly<{ words: number }>;
-  readonly sourceDocument: Readonly<{ words: number }>;
+  readonly sourceDocument: Readonly<{ words: number; bytes: number }>;
   /**
    * Lightbox (ADR 2026-10-19 D4, D7, D8). `sourceWords` is the hard ceiling: a
    * longer source is refused, with its count, before anything is measured.
@@ -1098,7 +1098,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   guestOpening: { characters: 2_000 },
   contextFiles: { words: 50_000, catalogItems: 100 },
   guides: { words: 50_000 },
-  sourceDocument: { words: 50_000 },
+  // Full source priming always has a byte ceiling, including when optional word trimming is off.
+  sourceDocument: { words: 50_000, bytes: 1024 * 1024 },
   lightbox: {
     sourceWords: 50_000,
     chapterWords: 12_000,

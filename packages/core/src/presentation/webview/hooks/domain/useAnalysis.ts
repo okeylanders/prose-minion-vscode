@@ -11,6 +11,7 @@ import { usePersistedState } from '../usePersistence';
 import { useStreaming } from '../useStreaming';
 import { MessageType } from '@shared/types';
 import {
+  type AssistantExcerptSource,
   AnalysisResultMessage,
   StatusMessage,
   StreamStartedMessage,
@@ -21,7 +22,17 @@ import {
 } from '@messages';
 import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
 
+export interface AnalysisSubmission {
+  toolName: string;
+  excerpt: string;
+  context: string;
+  excerptSource?: AssistantExcerptSource;
+  /** A Cadence report carries the measured passage's display label. */
+  relativePath?: string;
+}
+
 export interface AnalysisState {
+  submission?: AnalysisSubmission;
   result: string;
   toolName: string | undefined;
   loading: boolean;
@@ -40,6 +51,7 @@ export interface AnalysisState {
 }
 
 export interface AnalysisActions {
+  setSubmission: (submission: AnalysisSubmission) => void;
   handleAnalysisResult: (message: AnalysisResultMessage) => void;
   handleStatusMessage: (message: StatusMessage, contextLoadingRef?: React.MutableRefObject<boolean>) => void;
   setLoading: (loading: boolean) => void;
@@ -55,6 +67,7 @@ export interface AnalysisActions {
 }
 
 export interface AnalysisPersistence {
+  analysisSubmission?: AnalysisSubmission;
   analysisResult: string;
   analysisToolName: string | undefined;
   usedGuides: string[];
@@ -92,6 +105,7 @@ export type UseAnalysisReturn = AnalysisState & AnalysisActions & { persistedSta
 export const useAnalysis = (): UseAnalysisReturn => {
   const vscode = useVSCodeApi();
   const persisted = usePersistedState<{
+    analysisSubmission?: AnalysisSubmission;
     analysisResult?: string;
     analysisToolName?: string;
     usedGuides?: string[];
@@ -102,6 +116,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
   const [result, setResult] = React.useState<string>(
     isApiKeyNotConfiguredWarning(persisted?.analysisResult) ? '' : (persisted?.analysisResult ?? '')
   );
+  const [submission, setSubmission] = React.useState(persisted?.analysisSubmission);
   const [toolName, setToolName] = React.useState<string | undefined>(persisted?.analysisToolName);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [usedGuides, setUsedGuides] = React.useState<string[]>(persisted?.usedGuides ?? []);
@@ -251,6 +266,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
   return {
     // State
     result,
+    submission,
     toolName,
     loading,
     usedGuides,
@@ -267,6 +283,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     currentRequestId,
 
     // Actions
+    setSubmission,
     handleAnalysisResult,
     handleStatusMessage,
     setLoading,
@@ -284,6 +301,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     persistedState: {
       // Don't persist the transient "no API key" warning as a durable result.
       analysisResult: isApiKeyNotConfiguredWarning(result) ? '' : result,
+      analysisSubmission: result && !isApiKeyNotConfiguredWarning(result) ? submission : undefined,
       analysisToolName: toolName,
       usedGuides,
       tickerMessage,

@@ -4,6 +4,8 @@
 
 Select prose in the editor and choose **Prose Minion → Assistant**, or paste a passage into the Assistant sidebar. For a project-aware reading, supply context or ask the Context Assistant to build a brief from the source document and configured story resources. The resource pills identify the files behind the brief. Run a dialogue and microbeat pass for tags and action beats, a prose pass for pacing, imagery and cadence, or browse Writing Tools to pick a focused pass. You can copy or save the resulting analysis. The same tab opens the Workshop and Lightbox. **Workshop** opens your primary room or brings its tab forward, **+** opens another Workshop tab, and the arrow beside it lists recent saved sessions and closed rooms with recoverable work (see Multiple Workshop tabs).
 
+When a passage comes from an editor selection, the **Source** line identifies its file. Pasting into the excerpt keeps that link only when the whole resulting passage matches the editor selection. Generate context can read that workspace file to understand what comes before and after the passage. Choose **×** beside the source to clear the file association and keep your excerpt. If the file is unavailable or exceeds 1 MiB, the Context Assistant can still use your excerpt and the configured story resources.
+
 The AI passes use your OpenRouter key. Choose the Assistant and Context models separately. Enable craft guides to give applicable passes access to the bundled writing references.
 
 ## Dictionary

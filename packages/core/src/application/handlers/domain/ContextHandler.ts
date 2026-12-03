@@ -167,7 +167,7 @@ export class ContextHandler {
   // Message handlers
 
   async handleGenerateContext(message: GenerateContextMessage): Promise<void> {
-    const { excerpt, existingContext, sourceFileUri, requestedGroups } = message.payload;
+    const { excerpt, existingContext, excerptSource, requestedGroups } = message.payload;
 
     if (!excerpt.trim()) {
       this.sendError('context', 'Context assistant needs an excerpt to analyze.');
@@ -188,7 +188,7 @@ export class ContextHandler {
         {
           excerpt,
           existingContext,
-          sourceFileUri,
+          excerptSource,
           requestedGroups
         },
         {

@@ -3,10 +3,10 @@
  * Discovers and loads workspace files for the context assistant.
  */
 
-import { FileSystem, FileType, LogSink, SettingsStore, Workspace } from '@/platform';
+import { FileSystem, LogSink, SettingsStore, Workspace } from '@/platform';
 import * as path from 'path';
 import { ContextPathGroup } from '@shared/types';
-import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
+import { inspectWorkspaceResource } from './inspectWorkspaceResource';
 import {
   ContextResourceCandidate,
   ContextResourceCandidateReader,
@@ -335,7 +335,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
               }
               continue;
             }
-            const inspected = await this.inspectWorkspaceResource(workspaceFolder.path, match);
+            const inspected = await inspectWorkspaceResource(this.fileSystem, workspaceFolder.path, match);
             if (inspected.kind === 'unreadable') {
               if (mode === 'check') {
                 incomplete(group, pattern);
@@ -427,7 +427,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
    * before a model-visible key can enter the configured catalog.
    */
   private async safeWorkspaceResourceSize(root: string, candidate: string, detailed = true): Promise<number | undefined> {
-    const inspected = await this.inspectWorkspaceResource(root, candidate);
+    const inspected = await inspectWorkspaceResource(this.fileSystem, root, candidate);
     const relativePath = path.relative(root, candidate).replace(/\\/g, '/');
     if (!detailed && inspected.kind !== 'ok') {
       this.outputChannel?.appendLine('[ContextResourceResolver] Skipped a configured-resource match.');
@@ -450,28 +450,4 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
     }
   }
 
-  /** The catalog's containment and symbolic-link checks, as a verdict: no logging, so each walk says what it may. */
-  private async inspectWorkspaceResource(
-    root: string,
-    candidate: string
-  ): Promise<{ kind: 'ok'; sizeBytes: number } | { kind: 'outside' | 'link' | 'unreadable' }> {
-    if (!isPathWithinRoot(root, candidate)) {
-      return { kind: 'outside' };
-    }
-    let currentPath = root;
-    let sizeBytes = 0;
-    for (const segment of path.relative(root, candidate).split(path.sep).filter(Boolean)) {
-      currentPath = path.join(currentPath, segment);
-      try {
-        const stat = await this.fileSystem.stat(currentPath);
-        sizeBytes = stat.size;
-        if ((stat.type & FileType.SymbolicLink) !== 0) {
-          return { kind: 'link' };
-        }
-      } catch {
-        return { kind: 'unreadable' };
-      }
-    }
-    return { kind: 'ok', sizeBytes };
-  }
 }

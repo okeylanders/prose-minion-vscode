@@ -91,6 +91,7 @@ describe('useAnalysis - Type Contracts', () => {
 
       // Type assertion validates the interface exists
       const actions: AnalysisActions = {
+        setSubmission: jest.fn(),
         handleAnalysisResult: jest.fn(),
         handleStatusMessage: jest.fn(),
         setLoading: jest.fn(),

@@ -55,8 +55,7 @@ import {
   WorkshopRunContextWizardMessage,
   WorkshopSearchContextResourcesMessage,
   WorkshopUpdateContextTextMessage,
-  WorkshopExcerptSource,
-  workshopExcerptSourceUri
+  WorkshopExcerptSource
 } from '@messages';
 import {
   WorkshopMessageAttachmentReads,
@@ -834,7 +833,13 @@ export class WorkshopContextHandler {
         {
           excerpt: excerpt.text,
           existingContext,
-          sourceFileUri: workshopExcerptSourceUri(excerpt.source)
+          excerptSource: excerpt.source.kind === 'manual' ? undefined : {
+            uri: excerpt.source.sourceUri,
+            displayPath: excerpt.source.relativePath,
+            ...(excerpt.source.kind === 'editor-selection' && {
+              startLine: excerpt.source.startLine, endLine: excerpt.source.endLine
+            })
+          }
         },
         { signal: controller.signal }
       );

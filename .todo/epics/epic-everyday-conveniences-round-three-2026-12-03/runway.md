@@ -93,6 +93,8 @@ The closed recall inventory admits `WorkshopLiveRoomSearch.ts` (types only) and 
 
 `shared/types/messages/{analysis,context,ui}.ts`, `useSelection.ts` and `components/tabs/AnalysisTab.tsx` currently pass the editor URI and display path through different fields. The context request prefers the path while `ContextAssistantService.ts` expects a file URI. Carry one source shape for context and the three analysis calls. Check the URI and workspace containment before reading through the filesystem port, retain content bounds and pass only the display path to `tools/assist/contextAssistant.ts`. Test an actual selection-to-prompt path with a fictional file, clearing the source, and refused inputs with zero filesystem reads. Add **Assistant Excerpt Source** to AGENTS.
 
+The editor’s **Prose Minion → Assistant** command also supplies the inclusive selection range. Verify the first invocation in a fresh sidebar as well as a selection sent to an already open sidebar. Both paths must retain the same excerpt, source and lines.
+
 ### 14. Diagnostic first, with file lines
 
 `analysis/scansion/{ScansionReports,scansionRows,scansionReportCheck}.ts` owns the measurement rows, finish order and prose check. Thread the known first line from the Assistant source, `services/cadence/CadenceSnapshots.ts` and the persona measurement call. Compute sentence lines from their source offsets. Put Measured last even on a stopped report. Revision rows and unlocated passages have no file line. Update the Scansion prompt, worked example, help and Cadence guidance. Test multiline sentences and each entry point.

@@ -1,0 +1,164 @@
+/** @jest-environment jsdom */
+
+import * as React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { AnalysisTab } from '@components/tabs/AnalysisTab';
+import { useAnalysis } from '@hooks/domain/useAnalysis';
+import { useContext } from '@hooks/domain/useContext';
+import { useModelsSettings } from '@hooks/domain/useModelsSettings';
+import { useSelection } from '@hooks/domain/useSelection';
+import { useSettings } from '@hooks/domain/useSettings';
+import { useRecentWorkshopSessions, useUnsavedWorkshopSessions } from '@hooks/domain/useWorkshopSessions';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { MessageType, type SelectionDataPayload } from '@messages';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+
+jest.mock('@hooks/useVSCodeApi');
+
+const excerpt = 'Alice set the cup down.\nThe Hatter waited.';
+const source = { uri: 'file:///draft/chapters/alice.md', displayPath: 'chapters/alice.md', startLine: 7, endLine: 8 };
+const fromEditor = { sourceUri: source.uri, relativePath: source.displayPath, startLine: 7, endLine: 8 };
+const host = { source: 'extension.test', timestamp: 1 } as const;
+
+describe('Assistant excerpt source', () => {
+  let vscode: ReturnType<typeof createMockVSCode>;
+  let selection: ReturnType<typeof useSelection>;
+  let analysis: ReturnType<typeof useAnalysis>;
+
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- React component.
+  function Assistant() {
+    selection = useSelection();
+    analysis = useAnalysis();
+    const settings = useSettings();
+    return <AnalysisTab vscode={vscode} selection={selection} analysis={analysis} context={useContext()}
+      modelsSettings={useModelsSettings()} settings={settings} recentSessions={useRecentWorkshopSessions()}
+      unsavedSessions={useUnsavedWorkshopSessions()} onManageUnsavedSessions={settings.open} />;
+  }
+
+  const message = (type: MessageType) => vscode.postMessage.mock.calls.map(([value]) => value)
+    .filter(value => value.type === type).pop();
+  const reply = (payload: SelectionDataPayload) => act(() => selection.handleSelectionData({
+    ...host, type: MessageType.SELECTION_DATA, payload
+  }, jest.fn()));
+  function pasteSelection() {
+    fireEvent.click(screen.getByRole('button', { name: 'Paste excerpt' }));
+    const { target, requestId } = message(MessageType.REQUEST_SELECTION).payload;
+    reply({ target, requestId, content: excerpt, ...fromEditor });
+  }
+
+  beforeEach(() => {
+    vscode = createMockVSCode();
+    (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+  });
+
+  it.each([
+    ['Generate context with assistant', MessageType.GENERATE_CONTEXT],
+    ['Dialogue & Beats', MessageType.ANALYZE_DIALOGUE],
+    ['Prose', MessageType.ANALYZE_PROSE],
+    ['Gestures', MessageType.ANALYZE_WRITING_TOOLS]
+  ] as const)('sends the editor URI, display path and inclusive lines to %s', (name, type) => {
+    render(<Assistant />);
+    pasteSelection();
+    expect(screen.getByText('Source: chapters/alice.md · lines 7–8')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name }));
+    const payload = message(type).payload;
+    expect(payload.excerptSource).toEqual(source);
+    expect(payload).not.toHaveProperty('sourceFileUri');
+    expect(payload.text ?? payload.excerpt).toBe(excerpt);
+  });
+
+  it('keeps the context-menu source on ordinary edits and clears only the source with ×', () => {
+    render(<Assistant />);
+    act(() => selection.handleSelectionUpdated({
+      ...host, type: MessageType.SELECTION_UPDATED, payload: { text: excerpt, ...fromEditor, endLine: 7 }
+    }, jest.fn()));
+    expect(screen.getByText('Source: chapters/alice.md · line 7')).toBeTruthy();
+    const input = screen.getByDisplayValue(excerpt.replace('\n', ' '));
+    const edited = 'Alice set the blue cup down.';
+    fireEvent.change(input, { target: { value: edited } });
+    expect(selection.persistedState.excerptSource).toEqual({ ...source, endLine: 7 });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear excerpt source' }));
+    expect(selection.persistedState).toEqual({ selectedText: edited, excerptSource: undefined });
+    expect(screen.getByDisplayValue(edited)).toBe(input);
+    expect(screen.queryByText(/Source: chapters/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Generate context with assistant' }));
+    expect(message(MessageType.GENERATE_CONTEXT).payload.excerptSource).toBeUndefined();
+  });
+
+  it('migrates a persisted URI/path pair without inventing lines and drops it on an empty excerpt', () => {
+    vscode.getState.mockReturnValue({ selectedText: excerpt, selectedSourceUri: source.uri, selectedRelativePath: source.displayPath });
+    render(<Assistant />);
+    expect(screen.getByText('Source: chapters/alice.md')).toBeTruthy();
+    expect(selection.persistedState.excerptSource).toEqual({ uri: source.uri, displayPath: source.displayPath });
+    fireEvent.change(screen.getByPlaceholderText(/Select text in your editor/), { target: { value: '' } });
+    expect(selection.persistedState.excerptSource).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'Clear excerpt source' })).toBeNull();
+  });
+
+  it('accepts only the latest verified paste with an actual editor source', () => {
+    render(<Assistant />);
+    pasteSelection();
+    const input = screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/);
+    const pasteText = (text: string) => {
+      input.select();
+      fireEvent.paste(input, { clipboardData: { getData: () => text } });
+      fireEvent.change(input, { target: { value: text } });
+      return message(MessageType.REQUEST_SELECTION).payload;
+    };
+    const first = pasteText('First paste');
+    const second = pasteText(excerpt);
+    expect(selection.excerptSource).toBeUndefined();
+    reply({ ...first, content: 'First paste', ...fromEditor });
+    expect(selection.excerptSource).toBeUndefined();
+    reply({ ...second, content: excerpt, ...fromEditor });
+    expect(selection.excerptSource).toEqual(source);
+    const clipboard = pasteText('From the clipboard');
+    reply({ ...clipboard, content: 'From the clipboard' });
+    expect(selection.excerptSource).toBeUndefined();
+  });
+
+  it.each([
+    ['insertion at the caret', false],
+    ['replacement of the whole excerpt', true]
+  ] as const)('attributes a native paste only when the complete excerpt matches: %s', (_case, replaceAll) => {
+    render(<Assistant />);
+    pasteSelection();
+    const input = screen.getByPlaceholderText<HTMLTextAreaElement>(/Select text in your editor/);
+    const fragment = 'A silver key.';
+    const offset = excerpt.indexOf('cup');
+    const fromOtherFile = { sourceUri: 'file:///draft/key.md', relativePath: 'key.md', startLine: 9, endLine: 9 };
+    input.setSelectionRange(replaceAll ? 0 : offset, replaceAll ? excerpt.length : offset);
+    const completeExcerpt = excerpt.slice(0, input.selectionStart) + fragment + excerpt.slice(input.selectionEnd);
+    fireEvent.paste(input, { clipboardData: { getData: () => fragment } });
+    fireEvent.change(input, { target: { value: completeExcerpt } });
+    reply({ ...message(MessageType.REQUEST_SELECTION).payload, content: fragment, ...fromOtherFile });
+    const expectedSource = replaceAll ? {
+      uri: fromOtherFile.sourceUri, displayPath: fromOtherFile.relativePath, startLine: 9, endLine: 9
+    } : undefined;
+    expect(selection.excerptSource).toEqual(expectedSource);
+    fireEvent.click(screen.getByRole('button', { name: 'Generate context with assistant' }));
+    expect(message(MessageType.GENERATE_CONTEXT).payload).toMatchObject({
+      excerpt: completeExcerpt, excerptSource: expectedSource
+    });
+  });
+
+  it('saves the original selection after the live source is cleared and the view reopened', () => {
+    const ui = render(<Assistant />);
+    pasteSelection();
+    fireEvent.click(screen.getByRole('button', { name: 'Prose' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear excerpt source' }));
+    act(() => analysis.handleAnalysisResult({
+      ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'Analysis of Alice.', toolName: 'prose_analysis' }
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save analysis' }));
+    const savedSource = { excerpt, sourceFileUri: source.uri, relativePath: source.displayPath };
+    expect(message(MessageType.SAVE_RESULT).payload.metadata).toMatchObject(savedSource);
+    const persisted = { ...analysis.persistedState, ...selection.persistedState };
+    vscode.getState.mockReturnValue(persisted);
+    ui.unmount();
+    render(<Assistant />);
+    expect(screen.queryByRole('button', { name: 'Clear excerpt source' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save analysis' }));
+    expect(message(MessageType.SAVE_RESULT).payload.metadata).toMatchObject(savedSource);
+  });
+});
