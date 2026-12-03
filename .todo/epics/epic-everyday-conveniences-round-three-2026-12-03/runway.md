@@ -99,6 +99,8 @@ The editor’s **Prose Minion → Assistant** command also supplies the inclusiv
 
 `analysis/scansion/{ScansionReports,scansionRows,scansionReportCheck}.ts` owns the measurement rows, finish order and prose check. Thread the known first line from the Assistant source, `services/cadence/CadenceSnapshots.ts` and the persona measurement call. Compute sentence lines from their source offsets. Put Measured last even on a stopped report. Revision rows and unlocated passages have no file line. Update the Scansion prompt, worked example, help and Cadence guidance. Test multiline sentences and each entry point.
 
+The release’s persona `analysis.run` has no file selector. Add `<path group="…">…</path>` only to Scansion through the existing configured-file reader, with the admitted project key and its byte and passage bounds. Reject the path together with an explicit `excerptMode` or `excerptText`; preserve the existing context modes. Exercise the XML and native inputs, access refusals and actual report rows. Keep `measure.cadence`'s own file read independent. Check `WorkshopAnalysisSidePass.withDeliveredContextProvenance` against the new report order so a provenance note still precedes the host’s final section.
+
 ### 15. A pasted excerpt finds its file
 
 Only the native unmatched paste and clipboard fallback in `AnalysisTab.tsx` start a host read. Use the request correlation in `useSelection.ts` and the selection/source routes for stale-answer handling. List chapters and manuscript once each, bound work in `PROMPT_BUDGETS`, and fold whitespace while mapping matches back to original lines. Test repeated passages, partial scans, None, a superseding paste, clearing and the four-word minimum lean. A single complete match feeds slice 13’s source contract.
