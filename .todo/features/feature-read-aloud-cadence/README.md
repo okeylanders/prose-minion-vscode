@@ -1,7 +1,7 @@
 # Feature: Read Aloud, Measured Cadence for Prose
 
 **Date Identified:** 2026-11-20
-**Status:** The cadence engine and its follow-ups shipped to `release/v2.18.0` in [#345](https://github.com/okeylanders/prose-minion-vscode/pull/345) and [#349](https://github.com/okeylanders/prose-minion-vscode/pull/349). Okey approved Fable's sidebar design and Listen prompt on 2026-12-01, including Q1–Q10. Sprint C is underway on `epic/cadence-sidebar`. [Design](design.md) · [Sidebar ADR](../../../docs/adr/2026-12-02-cadence-sidebar.md) · [Implementation runway](runway.md)
+**Status:** The cadence engine and its follow-ups shipped to `release/v2.18.0` in [#345](https://github.com/okeylanders/prose-minion-vscode/pull/345) and [#349](https://github.com/okeylanders/prose-minion-vscode/pull/349). Okey approved Fable's sidebar design and Listen prompt on 2026-12-01, including Q1–Q10. Sprint C, the Cadence sidebar, is in `release/v2.18.0` ([#355](https://github.com/okeylanders/prose-minion-vscode/pull/355)), with Okey's two-tab layout of 2026-12-02 ([#357](https://github.com/okeylanders/prose-minion-vscode/pull/357), confirmed by Okey 2026-12-03). D, the chapter pass, is next. [Design](design.md) · [Sidebar ADR](../../../docs/adr/2026-12-02-cadence-sidebar.md) · [Implementation runway](runway.md)
 **Priority:** Medium
 **Origin:** Okey, 2026-11-20, after a Workshop exchange where reading a line aloud made him add a syllable
 
@@ -109,7 +109,7 @@ trips. Recommended: both, in this order.
 
 ## Design (C)
 
-**Status:** approved by Okey, 2026-12-01. No product code yet.
+**Status:** approved by Okey, 2026-12-01; layout revised by Okey, 2026-12-02 (the design's layout addendum; confirmed 2026-12-03). Built and in `release/v2.18.0` (#355).
 
 **Build:** [c-kickoff-prompt.md](c-kickoff-prompt.md), for Astra. Sprints C0–C4 run on `epic/cadence-sidebar`, which is cut from `release/v2.18.0` after B3c. The epic's PR goes into `release/v2.18.0` through the release reviewer loop.
 
