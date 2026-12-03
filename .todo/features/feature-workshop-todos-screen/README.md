@@ -1,7 +1,7 @@
 # Feature #68: A To-dos Screen in the Sessions Menu (and the Decisions Widget Retired)
 
 **Date Identified:** 2026-12-03
-**Status:** Fable designing the screen (2026-12-03). Medium. T1 decided by Okey; T2–T6 are Ada's leans, open. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
+**Status:** Designed on screen on 2026-12-03; the design awaits Okey's approval. Medium. T1 decided by Okey; T2–T6 are Ada's leans, open. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -29,6 +29,18 @@
 5. **Jumping** (T4): **Open session**, and **Open at message**, which opens the session at the to-do's source turn, through the Earlier Turns jump when it's outside the window. A click on a row previews the source message, as a bookmark's does.
 6. **The Decisions widget goes away** (T1): its card leaves the widget browser, its id leaves the union, and the concept note is marked retired.
 7. **Logs** carry counts, ids and outcomes, never a to-do's text, a finding, a title or a path.
+
+## Design
+
+[On-screen design](design.md), a short note. It awaits Okey's approval.
+
+- **The Bookmarks screen's shape,** with a Show filter (Open, Completed, Dismissed, All), rows grouped by session, and a Details disclosure for the finding.
+- **Complete, Dismiss and Reopen on the row,** each leaving the row in place with Undo. A changed, busy or recovery-required session says so on the row.
+- **It agrees with T2–T6,** and recommends "to-dos" over the rail's "tasks" (its Q1) and one screen with three tabs once #69 arrives (its Q6).
+
+![The screen](assets/02-screen-open.png)
+
+![Row states](assets/05-row-states.png)
 
 ## Decisions
 

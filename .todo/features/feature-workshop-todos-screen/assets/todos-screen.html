@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A To-dos screen in the sessions menu (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #68, a To-dos screen in the Workshop's sessions
+  menu, built like the Bookmarks screen.
+
+  It links the webview's real stylesheets, so the menu, the browser modal,
+  its toolbar, rows, badges and buttons are drawn by the product's own
+  rules. todos-screen.css holds the proposed rules, and under "MOCKUP ONLY"
+  the page around the frames.
+
+  The Workshop is warm-dark only. The to-dos are Alice, never a writer's.
+
+  Render: node .todo/features/feature-workshop-todos-screen/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="todos-screen.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-open" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+    <symbol id="i-completed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><polyline points="8.5 12.5 11 15 15.5 9.5"/></symbol>
+    <symbol id="i-dismissed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><line x1="8" y1="12" x2="16" y2="12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames" data-pm-frame="fulltab" data-pm-surface="workshop"></div>
+
+<script>
+/* The frames are built from a few small templates. Nothing here is product code. */
+const icon = (name, size) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+const S1 = 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026';
+const S2 = 'alice-ch7.md - Who gets the last word at the tea party - Oct 29, 2026';
+const T = (text, o = {}) => ({ text, status: 'open', from: 'Jill', when: '2 hours ago', ...o });
+const LIVE = [
+  T('Check every place the Rabbit looks at the watch after the fall: it should lose time each time.', { priority: 'High', when: '20 minutes ago' }),
+  T('Move the key onto the glass table before Alice shrinks.', { from: 'Pacing report', when: '1 hour ago' })
+];
+const SAVED1 = [
+  T('Decide whether Alice notices the watch before the tea party.', { priority: 'Medium', when: '5 days ago', from: 'Wren' }),
+  T('Give the Dormouse one line the reader can hear from inside the teapot.', { when: '5 days ago', from: 'Wren (guest)' })
+];
+const SAVED2 = [T('Trim the Queen’s second “Off with her head” in the croquet scene.', { when: '2 weeks ago', priority: 'Low' })];
+
+const btn = (label, name, { primary, off, focus } = {}) => `<button class="${primary ? 'pm-ws-session-primary' : 'pm-ws-session-secondary'}${focus ? ' mk-focus' : ''}" type="button" aria-label="${name}" ${off ? 'aria-disabled="true" style="opacity:.42"' : ''}>${label}</button>`;
+
+/* One row. `o.where` is 'live' or a session title; `o.grouped` drops the session from the meta line. */
+const row = (t, o = {}) => {
+  const closed = t.status !== 'open';
+  const where = o.where === 'live' ? 'This conversation' : o.where;
+  const jump = o.where === 'live' ? btn('Show in thread', `Show the message for: ${t.text}`) : btn('Open at message', `Open ${o.where} at the message for: ${t.text}`, { off: o.locked });
+  const acts = t.settled
+    ? ''
+    : closed
+      ? btn('Reopen', `Reopen: ${t.text}`, { off: o.locked })
+      : btn('Complete', `Complete: ${t.text}`, { primary: true, off: o.locked, focus: o.focus }) + btn('Dismiss', `Dismiss: ${t.text}`, { off: o.locked });
+  return `<div class="pm-ws-todoscreen-row${closed ? ' pm-ws-todoscreen-row-closed' : ''}"><article class="pm-ws-session-browser-row">
+    <div class="pm-ws-todoscreen-mark" aria-hidden="true">${icon(t.status, 20)}</div>
+    <div class="pm-ws-session-row-main">
+      <div class="pm-ws-session-row-title"><strong>${o.mark ? t.text.replace(new RegExp(o.mark, 'i'), (m) => `<mark style="background:rgba(226,178,74,.26);color:var(--pm-text);text-decoration:underline">${m}</mark>`) : t.text}</strong>
+        ${t.priority ? `<span class="pm-ws-session-badge pm-ws-todoscreen-badge-quiet">${t.priority} priority</span>` : ''}
+        ${closed ? `<span class="pm-ws-session-badge pm-ws-todoscreen-badge-quiet">${t.status === 'completed' ? 'Completed' : 'Dismissed'}</span>` : ''}
+        ${t.stale ? '<span class="pm-ws-session-badge pm-ws-todoscreen-badge-quiet">Earlier excerpt</span>' : ''}
+        ${o.badge ? `<span class="pm-ws-session-badge">${o.badge}</span>` : ''}</div>
+      <div class="pm-ws-session-row-meta"><span class="pm-ws-session-host-name">From ${t.from}</span>${o.grouped ? '' : `<span>·</span><span>${where}</span>`}<span>·</span><span>${t.when}</span>${t.closedBy ? `<span>·</span><span>${t.closedBy}</span>` : ''}
+        <span>·</span><button type="button" class="pm-ws-todoscreen-link" aria-expanded="${o.details ? 'true' : 'false'}" aria-label="Details of: ${t.text}">${o.details ? 'Hide details' : 'Details'}</button></div>
+      ${o.details ? `<div class="pm-ws-todoscreen-details"><dl>
+        <dt>From</dt><dd>${t.from}’s reply, ${t.when}</dd>
+        <dt>Finding</dt><dd>${o.details}</dd>
+        <dt>Session</dt><dd>${where}</dd>
+        ${t.edited ? '<dt>Edited</dt><dd>You changed its wording. It first read: “Check the watch scenes.”</dd>' : ''}
+      </dl><div>${btn('Preview the message', `Preview the message for: ${t.text}`)}${o.where === 'live' ? '' : btn('Open session', `Open session ${o.where}`)}</div></div>` : ''}
+      ${t.settled ? `<p class="pm-ws-todoscreen-note" role="status"><span>${t.settled}</span><button type="button" class="pm-ws-todoscreen-link">Undo</button></p>` : ''}
+      ${o.note ? `<p class="pm-ws-todoscreen-note${o.warn ? ' pm-ws-todoscreen-note-warn' : ''}" role="${o.warn ? 'alert' : 'status'}"><span>${o.note}</span>${o.retry ? '<button type="button" class="pm-ws-todoscreen-link">Try again</button>' : ''}</p>` : ''}
+    </div>
+    <div class="pm-ws-session-row-actions"><div class="pm-ws-todoscreen-actions">${acts}${jump}</div></div>
+  </article></div>`;
+};
+
+const group = (title, count, rows) => `<div class="pm-ws-session-browser-group"><div class="pm-ws-sessions-group-label">${title} <span>${count}</span></div>${rows}</div>`;
+
+const filter = (on, counts = [9, 14, 3, 26]) => `<div class="pm-ws-todoscreen-filter" role="radiogroup" aria-label="Show to-dos"><span>Show</span>${['Open', 'Completed', 'Dismissed', 'All'].map((f, i) => `<button type="button" role="radio" aria-checked="${f === on}">${f} <small>${counts[i]}</small></button>`).join('')}</div>`;
+
+const screen = (o) => `<div class="mk-modal${o.narrow ? ' mk-narrow' : ''}"><div class="pm-ws-tools-modal pm-ws-session-browser-modal" role="dialog" aria-modal="true" aria-labelledby="td-t">
+  <div class="pm-ws-session-browser-layout">
+    ${o.head === false ? '' : `<div class="pm-ws-session-sheet-head pm-ws-session-browser-head"><div>
+      <div class="pm-ws-eyebrow">Workshop · To-dos</div><h2 id="td-t">To-dos</h2>
+      <p>Every to-do you kept from a reply or a report, in this conversation and in your saved sessions. Complete or dismiss one, preview the message it came from, or open its session there.</p>
+      ${o.tabs ? `<div class="pm-ws-marks-tabs" role="tablist" aria-label="Kept from your sessions"><button role="tab" aria-selected="false">${icon('bookmark', 13)}Bookmarks</button><button role="tab" aria-selected="true">${icon('list', 13)}To-dos</button><button role="tab" aria-selected="false">${icon('smile', 13)}Reactions</button></div>` : ''}
+    </div><button class="pm-ws-modal-close" type="button" aria-label="Close to-dos">${icon('x', 16)}</button></div>`}
+    <div class="pm-ws-session-browser-toolbar"${o.head === false ? ' style="padding-top:18px"' : ''}>
+      <label class="pm-ws-sessions-search">${icon('search', 16)}<input type="search" aria-label="Search to-dos" value="${o.query || ''}" placeholder="Search to-dos, findings and session names…"><span class="pm-ws-session-search-scope">searches to-dos</span></label>
+      <div class="pm-ws-sessions-group-control" aria-label="Group to-dos by"><span>Group by</span><div><button type="button" class="pm-ws-session-group-active">Session</button><button type="button">Date</button></div></div>
+    </div>
+    <div class="pm-ws-session-browser-status">
+      ${filter(o.filter || 'Open', o.counts)}
+      <div class="pm-ws-todoscreen-coverage" role="status">${o.coverage || 'Read 12 of 37 saved sessions.'}</div>
+      ${o.status || ''}
+    </div>
+    <div class="pm-ws-session-browser-scroll">
+      <section class="pm-ws-session-browser-section"><div class="pm-ws-sessions-section-title">This conversation <span>${o.liveNote || 'as its list orders them'}</span></div>${o.live}</section>
+      <section class="pm-ws-session-browser-section"><div class="pm-ws-sessions-section-title">Saved sessions <span>newest first</span></div>${o.saved}</section>
+    </div>
+    <footer class="pm-ws-session-sheet-foot pm-ws-session-browser-foot">
+      <span>Saved sessions are read a page at a time. To add, reword or reorder a to-do, open its session: that’s done in the room’s own list.</span>
+      <button class="pm-ws-session-secondary" type="button">Load more</button>
+    </footer>
+  </div></div></div>`;
+
+const empty = (text) => `<div class="pm-ws-sessions-empty">${text}</div>`;
+const menu = (extra) => `<div class="pm-ws-sessions-menu" role="menu" aria-label="Workshop session commands">
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('cards', 14)}<span>Open prior session…</span></button>
+  <div class="pm-ws-sessions-menu-rule"></div>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('search', 14)}<span>Browse all sessions…</span></button>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('bookmark', 14)}<span>Bookmarks…</span></button>
+  <button class="pm-ws-sessions-menu-item mk-focus" role="menuitem">${icon('list', 14)}<span>To-dos…</span></button>
+  ${extra ? `<button class="pm-ws-sessions-menu-item" role="menuitem">${icon('smile', 14)}<span>Reactions…</span></button>` : ''}
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('book', 14)}<span>Memory…</span></button></div>`;
+
+const liveRows = LIVE.map((t, i) => row(t, { where: 'live', grouped: true, focus: i === 0 })).join('');
+const savedGroups = group(S1, 2, SAVED1.map((t) => row(t, { where: S1, grouped: true })).join('')) + group('Queen’s croquet ground, loose notes - Oct 21, 2026', 1, SAVED2.map((t) => row(t, { where: 'Queen’s croquet ground, loose notes - Oct 21, 2026', grouped: true })).join(''));
+
+const FRAMES = [
+  ['t1', '1 · The sessions menu: To-dos under Bookmarks', `<div class="mk-menu"><figure><figcaption>With this feature</figcaption>${menu(false)}</figure><figure><figcaption>With #69 as well (sketch)</figcaption>${menu(true)}</figure></div>`],
+  ['t2', '2 · The screen: open to-dos, this conversation first, then saved sessions by session', screen({ live: liveRows, saved: savedGroups })],
+  ['t3', '3 · A row’s details: the finding it was promoted from', screen({ head: false, live: row({ ...LIVE[0], edited: true }, { where: 'live', grouped: true, details: 'The watch is checked eleven times in chapter three, but after the fall two of those checks show it gaining a minute, not losing one.' }), saved: group(S1, 2, row(SAVED1[0], { where: S1, grouped: true })) })],
+  ['t4', '4 · Completed: who closed it, and Reopen', screen({ head: false, filter: 'Completed', liveNote: 'most recently closed first',
+    live: row(T('Cut the second marmalade jar.', { status: 'completed', when: 'closed 1 hour ago', closedBy: 'closed by you' }), { where: 'live', grouped: true }),
+    saved: group(S2, 2, row(T('Let the Hatter’s riddle stay unanswered.', { status: 'completed', from: 'Wren', when: 'closed 5 days ago', closedBy: 'closed by Wren' }), { where: S2, grouped: true }) + row(T('Rename the March Hare’s house.', { status: 'completed', from: 'Wren', when: 'closed 6 days ago', closedBy: 'closed by you', stale: true }), { where: S2, grouped: true })) })],
+  ['t5', '5 · Just completed, and the rows that couldn’t change', screen({ head: false,
+    live: row({ ...LIVE[0], status: 'completed', settled: 'Completed.' }, { where: 'live', grouped: true }),
+    saved: group(S1, 2, row(SAVED1[0], { where: S1, grouped: true, warn: true, retry: true, note: 'This session changed while this screen was open, so nothing was changed. Try again.' }) + row(SAVED1[1], { where: S1, grouped: true, locked: true, badge: 'Being saved in another window', note: 'This session is being saved in another window. Its to-dos can change once that’s done.' }))
+      + group(S2, 1, row(T('Check the treacle-well story for the Dormouse’s three sisters.', { from: 'Wren', when: '5 days ago' }), { where: S2, grouped: true, locked: true, badge: 'Recovery required', note: 'This session was left mid-save and needs recovery before its to-dos can change. Recover it from Browse all sessions.' })) })],
+  ['t6', '6 · Nothing open', screen({ head: false, counts: [0, 14, 3, 17], coverage: 'Read all 37 saved sessions.', live: empty('No open to-dos in this conversation.'), saved: empty('No open to-dos in your saved sessions. Completed and dismissed ones are under Show.') })],
+  ['t7', '7 · Search, while saved sessions are still being read', screen({ head: false, query: 'watch', counts: [3, 2, 0, 5],
+    coverage: 'Read 12 of 37 saved sessions.',
+    status: '<div class="pm-ws-sessions-truncated" role="status">This search covers the 12 saved sessions read so far. <button class="pm-ws-session-quiet" type="button">Load more</button></div>',
+    live: row(LIVE[0], { where: 'live', grouped: true, mark: 'watch' }),
+    saved: group(S1, 1, row(SAVED1[0], { where: S1, grouped: true, mark: 'watch' })) })],
+  ['t8', '8 · Sketch for #69’s R1: one screen, three tabs, each menu item landing on its own', screen({ tabs: true, live: row(LIVE[0], { where: 'live', grouped: true }), saved: group(S1, 2, row(SAVED1[0], { where: S1, grouped: true })) })],
+  ['n2', 'Narrow · the screen in a 480px tab', screen({ narrow: true, live: row(LIVE[0], { where: 'live', grouped: true }), saved: group(S1, 2, row(SAVED1[0], { where: S1, grouped: true })) })]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}" style="display:inline-block;max-width:100%">${html}</div></section>`).join('');
+</script>
+</body>
+</html>
