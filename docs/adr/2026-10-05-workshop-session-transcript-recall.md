@@ -1201,6 +1201,14 @@ Phase A, commit by commit:
     one, so phase C needs the exact string.
   - A witness pins each field, and removing it fails the witness.
 
+## Amendment 2026-12-03 — one saved-session window
+
+Search, to-dos and the catalog use `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`, initially 200. A to-do request may choose fewer recent sessions with `<recent>`. Search retains its separate cold-parse allowance, and bookmark recall has its own session limit.
+
+A to-do request admits cold session data against its remaining `readSourceBytes` allowance. Cached documents cost no source bytes. The result reports how many sessions it actually scanned and discloses sessions it could not cover. A cold file too large for the remaining allowance cannot contribute a parsed document to that result. This tightens the earlier §5 budget rule for to-do reads.
+
+The catalog fits complete, newest-first entries to the caller's available input window using the recall window fitter. Its result discloses how many matching entries it left out, including entries beyond the shared session limit. A caller with a small room can distinguish an empty catalog from one that had entries too large to deliver.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**
