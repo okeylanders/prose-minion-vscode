@@ -38,10 +38,10 @@ export interface WorkshopTurnJumpState {
 
 export interface WorkshopTurnJumpActions {
   /**
-   * Scrolls a turn into view and focuses it, or hands it to
-   * `onOutsideWindow`. Returns whether it took focus.
+   * Scrolls a rendered turn into view and normally focuses it. Find keeps keyboard focus
+   * in its input. Returns false when the turn was handed to `onOutsideWindow`.
    */
-  jumpToTurn: (turnId: string, label?: string) => boolean;
+  jumpToTurn: (turnId: string, label?: string, focusTurn?: boolean) => boolean;
   /**
    * Closes the overlay, then jumps once the overlay has let focus go; a turn
    * outside the window goes to `onOutsideWindow` with the overlay still open.
@@ -67,14 +67,14 @@ export function useWorkshopTurnJump({
   closeOverlay,
   onOutsideWindow
 }: UseWorkshopTurnJumpOptions): UseWorkshopTurnJumpReturn {
-  const jumpToTurn = React.useCallback((turnId: string, label?: string): boolean => {
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, focusTurn = true): boolean => {
     const turn = renderedTurn(turnId);
     if (!turn) {
       onOutsideWindow(turnId, label);
       return false;
     }
     turn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    turn.focus({ preventScroll: true });
+    if (focusTurn) { turn.focus({ preventScroll: true }); }
     return true;
   }, [onOutsideWindow]);
 

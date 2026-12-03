@@ -358,6 +358,8 @@ export interface PromptBudgets {
     pageBytes: number;
     jumpPages: number;
   }>;
+  /** Find in Chat bounds raw query code points and matching turns returned from the full ledger. */
+  readonly workshopFindInChat: Readonly<{ queryCharacters: number; matchingTurns: number }>;
   readonly workshopTodos: Readonly<{
     items: number;
     characters: number;
@@ -1077,6 +1079,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   workshopPastedText: { thresholdCharacters: 500, words: 5_000, characters: 40_000 },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
+  workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },
   workshopThread: { pageTurns: 100, pageBytes: 1024 * 1024, jumpPages: 3 },
   workshopTodos: { items: 12, characters: 12_000, headerAllowanceCharacters: 600 },
   categorySearch: { outputTokensPerBatch: 7500, itemsPerBatch: { words: 400, bigrams: 200, trigrams: 150 } },
