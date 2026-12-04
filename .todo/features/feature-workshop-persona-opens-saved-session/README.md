@@ -1,8 +1,9 @@
 # Feature #70: A Persona Opens a Saved Session in a New Tab, at a Message
 
 **Date Identified:** 2026-12-04
-**Status:** Idea. Small to medium. O1 decided (Okey, 2026-12-04, with Ada's lean); O2–O5 are Ada's leans, open. Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Status:** Decided; planned in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`), after #71. Small to medium. O1–O5 decided as written (Okey, 2026-12-04). Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
 **Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
+**Leans decided (Okey, 2026-12-04):** "yes on all": O2, O3, O4 and O5 as written below.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-04: "Persona can launch a new tab opening a prior session + navigate to bubble if desired."
 
@@ -22,6 +23,14 @@
 3. **Checked when the reply commits:** the session exists and the turn is in it, read through recall's projection. A ref that doesn't resolve is dropped and counted in trailer outcomes (a new reason), with no control.
 4. **If the turn is gone by the time the writer presses** (the session was rewound or deleted since), the tab opens at the end, or the control says the session no longer exists.
 5. **Logs** carry ids and outcomes, never a title or text.
+
+## Design
+
+[On-screen design](design.md), a short note, for Okey's approval (2026-12-04).
+
+- **One chip in the reply's footer row,** where Go to message sits: Open "Session title" in a new tab, and with a message, "· at this message".
+- **After the press,** the chip has a check and one line under the row says what happened: opened, shown in the tab that already had it, opened at the end because the message is gone, or not opened.
+- **It draws O2–O5 as given,** and asks three questions: whether the chip names the message (its Q1), whether it says beforehand that the session is open elsewhere, and whether the check survives a reload.
 
 ## Decisions
 

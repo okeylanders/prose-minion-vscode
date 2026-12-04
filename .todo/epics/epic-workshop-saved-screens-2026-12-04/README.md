@@ -9,14 +9,14 @@
 | # | Item | Note | State |
 |---|---|---|---|
 | 68 | A To-dos screen in the sessions menu; the Decisions widget retired | [note](../../features/feature-workshop-todos-screen/README.md), [design](../../features/feature-workshop-todos-screen/design.md) | Decided: T1–T6, design Q1–Q6. |
-| 69 | A Reactions screen (a tab beside Bookmarks and To-dos), and `transcript.reactions` for personas | [note](../../features/feature-workshop-reactions-screen/README.md) | R1 decided. R2–R4 are leans put to Okey on 2026-12-04; slices 2 and 3 wait for his answer. |
+| 69 | A Reactions screen (a tab beside Bookmarks and To-dos), and `transcript.reactions` for personas | [note](../../features/feature-workshop-reactions-screen/README.md) | R1 decided. R2–R4 decided by Okey on 2026-12-04 (yes, as written). |
 
 ## Slices
 
 | # | Slice | Sprint branch | Waits for | State |
 |---|---|---|---|---|
-| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | In review ([runway](runway.md), [ADR](../../../docs/adr/2026-12-04-workshop-saved-item-screens.md)) |
-| 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | Not started |
+| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | Merged (PR #384) |
+| 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | In review |
 | 2 | #69: the Reactions tab; the three menu items open one screen with three tabs | `sprint/saved-screens-02-reactions-screen` | slice 1; Okey's R2–R4 | Not started |
 | 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | Not started |
 
@@ -27,6 +27,8 @@
 | ADR D2 | The open room's to-do rows come from the snapshot, with no live-rows route. | The snapshot's `todos` is the whole list (unlike bookmarks' message window). |
 | ADR D3 | The saved-session page reads the store's paged walk in a new `todoBrowser/` folder, not recall. | Recall's document strips the finding and original wording the design's Details shows. |
 | ADR D4 | Undo restores the `closedBy` the screen's change cleared. | "Reverses the screen's own change": a persona's receipt Undo keeps matching. |
+| Slice 1 | The host's error strings for malformed rail actions ("Task action must include an id") keep their wording. | Q1 renames what the rail shows; those strings are developer-facing, and tests pin them. |
+| Slice 1 | Screenshots use dark and VS Code's light body class; the Workshop keeps its one warm-dark palette in both. | The Workshop has no light theme. |
 | ADR D5 | A change to a session open in another tab goes through a window-level directory of open rooms. | T5 says "through that tab's room"; nothing in core reached another tab. |
 
 ## Decisions added by the orchestrator

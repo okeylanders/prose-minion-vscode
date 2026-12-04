@@ -50,6 +50,7 @@ packages/core/src/
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
+│   │   ├── workshop/todoBrowser/ # The To-dos screen: saved sessions' pages from the store's paged walk (`WorkshopTodoBrowserPager`), the screen's changes and Undo (`WorkshopTodoScreenChanges`), and the window's open rooms (`WorkshopOpenRoomTodos`) a change to a session open in another tab goes through (ADR 2026-12-04)
 │   │   ├── workshop/history/   # The personas' read-only `history.*` family: codec, files, commits, sides, the prose-aware diff (`WorkshopHistoryDiff`, the only importer of `diff`), its per-window cache, renderer, copy (ADR 2026-11-19 D11–D17)
 │   │   ├── workshop/locations/ # The personas' read-only `locations.*` family and the proposal trailer's settlement and records (ADR 2026-11-19 D26–D27)
 │   │   ├── contextPaths/       # Context-path suggestions: the names-only scan, pattern safety, the checker, Apply, the settings writer, the Settings suggester (ADR 2026-11-19 D18–D25)
@@ -81,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 28 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 29 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -93,6 +94,7 @@ packages/core/src/
 │               ├── WorkshopSessionExportHandler.ts   # Read-only transcript export
 │               ├── WorkshopStandingDirectiveHandler.ts
 │               ├── WorkshopTodoHandler.ts # The writer's to-do actions, and a persona's status changes: the saved-session writes and Undo (ADR 2026-11-19 D5, D8)
+│               ├── WorkshopTodoBrowserHandler.ts # The To-dos screen: pages, Complete / Dismiss / Reopen / Undo, a reveal in another tab; this room's actor in the window's open rooms (the 29th; ADR 2026-12-04)
 │               ├── WorkshopNamedSessionRecoveryRoute.ts # Recover… for a saved session left mid-save, on the coordinator's session-operation queue (registered by WorkshopSessionMessageHandler; ADR 2026-11-19 D6e)
 │               ├── WorkshopReactionHandler.ts # Message reactions: the writer's add/remove, Hide on a persona's (ADR 2026-11-07)
 │               ├── WorkshopLightboxTileHandler.ts # A Lightbox tile offered, then staged above the composer (seed kind `lightbox-tile`)
@@ -185,6 +187,7 @@ packages/core/src/
                 ├── lightboxTiles.ts
                 ├── selectedText.ts
                 ├── pastedText.ts
+                ├── todoBrowser.ts
                 ├── todoStatus.ts
                 ├── locationsProposal.ts
                 ├── highlights.ts
@@ -449,6 +452,7 @@ useMessageRouter({
 | useWorkshopEarlierTurns | WorkshopEarlierTurnsHandler (+ `WorkshopSessionService.readEarlierTurns`) | A long room's earlier turns and a bookmark's jump |
 | useWorkshopFind | WorkshopFindInChatHandler (+ `findWorkshopChatTurns`) | Find bar queries, matching message IDs and navigation in the open room |
 | useWorkshopTodoReceipt | WorkshopTodoHandler (+ `WorkshopSavedSessionTodos`) | A persona's to-do receipt and its Undo |
+| useWorkshopTodoBrowser | WorkshopTodoBrowserHandler (+ `WorkshopTodoBrowserPager`, `WorkshopTodoScreenChanges`, `WorkshopOpenRoomTodos`) | The To-dos screen: every to-do across the open room and saved sessions |
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
@@ -948,7 +952,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 28 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 29 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -2542,6 +2546,56 @@ A new module that renames or deletes joins the pinned list on purpose.
 - **Logs** carry to-do ids, session ids, counts, states and reasons. Never
   a to-do's text, a note, a session title, or a session file's name (it
   carries a title slug).
+
+### Workshop To-dos Screen
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-saved-item-screens.md)
+D1–D8 (#68) when touching **Sessions → To-dos…**, how it reads saved
+sessions' to-dos, or how its Complete, Dismiss, Reopen and Undo write:
+
+- **A second user of the Bookmarks screen's parts.** `WorkshopTodoBrowserModal`
+  composes `SavedItemBrowserModal` and `SavedItemRow` with `readOnly`; the
+  Show filter sits in the browser's `status` slot. The shared browser gained
+  nothing, and the Bookmarks screen's markup and tests are unchanged. Its
+  classes are `pm-ws-todo-browser-*`, never the rail's `pm-ws-todo-*`.
+- **The open room's rows are the snapshot's `todos`** (the whole list, not the
+  message window): no live-rows route.
+- **Saved sessions' rows come from the store's paged walk**
+  (`listPage`, `readPagedSession`), through `todoBrowser/WorkshopTodoBrowserPager`,
+  never recall's documents (they strip the finding and original wording) and
+  never `WORKSHOP_LIST_SESSIONS`.
+  - It reuses the Bookmarks walk tracker (`WorkshopRecallBookmarkWalks`): an id
+    two files claim is ambiguous, never resolved; every file is accounted for.
+  - `recallScope()` must hold before the listing and after the read, or the
+    page is refused. The open room is left out under every id that names it.
+  - Built per room in `extension.ts`, in `CoreServices`; `todoBrowser/` is a
+    closed module list in `boundaries.test.ts`.
+- **A change names ids and statuses only:** target (`current` or a saved
+  session id), to-do id, `from` and `to`, with a webview-minted `requestId`.
+  The host writes only while the to-do still holds `from`.
+  - **The open room:** behind the room's mutation gate, `setTodoStatus`.
+  - **A saved session:** `WorkshopSavedSessionTodos` (compare-and-swap under
+    `WorkshopNamedSessionLock`).
+  - **A session open in another tab:** that tab's room, through the window's
+    `WorkshopOpenRoomTodos` directory (owner from `otherNamedSessionOwner`),
+    never the file. Each `WorkshopTodoBrowserHandler` registers as its room's
+    actor and unregisters on dispose. The directory changes a to-do's status or
+    reveals a turn, nothing else.
+- **Undo reverses only the screen's own change.** `WorkshopTodoScreenChanges`
+  keeps the newest 64 landed changes per handler, by request id, with the
+  `closedBy` each cleared; Undo restores both only while the to-do holds `to`
+  with no `closedBy`. An open-room change and its Undo land only in the room
+  generation the screen showed.
+- **A changed row stays in place** under its filter, with Undo, until the
+  filter changes or the screen closes (design Q2). Refusals say so on the row,
+  in `workshopTodoBrowserWords`; `changed-elsewhere` and `room-busy` offer Try again.
+- **Open at message** uses the Bookmarks Open-at controller with a jump that
+  loads earlier turns for a turn outside the thread. For a session another tab
+  has open, the host reveals that tab and posts it `WORKSHOP_REVEAL_TURN`; with
+  no such tab the screen opens the session here.
+- **Only the Show filter persists** (`todoBrowserShow`, per window).
+- **Logs** carry request, session and to-do ids, counts, statuses and
+  outcomes; never a to-do's text, a finding or a title.
 
 ### Workshop File History
 
