@@ -113,16 +113,22 @@ export const WORKSHOP_PROJECT_MEMORY_SETTING = Object.freeze({
 });
 
 /**
- * The helper's draft of a memory's title, summary and kind when the sheet
- * opens from a turn (ADR 2026-11-05 D5.7): on by default.
+ * Every automatic helper draft in the Workshop (ADR 2026-11-05 D5.7, and
+ * its amendment of 2026-12-04, D8): a memory's title, summary and kind when
+ * the memory sheet opens from a turn, and a session's name and topics when
+ * Save session or Export opens. On by default. A press (Draft again,
+ * Suggest a draft) still drafts with it off.
  */
-export const WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING = Object.freeze({
+export const WORKSHOP_HELPER_DRAFTS_SETTING = Object.freeze({
   section: 'proseMinion',
-  key: 'workshop.memory.helperDrafts'
+  key: 'workshop.helperDrafts'
 });
 
+/** The key it was renamed from (#3's N3): read only by the app's one-time migration. */
+export const WORKSHOP_HELPER_DRAFTS_LEGACY_KEY = 'workshop.memory.helperDrafts';
+
 /** Only an explicit `false` turns drafting off; anything else reads as the default, on. */
-export function coerceWorkshopMemoryHelperDrafts(raw: unknown): boolean {
+export function coerceWorkshopHelperDrafts(raw: unknown): boolean {
   return raw !== false;
 }
 
