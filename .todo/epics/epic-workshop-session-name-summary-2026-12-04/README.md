@@ -17,9 +17,16 @@
 |---|---|---|---|
 | 0 | Runway and ADR (#18's session field and its provenance, the search index, recall's catalog and search; the helper ADR's amendment for the session-name / summary task; N3's settings rename and migration) | `sprint/name-summary-00-runway` | Merged (#385, 12e2362): [runway](runway.md), [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-session-summary.md), [helper ADR amendment](../../../docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting) |
 | 1 | #3, N1 and N2 with no model: the default name `excerpt - persona - Nov 6, 2026`, the room's start date in its own time zone | `sprint/name-summary-01-default-name` | Merged (#393, 699c529) |
-| 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | In review |
-| 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Built; PR after slice 2 merges |
-| 4 | #3 + #18: the helper task (name summary and topics in one call), the Save session sheet's name and Summary section, Export's name, the host's Changes performed lines | `sprint/name-summary-04-helper-draft` | Not started |
+| 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | Merged (#399, 37ec97e; Astra's P2 fixed) |
+| 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Merged (#403, ff8b5ae) |
+| 4 | #3 + #18: the helper task (name summary and topics in one call), the Save session sheet's name and Summary section, Export's name, the host's Changes performed lines | `sprint/name-summary-04-helper-draft` | In review (#404) |
+
+### Two release PRs (E1)
+
+Lane A1's `transcript.reactions` needs slice 3's recall changes in `release/v2.18.0`, so the epic ships in two release PRs from this branch:
+
+1. **Release PR 1: slices 0–3** (default name, the helper-drafts setting rename, the summary field, index, browser and recall).
+2. **Release PR 2: slice 4** (the helper's draft of the name and topics, the Save sheet's Summary section, Export's name line), once #404 merges into the epic.
 
 ## Defaults taken
 
