@@ -27,6 +27,14 @@
 3. **The ADR amendment:** D7 still keeps reactions out of the shared projection. `transcript.reactions` is the one door, and its rows carry ids and counts, never a glyph a model wrote.
 4. **Logs** carry reaction ids and counts, never message text.
 
+## Design
+
+[On-screen design](design.md) of the Reactions tab, a short note, for Okey's approval (2026-12-04). It reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever that applies.
+
+- **The Bookmarks screen's shape,** with two filters: by reaction (a chip per glyph that occurs) and by who reacted.
+- **A row is one reacted message,** or one part of a split reply, with a pill for each reaction on it. Preview, Open session and Open at message.
+- **It draws R2–R4 as given,** and asks four questions: pick-several or one reaction at a time (its Q1), all 19 chips or only those that occur, a row per message or per reaction, and whether Open at message opens here or in a new tab.
+
 ## Decisions
 
 | # | Question | Decision or lean |
