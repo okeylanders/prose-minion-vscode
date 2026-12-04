@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-11-11
 **Status:** Designed on screen, with #3, on 2026-12-03, and approved by Okey that day with the design's recommendations as decisions. Small to medium: one session field, the search index, recall's catalog, and a helper task. Okey added what a summary holds on 2026-12-01: topics discussed and changes performed.
+**Epic:** [epic-workshop-session-name-summary-2026-12-04](../../epics/epic-workshop-session-name-summary-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Priority:** Medium
 **Origin:** Okey, 2026-11-11
 

@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-12-04
 **Status:** Idea. Medium. H1a, H1b and the trailer warning's shape decided by Okey on 2026-12-04; H2–H10 are Ada's leans, open. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
+**Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Priority:** Medium. Okey has seen this in use with Passage Search: the persona says "I'm running the passage search now…" and nothing happens.
 **Origin:** Okey, 2026-12-04:
 
