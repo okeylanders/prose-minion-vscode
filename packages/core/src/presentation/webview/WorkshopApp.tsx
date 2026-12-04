@@ -34,6 +34,7 @@ import {
   WorkshopToolId,
   WorkshopPersonaId,
   WorkshopBookmarkSummary,
+  WorkshopSearchedRow,
   WorkshopTurn,
   WorkshopWidgetId,
   isWorkshopWriterProfileActive,
@@ -48,6 +49,7 @@ import { WorkshopRailStrip } from './components/workshop/WorkshopRailStrip';
 import { partitionContextSources } from '@utils/workshop/contextSources';
 import { useWorkshopSentAttachments } from '@hooks/domain/workshop/useWorkshopSentAttachments';
 import { useWorkshopReadIn } from '@hooks/domain/workshop/useWorkshopReadIn';
+import { useWorkshopSearched } from '@hooks/domain/workshop/useWorkshopSearched';
 import { useWorkshopBookmarks } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import { useWorkshopReactions } from '@hooks/domain/workshop/useWorkshopReactions';
 import { NO_TURN_REACTIONS, type WorkshopReactionControls } from '@components/workshop/reactions/WorkshopTurnReactions';
@@ -292,6 +294,9 @@ export const WorkshopApp: React.FC = () => {
     [contextSources]
   );
   const readIn = useWorkshopReadIn();
+  // The searches personas ran (ADR 2026-11-03 D11): the host's rows, whole.
+  const searched = useWorkshopSearched();
+  const searchedTurnIds = React.useMemo(() => searched.rows.map((row) => row.turnId), [searched.rows]);
   const highlightPrompts = useWorkshopHighlightPrompt();
   const pastedText = useWorkshopPastedText();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
@@ -345,6 +350,7 @@ export const WorkshopApp: React.FC = () => {
     roomKey,
     readIn: readInSources,
     readInKey: chatTargetIdentity,
+    searchedTurnIds,
     bookmarks: bookmarks.bookmarks,
     initialTab: persistedRailTab?.workshopRailTab
   });
@@ -534,6 +540,7 @@ export const WorkshopApp: React.FC = () => {
     fileEdits,
     editOffers,
     earlierTurns,
+    searched,
     roomSearch,
     find,
     workshopRoom: workshop,
@@ -1174,25 +1181,34 @@ export const WorkshopApp: React.FC = () => {
   // the host refuses (gone, or past `jumpPages`) opens the reader instead.
   const { jumpOutcome: earlierJumpOutcome } = earlierTurns;
   const showInThreadThroughEarlier = React.useCallback(
-    (turnId: string, label?: string) => {
+    (turnId: string, label?: string, labels?: 'bookmark' | 'search') => {
       noteMovement();
       pendingSearchMove.current = undefined;
-      loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
+      loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}), ...(labels ? { labels } : {}) });
     },
     [loadEarlierThrough, noteMovement]
   );
-  const openBookmark = React.useCallback(
-    (bookmark: WorkshopBookmarkSummary) => {
-      if (bookmark.inWindow) {
-        jumpToTurn(bookmark.turnId, bookmark.label);
+  // A bookmark and a Searched row (ADR 2026-11-03 D11) open the same way.
+  const openHostTurn = React.useCallback(
+    (turnId: string, label: string, inWindow: boolean, labels?: 'bookmark' | 'search') => {
+      if (inWindow) {
+        jumpToTurn(turnId, label);
         return;
       }
-      if (earlierTurns.jumpingTo === bookmark.turnId) {
+      if (earlierTurns.jumpingTo === turnId) {
         return;
       }
-      showInThreadThroughEarlier(bookmark.turnId, bookmark.label);
+      showInThreadThroughEarlier(turnId, label, labels);
     },
     [earlierTurns.jumpingTo, jumpToTurn, showInThreadThroughEarlier]
+  );
+  const openBookmark = React.useCallback(
+    (bookmark: WorkshopBookmarkSummary) => openHostTurn(bookmark.turnId, bookmark.label, bookmark.inWindow),
+    [openHostTurn]
+  );
+  const openSearchedRow = React.useCallback(
+    (row: WorkshopSearchedRow) => openHostTurn(row.turnId, row.ask, row.inWindow, 'search'),
+    [openHostTurn]
   );
   const handledJumpSerial = React.useRef(0);
   const showEarlierJumpWhenSettled = React.useCallback(() => {
@@ -1417,6 +1433,13 @@ export const WorkshopApp: React.FC = () => {
         participantLabel: chatTargetLabel,
         onOpenReader: openReadInChatTargetSheet,
         onJump: jumpToTurn
+      }}
+      searched={{
+        rows: searched.rows,
+        omitted: searched.omitted,
+        onOpen: openSearchedRow,
+        ...(earlierTurns.jumpingTo !== undefined ? { loadingTurnId: earlierTurns.jumpingTo } : {}),
+        onCancelLoad: cancelEarlierJump
       }}
       todos={{
         todos: workshop.todos,
