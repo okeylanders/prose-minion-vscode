@@ -3715,6 +3715,10 @@ small model job, or touching the memory sheet's automatic draft:
     folder) before anything reads the key (`renamedSettingMigration.ts`,
     `VsCodeSettingLevels`), and keeps the old key where a write failed. The
     old key stays declared, deprecated, only so VS Code can remove it.
+  - Every reader goes through `workshopHelperDraftsEnabled`
+    (`services/workshop/WorkshopHelperDraftsSetting.ts`): an old key at a
+    more specific level than the new one still decides, so a failed copy
+    never turns the writer's opt-out back on (PR #399 review).
   - The Memory tab's **Helper drafts** row saves at once through
     `UPDATE_SETTING` (a boolean); the webview hears it from
     `WORKSHOP_HELPER_DRAFTS_SETTING`.
