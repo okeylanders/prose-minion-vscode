@@ -13,7 +13,7 @@
 | # | Slice | Sprint branch | State |
 |---|---|---|---|
 | 0 | Runway (and an ADR addendum only if a message shape changes) | `sprint/searched-well-00-runway` | Done: [runway.md](runway.md), ADR 2026-11-03 D11 |
-| 1 | The well: Passage Search, Category Search and session search, in time order, with a jump to each card or turn | `sprint/searched-well-01-well` | Not started |
+| 1 | The well: Passage Search, Category Search and session search, in time order, with a jump to each card or turn | `sprint/searched-well-01-well` | Built; [evidence](../../../docs/pr-reviews/evidence/epic-workshop-searched-well/README.md) |
 
 Measures join the well only as a later step (S1); not in this epic.
 
@@ -26,3 +26,5 @@ Measures join the well only as a later step (S1); not in this epic.
 | Session search ask | The card's request summary (`"…" in this conversation`) | The query is not stored apart from it; it also carries the scope the note asks for |
 | Time | When it ran: the receipt reply's time, or the session-search card's | S2's time order, by when the search ran |
 | Bound | The newest 100 rows, the rest counted ("12 earlier searches not shown") | Keeps the snapshot bounded in a long room |
+| Screenshots | Dark only, at 760 and 1240 px | The full tab is pinned warm dark (`styles/fulltab/tokens.css`); there is no light theme to capture |
+| Jump announcement | A row outside the window announces "Showing search: …", not "Showing bookmark" | It shares the bookmarks' earlier-turns jump; the label names what was opened |
