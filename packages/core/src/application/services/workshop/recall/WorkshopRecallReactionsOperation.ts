@@ -4,11 +4,11 @@
  *
  * - **Who asks.** The turn's owner is the reader: the open room's rows are
  *   the reacted messages on turns it could see.
- * - **Bounds.** A page holds at most `reactionCharacters`, and at most half
+ * - **Bounds.** A list holds at most `reactionCharacters`, and at most half
  *   the room the window has left, by the preflight's own estimate, never
  *   below the renderer's minimum. A call the window cannot hold is refused
  *   before the service is asked, or after measuring, and says why.
- * - **Publication.** A page the service stamped withheld carries the stamp
+ * - **Publication.** A result the service stamped withheld carries the stamp
  *   (WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD) and the turn ids; the room's
  *   audience policy reads it and never publishes the card.
  */
@@ -100,8 +100,8 @@ function listOutcome(
     metadata: {
       outcome: 'reactions',
       scope: result.scope,
-      page: result.page,
-      pages: result.pages,
+      start: result.start,
+      ...(rendered.next !== undefined ? { next: rendered.next } : {}),
       total: result.total,
       openRoom: bounds.openRoom,
       sessionCount: bounds.sessionsScanned,

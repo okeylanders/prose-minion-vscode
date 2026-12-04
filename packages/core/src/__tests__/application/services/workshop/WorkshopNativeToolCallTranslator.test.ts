@@ -63,8 +63,8 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     request: { scope: 'saved', sessionIds: [SESSION], since: '2026-11-01' }
   },
   'transcript.reactions': {
-    args: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', page: 2 },
-    request: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', page: 2 }
+    args: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', start: 26 },
+    request: { scope: 'all', reactions: ['heart', 'fire'], by: 'writer', start: 26 }
   },
   'memory.catalog': { args: '', request: {} },
   'memory.search': { args: { query: 'the Duchess', status: 'all' }, request: { query: 'the Duchess', status: 'all' } },

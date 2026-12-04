@@ -10,12 +10,14 @@
  * - **Filters act on one reaction:** a message shows when one of its
  *   reactions is a `<reaction>` named (or any, when none is) by whom `<by>`
  *   asks (or anyone).
- * - **Pages** by the shared rule, `reactionRows` a page, the open room's rows
+ * - **From `<start>`,** at most `reactionRows` messages, the open room's rows
  *   first, then each saved session's, newest session first, thread order
- *   within each.
- * - **Publication.** A page holding an open-room row the whole room could not
- *   see is stamped withheld, with the turn ids; rows are never filtered to
- *   make it publishable.
+ *   within each. The renderer may show fewer to fit, and its continuation
+ *   starts at the first message it left out (PR #411 review P2-2).
+ * - **Publication.** A result is stamped withheld, with the turn ids, when any
+ *   matching message, shown or not, is an open-room turn the whole room could
+ *   not see: its total counts them (PR #411 review P2-1). Rows are never
+ *   filtered to make it publishable.
  */
 
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -26,7 +28,6 @@ import type {
   WorkshopRecallReactorFilter,
   WorkshopTranscriptReactionsRequest
 } from '@shared/types/workshopCapabilities';
-import { workshopCapabilityPageOf } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import type { WorkshopRecallHeader } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallLoadedDocuments } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
 import type { WorkshopLiveRoomReactions } from '@/application/services/workshop/recall/WorkshopLiveRoomReactions';
@@ -64,14 +65,13 @@ export interface WorkshopRecallReactionsListed {
   readonly scope: WorkshopRecallBookmarkScope;
   readonly reactions?: readonly WorkshopReactionId[];
   readonly by?: WorkshopRecallReactorFilter;
-  readonly page: number;
-  readonly pages: number;
+  /** The 1-based position of `rows[0]` among every matching message. */
+  readonly start: number;
+  /** `start` is past the last matching message. */
   readonly pastEnd: boolean;
-  /** Present exactly when a later page exists. */
-  readonly nextPage?: number;
-  /** This page's rows, in order. */
+  /** The rows from `start`, at most `reactionRows`, in order; the renderer may show fewer. */
   readonly rows: readonly WorkshopRecallReactionRow[];
-  /** Every matching row across pages. */
+  /** Every matching message. */
   readonly total: number;
   readonly bounds: {
     readonly openRoom: 'read' | 'not-asked' | 'unavailable';
@@ -111,20 +111,19 @@ export async function listWorkshopRecallReactions(
     }
   }
   const matching = all.filter((row) => matchesWorkshopRecallReactions(row.message, request.reactions, request.by));
-  const page = request.page ?? 1;
-  const slice = workshopCapabilityPageOf(matching.length, budgets.reactionRows, page);
-  const rows = matching.slice(slice.start, slice.end);
-  const hidden = rows.filter((row) => row.roomVisible === false).map((row) => row.message.turnId);
+  const start = request.start ?? 1;
+  const pastEnd = matching.length > 0 && start > matching.length;
+  const rows = pastEnd ? [] : matching.slice(start - 1, start - 1 + budgets.reactionRows);
+  // Every match the room could not see, not only this list's: the total and position count them all.
+  const hidden = matching.filter((row) => row.roomVisible === false).map((row) => row.message.turnId);
   return {
     available: true,
     outcome: 'reactions',
     scope,
     ...(request.reactions ? { reactions: request.reactions } : {}),
     ...(request.by ? { by: request.by } : {}),
-    page,
-    pages: slice.pages,
-    pastEnd: slice.pastEnd,
-    ...(slice.next !== undefined ? { nextPage: slice.next } : {}),
+    start,
+    pastEnd,
     rows,
     total: matching.length,
     bounds: {
@@ -154,7 +153,7 @@ export function matchesWorkshopRecallReactions(
 /** Counts and ids only, never a message's text or a title. */
 export function workshopRecallReactionsLogLine(result: WorkshopRecallReactionsListed): string {
   const { bounds } = result;
-  return `reactions scope=${result.scope} page=${result.page}/${result.pages} shown=${result.rows.length} total=${result.total} ` +
+  return `reactions scope=${result.scope} start=${result.start} rows=${result.rows.length} total=${result.total} ` +
     `seen=${bounds.seen} openRoom=${bounds.openRoom} sessions=${bounds.sessionsScanned}/${bounds.corpusSessions}` +
     (result.withheld ? ` withheld=${result.withheld.turnIds.length}` : '');
 }

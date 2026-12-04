@@ -7,7 +7,8 @@
  * - `<reaction>`: repeats, 1 to `reactionFilters`, each a registry id or its
  *   name, in any case; never a glyph. Distinct.
  * - `<by>`: `writer` or `persona`.
- * - `<page>`: the shared paging rule.
+ * - `<start>`: the 1-based position of the first message to show, read by
+ *   the shared paging parser (digits only, no ceiling).
  *
  * Nothing else is allowed, and no field may be empty.
  */
@@ -24,7 +25,7 @@ import type { WorkshopCapabilityRejectionReason } from '@/application/services/w
 import type { WorkshopCapabilityXmlCall } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import type { WorkshopTranscriptRecallInspection } from '@/application/services/workshop/WorkshopTranscriptRecallXmlCodec';
 
-const ALLOWED: readonly string[] = ['scope', 'reaction', 'by', 'page'];
+const ALLOWED: readonly string[] = ['scope', 'reaction', 'by', 'start'];
 
 export function inspectWorkshopTranscriptReactionsCall(
   call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'>
@@ -74,13 +75,13 @@ export function inspectWorkshopTranscriptReactionsCall(
     }
     request.by = found;
   }
-  const page = call.fields.get('page');
-  if (page !== undefined) {
-    const parsed = workshopCapabilityPage(page);
+  const start = call.fields.get('start');
+  if (start !== undefined) {
+    const parsed = workshopCapabilityPage(start);
     if (parsed.kind === 'invalid') {
-      return refuse('invalid-page', 'page');
+      return refuse('invalid-start', 'start');
     }
-    request.page = parsed.page;
+    request.start = parsed.page;
   }
   return { kind: 'request', request };
 }

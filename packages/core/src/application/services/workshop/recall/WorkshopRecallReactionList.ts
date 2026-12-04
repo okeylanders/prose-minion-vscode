@@ -1,6 +1,6 @@
 /**
- * `transcript.reactions`' text (ADR 2026-12-04 D11): one page of reacted
- * messages as a quoted record. Pure.
+ * `transcript.reactions`' text (ADR 2026-12-04 D11): reacted messages from
+ * a position, as a quoted record. Pure.
  *
  * - **Grouped by source,** the open room first, then each saved session.
  * - **Each row:** the turn's ref (copyable into a read), its position, the
@@ -8,9 +8,10 @@
  *   who made it, the newest reaction's time, and a one-line snippet. Never a
  *   glyph: ids come from the store, names from the persona catalog.
  * - **Rows are whole or left out.** Rows that do not fit `characters` are
- *   counted, never cut.
- * - **The next page's call** is written whole, exactly when a later page
- *   exists; it decodes as written.
+ *   counted, never cut, with room kept for that line and the next call.
+ * - **The next call** starts at the first message not shown, so nothing is
+ *   skipped or repeated (PR #411 review P2-2). It is written whole exactly
+ *   when a message follows, and decodes as written.
  */
 
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -32,20 +33,22 @@ export interface WorkshopRecallReactionListRender {
   readonly content: string;
   /** The rows shown, by ref and part. */
   readonly shown: ReadonlyArray<{ readonly ref: string; readonly part?: number }>;
-  /** Rows of this page left out for space. */
+  /** Rows of this list left out for space; the next call starts with them. */
   readonly notShownForSpace: number;
+  /** Where the next call starts, exactly when a message follows the last shown. */
+  readonly next?: number;
 }
 
-/** The call for page `page` with the same filters; it decodes through the codec as written. */
+/** The call from position `start` with the same filters; it decodes through the codec as written. */
 export function workshopRecallReactionsCall(
   request: Pick<WorkshopRecallReactionsListed, 'scope' | 'reactions' | 'by'>,
-  page: number
+  start: number
 ): string {
   return '<prose-minion-tool-call name="transcript.reactions">' +
     `<scope>${request.scope}</scope>` +
     (request.reactions ?? []).map((id) => `<reaction>${id}</reaction>`).join('') +
     (request.by ? `<by>${request.by}</by>` : '') +
-    `<page>${page}</page></prose-minion-tool-call>`;
+    `<start>${start}</start></prose-minion-tool-call>`;
 }
 
 export function renderWorkshopRecallReactions(
@@ -54,8 +57,9 @@ export function renderWorkshopRecallReactions(
 ): WorkshopRecallReactionListRender {
   const limit = options.characters ?? PROMPT_BUDGETS.workshopTranscriptRecall.reactionCharacters;
   const head = recallBody([headLine(result), ...filterLines(result), ...coverageLines(result)]);
-  const footer = footerLines(result);
-  const reserved = head.length + footer.join('\n').length + 2;
+  // Room for the widest tail: the space line and a next call naming the last position, never measured short.
+  const widest = [...spaceLines(result.rows.length), ...footerLines(result, result.total)];
+  const reserved = head.length + widest.join('\n').length + 4;
   const blocks: string[] = [];
   const shown: Array<{ ref: string; part?: number }> = [];
   let used = reserved;
@@ -73,21 +77,27 @@ export function renderWorkshopRecallReactions(
     shown.push({ ref: row.ref, ...(row.message.part !== undefined ? { part: row.message.part } : {}) });
   }
   const notShownForSpace = result.rows.length - shown.length;
-  const spaceLine = notShownForSpace > 0
-    ? [`${recallCount(notShownForSpace, 'more row')} on this page did not fit in your context window. Name fewer reactions, or a narrower <scope>, to see them.`]
+  const after = result.start - 1 + shown.length;
+  const next = !result.pastEnd && after < result.total ? after + 1 : undefined;
+  const content = [head, ...blocks, '', ...spaceLines(notShownForSpace), ...footerLines(result, next)]
+    .join('\n').replace(/\n{3,}/g, '\n\n');
+  return { content, shown, notShownForSpace, ...(next !== undefined ? { next } : {}) };
+}
+
+function spaceLines(notShown: number): string[] {
+  return notShown > 0
+    ? [`${recallCount(notShown, 'more message')} did not fit in your context window; the next call starts with ${notShown === 1 ? 'it' : 'them'}.`]
     : [];
-  const content = [head, ...blocks, '', ...spaceLine, ...footer].join('\n').replace(/\n{3,}/g, '\n\n');
-  return { content, shown, notShownForSpace };
 }
 
 function headLine(result: WorkshopRecallReactionsListed): string {
   const where = result.scope === 'current' ? 'in this conversation' : result.scope === 'saved' ? 'in saved sessions' : 'in this conversation and saved sessions';
   if (result.pastEnd) {
-    return `Reacted messages ${where}: page ${result.page} is past the last page (${recallCount(result.pages, 'page')}, ${recallCount(result.total, 'message')}).`;
+    return `Reacted messages ${where}: there are ${recallCount(result.total, 'message')}, so none starts at ${result.start}.`;
   }
   return result.total === 0
     ? `No reacted messages ${where} match.`
-    : `Reacted messages ${where}: ${recallCount(result.total, 'message')}, page ${result.page} of ${result.pages}.`;
+    : `Reacted messages ${where}: ${recallCount(result.total, 'message')}, from message ${result.start}.`;
 }
 
 function filterLines(result: WorkshopRecallReactionsListed): string[] {
@@ -115,9 +125,9 @@ function coverageLines(result: WorkshopRecallReactionsListed): string[] {
   return lines;
 }
 
-function footerLines(result: WorkshopRecallReactionsListed): string[] {
+function footerLines(result: WorkshopRecallReactionsListed, next: number | undefined): string[] {
   return [
-    ...(result.nextPage !== undefined ? [`Next page: ${workshopRecallReactionsCall(result, result.nextPage)}`] : []),
+    ...(next !== undefined ? [`Next: ${workshopRecallReactionsCall(result, next)}`] : []),
     'Read a saved message whole with transcript.read, naming its session and turn. A this-conversation ref is a message you can go back to here.',
     WORKSHOP_TRANSCRIPT_RECALL_EVIDENCE_FRAMING
   ];

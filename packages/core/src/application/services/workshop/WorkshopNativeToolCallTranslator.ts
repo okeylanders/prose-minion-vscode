@@ -110,7 +110,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     scope: TEXT,
     reaction: { repeatable: true, plural: 'reactions' },
     by: TEXT,
-    page: TEXT
+    start: TEXT
   },
   'memory.catalog': { kind: TEXT, page: TEXT },
   'memory.search': { query: TEXT, status: TEXT },

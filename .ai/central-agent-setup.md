@@ -1607,11 +1607,16 @@ sessions:
     over the full ledger and built only in `extension.ts`; it returns only
     turns the reader could see.
   - `<reaction>` (ids or names, distinct, at most `reactionFilters`) and
-    `<by>` act on one reaction together. Pages follow the shared rule, and the
-    next page's whole call decodes as written (`transcriptRecallPromptSync.test.ts`).
-  - Publishable like bookmark lists; a page holding an open-room row the room
-    could not see is stamped `open-room-private-turn`. Its card kind
-    `transcript_reactions` is forward-only.
+    `<by>` act on one reaction together.
+  - **A list continues from a position, never a page** (`<start>`, PR #411
+    review). It shows at most `reactionRows` from there, fewer when the
+    window is tight. The next call starts at the first message it left out,
+    so a cut list skips and repeats nothing. It decodes as written
+    (`transcriptRecallPromptSync.test.ts`).
+  - Publishable like bookmark lists. A result is stamped
+    `open-room-private-turn` when any matching message, shown or not, is an
+    open-room turn the room could not see, since the total and positions
+    count it. Its card kind `transcript_reactions` is forward-only.
   - The codec is its own module (`recall/WorkshopTranscriptReactionsXmlCodec`);
     the recall codec only routes to it.
 - **Memories from bookmarks** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md) D9, D10).

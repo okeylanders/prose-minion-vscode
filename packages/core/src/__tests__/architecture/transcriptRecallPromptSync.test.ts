@@ -75,7 +75,7 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     // transcript.reactions (ADR 2026-12-04 D11, D12).
     [/Saved sessions are read newest first, at most ([\d,]+)\./, [budgets.reactionSessions]],
     [/may be repeated, at most ([\d,]+) times, to keep messages with any of them/, [budgets.reactionFilters]],
-    [/One page shows at most ([\d,]+) messages in at most ([\d,]+) characters/, [budgets.reactionRows, budgets.reactionCharacters]],
+    [/One call shows at most ([\d,]+) messages in at most ([\d,]+) characters/, [budgets.reactionRows, budgets.reactionCharacters]],
     [/its opening, at most ([\d,]+) characters/, [budgets.reactionSnippetCharacters]]
   ];
 

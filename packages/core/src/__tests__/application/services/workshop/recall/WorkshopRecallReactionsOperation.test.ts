@@ -4,8 +4,10 @@
  * - a saved session's reacted messages, by ref, reactions by id and who;
  * - the open room's rows from its port, first, and the page withheld from
  *   publication when one holds a turn the room could not see;
- * - both filters on one reaction; pages by the shared rule, each next call
- *   decoding through the codec as written; a page past the end in words;
+ * - both filters on one reaction; a list continues from the first message it
+ *   did not show, each next call decoding as written, and a tight window still
+ *   reaches every message once; a start past the end in words;
+ * - publication withheld when any match, shown or not, is private to the room;
  * - rows ids and labels only, never a glyph; logs counts, never text.
  * *Alice*-style text, made-up ids.
  */
@@ -18,7 +20,8 @@ import type {
   WorkshopLiveRoomReactionRow,
   WorkshopLiveRoomReactions
 } from '@/application/services/workshop/recall/WorkshopLiveRoomReactions';
-import { workshopRecallReactionsCall } from '@/application/services/workshop/recall/WorkshopRecallReactionList';
+import { renderWorkshopRecallReactions, workshopRecallReactionsCall } from '@/application/services/workshop/recall/WorkshopRecallReactionList';
+import { listWorkshopRecallReactions } from '@/application/services/workshop/recall/WorkshopRecallReactionQuery';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD, type WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
 import { saveRecallRoom } from './workshopRecallFixtures';
@@ -67,13 +70,14 @@ describe('transcript.reactions', () => {
   it('lists a saved session’s reacted message by ref, each reaction by id and who, with a manifest row', async () => {
     const { saved, replyId, ask, capability } = await setup();
     const result = await ask({ scope: 'saved' });
-    expect(result).toMatchObject({ capability: 'transcript.reactions', status: 'success', metadata: { outcome: 'reactions', total: 1, page: 1, pages: 1 } });
+    expect(result).toMatchObject({ capability: 'transcript.reactions', status: 'success', metadata: { outcome: 'reactions', total: 1, start: 1 } });
+    expect(result.metadata).not.toHaveProperty('next');
     expect(result.content).toContain(`- ${saved.savedSessionId}/${replyId}`);
     expect(result.content).toContain('reactions: heart (writer), mind-blown (writer)');
     expect(result.content).toContain(REPLY);
     expect(result.content).toContain('Saved session “Lobster quadrille”');
     expect(result.content).not.toMatch(/❤️|🤯/);
-    expect(result.content).not.toContain('Next page:');
+    expect(result.content).not.toContain('Next:');
     expect(result.metadata).not.toHaveProperty(WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD);
     expect(capability.deliveredSources(result)).toEqual([{ kind: 'transcript', label: 'Reactions', sizeChars: result.content!.length }]);
   });
@@ -93,6 +97,21 @@ describe('transcript.reactions', () => {
     expect(logs).not.toContain(REPLY);
   });
 
+  it('withholds publication when a private match counts in the total, though no private row is shown (PR #411 P2-1)', async () => {
+    const rows = [liveRow('turn-1', 1, true), ...Array.from({ length: PROMPT_BUDGETS.workshopTranscriptRecall.reactionRows }, (_, index) => liveRow(`turn-${index + 2}`, index + 2, true)), liveRow('turn-99', 99, false, 'fire')];
+    const { ask } = await setup(rows);
+    const first = await ask({ scope: 'current' });
+    expect(first.content).not.toMatch(/turn-99/);
+    expect(first.metadata).toMatchObject({ [WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD]: 'open-room-private-turn', withheldTurns: ['turn-99'], total: rows.length });
+    // Past the private row too, the list is still withheld: its position counts it.
+    const tail = await ask({ scope: 'current', start: rows.length });
+    expect(tail.metadata).toMatchObject({ [WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD]: 'open-room-private-turn' });
+    // Filtered so the private turn no longer matches, the list publishes.
+    const visibleOnly = await ask({ scope: 'current', reactions: ['heart'] });
+    expect(visibleOnly.metadata).toMatchObject({ total: rows.length - 1 });
+    expect(visibleOnly.metadata).not.toHaveProperty(WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD);
+  });
+
   it('applies both filters to one reaction', async () => {
     const { ask } = await setup([liveRow('turn-2', 2, true, 'fire')]);
     expect((await ask({ reactions: ['fire'] })).metadata).toMatchObject({ total: 1 });
@@ -101,21 +120,48 @@ describe('transcript.reactions', () => {
     expect((await ask({ by: 'writer', scope: 'current' })).metadata).toMatchObject({ total: 1 });
   });
 
-  it('pages by the shared rule, each next call decoding as written, and answers a page past the end in words', async () => {
+  it('continues from the first message not shown, each next call decoding as written, and answers a start past the end in words', async () => {
     const rows = Array.from({ length: PROMPT_BUDGETS.workshopTranscriptRecall.reactionRows + 3 }, (_, index) => liveRow(`turn-${index + 1}`, index + 1, true));
     const { ask } = await setup(rows);
     const first = await ask({ scope: 'current', reactions: ['heart'], by: 'writer' });
-    expect(first.metadata).toMatchObject({ page: 1, pages: 2 });
-    const next = /Next page: (<prose-minion-tool-call[^\n]*<\/prose-minion-tool-call>)/.exec(first.content!)?.[1];
-    expect(next).toBe(workshopRecallReactionsCall({ scope: 'current', reactions: ['heart'], by: 'writer' }, 2));
+    const startAt = PROMPT_BUDGETS.workshopTranscriptRecall.reactionRows + 1;
+    expect(first.metadata).toMatchObject({ start: 1, next: startAt });
+    const next = /Next: (<prose-minion-tool-call[^\n]*<\/prose-minion-tool-call>)/.exec(first.content!)?.[1];
+    expect(next).toBe(workshopRecallReactionsCall({ scope: 'current', reactions: ['heart'], by: 'writer' }, startAt));
     expect(codec.inspect(next!)).toEqual({
-      kind: 'request', request: { capability: 'transcript.reactions', scope: 'current', reactions: ['heart'], by: 'writer', page: 2 }
+      kind: 'request', request: { capability: 'transcript.reactions', scope: 'current', reactions: ['heart'], by: 'writer', start: startAt }
     });
-    const second = await ask({ scope: 'current', reactions: ['heart'], by: 'writer', page: 2 });
-    expect(second.metadata).toMatchObject({ page: 2, pages: 2, shown: expect.arrayContaining([expect.objectContaining({ ref: expect.stringMatching(/turn-28$/) })]) });
-    expect(second.content).not.toContain('Next page:');
-    const past = await ask({ scope: 'current', page: 9 });
-    expect(past.content).toContain('page 9 is past the last page');
+    const second = await ask({ scope: 'current', reactions: ['heart'], by: 'writer', start: startAt });
+    expect(second.metadata).toMatchObject({ start: startAt, shown: expect.arrayContaining([expect.objectContaining({ ref: expect.stringMatching(/turn-28$/) })]) });
+    expect(second.metadata).not.toHaveProperty('next');
+    expect(second.content).not.toContain('Next:');
+    const past = await ask({ scope: 'current', start: 99 });
+    expect(past.content).toContain('there are 28 messages, so none starts at 99');
+  });
+
+  it('reaches every message exactly once when the window cuts each list short (PR #411 P2-2)', async () => {
+    const rows = Array.from({ length: 40 }, (_, index) => liveRow(`turn-${index + 1}`, index + 1, true));
+    const { saved } = await setup();
+    const corpus = {
+      liveSessionId: 'live-1', sessions: [], listingTruncated: false,
+      load: async () => ({ documents: [], notReadByByteBudget: 0 }),
+      liveRoom: { readLiveRoomReactions: () => ({ timezone: 'UTC', turnCount: 40, messages: rows }) }
+    } as never;
+    const seen: string[] = [];
+    let start: number | undefined = 1;
+    let calls = 0;
+    while (start !== undefined && calls < 40) {
+      calls += 1;
+      const listed = await listWorkshopRecallReactions(corpus, { scope: 'current', start });
+      const rendered = renderWorkshopRecallReactions(listed, { now: NOW, characters: 2_600 });
+      expect(rendered.content.length).toBeLessThanOrEqual(2_600);
+      expect(rendered.shown.length).toBeGreaterThan(0);
+      seen.push(...rendered.shown.map((row) => row.ref));
+      start = rendered.next;
+    }
+    expect(calls).toBeGreaterThan(2);
+    expect(seen).toEqual(rows.map((row) => `current@live-1/${row.turnId}`));
+    void saved;
   });
 
   it('decodes the codec’s forms and refusals', () => {
@@ -128,8 +174,9 @@ describe('transcript.reactions', () => {
       .toMatchObject({ kind: 'invalid', reason: 'too-many-reactions' });
     expect(call('<by>someone</by>')).toMatchObject({ kind: 'invalid', reason: 'invalid-reactor', field: 'by' });
     expect(call('<scope>everywhere</scope>')).toMatchObject({ kind: 'invalid', reason: 'invalid-scope' });
-    expect(call('<page>0</page>')).toMatchObject({ kind: 'invalid', reason: 'invalid-page' });
+    expect(call('<start>0</start>')).toMatchObject({ kind: 'invalid', reason: 'invalid-start', field: 'start' });
+    expect(call('<page>2</page>')).toMatchObject({ kind: 'invalid', reason: 'unexpected-field', field: 'page' });
     expect(call('<query>tea</query>')).toMatchObject({ kind: 'invalid', reason: 'unexpected-field', field: 'query' });
-    expect(call('<by>persona</by><page>3</page>')).toEqual({ kind: 'request', request: { capability: 'transcript.reactions', by: 'persona', page: 3 } });
+    expect(call('<by>persona</by><start>3</start>')).toEqual({ kind: 'request', request: { capability: 'transcript.reactions', by: 'persona', start: 3 } });
   });
 });

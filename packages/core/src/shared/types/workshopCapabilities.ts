@@ -469,7 +469,12 @@ export interface WorkshopTranscriptReactionsRequest {
   /** Registry ids, distinct, 1 to `reactionFilters`. */
   reactions?: WorkshopReactionId[];
   by?: WorkshopRecallReactorFilter;
-  page?: number;
+  /**
+   * The 1-based position of the first message to show (1 when absent). The
+   * list's continuation names the message after the last one it showed, so a
+   * list cut for space never skips a message (PR #411 review P2-2).
+   */
+  start?: number;
 }
 
 /**

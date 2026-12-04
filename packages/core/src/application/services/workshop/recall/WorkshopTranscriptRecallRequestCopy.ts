@@ -84,7 +84,7 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
     case 'transcript.reactions':
       // Registry ids only: a model's words never reach the log.
       return `scope=${request.scope ?? 'all'}; reactions=${request.reactions?.join(',') ?? 'any'}; ` +
-        `by=${request.by ?? 'anyone'}; page=${request.page ?? 1}`;
+        `by=${request.by ?? 'anyone'}; start=${request.start ?? 1}`;
     default:
       return assertNever(request);
   }
@@ -136,7 +136,7 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         request.scope === 'current' ? 'reactions in this conversation' : request.scope === 'saved' ? 'reactions in saved sessions' : 'reactions',
         ...(request.reactions ? [`(${request.reactions.map((id) => workshopReaction(id).label).join(', ')})`] : []),
         ...(request.by === 'writer' ? ['by the writer'] : request.by === 'persona' ? ['by personas'] : []),
-        ...(request.page !== undefined && request.page > 1 ? [`· page ${request.page}`] : [])
+        ...(request.start !== undefined && request.start > 1 ? [`· from message ${request.start}`] : [])
       ].join(' ');
     default:
       return assertNever(request);
