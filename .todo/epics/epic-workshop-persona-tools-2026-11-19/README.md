@@ -132,9 +132,9 @@ under another slug keeps its own; this table then records the name it used.
 
 ## Tech debt filed by the epic
 
-- [The shared stored-file rewrite may not fence a stalled writer](../../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md)
+- [The shared stored-file rewrite may not fence a stalled writer](../../archive/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md)
   (Medium): Lightbox boards and project memory; filed by the spec (row 50).
-- [The Lightbox passage linear-time tests still fail CI by the clock](../../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md)
+- [The Lightbox passage linear-time tests still fail CI by the clock](../../archive/tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md)
   (Medium): failed `verify` on #286 and #289; supersedes two Low notes on
   the same test.
 

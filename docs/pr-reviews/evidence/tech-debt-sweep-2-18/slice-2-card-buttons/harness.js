@@ -10,7 +10,8 @@
  *
  * Made-up, Alice-style text only.
  *
- *   <prefix>cards-<theme>-<width>.png   both cards in one thread
+ *   <prefix>cards-<theme>-<width>.png             both cards in one thread, Send hovered
+ *   <prefix>locations-focus-<theme>-760.png       the context-paths card, Decline keyboard-focused
  */
 const path = require('path');
 const fs = require('fs');
@@ -98,6 +99,18 @@ async function capture(browser, theme, width, errors) {
     path: path.resolve(outDir, `${prefix}cards-${theme}-${width}.png`),
     clip: { x: 0, y: Math.max(0, top.y - 40), width, height: bottom.y + bottom.height + 40 - Math.max(0, top.y - 40) }
   });
+  // Keyboard focus on Decline (Tab from Apply, so :focus-visible holds), with the pointer moved away.
+  if (width === 760) {
+    await page.mouse.move(0, 0);
+    await page.getByRole('button', { name: 'Apply' }).focus();
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(150);
+    const card = await page.locator('.pm-ws-locations-card').boundingBox();
+    await page.screenshot({
+      path: path.resolve(outDir, `${prefix}locations-focus-${theme}-${width}.png`),
+      clip: { x: 0, y: Math.max(0, card.y - 20), width, height: card.height + 40 }
+    });
+  }
   await page.close();
   fs.unlinkSync(pagePath);
 }

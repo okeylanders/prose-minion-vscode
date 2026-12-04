@@ -16,5 +16,9 @@ node docs/pr-reviews/evidence/tech-debt-sweep-2-18/slice-2-card-buttons/harness.
 | VS Code dark, 1240 px | `before-cards-dark-1240.png` | `after-cards-dark-1240.png` |
 | VS Code light, 760 px | `before-cards-light-760.png` | `after-cards-light-760.png` |
 | VS Code light, 1240 px | `before-cards-light-1240.png` | `after-cards-light-1240.png` |
+| Decline keyboard-focused, dark, 760 px | `before-locations-focus-dark-760.png` | `after-locations-focus-dark-760.png` |
+| Decline keyboard-focused, light, 760 px | `before-locations-focus-light-760.png` | `after-locations-focus-light-760.png` |
 
-Before the slice, every `.settings-button` on both cards draws as plain text: no background, the frame's text color, and a transparent border. After it, they draw as coral primary buttons, with the hover shade on Send.
+Before the slice, every `.settings-button` on both cards draws as plain text: no background, the frame's text color, and a transparent border. After it, they draw as coral primary buttons, with the hover shade on Send and a focus ring on Decline.
+
+**The label is the frame's dark ink (`#1b150f`), not white** (PR #398 review P2). White on the coral is 3.40:1, and 2.74:1 on hover, under WCAG's 4.5:1 for normal text. The ink is 5.32:1 and 6.60:1. `sharedRuleTokens.test.ts` resolves the tokens and holds both ratios.

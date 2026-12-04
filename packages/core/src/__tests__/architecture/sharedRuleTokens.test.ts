@@ -39,3 +39,47 @@ describe('tokens read by rules both frames draw', () => {
     expect(missing).toEqual([]);
   });
 });
+
+/**
+ * The full tab's primary button is readable (PR #398 review P2): its label on
+ * its fill, resting and hovered, holds WCAG's 4.5:1 for normal text. The
+ * frame is pinned, so its tokens resolve to fixed colors here.
+ */
+describe('the full tab primary button label', () => {
+  const frame = read('styles/fulltab/tokens.css');
+  const declaration = (token: string): string => {
+    const match = new RegExp(`${token}\\s*:\\s*([^;]+);`).exec(frame);
+    if (!match) {
+      throw new Error(`${token} is not declared on the full-tab frame`);
+    }
+    return match[1].trim();
+  };
+  /** A token's value, following var() to a hex color. */
+  const color = (token: string): string => {
+    const value = declaration(token);
+    const reference = /^var\((--pm-[a-z0-9-]+)\)$/.exec(value);
+    return reference ? color(reference[1]) : value;
+  };
+  const luminance = (hex: string): number => {
+    const channels = (hex.match(/^#([0-9a-f]{6})$/i)?.[1].match(/../g) ?? []).map((pair) => parseInt(pair, 16) / 255);
+    if (channels.length !== 3) {
+      throw new Error(`${hex} is not a six-digit hex color`);
+    }
+    const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string): number => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  it('holds 4.5:1 on the fill, resting and hovered', () => {
+    const label = color('--pm-primary-text');
+    const ratios = {
+      resting: Math.round(contrast(label, color('--pm-primary')) * 100) / 100,
+      hovered: Math.round(contrast(label, color('--pm-primary-hover')) * 100) / 100
+    };
+    expect(ratios).toEqual({ resting: 5.32, hovered: 6.6 });
+    expect(Math.min(ratios.resting, ratios.hovered)).toBeGreaterThanOrEqual(4.5);
+  });
+});
