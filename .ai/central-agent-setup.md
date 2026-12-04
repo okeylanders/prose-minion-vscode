@@ -1815,6 +1815,15 @@ is told of them:
   `workshop-trailer-outcomes` is in `RESERVED_PERSONA_FRAME`.
 - **Counts and closed reasons only:** never a title, quote, path, note id
   or model text, in the record, the frame or a log.
+- **The host line names only what landed** (feature #71, H7). A reply of
+  trailers alone gets the host's line (`workshopTrailersOnlyReplyLine`),
+  and `completeWorkshopRun` chooses its kinds from each settlement (a card,
+  a kept memory edit, a to-do change landed or saving), never from the
+  frames found. Nothing landed reads "Replied without a message."; a kept
+  reaction beside dropped frames is a reaction-only reply. Whether the host
+  writes a line at all still reads the frames found. Retained history keeps
+  the reply's intent (`retainedWithoutTrailers`), and the persona hears of
+  the drop through `<workshop-trailer-outcomes>`.
 
 ### Workshop help reference
 
@@ -3263,6 +3272,9 @@ D10 (Passages, Slice 4E) when changing what the inspector's wells show:
   holds. Match ranges to instances in one walk and cut segments in one
   open/close sweep, never by scanning every instance per segment (PR #159
   N-01).
+  The tests bound the cut by counted work (`countLightboxPassageWork`: each
+  read of an instance's bounds, throwing past a limit), never a clock, which
+  failed unrelated PRs' CI under load.
 - **Sentences are the board's.** Rows use each paragraph's
   `proseSentenceSpans`. Change the sentence rule there, never in the well.
   A sentence keeps the closing marks written directly after its end, and

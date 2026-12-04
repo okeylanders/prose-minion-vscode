@@ -1,7 +1,7 @@
 # The Lightbox passage linear-time tests are bounded by a wall clock
 
 **Date Identified**: 2026-11-03
-**Status**: Identified
+**Status**: ✅ RESOLVED (2026-12-04, `fix/lightbox-passages-clock-test`): the `one long row` tests count the cut's reads of instance bounds (`countLightboxPassageWork`, throwing past 16 per instance) and read no clock; a quadratic revert throws at the limit.
 **Priority**: Low
 **Source**: CI on Workshop Wayfinding PR #186 (`71c1541`, [job log](https://github.com/okeylanders/prose-minion-vscode/actions/runs/41737090370/job/126268955772)); see the [PR comment](https://github.com/okeylanders/prose-minion-vscode/pull/186#issuecomment-6617969791)
 

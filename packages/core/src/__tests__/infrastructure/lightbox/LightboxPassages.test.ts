@@ -6,8 +6,8 @@
  * in Wonderland" (1865, public domain) and lines written for these tests.
  */
 
-import type { LightboxPassage, LightboxPassageRow, LightboxPassageSegment } from '@messages';
-import { buildLightboxPassage, lightboxBoardCountOf } from '@/infrastructure/lightbox/LightboxPassages';
+import type { LightboxPassage, LightboxPassageItem, LightboxPassageRow, LightboxPassageSegment } from '@messages';
+import { buildLightboxPassage, countLightboxPassageWork, lightboxBoardCountOf } from '@/infrastructure/lightbox/LightboxPassages';
 import { ALICE_OPENING_CURLY, ALICE_PARAGRAPHS } from '@/__tests__/infrastructure/lightbox/lightboxProseFixtures';
 import { boardWithPassages, lightboxSentenceRows } from '@/__tests__/infrastructure/lightbox/lightboxPassageFixtures';
 
@@ -139,21 +139,27 @@ describe('an instances passage', () => {
 
 /**
  * The row bound limits rows, not what one row holds (PR #159 N-01). Before
- * the fix, each segment scanned every instance, so these passages took two
- * to four seconds each and grew with the square of the instances. One
- * second is a coarse ceiling: the linear cut takes about a tenth of it, and
- * the board is built before the clock starts. Nothing is dropped to keep it
- * fast: every count is literal.
+ * the fix, each segment scanned every instance, so the work grew with the
+ * square of the instances. The cut's work is counted, never timed: every
+ * read of an instance's bounds (`countLightboxPassageWork`). The linear cut
+ * reads each instance's bounds a fixed number of times, at most 16 here, so
+ * the count stays under `READS_PER_INSTANCE` times the instances, and halving
+ * the instances halves it. A quadratic cut reads billions and throws at the
+ * limit. Nothing is dropped to keep it small: every count is literal.
  */
 describe('one long row', () => {
   const INSTANCES = 25_000;
-  const CEILING_MS = 1_000;
-
-  function timed<T>(build: () => T): { passage: T; ms: number } {
-    const started = performance.now();
-    const passage = build();
-    return { passage, ms: performance.now() - started };
-  }
+  const READS_PER_INSTANCE = 16;
+  const counted = <T>(build: () => T) => {
+    const { result, reads } = countLightboxPassageWork(build, READS_PER_INSTANCE * INSTANCES);
+    return { passage: result, reads };
+  };
+  /**
+   * The same cut on half the instances reads half as much, give or take a few
+   * reads. Each cut must also read every instance's bounds at least once, so a
+   * counter that stopped counting (zero and zero halve too) fails here.
+   */
+  const halves = (full: number, half: number) => half >= INSTANCES / 2 - 1 && full >= INSTANCES - 1 && Math.abs(full - 2 * half) <= 64;
 
   const litIn = (rows: readonly LightboxPassageRow[]) =>
     new Set(lightboxSentenceRows(rows).flatMap((row) => row.sentences.flatMap((sentence) => sentence.segments.flatMap((segment) => segment.instances ?? [])))).size;
@@ -164,7 +170,7 @@ describe('one long row', () => {
     expect(lightboxBoardCountOf(board, { kind: 'word', word: 'alice' })).toBe(25_000);
     expect(lightboxBoardCountOf(board, { kind: 'phrase', phrase: 'alice alice' })).toBe(24_999);
 
-    const word = timed(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'word', word: 'alice' } })));
+    const word = counted(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'word', word: 'alice' } })));
     expect({ instances: word.passage.instances, sentences: word.passage.sentences, rows: word.passage.rows.length, more: word.passage.more })
       .toEqual({ instances: 25_000, sentences: 1, rows: 1, more: { rows: 0, sentences: 0, instances: 0, outside: 0 } });
     const wordSegments = lightboxSentenceRows(word.passage.rows)[0].sentences[0].segments;
@@ -175,7 +181,7 @@ describe('one long row', () => {
 
     // Overlapping instances keep their own numbers: each inner word is in two,
     // and a stretch in one instance only is one segment ("Alice " at the start).
-    const phrase = timed(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })));
+    const phrase = counted(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })));
     expect({ instances: phrase.passage.instances, sentences: phrase.passage.sentences, rows: phrase.passage.rows.length })
       .toEqual({ instances: 24_999, sentences: 1, rows: 1 });
     const phraseSegments = lightboxSentenceRows(phrase.passage.rows)[0].sentences[0].segments;
@@ -184,12 +190,18 @@ describe('one long row', () => {
     expect(segments(phraseSegments.slice(-3))).toEqual([['Alice', [24_997, 24_998]], [' Alice', [24_998]], ['.']]);
     expect(litIn(phrase.passage.rows)).toBe(24_999);
 
-    const paragraph = timed(() => paragraphsOf(buildLightboxPassage(board, passages, { kind: 'paragraphs', from: 1, to: 1, via: { kind: 'word', word: 'alice' } })));
+    const paragraph = counted(() => paragraphsOf(buildLightboxPassage(board, passages, { kind: 'paragraphs', from: 1, to: 1, via: { kind: 'word', word: 'alice' } })));
     expect(paragraph.passage.lit).toBe(25_000);
     expect(paragraph.passage.paragraphs[0].segments).toHaveLength(50_000);
 
-    expect({ word: word.ms < CEILING_MS, phrase: phrase.ms < CEILING_MS, paragraph: paragraph.ms < CEILING_MS })
-      .toEqual({ word: true, phrase: true, paragraph: true });
+    // Linear: half the instances, half the reads.
+    const small = await boardWithPassages(`${Array.from({ length: INSTANCES / 2 }, () => 'Alice').join(' ')}.`);
+    const halfOf = (item: LightboxPassageItem) => counted(() => buildLightboxPassage(small.board, small.passages, item)).reads;
+    expect({
+      word: halves(word.reads, halfOf({ kind: 'instances', term: { kind: 'word', word: 'alice' } })),
+      phrase: halves(phrase.reads, halfOf({ kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })),
+      paragraph: halves(paragraph.reads, halfOf({ kind: 'paragraphs', from: 1, to: 1, via: { kind: 'word', word: 'alice' } }))
+    }).toEqual({ word: true, phrase: true, paragraph: true });
   }, 60_000);
 
   it('joins the 25,000 sentences one phrase runs across into one row in linear time', async () => {
@@ -197,7 +209,7 @@ describe('one long row', () => {
     const { board, passages } = await boardWithPassages(Array.from({ length: INSTANCES }, () => 'Alice.').join(' '));
     expect(lightboxBoardCountOf(board, { kind: 'phrase', phrase: 'alice alice' })).toBe(24_999);
 
-    const phrase = timed(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })));
+    const phrase = counted(() => instancesOf(buildLightboxPassage(board, passages, { kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })));
     expect({ instances: phrase.passage.instances, sentences: phrase.passage.sentences, rows: phrase.passage.rows.length })
       .toEqual({ instances: 24_999, sentences: 25_000, rows: 1 });
     const row = lightboxSentenceRows(phrase.passage.rows)[0].sentences;
@@ -214,6 +226,9 @@ describe('one long row', () => {
     expect({ instances: word.instances, sentences: word.sentences, rows: word.rows.length, more: word.more })
       .toEqual({ instances: 25_000, sentences: 25_000, rows: 50, more: { rows: 24_950, sentences: 24_950, instances: 24_950, outside: 0 } });
 
-    expect(phrase.ms < CEILING_MS).toBe(true);
+    // Linear: half the sentences, half the reads.
+    const small = await boardWithPassages(Array.from({ length: INSTANCES / 2 }, () => 'Alice.').join(' '));
+    const half = counted(() => buildLightboxPassage(small.board, small.passages, { kind: 'instances', term: { kind: 'phrase', phrase: 'alice alice' } })).reads;
+    expect(halves(phrase.reads, half)).toBe(true);
   }, 60_000);
 });
