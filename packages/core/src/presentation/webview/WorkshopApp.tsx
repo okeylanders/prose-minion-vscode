@@ -173,6 +173,9 @@ import {
 import { useWorkshopAppMessageRouter } from '@hooks/useWorkshopAppMessageRouter';
 import { useWorkshopRoom } from '@hooks/domain/workshop/useWorkshopRoom';
 import { useWorkshopSessions } from '@hooks/domain/workshop/useWorkshopSessions';
+import { useWorkshopSessionDraft } from '@hooks/domain/workshop/useWorkshopSessionDraft';
+import { useWorkshopSessionDraftProps } from '@hooks/domain/workshop/useWorkshopSessionDraftProps';
+import { workshopTurnsHoldExchange } from '@utils/workshop/workshopSessionDraftSheet';
 import { useWorkshopWidgetHost } from '@hooks/domain/workshop/useWorkshopWidgetHost';
 import {
   useGesturePlayground
@@ -374,6 +377,7 @@ export const WorkshopApp: React.FC = () => {
     initialTab: persistedRailTab?.workshopRailTab
   });
   const workshopSessions = useWorkshopSessions(workshop.replacementPort);
+  const sessionDraft = useWorkshopSessionDraft();
   const widgetHost = useWorkshopWidgetHost();
   const gesturePlayground = useGesturePlayground();
   // Seeds handed over from other tabs name this mount's receiver (PR #150 F-08).
@@ -545,6 +549,7 @@ export const WorkshopApp: React.FC = () => {
   );
 
   useWorkshopAppMessageRouter({
+    sessionDraft,
     highlightPrompts,
     pastedText,
     sentAttachments,
@@ -1257,6 +1262,15 @@ export const WorkshopApp: React.FC = () => {
     middle: activePersona.label,
     startedAt: workshop.roomStart?.startedAt ?? Date.now(),
     timeZone: workshop.roomStart?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  });
+  // The helper drafts a name and topics as Save or Export opens on an unnamed room with an exchange (ADR 2026-12-04 D7).
+  const draftsOnOpen = !activeNamedSession && projectMemory.helperDraftsEnabled !== false && workshopTurnsHoldExchange(workshop.turns);
+  const sessionDraftProps = useWorkshopSessionDraftProps(sessionDraft, {
+    ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}),
+    askOnOpen: {
+      save: draftsOnOpen && workshop.persistenceAvailable,
+      export: draftsOnOpen && workshop.persistenceUnavailableReason !== 'no-workspace'
+    }
   });
   const saveSessionManifest: WorkshopSaveSessionManifest = {
     excerptVersion: workshop.excerpt?.version,
@@ -2164,6 +2178,9 @@ export const WorkshopApp: React.FC = () => {
         activeNamedSession={activeNamedSession}
         manifest={saveSessionManifest}
         saving={workshopSessions.sessionActionPending === 'save'}
+        description={workshop.roomDescription}
+        roomTurns={workshop.turns.length + workshop.hiddenTurns}
+        {...sessionDraftProps.save}
         onClose={closeSaveSessionModal}
         onSave={workshopSessions.saveSession}
       />
@@ -2172,6 +2189,7 @@ export const WorkshopApp: React.FC = () => {
         available={workshop.persistenceUnavailableReason !== 'no-workspace'}
         suggestedTitle={suggestedSessionTitle}
         exporting={workshopSessions.sessionActionPending === 'export'}
+        {...sessionDraftProps.export}
         onClose={closeExportSessionModal}
         onExport={workshopSessions.exportSession}
       />
@@ -2198,6 +2216,7 @@ export const WorkshopApp: React.FC = () => {
         onOpen={openStoredSession}
         onRename={workshopSessions.renameSession}
         onDescribe={workshopSessions.describeSession}
+        summaryDraft={sessionDraftProps.browser}
         onDuplicate={workshopSessions.duplicateSession}
         onReveal={workshopSessions.revealSession}
         onDelete={workshopSessions.deleteSession}

@@ -125,7 +125,9 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_FIND_IN_CHAT)).toBe(true);
     // Trailer Repair slice 1 added Dismiss on a dropped trailer's warning (ADR 2026-12-04 D2).
     expect(router.hasHandler(MessageType.WORKSHOP_DISMISS_TRAILER_WARNING)).toBe(true);
-    expect(router.handlerCount).toBe(120);
+    expect(router.hasHandler(MessageType.WORKSHOP_SESSION_DRAFT_REQUEST)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_SESSION_DRAFT_CANCEL)).toBe(true);
+    expect(router.handlerCount).toBe(122);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {

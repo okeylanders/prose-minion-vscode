@@ -1,4 +1,4 @@
-import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopEffectiveModel, WorkshopRoomStart } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
@@ -42,6 +42,7 @@ import type { WorkshopProjectMemoryManagerPort } from '@handlers/domain/workshop
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import type { WorkshopToolCallRepairHelper } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
+import type { WorkshopSessionDraftHelper } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type {
   WorkshopPinnedContextServices
@@ -263,8 +264,8 @@ export interface WorkshopSliceCompositionDependencies {
   fileEditApply: FileEditApplyPort;
   /**
    * The helper agent, built in extension.ts, and the settings that turn its
-   * tasks off: memory drafts (ADR 2026-11-05 D5) and Try again's corrected
-   * request (ADR 2026-12-04 D8).
+   * tasks off: memory drafts (ADR 2026-11-05 D5), the session sheets' drafts
+   * (amendment D7, D8) and Try again's corrected request (ADR 2026-12-04 D8).
    */
   memoryDrafts: WorkshopHelperPorts;
   /** Selected Text (ADR 2026-11-14 D11): the window's selection snapshots, built in extension.ts. */
@@ -281,8 +282,6 @@ export interface WorkshopSliceCompositionDependencies {
   outputChannel: LogSink;
 }
 
-/** The helper agent as the Workshop asks it: a memory draft, and a dropped request's correction. */
-export type WorkshopHelperPorts = WorkshopMemoryDraftPorts & { readonly helper: WorkshopToolCallRepairHelper };
 
 /**
  * Live room facts and effects needed across the composition seam.
@@ -291,6 +290,15 @@ export type WorkshopHelperPorts = WorkshopMemoryDraftPorts & { readonly helper: 
  * WorkshopSliceComposition construction has completed. Persistence stays in
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
+/**
+ * The helper agent as the Workshop asks it: one helper serves the memory
+ * sheet's draft, the session sheets' drafts, and a dropped request's
+ * correction (ADR 2026-12-04 D8).
+ */
+export interface WorkshopHelperPorts extends WorkshopMemoryDraftPorts {
+  readonly helper: WorkshopMemoryDraftPorts['helper'] & WorkshopSessionDraftHelper & WorkshopToolCallRepairHelper;
+}
+
 export interface WorkshopSliceHostEffects {
   readEffectiveModel: () => WorkshopEffectiveModel;
   prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>;
@@ -327,6 +335,8 @@ export interface WorkshopSliceHostEffects {
    * when a read-in file was read, for the reader's "changed since".
    */
   findReadInRecord: WorkshopReadInRecordLookup;
+  /** The open room's start, in its own zone (session names, #3). */
+  roomStart: () => WorkshopRoomStart;
   disposeRoomSubscriptions: () => void;
   disposeActiveRoomRun: () => void;
 }

@@ -50,7 +50,8 @@ export interface WorkshopSessionsActions {
   branchFrom: (turnId: string, roomRevision: number) => void;
   requestSessions: (query?: string) => void;
   setSessionSearchQuery: (query: string) => void;
-  saveSession: (title: string, sessionId?: string) => void;
+  /** `topics` is the Save sheet's text; the host decides who wrote it (ADR 2026-12-04 D2). */
+  saveSession: (title: string, sessionId?: string, topics?: string) => void;
   openSession: (sessionId: string) => void;
   renameSession: (sessionId: string, title: string) => void;
   describeSession: (sessionId: string, topics: string) => void;
@@ -154,14 +155,15 @@ export function useWorkshopSessions(
     });
   }, [post, sessionSearchQuery]);
 
-  const saveSession = React.useCallback((title: string, sessionId?: string) => {
+  const saveSession = React.useCallback((title: string, sessionId?: string, topics?: string) => {
     setSessionActionPending('save');
     pendingNamedActionRef.current = sessionId
       ? { action: 'save', sessionId, title }
       : undefined;
     post(MessageType.WORKSHOP_SAVE_SESSION, {
       title,
-      ...(sessionId ? { sessionId } : {})
+      ...(sessionId ? { sessionId } : {}),
+      ...(topics !== undefined ? { topics } : {})
     });
   }, [post]);
 

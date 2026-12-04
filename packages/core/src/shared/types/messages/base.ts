@@ -297,6 +297,9 @@ export enum MessageType {
   WORKSHOP_MEMORY_DRAFT_REQUEST = 'workshop_memory_draft_request',
   WORKSHOP_MEMORY_DRAFT_RESULT = 'workshop_memory_draft_result',
   WORKSHOP_MEMORY_DRAFT_CANCEL = 'workshop_memory_draft_cancel',
+  WORKSHOP_SESSION_DRAFT_REQUEST = 'workshop_session_draft_request',
+  WORKSHOP_SESSION_DRAFT_RESULT = 'workshop_session_draft_result',
+  WORKSHOP_SESSION_DRAFT_CANCEL = 'workshop_session_draft_cancel',
   WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING = 'workshop_request_helper_drafts_setting',
   WORKSHOP_HELPER_DRAFTS_SETTING = 'workshop_helper_drafts_setting',
   // Workshop Project Memory: the manager (epic Slice 4b)

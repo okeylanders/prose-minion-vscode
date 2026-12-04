@@ -2,10 +2,12 @@
  * The session description through the coordinator and the real store (ADR
  * 2026-12-04 D1, D2, D5): Save's topics and their provenance, the row's edit
  * of the open room's own session surviving the next autosave, another named
- * session's edit, the bound, and what New, Open and Branch leave.
+ * session's edit, the bound, and what New, Open, Rewind and Branch leave.
  */
 
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
+import { scriptedCheckpoint, setupCoordinator } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
@@ -119,5 +121,27 @@ describe('the session description through the coordinator', () => {
     await coordinator.openNamed(saved.sessionId);
     await coordinator.flush();
     expect((await store.readCurrent())?.description?.topics.text).toBe('The watch.');
+  });
+
+  it('Rewind keeps the room\'s description; Branch opens its cut without one and leaves the source\'s (ADR 2026-12-04 D1; release review P3-10)', async () => {
+    // A room with Rewind marks: the scripted room, saved and opened as a named session.
+    const scripted = new ScriptedWorkshopRoom().start('Alice was beginning to get very tired of sitting by her sister.');
+    scripted.hostMessage('Does the watch run backward?');
+    scripted.hostMessage('And how much does Alice notice?');
+    const writerTurns = scripted.session.readRoomLedger().filter((turn) => turn.participant === 'writer' && turn.role === 'user');
+    const real = setupCoordinator();
+    await real.store.saveNamed(scriptedCheckpoint('watch', scripted));
+    await real.coordinator.initialize();
+    await real.coordinator.openNamed('watch');
+    await real.coordinator.describeNamed('watch', 'The watch, and the fall.');
+
+    const branch = await real.coordinator.branchFrom({ kind: 'beforeTurn', turnId: writerTurns[1].id });
+    expect(branch.branch.description).toBeUndefined();
+    expect((await real.store.readNamed('watch'))?.description?.topics.text).toBe('The watch, and the fall.');
+
+    await real.coordinator.rewindTo({ kind: 'beforeTurn', turnId: writerTurns[1].id }, { origin: 'writer' });
+    await real.coordinator.flush();
+    expect((await real.store.readNamed('watch'))?.description?.topics.text).toBe('The watch, and the fall.');
+    expect((await real.store.readCurrent())?.description?.topics.text).toBe('The watch, and the fall.');
   });
 });

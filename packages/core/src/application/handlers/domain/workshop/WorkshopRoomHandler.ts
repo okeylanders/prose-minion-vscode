@@ -17,6 +17,7 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import {
@@ -137,6 +138,8 @@ import {
   WorkshopSetConversationSettingsMessage,
   WorkshopSessionStateMessage,
   WorkshopRoomStart,
+  WorkshopSessionDescriptionView,
+  WorkshopSessionSnapshot,
   WorkshopSessionSaveStatusMessage,
   WorkshopToolId,
   WorkshopPersonaId,
@@ -440,6 +443,7 @@ export class WorkshopRoomHandler {
           this.chatTargetConversation().conversationId,
           identity
         ),
+        roomStart: () => this.roomStart(),
         disposeRoomSubscriptions: () => {
           this.disposeStatusListener();
           this.disposeSessionSaveStatusListener();
@@ -2012,6 +2016,7 @@ export class WorkshopRoomHandler {
         session,
         effectiveModel,
         roomStart: this.roomStart(),
+        description: this.roomDescriptionView(snapshot.todos),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),
@@ -2030,6 +2035,18 @@ export class WorkshopRoomHandler {
       timestamp: Date.now()
     };
     void this.postMessage(message);
+  }
+
+  /** The open room's topics and its changes, derived from the full ledger at every post (ADR 2026-12-04 D3). */
+  // Reads that never throw mid-run: the full ledger and the snapshot's to-dos, never the committed export.
+  private roomDescriptionView(todos: WorkshopSessionSnapshot['todos']): WorkshopSessionDescriptionView {
+    const topics = this.sessionPersistence.roomDescription()?.topics;
+    const changes = workshopSessionChanges({
+      turns: this.session.readRoomLedger(),
+      todos,
+      startedAt: this.roomStart().startedAt
+    });
+    return { ...(topics ? { topics: { ...topics } } : {}), changes };
   }
 
   private roomStart(): WorkshopRoomStart {

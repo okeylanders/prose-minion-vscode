@@ -23,6 +23,7 @@
  */
 
 import type { WorkshopTranscriptEntry } from '@/application/services/workshop/transcript/WorkshopTranscript';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   workshopRecallEntryText,
   WorkshopRecallDocument,
@@ -167,8 +168,8 @@ export interface WorkshopRecallMatchLabels {
   readonly description?: { readonly topics: { readonly text: string } };
 }
 
-/** A summary hit shows this much of the topics around the match. */
-const SUMMARY_SNIPPET_CHARACTERS = 240;
+/** A summary hit shows this much of the topics around the match (release review P3-11: a budget, not a local constant). */
+const SUMMARY_SNIPPET_CHARACTERS = PROMPT_BUDGETS.workshopTranscriptRecall.summarySnippetCharacters;
 
 export interface WorkshopRecallSessionMatch<T> {
   /** Absent when nothing matched. */

@@ -228,6 +228,7 @@ function createTestAssembly(): TestAssembly {
       getCurrentCheckpointError: jest.fn().mockReturnValue(undefined),
       isSessionOperationPending: jest.fn().mockReturnValue(false),
       openRoomIdentity: jest.fn(() => ({ sessionId: 'assembly-room', title: 'Assembly room' })),
+      roomDescription: jest.fn(() => undefined),
       openRoomInstance: jest.fn(() => 1),
       onRoomReplaced: jest.fn(() => () => undefined),
       addSessionSaveStatusListener: jest.fn().mockReturnValue(() => undefined),

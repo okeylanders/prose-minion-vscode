@@ -330,6 +330,7 @@ workshop/
 ├── passageSearch.ts         # A persona passage-search card: scopes, the derived view, the receipt, its routes (ADR 2026-11-20 D16–D21)
 ├── categorySearch.ts        # Category Search request, count-only receipt and derived card view
 ├── sessionDescription.ts    # A session's summary: topics with provenance, and the derived changes performed (ADR 2026-12-04)
+├── sessionDraft.ts          # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
 ├── sessionRecovery.ts       # Recover… for a saved session left mid-save: request and answer by request id (ADR 2026-11-19 D6e)
 └── settings.ts              # Defaults, validators, coercers, equality
 ```
