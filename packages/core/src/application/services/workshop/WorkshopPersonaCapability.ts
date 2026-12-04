@@ -1,3 +1,4 @@
+import { readWorkshopScansionPath, type WorkshopScansionFiles } from './WorkshopScansionPath';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
 import type { StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
@@ -217,7 +218,8 @@ export class WorkshopPersonaCapabilityFactory {
     private readonly history: WorkshopHistoryPorts,
     private readonly locations: WorkshopLocationsPorts,
     private readonly problems?: WorkshopProblemsPorts,
-    private readonly measures?: WorkshopMeasurePort
+    private readonly measures?: WorkshopMeasurePort,
+    private readonly scansionFiles?: WorkshopScansionFiles
   ) {}
 
   create(turn: WorkshopPersonaCapabilityTurn): WorkshopPersonaCapability {
@@ -235,7 +237,8 @@ export class WorkshopPersonaCapabilityFactory {
       this.history,
       this.locations,
       this.problems,
-      this.measures
+      this.measures,
+      this.scansionFiles
     );
   }
 
@@ -260,7 +263,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
   /** The last native call translated, and how many more its reply held that were not run. */
   private nativeTranslation?: { readonly envelope: string; readonly unrun: number };
   private readonly resourceCapability: WorkshopResourceCapability;
-  private readonly searchRoomRevision: number;
+  private readonly roomRevision: number;
   private readonly recallCapability: WorkshopTranscriptRecallCapability;
   private readonly memoryCapability: WorkshopProjectMemoryCapability;
   private readonly helpCapability: WorkshopHelpCapability;
@@ -284,9 +287,10 @@ export class WorkshopPersonaCapability implements AgentCapability<
     history: WorkshopHistoryPorts,
     locations: WorkshopLocationsPorts,
     problems?: WorkshopProblemsPorts,
-    measures?: WorkshopMeasurePort
+    measures?: WorkshopMeasurePort,
+    private readonly scansionFiles?: WorkshopScansionFiles
   ) {
-    this.searchRoomRevision = session.readRoomRevision();
+    this.roomRevision = session.readRoomRevision();
     const selections = turn.selectedTexts ?? [];
     const clip = turn.excerpt?.truncation;
     this.measureCapability = new WorkshopMeasureCapability(measures, {
@@ -319,7 +323,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
 
   /** A follow-up may refer to a result previously delivered to this same participant in this room. */
   wasCurrentSearchRefDelivered(ref: string): boolean {
-    if (this.turn.signal.aborted || this.session.readRoomRevision() !== this.searchRoomRevision) { return false; }
+    if (this.turn.signal.aborted || this.session.readRoomRevision() !== this.roomRevision) { return false; }
     return this.recallCapability.wasCurrentSearchRefDelivered(ref) || this.session.readRoomLedger().some(({ capability }) =>
       capability?.operation === 'transcript.search' && capability.requestedByPersonaId === this.turn.personaId
       && sameParticipantPrincipal(capability.invokedBy, this.turn.owner) && deliveredLiveSearchRefs(capability).includes(ref));
@@ -903,34 +907,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
         this.fullEntryCalls += 1;
         return this.generateFullEntry(request, onRunModel);
       case 'analysis.run':
-        if (this.analysisCalls >= PROMPT_BUDGETS.workshopCapability.analysisRunsPerTurn) {
-          return this.rejected(
-            request,
-            workshopPerTurnLimitMessage(
-              PROMPT_BUDGETS.workshopCapability.analysisRunsPerTurn, 'analysis side pass', 'analysis side passes'
-            ),
-            { rejectionReason: 'analysis-run-limit' }
-          );
-        }
-        {
-          const resolution = resolveWorkshopPersonaAnalysisInputs({
-            excerpt: this.turn.excerpt,
-            contextAttachments: this.session.getContextAttachments(),
-            personaLabel: workshopPersonaLabel(this.turn.personaId),
-            selections: {
-              excerpt: request.excerpt,
-              context: request.context
-            }
-          });
-          if (resolution.kind === 'rejected') {
-            return this.rejected(request, resolution.error, {
-              rejectionReason: resolution.reason,
-              rejectionField: resolution.field
-            });
-          }
-          this.analysisCalls += 1;
-          return this.runAnalysis(request, resolution.inputs, onRunModel);
-        }
+        return this.dispatchAnalysis(request, onRunModel);
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -1038,6 +1015,56 @@ export class WorkshopPersonaCapability implements AgentCapability<
       inferenceCalls: entry.inferenceCalls,
       error: failed ? entry.result : undefined
     };
+  }
+
+  private async dispatchAnalysis(
+    request: Extract<WorkshopCapabilityRequest, { capability: 'analysis.run' }>,
+    onModel: (model: WorkshopTurnModel | undefined) => void
+  ): Promise<WorkshopCapabilityResult> {
+    const limit = PROMPT_BUDGETS.workshopCapability.analysisRunsPerTurn;
+    if (this.analysisCalls >= limit) {
+      return this.rejected(request, workshopPerTurnLimitMessage(limit, 'analysis side pass', 'analysis side passes'), { rejectionReason: 'analysis-run-limit' });
+    }
+    // Reserve the call before a configured read can yield to a competing request.
+    this.analysisCalls += 1;
+    let dispatched = false;
+    try {
+      let configuredPassage;
+      if (request.path !== undefined) {
+        if (request.toolId !== 'scansion' || request.excerpt.mode !== 'inherit' || request.excerpt.text !== undefined) {
+          return this.rejected(request, 'Only Scansion can select a configured file, without an excerpt override.', { rejectionReason: 'invalid-path' });
+        }
+        const current = () => !this.turn.signal.aborted && this.session.readRoomRevision() === this.roomRevision
+          && !this.session.describeCapabilityArtifactRefusal({
+            requestId: this.turn.requestId, excerptVersion: this.turn.excerptVersion, details: { invokedBy: this.turn.owner }
+          });
+        if (!current()) {
+          return this.rejected(request, 'This Scansion request is no longer current.', { rejectionReason: 'run-changed' });
+        }
+        configuredPassage = await readWorkshopScansionPath(request.path, this.scansionFiles);
+        if (!current()) {
+          return this.rejected(request, 'This Scansion request is no longer current.', { rejectionReason: 'run-changed' });
+        }
+        if (configuredPassage.kind === 'refused') {
+          return this.rejected(request, `Scansion could not read the configured file (${configuredPassage.reason}).`, { rejectionReason: configuredPassage.reason });
+        }
+      }
+      const resolution = resolveWorkshopPersonaAnalysisInputs({
+        excerpt: this.turn.excerpt, configuredPassage,
+        contextAttachments: this.session.getContextAttachments(),
+        personaLabel: workshopPersonaLabel(this.turn.personaId),
+        selections: { excerpt: request.excerpt, context: request.context }
+      });
+      if (resolution.kind === 'rejected') {
+        return this.rejected(request, resolution.error, { rejectionReason: resolution.reason, rejectionField: resolution.field });
+      }
+      dispatched = true;
+      return this.runAnalysis(request, resolution.inputs, onModel);
+    } finally {
+      if (!dispatched) {
+        this.analysisCalls -= 1;
+      }
+    }
   }
 
   private async runAnalysis(

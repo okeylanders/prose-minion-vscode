@@ -33,6 +33,8 @@ export interface AnalysisResult {
    * words. Nothing was sent to a model, and there is no report.
    */
   readonly hostRefusal?: true;
+  /** The host assembled the original measurements into this Scansion report. */
+  readonly finalizedScansion?: true;
 }
 
 /** A run's models (`ExecutionResult.models`) with the scope whose selection was requested. */
@@ -59,6 +61,7 @@ export interface AnalysisResultOptions {
   replySource?: InferenceReplySource;
   webResearchAttached?: true;
   hostRefusal?: true;
+  finalizedScansion?: true;
 }
 
 export class AnalysisResultFactory {

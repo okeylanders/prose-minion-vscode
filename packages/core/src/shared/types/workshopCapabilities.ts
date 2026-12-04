@@ -234,6 +234,8 @@ export type WorkshopCapabilityRequest =
   | {
       capability: 'analysis.run';
       toolId: WorkshopToolId;
+      /** Scansion may read this one configured file in place of the room's excerpt. */
+      path?: ConfiguredResourceRef;
       excerpt: WorkshopAnalysisInputSelection;
       context: WorkshopAnalysisInputSelection;
     }

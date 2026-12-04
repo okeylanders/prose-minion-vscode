@@ -738,7 +738,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopHistoryPorts,
       { scan: projectFolderScan, checker: contextPathChecker },
       { intake: fileAuthority, reader: workshopProblemsReader },
-      windowServices.workshopMeasures
+      windowServices.workshopMeasures,
+      projectScopeFiles
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,

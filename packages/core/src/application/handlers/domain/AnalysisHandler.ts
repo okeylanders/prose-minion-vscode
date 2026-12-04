@@ -36,7 +36,7 @@ const generateRequestId = (type: string) => `${type}-${Date.now()}-${++requestId
 
 /** What the Cadence tab's Scansion Report reads of a held measurement. */
 export interface CadencePassages {
-  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string } } | undefined;
+  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string; readonly startLine: number } } | undefined;
 }
 
 export class AnalysisHandler {
@@ -193,7 +193,8 @@ export class AnalysisHandler {
     content: string,
     cancelled: boolean = false,
     usage?: { promptTokens: number; completionTokens: number; totalTokens: number; costUsd?: number },
-    truncated: boolean = false
+    truncated: boolean = false,
+    finalizedScansion?: true
   ): void {
     const message: StreamCompleteMessage = {
       type: MessageType.STREAM_COMPLETE,
@@ -204,7 +205,8 @@ export class AnalysisHandler {
         content,
         cancelled,
         usage,
-        truncated
+        truncated,
+        ...(finalizedScansion && { finalizedScansion })
       },
       timestamp: Date.now()
     };
@@ -369,7 +371,7 @@ export class AnalysisHandler {
     await this.runWritingTool(
       record.text,
       typeof contextText === 'string' && contextText.trim() ? contextText : undefined,
-      record.source.fileName === 'Untitled' ? undefined : { displayPath: record.source.fileName },
+      record.source.fileName === 'Untitled' ? undefined : { displayPath: record.source.fileName, startLine: record.source.startLine },
       'scansion'
     );
   }
@@ -427,7 +429,8 @@ export class AnalysisHandler {
 
       // Check if cancelled
       const cancelled = controller.signal.aborted;
-      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length');
+      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length',
+        cancelled ? result.finalizedScansion : undefined);
 
       // Also send analysis result for backward compatibility
       if (!cancelled) {

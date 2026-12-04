@@ -44,7 +44,10 @@ export function scansionFencedBlocks(markdown: string): { prose: string; blocks:
 
 export function scansionStatedMeasureLines(markdown: string): number {
   return scansionFencedBlocks(markdown).prose.split('\n')
-    .filter(line => counted.test(line) || stressMap.test(line)).length;
+    .filter(line => {
+      const prose = line.replace(/\bline[ \t]+\p{Nd}+\b/giu, '');
+      return counted.test(prose) || stressMap.test(prose);
+    }).length;
 }
 
 export function scansionStatedMeasureNote(lines: number): string {

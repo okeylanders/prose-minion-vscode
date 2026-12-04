@@ -9,6 +9,7 @@ import {
 } from '@shared/types/workshopCapabilities';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
+  AssistantExcerptSource,
   ConfiguredResourceRef,
   WorkshopExcerpt
 } from '@messages';
@@ -19,6 +20,7 @@ export interface WorkshopPersonaAnalysisRunInputs {
   excerptText: string;
   context?: string;
   excerptSourceFrame?: string;
+  scansionSource?: Omit<AssistantExcerptSource, 'uri'>;
   workshopSource?: ConfiguredResourceRef;
   provenance: {
     excerpt: WorkshopAnalysisInputProvenance;
@@ -36,6 +38,7 @@ export type WorkshopAnalysisInputResolution =
     };
 
 interface ResolveWorkshopAnalysisInputsInput {
+  configuredPassage?: { text: string; file: ConfiguredResourceRef; displayPath: string };
   excerpt?: WorkshopExcerpt;
   contextAttachments: readonly WorkshopContextAttachment[];
   personaLabel: string;
@@ -65,6 +68,15 @@ type SingleInputResolution =
       field: 'excerpt' | 'context';
       reason: 'input-mode-text-mismatch' | 'missing-inherited-input' | 'oversized-input';
     };
+
+/** An exact selection or whole file retains its position. A manual excerpt has no document origin. */
+export function workshopScansionSource(source: WorkshopExcerpt['source']): WorkshopPersonaAnalysisRunInputs['scansionSource'] {
+  switch (source.kind) {
+    case 'manual': return undefined;
+    case 'file': return { displayPath: source.relativePath, startLine: 1 };
+    case 'editor-selection': return { displayPath: source.relativePath, startLine: source.startLine };
+  }
+}
 
 export function describeWorkshopInheritedExcerpt(
   excerpt: WorkshopExcerpt
@@ -103,8 +115,10 @@ export function describeWorkshopInheritedContext(
 export function resolveWorkshopPersonaAnalysisInputs(
   input: ResolveWorkshopAnalysisInputsInput
 ): WorkshopAnalysisInputResolution {
-  const inheritedExcerpt = input.excerpt
-    ? describeWorkshopInheritedExcerpt(input.excerpt)
+  const file = input.configuredPassage;
+  const inheritedExcerpt = file
+    ? { text: file.text, material: file.displayPath, words: countWords(file.text) }
+    : input.excerpt ? describeWorkshopInheritedExcerpt(input.excerpt)
     : { material: 'no pinned excerpt', words: 0 };
   const excerpt = resolveInput({
     slot: 'excerpt',
@@ -134,16 +148,18 @@ export function resolveWorkshopPersonaAnalysisInputs(
     inputs: {
       excerptText: excerpt.input.text ?? '',
       context: context.input.text,
-      excerptSourceFrame: inheritsExcerpt && input.excerpt
+      scansionSource: file ? { displayPath: file.displayPath, startLine: 1 }
+        : input.selections.excerpt.mode === 'inherit' && input.excerpt ? workshopScansionSource(input.excerpt.source) : undefined,
+      excerptSourceFrame: !file && inheritsExcerpt && input.excerpt
         ? buildWorkshopExcerptSourceFrame(input.excerpt.source)
         : undefined,
-      workshopSource: inheritsExcerpt &&
+      workshopSource: file ? file.file : inheritsExcerpt &&
         input.excerpt &&
         input.excerpt.source.kind !== 'manual'
         ? input.excerpt.source.configuredResource
         : undefined,
       provenance: {
-        excerpt: excerpt.input.provenance,
+        excerpt: file ? { ...excerpt.input.provenance, chosenBy: input.personaLabel } : excerpt.input.provenance,
         context: context.input.provenance
       }
     }

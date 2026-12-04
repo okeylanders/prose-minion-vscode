@@ -9,6 +9,10 @@ const { setTimeout: delay } = require('node:timers/promises');
 
 exports.run = async () => {
   const vscode = require('vscode');
+  if (process.env.PM_EVIDENCE_NATIVE_SIDEBAR === 'yes') {
+    await vscode.commands.executeCommand('prose-minion.toolsView.focus');
+    await new Promise(() => {});
+  }
   for (const command of ['workbench.action.closeSidebar', 'workbench.action.closeAuxiliaryBar',
     'workbench.action.closeAllEditors', 'prose-minion.openWorkshop']) await vscode.commands.executeCommand(command);
   await new Promise(() => {});
@@ -33,7 +37,7 @@ exports.withNativeWorkshop = async function ({ width, height = 1040, theme, prep
     '--user-data-dir=' + profile, '--extensions-dir=' + path.join(scratch, 'extensions'),
     '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust',
     '--extensionDevelopmentPath=' + path.resolve('apps/vscode-extension'), '--extensionTestsPath=' + (sidebarSuite || __filename), workspace
-  ], { stdio: 'ignore' });
+  ], { stdio: 'ignore', env: { ...process.env, PM_EVIDENCE_NATIVE_SIDEBAR: sidebarSuite === __filename ? 'yes' : '' } });
   const exited = new Promise((resolve, reject) => { host.once('exit', resolve); host.once('error', reject); });
   let browser;
   try {

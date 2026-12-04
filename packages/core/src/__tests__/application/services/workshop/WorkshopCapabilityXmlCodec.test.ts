@@ -88,6 +88,20 @@ describe('WorkshopCapabilityXmlCodec', () => {
     });
   });
 
+  it.each([
+    ['wrong tool', '<toolId>prose</toolId><path group="chapters">Alice.md</path>', 'unexpected-field'],
+    ['explicit excerpt', '<toolId>scansion</toolId><excerptMode>inherit</excerptMode><path group="chapters">Alice.md</path>', 'unexpected-field'],
+    ['supplied excerpt', '<toolId>scansion</toolId><excerptText>Alice spoke.</excerptText><path group="chapters">Alice.md</path>', 'unexpected-field'],
+    ['second file', '<toolId>scansion</toolId><path group="chapters">A.md</path><path group="chapters">B.md</path>', 'duplicate-field'],
+    ['missing group', '<toolId>scansion</toolId><path>Alice.md</path>', 'unknown-resource-group'],
+    ['unknown group', '<toolId>scansion</toolId><path group="private">Alice.md</path>', 'unknown-resource-group'],
+    ['outside file', '<toolId>scansion</toolId><path group="chapters">../Alice.md</path>', 'invalid-resource-path'],
+    ['empty file', '<toolId>scansion</toolId><path group="chapters"></path>', 'empty-field'],
+    ['oversized path', `<toolId>scansion</toolId><path group="chapters">${'a'.repeat(PROMPT_BUDGETS.workshopResource.pathCharacters + 1)}</path>`, 'oversized-input']
+  ])('refuses a Scansion path with %s', (_name, selector, reason) => {
+    expect(codec.inspect(analysisCall(selector + '<contextMode>omit</contextMode>'))).toMatchObject({ kind: 'invalid', reason });
+  });
+
   it('parses independent analysis input modes', () => {
     expect(codec.inspect(
       analysisCall('<toolId>continuity</toolId><excerptMode>inherit</excerptMode><contextMode>replace</contextMode><contextText>Timeline facts.</contextText>')
