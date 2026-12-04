@@ -3,6 +3,7 @@
 **Date Identified:** 2026-12-03
 **Status:** Idea. Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 are Ada's leans, open. The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
 **Epic:** [epic-workshop-saved-screens-2026-12-04](../../epics/epic-workshop-saved-screens-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
+**Leans decided (Okey, 2026-12-04):** "yes on all": R2, R3 and R4 as written below.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "It might also be cool to have an item that allows for viewing messages with reactions (similar to bookmarks) and the persona being able to search and see messages with reactions across all sessions."
 

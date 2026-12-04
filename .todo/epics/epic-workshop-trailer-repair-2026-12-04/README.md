@@ -8,8 +8,8 @@
 
 | # | Item | Note | State |
 |---|---|---|---|
-| 71 | A dropped trailer shows in the thread; the helper repairs failed requests | [note](../../features/feature-helper-repairs-tool-calls/README.md) | H1a, H1b decided; H7 in flight elsewhere (`fix/workshop-trailer-host-line`, not this epic). H2–H10 are leans put to Okey on 2026-12-04. |
-| 70 | A persona opens a saved session in a new tab, at a message | [note](../../features/feature-workshop-persona-opens-saved-session/README.md) | O1 decided; O2–O5 are leans put to Okey on 2026-12-04. |
+| 71 | A dropped trailer shows in the thread; the helper repairs failed requests | [note](../../features/feature-helper-repairs-tool-calls/README.md) | H1a, H1b decided; H7 in flight elsewhere (`fix/workshop-trailer-host-line`, not this epic). H2–H10 decided by Okey on 2026-12-04 (yes; H3 keeps the door open for a future confidence-scored auto). Slice 3 deferred to a follow-up. |
+| 70 | A persona opens a saved session in a new tab, at a message | [note](../../features/feature-workshop-persona-opens-saved-session/README.md) | O1 decided; O2–O5 decided by Okey on 2026-12-04 (yes). |
 
 ## Slices
 
