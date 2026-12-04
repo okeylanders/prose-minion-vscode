@@ -223,6 +223,8 @@ describe('prompt budgets', () => {
       turnSelectionCharacters: 200,
       turnRanges: 10,
       sessionWindow: 200,
+      todoIdentityFileBytes: 16 * 1024,
+      todoIdentityTotalBytes: 256 * 1024,
       searchSourceBytes: 256 * 1024 * 1024,
       readSourceBytes: 64 * 1024 * 1024,
       searchHits: 20,
