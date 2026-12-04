@@ -89,9 +89,47 @@ export function buildLightboxPassage(
 }
 
 function numbered(spans: readonly LightboxSpan[]): NumberedSpan[] {
-  return [...spans]
-    .sort((a, b) => a.start - b.start || a.end - b.end)
-    .map((span, id) => ({ ...span, id }));
+  const sorted = [...spans].sort((a, b) => a.start - b.start || a.end - b.end);
+  const tally = boundReads;
+  return tally ? sorted.map((span, id) => countedSpan(span, id, tally)) : sorted.map((span, id) => ({ ...span, id }));
+}
+
+/**
+ * The work a cut does, counted, for tests (the "one long row" tests; PR #159
+ * N-01). While `countLightboxPassageWork` runs, every read of an instance's
+ * `start` or `end` after numbering is counted: every way of matching
+ * instances to sentences or segments reads them, so a cut that scans every
+ * instance per segment shows as reads growing with the square of the
+ * instances. A read past `limit` throws, so such a cut fails its test at
+ * once instead of running for minutes. No clock is read. Outside it,
+ * instances are plain objects.
+ */
+let boundReads: { reads: number; limit: number } | undefined;
+
+export function countLightboxPassageWork<T>(build: () => T, limit = Number.POSITIVE_INFINITY): { result: T; reads: number } {
+  const outer = boundReads;
+  const tally = { reads: 0, limit };
+  boundReads = tally;
+  try {
+    return { result: build(), reads: tally.reads };
+  } finally {
+    boundReads = outer;
+  }
+}
+
+function countedSpan(span: LightboxSpan, id: number, tally: { reads: number; limit: number }): NumberedSpan {
+  const { start, end } = span;
+  const read = (value: number) => {
+    tally.reads += 1;
+    if (tally.reads > tally.limit) {
+      throw new Error(`The passage cut read instance bounds more than ${tally.limit} times`);
+    }
+    return value;
+  };
+  return Object.defineProperties({ ...span, id } as NumberedSpan, {
+    start: { get: () => read(start), enumerable: true },
+    end: { get: () => read(end), enumerable: true }
+  });
 }
 
 function paragraphsPassage(

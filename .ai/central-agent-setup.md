@@ -3218,6 +3218,9 @@ D10 (Passages, Slice 4E) when changing what the inspector's wells show:
   holds. Match ranges to instances in one walk and cut segments in one
   open/close sweep, never by scanning every instance per segment (PR #159
   N-01).
+  The tests bound the cut by counted work (`countLightboxPassageWork`: each
+  read of an instance's bounds, throwing past a limit), never a clock, which
+  failed unrelated PRs' CI under load.
 - **Sentences are the board's.** Rows use each paragraph's
   `proseSentenceSpans`. Change the sentence rule there, never in the well.
   A sentence keeps the closing marks written directly after its end, and

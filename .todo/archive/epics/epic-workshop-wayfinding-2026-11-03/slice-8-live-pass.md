@@ -188,7 +188,7 @@ Once the checklist is done:
 - [Workshop app root size](../../../tech-debt/2026-11-03-workshop-app-root-size.md)
 - [Dictionary normalized-block success](../../../tech-debt/2026-11-03-dictionary-normalized-block-success.md)
 - [Workshop modal focus containment](../../../tech-debt/2026-11-03-workshop-modal-focus-containment.md)
-- [Lightbox passages wall-clock test](../../../tech-debt/2026-11-03-lightbox-passages-wall-clock-test.md)
+- [Lightbox passages wall-clock test](../../tech-debt/2026-11-03-lightbox-passages-wall-clock-test.md)
 - [Markdown positive tabindex](../../../tech-debt/2026-11-04-markdown-positive-tabindex.md)
 - [Read-in row identity](../../../tech-debt/2026-11-04-read-in-row-identity.md)
 - [Thread divider accessible names](../../../tech-debt/2026-11-04-workshop-thread-divider-accessible-names.md)
