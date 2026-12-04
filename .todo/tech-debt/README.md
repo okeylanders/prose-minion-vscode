@@ -117,7 +117,7 @@ elsewhere.
 | Low | [A dictionary block that normalization empties still counts as a success](2026-11-03-dictionary-normalized-block-success.md) (Workshop Wayfinding Slice 6, PR #185 F-04's scope note; history's `modelIds` too) | Identified |
 | Medium | [Workshop modals don't contain focus](2026-11-03-workshop-modal-focus-containment.md) (Workshop Wayfinding Slice 2, PR #186 F-02/N-03; the text sheet makes the frame behind it `inert`, the rest don't) | Identified |
 | Low | [Rendered Markdown keeps positive `tabindex`](2026-11-04-markdown-positive-tabindex.md) (Workshop Wayfinding Slice 2, PR #186 N-01; the sheet's trap orders stops as the browser does) | Identified |
-| Medium | [Lexical Gravity logs a rejected reply's text](2026-11-18-lexical-gravity-logs-rejected-reply-text.md) (Round Two close; the widget recommendation's rejection line too) | Identified |
+| Medium | [Lexical Gravity logs a rejected reply's text](../archive/tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) (Round Two close; the widget recommendation's rejection line too) | Resolved in the 2.18 tech-debt sweep, slice 3 |
 | Medium | [Room context reads stage into whatever room is open when they land](2026-11-18-workshop-room-context-reads-unbound-to-room.md) (picker and catalog reads capture the initiating room) | Fixed on the Workshop tabs epic in [#302](https://github.com/okeylanders/prose-minion-vscode/pull/302) |
 | Medium | [A send refused by the session gate loses its draft](2026-11-18-workshop-gated-send-loses-draft.md) (Round Two close) | Identified |
 | Low | [Earlier turns are re-read whole after every session state](2026-11-18-workshop-earlier-turns-reread-cost.md) (ADR 2026-11-17 Q7) | Deferred |
