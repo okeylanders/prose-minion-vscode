@@ -8,6 +8,7 @@
 
 import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { workshopSessionName } from '@shared/utils/workshopSessionName';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -1956,12 +1957,13 @@ export class WorkshopSessionPersistenceCoordinator {
     );
   }
 
+  /** An unsaved room's own title, in #3's form with no excerpt yet: `Jill - Nov 4, 2026`. */
   private defaultTitle(createdAt: string): string {
-    const date = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric'
-    }).format(new Date(createdAt));
-    return `Untitled session — ${workshopPersonaLabel(this.session.getSelectedPersonaId())} — ${date}`;
+    return workshopSessionName({
+      middle: workshopPersonaLabel(this.session.getSelectedPersonaId()),
+      startedAt: Date.parse(createdAt),
+      timeZone: this.time.exportState().timezone
+    });
   }
 
   /** Commit the authoritative named checkpoint before its rolling mirror. */

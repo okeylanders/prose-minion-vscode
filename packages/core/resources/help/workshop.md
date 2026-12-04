@@ -114,6 +114,8 @@ At the top of a long conversation, press **Show earlier turns** to load the prec
 
 **Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/.
 
+**Save session** opens with a name already filled in: the excerpt's file name, the host persona and the day the room started, such as `alice-ch3.md - Jill - Nov 4, 2026`. The date is the room's start in the time zone it started in, not the day you save. An open conversation, or a pasted excerpt, leaves out the file name: `Jill - Nov 4, 2026`. Type over it to name the session yourself. **Export…** starts from the same name.
+
 To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
 
 Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.

@@ -1114,8 +1114,21 @@ export interface WorkshopEffectiveModel extends ModelRunPreferences {
   available?: boolean;
 }
 
+/** When the open room started, in the zone it recorded (#3's N2): the default session name ends with this day. */
+export interface WorkshopRoomStart {
+  /** Epoch milliseconds. */
+  startedAt: number;
+  /** IANA zone the session recorded at its start. */
+  timezone: string;
+}
+
 export interface WorkshopSessionStatePayload {
   effectiveModel?: WorkshopEffectiveModel;
+  /**
+   * The open room's start (#3's N2), outside the snapshot like the settings
+   * beside it. The host always sends it; absent, the default name uses now.
+   */
+  roomStart?: WorkshopRoomStart;
   /** Pane-local question replayed on readiness. Never part of the saved room snapshot. */
   highlightPrompt?: WorkshopHighlightPrompt;
   session: WorkshopSessionSnapshot;

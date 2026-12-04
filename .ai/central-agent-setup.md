@@ -1409,6 +1409,25 @@ touching what the thread shows or how it is styled:
   test pins them to their sources. Restyling the thread means regenerating the
   mirror; export-only rules live in the page layer.
 
+### Workshop Session Names and Summaries
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-session-summary.md)
+and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting)
+(#3, #18) when touching a session's default or drafted name:
+
+- **One name rule, built by code.** `workshopSessionName`
+  (`shared/utils/workshopSessionName.ts`) joins the excerpt's file name,
+  a middle and the room's start date with ` - `: `alice-ch3.md - Jill -
+  Nov 4, 2026`. The webview's default, the host's unsaved-room title and
+  the drafted name all go through it, so every name reads alike.
+  - **The date is the room's start in the room's own zone**
+    (`roomStart` on the session state, from the time service), in the fixed
+    form `Nov 4, 2026`, never the system locale. An unknown zone reads as
+    UTC, never the reader's own.
+  - **No placeholder part.** `workshopSessionExcerptName` names the
+    excerpt's file only in excerpt scope with a source file; an open
+    conversation or pasted excerpt is `Jill - Nov 4, 2026`.
+
 ### Workshop Session Recall
 
 Follow [ADR 2026-10-05](docs/adr/2026-10-05-workshop-session-transcript-recall.md)
