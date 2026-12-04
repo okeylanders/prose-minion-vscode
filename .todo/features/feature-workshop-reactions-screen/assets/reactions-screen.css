@@ -1,0 +1,98 @@
+/* ============================================================
+   FROM #68, APPROVED: the status filter's chips and the tab row
+   (feature-workshop-todos-screen/assets/todos-screen.css). The
+   filter's rules are renamed to the shared screen's prefix, since
+   two tabs use them now; the declarations are unchanged.
+   ============================================================ */
+[data-pm-surface="workshop"] .pm-ws-marks-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+[data-pm-surface="workshop"] .pm-ws-marks-filter > span { color: var(--pm-faint); font: 9.5px var(--pm-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+[data-pm-surface="workshop"] .pm-ws-marks-filter button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-pill); background: var(--pm-surface-2); color: var(--pm-muted); font: 600 11.5px var(--pm-sans); cursor: pointer; }
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-checked="true"],
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-pressed="true"] { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+[data-pm-surface="workshop"] .pm-ws-marks-filter button small { font: 11px var(--pm-mono); color: inherit; opacity: 0.8; }
+[data-pm-surface="workshop"] .pm-ws-marks-coverage { color: var(--pm-text-2); font-size: 12px; }
+[data-pm-surface="workshop"] .pm-ws-marks-badge-quiet { border-color: var(--pm-border-2); background: transparent; color: var(--pm-muted); }
+[data-pm-surface="workshop"] .pm-ws-marks-tabs { display: inline-flex; padding: 2px; margin-top: 10px; border-radius: var(--pm-r-input); background: var(--pm-surface-2); }
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: var(--pm-r-button); background: transparent; color: var(--pm-muted); font: 600 12px var(--pm-sans); padding: 7px 12px; }
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button[aria-selected="true"] { border-color: var(--pm-accent-lo); background: var(--pm-accent-soft); color: var(--pm-text); }
+
+/* ============================================================
+   PROPOSED: the rules the Reactions tab would add
+   (styles/workshop/session.css, beside the Bookmarks screen's).
+   Plain CSS on the frame's tokens; nothing above the Chromium
+   114 floor.
+   ============================================================ */
+
+/* The two filter rows share one label column, so their chips line up. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters { display: grid; gap: 7px; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters .pm-ws-marks-filter > span { min-width: 62px; }
+/* A reaction chip: the glyph, drawn only from the registry, and its count. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-glyph { font-size: 14px; line-height: 1; }
+
+/* A row: the reaction's glyph in the tile, the message's opening as its title. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-tile); background: var(--pm-surface-3); font-size: 19px; line-height: 1; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark small { position: absolute; right: -5px; bottom: -5px; min-width: 16px; padding: 1px 4px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); background: var(--pm-surface); color: var(--pm-text-2); font: 600 9.5px var(--pm-mono); text-align: center; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-row .pm-ws-session-row-title { align-items: flex-start; flex-wrap: wrap; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-row .pm-ws-session-row-title strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 1.4; }
+/* Who reacted, and with what: the thread's own cluster, read-only here. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 7px; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who span { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 1px 9px 1px 7px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-pill); background: var(--pm-surface-2); color: var(--pm-muted); font: 11px var(--pm-sans); }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who .pm-ws-reactscreen-who-writer { border-color: var(--pm-accent-lo); background: color-mix(in srgb, var(--pm-accent-hi) 14%, transparent); color: var(--pm-text-2); }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who i { font-style: normal; font-size: 14px; line-height: 1; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+/* The preview: who reacted under the heading, and the part they reacted to marked. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-part { margin: 0 0 12px; padding: 2px 0 2px 12px; border-left: 2px solid var(--pm-border-soft); }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-part > small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--pm-dim); font: 600 10px var(--pm-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-part-on { border-left-color: var(--pm-accent); }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-part-on > small { color: var(--pm-accent-hi); }
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-part p { margin: 0; }
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body { margin: 0; padding: 24px 24px 40px; background: #0d0a08; color: #c9bbab; font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; overflow: auto; }
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px; }
+.mk-modal { width: 1100px; max-width: 100%; }
+.mk-modal.mk-sheet { width: 760px; }
+.mk-modal.mk-narrow { width: 440px; }
+.mk-modal .pm-ws-tools-modal { position: relative; width: 100%; height: auto; max-height: none; overflow: hidden; }
+.mk-modal .pm-ws-session-browser-layout { display: block; }
+.mk-modal .pm-ws-session-browser-scroll { overflow: visible; }
+.mk-modal .pm-ws-text-sheet { width: 100% !important; max-height: none !important; }
+.mk-modal .pm-ws-text-sheet-preview { min-height: 0; max-height: none; overflow: visible; }
+.mk-narrow .pm-ws-session-sheet-head { padding: 18px 18px 12px; }
+.mk-narrow .pm-ws-session-sheet-head h2 { font-size: 20px; }
+.mk-narrow .pm-ws-session-browser-toolbar { flex-wrap: wrap; padding: 0 18px 12px; }
+.mk-narrow .pm-ws-sessions-search { flex-basis: 100%; }
+.mk-narrow .pm-ws-session-browser-status { padding: 0 18px; }
+.mk-narrow .pm-ws-session-browser-scroll { padding: 8px 18px 18px; }
+.mk-narrow .pm-ws-session-browser-row { grid-template-columns: 38px minmax(0, 1fr); }
+.mk-narrow .pm-ws-session-row-actions { grid-column: 2; }
+.mk-narrow .pm-ws-reactscreen-actions { justify-content: flex-start; }
+.mk-narrow .pm-ws-session-sheet-foot { flex-wrap: wrap; }
+.mk-narrow .pm-ws-session-sheet-foot > span { flex-basis: 100%; }
+/* At a 760px tab the page has no side padding, as the modal's own rule leaves 12px. */
+@media (max-width: 800px) {
+  body { padding: 24px 12px 40px; }
+  .mk-modal .pm-ws-reactscreen-actions { justify-content: flex-start; }
+}
+.mk-menu { display: flex; gap: 26px; align-items: flex-start; padding: 18px; background: var(--pm-bg); border: 1px solid #3a2c1f; border-radius: 8px; }
+.mk-menu figure { margin: 0; }
+.mk-menu figcaption { margin: 0 0 8px; color: var(--pm-dim); font: 10.5px var(--pm-mono); letter-spacing: .1em; text-transform: uppercase; }
+.mk-menu .pm-ws-sessions-menu { position: static; width: 300px; }
+.mk-col { width: 900px; max-width: 100%; border: 1px solid #3a2c1f; border-radius: 8px; background: var(--pm-bg); overflow: hidden; }
+.mk-col .pm-ws-thread { flex: none; overflow: visible; padding: 22px 24px; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 2px; }
+/* The theme check: the frame's tokens overridden with a light set. The
+   Workshop ships warm-dark only; this shows the tab reads no color of its own. */
+.mk-light [data-pm-frame="fulltab"] {
+  --pm-bg: #f6f1ea; --pm-bg-grad-top: #efe6d9;
+  --pm-surface: #fffaf3; --pm-surface-2: #f3eadf; --pm-surface-3: #e9dccb; --pm-inset: #f1e8dc;
+  --pm-border: #d9c9b6; --pm-border-2: #c4b09a; --pm-border-soft: #e4d7c6;
+  --pm-text: #2a2018; --pm-text-2: #4a3c2f; --pm-muted: #6b5a49; --pm-dim: #85735f; --pm-faint: #b3a391;
+  --pm-accent: #c8552c; --pm-accent-hi: #b0451c; --pm-accent-lo: #d27650; --pm-accent-soft: rgba(200, 85, 44, 0.12);
+  --pm-blue: #2b6fc0; --pm-green: #2f8a4d; --pm-pink: #b83a7c; --pm-amber: #946400; --pm-red: #c0432c;
+}
