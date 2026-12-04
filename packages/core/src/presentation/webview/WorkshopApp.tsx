@@ -314,10 +314,10 @@ export const WorkshopApp: React.FC = () => {
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss by request id; the session keeps the dismissal.
   const trailerWarning = useWorkshopTrailerWarning({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
-  const trailerWarningControls = React.useMemo(
-    () => ({ dismiss: trailerWarning.dismiss, dismissing: trailerWarning.dismissing, feedback: trailerWarning.feedback }),
-    [trailerWarning.dismiss, trailerWarning.dismissing, trailerWarning.feedback]
-  );
+  const trailerWarningControls = React.useMemo(() => ({
+    dismiss: trailerWarning.dismiss, dismissing: trailerWarning.dismissing,
+    retry: trailerWarning.retry, retrying: trailerWarning.retrying, feedback: trailerWarning.feedback
+  }), [trailerWarning.dismiss, trailerWarning.dismissing, trailerWarning.retry, trailerWarning.retrying, trailerWarning.feedback]);
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
   const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
@@ -1624,11 +1624,13 @@ export const WorkshopApp: React.FC = () => {
             reactions={reactionControls}
             editOffers={editOfferControls}
             trailerWarning={trailerWarningControls}
+            streamingProse={visibleStreamingReply.content.trim().length > 0}
             modelOptions={modelsSettings.modelOptions}
             modelsBeforeWindow={workshop.modelsBeforeWindow}
           />
 
-          {showLiveTurn && (
+          {/* A Try again draws nothing until prose streams (ADR 2026-12-04 D6): a trailer-only answer streams none. */}
+          {showLiveTurn && !(trailerWarning.retrying.size > 0 && visibleStreamingReply.content.trim().length === 0) && (
             workshop.streamingChunkCount === 0 ? (
               /* Warm-up placeholder: the SAME pulsing live line as the
                  gutter ticker (pm-ws-ticker-live), parked where the turn

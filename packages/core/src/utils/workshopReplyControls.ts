@@ -277,6 +277,8 @@ export interface WorkshopReplyControls {
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The trailer kinds it held, for the host's line (R1). */
   readonly trailers: WorkshopTrailerKinds;
+  /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
+  readonly trailerFrames?: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>;
 }
 
 export interface WorkshopReplyControlsOptions {
@@ -384,6 +386,7 @@ export function extractWorkshopReplyControls(
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
+    trailerFrames: placed,
     trailers: {
       memory: memoryFrames.length > 0,
       fileEdits: fileEditFrames.length > 0,

@@ -41,6 +41,7 @@ import type { WorkshopProjectMemoryWritePort } from '@handlers/domain/workshop/W
 import type { WorkshopProjectMemoryManagerPort } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopToolCallRepairHelper } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type {
   WorkshopPinnedContextServices
@@ -77,10 +78,34 @@ import type {
  * - `complete` settles the result in place of `completeWorkshopRun`;
  * - a run that fails or is stopped rolls its writer turn back.
  *
- * A directed run is one of two (ADR 2026-11-20 D18): this, an edit offer's
- * press, or a `WorkshopResultsDeliveryRun`.
+ * A directed run is one of three (ADR 2026-11-20 D18; ADR 2026-12-04 D5):
+ * this, an edit offer's press, a `WorkshopResultsDeliveryRun`, or a
+ * `WorkshopTrailerRetryRun`.
  */
-export type WorkshopDirectedRun = WorkshopEditOfferDirectedRun | WorkshopResultsDeliveryRun;
+export type WorkshopDirectedRun = WorkshopEditOfferDirectedRun | WorkshopResultsDeliveryRun | WorkshopTrailerRetryRun;
+
+/**
+ * A Try again on a reply whose trailers were dropped (ADR 2026-12-04 D5). It
+ * rides the same message path, and differs from a press:
+ * - `frame` is the retry's directive, placed before the writer-message slot;
+ * - its reply streams and is ordinary prose, settled by
+ *   `completeWorkshopRun`, so its trailers settle as any reply's;
+ * - its writer turn is marked `trailerRetryRequest`, and the adopted reply
+ *   `trailerRetryAnswer`, both naming `sourceTurnId`;
+ * - a run that is not adopted is rolled back, so a stopped or failed retry
+ *   leaves no turns and the warning stays.
+ */
+export interface WorkshopTrailerRetryRun {
+  readonly trailerRetry: { readonly sourceTurnId: string };
+  readonly displayText: string;
+  readonly message: string;
+  readonly frame: string;
+  readonly resultsDelivery?: undefined;
+  readonly editOfferRequest?: undefined;
+  readonly finalReply?: undefined;
+  readonly boundExcerpt?: undefined;
+  readonly complete?: undefined;
+}
 
 /**
  * A host-directed run that delivers results the host holds to the persona
@@ -105,6 +130,7 @@ export interface WorkshopResultsDeliveryRun {
   };
   readonly displayText: string;
   readonly message: string;
+  readonly trailerRetry?: undefined;
   readonly editOfferRequest?: undefined;
   readonly frame?: undefined;
   readonly finalReply?: undefined;
@@ -114,6 +140,7 @@ export interface WorkshopResultsDeliveryRun {
 
 export interface WorkshopEditOfferDirectedRun {
   readonly resultsDelivery?: undefined;
+  readonly trailerRetry?: undefined;
   readonly editOfferRequest: WorkshopEditOfferRequest;
   readonly displayText: string;
   readonly message: string;
@@ -171,6 +198,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopFileEditHandler'
   | 'WorkshopEditOfferHandler'
   | 'WorkshopTrailerWarningHandler'
+  | 'WorkshopTrailerRetryHandler'
   | 'WorkshopWidgetHostHandler';
 
 /**
@@ -233,8 +261,12 @@ export interface WorkshopSliceCompositionDependencies {
   bookmarkBrowser: WorkshopBookmarkBrowserPort;
   /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the one gateway, built in extension.ts. */
   fileEditApply: FileEditApplyPort;
-  /** The helper's memory drafts (ADR 2026-11-05 D5): the helper agent, built in extension.ts, and the setting that turns it off. */
-  memoryDrafts: WorkshopMemoryDraftPorts;
+  /**
+   * The helper agent, built in extension.ts, and the settings that turn its
+   * tasks off: memory drafts (ADR 2026-11-05 D5) and Try again's corrected
+   * request (ADR 2026-12-04 D8).
+   */
+  memoryDrafts: WorkshopHelperPorts;
   /** Selected Text (ADR 2026-11-14 D11): the window's selection snapshots, built in extension.ts. */
   selectedText: WorkshopSelectedTextSnapshotsPort;
   /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in extension.ts. */
@@ -248,6 +280,9 @@ export interface WorkshopSliceCompositionDependencies {
   revealWorkshopRoom?: (roomId: string) => boolean;
   outputChannel: LogSink;
 }
+
+/** The helper agent as the Workshop asks it: a memory draft, and a dropped request's correction. */
+export type WorkshopHelperPorts = WorkshopMemoryDraftPorts & { readonly helper: WorkshopToolCallRepairHelper };
 
 /**
  * Live room facts and effects needed across the composition seam.
@@ -283,6 +318,8 @@ export interface WorkshopSliceHostEffects {
   hasExcerpt: () => boolean;
   /** What an edit offer's view is derived from, as `postSessionState` reads it (ADR 2026-11-17 D2). */
   editOfferRoomView: () => WorkshopEditOfferRoomView;
+  /** A shipped persona prompt file, by its path under `system-prompts/`: a trailer's grammar for the helper (ADR 2026-12-04 D8). */
+  readPersonaPrompt: (path: string) => Promise<string>;
   /** A turn's time as the room shows it, in the session's timezone. */
   formatTurnTime: (timestamp: number) => string;
   /**

@@ -81,14 +81,14 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
     && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
-    && !turn.trailerWarningDismissed) {
+    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
     passageSearchRequest: _card, passageSearchDelivery: _receipt,
     categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
-    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, ...rest
+    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, ...rest
   } = turn;
   const trailerWarning = workshopTrailerWarningView(turn, room);
   const searchRoom = room && {

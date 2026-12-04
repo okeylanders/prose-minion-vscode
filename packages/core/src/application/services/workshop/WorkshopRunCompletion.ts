@@ -60,6 +60,7 @@ import {
 } from '@/application/services/workshop/memory/WorkshopReplyMemory';
 import { countWorkshopRoomAutoSaves } from '@/application/services/workshop/memory/WorkshopMemoryAutoSave';
 import { buildWorkshopTrailerOutcomes } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
+import { workshopDroppedTrailerFrames } from '@/application/services/workshop/trailerOutcomes/WorkshopDroppedTrailerFrames';
 import {
   settleWorkshopReplyTodoStatus,
   type WorkshopReplyTodoStatusContext
@@ -201,6 +202,8 @@ export interface WorkshopRunCompletionInput {
   /** The receipt this reply carries when it answers a delivery of search results (D19a): stamped in the reply's own commit. */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
   categorySearchDelivery?: WorkshopCategorySearchDelivery;
+  /** The reply pressed, when this run answers a Try again (ADR 2026-12-04 D5): stamped on the reply in its own commit. */
+  trailerRetryAnswer?: { readonly sourceTurnId: string };
   log: (line: string) => void;
   events: WorkshopRunCompletionEvents;
 }
@@ -418,6 +421,11 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     );
     return undefined;
   }
+  // What a Try again needs, in the reply's own commit (ADR 2026-12-04 D4, D5): the dropped frames' text, host-only.
+  const droppedFrames = workshopDroppedTrailerFrames(result.content, controls.trailerFrames, turn.trailerOutcomes);
+  turn = (droppedFrames && session.recordDroppedTrailerFrames(turn.id, droppedFrames)) || turn;
+  turn = (input.trailerRetryAnswer
+    && session.recordTrailerRetryAnswer(turn.id, { sourceTurnId: input.trailerRetryAnswer.sourceTurnId, trailersOnly: hostWritesDisplay })) || turn;
   if (turn.trailerOutcomes?.goTo) {
     input.log(`Workshop go-to message: ${JSON.stringify(turn.trailerOutcomes.goTo)}`);
   }

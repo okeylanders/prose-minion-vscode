@@ -52,6 +52,10 @@
  *     never a writer entry;
  *   - the receipt (`passageSearchDelivery`) is omitted, by decision: host
  *     bookkeeping. No entry carries an instance, a label or the analysis.
+ * - A Try again (ADR 2026-12-04 D6): its writer turn (`trailerRetryRequest`)
+ *   is included as one event line holding its host sentence; its answer is
+ *   the reply it is. The dismissal, the kept frames and the retry keys
+ *   themselves are never carried.
  * - A persona reply's `trailerOutcomes` (ADR 2026-11-17 D13) are omitted, by
  *   decision: host bookkeeping for the persona's next message, never thread
  *   content. No entry carries the record, a count or a reason; a test pins it.
@@ -335,9 +339,9 @@ export function projectWorkshopTranscriptTurn(
   ) {
     return event(turn, turn.content);
   }
-  if (turn.editOfferRequest || turn.passageSearchResults || turn.categorySearchResults) {
-    // A press, or a search's results delivered: the writer wrote nothing, so the host's sentence is an
-    // event (ADR 2026-11-10 D8; ADR 2026-11-20 D21).
+  if (turn.editOfferRequest || turn.passageSearchResults || turn.categorySearchResults || turn.trailerRetryRequest) {
+    // A press, a search's results delivered, or a Try again: the writer wrote nothing, so the host's sentence is
+    // an event (ADR 2026-11-10 D8; ADR 2026-11-20 D21; ADR 2026-12-04 D6).
     return event(turn, turn.content);
   }
   if (turn.role === 'user') {
