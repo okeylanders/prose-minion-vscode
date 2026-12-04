@@ -1,7 +1,7 @@
 # Feature #60: Personas Search the Open Room, and Take You to a Message
 
 **Date Identified:** 2026-12-03
-**Status:** Decided (Okey, 2026-12-03: Ada's leans on P1–P4; P1 refined to `<scope>`, below). Medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 12, after #59, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md). Shares #59's host search and jump.
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 12 ([#373](https://github.com/okeylanders/prose-minion-vscode/pull/373), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "I'd like the persona also to be able to search in session and trigger scrolls to messages (and have a card that includes the results with clickable links). But be able to say, take me to your message where you talked about breath as character, and it scroll there would be awesome."
 

@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-12-03. `release/v2.18.0` holds Persona Measures, Cadence (with Listen and the Scansion Report) and the Passage Search reliability fix. Round three of Everyday Conveniences is kicked off. 2.17.0 shipped on 2026-11-30; its Marketplace publish waits for Okey.
+**As of:** 2026-12-04. `release/v2.18.0` holds Persona Measures, Cadence (with Listen and the Scansion Report), the Passage Search reliability fix, and all sixteen slices of Everyday Conveniences round three (merged through PR #379). 2.17.0 shipped on 2026-11-30; its Marketplace publish waits for Okey.
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -69,6 +69,18 @@ criteria.
 
 Also in 2.17.0, outside the numbered ideas: Passage Search's sidebar laid out like Category Search (PR #323), Craft Flags requesting reasoning whenever the model supports it, and sends bound to their room.
 
+### In `release/v2.18.0`, ships with 2.18.0
+
+| # | Idea | Where | Note |
+|---|---|---|---|
+| 35 | Personas run the deterministic measures | Persona Measures step 1 [#342](https://github.com/okeylanders/prose-minion-vscode/pull/342), with scansion [#345](https://github.com/okeylanders/prose-minion-vscode/pull/345) and B3c [#349](https://github.com/okeylanders/prose-minion-vscode/pull/349) | [persona measures](feature-workshop-persona-measures/README.md) |
+| 31 (part) | Cadence: the sidebar tool, Listen and the Scansion Report | [#355](https://github.com/okeylanders/prose-minion-vscode/pull/355), [#357](https://github.com/okeylanders/prose-minion-vscode/pull/357), [#359](https://github.com/okeylanders/prose-minion-vscode/pull/359), [#360](https://github.com/okeylanders/prose-minion-vscode/pull/360). Not yet: a manual run in the Extension Development Host. The chapter pass (D) isn't started | [read aloud cadence](feature-read-aloud-cadence/README.md) |
+| 55 (part) | To-dos and the catalog read search's 200-session window | Slice 9 [#370](https://github.com/okeylanders/prose-minion-vscode/pull/370). Paging is still open (see Not started) | [session search pages](feature-workshop-session-search-pages/README.md) |
+| — | Tech debt: the Assistant tab's context bot reads its source file | Slice 13 [#374](https://github.com/okeylanders/prose-minion-vscode/pull/374) | [context bot source](../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
+| — | Tech debt: Passage Search retries a failed read, and names the files it skipped | [#347](https://github.com/okeylanders/prose-minion-vscode/pull/347) | [reads without retry](../tech-debt/2026-12-01-passage-search-retries/README.md) |
+
+Round three merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04, approved by the release reviewer at `2b3b1b8`. Its live-pass checklist (from [#378](https://github.com/okeylanders/prose-minion-vscode/pull/378)) waits for Okey.
+
 Several of these notes still carry their build-time status line (for example
 "In the … epic, on `epic/…`"). This table is the truth. They move to
 `.todo/archive/` in the next archive pass.
@@ -79,10 +91,6 @@ Several of these notes still carry their build-time status line (for example
 |---|---|
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
-| [Persona Measures epic](../epics/epic-persona-measures-2026-11-27/README.md): 35 and 31's engine | **Done in `release/v2.18.0`:** step 1 (#342), scansion (#345) and B3c (#349), each approved by the release reviewer. |
-| Cadence: the Scansion Report (Okey, 2026-12-03) | **Done in `release/v2.18.0`:** #359, the expanded Listen reading, and #360, the Scansion Report writing tool and the Cadence tab's button, approved by the release reviewer. Not yet done: a manual run in the Extension Development Host. Follow-up: [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) (Medium). |
-| [Everyday Conveniences, round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md) (Okey, 2026-12-03) | **Release PR approved, waiting for its merge** (Astra). APPROVED at `2b3b1b8` (2026-12-04) after sprint #380's fixes, with one P3 (R9-1) deferred to a tech-debt note that arrives with the merge (`2026-12-04-workshop-todo-legacy-overflow-identities.md`). All sixteen slices and Close are merged into `epic/everyday-conveniences-round-three`; [release PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) opened 2026-12-04. Sixteen slices: [addendum one](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md) added #59 and #60 as 11 and 12; [addendum two](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md) added the context bot's source fix, #64, #65 and #66 as 13–16. One release PR into `release/v2.18.0` through the release reviewer. |
-| Designs for #3 + #18, #61, #63, #49 and #68 (Okey, 2026-12-03) | **All six approved** by Okey on 2026-12-03, with each design's recommendations as decisions. Ready to build; the build plan is still to be agreed. #61 still has V1, the provider check, open. |
 
 ## ⏳ Not started
 
@@ -108,7 +116,7 @@ Several of these notes still carry their build-time status line (for example
 | 52 | A pick in a pinned room changes that room's model, not the Workshop setting | Medium | **Round three, slice 3.** Small; decided (Okey, 2026-12-01): a pick re-pins the room, and the Workshop setting stays. | [pinned room model pick](feature-workshop-pinned-room-model-pick/README.md) |
 | 53 | The model picker's run settings stand apart from the list | Low | **Round three, slice 2.** Small styling change. | [run settings divider](feature-model-picker-run-settings-divider/README.md) |
 | 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | **Round three, slice 1.** Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
-| 55 | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. **Its one 200-session window for to-dos and the catalog is round three's slice 9** (Okey, 2026-12-03). Paging (`<page>` for all three, and to-dos past 60 items) is not started. | [session search pages](feature-workshop-session-search-pages/README.md) |
+| 55 (rest) | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. The one 200-session window shipped in round three (slice 9); paging for all three, and to-dos past 60 items, is not started. | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 56 | Remove all context files in a room with no messages yet | Medium | **Round three, slice 5.** Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
 | 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | **Round three, slice 7.** Small to medium; decided (HX1–HX3 as leaned). Its [kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md)'s "What to build" and "Tests" are the slice's spec. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
@@ -121,8 +129,8 @@ Several of these notes still carry their build-time status line (for example
 | 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | **Round three, slice 15**, after the context bot's fix (slice 13) ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small to medium; FS1–FS5 decided (Okey, 2026-12-03: Ada's leans): Okey's item 3 with item 5's chooser, searched by the host at paste. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
 | 66 | Choose a whole file as the Assistant's excerpt | Medium | **Round three, slice 16** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; C1–C3 decided (Okey, 2026-12-03: Ada's leans). | [choose file](feature-assistant-excerpt-choose-file/README.md) |
 | 67 | The Learner widgets: Learner: English and Learner: The Storytelling Craft, one shared shell (Learn, Inspect, Practice, Bring) | Medium | **Proposed as a Claude-side epic** (Okey, 2026-12-03: Fable and Opus, in parallel). Large. Designs pulled from Claude Design into `docs/design/` (Spreads 05 and 06); L1–L5 open. | [learner widgets](feature-learner-widgets/README.md) |
-| 68 | A To-dos screen in the sessions menu, under Bookmarks: every session's to-dos, searchable, with Complete, Dismiss, Reopen, Open session and Open at message. The Decisions widget is retired | Medium | **Designed and approved, ready to build** ([design](feature-workshop-todos-screen/design.md); Okey, 2026-12-03). T2–T6 decided with the design; its Q6 makes Bookmarks, To-dos and Reactions one screen with tabs once #69 arrives. Medium. Builds after round three merges (slice 9). | [to-dos screen](feature-workshop-todos-screen/README.md) |
-| 69 | A Reactions screen in the sessions menu, and personas search reacted messages across sessions (`transcript.reactions`) | Medium | Medium. R1 decided (one screen with tabs, from #68's design); R2–R4 leans. The persona half builds after round three merges (slice 12). Sibling of 68. | [reactions screen](feature-workshop-reactions-screen/README.md) |
+| 68 | A To-dos screen in the sessions menu, under Bookmarks: every session's to-dos, searchable, with Complete, Dismiss, Reopen, Open session and Open at message. The Decisions widget is retired | Medium | **Designed and approved, ready to build** ([design](feature-workshop-todos-screen/design.md); Okey, 2026-12-03). T2–T6 decided with the design; its Q6 makes Bookmarks, To-dos and Reactions one screen with tabs once #69 arrives. Medium. Ready to build now that round three has merged. | [to-dos screen](feature-workshop-todos-screen/README.md) |
+| 69 | A Reactions screen in the sessions menu, and personas search reacted messages across sessions (`transcript.reactions`) | Medium | Medium. R1 decided (one screen with tabs, from #68's design); R2–R4 leans. Ready to build now that round three has merged. Sibling of 68. | [reactions screen](feature-workshop-reactions-screen/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -139,14 +147,15 @@ Several of these notes still carry their build-time status line (for example
 |---|---|---|
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
-| The Assistant tab's context bot never reads its source file: the webview sends a relative path, and the host reads it as a URL (`Invalid URL`), since v2.6.0. **Round three, slice 13.** | Medium | [context bot source](../tech-debt/2026-12-03-sidebar-context-bot-never-reads-its-source.md) |
 | Two Workshop cards' buttons (paid search, context paths) use the sidebar's `.settings-button`, whose colors the full tabs don't define, so they likely draw as plain text (found by Fable, confirmed in CSS) | Medium | [card buttons](../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) |
 | The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
-| Passage Search reads fail without a retry, and the files it skipped aren't named: **fixed in `release/v2.18.0` (#347)** | Medium | [reads without retry](../tech-debt/2026-12-01-passage-search-retries/README.md) |
 | The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
 | A send refused while the room is busy loses its draft | Medium | [gated send loses draft](../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) |
 | Lexical Gravity logs a rejected reply's text | Medium | [LG logs reply text](../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) |
 | The stored-file rewrite may not fence a stalled writer | Medium | [stalled writer fence](../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) |
+| Cadence labels same-named files from different folders alike | Medium | [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) |
+| Cadence and measures, Low follow-ups: stop oversized requests earlier, unlisted hyphenated compounds, how many sentences a summary flags, sidebar focus and status, straight single quotes in report sections, the total input to one counting measure | Low | [byte preflight](../tech-debt/2026-12-01-cadence-aggregate-byte-read-preflight.md) · [hyphenated compounds](../tech-debt/2026-12-01-cadence-hyphenated-compound-pronunciation.md) · [flag density](../tech-debt/2026-12-01-cadence-summary-flag-density.md) · [focus and status](../tech-debt/2026-12-02-cadence-sidebar-focus-and-status.md) · [single quotes](../tech-debt/2026-12-03-cadence-report-straight-single-quotes.md) · [measure input size](../tech-debt/2026-12-01-workshop-counting-measures-total-input-size.md) |
+| The to-do search can decode legacy session files past its 500-file listing (release review R9-1, deferred) | Low | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) |
 | Earlier turns re-read cost | Low | [re-read cost](../tech-debt/2026-11-18-workshop-earlier-turns-reread-cost.md) |
 
 The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
@@ -155,28 +164,21 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 
 1. **A 2.17.x patch: the High follow-up first.** Turning About you off
    during an import can keep sending the writer bio (tabs review, item 0).
-   With it: the CI timing test that fails unrelated PRs, the Lexical
-   Gravity log leak, and the draft lost when a gated send is refused.
-2. **The Persona Measures epic: 35, then 31.** Review and B3 under way;
-   step 1 then merges into `release/v2.18.0`. After that, Fable designs
-   31's Cadence sidebar tool (C) and writes its Listen prompt.
-3. **Everyday Conveniences, round three** (pinned by Okey, 2026-12-03: "this will probably be what we go with, maybe a few more small ones"). **Kicked off 2026-12-03** ([epic](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md)), with #55's one 200-session window added. Scope:
-   - #58 highlights in any file;
-   - #50 the Memory modal's settings link;
-   - #51 the Gesture Playground dictionary toggle;
-   - #52 a pick in a pinned room;
-   - #53 the picker's settings panel;
-   - #54 the newline hint;
-   - #56 Remove all in a fresh room;
-   - #38's rest (Branch into an unsaved tab, and Rewind's offer);
-   - #32 the BYOK help text;
-   - #55's one 200-session window for to-dos and the catalog;
-   - #59 find in chat and #60 persona room search (added 2026-12-03 as slices 11 and 12);
-   - the context bot's source fix, #64 the Scansion Report's order and lines, and #65 and #66 the Assistant excerpt's file (added 2026-12-03 as slices 13–16).
-
-   Candidates for later slices: #55's paging. #57, and #3 with #18, come after.
-4. **Then:** 49 (memory review; MM1–MM4 still open) and 45 (drawings in
-   replies).
+2. **Proposed Claude-side bundles for 2.18** (Okey, 2026-12-03: "most of
+   this work could happen on your side in parallel"). Each needs Okey's
+   go-ahead, runs on its own epic branch and reaches `release/v2.18.0`
+   through the release reviewer.
+   - **The Learners (#67):** Fable's runway and ADR, then Opus builds. L1–L5 open.
+   - **To-dos and Reactions screens (#68, then #69):** #68 is designed and
+     approved; it retires the Decisions widget. #69's R2–R4 are leans.
+   - **Memory (#49 + #63):** both designed and approved, as a pair.
+   - **Session name and summary (#3 + #18):** designed and approved. They share the
+     sessions menu and recall code with #68, so run them after it or in the same session.
+   - **A tech-debt sweep:** Lexical Gravity's log leak, the Lightbox timing
+     test, the stalled-writer fence, the card buttons, the gated send that
+     loses its draft, the Metrics multi-root merge.
+3. **Then:** #61 read aloud (designed and approved; V1, the provider check,
+   still open), #45 drawings in replies, #55's paging, #57 the Searched well.
 
 **Larger, when the time is right:** a context and memory epic (19, 17),
 other providers (5), Lightbox tabs (9's other half), the Markdown editor

@@ -1,7 +1,7 @@
 # Feature #51: Gesture Playground Can Skip the Gesture Dictionary
 
 **Date Identified:** 2026-11-29
-**Status:** Designed (Fable, 2026-11-30) and approved (Okey, 2026-12-01, with Fable's recommendations on Q1–Q9). Small to medium. A short addendum to the Conversation Widgets ADR (2026-07-22) for the menu-only call. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 8 (kickoff 2026-12-03).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 8 ([#369](https://github.com/okeylanders/prose-minion-vscode/pull/369), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29: "Generate gesture runway flag. The gesture runway report can be a little slow; on the widget there should be a flag to turn it on and off."
 

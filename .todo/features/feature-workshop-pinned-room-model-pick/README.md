@@ -1,7 +1,7 @@
 # Feature #52: Picking a Model in a Pinned Room Changes the Room's Model
 
 **Date Identified:** 2026-12-01
-**Status:** Decided (Okey, 2026-12-01; P3 is Ada's lean, 2026-12-03, for Okey to confirm in the live pass). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 3 (kickoff 2026-12-03).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 3 ([#364](https://github.com/okeylanders/prose-minion-vscode/pull/364), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). A pick in a pinned room re-pins that room; the Workshop setting stays. P3 (in a pinned room, the speed and reasoning rows change the pin too) waits for Okey's confirmation in the live pass. Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "when clicking to change a model in the workshop tab. If that tab has the model pinned, the change is ignored. The user has to remember to unpin before changing. … It's confusing."
 

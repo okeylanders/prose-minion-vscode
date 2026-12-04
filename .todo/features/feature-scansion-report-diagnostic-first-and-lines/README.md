@@ -1,7 +1,7 @@
 # Feature #64: The Scansion Report Opens on Its Diagnostic and Cites Lines
 
 **Date Identified:** 2026-12-03
-**Status:** Decided (Okey, 2026-12-03: Ada's leans on L1–L4). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 14, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md). A follow-up to the Scansion Report ([PR #360](https://github.com/okeylanders/prose-minion-vscode/pull/360)).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 14 ([#375](https://github.com/okeylanders/prose-minion-vscode/pull/375), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Lines are left out when a pasted excerpt's line breaks don't match the file (release review S16-F1). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 

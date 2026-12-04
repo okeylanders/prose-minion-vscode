@@ -1,7 +1,7 @@
 # Feature #53: The Model Picker's Run Settings Stand Apart From the List
 
 **Date Identified:** 2026-12-01
-**Status:** Idea. Small styling change. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 2 (kickoff 2026-12-03).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 2 ([#363](https://github.com/okeylanders/prose-minion-vscode/pull/363), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "The divider to set the settings for the selected model in the model pick should pop more. It currently looks like part of the model list."
 

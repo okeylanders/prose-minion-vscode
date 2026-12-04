@@ -1,7 +1,7 @@
 # Tech debt: the Assistant tab's context bot never reads its source file
 
 **Date:** 2026-12-03
-**Status:** Scheduled: [round three](../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 13 (Okey, 2026-12-03), added by its [addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
+**Status:** **Fixed in `release/v2.18.0`**, ships with 2.18.0: round three, slice 13 ([#374](https://github.com/okeylanders/prose-minion-vscode/pull/374), merged through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). The host checks and reads the source; the prompt names it by its workspace-relative path. The Workshop's Context wizard now reads an excerpt's source only inside an open workspace folder, a recorded default (release review R13-1, documented).
 **Priority:** Medium. The context brief is written without the source document it was meant to read, and the model is told the file "could not be read". Since v2.6.0.
 **Found by:** Ada, reading the code while researching #65 (2026-12-03). Checked on `release/v2.18.0`. No test covers it.
 

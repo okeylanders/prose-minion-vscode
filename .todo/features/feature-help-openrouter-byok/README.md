@@ -1,7 +1,7 @@
 # Feature: Help Explains Using an OpenAI or Claude Account Through OpenRouter's BYOK
 
 **Date Identified:** 2026-11-20
-**Status:** Idea, drafted below. Small: one new help section. Until [Model Providers](../feature-model-providers/README.md) adds direct connections, this is the answer. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 10 (kickoff 2026-12-03).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 10 ([#371](https://github.com/okeylanders/prose-minion-vscode/pull/371), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium. A persona asked "can I use my Claude account?" has no section to answer from.
 **Origin:** Okey, 2026-11-20
 
