@@ -1,7 +1,7 @@
 # Feature #59: Find in Chat (Ctrl/Cmd+F in a Workshop Tab)
 
 **Date Identified:** 2026-12-03
-**Status:** Decided (Okey, 2026-12-03: Ada's leans on F1–F4). Small to medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 11, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 11 ([#372](https://github.com/okeylanders/prose-minion-vscode/pull/372), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "I'd like the ctrl|(mac equivalent)+f to work in a workshop tab. And scroll to the appropriate messages. < > buttons (x results found)."
 

@@ -1,7 +1,7 @@
 # Feature #66: Choose a Whole File as the Assistant's Excerpt
 
 **Date Identified:** 2026-12-03
-**Status:** Decided (Okey, 2026-12-03: Ada's leans on C1–C3). Small. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 16, added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 16 ([#377](https://github.com/okeylanders/prose-minion-vscode/pull/377), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "On the analysis sidebar tab Assistant, add a choose file button for the excerpt, and the user can pick a whole file."
 

@@ -1,7 +1,7 @@
 # Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** Decided (Okey, 2026-12-01; widened to to-dos on 2026-12-03, with the catalog as Ada's lean). Small to medium. **"One session limit" moves into [round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 9** (Okey, 2026-12-03): to-dos and the catalog read search's 200-session window from one shared number. Paging stays here, not started.
+**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **Paging (`<page>` for search, to-dos and the catalog, and to-dos past 60 items) is not started.** Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 

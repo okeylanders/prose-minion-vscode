@@ -1,7 +1,7 @@
 # Feature #65: A Pasted Excerpt Finds Its File
 
 **Date Identified:** 2026-12-03
-**Status:** Decided (Okey, 2026-12-03: Ada's leans on FS1–FS5: his item 3 with item 5's chooser, not item 4). Small to medium. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 15, after slice 13 (the context bot's source fix), added by its [addendum](../../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 15 ([#376](https://github.com/okeylanders/prose-minion-vscode/pull/376), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
