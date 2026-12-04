@@ -83,6 +83,10 @@ export interface AssistantExcerptFindResult {
   places: AssistantExcerptSource[];
 }
 
+export interface CancelAssistantExcerptSearchMessage extends MessageEnvelope<{requestId: string}> {
+  type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH;
+}
+
 export interface FindAssistantExcerptSourceMessage extends MessageEnvelope<{requestId: string; excerpt: string}> {
   type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE;
 }

@@ -14,6 +14,7 @@ export enum MessageType {
   GENERATE_CONTEXT = 'generate_context',
   COPY_RESULT = 'copy_result',
   SAVE_RESULT = 'save_result',
+  CANCEL_ASSISTANT_EXCERPT_SEARCH = 'cancel_assistant_excerpt_search',
   FIND_ASSISTANT_EXCERPT_SOURCE = 'find_assistant_excerpt_source',
   ASSISTANT_EXCERPT_SOURCE_RESULT = 'assistant_excerpt_source_result',
   ASSISTANT_EXCERPT_SOURCE_ADOPTED = 'assistant_excerpt_source_adopted',

@@ -70,11 +70,19 @@ export const useSelection = (): UseSelectionReturn => {
   const [findingSource, setFindingSource] = React.useState(false);
   const [sourceChoices, setSourceChoices] = React.useState<AssistantExcerptSourceResultMessage['payload']>();
   const [sourceFound, setSourceFound] = React.useState(!!persisted?.sourceFound && !!excerptSource);
-  const resetSearch = React.useCallback(() => {
+  const cancelHostSearch = React.useCallback(() => {
+    if (searchId.current) {
+      vscode.postMessage({type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, source: 'webview.selection',
+        timestamp: Date.now(), payload: {requestId: searchId.current}});
+    }
+  }, [vscode]);
+  React.useEffect(() => () => { cancelHostSearch(); }, [cancelHostSearch]);
+  const resetSearch = React.useCallback((cancelHost = true) => {
+    if (cancelHost) { cancelHostSearch(); }
     searchId.current = undefined;
     setFindingSource(false);
     setSourceChoices(undefined);
-  }, []);
+  }, [cancelHostSearch]);
 
   const startSearch = React.useCallback((excerpt: string, requestId: string) => {
     resetSearch();
@@ -90,7 +98,7 @@ export const useSelection = (): UseSelectionReturn => {
     if (requestId !== searchId.current) { return; }
     setExcerptSource(place);
     setSourceFound(!!place);
-    resetSearch();
+    resetSearch(false);
     vscode.postMessage({ type: MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, source: 'webview.selection',
       timestamp: Date.now(), payload: { requestId, outcome } });
   }, [resetSearch, vscode]);
@@ -103,7 +111,7 @@ export const useSelection = (): UseSelectionReturn => {
     } else if (payload.places.length) {
       setSourceChoices(payload);
     } else {
-      resetSearch();
+      resetSearch(false);
     }
   }, [adopt, resetSearch]);
 

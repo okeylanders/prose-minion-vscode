@@ -8,7 +8,7 @@ import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration
 import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { countWords } from '@/utils/textUtils';
 import { hostFileIdentity } from './ContextGroupFiles';
-import type { ContextResourceResolver } from './ContextResourceResolver';
+import type { ContextDiscoveryBudget, ContextResourceResolver } from './ContextResourceResolver';
 import { isContextResourceFile } from './ContextResourcePaths';
 import { inspectWorkspaceResource } from './inspectWorkspaceResource';
 import { pastedExcerptMatcher } from './pastedExcerptMatches';
@@ -46,13 +46,21 @@ export class AssistantExcerptSourceFinder {
       return roots.size === now.size && [...roots].every(([root, name]) => now.get(root) === name);
     };
     if (!roots.size) { return finish(false, 'no-workspace'); }
-    const listed = await Promise.allSettled((['chapters', 'manuscript'] as const).map(group => this.listing.listGroupFiles([group])));
-    if (signal?.aborted) { throw new Error('Source search cancelled.'); }
+    const discovery: ContextDiscoveryBudget = {
+      signal, seen: new Set(), files: limits.files, remainingQueries: limits.discoveryQueries, incomplete: false
+    };
     const candidates = new Map<string, ContextResourceCandidate>();
     let complete = true;
-    for (const group of listed) {
-      if (group.status === 'rejected') { complete = false; continue; }
-      for (const candidate of group.value) {
+    for (const group of ['chapters', 'manuscript'] as const) {
+      if (signal?.aborted) { throw new Error('Source search cancelled.'); }
+      let listed;
+      try {
+        listed = await this.listing.listGroupFiles([group], discovery);
+      } catch {
+        complete = false;
+        continue;
+      }
+      for (const candidate of listed) {
         const key = hostFileIdentity(candidate.absolutePath);
         if (candidates.has(key)) { continue; }
         if (candidates.size === limits.files) { complete = false; break; }
@@ -60,6 +68,7 @@ export class AssistantExcerptSourceFinder {
       }
     }
 
+    complete = complete && !discovery.incomplete;
     const match = pastedExcerptMatcher(excerpt);
     let remaining = limits.totalBytes;
     for (const candidate of candidates.values()) {

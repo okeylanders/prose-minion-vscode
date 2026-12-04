@@ -1,3 +1,8 @@
+import { UIHandler } from '@handlers/domain/UIHandler';
+import { MessageRouter } from '@handlers/MessageRouter';
+import { MessageType } from '@messages';
+import { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
+import { createFakeEditorContext, createFakeFileSystem, createFakeGlobalState, createFakeSettings, createFakeShellService, createFakeWorkspace } from '@/__tests__/mocks/platform';
 import { FileType } from '@/platform';
 import { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 import { pastedExcerptMatcher } from '@/infrastructure/context/pastedExcerptMatches';
@@ -32,7 +37,7 @@ describe('an Assistant paste searches its configured prose', () => {
     expect(await finder.find(excerpt)).toEqual({ complete: true, totalPlaces: 1, places: [
       { uri: 'file:///novel/secret.md', displayPath: 'secret.md', startLine: 2, endLine: 3 }
     ] });
-    expect(listGroupFiles.mock.calls).toEqual([[['chapters']], [['manuscript']]]);
+    expect(listGroupFiles.mock.calls.map(([groups]) => groups)).toEqual([['chapters'], ['manuscript']]);
     expect(readFile).toHaveBeenCalledTimes(1);
     expect(log.appendLine.mock.calls).toEqual([['[AssistantExcerptSourceFinder] filesRead=1 places=1 outcome=complete']]);
   });
@@ -60,6 +65,52 @@ describe('an Assistant paste searches its configured prose', () => {
     expect(await finder.find(excerpt)).toMatchObject({ complete: false, totalPlaces: 1 });
     expect(readFile).toHaveBeenCalledTimes(limits.files);
   });
+  it('bounds the production resolver before metadata inspection for a broad pattern', async () => {
+    const names = Array.from({length: 2000}, (_, i) => '/novel/' + i + '.md');
+    const fileStat = jest.fn(async () => ({type: FileType.File, size: excerpt.length, ctime: 0, mtime: 0}));
+    const listing = jest.fn(async (_root: string, _pattern: string, _skip?: string, maximum?: number) => names.slice(0, maximum));
+    const fs = createFakeFileSystem({stat: fileStat, readFile: async name => Buffer.from(name === names[0] ? excerpt : ' '.repeat(excerpt.length))});
+    const workspace = createFakeWorkspace({workspaceFolders: () => [{name: 'novel', path: '/novel'}], findFiles: listing});
+    const resolver = new ContextResourceResolver(createFakeSettings({ 'contextPaths.chapters': '**/*.md' }), fs, workspace);
+    const result = await new AssistantExcerptSourceFinder(resolver, fs).find(excerpt);
+    expect(result).toMatchObject({complete: false, totalPlaces: 1});
+    expect(listing.mock.calls[0][3]).toBe(limits.files + 1);
+    expect(fileStat).toHaveBeenCalledTimes(2 * limits.files); // discovery and read-time admission
+  });
+
+  it.each(['cancel', 'supersede'])('interrupts an active production listing on %s before any metadata or body read', async action => {
+    let started!: () => void;
+    const ready = new Promise<void>(resolve => { started = resolve; });
+    const listing = jest.fn(async (_root: string, _pattern: string, _skip?: string, _maximum?: number, signal?: AbortSignal) => {
+      started();
+      await new Promise<void>(resolve => signal!.addEventListener('abort', () => resolve(), {once: true}));
+      return ['/novel/old.md'];
+    });
+    const fs = createFakeFileSystem();
+    const stat = jest.spyOn(fs, 'stat');
+    const workspace = createFakeWorkspace({workspaceFolders: () => [{name: 'novel', path: '/novel'}], findFiles: listing});
+    const resolver = new ContextResourceResolver(createFakeSettings({ 'contextPaths.chapters': '**/*.md' }), fs, workspace);
+    const router = new MessageRouter();
+    const post = jest.fn();
+    const log = {appendLine: jest.fn(), clear: jest.fn(), show: jest.fn()};
+    new UIHandler(post, log, fs, workspace, createFakeShellService(), createFakeEditorContext(), createFakeGlobalState(),
+      {surface: 'sidebar'}, new AssistantExcerptSourceFinder(resolver, fs, log)).registerRoutes(router);
+    const envelope = {source: 'webview.selection', timestamp: 1} as const;
+    const first = router.route({...envelope, type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, payload: {requestId: 'old', excerpt}});
+    await ready;
+    await router.route({...envelope, type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, payload: {requestId: 'unrelated'}});
+    expect(listing.mock.calls[0][4]?.aborted).toBe(false);
+    if (action === 'cancel') {
+      await router.route({...envelope, type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, payload: {requestId: 'old'}});
+    } else {
+      await router.route({...envelope, type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, payload: {requestId: 'new', excerpt: 'short'}});
+    }
+    await first;
+    expect(listing.mock.calls[0][4]?.aborted).toBe(true);
+    expect(stat).not.toHaveBeenCalled();
+    expect(post.mock.calls.map(([message]) => message.payload.requestId)).not.toContain('old');
+  });
+
   it('reads within the aggregate byte budget, admits verified empty files, and offers a partial match when prose remains', async () => {
     const full = 'x'.repeat(limits.fileBytes);
     const files: Record<string, string> = {'first.md': excerpt + full.slice(excerpt.length)};

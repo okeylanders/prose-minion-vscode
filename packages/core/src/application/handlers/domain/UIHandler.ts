@@ -21,7 +21,7 @@ import {
   type UnsavedWorkshopSessionsRequest,
   OpenDocsFileMessage,
   OpenResourceMessage,
-  type FindAssistantExcerptSourceMessage, type AssistantExcerptSourceAdoptedMessage,
+  type CancelAssistantExcerptSearchMessage, type FindAssistantExcerptSourceMessage, type AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
   DismissStartupNoticeMessage,
@@ -42,7 +42,7 @@ import { MessageTransport, WorkshopUiActions } from '@handlers/MessageHandlerCon
 import { MessageRouter } from '../MessageRouter';
 
 export class UIHandler {
-  private excerptSearch?: AbortController;
+  private excerptSearch?: { id: string; controller: AbortController };
   private lastExcerptResultId?: string;
 
   constructor(
@@ -65,6 +65,7 @@ export class UIHandler {
     router.register(MessageType.OPEN_DOCS_FILE, this.handleOpenDocsFile.bind(this));
     router.register(MessageType.OPEN_RESOURCE, this.handleOpenResource.bind(this));
     if (this.workshopUiActions.surface === 'sidebar' && this.excerptFinder) {
+      router.register(MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, this.cancelExcerptSearch.bind(this));
       router.register(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, this.findExcerptSource.bind(this));
       router.register(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, this.logExcerptAdoption.bind(this));
     }
@@ -379,17 +380,25 @@ export class UIHandler {
   }
 
   dispose(): void {
-    this.excerptSearch?.abort();
+    this.excerptSearch?.controller.abort();
     this.lastExcerptResultId = undefined;
+  }
+
+  private async cancelExcerptSearch({ payload }: CancelAssistantExcerptSearchMessage): Promise<void> {
+    if (this.excerptSearch && this.excerptSearch.id === payload?.requestId) {
+      this.excerptSearch.controller.abort();
+      this.excerptSearch = undefined;
+    }
+    if (this.lastExcerptResultId === payload?.requestId) { this.lastExcerptResultId = undefined; }
   }
 
   private async findExcerptSource({ payload }: FindAssistantExcerptSourceMessage): Promise<void> {
     if (!this.excerptFinder || !payload || typeof payload.requestId !== 'string' || !payload.requestId
       || payload.requestId.length > 128 || typeof payload.excerpt !== 'string') { return; }
-    this.excerptSearch?.abort();
+    this.excerptSearch?.controller.abort();
     this.lastExcerptResultId = undefined;
     const search = new AbortController();
-    this.excerptSearch = search;
+    this.excerptSearch = { id: payload.requestId, controller: search };
     let result;
     try {
       result = await this.excerptFinder.find(payload.excerpt, search.signal);
@@ -397,6 +406,7 @@ export class UIHandler {
       result = { complete: false, totalPlaces: 0, places: [] };
     }
     if (search.signal.aborted) { return; }
+    this.excerptSearch = undefined;
     this.lastExcerptResultId = payload.requestId;
     await this.postMessage({
       type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT, source: 'extension.ui', timestamp: Date.now(),

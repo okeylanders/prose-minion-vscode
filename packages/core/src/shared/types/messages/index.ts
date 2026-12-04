@@ -126,7 +126,7 @@ import {
   OpenGuideFileMessage,
   OpenDocsFileMessage,
   OpenResourceMessage,
-  FindAssistantExcerptSourceMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSourceAdoptedMessage,
+  CancelAssistantExcerptSearchMessage, FindAssistantExcerptSourceMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
   SelectionUpdatedMessage,
@@ -351,6 +351,7 @@ export type WebviewToExtensionMessage =
   | SaveResultMessage
   | UpdateSettingMessage
   | RequestSettingsDataMessage
+  | CancelAssistantExcerptSearchMessage
   | FindAssistantExcerptSourceMessage
   | AssistantExcerptSourceAdoptedMessage
   | RequestSelectionMessage

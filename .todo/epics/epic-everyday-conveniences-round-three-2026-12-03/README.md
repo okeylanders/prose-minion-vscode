@@ -82,7 +82,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 13 | Derive the context prompt’s source label from the verified file’s path relative to its workspace folder. | The label names the document the host actually read, including when the sidebar supplies a stale or different display label. |
 | 13 | Limit the optional source document to 1 MiB before applying the configured word limit. | One long run of characters can occupy substantial memory while counting as a single word. A larger source leaves the selected excerpt and other evidence available for the brief. |
 | 14 | Give a persona’s Scansion `analysis.run` a configured-file `<path>` selector in place of explicit `excerptMode` or `excerptText`. That file starts at line 1, and the existing context modes apply. | The release’s file selector belonged to the separate Cadence measurement. A report needs an admitted original file to cite its lines. |
-| 15 | Start at four words. Search up to 100 files, 1 MiB per file and 16 MiB per paste. Count overlapping occurrences and show up to 20 choices. | Short fragments commonly recur. The byte and file limits bound each paste, and the chooser can report every place found while displaying a manageable list. |
+| 15 | Start at four words. Search up to 100 files, 100 root/pattern lookups, 1 MiB per file and 16 MiB per paste. Count overlapping occurrences and show up to 20 choices. | Short fragments commonly recur. The byte and file limits bound each paste, and the chooser can report every place found while displaying a manageable list. |
 
 ## Rules
 

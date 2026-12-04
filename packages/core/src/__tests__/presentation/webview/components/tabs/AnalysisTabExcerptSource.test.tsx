@@ -83,6 +83,7 @@ describe('Assistant excerpt source', () => {
     expect(selection.excerptSource).toBeUndefined();
     expect(selection.findingSource).toBe(true);
     fireEvent.click(screen.getByRole('button', {name: 'Cancel source search'}));
+    expect(message(MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH).payload).toEqual({requestId: latest});
     result(latest);
     expect(selection.excerptSource).toBeUndefined();
     const unmatched = findFromClipboard('There is no such passage.');
