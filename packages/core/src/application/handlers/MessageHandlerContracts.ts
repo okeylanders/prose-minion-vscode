@@ -157,6 +157,7 @@ export interface ResultCache {
  * application layer. This is intentionally a plain bundle, not a DI container.
  */
 export interface CoreServices {
+  assistantExcerptFinder?: Pick<import('@/infrastructure/context/AssistantExcerptSourceFinder').AssistantExcerptSourceFinder, 'find'>;
   /** This room's read-only Workshop diagnostic sets, when the host supports them. */
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   assistantToolService: AssistantToolService;
@@ -293,6 +294,7 @@ export interface CoreServices {
 
 /** Services the sidebar and Lightbox can use without attaching a Workshop room. */
 export type WindowServices = Pick<CoreServices,
+  | 'assistantExcerptFinder'
   | 'assistantToolService'
   | 'dictionaryService'
   | 'dictionaryHistoryStore'

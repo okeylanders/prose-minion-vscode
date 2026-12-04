@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 import { App } from '@/presentation/webview/App';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { MessageRouter } from '@handlers/MessageRouter';
@@ -17,7 +18,7 @@ jest.mock('@hooks/useVSCodeApi');
 // eslint-disable-next-line @typescript-eslint/naming-convention -- the module exports a React component.
 jest.mock('@components/shared/PmLogo', () => ({ PmLogo: () => null }));
 
-it('pastes the editor selection in the Assistant and sends the bounded source document to the context model', async () => {
+it.each(['editor selection', 'clipboard fallback'] as const)('pastes the %s in the Assistant and sends the bounded source document to the context model', async origin => {
   const displayPath = 'chapters/alice-and-the-map.md';
   const filename = '/novel/' + displayPath;
   const lines = [
@@ -29,7 +30,7 @@ it('pastes the editor selection in the Assistant and sends the bounded source do
   const uri = 'file://' + filename;
   // The platform's selection ends at column zero on the next line, as a whole-line editor selection does.
   const range = toInclusiveLineRange({ startLine: 1, endLine: 2, endCharacter: 0 });
-  const editor = createFakeEditorContext({ getActiveSelection: () => ({
+  const editor = createFakeEditorContext({ getActiveSelection: () => origin === 'clipboard fallback' ? undefined : ({
     text: selected + '\n', isEmpty: false, uriString: uri, fsPath: filename, relativePath: displayPath, ...range
   }) });
   const bytes = Buffer.from(lines.join('\n'));
@@ -55,7 +56,13 @@ it('pastes the editor selection in the Assistant and sends the bounded source do
   const router = new MessageRouter();
   const post = async (message: unknown) => { window.dispatchEvent(new MessageEvent('message', { data: message })); };
   const log = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
-  new UIHandler(post, log, files, workspace, createFakeShellService(), editor, createFakeGlobalState()).registerRoutes(router);
+  const finder = new AssistantExcerptSourceFinder({ openWorkspaceFolders: () => workspace.workspaceFolders(),
+    listGroupFiles: async groups => groups.includes('chapters') ? [{
+      absolutePath: filename, workspaceFolderPath: '/novel', relativePath: displayPath, group: 'chapters', sizeBytes: bytes.length
+    }] : []
+  }, files, log);
+  new UIHandler(post, log, files, workspace, createFakeShellService({ readClipboard: async () => selected }),
+    editor, createFakeGlobalState(), { surface: 'sidebar' }, finder).registerRoutes(router);
   new ContextHandler(context, post).registerRoutes(router);
   const dispatchLast = async (type: MessageType) => {
     const sent = webview.postMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
@@ -68,6 +75,18 @@ it('pastes the editor selection in the Assistant and sends the bounded source do
   fireEvent.click(screen.getByRole('button', { name: 'Paste excerpt' }));
   await dispatchLast(MessageType.REQUEST_SELECTION);
   expect(screen.getByDisplayValue(selected)).toBeTruthy();
+  if (origin === 'clipboard fallback') {
+    const query = await dispatchLast(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE);
+    expect(Object.keys(query).sort()).toEqual(['excerpt', 'requestId']);
+    await dispatchLast(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED);
+    expect(screen.getByText(/line 2 · found/)).toBeTruthy();
+    expect(log.appendLine.mock.calls.flat().join(' ')).toContain('outcome=applied');
+    expect(log.appendLine.mock.calls.flat().join(' ')).not.toMatch(/Alice|alice|bridge|compass|line 2/);
+    expect(readFile.mock.calls).toEqual([[filename]]);
+    readFile.mockClear();
+  } else {
+    expect(webview.postMessage.mock.calls.map(([msg]) => msg.type)).not.toContain(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE);
+  }
 
   fireEvent.click(screen.getByRole('button', { name: 'Generate context with assistant' }));
   const payload = await dispatchLast(MessageType.GENERATE_CONTEXT);

@@ -6,7 +6,9 @@ import * as React from 'react';
 import { useVSCodeApi } from '../useVSCodeApi';
 import { usePersistedState } from '../usePersistence';
 import { MessageType, SelectionTarget, TabId } from '@shared/types';
-import type { AssistantExcerptSource, SelectionDataMessage, SelectionUpdatedMessage } from '@messages';
+import { countWords } from '@/utils/textUtils';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import type { AssistantExcerptSourceResultMessage, AssistantExcerptSource, SelectionDataMessage, SelectionUpdatedMessage } from '@messages';
 
 export interface DictionaryInjection {
   word?: string;
@@ -20,10 +22,13 @@ export interface DictionaryInjection {
 export interface SelectionPersistence {
   selectedText: string;
   excerptSource?: AssistantExcerptSource;
+  sourceFound?: boolean;
 }
 
 export interface SelectionState extends SelectionPersistence {
   dictionaryInjection: DictionaryInjection | null;
+  findingSource: boolean;
+  sourceChoices?: AssistantExcerptSourceResultMessage['payload'];
 }
 
 export interface SelectionActions {
@@ -34,6 +39,8 @@ export interface SelectionActions {
   handleDictionaryInjectionHandled: () => void;
   setSelectedText: (text: string) => void;
   clearExcerptSource: () => void;
+  handleFoundSource: (message: AssistantExcerptSourceResultMessage) => void;
+  chooseFoundSource: (place?: AssistantExcerptSource) => void;
 }
 
 export type UseSelectionReturn = SelectionState & SelectionActions & { persistedState: SelectionPersistence };
@@ -59,25 +66,81 @@ export const useSelection = (): UseSelectionReturn => {
   const nextRequest = React.useRef(0);
   const pending = React.useRef<{ requestId: string; completeExcerpt?: string }>();
 
+  const searchId = React.useRef<string>();
+  const [findingSource, setFindingSource] = React.useState(false);
+  const [sourceChoices, setSourceChoices] = React.useState<AssistantExcerptSourceResultMessage['payload']>();
+  const [sourceFound, setSourceFound] = React.useState(!!persisted?.sourceFound && !!excerptSource);
+  const cancelHostSearch = React.useCallback(() => {
+    if (searchId.current) {
+      vscode.postMessage({type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, source: 'webview.selection',
+        timestamp: Date.now(), payload: {requestId: searchId.current}});
+    }
+  }, [vscode]);
+  React.useEffect(() => () => { cancelHostSearch(); }, [cancelHostSearch]);
+  const resetSearch = React.useCallback((cancelHost = true) => {
+    if (cancelHost) { cancelHostSearch(); }
+    searchId.current = undefined;
+    setFindingSource(false);
+    setSourceChoices(undefined);
+  }, [cancelHostSearch]);
+
+  const startSearch = React.useCallback((excerpt: string, requestId: string) => {
+    resetSearch();
+    const { minimumWords, excerptCharacters } = PROMPT_BUDGETS.assistantExcerptFind;
+    if (excerpt.length > excerptCharacters || countWords(excerpt) < minimumWords) { return; }
+    searchId.current = requestId;
+    setFindingSource(true);
+    vscode.postMessage({ type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, source: 'webview.selection',
+      timestamp: Date.now(), payload: { requestId, excerpt } });
+  }, [resetSearch, vscode]);
+
+  const adopt = React.useCallback((requestId: string, place: AssistantExcerptSource | undefined, outcome: 'applied' | 'chosen' | 'none') => {
+    if (requestId !== searchId.current) { return; }
+    setExcerptSource(place);
+    setSourceFound(!!place);
+    resetSearch(false);
+    vscode.postMessage({ type: MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, source: 'webview.selection',
+      timestamp: Date.now(), payload: { requestId, outcome } });
+  }, [resetSearch, vscode]);
+
+  const handleFoundSource = React.useCallback(({ payload }: AssistantExcerptSourceResultMessage) => {
+    if (payload.requestId !== searchId.current) { return; }
+    setFindingSource(false);
+    if (payload.complete && payload.totalPlaces === 1 && payload.places.length === 1) {
+      adopt(payload.requestId, payload.places[0], 'applied');
+    } else if (payload.places.length) {
+      setSourceChoices(payload);
+    } else {
+      resetSearch(false);
+    }
+  }, [adopt, resetSearch]);
+
+  const chooseFoundSource = (place?: AssistantExcerptSource) => {
+    if (sourceChoices) { adopt(sourceChoices.requestId, place, place ? 'chosen' : 'none'); }
+  };
+
   const clearExcerptSource = React.useCallback(() => {
     pending.current = undefined;
     setExcerptSource(undefined);
-  }, []);
+    setSourceFound(false);
+    resetSearch();
+  }, [resetSearch]);
 
   const setSelectedText = React.useCallback((text: string) => {
     setText(text);
+    if (searchId.current) { resetSearch(); }
     if (pending.current?.completeExcerpt !== undefined && pending.current.completeExcerpt !== text) {
       pending.current = undefined;
     }
     if (!text.trim()) { clearExcerptSource(); }
-  }, [clearExcerptSource]);
+  }, [clearExcerptSource, resetSearch]);
 
   const handleSelectionUpdated = React.useCallback(
     ({ payload }: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
       const { text, sourceUri, relativePath, target = 'assistant', autoRun } = payload;
       if (target === 'assistant' || target === 'both') {
         onTabChange(TabId.ANALYSIS);
-        pending.current = undefined;
+        clearExcerptSource();
         setText(text);
         setExcerptSource(text.trim() ? sourceFromSelection(payload) : undefined);
       }
@@ -85,7 +148,7 @@ export const useSelection = (): UseSelectionReturn => {
         onTabChange(TabId.UTILITIES);
         setDictionaryInjection({ word: text, sourceUri, relativePath, autoRun, timestamp: Date.now() });
       }
-    }, []);
+    }, [clearExcerptSource]);
 
   const handleSelectionData = React.useCallback(
     ({ payload }: SelectionDataMessage, onTabChange: (tab: TabId) => void, onContextSet?: (context: string) => void) => {
@@ -93,16 +156,21 @@ export const useSelection = (): UseSelectionReturn => {
       switch (target) {
         case 'assistant_excerpt':
           if (requestId && requestId !== pending.current?.requestId) { return; }
-          pending.current = undefined;
+          clearExcerptSource();
           onTabChange(TabId.ANALYSIS);
           setText(content);
           setExcerptSource(content.trim() ? sourceFromSelection(payload) : undefined);
+          if (requestId && payload.clipboardFallback && !sourceUri) { startSearch(content, requestId); }
           break;
-        case 'assistant_excerpt_verify':
+        case 'assistant_excerpt_verify': {
           if (!pending.current || requestId !== pending.current.requestId) { return; }
-          setExcerptSource(content.replace(/\r\n?/g, '\n') === pending.current.completeExcerpt ? sourceFromSelection(payload) : undefined);
+          const completeExcerpt = pending.current.completeExcerpt ?? '';
+          const verified = content.replace(/\r\n?/g, '\n') === completeExcerpt ? sourceFromSelection(payload) : undefined;
+          setExcerptSource(verified);
+          if (!verified && requestId) { startSearch(completeExcerpt, requestId); }
           pending.current = undefined;
           break;
+        }
         case 'assistant_context':
           onTabChange(TabId.ANALYSIS);
           onContextSet?.(content);
@@ -116,13 +184,14 @@ export const useSelection = (): UseSelectionReturn => {
           });
           break;
       }
-    }, []);
+    }, [clearExcerptSource, startSearch]);
 
   const requestSelection = React.useCallback(
     (target: SelectionTarget, completeExcerpt?: string) => {
       let requestId: string | undefined;
       if (target === 'assistant_excerpt' || target === 'assistant_excerpt_verify') {
-        requestId = `assistant-excerpt-${++nextRequest.current}`;
+        resetSearch();
+        requestId = `assistant-excerpt-${Date.now()}-${++nextRequest.current}`;
         pending.current = { requestId, completeExcerpt };
       }
       vscode.postMessage({
@@ -131,19 +200,19 @@ export const useSelection = (): UseSelectionReturn => {
         payload: { target, ...(requestId ? { requestId } : {}) },
         timestamp: Date.now()
       });
-    }, [vscode]);
+    }, [vscode, resetSearch]);
 
   const requestSelectionVerify = React.useCallback((completeExcerpt: string) => {
-    setExcerptSource(undefined);
+    clearExcerptSource();
     requestSelection('assistant_excerpt_verify', completeExcerpt);
-  }, [requestSelection]);
+  }, [clearExcerptSource, requestSelection]);
 
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
   return {
-    selectedText, excerptSource, dictionaryInjection,
+    selectedText, excerptSource, sourceFound, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
     handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
     handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
-    persistedState: { selectedText, excerptSource }
+    persistedState: { selectedText, excerptSource, ...(sourceFound && { sourceFound }) }
   };
 };

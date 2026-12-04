@@ -40,5 +40,5 @@ export interface Workspace {
    * Glob-find files within one workspace folder. Returns matched ABSOLUTE paths.
    * Mirrors `findFiles(new RelativePattern(folderPath, includeGlob), excludeGlob)`.
    */
-  findFiles(folderPath: string, includeGlob: string, excludeGlob?: string): Promise<string[]>;
+  findFiles(folderPath: string, includeGlob: string, excludeGlob?: string, maximum?: number, signal?: AbortSignal): Promise<string[]>;
 }

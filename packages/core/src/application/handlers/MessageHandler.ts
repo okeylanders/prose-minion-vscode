@@ -302,7 +302,8 @@ export class MessageHandler {
       this.platform.shell,
       this.platform.editor,
       this.platform.globalState,
-      this.uiActions
+      this.uiActions,
+      this.services.assistantExcerptFinder
     );
 
     this.fileOperationsHandler = new FileOperationsHandler(
@@ -979,6 +980,7 @@ export class MessageHandler {
       this.disposeSearchStatusListener();
       this.searchHandler.dispose();
       this.metricsHandler.dispose();
+      this.uiHandler.dispose();
       this.analysisHandler.dispose();
       this.workshopHandler?.dispose();
       this.lightboxReadingHandler.dispose();

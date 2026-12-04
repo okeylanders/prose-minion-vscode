@@ -1111,6 +1111,21 @@ select:focus {
   flex: none;
 }
 
+.assistant-excerpt-choices summary {
+  cursor: pointer;
+}
+.assistant-excerpt-choices ul {
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.assistant-excerpt-choices button {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .context-assist-header {
   align-items: center;
 }

@@ -6,6 +6,10 @@ Select prose in the editor and choose **Prose Minion → Assistant**, or paste a
 
 When a passage comes from an editor selection, the **Source** line identifies its file. Pasting into the excerpt keeps that link only when the whole resulting passage matches the editor selection. Generate context can read that workspace file to understand what comes before and after the passage. Choose **×** beside the source to clear the file association and keep your excerpt. If the file is unavailable or exceeds 1 MiB, the Context Assistant can still use your excerpt and the configured story resources.
 
+When pasted text has no matching editor selection, the Assistant looks for the whole excerpt in your configured Chapters and Manuscript files. The **Paste** button also does this when it uses the clipboard. The search runs locally for passages of at least four words. It allows changes in spaces and line breaks while preserving spelling, punctuation and case.
+
+A single match in a complete search adds the file, its lines and **found** to the source line. If several places match, or there is one match in a partial search, **Choose…** lets you select a listed match or **None**. The list shows up to 20 places and counts the rest. Editing your excerpt keeps its source. Clearing the excerpt or choosing **×** clears the source.
+
 The AI passes use your OpenRouter key. Choose the Assistant and Context models separately. Enable craft guides to give applicable passes access to the bundled writing references.
 
 ## Dictionary

@@ -52,8 +52,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 11 | Find in chat | 59 | `sprint/conveniences-r3-11-find-in-chat` | [#372](https://github.com/okeylanders/prose-minion-vscode/pull/372) | Merged | [15,960](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47218453595) |
 | 12 | Personas search the open room | 60 | `sprint/conveniences-r3-12-persona-room-search` | [#373](https://github.com/okeylanders/prose-minion-vscode/pull/373) | Merged | [16,014](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47223907241) |
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` | [#374](https://github.com/okeylanders/prose-minion-vscode/pull/374) | Merged | [16,055](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47228669460) |
-| 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` |  | In progress |  |
-| 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` |  | Not started |  |
+| 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` | [#375](https://github.com/okeylanders/prose-minion-vscode/pull/375) | Merged | [16,096](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47231536724) |
+| 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` |  | In progress |  |
 | 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` |  | Not started |  |
 | Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | Not started |  |
 
@@ -82,6 +82,7 @@ Astra records each default it takes here, with the slice and the reason.
 | 13 | Derive the context prompt’s source label from the verified file’s path relative to its workspace folder. | The label names the document the host actually read, including when the sidebar supplies a stale or different display label. |
 | 13 | Limit the optional source document to 1 MiB before applying the configured word limit. | One long run of characters can occupy substantial memory while counting as a single word. A larger source leaves the selected excerpt and other evidence available for the brief. |
 | 14 | Give a persona’s Scansion `analysis.run` a configured-file `<path>` selector in place of explicit `excerptMode` or `excerptText`. That file starts at line 1, and the existing context modes apply. | The release’s file selector belonged to the separate Cadence measurement. A report needs an admitted original file to cite its lines. |
+| 15 | Start at four words. Search up to 100 files, 100 root/pattern lookups, 1 MiB per file and 16 MiB per paste. Count overlapping occurrences and show up to 20 choices. | Short fragments commonly recur. The byte and file limits bound each paste, and the chooser can report every place found while displaying a manageable list. |
 
 ## Rules
 
