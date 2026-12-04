@@ -9,9 +9,10 @@
 import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { workshopSessionName } from '@shared/utils/workshopSessionName';
-import type { WorkshopSessionDescription } from '@messages';
+import type { WorkshopSessionDescription, WorkshopSessionTopics } from '@messages';
 import {
   requireWorkshopSessionTopics,
+  workshopDescriptionAfterMachineDraft,
   workshopDescriptionAfterWriterText
 } from '@/application/services/workshop/session/WorkshopSessionDescription';
 import { randomUUID, createHash } from 'crypto';
@@ -288,6 +289,8 @@ export class WorkshopSessionPersistenceCoordinator {
   private readonly namedOwners?: WorkshopNamedSessionOwners;
   private identity: LiveSessionIdentity;
   private activeNamedSessionId?: string;
+  /** Machine drafts a sheet or row offered, by session id (ADR 2026-12-04 D2). In memory only; a window's own. */
+  private readonly offeredTopics = new Map<string, WorkshopSessionTopics>();
   private acceptedNamedCheckpoint?: WorkshopPersistedSessionV2;
   private readonly sessionSaveStatusListeners = new Set<
     (event: WorkshopSessionSaveStatus) => void
@@ -1996,7 +1999,40 @@ export class WorkshopSessionPersistenceCoordinator {
     return workshopDescriptionAfterWriterText(this.identity.description, topics, {
       turnCount: this.session.exportCommittedState().turns.length,
       now
-    });
+    }, this.offeredTopics.get(this.identity.sessionId));
+  }
+
+  /** The open room's summary, as its identity holds it (ADR 2026-12-04 D1). */
+  roomDescription(): WorkshopSessionDescription | undefined {
+    return this.identity.description;
+  }
+
+  /**
+   * A helper draft for the open room (ADR 2026-12-04 D2; design Q8). It
+   * lands in the room's identity only over an empty or machine-written
+   * summary, so the rolling checkpoint carries it; beside the writer's own
+   * words it is only offered, so a Save of it unchanged keeps the helper's
+   * provenance. Never called for a draft the sheet cancelled.
+   */
+  acceptMachineTopics(topics: WorkshopSessionTopics & { by: 'helper' | 'compaction' }): 'landed' | 'offered' {
+    this.offeredTopics.set(this.identity.sessionId, topics);
+    const next = workshopDescriptionAfterMachineDraft(this.identity.description, topics);
+    if (next === this.identity.description) {
+      return 'offered';
+    }
+    this.identity = { ...this.identity, ...(next ? { description: next } : {}) };
+    this.markDirty('session summary drafted');
+    return 'landed';
+  }
+
+  /** A helper draft for a saved session's row, offered: a Save summary of it unchanged keeps the helper's provenance. */
+  offerSavedTopics(sessionId: string, topics: WorkshopSessionTopics): void {
+    this.offeredTopics.set(sessionId, topics);
+  }
+
+  /** A saved session, read-only, for a row's draft. */
+  readNamedForDraft(sessionId: string): Promise<WorkshopPersistedSessionV2 | undefined> {
+    return this.store.readNamed(sessionId);
   }
 
   /**
@@ -2014,7 +2050,7 @@ export class WorkshopSessionPersistenceCoordinator {
         return this.updateActiveNamedSession(sessionId, this.identity.title, now, { description: this.descriptionAfterTopics(topics, now) });
       }
       return this.store.describeNamed(sessionId, (current) =>
-        workshopDescriptionAfterWriterText(current.description, topics, { turnCount: current.summary.turnCount, now }));
+        workshopDescriptionAfterWriterText(current.description, topics, { turnCount: current.summary.turnCount, now }, this.offeredTopics.get(sessionId)));
     });
   }
 

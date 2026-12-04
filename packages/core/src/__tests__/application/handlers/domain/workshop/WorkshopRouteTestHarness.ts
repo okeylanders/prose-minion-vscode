@@ -5,7 +5,7 @@ import { unusedBookmarkBrowser, unusedMemoryDrafts, unusedSelectedText } from '@
 import type { FileEditApplyPort } from '@/domain/models/FileEdit';
 import { fakeFileEditApply, fakeFileEditStaging } from '@/__tests__/application/services/workshop/fileEdits/fileEditFixtures';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopHelperDraftPorts } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import { libraryHost } from '@/__tests__/application/services/workshop/memory/projectMemoryLibraryHost';
 import type {
@@ -151,7 +151,7 @@ export interface WorkshopRouteTestHarnessOptions {
   /** The Bookmarks screen's recall port over the harness's session; by default every read throws. */
   bookmarkBrowser?: (session: WorkshopSessionService) => WorkshopBookmarkBrowserPort;
   /** The helper's memory drafts (Helper Agent Slice 2); by default drafting is off and the helper is never reached. */
-  memoryDrafts?: WorkshopMemoryDraftPorts;
+  memoryDrafts?: WorkshopHelperDraftPorts;
   /** The session's clock (turn and bookmark times); 1 by default. */
   sessionNow?: () => number;
   /** The aggregate the routes run over, when a test shares it with a real coordinator; a fresh one by default. */

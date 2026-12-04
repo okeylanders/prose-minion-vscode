@@ -72,6 +72,7 @@ import {
   coerceWorkshopProjectMemoryMode,
   WorkshopFileEditsMode,
   WorkshopRoomStart,
+  WorkshopSessionDescriptionView,
   coerceWorkshopFileEditsMode,
   WorkshopStandingDirectiveSummary,
   coerceWorkshopConversationBehavior,
@@ -185,6 +186,8 @@ export interface WorkshopRoomState {
   fileEditsMode: WorkshopFileEditsMode;
   /** When the open room started, in its own zone (#3's N2); absent until the host's first state. */
   roomStart?: WorkshopRoomStart;
+  /** The open room's topics and changes, as the host derived them (ADR 2026-12-04 D3); the Save sheet reads it. */
+  roomDescription?: WorkshopSessionDescriptionView;
   /** Public metadata for the latest retained sidecar per tool. */
   toolSidecars: WorkshopToolSidecarSnapshot[];
   /** Explicitly invited persona guests, including disposed history markers. */
@@ -368,6 +371,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const [projectMemoryMode, setProjectMemoryMode] = React.useState<WorkshopProjectMemoryMode>('off');
   const [fileEditsMode, setFileEditsMode] = React.useState<WorkshopFileEditsMode>(coerceWorkshopFileEditsMode(undefined));
   const [roomStart, setRoomStart] = React.useState<WorkshopRoomStart>();
+  const [roomDescription, setRoomDescription] = React.useState<WorkshopSessionDescriptionView>();
   const [toolSidecars, setToolSidecars] = React.useState<WorkshopToolSidecarSnapshot[]>([]);
   const [personaGuests, setPersonaGuests] = React.useState<WorkshopPersonaGuestSnapshot[]>([]);
   const [effectiveModel, setEffectiveModel] = React.useState<WorkshopEffectiveModel>();
@@ -845,6 +849,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
       setProjectMemoryMode(coerceWorkshopProjectMemoryMode(message.payload.projectMemory));
       setFileEditsMode(coerceWorkshopFileEditsMode(message.payload.fileEdits));
       setRoomStart(message.payload.roomStart);
+      setRoomDescription(message.payload.description);
       setToolSidecars(session.participants.toolSidecars);
       setPersonaGuests(session.participants.personaGuests);
       setContextBudget(session.contextBudget);
@@ -1027,6 +1032,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     projectMemoryMode,
     fileEditsMode,
     roomStart,
+    roomDescription,
     toolSidecars,
     personaGuests,
     effectiveModel,

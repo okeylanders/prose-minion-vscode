@@ -15,3 +15,12 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 3) Search a word only the topics hold: the row reads **Matched in summary** with the words marked.
 - [ ] (slice 3) Ask a persona "list my past sessions": the catalog shows each session's Summary line; "search past sessions for <a topics word>" finds it as a summary hit.
 - [ ] (slice 3) A saved session file with a `description` opened by v2.17.0 is refused (forward-only), as the help says.
+- [ ] (slice 4) Save session on an unnamed room with an exchange: "Suggesting a name…" shows, then the name becomes `alice-ch3.md - <a few words> - Nov 4, 2026`, still selected; **Undo** puts the default back and **Use it** brings the suggestion back. Topics discussed fills with the helper's draft ("Drafted by the helper.").
+- [ ] (slice 4) Type in the name field before the draft arrives: the typed name stays and the suggestion waits with **Use it**. Type topics first: the draft shows under them as **The helper's draft**, with **Use this draft** and **Keep mine**.
+- [ ] (slice 4) Press **Save session** while "Suggesting a name…" still shows: the name on screen is saved, and nothing changes after the sheet closes (Output shows the draft cancelled).
+- [ ] (slice 4) Close Save, then open **Export…** without a new turn: the suggested name shows at once, with no second call in Output.
+- [ ] (slice 4) Turn **Helper drafts** off (Memory tab): Save opens with the default name and no line; **Suggest a draft** still drafts the topics.
+- [ ] (slice 4) A named room: Save opens with no name line; a helper's topics read "Drafted by the helper at N turns. M turns since."; **Draft again** refreshes them.
+- [ ] (slice 4) No API key (or a model that fails): the name line goes quiet and the topics read "Couldn't draft the topics." with **Try again**.
+- [ ] (slice 4) Open prior session… → Edit the summary → **Draft again** on a saved session: the draft fills an empty or helper-written box; Save summary keeps "Topics drafted by the helper".
+- [ ] (slice 4) Output shows `[WorkshopSessionDraftHandler]` lines with ids, outcomes and counts only: no name, topics or message text.

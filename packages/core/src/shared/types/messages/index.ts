@@ -236,6 +236,8 @@ import {
   WorkshopMemoryEstimateResultMessage,
   WorkshopMemoryDraftWebviewMessage,
   WorkshopMemoryDraftHostMessage,
+  WorkshopSessionDraftWebviewMessage,
+  WorkshopSessionDraftHostMessage,
   WorkshopMemoryListMessage,
   WorkshopMemoryListingMessage,
   WorkshopMemoryListSizeSettingMessage,
@@ -457,6 +459,7 @@ export type WebviewToExtensionMessage =
   | WorkshopMemoryRequestEditMessage
   | WorkshopMemoryEstimateMessage
   | WorkshopMemoryDraftWebviewMessage
+  | WorkshopSessionDraftWebviewMessage
   | WorkshopMemoryListMessage
   | WorkshopMemoryManagerActionMessage
   | WorkshopRequestPinnedContextMessage
@@ -597,6 +600,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopMemoryEditDataMessage
   | WorkshopMemoryEstimateResultMessage
   | WorkshopMemoryDraftHostMessage
+  | WorkshopSessionDraftHostMessage
   | WorkshopMemoryListingMessage
   | WorkshopMemoryListSizeSettingMessage
   | WorkshopMemoryManagerResultMessage

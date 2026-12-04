@@ -6,6 +6,7 @@
  * Workshop's own messages on top of it.
  */
 
+import type { UseWorkshopSessionDraftReturn } from '@hooks/domain/workshop/useWorkshopSessionDraft';
 import { MessageType } from '@messages';
 import type {
   CopyResultSuccessMessage,
@@ -83,6 +84,7 @@ import type { UseWorkshopEarlierTurnsReturn } from '@hooks/domain/workshop/useWo
 export interface WorkshopAppMessageRouterDeps {
   workshopRoom: UseWorkshopRoomReturn;
   workshopSessions: UseWorkshopSessionsReturn;
+  sessionDraft: UseWorkshopSessionDraftReturn;
   /** The Read in reader's file content (Wayfinding Slice 2). */
   sentAttachments: Pick<ReturnType<typeof useWorkshopSentAttachments>, 'receive'>;
   readIn: UseWorkshopReadInReturn;
@@ -145,6 +147,7 @@ export function buildWorkshopAppMessageRoutes(
   const {
     workshopRoom,
     workshopSessions,
+    sessionDraft,
     highlightPrompts,
     pastedText,
     sentAttachments,
@@ -210,6 +213,7 @@ export function buildWorkshopAppMessageRoutes(
       workshopRoom.handleComposerDraftRestored,
     [MessageType.WORKSHOP_SESSIONS_DATA]: workshopSessions.handleSessionsData,
     [MessageType.WORKSHOP_SESSION_ACTION_RESULT]: workshopSessions.handleSessionActionResult,
+    [MessageType.WORKSHOP_SESSION_DRAFT_RESULT]: sessionDraft.handleDraftResult,
     [MessageType.WORKSHOP_SESSION_CONTEXT_SCAN]: workshopSessions.handleSessionContextScan,
     [MessageType.WORKSHOP_SESSION_SAVE_STATUS]: workshopSessions.handleSessionSaveStatus,
     [MessageType.WORKSHOP_SESSION_RECOVERY_NOTICE]:

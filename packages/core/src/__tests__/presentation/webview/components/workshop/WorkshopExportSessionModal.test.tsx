@@ -12,6 +12,9 @@ const renderModal = (
     available: true,
     suggestedTitle: 'Dock scene — Jill — Oct 5',
     exporting: false,
+    askDraftOnOpen: false,
+    onAskDraft: jest.fn(() => 'draft-1'),
+    onStopDraft: jest.fn(),
     onClose: jest.fn(),
     onExport: jest.fn(),
     ...overrides

@@ -17,6 +17,7 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import {
@@ -26,10 +27,10 @@ import {
 import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
-import type { WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type {
+  WorkshopHelperDraftPorts, WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -138,6 +139,7 @@ import {
   WorkshopSetConversationSettingsMessage,
   WorkshopSessionStateMessage,
   WorkshopRoomStart,
+  WorkshopSessionDescriptionView,
   WorkshopSessionSaveStatusMessage,
   WorkshopToolId,
   WorkshopPersonaId,
@@ -350,7 +352,7 @@ export class WorkshopRoomHandler {
     private readonly fileEditStaging: FileEditStaging,
     /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the gateway, built in `extension.ts`. */
     fileEditApply: FileEditApplyPort,
-    memoryDrafts: WorkshopMemoryDraftPorts,
+    memoryDrafts: WorkshopHelperDraftPorts,
     /** Selected Text's snapshots (ADR 2026-11-14 D11): `EditorSelectionSnapshots`, built in `extension.ts`. */
     selectedText: WorkshopSelectedTextSnapshotsPort,
     /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in `extension.ts`. */
@@ -440,6 +442,7 @@ export class WorkshopRoomHandler {
           this.chatTargetConversation().conversationId,
           identity
         ),
+        roomStart: () => this.roomStart(),
         disposeRoomSubscriptions: () => {
           this.disposeStatusListener();
           this.disposeSessionSaveStatusListener();
@@ -2002,6 +2005,7 @@ export class WorkshopRoomHandler {
         session,
         effectiveModel,
         roomStart: this.roomStart(),
+        description: this.roomDescriptionView(),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),
@@ -2020,6 +2024,17 @@ export class WorkshopRoomHandler {
       timestamp: Date.now()
     };
     void this.postMessage(message);
+  }
+
+  /** The open room's topics and its changes, derived from the full ledger at every post (ADR 2026-12-04 D3). */
+  private roomDescriptionView(): WorkshopSessionDescriptionView {
+    const topics = this.sessionPersistence.roomDescription()?.topics;
+    const changes = workshopSessionChanges({
+      turns: this.session.readRoomLedger(),
+      todos: this.session.exportCommittedState().todos,
+      startedAt: this.roomStart().startedAt
+    });
+    return { ...(topics ? { topics: { ...topics } } : {}), changes };
   }
 
   private roomStart(): WorkshopRoomStart {
