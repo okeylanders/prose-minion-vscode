@@ -1,7 +1,7 @@
 # Tech debt: two Workshop cards' buttons use a sidebar class whose colors the Workshop doesn't define
 
 **Date:** 2026-12-03
-**Status:** Open. Read from the stylesheets, not yet seen in the running product.
+**Status:** ✅ RESOLVED (2026-12-04, `sprint/debt-02-card-button-tokens`): `fulltab/tokens.css` defines the three tokens, mapped to the coral accent; `sharedRuleTokens.test.ts` guards it; before and after screenshots are in `docs/pr-reviews/evidence/tech-debt-sweep-2-18/slice-2-card-buttons/`.
 **Priority:** Medium. The writer has to find the paid-search card's Estimate, Run, Send and Discard, and the context-paths card's Apply and Decline. If they draw as plain text, they don't read as buttons.
 **Found by:** Fable, designing #68 (2026-12-03); Ada confirmed the CSS on `release/v2.18.0`.
 
@@ -23,9 +23,9 @@
 
 ## Completion criteria
 
-- [ ] Both cards' buttons draw as buttons in the Workshop, in both themes (screenshots).
-- [ ] The sidebar's buttons are unchanged.
-- [ ] Workshop and Lightbox parity tests pass unchanged.
+- [x] Both cards' buttons draw as buttons in the Workshop, in both themes (screenshots).
+- [x] The sidebar's buttons are unchanged.
+- [x] Workshop and Lightbox parity tests pass unchanged.
 
 ## Related files
 
