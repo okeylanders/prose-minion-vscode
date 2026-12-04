@@ -20,7 +20,7 @@
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
 import { SavedItemBrowserModal, type SavedItemGrouping } from '@components/fulltab/SavedItemBrowserModal';
-import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
+import { SAVED_ITEM_ROW_READ_ONLY_CONTROLS } from '@components/fulltab/SavedItemRow';
 import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import {
   filterTodos,
@@ -47,30 +47,16 @@ export interface WorkshopTodoBrowserModalProps extends WorkshopTodoBrowserRowAct
     'setQuery' | 'setShow' | 'loadMore' | 'closeBrowser'>;
   /** Room-changing actions are off (a run, a pending action, or no saving). */
   openDisabled: boolean;
+  /** The saved-item screen's tab row (ADR 2026-12-04 D9). */
+  tabs?: React.ReactNode;
   now?: Date;
 }
-
-/** A read-only row has nothing to rename or delete. */
-const NO_CONTROLS: SavedItemRowControls = {
-  editing: false,
-  renameDraft: '',
-  confirmingDelete: false,
-  beginRename: () => undefined,
-  changeRenameDraft: () => undefined,
-  commitRename: () => true,
-  cancelRename: () => undefined,
-  beginDelete: () => undefined,
-  acceptDelete: () => undefined,
-  cancelDelete: () => undefined,
-  renameButton: () => undefined,
-  deleteButton: () => undefined,
-  keepButton: () => undefined
-};
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> = ({
   browser,
   openDisabled,
+  tabs,
   now,
   ...actions
 }) => {
@@ -111,7 +97,7 @@ export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> =
       item={item}
       state={rows.get(item.key)}
       openDisabled={openDisabled}
-      controls={NO_CONTROLS}
+      controls={SAVED_ITEM_ROW_READ_ONLY_CONTROLS}
       {...actions}
     />
   );
@@ -123,6 +109,7 @@ export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> =
       closeLabel="Close to-dos"
       className="pm-ws-session-browser-modal pm-ws-todo-browser-modal"
       eyebrow="Workshop · To-dos"
+      headerAction={tabs}
       title="To-dos"
       description="Every to-do you kept from a reply or a report, in this conversation and in your saved sessions. Complete or dismiss one, preview the message it came from, or open its session there."
       search={{
@@ -215,9 +202,9 @@ const TodoShowFilter: React.FC<TodoShowFilterProps> = ({ show, counts, onShow })
     chips.current.get(next)?.focus();
   };
   return (
-    <div className="pm-ws-todo-browser-show">
-      <span className="pm-ws-todo-browser-show-label" aria-hidden="true">Show</span>
-      <div role="radiogroup" aria-label="Show to-dos">
+    <div className="pm-ws-marks-filter">
+      <span aria-hidden="true">Show</span>
+      <div className="pm-ws-marks-filter" role="radiogroup" aria-label="Show to-dos">
         {WORKSHOP_TODO_SHOWS.map((entry) => (
           <button
             key={entry.key}
@@ -232,11 +219,10 @@ const TodoShowFilter: React.FC<TodoShowFilterProps> = ({ show, counts, onShow })
             role="radio"
             aria-checked={show === entry.key}
             tabIndex={show === entry.key ? 0 : -1}
-            className={`pm-ws-todo-browser-chip${show === entry.key ? ' pm-ws-todo-browser-chip-active' : ''}`}
             onClick={() => onShow(entry.key)}
             onKeyDown={(event) => move(event, entry.key)}
           >
-            {entry.label} <span className="pm-ws-todo-browser-chip-count">{counts[entry.key]}</span>
+            {entry.label} <small>{counts[entry.key]}</small>
           </button>
         ))}
       </div>

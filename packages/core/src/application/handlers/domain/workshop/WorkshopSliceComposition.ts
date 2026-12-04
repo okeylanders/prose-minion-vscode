@@ -29,6 +29,7 @@ import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopE
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import { WorkshopTodoBrowserHandler } from '@handlers/domain/workshop/WorkshopTodoBrowserHandler';
+import { WorkshopReactionBrowserHandler } from '@handlers/domain/workshop/WorkshopReactionBrowserHandler';
 import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WorkshopSavedTurnMemoryHandler } from '@handlers/domain/workshop/WorkshopSavedTurnMemoryHandler';
@@ -96,6 +97,7 @@ export class WorkshopSliceComposition {
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
+  private readonly reactionBrowserHandler: WorkshopReactionBrowserHandler;
   private readonly projectMemoryHandler: WorkshopProjectMemoryHandler;
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
   private readonly savedTurnMemoryHandler: WorkshopSavedTurnMemoryHandler;
@@ -362,6 +364,15 @@ export class WorkshopSliceComposition {
       savedScreens,
       savedSessionTodos
     );
+    // The Reactions tab's reads (ADR 2026-12-04 D10): pages and the open room's full ledger, never the gate.
+    this.reactionBrowserHandler = new WorkshopReactionBrowserHandler(
+      session,
+      sessionPersistence,
+      postMessage,
+      outputChannel,
+      (message) => host.reportRouteError('workshop.reaction', message, undefined, 'WorkshopReactionBrowserHandler'),
+      savedScreens
+    );
     // Project memory's write routes (ADR 2026-11-04 D13; Slice 3).
     this.projectMemoryHandler = new WorkshopProjectMemoryHandler(
       session,
@@ -510,6 +521,7 @@ export class WorkshopSliceComposition {
     this.findInChatHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
+    this.reactionBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
@@ -603,6 +615,7 @@ export class WorkshopSliceComposition {
     this.selectedTextHandler.dispose();
     this.bookmarkBrowserHandler.dispose();
     this.todoBrowserHandler.dispose();
+    this.reactionBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
     this.passageSearchHandler.dispose();
     this.highlightHandler.dispose();

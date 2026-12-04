@@ -61,7 +61,17 @@ export type WorkshopTextSheetMode =
  */
 export type WorkshopTurnPreviewSource =
   | { kind: 'saved'; sessionId: string; sessionTitle: string }
-  | { kind: 'given'; turn: WorkshopTurnPreview };
+  | { kind: 'given'; turn: WorkshopTurnPreview; reacted?: WorkshopTurnPreviewReacted };
+
+/** A reacted message's preview (the Reactions tab, ADR 2026-12-04 D10): where it is from, who reacted, which part. */
+export interface WorkshopTurnPreviewReacted {
+  /** The saved session's title; absent for this conversation. */
+  sessionTitle?: string;
+  /** "🔥 You · ❤️ Jill". */
+  reactedBy: string;
+  /** "Part 2 of 3 is the part reacted to.", for a split reply. */
+  partNote?: string;
+}
 
 export interface WorkshopTextSheetState {
   mode: WorkshopTextSheetMode;
@@ -149,7 +159,7 @@ export interface WorkshopContextSheetActions {
   /** Opens a saved session's turn in the read-only preview (the Bookmarks screen). */
   openSavedTurnPreviewSheet: (sessionId: string, turnId: string, label: string, sessionTitle: string) => void;
   /** Opens a turn already held whole (an open-room bookmark's message) in the read-only preview. */
-  openGivenTurnPreviewSheet: (turnId: string, turn: WorkshopTurnPreview, label: string) => void;
+  openGivenTurnPreviewSheet: (turnId: string, turn: WorkshopTurnPreview, label: string, reacted?: WorkshopTurnPreviewReacted) => void;
   addExcerptByPaste: () => void;
   addExcerptFromProject: () => void;
   applyTextSheet: (text: string) => void;
@@ -339,11 +349,13 @@ export function useWorkshopContextSheet({
   );
 
   const givenCount = React.useRef(0);
-  const openGivenTurnPreviewSheet = React.useCallback((turnId: string, turn: WorkshopTurnPreview, label: string) => {
+  const openGivenTurnPreviewSheet = React.useCallback((turnId: string, turn: WorkshopTurnPreview, label: string, reacted?: WorkshopTurnPreviewReacted) => {
     clearAttachmentContent();
     clearReadInContent();
     givenCount.current += 1;
-    setTextSheet({ mode: { kind: 'turn-preview', turnId, requestId: `given-${givenCount.current}`, label, source: { kind: 'given', turn } } });
+    setTextSheet({
+      mode: { kind: 'turn-preview', turnId, requestId: `given-${givenCount.current}`, label, source: { kind: 'given', turn, ...(reacted ? { reacted } : {}) } }
+    });
   }, [clearAttachmentContent, clearReadInContent]);
 
   const applyTextSheet = React.useCallback((text: string) => {

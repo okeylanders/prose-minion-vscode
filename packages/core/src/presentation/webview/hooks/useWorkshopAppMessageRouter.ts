@@ -30,6 +30,8 @@ import type { UseWorkshopBookmarksReturn } from '@hooks/domain/workshop/useWorks
 import type { UseWorkshopReactionsReturn } from '@hooks/domain/workshop/useWorkshopReactions';
 import type { UseWorkshopBookmarkBrowserReturn } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
 import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
+import type { UseWorkshopReactionBrowserReturn } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import type { UseWorkshopSavedScreenRevealReturn } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import type {
   UseWorkshopExcerptVerifyReturn
 } from '@hooks/domain/useWorkshopExcerptVerify';
@@ -101,7 +103,11 @@ export interface WorkshopAppMessageRouterDeps {
   >;
   /** The To-dos screen's answers, and a turn another tab's screen asked this tab to show (ADR 2026-12-04 D3–D6); absent reads as none. */
   todoBrowser?: Pick<UseWorkshopTodoBrowserReturn, 'handleSessionState' | 'handleTodoPage' | 'handleTodoScreenResult'>;
-  revealTurn?: (turnId: string) => void;
+  revealTurn?: (turnId: string, part?: number) => void;
+  /** The Reactions tab's answers (ADR 2026-12-04 D10); absent reads as none. */
+  reactionBrowser?: Pick<UseWorkshopReactionBrowserReturn, 'handleSessionState' | 'handleReactionPage' | 'handleLiveReactions'>;
+  /** Whether another tab showed a saved session's message for the saved-item screen (D6); absent reads as none. */
+  savedScreenReveal?: Pick<UseWorkshopSavedScreenRevealReturn, 'handleRevealResult'>;
   /** Project memory's write answers and the sheet's reads (Project Memory Slice 3). */
   projectMemory: Pick<UseWorkshopProjectMemoryReturn, 'handleWriteResult' | 'handleEditData' | 'handleEstimateResult' | 'handleTurnPreview' | 'handleMemoryDraftResult' | 'handleMemoryDraftsSetting'>;
   /** The Memory tab's listing and the manager's answers (Project Memory Slice 4b). */
@@ -159,6 +165,8 @@ export function buildWorkshopAppMessageRoutes(
     bookmarkBrowser,
     todoBrowser,
     revealTurn,
+    reactionBrowser,
+    savedScreenReveal,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -198,6 +206,7 @@ export function buildWorkshopAppMessageRoutes(
       reactions.handleSessionState(message);
       bookmarkBrowser.handleSessionState(message);
       todoBrowser?.handleSessionState(message);
+      reactionBrowser?.handleSessionState(message);
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
@@ -250,7 +259,12 @@ export function buildWorkshopAppMessageRoutes(
       [MessageType.WORKSHOP_TODO_PAGE]: todoBrowser.handleTodoPage,
       [MessageType.WORKSHOP_TODO_SCREEN_RESULT]: todoBrowser.handleTodoScreenResult
     } : {}),
-    ...(revealTurn ? { [MessageType.WORKSHOP_REVEAL_TURN]: (message: WorkshopRevealTurnMessage) => revealTurn(message.payload.turnId) } : {}),
+    ...(reactionBrowser ? {
+      [MessageType.WORKSHOP_REACTION_PAGE]: reactionBrowser.handleReactionPage,
+      [MessageType.WORKSHOP_LIVE_REACTIONS]: reactionBrowser.handleLiveReactions
+    } : {}),
+    ...(savedScreenReveal ? { [MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT]: savedScreenReveal.handleRevealResult } : {}),
+    ...(revealTurn ? { [MessageType.WORKSHOP_REVEAL_TURN]: (message: WorkshopRevealTurnMessage) => revealTurn(message.payload.turnId, message.payload.part) } : {}),
     // Slice 3's answers reach both hooks; each takes only its own requests.
     [MessageType.WORKSHOP_MEMORY_WRITE_RESULT]: (message) => {
       projectMemory.handleWriteResult(message);

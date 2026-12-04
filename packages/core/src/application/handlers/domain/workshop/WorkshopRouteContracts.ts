@@ -166,6 +166,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopReactionHandler'
   | 'WorkshopBookmarkBrowserHandler'
   | 'WorkshopTodoBrowserHandler'
+  | 'WorkshopReactionBrowserHandler'
   | 'WorkshopProjectMemoryHandler'
   | 'WorkshopSavedTurnMemoryHandler'
   | 'WorkshopProjectMemoryManagerHandler'

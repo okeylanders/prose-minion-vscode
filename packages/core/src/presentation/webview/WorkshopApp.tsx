@@ -83,6 +83,11 @@ import { WorkshopBookmarkBrowserMount } from '@components/workshop/bookmarks/Wor
 import { useWorkshopBookmarkBrowser } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
 import { WorkshopTodoBrowserMount } from '@components/workshop/todos/WorkshopTodoBrowserMount';
 import { useWorkshopTodoBrowser } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
+import { useWorkshopReactionBrowser } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import { useWorkshopSavedScreenReveal } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
+import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWorkshopSavedScreen';
+import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
+import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
 import { useWorkshopBookmarkOpenAt } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
@@ -219,6 +224,7 @@ import './styles/workshop/context.css';
 import './styles/workshop/contextBreakdown.css';
 import './styles/workshop/session.css';
 import './styles/workshop/todoBrowser.css';
+import './styles/workshop/savedScreens.css';
 import './styles/workshop/memory.css';
 import './styles/workshop/fileEdits.css';
 import './styles/workshop/todoReceipt.css';
@@ -305,8 +311,19 @@ export const WorkshopApp: React.FC = () => {
   // The To-dos screen (ADR 2026-12-04); a turn another tab's screen asks this tab to show lands through the
   // thread's jump, defined below, so the route reaches it through a ref.
   const todoBrowser = useWorkshopTodoBrowser();
-  const revealTurnRef = React.useRef<(turnId: string) => void>();
-  const revealTurn = React.useCallback((turnId: string) => revealTurnRef.current?.(turnId), []);
+  // The Reactions tab, and the one screen's three tabs (ADR 2026-12-04 D9, D10).
+  const reactionBrowser = useWorkshopReactionBrowser();
+  const savedScreenReveal = useWorkshopSavedScreenReveal();
+  const savedScreen = useWorkshopSavedScreen({ bookmarks: bookmarkBrowser, todos: todoBrowser, reactions: reactionBrowser });
+  const savedScreenTabs = savedScreen.active ? (
+    <WorkshopSavedScreenTabs
+      active={savedScreen.active}
+      focusActive={savedScreen.fromTabRow}
+      onSelect={(tab) => savedScreen.openTab(tab, true)}
+    />
+  ) : null;
+  const revealTurnRef = React.useRef<(turnId: string, part?: number) => void>();
+  const revealTurn = React.useCallback((turnId: string, part?: number) => revealTurnRef.current?.(turnId, part), []);
   // The room's generation (first load, New, Open, Rewind, Branch): the rail's
   // badges and the memory receipts' feedback both start over with a new one.
   const roomKey = workshop.sessionReady ? `room:${workshop.roomRevision}` : 'pending';
@@ -537,6 +554,8 @@ export const WorkshopApp: React.FC = () => {
     bookmarkBrowser,
     todoBrowser,
     revealTurn,
+    reactionBrowser,
+    savedScreenReveal,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -584,6 +603,7 @@ export const WorkshopApp: React.FC = () => {
     ...excerptVerify.persistedState,
     ...selectedText.persistedState,
     ...todoBrowser.persistedState,
+    ...reactionBrowser.persistedState,
     ...chrome.persistedState,
     ...railTabs.persistedState,
     ...railCollapse.persistedState,
@@ -1171,27 +1191,29 @@ export const WorkshopApp: React.FC = () => {
     onAsk: editOffers.ask,
     onGoToTurn: jumpToTurn
   }), [workshop.isRunning, roomMutationLocked, editOffers.askingOffers, editOffers.offerFeedback, editOffers.ask, jumpToTurn]);
+  const bookmarkJump = React.useCallback((turnId: string, label?: string) => jumpToTurn(turnId, label), [jumpToTurn]);
   const bookmarkOpenAt = useWorkshopBookmarkOpenAt({
     roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
     sessionConfirm,
     sessionActionPending: workshopSessions.sessionActionPending,
     sessionActionResult: workshopSessions.sessionActionResult,
     openStoredSession,
-    jumpToTurn
+    jumpToTurn: bookmarkJump
   });
-  // A to-do's source turn (ADR 2026-12-04 D6): in the thread, or, outside it, through the Earlier Turns jump.
-  const jumpToTodoSource = React.useCallback((turnId: string, label?: string): boolean => {
-    if (threadTurns.some(turn => turn.id === turnId)) {
-      return jumpToTurn(turnId, label);
-    }
+  // A saved-item screen's message (ADR 2026-12-04 D6, D10): in the thread, landing on a split reply's part,
+  // or, outside it, through the Earlier Turns jump (which lands on the turn).
+  const jumpToTodoSource = React.useCallback((turnId: string, label?: string, part?: number): boolean => {
     noteMovement();
     cancelEarlierJump();
+    if (threadTurns.some(turn => turn.id === turnId)) {
+      return scrollToTurn(turnId, label, true, part);
+    }
     pendingSearchMove.current = undefined;
     loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
     return false;
-  }, [threadTurns, jumpToTurn, noteMovement, cancelEarlierJump, loadEarlierThrough]);
-  revealTurnRef.current = (turnId: string) => { jumpToTodoSource(turnId); };
-  const todoOpenAt = useWorkshopBookmarkOpenAt({
+  }, [threadTurns, scrollToTurn, noteMovement, cancelEarlierJump, loadEarlierThrough]);
+  revealTurnRef.current = (turnId: string, part?: number) => { jumpToTodoSource(turnId, undefined, part); };
+  const savedScreenOpenAt = useWorkshopBookmarkOpenAt({
     roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
     sessionConfirm,
     sessionActionPending: workshopSessions.sessionActionPending,
@@ -1327,8 +1349,9 @@ export const WorkshopApp: React.FC = () => {
         exportDisabled={!workshop.sessionReady || sessionLoading || !hasExportableTurns}
         onExportSession={openExportSessionModal}
         onBrowseSessions={openSessionBrowser}
-        onBrowseBookmarks={bookmarkBrowser.openBrowser}
-        onBrowseTodos={todoBrowser.openBrowser}
+        onBrowseBookmarks={() => savedScreen.openTab('bookmarks')}
+        onBrowseTodos={() => savedScreen.openTab('todos')}
+        onBrowseReactions={() => savedScreen.openTab('reactions')}
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
@@ -1464,7 +1487,7 @@ export const WorkshopApp: React.FC = () => {
         onRename: bookmarks.renameBookmark,
         renameOutcome: bookmarks.renameOutcome,
         onRemove: (turnId) => bookmarks.setTurnBookmark(turnId, false),
-        onBrowseAll: bookmarkBrowser.openBrowser,
+        onBrowseAll: () => savedScreen.openTab('bookmarks'),
         // Remember this (Bookmark Recall D9): the host's `inWindow` decides whether the snapshot's turn is the source.
         onRemember: workshop.sessionReady ? (bookmark) => projectMemory.rememberRoomBookmark({
           turnId: bookmark.turnId,
@@ -1810,6 +1833,7 @@ export const WorkshopApp: React.FC = () => {
     >
       {/* Before the text sheet, so a bookmark's preview stacks above the screen. */}
       <WorkshopBookmarkBrowserMount
+        tabs={savedScreenTabs}
         browser={bookmarkBrowser}
         openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
         openStoredSession={openStoredSession}
@@ -1823,11 +1847,24 @@ export const WorkshopApp: React.FC = () => {
       />
       <WorkshopTodoBrowserMount
         browser={todoBrowser}
+        tabs={savedScreenTabs}
+        revealAt={savedScreenReveal.revealAt}
         openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
         openStoredSession={openStoredSession}
-        openAtMessage={todoOpenAt.openAtBookmark}
+        openAtMessage={savedScreenOpenAt.openAtBookmark}
         openTurnPreviewSheet={openTurnPreviewSheet}
         openSavedTurnPreviewSheet={openSavedTurnPreviewSheet}
+        loadEarlierThrough={showInThreadThroughEarlier}
+        cancelEarlierJump={cancelEarlierJump}
+      />
+      <WorkshopReactionBrowserMount
+        browser={reactionBrowser}
+        tabs={savedScreenTabs}
+        openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
+        openStoredSession={openStoredSession}
+        openAtMessage={savedScreenOpenAt.openAtBookmark}
+        revealAt={savedScreenReveal.revealAt}
+        openGivenTurnPreviewSheet={openGivenTurnPreviewSheet}
         loadEarlierThrough={showInThreadThroughEarlier}
         cancelEarlierJump={cancelEarlierJump}
       />

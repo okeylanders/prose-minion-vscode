@@ -9,7 +9,8 @@
  *   Dismiss, Reopen and Undo, through `WorkshopTodoScreenChanges`. Registered
  *   behind the room's mutation gate: a change to this room waits out nothing
  *   and lands at once, and a refused one says so.
- * - `WORKSHOP_TODO_SCREEN_REVEAL_AT`: show a saved session's turn in the tab
+ * - `WORKSHOP_SAVED_SCREEN_REVEAL_AT`: show a saved session's turn, or a part of
+ *   a split reply, in the tab (for the To-dos and Reactions tabs alike)
  *   that has it open (D6).
  *
  * It is also this room's actor in the window's open-room directory (D5): another
@@ -32,7 +33,8 @@ import {
   type WorkshopTodoPagePayload,
   type WorkshopTodoScreenChangeMessage,
   type WorkshopTodoScreenOutcome,
-  type WorkshopTodoScreenRevealAtMessage,
+  type WorkshopSavedScreenRevealAtMessage,
+  type WorkshopSavedScreenRevealResultMessage,
   type WorkshopTodoScreenResultMessage,
   type WorkshopTodoScreenTarget,
   type WorkshopTodoScreenUndoMessage,
@@ -116,7 +118,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
       (_reason, message: WorkshopTodoScreenChangeMessage) => this.answerBlocked(message.payload));
     registerMutation(MessageType.WORKSHOP_TODO_SCREEN_UNDO, this.handleUndo.bind(this), undefined,
       (_reason, message: WorkshopTodoScreenUndoMessage) => this.answerBlocked(message.payload));
-    router.register(MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT, this.handleRevealAt.bind(this));
+    router.register(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, this.handleRevealAt.bind(this));
   }
 
   /** Stop any page still being read, and leave the window's directory (the webview is going). */
@@ -153,7 +155,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     return { kind: 'changed', ...(cleared ? { cleared } : {}) };
   }
 
-  revealTurn(sessionId: string, turnId: string): boolean {
+  revealTurn(sessionId: string, turnId: string, part?: number): boolean {
     if (!this.ports || this.room.openRoomIdentity().namedSessionId !== sessionId) {
       return false;
     }
@@ -163,11 +165,11 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     const message: WorkshopRevealTurnMessage = {
       type: MessageType.WORKSHOP_REVEAL_TURN,
       source: 'extension.workshop',
-      payload: { turnId },
+      payload: { turnId, ...(part !== undefined ? { part } : {}) },
       timestamp: Date.now()
     };
     void this.postMessage(message);
-    this.log(`reveal turn (sessionId=${sessionId}, turnId=${turnId})`);
+    this.log(`reveal turn (sessionId=${sessionId}, turnId=${turnId}${part !== undefined ? `, part=${part}` : ''})`);
     return true;
   }
 
@@ -291,7 +293,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     }
   }
 
-  async handleRevealAt(message: WorkshopTodoScreenRevealAtMessage): Promise<void> {
+  async handleRevealAt(message: WorkshopSavedScreenRevealAtMessage): Promise<void> {
     const payload = message.payload;
     const requestId = boundedText(payload?.requestId, REQUEST_ID_CHARACTERS);
     if (requestId === undefined) {
@@ -300,13 +302,19 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     }
     const sessionId = boundedText(payload?.sessionId, ID_CHARACTERS);
     const turnId = boundedText(payload?.turnId, ID_CHARACTERS);
-    if (sessionId === undefined || turnId === undefined) {
-      this.answer(requestId, 'invalid-request');
-      return;
-    }
-    const owner = this.room.otherNamedSessionOwner(sessionId);
-    const revealed = owner !== undefined && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId, turnId) === true;
-    this.answer(requestId, revealed ? 'revealed' : 'not-open');
+    const part = payload?.part;
+    const partOk = part === undefined || (typeof part === 'number' && Number.isSafeInteger(part) && part >= 0 && part < 16);
+    const owner = sessionId !== undefined && turnId !== undefined && partOk ? this.room.otherNamedSessionOwner(sessionId) : undefined;
+    const revealed = owner !== undefined
+      && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId!, turnId!, part as number | undefined) === true;
+    this.log(`reveal ${revealed ? 'shown' : 'not-open'} (requestId=${requestId})`);
+    const reply: WorkshopSavedScreenRevealResultMessage = {
+      type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT,
+      source: 'extension.workshop',
+      payload: { requestId, revealed },
+      timestamp: Date.now()
+    };
+    void this.postMessage(reply);
   }
 
   private answerBlocked(payload: { requestId?: unknown } | undefined): void {
