@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A dropped trailer's warning in the thread (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #71, slice 1: the warning a dropped trailer
+  draws under its reply, with Try again and Dismiss.
+
+  It links the webview's real stylesheets, in the order index.tsx imports
+  them, so the header, the thread, the bubbles, the paid-search card and the
+  composer are drawn by the product's own rules. trailer-warning.css holds
+  the assumed button tokens, the proposed rules, and under "MOCKUP ONLY" the
+  page around the frames.
+
+  The Workshop is warm-dark only; ?theme=light swaps the frame's tokens as a
+  check. The text is Alice, never a writer's. The logo is a placeholder tile.
+
+  Render: node .todo/features/feature-helper-repairs-tool-calls/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/contextPathsSuggestion.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/passageSearch.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/context.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/memory.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/fileEdits.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/reactions.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/editOffers.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/components/workshop/standingDirectiveRail.css">
+<link rel="stylesheet" href="trailer-warning.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chevDown" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5a2 2 0 0 1 2-2h6v17H4a2 2 0 0 0-2 2z"/><path d="M22 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.200-1.800z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.500v9M18 10.500c0 4-6 3-12 6"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames"></div>
+
+<script>
+/* The frames are built from a few small templates. Nothing here is product code. */
+const icon = (name, size = 15) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const diamond = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L14.5 8 8 14.5 1.5 8 8 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+const MODEL = 'Claude Sonnet 5';
+const SESSION = 'Chapter 3 · Where the watch loses time';
+
+/* ---------- The full tab around the thread ---------- */
+const header = () => `
+  <header class="pm-ws-header">
+    <div class="pm-ws-brand">
+      <div class="pm-ws-logo"><span class="mk-logo-tile">pm</span></div>
+      <div>
+        <div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion · Assistant</div>
+        <h1 class="pm-ws-title">Workshop</h1>
+        <p class="pm-ws-subtitle">${icon('doc', 12)} chapters/alice-ch3.md · v2 · 1,842 words</p>
+      </div>
+    </div>
+    <div class="pm-ws-header-actions">
+      <button class="pm-ws-persona-trigger" type="button">${icon('person', 15)} Jill</button>
+      <div class="pm-ws-sessions-menu-wrap">
+        <button class="pm-ws-reset pm-ws-sessions-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          ${icon('book', 14)}<span class="pm-ws-sessions-trigger-label">${SESSION}</span>${icon('chevDown', 13)}
+        </button>
+        <span class="pm-ws-named-save-state" role="status"><span></span>Saved</span>
+      </div>
+      <div class="pm-ws-model-pin-group"><div class="pm-ws-model-pin-row">
+        <div class="model-selector"><button type="button" class="model-selector-trigger"><span class="model-selector-current">${MODEL}</span>${icon('chevDown', 15)}</button></div>
+        <button type="button" class="pm-ws-model-pin">${icon('pin', 13)}Pin</button>
+      </div></div>
+    </div>
+  </header>`;
+
+const composer = (placeholder = 'Continue with Jill…') => `
+  <div class="pm-ws-composer-wrap">
+    <form class="pm-ws-composer">
+      <textarea class="pm-ws-comp-input" rows="2" placeholder="${placeholder}" aria-label="Message Jill"></textarea>
+      <div class="pm-ws-comp-controls pm-ws-comp-controls-v2">
+        <div class="pm-ws-comp-add-wrap"><button class="pm-ws-comp-add" type="button" aria-label="Add context">${icon('plus', 18)}</button></div>
+        <div class="pm-ws-comp-right">
+          <button class="pm-ws-comp-pill pm-ws-mode-chip" type="button">${diamond}<span class="pm-ws-mode-chip-label">Balanced</span></button>
+          <button class="pm-ws-comp-pill" type="button">${icon('sparkle', 13)} Widgets</button>
+          <button class="pm-ws-comp-pill" type="button">${icon('grid', 13)} Tools</button>
+          <button class="pm-ws-comp-send" type="submit" aria-label="Send message to Jill">${icon('send', 16)}</button>
+        </div>
+      </div>
+    </form>
+    <div class="pm-ws-composer-foot">
+      <span class="pm-ws-foot-left"><button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cache">${icon('clock', 12)} Est. Cache Time Remaining: 28 min</button></span>
+      <span class="pm-ws-foot-right">
+        <button type="button" class="pm-ws-foot-stat">Tokens Processed <b>48,210</b></button>
+        <button type="button" class="pm-ws-foot-stat"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span>OpenRouter <b>$ 9.90</b></button>
+      </span>
+    </div>
+  </div>`;
+
+/** The split, with the rail as it stands at this width: open above 900px, a strip at and below. */
+function tab(thread) {
+  const wide = window.innerWidth > 900;
+  const rail = wide
+    ? '<aside class="pm-ws-rail"><span class="mk-rail-ghost">Session rail</span></aside>'
+    : '<aside class="pm-ws-rail pm-ws-rail-collapsible pm-ws-rail-collapsed"><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span></aside>';
+  return `<div class="mk-root mk-shot"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws">${header()}
+    <div class="pm-ws-split pm-ws-split-collapsible${wide ? '' : ' pm-ws-split-rail-collapsed'}">${rail}<section class="pm-ws-main"><div class="pm-ws-thread">${thread}</div>${composer()}</section></div>
+  </div></div></div>`;
+}
+/** A thread column alone. */
+const col = (thread, narrow) => `<div class="mk-col mk-shot${narrow ? ' mk-col-narrow' : ''}"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws-thread">${thread}</div></div></div>`;
+
+/* ---------- The thread's own parts, in the product's markup ---------- */
+const writer = (text, time = 'Dec 4, Fri 2:10 PM') =>
+  `<div class="pm-ws-turn pm-ws-turn-user"><div class="pm-ws-turn-message-frame"><div class="pm-ws-turn-message"><div class="pm-ws-turn-writer-head"><time class="pm-ws-turn-time">${time}</time></div><span>${text}</span></div></div></div>`;
+
+const actions = () => `<div class="pm-ws-turn-actions">
+  <button type="button">${icon('copy', 13)} Copy</button><button type="button">${icon('save', 13)} Save to notes</button>
+  <button type="button">${icon('bookmark', 13)} Bookmark</button><button type="button">${icon('history', 13)} Rewind to here</button>
+  <button type="button">${icon('branch', 13)} Branch from here</button></div>`;
+const foot = () => `<div class="pm-ws-turn-foot"><div class="pm-ws-reaction-corner"><span class="pm-ws-reaction-wrap"><button type="button" class="pm-ws-reaction-add" aria-label="Add reaction">${icon('smile', 15)}</button></span></div></div>`;
+
+/** A persona's reply. `o.card` is drawn under the body, where the bubble draws its cards. */
+const reply = (body, o = {}) => `
+  <div class="pm-ws-turn pm-ws-turn-assistant${o.focus ? ' mk-focus' : ''}" tabindex="-1">
+    <div class="pm-ws-turn-head">
+      <span class="pm-ws-eyebrow">${icon('person', 12)} Jill <span class="pm-ws-turn-model">· ${MODEL}</span><time class="pm-ws-turn-time"><span aria-hidden="true">· </span>${o.time || 'Dec 4, Fri 2:11 PM'}</time></span>
+      <span class="pm-ws-turn-usage-item"><button type="button" class="pm-ws-foot-stat pm-ws-turn-usage-line">${o.usage || '6,204 processed'}</button></span>
+    </div>
+    <div class="pm-ws-turn-body">${body}</div>
+    ${o.card || ''}
+    ${o.bare ? '' : actions() + foot()}
+  </div>`;
+
+const divider = (text) => `<div class="pm-ws-revision-divider pm-ws-offer-request"><span>${text} <button type="button" class="pm-ws-offer-source-link"><span aria-hidden="true">That reply ↑</span></button></span></div>`;
+
+/** The paid-search card, pending, as WorkshopPaidSearchCard draws it. */
+const searchCard = (o = {}) => `
+  <section class="pm-cps-sheet pm-ws-paid-search-card pm-ws-passage-search-card${o.focus ? ' mk-focus' : ''}" aria-label="Passage search Jill asked for" tabindex="-1">
+    <div class="pm-cps-applies">Passage search: Every place the White Rabbit looks at his watch</div>
+    <div class="pm-cps-applied">Where: ${o.where || 'Chapters'}</div>
+    <div class="pm-cps-applied">
+      <div>12 calls · ≈ $0.03 · Gemini 3 Flash</div>
+      <div>Includes an allowance for organizing the results. The search only. Jill's reply to the results is an ordinary turn.</div>
+      <div>Failed reads may be retried and add to the cost.</div>
+      <div>Closing the window releases its held results.</div>
+    </div>
+    <div class="pm-cps-actions"><button type="button" class="settings-button">Run</button><button type="button" class="settings-button">Cancel</button></div>
+  </section>`;
+
+/**
+ * The warning. `o.retry`: 'ready' (the default), 'asked', or 'none' (Dismiss only).
+ * `o.after` is the quiet second line.
+ */
+const warning = (text, o = {}) => {
+  const retry = o.retry || 'ready';
+  const tryAgain = retry === 'ready'
+    ? `<button type="button" class="pm-ws-trailer-warning-retry${o.focus ? ' mk-focus' : ''}" aria-label="Try again: ask Jill to send it again">Try again</button>`
+    : retry === 'asked'
+      ? `<button type="button" class="pm-ws-trailer-warning-asked${o.focus ? ' mk-focus' : ''}" aria-disabled="true"><span class="pm-ws-trailer-warning-dot" aria-hidden="true"></span>Asking Jill again…</button>`
+      : '';
+  return `<div class="pm-ws-trailer-warning" role="group" aria-label="${o.name || 'A request in Jill’s reply didn’t go through'}">
+    <div class="pm-ws-trailer-warning-in">
+      <p class="pm-ws-trailer-warning-text" role="status">${icon('alert', 14)}<span>${text}${o.after ? `<span class="pm-ws-trailer-warning-after">${o.after}</span>` : ''}</span></p>
+      <span class="pm-ws-trailer-warning-actions">${tryAgain}<button type="button"${retry === 'asked' ? ' aria-disabled="true"' : ''}${o.focusDismiss ? ' class="mk-focus"' : ''}>Dismiss</button></span>
+    </div>
+  </div>`;
+};
+
+/* ---------- The words ---------- */
+const CLAIM = '<p>The watch is the thread to pull. I’m running a passage search now for every place the Rabbit looks at it, across your chapters, so we can see where it gains time and where it loses it.</p>';
+const W_GROUP = '<b>Jill’s passage search couldn’t run:</b> it named a group that isn’t one of your context groups.';
+const W_FILE = '<b>Jill tried again, and the passage search still couldn’t run:</b> it named a file that isn’t in the group it named.';
+const ASK = 'Find every place the Rabbit looks at his watch. I think it runs backward after the fall.';
+
+const sub = (text) => `<div class="mk-sub">${text}</div>`;
+
+const FRAMES = [
+  ['w1', '1 · The warning: under the reply, centered, with Try again and Dismiss',
+    tab(writer(ASK) + reply(CLAIM) + warning(W_GROUP, { focus: true }))],
+
+  ['w2', '2 · What it says: one sentence per kind, counts first when a reply dropped several',
+    col([
+      sub('A reply that was only the dropped request: the bubble claims nothing (H7)'),
+      reply('<p>Replied without a message.</p>', { bare: true }),
+      warning(W_GROUP),
+      sub('A misspelled tag (H10)'),
+      warning('<b>Jill’s passage search couldn’t run:</b> the request wasn’t written in a form Prose Minion can read.'),
+      sub('Category search'),
+      warning('<b>Jill’s category search couldn’t run:</b> it named the excerpt, and this conversation has none.'),
+      sub('File edits, some shown and some not'),
+      warning('<b>2 of Jill’s 3 suggested edits couldn’t be shown:</b> 1 was too long, and 1 repeated another in the same reply.'),
+      sub('A memory note'),
+      warning('<b>Jill’s change to a memory note couldn’t be shown:</b> the text it meant to change isn’t in the note.'),
+      sub('Context paths'),
+      warning('<b>Jill’s context-path suggestion couldn’t be shown:</b> none of its patterns was safe and found a file.'),
+      sub('A to-do'),
+      warning('<b>Jill’s to-do change wasn’t made:</b> the to-do it named isn’t open.'),
+      sub('A message link'),
+      warning('<b>Jill’s link to a message couldn’t be shown:</b> the message is no longer here.'),
+      sub('Highlights'),
+      warning('<b>Jill’s highlights couldn’t be placed:</b> the file it named matches more than one of your files.'),
+      sub('Several kinds in one reply: one warning, one Try again'),
+      warning('<b>Two requests in Jill’s reply didn’t go through:</b><ul><li>The passage search couldn’t run: it named a group that isn’t one of your context groups.</li><li>1 suggested edit couldn’t be shown: it was too long.</li></ul>')
+    ].join(''))],
+
+  ['w3', '3 · Try again, pending: the button keeps its place and focus; nothing new draws until Jill says something',
+    col(reply(CLAIM) + warning(W_GROUP, { retry: 'asked', focus: true }))],
+
+  ['w4', '4 · The retry answered with the request alone: the card lands in the original bubble; the ask and the retry don’t draw',
+    col(reply(CLAIM, { card: searchCard({ focus: true }), usage: '9,870 processed' }))],
+
+  ['w5', '5 · The retry answered with prose too: a request line, then a new bubble as any reply',
+    col(reply(CLAIM) + divider('Asked Jill to send the passage search again.')
+      + reply('<p>Sorry, I asked for a group called “drafts”, and your project has none. Chapters is the one I meant.</p>', { card: searchCard(), time: 'Dec 4, Fri 2:13 PM', usage: '3,666 processed' }))],
+
+  ['w6', '6 · Dropped again: the warning comes back with the new reason. Each press is one attempt.',
+    col([
+      sub('The retry was the request alone: back under the original reply'),
+      reply(CLAIM, { usage: '9,870 processed' }),
+      warning(W_FILE, { focus: true }),
+      sub('The retry had prose: under the new bubble'),
+      divider('Asked Jill to send the passage search again.'),
+      reply('<p>Trying once more, this time naming chapter three’s file on its own.</p>', { time: 'Dec 4, Fri 2:13 PM', usage: '3,702 processed' }),
+      warning('<b>Jill’s passage search couldn’t run:</b> it named a file that isn’t in the group it named.')
+    ].join(''))],
+
+  ['w7', '7 · Dismiss only: the room has moved on, or the kind is turned off',
+    col([
+      sub('The writer sent something else: Jill has already been told'),
+      reply(CLAIM),
+      warning(W_GROUP, { retry: 'none', after: 'Jill was told with your next message.' }),
+      writer('Never mind the search. Does the Rabbit look at the watch before or after he sees Alice?', 'Dec 4, Fri 2:19 PM'),
+      reply('<p>Before. He pulls it out of his waistcoat pocket while he is still running.</p>', { time: 'Dec 4, Fri 2:19 PM', usage: '4,120 processed', bare: true }),
+      sub('The kind is off for this conversation: asking again can’t help'),
+      reply('<p>I’ve suggested the fix to the watch line as an edit you can apply.</p>', { time: 'Dec 4, Fri 2:24 PM', usage: '5,011 processed', bare: true }),
+      warning('<b>Jill’s suggested edit couldn’t be shown:</b> suggested file edits are turned off.', { retry: 'none', after: 'Turn them on under Conversation behavior, then ask Jill again.' })
+    ].join(''))],
+
+  ['w8', '8 · Dismissed: the warning is gone and focus is on the reply. Jill isn’t told.',
+    col(reply(CLAIM, { focus: true }))],
+
+  ['n1', 'Narrow · the warning in a 440px column: no rules, the buttons on their own line',
+    col(reply(CLAIM) + warning(W_GROUP), true)]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}">${html}</div></section>`).join('');
+if (new URLSearchParams(location.search).get('theme') === 'light') {
+  document.body.classList.add('mk-light');
+}
+</script>
+</body>
+</html>
