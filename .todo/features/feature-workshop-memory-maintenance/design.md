@@ -1,15 +1,14 @@
 # The Helper Reviews Project Memory: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design proposed, **provisional**, for Okey's review. No product code.
+**Status:** Design approved by Okey on 2026-12-03, with every recommendation in its questions table. No product code.
 **Feature:** [README](README.md) (#49). MM1–MM4 are open; this design recommends on each.
 **Mockups:** [`assets/`](assets/), built on the full tabs' own stylesheets.
 **Companion:** [#63, the Memory board](../feature-memory-board-tab/design.md). This design sits on that board and in the Memory modal.
 
-> **Why provisional.** Okey asked for a design of "#47", which shipped in
-> 2.17. Ada reads that as #49, because #63's note says to design the board
-> and the memory review together, and is confirming with Okey. If it is a
-> different feature, this design stands by itself and waits its turn.
+> **No longer provisional.** Okey asked for a design of "#47", which shipped in
+> 2.17, and Ada read that as #49. Okey approved this design with the other five
+> on 2026-12-03.
 
 ## Summary
 
@@ -295,11 +294,11 @@ The lane keeps two cards per row down to about 720px, then one.
   drag-only.
 - **Reduced motion.** Cards fold without animation.
 
-## Open questions
+## Questions, decided
 
-Each has my recommendation. MM1–MM4 are folded in.
+Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. MM1–MM4 are folded in.
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | "Review notes" or "Review memories"? | **"Review memories",** with #63's Q2: one word for the whole feature, and the modal already says "memories". |
 | Q2 (MM1) | Do Merge and Drop delete, or supersede and archive? | **Supersede and archive.** A merge is one new file; a drop is an archive. Nothing is deleted by Apply. |

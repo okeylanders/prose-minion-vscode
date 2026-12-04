@@ -1,7 +1,7 @@
 # Session Name Draft and Session Summary: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design proposed, for Okey's review. No product code.
+**Status:** Design approved by Okey on 2026-12-03, with every recommendation in its questions table. No product code.
 **Features:** [#3 Session name draft](../feature-workshop-session-name-draft/README.md) (N1–N4 decided) and [#18 Session summary](README.md), designed as one surface.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
 
@@ -343,11 +343,11 @@ The sheet is `min(860px, 100%)` and takes its narrow rules at 520px.
 - **Reduced motion:** the small ring beside "Suggesting a name…" doesn't
   spin.
 
-## Open questions
+## Questions, decided
 
-Each has my recommendation. The notes' own open questions are folded in.
+Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. The notes' own open questions are folded in.
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | Does a model word the changes, as #18's note says ("the helper only words them")? | **No. Show the host's own lines.** They are counts and file names the host already holds, and #3 made the same call for the excerpt name and the date. The helper still receives the list, so the topics don't repeat it. This changes the note's plan. |
 | Q2 | What counts as "touched"? | **Any typing key, paste, cut or pointer press in the field.** Placing the caret is a sign the writer is about to edit. Tab through the field doesn't count. |
