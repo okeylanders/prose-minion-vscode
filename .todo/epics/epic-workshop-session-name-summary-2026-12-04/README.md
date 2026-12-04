@@ -19,7 +19,7 @@
 | 1 | #3, N1 and N2 with no model: the default name `excerpt - persona - Nov 6, 2026`, the room's start date in its own time zone | `sprint/name-summary-01-default-name` | Merged (#393, 699c529) |
 | 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | Merged (#399, 37ec97e; Astra's P2 fixed) |
 | 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Merged (#403, ff8b5ae) |
-| 4 | #3 + #18: the helper task (name summary and topics in one call), the Save session sheet's name and Summary section, Export's name, the host's Changes performed lines | `sprint/name-summary-04-helper-draft` | In review (#404) |
+| 4 | #3 + #18: the helper task (name summary and topics in one call), the Save session sheet's name and Summary section, Export's name, the host's Changes performed lines | `sprint/name-summary-04-helper-draft` | Merged (#404, fdd283a; Astra's P2 fixed) |
 
 ### Two release PRs (E1)
 
@@ -42,6 +42,13 @@ Lane A1's `transcript.reactions` needs slice 3's recall changes in `release/v2.1
 | Slice 3 | A Recent item's tooltip needs an optional `hint` on the shared `SavedItemsMenu.Recent`; without it the markup is unchanged. | The design asks for the topics in the Recent item's `title`; the shared component had no slot. Lane A1 told. |
 | Slice 3 | To-dos count as added only when created since the room started; changes are counted from receipts and results turns. | A carried to-do was added in another session. |
 | Slice 2 | The webview hears the switch through the memory hook (`helperDraftsEnabled`), which already held it, and the message types are renamed `WORKSHOP_(REQUEST_)HELPER_DRAFTS_SETTING`. | Least churn; the hook's doc names it Workshop-wide. |
+| Slice 4 | A press (Draft again, Suggest a draft, Try again) asks for the topics alone; only the opening's answer may land a name. | A press is about the topics; a name arriving later would move a field the writer may be reading. |
+| Slice 4 | One draft serves the room as it stands (its revision and ledger length): Export after Save makes no second call. | Design Q4's "no second call"; a new turn is a new room state. |
+| Slice 4 | Draft again over the helper's own text clears the box while it runs and puts the text back if the call fails. | The box never shows stale text as the new draft, and a failure loses nothing. |
+| Slice 4 | Shift alone does not touch the name field (with Tab, Enter and Escape). | Shift+Tab is a way out of the field, not typing. |
+| Slice 4 | A sheet asks on opening only when the turns on screen hold an exchange; the host decides again from the full ledger. | No call for a room the helper could not draft from; the host stays the authority. |
+| Slice 4 | The help's session-name text is its own section, **Suggested session names**. | "Earlier turns and saved sessions" would pass `sectionCharacters` (6000). |
+| Release PR 2 | #406's P3-2 shortened the setting's text to the memory sheet; merging the epic into #404 restored slice 4's fuller text (4dea060). | The text names the session sheets and the presses once they exist. |
 
 ## Decisions added by the orchestrator
 
