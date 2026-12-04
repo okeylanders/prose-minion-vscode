@@ -1402,6 +1402,12 @@ toggle, or how the editor's selection reaches a message:
   - `WORKSHOP_COMPOSER_DRAFT_RESTORED` is the shared restore: a refused
     send, a rolled-back send, and Rewind's and Branch's composer restore.
     `useWorkshopRoom.handleComposerDraftRestored` seeds it with `keepDraft`.
+  - A correlated send (`submissionId`) is answered by
+    `WORKSHOP_SEND_ACKNOWLEDGED`, and `accepted: false` re-seeds its draft
+    with `keepDraft`, the same rule. A send without an id gets the shared
+    restore instead. Every refusal gives the text back, the session gate's
+    included (`onBlocked`, before the handler runs; 2.18 tech-debt sweep,
+    slice 4).
   - `workshopComposerDraftAfterSeed` (`WorkshopComposer.tsx`): an empty
     composer takes the text exactly; otherwise it goes ahead of what was
     typed since, with a blank line between.
@@ -2325,6 +2331,13 @@ value means "nothing to report" may be left out.
     `parseLexicalGravityLensJson`
     (`services/widgets/LexicalGravityLensReplyJson.ts`). Each repair is
     logged by its kind, never with text.
+  - **A rejected reply logs a closed kind and its length, never its text**
+    (2.18 tech-debt sweep, slice 3): `output-limit`, `frame`, `json` or
+    `format` (`lexicalGravityRejectionKind`). A preview rewrites the
+    writer's passage, a lens build echoes their subject, and a codec's
+    message can name a field the model wrote. The error the writer sees,
+    which the handler logs, names the kind's words too. Only the
+    rejected-response recovery file keeps the reply and the reason.
   - **One repair is the feature's:** `early-closed-attention`, an
     `attention` closed after `foregrounds` with `backgrounds` standing just
     after it. It is read from the text's tokens, never a parsed object, and
@@ -4074,6 +4087,14 @@ If any checked, **request ADR revision** before coding.
 - Do not conflate Type-Token Ratio (TTR) with lexical density; lexical density is the content-word ratio (non-stopwords/total) × 100.
 - When exporting metrics, rely on the extension-side modal prompt to include/exclude the "## Chapter Details" section. Never remove the on-screen "📖 Chapter-by-Chapter Prose Statistics" summary table.
 - Metrics reports should save under `prose-minion/reports/` using timestamped filenames.
+- **Chapters and manuscripts count files by host identity** (2.18 tech-debt
+  sweep, slice 5). `TextSourceResolver` deduplicates by `hostFileIdentity`,
+  as `ProjectScopeFiles` and the persona measures do, so two roots' `ch01.md`
+  are two chapters and the tab's figures match `measure.stats`. Each resolved
+  file carries `root` (its folder's name) only when several roots are open,
+  and the chapter tables label it `ch01.md · alice` (`metricsChapterLabel`).
+  Per-chapter figures come from the files as read (`analyzeFiles`), never a
+  file found again by its relative path.
 
 ## Questions and Support
 

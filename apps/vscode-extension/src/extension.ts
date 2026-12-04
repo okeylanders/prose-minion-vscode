@@ -280,7 +280,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toolOptions = new ToolOptionsProvider(platform.settings);
 
   // SPRINT 02: Create measurement services
-  const proseStatsService = new ProseStatsService(platform.fileSystem, platform.workspace, outputChannel);
+  const proseStatsService = new ProseStatsService();
   const styleFlagsService = new StyleFlagsService();
   const wordFrequencyService = new WordFrequencyService(toolOptions, outputChannel);
 

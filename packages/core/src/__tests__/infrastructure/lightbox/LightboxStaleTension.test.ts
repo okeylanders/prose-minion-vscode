@@ -26,7 +26,7 @@ const WINDOW = 'The window was open.';
 function service(): LightboxService {
   let id = 0;
   return new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

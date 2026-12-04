@@ -646,7 +646,12 @@ export class WorkshopRoomHandler {
 
     try {
       if (blocked) {
+        // The session gate refused it before the handler ran (2.18 tech-debt sweep, slice 4). A correlated sender
+        // gets its draft back from the refused acknowledgement below; an uncorrelated one needs the shared restore.
         this.sendError('workshop.send_message', blocked);
+        if (!submissionId && typeof message.payload?.text === 'string') {
+          this.postComposerDraftRestored(message.payload.text.trim());
+        }
         return;
       }
       await this.submitComposerMessage(message, () => {
