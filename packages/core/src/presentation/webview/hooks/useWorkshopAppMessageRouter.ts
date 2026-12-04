@@ -291,7 +291,7 @@ export function buildWorkshopAppMessageRoutes(
     ...(earlierTurns ? { [MessageType.WORKSHOP_EARLIER_TURNS]: earlierTurns.handleEarlierTurns } : {}),
     [MessageType.WORKSHOP_MEMORY_ESTIMATE_RESULT]: projectMemory.handleEstimateResult,
     [MessageType.WORKSHOP_MEMORY_DRAFT_RESULT]: projectMemory.handleMemoryDraftResult,
-    [MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING]: projectMemory.handleMemoryDraftsSetting,
+    [MessageType.WORKSHOP_HELPER_DRAFTS_SETTING]: projectMemory.handleMemoryDraftsSetting,
     ...(memoryManager.noteListSizeSetting ? { [MessageType.WORKSHOP_MEMORY_LIST_SIZE_SETTING]: memoryManager.noteListSizeSetting } : {}),
     [MessageType.WORKSHOP_CONTEXT_SEARCH_RESULTS]: workshopRoom.handleContextSearchResults,
     [MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT]:

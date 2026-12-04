@@ -123,7 +123,7 @@ describe('renderWorkshopRecallTodos over real to-dos', () => {
 
     expect(content).toContain('Completed to-dos from 1 session, newest first.');
     expect(content).toContain(
-      'Filters: sessions that include Jill; title or excerpt label matching “chapter 6-7 lighthouse” ' +
+      'Filters: sessions that include Jill; title, excerpt label or summary matching “chapter 6-7 lighthouse” ' +
       '(terms: chapter, 6, 7, lighthouse; no session matched every term; these match some); from source jill.'
     );
     expect(content).toContain('- [completed · high · stale] Cut the second "very".');
@@ -203,7 +203,7 @@ describe('<match> terms past the eight-term limit (PR 127 review F-01)', () => {
       sessions: [{ header: { sessionId: renamed } }]
     });
     expect(filters).toBe(
-      `Filters: title or excerpt label matching “${NINE_TERMS}” ` +
+      `Filters: title, excerpt label or summary matching “${NINE_TERMS}” ` +
       '(terms: alpha, beta, gamma, delta, epsilon, zeta, eta, theta; every evaluated term matched; ' +
       'not evaluated, past the eight-term limit: lighthouse).'
     );
@@ -232,7 +232,7 @@ describe('<match> terms past the eight-term limit (PR 127 review F-01)', () => {
   it('lists the terms it matched on when nothing was left out', async () => {
     const { filters } = await filtersFor('chapter 6-7');
 
-    expect(filters).toBe('Filters: title or excerpt label matching “chapter 6-7” (terms: chapter, 6, 7; every term matched).');
+    expect(filters).toBe('Filters: title, excerpt label or summary matching “chapter 6-7” (terms: chapter, 6, 7; every term matched).');
   });
 });
 
@@ -291,7 +291,7 @@ describe('renderWorkshopRecallTodos disclosure', () => {
     expect(content.split('\n')).toEqual([
       WORKSHOP_TRANSCRIPT_RECALL_FRAMING,
       'No to-dos of every status (stale ones marked) to show.',
-      'Filters: title or excerpt label matching “lighthouse” (terms: lighthouse; no session matched).',
+      'Filters: title, excerpt label or summary matching “lighthouse” (terms: lighthouse; no session matched).',
       '',
       'Scanned 0 of 0 saved sessions the filters admitted; the current session is never listed.'
     ]);

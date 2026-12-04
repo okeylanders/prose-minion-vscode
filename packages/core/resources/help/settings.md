@@ -234,11 +234,17 @@
 | --- | --- | --- | --- |
 | proseMinion.workshop.memory.listSize | string | "standard" | How much of this project's notes Workshop personas are shown at the start of each conversation: the newest notes by title and summary, then every other note by its title alone, as many as fit. One choice for every project. Notes set to load in full are separate, and keep their own 5,000 tokens at every size. A change applies from the next conversation; an open conversation keeps the list it started with. It applies while Workshop Project Memory (`#proseMinion.workshop.projectMemory#`) is on. |
 
+## Setting workshop helper drafts
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.helperDrafts | boolean | true | Let the helper draft in Workshop sheets as they open: a project memory's title, summary and kind when you save a message to memory, and a session's name and topics when you save or export an unnamed session. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheets yourself; **Draft again** and **Suggest a draft** still ask the helper when you press them. |
+
 ## Setting workshop memory helper drafts
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.workshop.memory.helperDrafts | boolean | true | When you save a Workshop message to project memory, the helper drafts its title, summary and kind while the sheet is open. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheet yourself. |
+| proseMinion.workshop.memory.helperDrafts | boolean | true | Renamed to `#proseMinion.workshop.helperDrafts#`. |
 
 ## Setting workshop reactions personas
 
