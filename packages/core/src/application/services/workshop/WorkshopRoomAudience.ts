@@ -38,6 +38,8 @@ const PUBLISHABLE_CAPABILITY_OPERATIONS: ReadonlySet<WorkshopCapabilityOperation
   // A bookmark list is room evidence too, unless the host withheld it for
   // holding an open-room row the room could not see (ADR 2026-11-05 D7).
   'transcript.bookmarks',
+  // So is a reaction list, withheld the same way (ADR 2026-12-04 D11).
+  'transcript.reactions',
   // A memory read is published with the reply that used it (ADR 2026-11-04,
   // question 5); the catalog and search stay private discovery.
   'memory.read',

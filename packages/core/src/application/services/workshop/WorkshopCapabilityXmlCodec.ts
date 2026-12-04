@@ -113,6 +113,11 @@ export type WorkshopCapabilityRejectionReason =
   | 'invalid-date'
   | 'invalid-bookmark-ref'
   | 'invalid-from'
+  // Reaction recall (ADR 2026-12-04 D11; recall/WorkshopTranscriptReactionsXmlCodec).
+  | 'unknown-reaction'
+  | 'duplicate-reaction'
+  | 'too-many-reactions'
+  | 'invalid-reactor'
   // Project memory (WorkshopProjectMemoryXmlCodec).
   | 'invalid-kind'
   | 'invalid-memory-id'
