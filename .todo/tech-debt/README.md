@@ -119,12 +119,13 @@ elsewhere.
 | Low | [Rendered Markdown keeps positive `tabindex`](2026-11-04-markdown-positive-tabindex.md) (Workshop Wayfinding Slice 2, PR #186 N-01; the sheet's trap orders stops as the browser does) | Identified |
 | Medium | [Lexical Gravity logs a rejected reply's text](../archive/tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) (Round Two close; the widget recommendation's rejection line too) | Resolved in the 2.18 tech-debt sweep, slice 3 |
 | Medium | [Room context reads stage into whatever room is open when they land](2026-11-18-workshop-room-context-reads-unbound-to-room.md) (picker and catalog reads capture the initiating room) | Fixed on the Workshop tabs epic in [#302](https://github.com/okeylanders/prose-minion-vscode/pull/302) |
-| Medium | [A send refused by the session gate loses its draft](2026-11-18-workshop-gated-send-loses-draft.md) (Round Two close) | Identified |
+| Medium | [A send refused by the session gate loses its draft](../archive/tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) (Round Two close) | Resolved in the 2.18 tech-debt sweep, slice 4 |
 | Low | [Earlier turns are re-read whole after every session state](2026-11-18-workshop-earlier-turns-reread-cost.md) (ADR 2026-11-17 Q7) | Deferred |
 | Low | [Explain the speed used when endpoint discovery fails](2026-11-29-workshop-speed-endpoints-unavailable.md) | Identified |
 | Low | [Explain missing Fresh input in turn usage](2026-11-29-workshop-fresh-input-unreported.md) | Identified |
 | Low | [Preserve a literal reply marker in quoted writer text](2026-11-29-workshop-quoted-reply-split-marker.md) | Identified |
 | Low | [Restore the OpenRouter client file header](2026-11-29-openrouter-client-file-docblock.md) | Identified |
+| Low | [The Metrics chapter table doesn't escape `|` in a chapter's label](2026-12-04-metrics-chapter-label-pipes.md) (release review of #410, P3-1) | Identified |
 
 ## Review Guidance
 
