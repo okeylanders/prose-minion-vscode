@@ -1,0 +1,77 @@
+/* ============================================================
+   PROPOSED: the rules the memory review would add
+   (styles/fulltab/memoryReview.css). They are the frame's, not a
+   tab's, because the same cards show in the Workshop's Memory
+   modal and on the Memory board. Plain CSS on the frame's tokens;
+   nothing above the Chromium 114 floor.
+   ============================================================ */
+
+/* The review: a section above the memories, in the modal and on the board. */
+[data-pm-frame="fulltab"] .pm-mr { padding: 14px 16px 16px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-card); background: var(--pm-surface); }
+[data-pm-frame="fulltab"] .pm-mr-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 12px; }
+[data-pm-frame="fulltab"] .pm-mr-head > div:first-child { min-width: 0; flex: 1 1 260px; }
+[data-pm-frame="fulltab"] .pm-mr-head h2,
+[data-pm-frame="fulltab"] .pm-mr-head h3 { margin: 0; color: var(--pm-text); font: 600 14px var(--pm-sans); }
+[data-pm-frame="fulltab"] .pm-mr-head p { margin: 3px 0 0; color: var(--pm-muted); font-size: 12px; line-height: 1.45; }
+[data-pm-frame="fulltab"] .pm-mr-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 8px 11px; border: 1px dashed var(--pm-border-2); border-radius: var(--pm-r-input); color: var(--pm-text-2); font-size: 12px; line-height: 1.45; }
+[data-pm-frame="fulltab"] .pm-mr-note svg { flex: none; margin-top: 2px; color: var(--pm-amber); }
+[data-pm-frame="fulltab"] .pm-mr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; margin: 0; padding: 0; list-style: none; }
+[data-pm-frame="fulltab"] .pm-mr-quiet { margin: 0; padding: 16px 12px; text-align: center; color: var(--pm-muted); font-size: 12.5px; line-height: 1.5; }
+[data-pm-frame="fulltab"] .pm-mr-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13.5px; }
+
+/* The button that starts it, with its price. */
+[data-pm-frame="fulltab"] .pm-mr-start small { font: 500 11px var(--pm-mono); opacity: 0.85; }
+[data-pm-frame="fulltab"] .pm-mr-start[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+[data-pm-frame="fulltab"] .pm-mr-reason { margin: 0; color: var(--pm-muted); font-size: 11.5px; }
+
+/* Running. */
+[data-pm-frame="fulltab"] .pm-mr-progress { display: grid; gap: 7px; }
+[data-pm-frame="fulltab"] .pm-mr-progress p { margin: 0; color: var(--pm-text-2); font-size: 12.5px; }
+[data-pm-frame="fulltab"] .pm-mr-bar { height: 5px; border-radius: var(--pm-r-pill); background: var(--pm-border); overflow: hidden; }
+[data-pm-frame="fulltab"] .pm-mr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--pm-accent); }
+
+/* One proposal. */
+[data-pm-frame="fulltab"] .pm-mr-card { display: grid; gap: 9px; padding: 12px 13px; border: 1px solid var(--pm-border); border-radius: var(--pm-r-tile); background: var(--pm-surface-2); color: var(--pm-text-2); font: 12.5px/1.5 var(--pm-sans); }
+[data-pm-frame="fulltab"] .pm-mr-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+[data-pm-frame="fulltab"] .pm-mr-what { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); background: var(--pm-surface-3); color: var(--pm-text); font: 600 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+[data-pm-frame="fulltab"] .pm-mr-full { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--pm-accent-lo); border-radius: var(--pm-r-pill); background: var(--pm-accent-soft); color: var(--pm-accent-hi); font: 600 9.5px var(--pm-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+[data-pm-frame="fulltab"] .pm-mr-why { margin: 0; color: var(--pm-text); }
+[data-pm-frame="fulltab"] .pm-mr-why i { font-style: normal; color: var(--pm-dim); font: 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; margin-right: 6px; }
+[data-pm-frame="fulltab"] .pm-mr-side { margin: 0; padding: 8px 10px; border: 1px solid var(--pm-border-soft); border-radius: var(--pm-r-input); background: var(--pm-inset); }
+[data-pm-frame="fulltab"] .pm-mr-side + .pm-mr-side { margin-top: -3px; }
+[data-pm-frame="fulltab"] .pm-mr-side > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 3px; color: var(--pm-dim); font: 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; }
+[data-pm-frame="fulltab"] .pm-mr-side b { display: flex; align-items: center; gap: 6px; color: var(--pm-text); font-weight: 600; }
+[data-pm-frame="fulltab"] .pm-mr-side b svg { flex: none; }
+[data-pm-frame="fulltab"] .pm-mr-side p { margin: 2px 0 0; }
+[data-pm-frame="fulltab"] .pm-mr-after { border-color: color-mix(in srgb, var(--pm-green) 45%, var(--pm-border)); border-left-width: 3px; }
+[data-pm-frame="fulltab"] .pm-mr-effect { margin: 0; color: var(--pm-muted); font-size: 11.5px; line-height: 1.45; }
+[data-pm-frame="fulltab"] .pm-mr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-pm-frame="fulltab"] .pm-mr-actions .pm-ws-session-link { margin-left: auto; }
+[data-pm-frame="fulltab"] .pm-ws-session-link { padding: 0; border: 0; background: none; color: var(--pm-accent-hi); font: 600 11.5px var(--pm-sans); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* A settled card folds to one line. */
+[data-pm-frame="fulltab"] .pm-mr-card-settled { grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 9px 13px; background: transparent; }
+[data-pm-frame="fulltab"] .pm-mr-card-settled > svg { color: var(--pm-green); }
+[data-pm-frame="fulltab"] .pm-mr-card-dismissed > svg { color: var(--pm-dim); }
+[data-pm-frame="fulltab"] .pm-mr-card-settled p { margin: 0; overflow-wrap: anywhere; }
+[data-pm-frame="fulltab"] .pm-mr-card-settled p b { color: var(--pm-text); font-weight: 600; }
+[data-pm-frame="fulltab"] .pm-mr-card-stale { border-style: dashed; }
+[data-pm-frame="fulltab"] .pm-mr-stale { margin: 0; color: var(--pm-amber); }
+
+/* On the board: a note a proposal names. */
+[data-pm-surface="memory"] .pm-mb-note-review { outline: 2px dashed var(--pm-text-2); outline-offset: 3px; }
+[data-pm-surface="memory"] .pm-mb-note-flag { align-self: flex-start; padding: 1px 6px; border: 1px solid var(--pm-text-2); border-radius: var(--pm-r-pill); color: var(--pm-text); font: 600 9.5px var(--pm-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+
+/* MOCKUP ONLY: the modal out of its backdrop, and the Workshop rows' stub. */
+.mk-modal { width: 1040px; }
+.mk-modal.mk-modal-narrow { width: 440px; }
+.mk-modal .pm-ws-tools-modal { position: relative; width: 100%; height: auto; max-height: none; overflow: hidden; }
+.mk-modal .pm-ws-session-browser-layout { display: block; }
+.mk-modal .pm-ws-session-browser-scroll { overflow: visible; }
+.mk-modal-narrow .pm-ws-session-browser-toolbar { flex-wrap: wrap; padding: 0 18px 12px; }
+.mk-modal-narrow .pm-ws-session-browser-scroll { padding: 8px 18px 18px; }
+.mk-modal-narrow .pm-ws-session-browser-status { padding: 0 18px; }
+.mk-modal-narrow .pm-ws-session-sheet-foot { flex-wrap: wrap; }
+.mk-modal-narrow .pm-ws-session-sheet-foot > span { flex-basis: 100%; }
+.mk-modal-narrow .pm-ws-session-sheet-head { padding: 18px 18px 12px; }
+.mk-modal-narrow .pm-ws-session-browser-row { grid-template-columns: 38px minmax(0, 1fr); }
+.mk-modal-narrow .pm-ws-session-row-actions { grid-column: 2; }

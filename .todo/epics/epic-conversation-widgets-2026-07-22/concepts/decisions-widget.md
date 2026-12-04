@@ -1,6 +1,8 @@
 # Concept Spring: Decisions
 
-**Status**: Concept spring
+> **Retired (Okey, 2026-12-03):** "Todos shouldn't be a widget... that decisions panel should just go away." Its job goes to [#68, a To-dos screen in the sessions menu](../../../features/feature-workshop-todos-screen/README.md), which removes the card from the widget browser. Kept for its reasoning.
+
+**Status**: Retired (was: Concept spring)
 **Priority candidate**: High
 **Classification**: Conversation Widget + derived transcript view
 **Likely rail**: One-shot thread artifact

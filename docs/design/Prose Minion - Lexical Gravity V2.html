@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Prose Minion — Lexical Gravity V2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+/* Base of truth: uploads/Prose Minion - Lexical Gravity (Live Sync 2026-08-06).html
+   + 2026-08-06 screenshots (screenshots win on variance).
+   Extends the shipped design per ADR 2026-08-01 (Interpretive Grammar):
+   Lens Logic inspector, scroll-contained library, v1-incompatible states,
+   ADR §5 composite preview, revision-2 directive frame. */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; background:var(--pm-bg); background-image:radial-gradient(ellipse at top, var(--pm-bg-grad-top), var(--pm-bg) 60%); font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif; color:var(--pm-text); display:flex; flex-direction:column; align-items:center; padding:40px 16px 80px; }
+.doc-note { max-width:940px; width:100%; margin-bottom:22px; padding:12px 16px; border:1px dashed var(--pm-border-2); border-radius:10px; color:var(--pm-muted); font-size:12.5px; line-height:1.6; }
+.doc-note b { color:var(--pm-text-2); }
+.stage-label { max-width:940px; width:100%; margin:26px 0 8px; font:10px var(--pm-mono); letter-spacing:0.14em; text-transform:uppercase; color:var(--pm-faint); }
+.stage { max-width:940px; width:100%; }
+.modal-wrap { display:flex; justify-content:center; }
+svg.icon { display:inline-block; vertical-align:-3px; }
+a { color:var(--pm-accent-hi); } a:hover { color:var(--pm-accent); }
+
+/* ===== tokens (verbatim from live sync) ===== */
+[data-pm-surface="workshop"] {
+  --pm-bg:#15110d; --pm-bg-grad-top:#211910; --pm-surface:#221a13; --pm-surface-2:#2b2017; --pm-surface-3:#36281b; --pm-inset:#1b150f;
+  --pm-border:#3a2c1f; --pm-border-2:#4d3a28; --pm-border-soft:#2e231a;
+  --pm-text:#f3ece1; --pm-text-2:#c9bbab; --pm-muted:#a4937f; --pm-dim:#7a6c5b; --pm-faint:#5c5044;
+  --pm-accent:#e0673a; --pm-accent-hi:#ee7d49; --pm-accent-lo:#c8552c; --pm-accent-soft:rgba(224,103,58,0.14);
+  --pm-blue:#5aa2f0; --pm-green:#6fc98a; --pm-pink:#e0589e; --pm-amber:#e2b24a; --pm-red:#ef7d66;
+  --pm-r-card:12px; --pm-r-tile:9px; --pm-r-input:8px; --pm-r-button:8px; --pm-r-pill:999px;
+  --pm-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --pm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
+}
+body { --pm-bg:#15110d; --pm-bg-grad-top:#211910; --pm-text:#f3ece1; --pm-text-2:#c9bbab; --pm-muted:#a4937f; --pm-faint:#5c5044; --pm-border-2:#4d3a28; }
+[data-pm-surface="workshop"] { display:block; width:100%; font-family:var(--pm-sans); }
+
+/* ===== shell bits ===== */
+[data-pm-surface="workshop"] .pm-ws-eyebrow { display:flex; align-items:center; gap:8px; font-family:var(--pm-mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:var(--pm-dim); margin:0; }
+[data-pm-surface="workshop"] .pm-ws-sb-railtag { font-family:var(--pm-mono); font-size:9px; letter-spacing:0.07em; text-transform:uppercase; border-radius:var(--pm-r-pill); padding:2px 9px; white-space:nowrap; }
+[data-pm-surface="workshop"] .pm-ws-sb-railtag-standing { color:var(--pm-amber); border:1px solid rgba(226,178,74,0.35); }
+
+/* standing rail + marker (unchanged from shipped) */
+[data-pm-surface="workshop"] .pm-ws-standing-rail { margin:2px 16px 0; max-width:940px; }
+[data-pm-surface="workshop"] .pm-ws-standing-active { display:flex; align-items:center; gap:9px; padding:7px 11px; border:1px solid rgba(226,178,74,.4); background:rgba(226,178,74,.07); border-radius:10px; margin:2px 0 10px; font-size:12px; color:var(--pm-text-2); }
+[data-pm-surface="workshop"] .pm-ws-standing-pulse { flex:none; width:7px; height:7px; border-radius:50%; background:var(--pm-amber); animation:pm-ws-standing-pulse 2s infinite; }
+@keyframes pm-ws-standing-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(226,178,74,.35)}50%{box-shadow:0 0 0 4px rgba(226,178,74,0)} }
+[data-pm-surface="workshop"] .pm-ws-standing-active b { color:var(--pm-text); font-weight:600; }
+[data-pm-surface="workshop"] .pm-ws-standing-config { font:10.5px var(--pm-mono); color:var(--pm-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-pm-surface="workshop"] .pm-ws-standing-spacer { flex:1; }
+[data-pm-surface="workshop"] .pm-ws-standing-active button { flex:none; height:24px; padding:0 10px; border-radius:7px; border:1px solid var(--pm-border); background:var(--pm-surface-2); color:var(--pm-muted); font:500 11px var(--pm-sans); cursor:pointer; }
+[data-pm-surface="workshop"] .pm-ws-standing-active button:hover { color:var(--pm-text); border-color:var(--pm-border-2); }
+[data-pm-surface="workshop"] .pm-ws-standing-active .pm-ws-standing-kill { width:24px; padding:0; display:grid; place-items:center; }
+[data-pm-surface="workshop"] .pm-ws-standing-active .pm-ws-standing-kill:hover { color:var(--pm-red); border-color:rgba(224,90,78,.5); }
+[data-pm-surface="workshop"] .pm-ws-standing-marker { align-self:center; display:flex; align-items:center; gap:7px; font:10px var(--pm-mono); color:var(--pm-dim); border:1px dashed var(--pm-border); border-radius:999px; padding:3px 12px; max-width:92%; background:transparent; cursor:pointer; }
+[data-pm-surface="workshop"] .pm-ws-standing-marker > span { width:6px; height:6px; border-radius:50%; background:var(--pm-accent-hi); flex:none; }
+
+/* modal shell */
+[data-pm-surface="workshop"] .pm-ws-gesture-modal { width:min(730px, calc(100vw - 48px)); padding:0; overflow:hidden; background:var(--pm-surface); border:1px solid var(--pm-border); border-radius:18px; box-shadow:0 24px 64px rgba(0,0,0,.5); }
+[data-pm-surface="workshop"] .pm-ws-gesture { display:flex; flex-direction:column; flex:1; min-height:0; max-height:min(1040px, calc(100vh - 70px)); }
+[data-pm-surface="workshop"] .pm-ws-gesture-head { position:relative; flex:none; padding:24px 64px 18px 32px; border-bottom:1px solid var(--pm-border-soft); }
+[data-pm-surface="workshop"] .pm-ws-gesture-body { flex:1; min-height:0; overflow-y:auto; padding:0 32px 24px; }
+[data-pm-surface="workshop"] .pm-ws-gesture-eyebrow { display:flex; gap:10px; align-items:center; margin-bottom:10px; }
+[data-pm-surface="workshop"] .pm-ws-gesture h2 { font-size:19px; font-weight:650; margin:0 0 8px; letter-spacing:-0.01em; display:flex; align-items:center; gap:10px; color:var(--pm-text); }
+[data-pm-surface="workshop"] .pm-ws-gesture h2 svg { color:var(--pm-accent-hi); }
+[data-pm-surface="workshop"] .pm-ws-gesture-sub { font-size:13px; color:var(--pm-muted); line-height:1.6; margin:0; }
+[data-pm-surface="workshop"] .pm-ws-gesture-sub b { color:var(--pm-text-2); }
+[data-pm-surface="workshop"] .pm-ws-close-btn { position:absolute; top:18px; right:18px; width:34px; height:34px; display:grid; place-items:center; border-radius:9px; border:1px solid var(--pm-border); background:var(--pm-surface-2); color:var(--pm-dim); cursor:pointer; }
+[data-pm-surface="workshop"] .pm-ws-close-btn:hover { color:var(--pm-text); border-color:var(--pm-border-2); }
+[data-pm-surface="workshop"] .pm-ws-gesture-foot { flex:none; display:flex; align-items:center; gap:12px; margin:0; padding:16px 32px 20px; border-top:1px solid var(--pm-border-soft); background:var(--pm-surface); }
+[data-pm-surface="workshop"] .pm-ws-gesture-model { flex:1; min-width:0; display:flex; align-items:center; gap:10px; }
+[data-pm-surface="workshop"] .pm-ws-gesture-model .model-selector-label { flex:none; margin:0; color:var(--pm-dim); font:10px var(--pm-mono); letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
+[data-pm-surface="workshop"] .pm-ws-gesture-model .model-selector-trigger { display:flex; align-items:center; gap:7px; width:auto; min-width:0; max-width:260px; padding:8px 12px; border-radius:8px; font:600 11.5px var(--pm-mono); border:1px solid var(--pm-border); background:var(--pm-surface-2); color:var(--pm-text-2); cursor:pointer; white-space:nowrap; }
+[data-pm-surface="workshop"] .pm-ws-gesture-cancel { background:transparent; border:1px solid transparent; color:var(--pm-muted); border-radius:9px; padding:9px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:var(--pm-sans); white-space:nowrap; }
+[data-pm-surface="workshop"] .pm-ws-gesture-cancel:hover { color:var(--pm-text); }
+[data-pm-surface="workshop"] .pm-ws-gesture-commit { background:linear-gradient(180deg, var(--pm-accent-hi), var(--pm-accent-lo)); border:1px solid var(--pm-accent-lo); color:#fff; border-radius:9px; padding:9px 16px; font-size:13px; font-weight:600; cursor:pointer; font-family:var(--pm-sans); white-space:nowrap; }
+[data-pm-surface="workshop"] .pm-ws-gesture-commit:hover { filter:brightness(1.06); }
+
+/* ===== picker tabs (screenshot style: filled active block) ===== */
+.lgv2-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); border-bottom:1px solid var(--pm-border); margin-top:20px; }
+.lgv2-tabs > button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:10px 12px; border:0; background:transparent; color:var(--pm-dim); font:600 13px var(--pm-sans); cursor:pointer; border-radius:10px 10px 0 0; }
+.lgv2-tabs > button:hover { color:var(--pm-text-2); }
+.lgv2-tabs > button.is-on { background:linear-gradient(180deg, rgba(224,103,58,.24), rgba(224,103,58,.13)); color:var(--pm-accent-hi); }
+.lgv2-tabs > button span { min-width:20px; padding:1px 7px; border:1px solid var(--pm-border-2); border-radius:999px; color:var(--pm-muted); font:10px var(--pm-mono); }
+.lgv2-tabs > button.is-on span { border-color:var(--pm-accent-lo); color:var(--pm-accent-hi); }
+
+/* create panel */
+.lgv2-section-title { margin-top:14px; font:500 12px/1.5 var(--pm-sans); color:var(--pm-muted); }
+.lgv2-lookup { display:flex; gap:8px; margin-top:9px; }
+.lgv2-lookup input { flex:1; min-width:0; background:var(--pm-surface-2); border:1px solid var(--pm-border); border-radius:9px; color:var(--pm-text); font:13px var(--pm-sans); padding:10px 12px; outline:none; }
+.lgv2-lookup input:focus { border-color:var(--pm-accent); }
+.lgv2-lookup button { white-space:nowrap; font:600 12px var(--pm-sans); padding:0 14px; display:flex; align-items:center; gap:7px; border-radius:9px; border:1px solid var(--pm-border); background:var(--pm-surface-2); color:var(--pm-text-2); cursor:pointer; }
+.lgv2-lookup button:hover { border-color:var(--pm-border-2); color:var(--pm-text); }
+.lgv2-cap { font:10px var(--pm-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--pm-faint); line-height:1.7; }
+
+/* ===== library: locked frame, scroll-contained grid ===== */
+.lgv2-choose { display:flex; align-items:center; gap:9px; margin-top:14px; font:10.5px var(--pm-mono); letter-spacing:.14em; text-transform:uppercase; color:var(--pm-dim); }
+.lgv2-choose-pill { font:9.5px var(--pm-mono); letter-spacing:.05em; text-transform:none; color:var(--pm-dim); border:1px solid var(--pm-border); border-radius:999px; padding:2px 9px; white-space:nowrap; }
+.lgv2-lenswrap { margin-top:9px; border:1px solid var(--pm-border); border-radius:12px; background:var(--pm-inset); padding:9px; max-height:338px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--pm-border-2) transparent; }
+.lgv2-lenswrap::-webkit-scrollbar { width:8px; }
+.lgv2-lenswrap::-webkit-scrollbar-thumb { background:var(--pm-border-2); border-radius:999px; }
+.lgv2-lenses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.lgv2-lens { position:relative; min-width:0; min-height:80px; padding:16px 40px 13px 14px; background:var(--pm-surface); border:1px solid var(--pm-border); border-radius:10px; cursor:pointer; text-align:left; font-family:var(--pm-sans); }
+.lgv2-lens.has-term { padding-top:31px; }
+.lgv2-lens:hover { border-color:var(--pm-border-2); }
+.lgv2-lens.is-selected { background:var(--pm-accent-soft); border-color:rgba(224,103,58,.5); }
+.lgv2-lens > svg { position:absolute; top:13px; right:14px; color:var(--pm-accent-hi); opacity:.72; }
+.lgv2-lens.is-v1 > svg { opacity:.3; }
+.lgv2-lens-term { position:absolute; top:12px; left:14px; right:40px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--pm-accent-hi); font:9.5px var(--pm-mono); letter-spacing:.04em; }
+.lgv2-lens.is-v1 .lgv2-lens-term { color:var(--pm-dim); }
+.lgv2-lens-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--pm-text-2); font-size:13.5px; font-weight:600; }
+.lgv2-lens.is-selected .lgv2-lens-name { color:var(--pm-text); }
+.lgv2-lens.is-v1 .lgv2-lens-name { color:var(--pm-muted); }
+.lgv2-lens-words { font-family:var(--pm-mono); font-size:10px; color:var(--pm-faint); margin-top:4px; line-height:1.5; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lgv2-lens.is-selected .lgv2-lens-words { color:var(--pm-muted); }
+.lgv2-v1tag { font-family:var(--pm-mono); font-size:8.5px; font-style:normal; letter-spacing:.08em; color:var(--pm-red); border:1px solid rgba(239,125,102,.45); border-radius:999px; padding:1px 6px; margin-left:7px; text-transform:uppercase; vertical-align:1px; }
+.lgv2-note-v1 { margin-top:9px; font-size:11.5px; line-height:1.6; color:var(--pm-amber); border:1px solid rgba(226,178,74,.35); background:rgba(226,178,74,.07); border-radius:9px; padding:9px 12px; }
+.lgv2-note-v1 b { color:var(--pm-amber); font-weight:600; }
+.lgv2-note-v1 button { display:inline-flex; margin-left:6px; border:1px solid rgba(226,178,74,.45); background:transparent; color:var(--pm-amber); border-radius:7px; padding:3px 10px; font:600 10.5px var(--pm-sans); cursor:pointer; }
+.lgv2-note-v1 button:hover { background:rgba(226,178,74,.12); }
+.lgv2-note-ok { margin-top:9px; font-size:11.5px; line-height:1.6; color:var(--pm-green); border:1px solid rgba(111,201,138,.35); background:rgba(111,201,138,.06); border-radius:9px; padding:9px 12px; }
+.lgv2-note-ok b { font-weight:600; }
+.lgv2-note-dim { margin-top:9px; font:10.5px/1.7 var(--pm-mono); color:var(--pm-dim); padding:2px 2px 0; }
+
+/* ===== NEW: lens logic inspector (ADR §1) ===== */
+.lgv2-logicbox { margin-top:16px; background:var(--pm-inset); border:1px solid var(--pm-border-soft); border-radius:11px; padding:13px 14px; }
+.lgv2-logic-head { display:flex; align-items:center; gap:8px; }
+.lgv2-logic-cap { font:10.5px var(--pm-mono); letter-spacing:.14em; text-transform:uppercase; color:var(--pm-dim); }
+.lgv2-v2tag { font:9px var(--pm-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--pm-green); border:1px solid rgba(111,201,138,.4); border-radius:999px; padding:1px 7px; }
+.lgv2-logic-lens { margin-left:auto; font:10px var(--pm-mono); color:var(--pm-faint); text-align:right; }
+.lgv2-premise { margin:10px 0 0; font:italic 12.5px/1.65 var(--pm-sans); color:var(--pm-text-2); }
+.lgv2-ltabs { display:flex; gap:4px; align-items:center; margin-top:11px; padding-top:10px; border-top:1px solid var(--pm-border-soft); flex-wrap:wrap; }
+.lgv2-ltabs button, .lgv2-ftabs button { font:10px var(--pm-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--pm-dim); background:none; border:1px solid transparent; border-radius:7px; padding:5px 10px; cursor:pointer; }
+.lgv2-ltabs button:hover, .lgv2-ftabs button:hover { color:var(--pm-text-2); }
+.lgv2-ltabs button.is-on, .lgv2-ftabs button.is-on { color:var(--pm-accent-hi); border-color:rgba(224,103,58,.45); background:rgba(224,103,58,.08); }
+.lgv2-logic-body { margin-top:9px; max-height:242px; overflow-y:auto; padding-right:6px; scrollbar-width:thin; scrollbar-color:var(--pm-border-2) transparent; }
+.lgv2-logic-body::-webkit-scrollbar { width:8px; }
+.lgv2-logic-body::-webkit-scrollbar-thumb { background:var(--pm-border-2); border-radius:999px; }
+.lgv2-lcap { font:9.5px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-accent-hi); margin:2px 0 5px; }
+.lgv2-att { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 18px; }
+.lgv2-att .is-bg + .lgv2-lcap, .lgv2-att div:last-child .lgv2-lcap { color:var(--pm-dim); }
+.lgv2-list { margin:0; padding:0; list-style:none; }
+.lgv2-list li { position:relative; padding:3px 0 3px 14px; font-size:11.5px; line-height:1.55; color:var(--pm-text-2); }
+.lgv2-list li::before { content:""; position:absolute; left:1px; top:10px; width:5px; height:5px; border-radius:50%; background:var(--pm-accent-lo); }
+.lgv2-list.is-bg li { color:var(--pm-dim); }
+.lgv2-list.is-bg li::before { background:var(--pm-border-2); }
+.lgv2-list.is-guard li { color:var(--pm-text-2); }
+.lgv2-list.is-guard li::before { background:var(--pm-amber); border-radius:1px; height:2px; top:12px; width:7px; }
+.lgv2-axis { display:flex; align-items:center; gap:12px; padding:7px 0; border-bottom:1px solid var(--pm-border-soft); }
+.lgv2-axis:last-child { border-bottom:0; }
+.lgv2-axis-name { flex:none; width:118px; font-size:12px; font-weight:600; color:var(--pm-text-2); }
+.lgv2-axis-track { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
+.lgv2-axis-track em { font:normal 10px var(--pm-mono); color:var(--pm-muted); background:var(--pm-surface-2); border:1px solid var(--pm-border); border-radius:999px; padding:2px 9px; white-space:nowrap; }
+.lgv2-axis-track em:last-child { color:var(--pm-accent-hi); border-color:rgba(224,103,58,.4); background:var(--pm-accent-soft); }
+.lgv2-axis-track i { flex:1; height:0; border-top:1px dashed var(--pm-border-2); }
+.lgv2-role { display:flex; gap:10px; align-items:baseline; padding:6px 0; border-bottom:1px solid var(--pm-border-soft); }
+.lgv2-role:last-child { border-bottom:0; }
+.lgv2-role em { flex:none; width:104px; font:normal 10px var(--pm-mono); letter-spacing:.05em; text-transform:uppercase; color:var(--pm-accent-hi); }
+.lgv2-role span { font-size:11.5px; line-height:1.55; color:var(--pm-text-2); }
+.lgv2-dyn { padding:8px 0 9px; border-bottom:1px solid var(--pm-border-soft); }
+.lgv2-dyn:last-child { border-bottom:0; }
+.lgv2-dyn-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.lgv2-dyn-head b { font-size:12.5px; font-weight:600; color:var(--pm-text); }
+.lgv2-dyn-head span { font:10px var(--pm-mono); color:var(--pm-dim); }
+.lgv2-dyn-line { display:flex; gap:8px; margin-top:4px; font-size:11.5px; line-height:1.55; color:var(--pm-text-2); }
+.lgv2-dyn-line i { flex:none; width:48px; padding-top:2px; font:normal 9px var(--pm-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--pm-faint); font-style:normal; }
+.lgv2-dyn-line:last-child { color:var(--pm-muted); }
+.lgv2-fcap { font:9px var(--pm-mono); letter-spacing:.08em; text-transform:uppercase; color:var(--pm-faint); margin-top:10px; padding-top:8px; border-top:1px solid var(--pm-border-soft); line-height:1.7; }
+
+/* ===== sliders (screenshot: ring thumb, caps label + orange value) ===== */
+.lgv2-slider { display:block; margin-top:18px; }
+.lgv2-slider > span { display:flex; align-items:baseline; gap:8px; font:10.5px var(--pm-mono); letter-spacing:.14em; text-transform:uppercase; color:var(--pm-dim); margin-bottom:9px; }
+.lgv2-slider > span b { margin-left:auto; color:var(--pm-accent-hi); letter-spacing:.03em; text-transform:none; font-size:11.5px; font-weight:400; }
+.lgv2-slider input { width:100%; -webkit-appearance:none; appearance:none; height:4px; border-radius:999px; background:var(--pm-surface-3); outline:none; cursor:pointer; }
+.lgv2-slider input::-webkit-slider-thumb { -webkit-appearance:none; width:17px; height:17px; border-radius:50%; background:var(--pm-surface); border:4px solid var(--pm-accent-hi); box-shadow:0 0 0 1px rgba(224,103,58,.3); }
+.lgv2-slider input::-moz-range-thumb { width:9px; height:9px; border-radius:50%; background:var(--pm-surface); border:4px solid var(--pm-accent-hi); }
+
+/* metaphor pull toggle row */
+.lgv2-toggle-row { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; background:var(--pm-surface); border:1px solid var(--pm-border); border-radius:11px; margin-top:16px; }
+.lgv2-toggle-row > div { flex:1; }
+.lgv2-toggle-row > div b { display:block; font-size:13px; font-weight:600; color:var(--pm-text); }
+.lgv2-toggle-row > div span { display:block; font-size:11.5px; color:var(--pm-dim); line-height:1.55; margin-top:3px; }
+.lgv2-toggle-row > button { flex:none; width:38px; height:22px; border-radius:999px; background:var(--pm-surface-3); border:1px solid var(--pm-border-2); position:relative; cursor:pointer; transition:background .15s; margin-top:2px; padding:0; }
+.lgv2-toggle-row > button i { position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--pm-muted); transition:left .15s, background .15s; }
+.lgv2-toggle-row > button.is-on { background:var(--pm-accent); border-color:var(--pm-accent-lo); }
+.lgv2-toggle-row > button.is-on i { left:18px; background:#fff; }
+
+/* ===== lexical realization fieldbox ===== */
+.lgv2-fieldbox { margin-top:16px; background:var(--pm-inset); border:1px solid var(--pm-border-soft); border-radius:11px; padding:12px 14px; }
+.lgv2-ftabs { display:flex; gap:4px; align-items:flex-start; margin-bottom:8px; }
+.lgv2-ftabs > span { margin-left:auto; font:10px/1.5 var(--pm-mono); color:var(--pm-faint); text-align:right; max-width:180px; }
+.lgv2-pos { display:flex; gap:5px; margin:2px 0 4px; }
+.lgv2-pos button { font:9.5px var(--pm-mono); color:var(--pm-faint); background:var(--pm-surface-2); border:1px solid var(--pm-border-soft); border-radius:999px; padding:3px 10px; cursor:pointer; text-transform:uppercase; letter-spacing:.06em; }
+.lgv2-pos button.is-on { color:var(--pm-text-2); border-color:var(--pm-border-2); background:var(--pm-surface-3); }
+.lgv2-degree { display:flex; gap:9px; align-items:flex-start; margin-top:8px; }
+.lgv2-degree > span { flex:none; font:10px var(--pm-mono); color:var(--pm-dim); width:20px; padding-top:4px; }
+.lgv2-degree > div { display:flex; flex-wrap:wrap; gap:6px; }
+.lgv2-degree em { font:normal 11px var(--pm-mono); color:var(--pm-text-2); background:var(--pm-surface-2); border:1px solid var(--pm-border); border-radius:999px; padding:3px 10px; white-space:nowrap; }
+.lgv2-metaphor { margin-top:10px; padding-top:9px; border-top:1px dashed var(--pm-border-soft); font-size:12px; font-style:italic; color:var(--pm-muted); line-height:1.55; }
+.lgv2-metaphor b { font:9px var(--pm-mono); font-style:normal; color:var(--pm-faint); letter-spacing:.1em; text-transform:uppercase; margin-right:8px; }
+.lgv2-gradient { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:4px; }
+.lgv2-gradient em { font:normal 11px var(--pm-mono); color:var(--pm-text-2); background:var(--pm-surface-2); border:1px solid var(--pm-border); border-radius:999px; padding:3px 10px; white-space:nowrap; }
+.lgv2-gradient em:first-child { color:var(--pm-dim); }
+.lgv2-gradient em:last-of-type { color:var(--pm-accent-hi); border-color:rgba(224,103,58,.4); background:var(--pm-accent-soft); }
+.lgv2-gradient span { color:var(--pm-faint); font-size:10px; }
+.lgv2-gradcap { font:10px var(--pm-mono); color:var(--pm-dim); margin-top:10px; }
+.lgv2-subs { width:100%; border-collapse:collapse; margin-top:2px; font-size:12px; }
+.lgv2-subs th { font:600 9px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-faint); text-align:left; padding:4px 8px; border-bottom:1px solid var(--pm-border-soft); white-space:nowrap; }
+.lgv2-subs td { padding:6px 8px; border-bottom:1px solid var(--pm-border-soft); color:var(--pm-muted); }
+.lgv2-subs td:first-child { color:var(--pm-dim); }
+.lgv2-subs td:nth-child(2) { color:var(--pm-text); font-style:italic; }
+.lgv2-subs tr:last-child td { border-bottom:0; }
+.lgv2-cliche { display:flex; gap:9px; align-items:baseline; font-size:12px; line-height:1.5; padding:6px 0; border-bottom:1px solid var(--pm-border-soft); }
+.lgv2-cliche:last-child { border-bottom:0; }
+.lgv2-cliche s { color:var(--pm-dim); text-decoration-color:rgba(224,90,78,.55); white-space:nowrap; }
+.lgv2-cliche span { color:var(--pm-faint); font-size:10px; flex:none; }
+.lgv2-cliche em { color:var(--pm-text-2); }
+
+/* ===== preview: ADR §5 composite ===== */
+.lgv2-preview { margin-top:16px; background:var(--pm-inset); border:1px solid var(--pm-border); border-left:3px solid var(--pm-accent); border-radius:10px; padding:12px 16px 14px; }
+.lgv2-prevcap { font:10px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-dim); margin-bottom:10px; }
+.lgv2-prevlabel { font:10px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-accent-hi); margin:2px 0 5px; }
+.lgv2-preview textarea { width:100%; min-height:112px; max-height:280px; padding:2px 4px; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--pm-text-2); font:italic 13px/1.7 var(--pm-sans); resize:vertical; cursor:text; }
+.lgv2-preview textarea:focus { outline:none; border-color:var(--pm-accent-lo); background:var(--pm-surface-2); }
+.lgv2-reading { margin:12px 0; background:var(--pm-surface); border:1px solid var(--pm-border-soft); border-radius:9px; padding:10px 13px 12px; }
+.lgv2-readcap { font:9.5px var(--pm-mono); letter-spacing:.12em; text-transform:uppercase; color:var(--pm-amber); margin-bottom:7px; }
+.lgv2-posrow { padding:4px 0; border-bottom:1px solid var(--pm-border-soft); font-size:11.5px; line-height:1.6; }
+.lgv2-posrows .lgv2-posrow:last-child { border-bottom:0; }
+.lgv2-posrow b { color:var(--pm-text); font-weight:600; }
+.lgv2-posrow .arr { color:var(--pm-faint); margin:0 6px; }
+.lgv2-posrow em { font:normal 9.5px var(--pm-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--pm-accent-hi); border:1px solid rgba(224,103,58,.4); border-radius:999px; padding:1px 8px; font-style:normal; }
+.lgv2-posrow .note { color:var(--pm-dim); margin-left:6px; }
+.lgv2-readrow { display:flex; gap:10px; align-items:baseline; margin-top:9px; padding-top:8px; border-top:1px solid var(--pm-border-soft); flex-wrap:wrap; }
+.lgv2-readrow > i { flex:none; font:normal 9.5px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-faint); font-style:normal; width:118px; }
+.lgv2-dynchip { font:600 11px var(--pm-sans); color:var(--pm-accent-hi); background:var(--pm-accent-soft); border:1px solid rgba(224,103,58,.45); border-radius:999px; padding:2px 10px; white-space:nowrap; }
+.lgv2-readrow .mv { font:10px var(--pm-mono); color:var(--pm-dim); }
+.lgv2-readrow p { flex:1; min-width:200px; margin:0; font-size:11.5px; line-height:1.6; color:var(--pm-text-2); }
+.lgv2-after { font:italic 13px/1.7 var(--pm-sans); color:var(--pm-text-2); }
+.lgv2-skel { display:flex; flex-direction:column; gap:8px; padding:4px 0; }
+.lgv2-skel i { display:block; height:9px; border-radius:999px; background:linear-gradient(90deg, var(--pm-surface-2) 25%, var(--pm-surface-3) 50%, var(--pm-surface-2) 75%); background-size:200% 100%; animation:lgv2-shimmer 1.25s ease-in-out infinite; }
+.lgv2-skel i:nth-child(2) { width:92%; }
+.lgv2-skel i:nth-child(3) { width:68%; }
+@keyframes lgv2-shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+
+/* preview button + disclosure */
+.lgv2-preview-button { width:100%; margin-top:16px; font:600 12.5px var(--pm-sans); min-height:42px; padding:0 14px; display:flex; align-items:center; justify-content:center; gap:8px; border-radius:9px; border:1px solid var(--pm-border); background:var(--pm-surface-2); color:var(--pm-text-2); cursor:pointer; }
+.lgv2-preview-button:hover { border-color:var(--pm-border-2); color:var(--pm-text); }
+.lgv2-disclosure { margin-top:12px; border:1px solid var(--pm-border); border-radius:9px; background:var(--pm-surface-2); }
+.lgv2-disclosure summary { list-style:none; padding:11px 14px; cursor:pointer; font:10.5px var(--pm-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--pm-muted); }
+.lgv2-disclosure summary::-webkit-details-marker { display:none; }
+.lgv2-disclosure summary::before { content:"\25B6"; font-size:8px; margin-right:9px; color:var(--pm-dim); }
+.lgv2-disclosure[open] summary::before { content:"\25BC"; }
+.lgv2-disclosure pre { margin:0 10px 10px; padding:12px; border:1px solid var(--pm-border-soft); border-radius:7px; background:var(--pm-inset); white-space:pre-wrap; overflow-wrap:anywhere; font:10.5px/1.65 var(--pm-mono); color:var(--pm-muted); max-height:300px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--pm-border-2) transparent; }
+.lgv2-disclosure pre::-webkit-scrollbar { width:8px; }
+.lgv2-disclosure pre::-webkit-scrollbar-thumb { background:var(--pm-border-2); border-radius:999px; }
+</style>
+</head>
+<body>
+
+<div class="doc-note">
+  <b>Lexical Gravity V2 — interpretive grammar (ADR 2026-08-01).</b> Base: the 2026-08-06 live sync + screenshots (screenshots win on variance). New here: a <b>Lens logic</b> inspector (premise · attention · axes · roles · dynamics · guardrails) above the realization controls; the library grid is frame-locked and scroll-contained, with v1 lenses reported incompatible + a regeneration action; the preview now returns the ADR §5 composite — positioning, selected dynamic, open entailment, then the rewrite; the directive frame is revision 2 with the fixed ordering. All three ADR fixtures are live — switch lenses in the Library to stress-test legibility (Streetball is the irregular one).
+</div>
+
+<div data-pm-surface="workshop" class="stage">
+
+  <div class="stage-label">Standing rail — above the Workshop composer</div>
+  <div class="pm-ws-standing-rail" aria-label="Active prose directives">
+    <div class="pm-ws-standing-active">
+      <span class="pm-ws-standing-pulse" aria-hidden="true"></span>
+      <b>Lexical Gravity</b>
+      <span class="pm-ws-standing-config">photography · v2 grammar · 60% · reach 2°</span>
+      <span class="pm-ws-standing-spacer"></span>
+      <button type="button">Edit</button>
+      <button type="button" class="pm-ws-standing-kill" title="Remove Lexical Gravity" aria-label="Remove Lexical Gravity">
+        <svg class="icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="stage-label">In-thread "shifted" marker</div>
+  <button type="button" class="pm-ws-standing-marker" disabled style="margin:0 0 20px;">
+    <span></span> lexical gravity shifted photography → music
+  </button>
+
+  <div class="stage-label">Install / edit sheet (WorkshopLexicalGravityModal.tsx) — v2</div>
+  <div class="modal-wrap">
+  <div class="pm-ws-gesture-modal">
+    <div class="pm-ws-gesture pm-ws-lg">
+      <header class="pm-ws-gesture-head">
+        <div class="pm-ws-eyebrow pm-ws-gesture-eyebrow">
+          Widget <span class="pm-ws-sb-railtag pm-ws-sb-railtag-standing">standing · prose directive</span>
+        </div>
+        <h2>
+          <svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><circle cx="19" cy="5" r="2"></circle><circle cx="5" cy="19" r="2"></circle><path d="M10.4 21.9a10 10 0 0 0 9.9-15.4M13.6 2.1a10 10 0 0 0-9.9 15.4"></path></svg>
+          Lexical Gravity
+        </h2>
+        <p class="pm-ws-gesture-sub">
+          Pull the passage’s lexis toward an interpretive lens. Installs a <b>passage-scoped directive</b> consulted only when prose is written — a knob on the <b>work</b>, never on the participant.
+        </p>
+        <button type="button" class="pm-ws-close-btn" aria-label="Close Lexical Gravity">
+          <svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </header>
+
+      <div class="pm-ws-gesture-body pm-ws-lg-body">
+        <div class="lgv2-tabs" role="tablist" aria-label="Choose a lens source">
+          <button type="button" role="tab" aria-selected="false" id="lg-tab-create" onclick="lgSwitchTab('create')">
+            <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>
+            Create New
+          </button>
+          <button type="button" role="tab" aria-selected="true" class="is-on" id="lg-tab-library" onclick="lgSwitchTab('library')">
+            <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><circle cx="19" cy="5" r="2"></circle><circle cx="5" cy="19" r="2"></circle><path d="M10.4 21.9a10 10 0 0 0 9.9-15.4M13.6 2.1a10 10 0 0 0-9.9 15.4"></path></svg>
+            Library <span id="lgCount">15</span>
+          </button>
+        </div>
+
+        <div id="lg-panel-create" role="tabpanel" style="display:none;">
+          <div class="lgv2-section-title">Build a lens from any comparison, subject, or field.</div>
+          <div class="lgv2-lookup">
+            <input placeholder="Try “code vs. prose”…" />
+            <button type="button">
+              <svg class="icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>
+              Build lens
+            </button>
+          </div>
+          <div class="lgv2-cap" style="margin-top:9px;">drafts arrive as v2 grammars — premise, attention, axes, roles, dynamics, guardrails, then the word field</div>
+        </div>
+
+        <div id="lg-panel-library" role="tabpanel">
+          <div class="lgv2-choose">Choose a lens <span class="lgv2-choose-pill">built-ins + project lenses · blending is Sprint 04</span></div>
+          <div class="lgv2-lenswrap"><div class="lgv2-lenses" id="lgLenses"></div></div>
+          <div id="lgLensNote"></div>
+        </div>
+
+        <div class="lgv2-logicbox">
+          <div class="lgv2-logic-head">
+            <span class="lgv2-logic-cap">Lens logic</span>
+            <span class="lgv2-v2tag">v2</span>
+            <span class="lgv2-logic-lens" id="lgLogicName">photography</span>
+          </div>
+          <p class="lgv2-premise" id="lgPremise"></p>
+          <div class="lgv2-ltabs" id="lgLtabs" role="tablist" aria-label="Lens logic sections">
+            <button type="button" data-t="attention" class="is-on">Attention</button>
+            <button type="button" data-t="axes">Axes</button>
+            <button type="button" data-t="roles">Roles</button>
+            <button type="button" data-t="dynamics">Dynamics</button>
+            <button type="button" data-t="guardrails">Guardrails</button>
+          </div>
+          <div class="lgv2-logic-body" id="lgLogicBody"></div>
+          <div class="lgv2-fcap">interpretive grammar — roles &amp; axes map to the passage at prose time; nothing here stores a character</div>
+        </div>
+
+        <label class="lgv2-slider">
+          <span>Reach <b id="lgReachVal">2° · core + adjacent</b></span>
+          <input id="lgReach" type="range" min="1" max="3" step="1" value="2" />
+        </label>
+
+        <div class="lgv2-toggle-row">
+          <div><b>Metaphor pull</b><span>Let images cross domains — not just word choice but figuration drawn through the lens. The interpretive grammar stays active either way.</span></div>
+          <button type="button" id="lgMet" role="switch" aria-checked="false"><i></i></button>
+        </div>
+
+        <div class="lgv2-fieldbox">
+          <div class="lgv2-ftabs" id="lgFtabs" role="tablist" aria-label="Lexical realization layer">
+            <button type="button" data-f="field" class="is-on">Word field</button>
+            <button type="button" data-f="gradient">Gradient</button>
+            <button type="button" data-f="subs">Substitutions</button>
+            <button type="button" data-f="cliches">Clichés</button>
+            <span id="lgFieldLens">photography</span>
+          </div>
+          <div id="lgFieldBody"></div>
+          <div class="lgv2-fcap">lexical realization layer — deterministic scaffold, no model call, redrawn instantly</div>
+        </div>
+
+        <div class="lgv2-preview">
+          <div class="lgv2-prevcap" id="lgPrevCap">one fast-tier call · sample pull at 60%</div>
+          <div class="lgv2-prevlabel">Before</div>
+          <textarea id="lgBefore" rows="7"></textarea>
+          <div class="lgv2-reading" id="lgReading"></div>
+          <div class="lgv2-prevlabel">After</div>
+          <div class="lgv2-after" id="lgAfter"></div>
+        </div>
+
+        <label class="lgv2-slider">
+          <span>Weight <b id="lgWeightVal">60% · forward</b></span>
+          <input id="lgWeight" type="range" min="0" max="100" step="5" value="60" />
+        </label>
+
+        <button type="button" class="lgv2-preview-button" id="lgPreviewBtn">
+          <svg class="icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg>
+          Preview again
+        </button>
+
+        <details class="lgv2-disclosure">
+          <summary>What the room is told</summary>
+          <pre id="lgDirective"></pre>
+        </details>
+      </div>
+
+      <footer class="pm-ws-gesture-foot">
+        <div class="pm-ws-gesture-model">
+          <span class="model-selector-label">Widget Model</span>
+          <button type="button" class="model-selector-trigger">GPT–5.6 Terra <svg class="icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>
+        </div>
+        <button type="button" class="pm-ws-gesture-cancel">Cancel</button>
+        <button type="button" class="pm-ws-gesture-commit">Install on passage</button>
+      </footer>
+    </div>
+  </div>
+  </div>
+</div>
+
+<script src="pm-gravity-v2.js"></script>
+</body>
+</html>
