@@ -1,7 +1,7 @@
 /* ============================================================
-   ASSUMED: the full tab's button tokens. Another lane adds these
-   to styles/fulltab/tokens.css
-   (.todo/tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md).
+   ASSUMED: the full tab's button tokens. Lane D1 added these
+   to styles/fulltab/tokens.css in #398
+   (.todo/archive/tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md).
    The values here are the sidebar's own mapping.
    ============================================================ */
 [data-pm-frame="fulltab"] {
