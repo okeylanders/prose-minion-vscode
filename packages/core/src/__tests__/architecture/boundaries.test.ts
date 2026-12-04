@@ -1251,7 +1251,7 @@ const WORKSHOP_LEGACY_OWNERSHIP_EXCEPTIONS:
 /** Session recall (ADR 2026-10-05): everything under it is capability code. */
 const WORKSHOP_RECALL_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'recall');
 const WORKSHOP_RECALL_MODULES = [
-  'WorkshopLiveRoomBookmarks.ts', 'WorkshopLiveRoomSearch.ts', 'WorkshopRecallRoomSearch.ts',
+  'WorkshopLiveRoomBookmarks.ts', 'WorkshopLiveRoomReactions.ts', 'WorkshopLiveRoomSearch.ts', 'WorkshopRecallRoomSearch.ts',
   'WorkshopRecallBookmarkList.ts',
   'WorkshopRecallBookmarkPage.ts',
   'WorkshopRecallBookmarkPager.ts',
@@ -1271,6 +1271,7 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallReadOperation.ts',
   'WorkshopRecallReadSection.ts',
   'WorkshopRecallReadWindow.ts',
+  'WorkshopRecallReactions.ts',
   'WorkshopRecallSavedTurn.ts',
   'WorkshopRecallScopeGate.ts',
   'WorkshopRecallSearchOperation.ts',
@@ -1299,7 +1300,7 @@ const RECALL_FORBIDDEN_MODULE = /(?:^|\/)(?:WorkshopRoomFrameRenderer|WorkshopTh
  * 2026-11-05 D1): recall never imports the session aggregate, or the host's
  * side of the port, even as a type.
  */
-const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomSearchReader)$/;
+const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomReactionReader|WorkshopLiveRoomSearchReader)$/;
 
 /**
  * Project memory's read path (ADR 2026-11-04 D10, D12, D13): capability
