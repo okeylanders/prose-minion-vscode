@@ -257,6 +257,16 @@ Touches:
 
 **Waits for:** slice 3. (O2–O5 decided, and the control's [design](../../features/feature-workshop-persona-opens-saved-session/design.md) approved, Okey, 2026-12-04.)
 
+**Sequencing with lane A (orchestrator, 2026-12-04):** D12's recall
+renderer change (`message {sessionId}/{turnId}` on saved hits and saved
+bookmarks) is done in this slice and not earlier, since lane A2's slice 3
+(#18's summary in `transcript.catalog` / `transcript.search`) and lane A1's
+slice 3 (`transcript.reactions`) change the same files. Merge
+`release/v2.18.0` into the epic before this slice; if A2's recall slice
+hasn't reached the release branch by then, tell the orchestrator before
+editing `WorkshopTranscriptRecallRenderer`, the recall prompt or its sync
+test.
+
 ### #70's drift
 
 13. **No recall result prints a `{sessionId}/{turnId}` ref** (the note's
