@@ -154,8 +154,12 @@ describe('one long row', () => {
     const { result, reads } = countLightboxPassageWork(build, READS_PER_INSTANCE * INSTANCES);
     return { passage: result, reads };
   };
-  /** The same cut on half the instances reads half as much, give or take a few reads. */
-  const halves = (full: number, half: number) => Math.abs(full - 2 * half) <= 64;
+  /**
+   * The same cut on half the instances reads half as much, give or take a few
+   * reads. Each cut must also read every instance's bounds at least once, so a
+   * counter that stopped counting (zero and zero halve too) fails here.
+   */
+  const halves = (full: number, half: number) => half >= INSTANCES / 2 - 1 && full >= INSTANCES - 1 && Math.abs(full - 2 * half) <= 64;
 
   const litIn = (rows: readonly LightboxPassageRow[]) =>
     new Set(lightboxSentenceRows(rows).flatMap((row) => row.sentences.flatMap((sentence) => sentence.segments.flatMap((segment) => segment.instances ?? [])))).size;
