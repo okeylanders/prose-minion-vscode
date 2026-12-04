@@ -146,7 +146,13 @@ describe('editing a summary from its row', () => {
     rerender({ actionPending: 'describe' });
     rerender({ actionPending: undefined });
     expect(screen.queryByRole('textbox', { name: 'Topics discussed' })).not.toBeNull();
+    jest.useFakeTimers();
     rerender({ actionPending: undefined, sessions: [row({ description: { topics: { text: 'The tea party.', by: 'writer', turnCount: 23, writtenAt: '2026-11-06T08:00:00.000Z' } } })] });
     expect(screen.queryByRole('textbox', { name: 'Topics discussed' })).toBeNull();
+    // Focus returns to the row's summary button, never to the page (release review P3-9).
+    act(() => { jest.runOnlyPendingTimers(); });
+    jest.useRealTimers();
+    expect((document.activeElement as HTMLElement | null)?.getAttribute('aria-label') ?? document.activeElement?.textContent)
+      .toMatch(/^Edit the summary of /);
   });
 });

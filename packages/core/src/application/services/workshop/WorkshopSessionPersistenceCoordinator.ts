@@ -1986,7 +1986,6 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
-  /** Commit the authoritative named checkpoint before its rolling mirror. */
   /** The room's description after the writer's topics (D2); the room's own when none were sent. Refuses text over the bound. */
   private descriptionAfterTopics(topics: string | undefined, now: string): WorkshopSessionDescription | undefined {
     if (topics === undefined) {
@@ -2018,6 +2017,7 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
+  /** Commit the authoritative named checkpoint before its rolling mirror. */
   private async updateActiveNamedSession(
     sessionId: string,
     title: string,

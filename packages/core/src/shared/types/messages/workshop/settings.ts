@@ -124,7 +124,10 @@ export const WORKSHOP_HELPER_DRAFTS_SETTING = Object.freeze({
   key: 'workshop.helperDrafts'
 });
 
-/** The key it was renamed from (#3's N3): read only by the app's one-time migration. */
+/**
+ * The key it was renamed from (#3's N3): read by the app's migration, and by
+ * `workshopHelperDraftsEnabled` while a copy is unfinished (PR #399 review).
+ */
 export const WORKSHOP_HELPER_DRAFTS_LEGACY_KEY = 'workshop.memory.helperDrafts';
 
 /** Only an explicit `false` turns drafting off; anything else reads as the default, on. */

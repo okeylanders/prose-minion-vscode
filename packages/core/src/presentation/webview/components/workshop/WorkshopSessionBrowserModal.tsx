@@ -315,9 +315,10 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
   React.useEffect(() => {
     if (saved.current !== undefined && actionPending !== 'describe' && heldTopics === saved.current) {
       saved.current = undefined;
-      setEditingSummary(false);
+      // Focus goes back to the row's summary button, as Cancel's does (release review P3-9).
+      closeSummary();
     }
-  }, [actionPending, heldTopics]);
+  }, [actionPending, closeSummary, heldTopics]);
   const focusIcon = WORKSHOP_PERSONA_FOCUS_ICONS[session.hostPersonaId];
 
   return (

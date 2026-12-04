@@ -231,7 +231,7 @@ One call returns both halves the Save session sheet drafts: the name's middle (#
 ### D8. One Workshop-wide setting: `proseMinion.workshop.helperDrafts`
 
 - **The rename** (#3's N3). `proseMinion.workshop.memory.helperDrafts` (shipped in v2.13.0 and v2.14.0) becomes `proseMinion.workshop.helperDrafts`, covering every automatic helper draft in the Workshop: the memory sheet's (D5) and the session sheets' (D7). Default `true`. Its description says a press still drafts.
-- **The migration runs once per activation,** in the app (`apps/vscode-extension/src/application/helperDraftsSettingMigration.ts`), at every level the old key is set: user, workspace and each workspace folder.
+- **The migration runs once per activation,** in the app (`apps/vscode-extension/src/application/settings/renamedSettingMigration.ts`, with `platform/vscode/VsCodeSettingLevels.ts`), at every level the old key is set: user and workspace. Both keys are window-scoped, so VS Code reads neither from a workspace folder's settings; the adapter still asks each folder, finds nothing to move there, and writes nothing (release review P3-3).
   - Where the new key is unset at that level, the old value is written there, so a writer who turned drafts off stays off.
   - Then the old key is removed at that level. A failed write leaves the old key where it was, and the next activation tries again.
   - The plan (which level gets which write) is pure and tested level by level; logs carry levels and counts, never a value.

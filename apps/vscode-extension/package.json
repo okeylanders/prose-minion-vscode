@@ -818,7 +818,7 @@
         "proseMinion.workshop.helperDrafts": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Let the helper draft in Workshop sheets as they open: a project memory's title, summary and kind when you save a message to memory, and a session's name and topics when you save or export an unnamed session. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheets yourself; **Draft again** and **Suggest a draft** still ask the helper when you press them."
+          "markdownDescription": "Let the helper draft in Workshop sheets as they open: a project memory's title, summary and kind when you save a message to memory. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheets yourself."
         },
         "proseMinion.workshop.memory.helperDrafts": {
           "type": "boolean",
