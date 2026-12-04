@@ -1,7 +1,7 @@
 # A Voice Model Reads the Passage Aloud: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design proposed, for Okey's review. No product code.
+**Status:** Design approved by Okey on 2026-12-03, with every recommendation in its questions table. No product code.
 **Feature:** [README](README.md) (#61). V1–V5 are open; this design recommends on V2–V5 and leaves V1's provider check to the note.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets.
 
@@ -331,13 +331,11 @@ sidebar or Settings is where to change it.
 - **Reduced motion:** the progress bar doesn't travel.
 - **Nothing plays by itself,** so a screen reader is never talked over.
 
-## Open questions
+## Questions, decided
 
-Each has my recommendation. V1 (which model, through which provider) is an
-engineering check and stays with the note; everything below assumes it finds
-one.
+Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. V1 (which model, through which provider) is an engineering check and stays open with the note; everything below assumes it finds one.
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | "Listen" writes an analysis and "Read aloud" plays sound. Is that pair clear enough? | **Keep "Read aloud" for audio, and rename Listen before 2.18 ships if you can:** "Rhythm reading" would free the listening word for the thing you hear. If Listen stays, each panel's first line carries the difference, as drawn. |
 | Q2 (V2) | Where does the audio live? | **The extension's workspace storage,** as the note leans. Each surface says "kept on this computer, outside your project". |
