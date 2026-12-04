@@ -113,7 +113,7 @@ async function openSheet(page, scenario) {
       await openSheet(page, scenario);
       const sheet = page.locator(scenario.sheet);
       await sheet.screenshot({ path: path.join(outDir, `${name}-${width}.png`) });
-      const value = await page.evaluate((selector) => document.querySelector(`${selector} input`)?.value, scenario.sheet);
+      const value = await page.evaluate((selector) => document.querySelector(`${selector} input:not([type=radio]):not([type=checkbox])`)?.value, scenario.sheet);
       const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       console.log(JSON.stringify({ name, width, value, horizontalScroll }));
       await page.close();
