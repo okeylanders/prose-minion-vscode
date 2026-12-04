@@ -116,6 +116,15 @@ describe('WorkshopSessionDraftHandler (ADR 2026-12-04 D7; ADR 2026-11-05 amendme
     expect(posted[1]).toEqual(expect.objectContaining({ requestId: 'draft-2', outcome: 'drafted' }));
   });
 
+  it('keeps the writer\'s opt-out while the rename\'s copy is unfinished: the old key\'s false makes no call on opening', async () => {
+    const { ask, run, posted, settings } = setup();
+    settings.get.mockImplementation(((_section: string, key: string) => (key === 'workshop.memory.helperDrafts' ? false : undefined)) as never);
+    settings.levelOf.mockImplementation(((_section: string, key: string) => (key === 'workshop.memory.helperDrafts' ? 'user' : 'default')) as never);
+    await ask({});
+    expect(run).not.toHaveBeenCalled();
+    expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'off' }]);
+  });
+
   it('drafts nothing on opening a named room (N4), but a press drafts it', async () => {
     const { ask, run, posted } = setup({ named: 'saved-alice' });
     await ask({});

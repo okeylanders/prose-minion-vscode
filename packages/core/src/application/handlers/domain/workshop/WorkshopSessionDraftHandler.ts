@@ -31,11 +31,13 @@ import type { HelperRunResult } from '@services/helper/HelperAgentService';
 import type { SessionDraft, SessionDraftInput } from '@services/helper/tasks/SessionDraftTask';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopSessionStateV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
-import type { LogSink, SettingsStore } from '@/platform';
+import type { LogSink } from '@/platform';
+import {
+  workshopHelperDraftsEnabled,
+  type WorkshopHelperDraftsSettings
+} from '@/application/services/workshop/WorkshopHelperDraftsSetting';
 import {
   MessageType,
-  WORKSHOP_HELPER_DRAFTS_SETTING,
-  coerceWorkshopHelperDrafts,
   type WorkshopExcerptSourceSnapshot,
   type WorkshopRoomStart,
   type WorkshopSessionDraftCancelMessage,
@@ -85,7 +87,7 @@ export interface WorkshopSessionDraftSessions {
 
 export interface WorkshopSessionDraftPorts {
   readonly helper: WorkshopSessionDraftHelper;
-  readonly settings: Pick<SettingsStore, 'get'>;
+  readonly settings: WorkshopHelperDraftsSettings;
   readonly now?: () => Date;
 }
 
@@ -170,7 +172,7 @@ export class WorkshopSessionDraftHandler {
       this.answer({ requestId, outcome: 'refused' }, 'room-changed');
       return;
     }
-    if (trigger === 'open' && !coerceWorkshopHelperDrafts(this.ports.settings.get<unknown>(WORKSHOP_HELPER_DRAFTS_SETTING.section, WORKSHOP_HELPER_DRAFTS_SETTING.key))) {
+    if (trigger === 'open' && !workshopHelperDraftsEnabled(this.ports.settings)) {
       this.answer({ requestId, outcome: 'off' });
       return;
     }
