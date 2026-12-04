@@ -20,6 +20,7 @@
  * *Alice*, with made-up ids.
  */
 import * as path from 'node:path';
+import { FileType } from '@/platform';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { STORED_FILE_CLAIM_LEASE_MS } from '@/infrastructure/storage/StoredFileClaims';
 import { gatesOn } from '@/__tests__/infrastructure/storage/storedFileGates';
@@ -139,6 +140,44 @@ describe('a staging directory that is not there counts as gone, whatever words t
       return remove(target, options);
     });
 
+    expect(await theirs.store.read(entry.memory.id)).toMatchObject({ kind: 'memory', entry: { memory: { pinned: false } } });
+    publish.open();
+
+    expect(await pinning).toEqual({ kind: 'failed' });
+    expect(text(fileSystem.files.get(filePath))).toBe(original);
+    expect(everyFile(fileSystem)).toEqual([entry.fileName]);
+  });
+});
+
+describe('a staging directory that cannot be listed is gone only when it does not stat either (#396 P3-1)', () => {
+  it('delete and listing both refused (EACCES, EPERM), the directory still standing: the claim stays and the memory is busy; once they clear, it recovers', async () => {
+    const { fileSystem, entry, filePath, original, publish, pinning, theirs } = await stalledPin();
+    const refused = { on: true };
+    const staging = (target: string) => refused.on && target.includes('.staging-a3');
+    const [remove, list, stat] = [fileSystem.delete.bind(fileSystem), fileSystem.readDirectory.bind(fileSystem), fileSystem.stat.bind(fileSystem)];
+    jest.spyOn(fileSystem, 'delete').mockImplementation(async (target, options) => {
+      if (staging(target)) {
+        throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+      }
+      return remove(target, options);
+    });
+    jest.spyOn(fileSystem, 'readDirectory').mockImplementation(async (target) => {
+      if (staging(target)) {
+        throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      }
+      return list(target);
+    });
+    // As a real file system does, a directory that stands stats; the memory one knows only files.
+    jest.spyOn(fileSystem, 'stat').mockImplementation(async (target) => {
+      const holds = [...fileSystem.files.keys()].some((file) => file.startsWith(`${target}/`));
+      return holds && target.includes('.staging-') ? { type: FileType.Directory, ctime: 0, mtime: 0, size: 0 } : stat(target);
+    });
+
+    expect(await theirs.store.read(entry.memory.id)).toEqual({ kind: 'busy' });
+    expect(fileSystem.files.has(filePath)).toBe(false);
+    expect([...fileSystem.files.keys()].filter((file) => file.includes('.staging-a3'))).toHaveLength(1);
+    expect(theirs.lines).toContain('[ProjectMemoryStore] A stalled rewrite\'s staging beside a memory file could not be cleared (EACCES); its claim is left as it is.');
+    refused.on = false;
     expect(await theirs.store.read(entry.memory.id)).toMatchObject({ kind: 'memory', entry: { memory: { pinned: false } } });
     publish.open();
 

@@ -1122,7 +1122,10 @@ still isn't told what became of its notes. That is a separate question
 
 ## Addendum 2026-12-04: the rewrite stages inside its claim
 
-**Status:** Proposed (2026-12-04), the stored-file rewrite fence
+**Status:** Proposed (2026-12-04). Its slices are merged into the epic
+(#388, #391), and the release review approved it on PR #396. Like this ADR
+itself, it is Accepted after the live pass, whose three checks are in the
+epic's `live-pass.md`. The stored-file rewrite fence
 ([epic](../../.todo/epics/epic-stored-file-rewrite-fence-2026-12-04/README.md),
 [runway](../../.todo/epics/epic-stored-file-rewrite-fence-2026-12-04/runway.md);
 closes [the tech-debt note](../../.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md)).
@@ -1168,9 +1171,11 @@ The pinned list was never exposed: it stages inside its own lock
     adds no folder read on the common path.
   - **Gone** means the delete succeeded, or its error says the path is
     missing. Otherwise the directory is listed, and it is gone only when it
-    holds nothing, or can't be listed. Providers word a missing path
-    differently: VS Code's file service says "Unable to delete nonexistent
-    file", which the message classifier doesn't know.
+    holds nothing. If it can't be listed, it is gone only when it doesn't
+    stat either; a directory that still stands keeps its claim, which reads
+    `busy` (PR #396, P3-1). Providers word a missing path differently: VS
+    Code's file service says "Unable to delete nonexistent file", which the
+    message classifier doesn't know.
 - **Why it fences.** A rename resolves its source when it runs. A writer
   stages before it claims, so once a recovery has cleared the staging, the
   writer never writes there again, and its publish finds no source.
@@ -1238,7 +1243,8 @@ clock is past the lease.
 - For boards, the recovery's own order: held between clearing and putting
   back, and held before clearing.
 - For memory, a staging that can't be cleared leaves the claim and reads
-  `busy` until it can. A missing directory reported in a provider's own
-  words still counts as gone.
+  `busy` until it can. That includes one whose delete and listing are both
+  refused while it still stats. A missing directory reported in a
+  provider's own words still counts as gone.
 
 Every existing claim, rewrite, delete and recovery test passes unchanged.

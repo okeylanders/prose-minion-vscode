@@ -430,9 +430,10 @@ export class StoredFileClaims {
       await this.fileSystem.delete(staging, { recursive: true });
       return true;
     } catch (error) {
-      // Gone when its error says so, or when it holds nothing to publish (or cannot be listed: not there, under any provider's words).
-      const left = isMissingFileSystemPathError(error) ? [] : await this.fileSystem.readDirectory(staging).catch(() => []);
-      if (left.length === 0) {
+      // Gone when its error says so, when it lists as empty, or, unlistable, when it does not stat either; else kept (#396 P3-1).
+      const left = isMissingFileSystemPathError(error) ? [] : await this.fileSystem.readDirectory(staging)
+        .catch(async () => ((await storedFileExists(this.fileSystem, staging)) ? undefined : []));
+      if (left?.length === 0) {
         return true;
       }
       this.log.appendLine(`${this.config.logPrefix} A stalled rewrite's staging beside ${this.logName(parts[1])} could not be cleared (${this.formatError(error)}); its claim is left as it is.`);
