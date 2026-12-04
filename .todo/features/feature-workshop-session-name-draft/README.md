@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-11-06
 **Status:** Designed on screen, with #18, on 2026-12-03, and approved by Okey that day with the design's recommendations as decisions. Ready to build: the [Helper Agent](#related) reached `main` with #243. A helper task under that ADR's D1, so it may need only a short amendment, not a new ADR.
+**Epic:** [epic-workshop-session-name-summary-2026-12-04](../../epics/epic-workshop-session-name-summary-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Priority:** Medium
 **Origin:** Okey, 2026-11-06
 
