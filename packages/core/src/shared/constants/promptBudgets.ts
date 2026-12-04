@@ -391,6 +391,12 @@ export interface PromptBudgets {
     itemsPerBatch: Readonly<{ words: number; bigrams: number; trigrams: number }>;
   }>;
   readonly workshopReplySplit: Readonly<{ maxParts: number; minPartCharacters: number }>;
+  /**
+   * A session's summary (ADR 2026-12-04 D1; design Q7): Topics discussed
+   * holds at most `topicsCharacters` UTF-16 code units, the writer's typing
+   * and the helper's draft alike.
+   */
+  readonly workshopSessionDescription: Readonly<{ topicsCharacters: number }>;
 
   readonly workshopTodoStatus: Readonly<{
     /** Changes one reply may make; a frame past them is dropped as `over-cap`. */
@@ -1087,6 +1093,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopTodos: { items: 12, characters: 12_000, headerAllowanceCharacters: 600 },
   categorySearch: { outputTokensPerBatch: 7500, itemsPerBatch: { words: 400, bigrams: 200, trigrams: 150 } },
   workshopReplySplit: WORKSHOP_REPLY_SPLIT_SHAPE,
+  workshopSessionDescription: { topicsCharacters: 600 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },

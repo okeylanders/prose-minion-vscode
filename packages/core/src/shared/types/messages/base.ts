@@ -291,8 +291,8 @@ export enum MessageType {
   WORKSHOP_MEMORY_DRAFT_REQUEST = 'workshop_memory_draft_request',
   WORKSHOP_MEMORY_DRAFT_RESULT = 'workshop_memory_draft_result',
   WORKSHOP_MEMORY_DRAFT_CANCEL = 'workshop_memory_draft_cancel',
-  WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING = 'workshop_request_memory_drafts_setting',
-  WORKSHOP_MEMORY_DRAFTS_SETTING = 'workshop_memory_drafts_setting',
+  WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING = 'workshop_request_helper_drafts_setting',
+  WORKSHOP_HELPER_DRAFTS_SETTING = 'workshop_helper_drafts_setting',
   // Workshop Project Memory: the manager (epic Slice 4b)
   WORKSHOP_MEMORY_LIST = 'workshop_memory_list',
   WORKSHOP_MEMORY_LISTING = 'workshop_memory_listing',
@@ -325,6 +325,7 @@ export enum MessageType {
   WORKSHOP_OPEN_SESSION = 'workshop_open_session',
   WORKSHOP_SET_MODEL_PIN = 'workshop_set_model_pin',
   WORKSHOP_RENAME_SESSION = 'workshop_rename_session',
+  WORKSHOP_SET_SESSION_DESCRIPTION = 'workshop_set_session_description',
   WORKSHOP_DUPLICATE_SESSION = 'workshop_duplicate_session',
   WORKSHOP_REVEAL_SESSION = 'workshop_reveal_session',
   WORKSHOP_DELETE_SESSION = 'workshop_delete_session',

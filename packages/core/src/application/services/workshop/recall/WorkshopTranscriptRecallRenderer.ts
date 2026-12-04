@@ -324,7 +324,9 @@ function catalogEntry(session: WorkshopRecallCatalogSession, ordinal: number, no
     `${ordinal}. ${recallQuoted(session.title)} · id ${recallLabel(session.sessionId)}`,
     `   Saved ${recallSavedAt(session.savedAt, session.timezone, now)}`,
     `   Host ${recallLabel(session.host)} · participants ${recallLabelList(session.participants, RECALL_PARTICIPANT_CHARACTERS)}`,
-    `   ${[...recallScopeLine(session.scope, session.excerptLabel), `last turn ${session.lastTurn}`].join(' · ')}`
+    `   ${[...recallScopeLine(session.scope, session.excerptLabel), `last turn ${session.lastTurn}`].join(' · ')}`,
+    // Shown whole (design Q7): the topics' own bound, never a label's.
+    ...(session.topics ? [`   Summary: ${recallQuoted(recallLabel(session.topics, PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters))}`] : [])
   ];
 }
 
@@ -369,6 +371,7 @@ function hitLine(hit: WorkshopRecallHit): string {
     const labels = [
       ...(hit.title ? [`title ${recallQuoted(hit.title)}`] : []),
       ...(hit.excerptLabel ? [`excerpt ${recallLabel(hit.excerptLabel)}`] : []),
+      ...(hit.summary ? [`summary ${recallQuoted(hit.summary)}`] : []),
       ...(hit.contextLabels.length > 0 ? [`context ${recallLabelList(hit.contextLabels, HIT_CONTEXT_LABEL_CHARACTERS)}`] : [])
     ];
     return `session labels: ${labels.join('; ')}`;

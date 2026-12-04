@@ -131,6 +131,25 @@ describe('ConfigurationHandler', () => {
     }
   );
 
+  it.each([true, false, 'false', 0, null])(
+    'saves the Workshop\'s Helper drafts switch only as a boolean (%s)',
+    async value => {
+      const update = jest.fn().mockResolvedValue(undefined);
+      const postMessage = jest.fn();
+      const built = new ConfigurationHandler({} as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+        { update } as never, {} as never, postMessage, { appendLine: jest.fn() } as never);
+      await built.handleUpdateSetting({ type: MessageType.UPDATE_SETTING, source: 'webview', timestamp: 0,
+        payload: { key: 'workshop.helperDrafts', value } } as never);
+      if (typeof value === 'boolean') {
+        expect(update).toHaveBeenCalledWith('proseMinion', 'workshop.helperDrafts', value);
+        expect(postMessage).not.toHaveBeenCalled();
+      } else {
+        expect(update).not.toHaveBeenCalled();
+        expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: MessageType.ERROR }));
+      }
+    }
+  );
+
   it('still refuses a Workshop setting it does not own', async () => {
     const update = jest.fn().mockResolvedValue(undefined);
     const postMessage = jest.fn();

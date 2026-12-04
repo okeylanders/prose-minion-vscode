@@ -80,6 +80,8 @@ export interface WorkshopRecallSessionHit extends WorkshopRecallHitRank {
   readonly title?: string;
   readonly excerptLabel?: string;
   readonly contextLabels: readonly string[];
+  /** The topics around their first match (ADR 2026-12-04 D6), when the summary matched. */
+  readonly summary?: string;
 }
 
 export type WorkshopRecallHit = WorkshopRecallTurnHit | WorkshopRecallSessionHit;
@@ -161,7 +163,12 @@ export function searchWorkshopRecallDocuments(
 export interface WorkshopRecallMatchLabels {
   readonly title: string;
   readonly excerptLabel?: string;
+  /** The session's topics: `<match>` reads them beside the title (ADR 2026-12-04 D6). */
+  readonly description?: { readonly topics: { readonly text: string } };
 }
+
+/** A summary hit shows this much of the topics around the match. */
+const SUMMARY_SNIPPET_CHARACTERS = 240;
 
 export interface WorkshopRecallSessionMatch<T> {
   /** Absent when nothing matched. */
@@ -187,7 +194,7 @@ export function matchWorkshopRecallSessions<T extends WorkshopRecallMatchLabels>
   const matcher = new QueryMatcher(query);
   const ranked = sessions.map((session) => ({
     session,
-    matchedTerms: matcher.rank(normalized([session.title, session.excerptLabel ?? ''].join('\n'))).matchedTerms
+    matchedTerms: matcher.rank(normalized([session.title, session.excerptLabel ?? '', session.description?.topics.text ?? ''].join('\n'))).matchedTerms
   }));
   const best = ranked.reduce((most, entry) => Math.max(most, entry.matchedTerms), 0);
   if (best === 0) {
@@ -235,7 +242,7 @@ function collectCandidates(
   const candidates: Candidate[] = [];
   documents.forEach((document, recency) => {
     const { header } = document;
-    const labels = [header.title, header.excerptLabel ?? '', ...header.contextLabels].join('\n');
+    const labels = [header.title, header.excerptLabel ?? '', ...header.contextLabels, header.topics ?? ''].join('\n');
     const sessionRank = matcher.rank(normalized(labels));
     if (sessionRank.matchedTerms > 0) {
       candidates.push({
@@ -257,7 +264,7 @@ function collectCandidates(
 
 /** A phrase spans one label, never the seam between two. */
 function labelPhrase(header: WorkshopRecallHeader, matcher: QueryMatcher): boolean {
-  return [header.title, header.excerptLabel ?? '', ...header.contextLabels]
+  return [header.title, header.excerptLabel ?? '', ...header.contextLabels, header.topics ?? '']
     .some((label) => matcher.rank(normalized(label)).phrase);
 }
 
@@ -312,7 +319,8 @@ function toHit(candidate: Candidate, matcher: QueryMatcher, snippetCharacters: n
       phrase: rank.phrase,
       ...(matches(header.title) ? { title: header.title } : {}),
       ...(header.excerptLabel && matches(header.excerptLabel) ? { excerptLabel: header.excerptLabel } : {}),
-      contextLabels: header.contextLabels.filter(matches)
+      contextLabels: header.contextLabels.filter(matches),
+      ...(header.topics && matches(header.topics) ? { summary: snippet(header.topics, matcher, SUMMARY_SNIPPET_CHARACTERS) } : {})
     };
   }
   return {
