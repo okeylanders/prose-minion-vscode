@@ -9,7 +9,7 @@
 | # | Item | Note | State |
 |---|---|---|---|
 | 68 | A To-dos screen in the sessions menu; the Decisions widget retired | [note](../../features/feature-workshop-todos-screen/README.md), [design](../../features/feature-workshop-todos-screen/design.md) | Decided: T1–T6, design Q1–Q6. |
-| 69 | A Reactions screen (a tab beside Bookmarks and To-dos), and `transcript.reactions` for personas | [note](../../features/feature-workshop-reactions-screen/README.md) | R1 decided. R2–R4 are leans put to Okey on 2026-12-04; slices 2 and 3 wait for his answer. |
+| 69 | A Reactions screen (a tab beside Bookmarks and To-dos), and `transcript.reactions` for personas | [note](../../features/feature-workshop-reactions-screen/README.md) | R1 decided. R2–R4 decided by Okey on 2026-12-04 (yes, as written). |
 
 ## Slices
 
