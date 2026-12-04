@@ -194,8 +194,9 @@ method may carry two gates. Window B's clock is past the lease.
 - (Memory) A staging that can't be cleared leaves the claim, which reads
   `busy` until it clears. A missing directory reported in a provider's own
   words ("Unable to delete nonexistent file") still counts as gone, once
-  it lists as empty, or can't be listed and doesn't stat. One whose delete
-  and listing are both refused while it still stats keeps its claim
-  (PR #396, P3-1).
+  it lists as empty, or can't be listed and its `stat` confirms it
+  missing. A delete and listing both refused keep the claim while the
+  directory still stats, or while its `stat` fails with EACCES or EIO
+  (PR #396, P3-1 and the re-review).
 
 Every existing claim, rewrite, delete and recovery test passes unchanged.

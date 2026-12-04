@@ -46,7 +46,7 @@
 
 import * as path from 'node:path';
 import type { FileSystem, LogSink } from '@/platform';
-import { isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
+import { isConfirmedMissingPathError, isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
 
 /**
  * How long a claim is live. A rewrite holds its claim for a few file
@@ -430,9 +430,9 @@ export class StoredFileClaims {
       await this.fileSystem.delete(staging, { recursive: true });
       return true;
     } catch (error) {
-      // Gone when its error says so, when it lists as empty, or, unlistable, when it does not stat either; else kept (#396 P3-1).
-      const left = isMissingFileSystemPathError(error) ? [] : await this.fileSystem.readDirectory(staging)
-        .catch(async () => ((await storedFileExists(this.fileSystem, staging)) ? undefined : []));
+      // Gone only when confirmed missing, or listed as empty; an unlistable one must stat as confirmed missing. Unknown keeps the claim (#396).
+      const left = isConfirmedMissingPathError(error) ? [] : await this.fileSystem.readDirectory(staging).catch(() => this.fileSystem.stat(staging)
+        .then(() => undefined, (statError: unknown) => (isConfirmedMissingPathError(statError) ? [] : undefined)));
       if (left?.length === 0) {
         return true;
       }

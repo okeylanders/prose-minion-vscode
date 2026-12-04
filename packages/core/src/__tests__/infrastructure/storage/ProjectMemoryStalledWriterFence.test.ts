@@ -186,3 +186,73 @@ describe('a staging directory that cannot be listed is gone only when it does no
     expect(everyFile(fileSystem)).toEqual([entry.fileName]);
   });
 });
+
+describe('a staging directory\'s stat must confirm it missing; any other error keeps the claim (#396 re-review)', () => {
+  /** A's claim recovered by B while the staging's delete and listing are refused, and its stat answers `statError` (or stands when undefined). */
+  async function refusedThenStat(statError: () => Error) {
+    const stalled = await stalledPin();
+    const { fileSystem } = stalled;
+    const refused = { on: true };
+    const staging = (target: string) => refused.on && target.includes('.staging-a3');
+    const [remove, list, stat] = [fileSystem.delete.bind(fileSystem), fileSystem.readDirectory.bind(fileSystem), fileSystem.stat.bind(fileSystem)];
+    jest.spyOn(fileSystem, 'delete').mockImplementation(async (target, options) => {
+      if (staging(target)) {
+        throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+      }
+      return remove(target, options);
+    });
+    jest.spyOn(fileSystem, 'readDirectory').mockImplementation(async (target) => {
+      if (staging(target)) {
+        throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+      }
+      return list(target);
+    });
+    jest.spyOn(fileSystem, 'stat').mockImplementation(async (target) => {
+      if (staging(target)) {
+        throw statError();
+      }
+      return stat(target);
+    });
+    return { ...stalled, refused };
+  }
+
+  it.each([
+    ['EACCES', () => Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })],
+    ['EIO', () => Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })]
+  ])('a stat that fails with %s leaves the claim and the stored file unchanged, and the memory busy', async (_name, statError) => {
+    const { fileSystem, entry, filePath, original, publish, pinning, theirs, refused } = await refusedThenStat(statError);
+    const claims = () => [...fileSystem.files.keys()].filter((file) => /\.claim-\d{13}-a3$/.test(file));
+    const [claimed] = claims();
+    const claimedBytes = text(fileSystem.files.get(claimed));
+
+    expect(await theirs.store.read(entry.memory.id)).toEqual({ kind: 'busy' });
+    expect(claims()).toEqual([claimed]);
+    expect(text(fileSystem.files.get(claimed))).toBe(claimedBytes);
+    expect(fileSystem.files.has(filePath)).toBe(false);
+    expect([...fileSystem.files.keys()].filter((file) => file.includes('.staging-a3'))).toHaveLength(1);
+    refused.on = false;
+    expect(await theirs.store.read(entry.memory.id)).toMatchObject({ kind: 'memory', entry: { memory: { pinned: false } } });
+    publish.open();
+
+    expect(await pinning).toEqual({ kind: 'failed' });
+    expect(text(fileSystem.files.get(filePath))).toBe(original);
+    expect(everyFile(fileSystem)).toEqual([entry.fileName]);
+  });
+
+  it('a stat that confirms the directory missing in VS Code\'s shape (code FileNotFound, a message the classifier does not know) recovers the claim', async () => {
+    const { fileSystem, entry, filePath, original, publish, pinning, theirs } = await refusedThenStat(() => {
+      // The directory is really gone first; VS Code's FileSystemError carries the code, not the classifier's words.
+      for (const file of [...fileSystem.files.keys()].filter((key) => key.includes('.staging-a3'))) {
+        fileSystem.files.delete(file);
+      }
+      return Object.assign(new Error('Unable to resolve nonexistent file'), { code: 'FileNotFound' });
+    });
+
+    expect(await theirs.store.read(entry.memory.id)).toMatchObject({ kind: 'memory', entry: { memory: { pinned: false } } });
+    publish.open();
+
+    expect(await pinning).toEqual({ kind: 'failed' });
+    expect(text(fileSystem.files.get(filePath))).toBe(original);
+    expect(everyFile(fileSystem)).toEqual([entry.fileName]);
+  });
+});

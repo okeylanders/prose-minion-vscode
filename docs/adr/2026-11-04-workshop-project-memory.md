@@ -1169,13 +1169,16 @@ The pinned list was never exposed: it stages inside its own lock
     reads `busy`.
   - Settling deletes the directory by the name derived from the claim. It
     adds no folder read on the common path.
-  - **Gone** means the delete succeeded, or its error says the path is
+  - **Gone** means the delete succeeded, or its error confirms the path
     missing. Otherwise the directory is listed, and it is gone only when it
-    holds nothing. If it can't be listed, it is gone only when it doesn't
-    stat either; a directory that still stands keeps its claim, which reads
-    `busy` (PR #396, P3-1). Providers word a missing path differently: VS
-    Code's file service says "Unable to delete nonexistent file", which the
-    message classifier doesn't know.
+    holds nothing. If it can't be listed, it is gone only when its `stat`
+    confirms it missing too. Any other outcome is unknown: the claim stays,
+    and the file reads `busy` (PR #396, P3-1 and the re-review).
+  - **Confirmed missing** is `isConfirmedMissingPathError`: the message
+    classifier's words, or a host's not-found code. That is Node's `ENOENT`,
+    or the `FileNotFound` on VS Code's `FileSystemError`, whose messages
+    ("Unable to delete nonexistent file", "Unable to resolve nonexistent
+    file") the classifier doesn't know.
 - **Why it fences.** A rename resolves its source when it runs. A writer
   stages before it claims, so once a recovery has cleared the staging, the
   writer never writes there again, and its publish finds no source.
@@ -1244,7 +1247,8 @@ clock is past the lease.
   back, and held before clearing.
 - For memory, a staging that can't be cleared leaves the claim and reads
   `busy` until it can. That includes one whose delete and listing are both
-  refused while it still stats. A missing directory reported in a
-  provider's own words still counts as gone.
+  refused while it still stats, or whose `stat` fails with EACCES or EIO.
+  A missing directory reported in a provider's own words or code still
+  counts as gone.
 
 Every existing claim, rewrite, delete and recovery test passes unchanged.
