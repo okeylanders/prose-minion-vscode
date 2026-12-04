@@ -3,6 +3,7 @@
  * Tab changes, selections, and guide interactions
  */
 
+import type { AssistantExcerptSource } from './context';
 import { MessageEnvelope, MessageType } from './base';
 
 // ============================================================================
@@ -76,7 +77,27 @@ export interface RequestSelectionMessage extends MessageEnvelope<RequestSelectio
   type: MessageType.REQUEST_SELECTION;
 }
 
+export interface AssistantExcerptFindResult {
+  complete: boolean;
+  totalPlaces: number;
+  places: AssistantExcerptSource[];
+}
+
+export interface FindAssistantExcerptSourceMessage extends MessageEnvelope<{requestId: string; excerpt: string}> {
+  type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE;
+}
+
+export interface AssistantExcerptSourceResultMessage extends MessageEnvelope<AssistantExcerptFindResult & {requestId: string}> {
+  type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT;
+}
+
+export interface AssistantExcerptSourceAdoptedMessage extends MessageEnvelope<{requestId: string; outcome: 'applied' | 'chosen' | 'none'}> {
+  type: MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED;
+}
+
 export interface SelectionDataPayload {
+  /** The Assistant Paste button used the clipboard because the editor had no selection. */
+  clipboardFallback?: true;
   target: SelectionTarget;
   /** Echo of the request's `requestId`, present exactly when the request carried one. */
   requestId?: string;

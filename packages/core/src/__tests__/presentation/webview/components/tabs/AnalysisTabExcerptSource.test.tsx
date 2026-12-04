@@ -51,6 +51,58 @@ describe('Assistant excerpt source', () => {
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
   });
 
+  function findFromClipboard(content: string) {
+    fireEvent.click(screen.getByRole('button', {name: 'Paste excerpt'}));
+    const {target, requestId} = message(MessageType.REQUEST_SELECTION).payload;
+    reply({target, requestId, content, clipboardFallback: true});
+    return message(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE).payload.requestId;
+  }
+
+  it('offers one place from a partial search, then preserves the chosen file on edit', () => {
+    render(<Assistant />);
+    const requestId = findFromClipboard(excerpt);
+    act(() => selection.handleFoundSource({...host, type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT,
+      payload: {requestId, complete: false, totalPlaces: 1, places: [source]}}));
+    fireEvent.click(screen.getByText('Found in 1 place · Choose…'));
+    fireEvent.click(screen.getByRole('button', {name: 'chapters/alice.md · lines 7–8'}));
+    const input = screen.getByPlaceholderText('Select text in your editor or paste text here...') as HTMLTextAreaElement;
+    expect(input.value).toBe(excerpt);
+    fireEvent.change(input, {target: {value: 'A changed passage.'}});
+    expect(screen.getByText(/chapters\/alice.md · lines 7–8 · found/)).toBeTruthy();
+    expect(message(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED).payload).toEqual({requestId, outcome: 'chosen'});
+  });
+
+  it('ignores superseded and cleared searches, with no changes for a zero-match reply', () => {
+    render(<Assistant />);
+    const old = findFromClipboard(excerpt);
+    const latest = findFromClipboard('Alice carried a new map.');
+    const result = (requestId: string, places = [source]) => act(() => selection.handleFoundSource({
+      ...host, type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT, payload: {requestId, complete: true, totalPlaces: places.length, places}
+    }));
+    result(old);
+    expect(selection.excerptSource).toBeUndefined();
+    expect(selection.findingSource).toBe(true);
+    fireEvent.click(screen.getByRole('button', {name: 'Cancel source search'}));
+    result(latest);
+    expect(selection.excerptSource).toBeUndefined();
+    const unmatched = findFromClipboard('There is no such passage.');
+    result(unmatched, []);
+    expect(screen.getByDisplayValue('There is no such passage.')).toBeTruthy();
+    expect(selection.excerptSource).toBeUndefined();
+  });
+
+  it('reports omitted choices and accepts None', () => {
+    render(<Assistant />);
+    const requestId = findFromClipboard(excerpt);
+    act(() => selection.handleFoundSource({...host, type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT,
+      payload: {requestId, complete: true, totalPlaces: 29, places: Array(20).fill(source)}}));
+    fireEvent.click(screen.getByText('Found in 29 places · Choose…'));
+    expect(screen.getByText('and 9 more')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', {name: 'None'}));
+    expect(message(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED).payload).toEqual({requestId, outcome: 'none'});
+    expect(selection.excerptSource).toBeUndefined();
+  });
+
   it.each([
     ['Generate context with assistant', MessageType.GENERATE_CONTEXT],
     ['Dialogue & Beats', MessageType.ANALYZE_DIALOGUE],

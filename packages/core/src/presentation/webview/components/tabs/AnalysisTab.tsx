@@ -52,7 +52,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   externalSubmission,
   onOwnSubmission
 }) => {
-  const { selectedText: text, excerptSource } = selection;
+  const { selectedText: text, excerptSource, sourceChoices } = selection;
   const [showContextPreview, setShowContextPreview] = React.useState(false);
   const [contextFlash, setContextFlash] = React.useState(false);
   const [showAllTools, setShowAllTools] = React.useState(false);
@@ -322,11 +322,25 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
               excerptSource.endLine !== undefined && excerptSource.endLine !== excerptSource.startLine
                 ? ` · lines ${excerptSource.startLine}–${excerptSource.endLine}`
                 : ` · line ${excerptSource.startLine}`
-            )}</span>
+            )}{selection.sourceFound && ' · found'}</span>
             <button type="button" className="icon-button" aria-label="Clear excerpt source"
               title="Clear excerpt source" onClick={selection.clearExcerptSource}>×</button>
           </div>
         )}
+        {selection.findingSource && <div className="excerpt-meta assistant-excerpt-source">
+          <span role="status">Finding source…</span>
+          <button type="button" className="icon-button" aria-label="Cancel source search" onClick={selection.clearExcerptSource}>×</button>
+        </div>}
+        {sourceChoices && <details className="excerpt-meta assistant-excerpt-choices" key={sourceChoices.requestId}>
+          <summary>Found in {sourceChoices.totalPlaces} {sourceChoices.totalPlaces === 1 ? 'place' : 'places'} · Choose…</summary>
+          <ul>{sourceChoices.places.map((place, index) => <li key={index}>
+            <button type="button" onClick={() => selection.chooseFoundSource(place)}>
+              {place.displayPath} · {place.startLine === place.endLine ? `line ${place.startLine}` : `lines ${place.startLine}–${place.endLine}`}
+            </button>
+          </li>)}</ul>
+          {sourceChoices.totalPlaces > sourceChoices.places.length && <p>and {sourceChoices.totalPlaces - sourceChoices.places.length} more</p>}
+          <button type="button" onClick={() => selection.chooseFoundSource()}>None</button>
+        </details>}
         <textarea
           className="w-full h-32 resize-none"
           value={text}

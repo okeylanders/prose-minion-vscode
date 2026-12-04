@@ -233,6 +233,7 @@ export type {
 export { StandardsService } from '@services/resources/StandardsService';
 export { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
 export { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
+export { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 export { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 export { LightboxService, type LightboxSourceTicket } from '@/infrastructure/lightbox/LightboxService';
 export { LightboxReadingRunner } from '@/infrastructure/lightbox/LightboxReadingRunner';

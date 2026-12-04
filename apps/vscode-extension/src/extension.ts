@@ -114,6 +114,7 @@ import {
   liveCatalogReasoning,
   LightboxSetSourcePayload,
   CoreServices,
+  AssistantExcerptSourceFinder,
   WindowServices,
   WORKSHOP_CONVERSATION_BEHAVIOR_SETTING,
   WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
@@ -583,6 +584,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Session-derived callbacks capture exactly one room. The stores, provider, and
   // project resources above remain window-owned (ADR 2026-11-25 D1–D4).
   const windowServices: WindowServices = {
+    assistantExcerptFinder: new AssistantExcerptSourceFinder(contextResourceResolver, platform.fileSystem, outputChannel),
     assistantToolService,
     hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
