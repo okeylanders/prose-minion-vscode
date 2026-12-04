@@ -215,6 +215,14 @@ An editor selection gives the Assistant an optional source with a file URI, its 
 
 Before reading the source document, the host validates the URI as a file inside a workspace folder. The filesystem port reads an admitted file and the context service applies its existing source-content bound. An invalid URI, a file outside the workspace or an unreadable file leaves the excerpt available for context generation. The model sees the display path for an admitted source and a fixed explanation for a failed read. URI strings and filesystem errors stay out of the prompt.
 
+#### Amendment 2026-12-04 — find the source of pasted prose
+
+A native paste that differs from the editor selection, or the Paste button’s clipboard fallback, asks the host to find the complete excerpt. An exact editor selection already supplies its source. The webview sends the text and a request ID. A newer paste or clearing the source invalidates the pending answer.
+
+The host lists the configured chapters and manuscript groups once each and compares the excerpt with each admitted file. Matching folds line endings and whitespace runs while preserving case, accents and punctuation. Original offsets give each place its inclusive file lines. Repeated and overlapping occurrences count separately. A complete scan with one place sets the shared source and marks it “found”. Several places, or one in an incomplete scan, let the writer choose a place or None. A later edit preserves an established source. Emptying the excerpt clears it.
+
+Search begins at four words and examines up to 100 files, 1 MiB per file and 16 MiB in total. The chooser shows up to 20 places and gives the count beyond those rows. A file skipped because of a bound, a read failure or incomplete listing makes the scan partial. Verified empty files consume no source bytes. Search records counts and fixed outcomes.
+
 ### 3. **ProseStatsService** (~80-100 lines)
 **Single Responsibility**: Wrap PassageProseStats measurement tool
 

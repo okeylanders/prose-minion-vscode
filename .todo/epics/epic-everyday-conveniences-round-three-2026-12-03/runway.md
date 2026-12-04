@@ -105,6 +105,8 @@ The release’s persona `analysis.run` has no file selector. Add `<path group="�
 
 Only the native unmatched paste and clipboard fallback in `AnalysisTab.tsx` start a host read. Use the request correlation in `useSelection.ts` and the selection/source routes for stale-answer handling. List chapters and manuscript once each, bound work in `PROMPT_BUDGETS`, and fold whitespace while mapping matches back to original lines. Test repeated passages, partial scans, None, a superseding paste, clearing and the four-word minimum lean. A single complete match feeds slice 13’s source contract.
 
+Verify a complete unique match, an incomplete scan with one result, multiple places within one file, overlapping text, and unreadable or oversized files. The total-byte limit admits verified zero-byte files after the allowance is consumed. Count the places beyond the chooser’s visible rows and check that empty, stale, or cleared requests cannot set a source. Exercise the editor-match priority and the S13 source read from the resulting selection.
+
 ### 16. Choose a whole excerpt file
 
 `components/lightbox/LightboxProjectPicker.tsx`, `components/fulltab/ProjectResourcePickerModal.tsx` and `styles/fulltab/modal.css` supply the picker and styling precedents. Use catalog keys or a host dialog result, check workspace membership and read only text. Refuse files above 100,000 characters before replacing the excerpt. Test line coverage, unchanged text on refusal, sidebar layout and existing Workshop picker parity. Document any need for the specified native-dialog fallback.
