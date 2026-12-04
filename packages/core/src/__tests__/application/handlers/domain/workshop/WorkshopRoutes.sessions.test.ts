@@ -484,6 +484,21 @@ describe('Workshop composed routing — session owner', () => {
   });
 
   describe('session persistence routes', () => {
+    it('saves a row\'s summary and the sheet\'s topics as text, answering as describe and save (ADR 2026-12-04 D5)', async () => {
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: 'The watch.' }) as any);
+      expect(persistence.describeNamed).toHaveBeenCalledWith('saved-1', 'The watch.');
+      expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload).toEqual({ action: 'describe', ok: true, message: 'Summary saved.' });
+
+      persistence.describeNamed.mockRejectedValueOnce(new Error('Topics discussed holds at most 600 characters. This is 62 over.'));
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: 'x'.repeat(662) }) as any);
+      expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload)
+        .toMatchObject({ action: 'describe', ok: false, message: 'Topics discussed holds at most 600 characters. This is 62 over.' });
+      expect(JSON.stringify((log.appendLine as jest.Mock).mock.calls)).not.toContain('The watch.');
+
+      await router.route(message(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Saved Room', topics: 'The croquet game.' }) as any);
+      expect(persistence.saveNamed).toHaveBeenLastCalledWith('Saved Room', undefined, 'The croquet game.');
+    });
+
     it('delegates browser actions and posts typed list/action responses', async () => {
       await router.route(message(
         MessageType.WORKSHOP_SAVE_SESSION,

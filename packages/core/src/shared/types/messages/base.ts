@@ -325,6 +325,7 @@ export enum MessageType {
   WORKSHOP_OPEN_SESSION = 'workshop_open_session',
   WORKSHOP_SET_MODEL_PIN = 'workshop_set_model_pin',
   WORKSHOP_RENAME_SESSION = 'workshop_rename_session',
+  WORKSHOP_SET_SESSION_DESCRIPTION = 'workshop_set_session_description',
   WORKSHOP_DUPLICATE_SESSION = 'workshop_duplicate_session',
   WORKSHOP_REVEAL_SESSION = 'workshop_reveal_session',
   WORKSHOP_DELETE_SESSION = 'workshop_delete_session',

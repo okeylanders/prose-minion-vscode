@@ -190,6 +190,7 @@ packages/core/src/
                 ├── highlights.ts
                 ├── passageSearch.ts
                 ├── categorySearch.ts
+                ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -1427,6 +1428,34 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
   - **No placeholder part.** `workshopSessionExcerptName` names the
     excerpt's file only in excerpt scope with a source file; an open
     conversation or pasted excerpt is `Jill - Nov 4, 2026`.
+- **The summary is `description`, on the envelope beside `title`** (D1).
+  `summary` is already the file's metadata block and the row type. It holds
+  `topics` (text within `PROMPT_BUDGETS.workshopSessionDescription`,
+  author, turn count, time), optional and exact, forward-only, with no
+  `schemaVersion` bump; `workshop-session-v2-before-description*.json`
+  must keep reading. The coordinator holds it in `LiveSessionIdentity`:
+  Rewind keeps it, New and Branch drop it, a rollback restores it.
+- **The host decides provenance** (D2). A save or a row's edit sends text
+  only: the text held keeps its author, other text is the writer's, empty
+  clears. A machine writes only an empty or machine-written field
+  (`workshopDescriptionAfterMachineDraft`), the helper and compaction alike.
+- **Changes performed are derived, never stored** (D3).
+  `workshopSessionChanges` (`shared/utils/`) counts the records; its lines
+  are the sheet's, the editor's and the row's words. No model words them.
+- **The index carries both as optional keys,** rebuilt by the next write,
+  never migrated (D4). A row from an older index keeps its preview.
+- **A row's edit is `WORKSHOP_SET_SESSION_DESCRIPTION`,** a session
+  mutation answered as action `describe` (D5). The open room's own named
+  session updates its live identity, so the next autosave keeps the edit;
+  any other goes through `describeNamed`, under the named-session lock.
+- **The browser's search reads the topics;** a row found by them alone
+  carries `matchedIn: 'summary'`. The shared row's `extra` and `utilities`
+  slots draw the summary and its editor; `SavedItemsMenu.Recent`'s
+  optional `hint` is the only shared change, and without it the markup is
+  as it was.
+- **Recall reads the topics as a finding aid** (D6): a `Summary:` line in
+  `transcript.catalog`, a session-label hit in `transcript.search`, and
+  `<match>`. Never the author, and never in the room's own frames.
 
 ### Workshop Session Recall
 
