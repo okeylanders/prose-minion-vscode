@@ -9,7 +9,7 @@ const { loadHost, readHelp, capabilityTurn } = require('./host');
 const root = process.env.RECALL_SOURCE_ROOT || process.cwd();
 loadHost(root);
 const { MemoryFileSystem } = require('@/__tests__/mocks/MemoryFileSystem');
-const { WorkshopSessionStore } = require('@/infrastructure/storage/WorkshopSessionStore');
+const { WorkshopSessionStore, WORKSHOP_SESSION_STORE_LIMITS } = require('@/infrastructure/storage/WorkshopSessionStore');
 const { buildWorkshopSessionSearchIndexV1, workshopSessionSearchIndexFileName } = require('@/infrastructure/storage/WorkshopSessionSearchIndexV1');
 const { WorkshopTranscriptRecallService } = require('@/application/services/workshop/recall/WorkshopTranscriptRecallService');
 const { runWorkshopRecallTodos } = require('@/application/services/workshop/recall/WorkshopRecallTodosOperation');
@@ -22,11 +22,11 @@ const count = before ? 50 : 200;
 const now = () => Date.UTC(2026, 11, 3, 12);
 const context = { turn: { signal: new AbortController().signal }, now, log() {} };
 
-async function corpus(padded = false) {
+async function corpus(padded = false, legacyOverflow = false) {
   const files = new MemoryFileSystem();
   const workspace = { workspaceFolders: () => [{ name: 'Book', path: '/book' }], asRelativePath: value => value };
   const log = { appendLine() {} };
-  const store = new WorkshopSessionStore(files, workspace, log);
+  const store = new WorkshopSessionStore(files, workspace, log, undefined, legacyOverflow ? { ...WORKSHOP_SESSION_STORE_LIMITS, maximumFiles: 200 } : undefined);
   const fixture = JSON.parse(await fs.readFile(path.join(root, 'packages/core/src/__tests__/fixtures/workshop-session-v2-before-todo-status.json'), 'utf8'));
   const padding = padded ? ' '.repeat(1024 * 1024) : '';
   for (let i = 1; i <= 200; i++) {
@@ -39,6 +39,11 @@ async function corpus(padded = false) {
     files.files.set(directory + fileName, Buffer.from(JSON.stringify(doc) + padding));
     files.files.set(directory + workshopSessionSearchIndexFileName(fileName),
       Buffer.from(JSON.stringify(buildWorkshopSessionSearchIndexV1(doc, fileName))));
+  }
+  if (legacyOverflow) {
+    const budget = require('@shared/constants/promptBudgets').PROMPT_BUDGETS.workshopTranscriptRecall;
+    const old = JSON.stringify({ ...fixture, sessionId: 'legacy' }) + ' '.repeat(budget.todoIdentityFileBytes);
+    files.files.set('/book/prose-minion/sessions/earliest.json', Buffer.from(old));
   }
   return new WorkshopTranscriptRecallService(store, { recallScope: () => ({ available: true, liveSessionId: 'current-room' }) }, log, { now });
 }
@@ -59,6 +64,9 @@ async function results() {
     const scanned = shortened.metadata.sessionCount;
     assert.ok(scanned > 0 && scanned < 200);
     states.push({ name: 'todos-byte-limit', result: shortened, text: new RegExp('Scanned ' + scanned + ' of 200 saved sessions') });
+    const uncertain = (await runWorkshopRecallTodos(await corpus(false, true), context, todoRequest)).result;
+    assert.equal(uncertain.metadata.uncheckedOverflowFiles, 1);
+    states.push({ name: 'todos-legacy-identity', result: uncertain, text: /older file could not be checked for duplicate session IDs/ });
     const fitted = await runWorkshopRecallCatalog(service, context, catalogRequest, { freeInputTokens: 2400 });
     assert.ok(fitted.metadata.sessionCount > 0 && fitted.metadata.omittedSessions > 0);
     states.push({ name: 'catalog-room-limit', result: fitted, text: new RegExp('Showing ' + fitted.metadata.sessionCount + ' of 200 sessions') });

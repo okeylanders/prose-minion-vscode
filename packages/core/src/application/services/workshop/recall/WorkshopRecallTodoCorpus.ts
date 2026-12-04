@@ -15,6 +15,8 @@ export interface WorkshopRecallTodoCorpus {
   /** Files with no usable index whose identity could not be determined. */
   readonly unidentifiedByBudget: number;
   readonly unidentifiedUnreadable: number;
+  /** Older files whose identities could overlap the listing. Withhold uncertain IDs. */
+  readonly uncheckedOverflowFiles?: number;
   /** Actual snapshot bytes decoded, including legacy discovery. These totals advance during read(). */
   readonly parsedBytes: number;
   readonly unreadableBytesCharged: number;

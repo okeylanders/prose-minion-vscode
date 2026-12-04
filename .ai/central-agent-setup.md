@@ -1432,7 +1432,7 @@ sessions:
   (200). The to-do call's optional `recent` runs from 1 to that limit.
   `bookmarkSessions` keeps its own bound. To-do reads stay within
   `readSourceBytes` and report the actual number of sessions scanned if
-  they stop short. The catalog fits complete newest-first rows to half the
+  they stop short. Full checkpoints are decoded only inside the store listing window. Older indexed saves can disqualify duplicate IDs. Older unindexed saves have a separate per-file and total allowance for checking the outer ID, charged against the same source-byte budget. Recall reports unchecked identities and withholds ambiguous results. The catalog fits complete newest-first rows to half the
   available input tokens, including the omission notice in the estimate.
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
@@ -1891,7 +1891,7 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 
 **Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
 
-Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+For Assistant sidebar requests, `ContextAssistantService` admits local file URIs within a workspace folder. The Workshop wizard takes its source from the host-owned room excerpt and uses `authorizeExcerptReread`, including an exact configured resource outside the workspace. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
 
 ### Scansion writing tool
 

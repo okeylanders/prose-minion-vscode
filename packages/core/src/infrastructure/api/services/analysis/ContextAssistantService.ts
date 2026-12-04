@@ -40,16 +40,17 @@ import { ContextPathGroup } from '@shared/types';
 import { StreamingTokenCallback as AgentStreamingTokenCallback } from '@orchestration/AgentRunContracts';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
-/**
- * The source document enters the prompt outside the capability seam, so it
- * gets the same 50k-word bound the capability evidence paths enforce. The
- * conversation resends the first user message on every capability round,
- * which multiplies whatever lands here.
- */
-/**
- * Options for streaming context generation operations
- */
+/** The bounded source evidence for the first user message. */
+type SourceDocument = Pick<ContextAssistantInput, 'sourceDisplayPath' | 'sourceContent' | 'sourceUnavailableReason'>;
+
+/** Host-only read authority. Only the Workshop can mint this from the current room's excerpt. */
+interface RoomSourceAuthority {
+  authorize(): Promise<{ fsPath: string; configuredPath?: string } | undefined>;
+  current(): boolean;
+}
+
 export interface ContextStreamingOptions {
+  roomSource?: RoomSourceAuthority;
   /** AbortSignal for cancellation support */
   signal?: AbortSignal;
   /** Callback for streaming tokens (enables streaming mode) */
@@ -157,7 +158,13 @@ export class ContextAssistantService {
       const resourceProvider = await this.createContextResourceProvider(groups);
       const capability = this.aiResourceManager.createContextFileCapability(resourceProvider);
 
-      const source = request.excerptSource !== undefined ? await this.readSource(request.excerptSource) : {};
+      const source = streamingOptions?.roomSource
+        ? await this.readRoomSource(streamingOptions.roomSource)
+        : request.excerptSource !== undefined ? await this.readSource(request.excerptSource) : {};
+
+      if (streamingOptions?.roomSource && !streamingOptions.roomSource.current()) {
+        return { toolName: 'context_assistant', content: '', timestamp: new Date() };
+      }
 
       // Get options from ToolOptionsProvider
       const toolOptions = this.toolOptions.getOptions();
@@ -207,9 +214,36 @@ export class ContextAssistantService {
     }
   }
 
+  /** The Workshop reader may use a freshly approved configured file outside the workspace. */
+  private async readRoomSource(authority: RoomSourceAuthority): Promise<SourceDocument> {
+    try {
+      const target = await authority.authorize();
+      if (!target || !authority.current()) { return { sourceUnavailableReason: 'unverified-room-source' }; }
+      const stat = await this.fileSystem.stat(target.fsPath);
+      if (stat.type !== FileType.File || !authority.current()) { return { sourceUnavailableReason: 'unverified-room-source' }; }
+      const root = this.containingWorkspace(target.fsPath);
+      const label = assistantSourceDisplayPath(root ? path.relative(root, target.fsPath) : target.configuredPath)
+        ?? assistantSourceDisplayPath(path.basename(target.fsPath));
+      const evidence = await this.readBoundedSource(target.fsPath, label, stat.size);
+      if (!authority.current() || (await authority.authorize())?.fsPath !== target.fsPath || !authority.current()) {
+        return { sourceUnavailableReason: 'unverified-room-source' };
+      }
+      if (evidence.sourceUnavailableReason === 'read-failed') {
+        return { sourceDisplayPath: label, sourceUnavailableReason: 'room-read-failed' };
+      }
+      return evidence;
+    } catch {
+      return { sourceUnavailableReason: 'unverified-room-source' };
+    }
+  }
+
+  private containingWorkspace(filePath: string): string | undefined {
+    return this.workspace.workspaceFolders().filter(folder => isPathWithinRoot(folder.path, filePath))
+      .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  }
+
   /** The URI selects the file. Derive its prompt label from the containing workspace folder. */
-  private async readSource(source: AssistantExcerptSource): Promise<Pick<ContextAssistantInput,
-    'sourceDisplayPath' | 'sourceContent' | 'sourceUnavailableReason'>> {
+  private async readSource(source: AssistantExcerptSource): Promise<SourceDocument> {
     let filePath: string;
     try {
       if (typeof source?.uri !== 'string' || !/^file:\//i.test(source.uri) || /[\u0000-\u001f\u007f\\]/u.test(source.uri)) {
@@ -222,22 +256,25 @@ export class ContextAssistantService {
       return { sourceUnavailableReason: 'invalid-file-uri' };
     }
 
-    const root = this.workspace.workspaceFolders().filter(folder => isPathWithinRoot(folder.path, filePath))
-      .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+    const root = this.containingWorkspace(filePath);
     if (!root) { return { sourceUnavailableReason: 'outside-workspace' }; }
     const sourceDisplayPath = assistantSourceDisplayPath(path.relative(root, filePath).split(path.sep).join('/'));
     if (!sourceDisplayPath) { return { sourceUnavailableReason: 'unverified-file' }; }
 
     const checked = await inspectWorkspaceResource(this.fileSystem, root, filePath);
     if (checked.kind !== 'ok' || checked.fileType !== FileType.File) { return { sourceUnavailableReason: 'unverified-file' }; }
-    const byteLimit = PROMPT_BUDGETS.sourceDocument.bytes;
-    if (!Number.isSafeInteger(checked.sizeBytes) || checked.sizeBytes < 0) { return { sourceUnavailableReason: 'unverified-file' }; }
-    if (checked.sizeBytes > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
     const stillOpen = () => this.workspace.workspaceFolders().some(folder => folder.path === root);
     if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
+    const evidence = await this.readBoundedSource(filePath, sourceDisplayPath, checked.sizeBytes);
+    return stillOpen() ? evidence : { sourceUnavailableReason: 'outside-workspace' };
+  }
+
+  private async readBoundedSource(filePath: string, sourceDisplayPath: string | undefined, size: number): Promise<SourceDocument> {
+    const byteLimit = PROMPT_BUDGETS.sourceDocument.bytes;
+    if (!Number.isSafeInteger(size) || size < 0) { return { sourceUnavailableReason: 'unverified-file' }; }
+    if (size > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
     try {
       const raw = await (this.fileSystem.readFileBounded?.(filePath, byteLimit) ?? this.fileSystem.readFile(filePath));
-      if (!stillOpen()) { return { sourceUnavailableReason: 'outside-workspace' }; }
       if (raw === 'too-large' || raw.byteLength > byteLimit) { return { sourceDisplayPath, sourceUnavailableReason: 'too-large' }; }
       const content = new TextDecoder('utf-8', { fatal: true }).decode(raw);
       return { sourceDisplayPath, sourceContent: this.boundSourceContent(content) };

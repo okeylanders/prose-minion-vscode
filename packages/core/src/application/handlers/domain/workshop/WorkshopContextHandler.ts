@@ -834,6 +834,16 @@ export class WorkshopContextHandler {
             .map((entry) => entry.label)
             .join(', ')}`
         : undefined;
+      const heldSource = excerpt.source;
+      const roomSource = heldSource.kind === 'manual' ? undefined : {
+        current,
+        authorize: async () => {
+          if (!current()) { return undefined; }
+          const file = await this.contextIntakeService.authorizeExcerptReread({ ...heldSource, kind: 'file' });
+          return file.kind === 'authorized' && current()
+            ? { fsPath: file.fsPath, configuredPath: file.source.configuredResource?.path } : undefined;
+        }
+      };
       const result = await this.contextAssistantService.generateContext(
         {
           excerpt: excerpt.text,
@@ -846,7 +856,7 @@ export class WorkshopContextHandler {
             })
           }
         },
-        { signal: controller.signal }
+        { signal: controller.signal, roomSource }
       );
       cancelled = controller.signal.aborted;
       if (current()) {

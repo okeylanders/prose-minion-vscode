@@ -1,3 +1,4 @@
+import * as persistedSessions from '@/application/services/workshop/WorkshopPersistedSession';
 import { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import { renderWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
 import { WORKSHOP_SESSION_STORE_LIMITS, WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
@@ -132,4 +133,69 @@ it.each([true, false])('refuses an id also claimed beyond the listing limit (old
   });
   expect(fs.readFileCalls).not.toContain(visible.file);
   if (indexed) { expect(fs.readFileCalls).not.toContain(older.file); }
+});
+
+it('keeps a listed session readable beyond a full window of older indexes and skips their bodies', async () => {
+  const { fs, list, save } = folder(1);
+  const visible = save('visible', 'z');
+  const older = ['a', 'b', 'c'].map(name => save(name));
+  fs.readFileCalls.length = 0;
+  expect((await list()).bounds).toMatchObject({ sessionsScanned: 1, listingTruncated: true, parsedBytes: visible.size });
+  older.forEach(({ file }) => expect(fs.readFileCalls).not.toContain(file));
+  const duplicate = save('visible', 'aa');
+  expect((await list()).bounds).toMatchObject({ sessionsScanned: 0, unreadableSessions: 1, cacheHits: 0, parsedBytes: 0 });
+  expect(fs.readFileCalls).not.toContain(duplicate.file);
+});
+
+it('reads only the legacy envelope ID outside the window and retains an unrelated cached session', async () => {
+  const { fs, list, save } = folder(1);
+  const visible = save('visible', 'z');
+  await list();
+  const older = save('old', 'a');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('a.json')}`);
+  // A nested id cannot claim the visible room. The final escaped top-level key
+  // supersedes the earlier id, just as it does when the full saved checkpoint opens.
+  const marker = 'nested-content-with-braces-}"';
+  const stored = { ...older.session, conversations: [{ sessionId: 'visible', content: marker }] };
+  const body = JSON.stringify(stored).replace('"sessionId":"old",', '');
+  const text = '{"sessionId":"visible",' + body.slice(1, -1) + ',"session\\u0049d":"old"}';
+  fs.files.set(older.file, Buffer.from(text));
+  fs.readFileCalls.length = 0;
+  const decode = jest.spyOn(persistedSessions, 'decodeWorkshopPersistedSessionCheckpoint');
+  const parse = jest.spyOn(JSON, 'parse');
+  expect((await list()).bounds).toMatchObject({ sessionsScanned: 1, cacheHits: 1, parsedBytes: Buffer.byteLength(text) });
+  expect(decode).not.toHaveBeenCalled();
+  expect(fs.readFileCalls).not.toContain(visible.file);
+  expect(fs.readFileCalls).toContain(older.file);
+  expect(parse.mock.calls.every(([input]) => !input.includes('nested-content-with-braces'))).toBe(true);
+  // A duplicate id at the very end of the envelope also invalidates a warm entry.
+  fs.files.set(older.file, Buffer.from(text.slice(0, -1) + ',"sessionId":"visible"}'));
+  expect((await list()).bounds).toMatchObject({ sessionsScanned: 0, unreadableSessions: 1, cacheHits: 0 });
+  expect(decode).not.toHaveBeenCalled();
+});
+
+it.each(['per file', 'per call', 'file count'] as const)('withholds a warm ID and reports unknown older identities at the %s limit', async bound => {
+  const { fs, list, save } = folder(bound === 'per call' ? 2 : 1);
+  save('visible', 'z');
+  if (bound === 'per call') { save('second', 'y'); }
+  await list('visible');
+  const oldest = save('older', 'a');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('a.json')}`);
+  if (bound === 'per file') {
+    const size = PROMPT_BUDGETS.workshopTranscriptRecall.todoIdentityFileBytes + 1;
+    fs.files.set(oldest.file, new Uint8Array(size));
+  } else {
+    const first = save('first', 'b');
+    fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('b.json')}`);
+    if (bound === 'per call') {
+      jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', {
+        ...PROMPT_BUDGETS.workshopTranscriptRecall, todoIdentityTotalBytes: first.size
+      });
+    }
+  }
+  fs.readFileCalls.length = 0;
+  const result = await list('visible');
+  expect(result.bounds).toMatchObject({ sessionsScanned: 0, cacheHits: 0, uncheckedOverflowFiles: 1, listingTruncated: true });
+  expect(fs.readFileCalls).not.toContain(oldest.file);
+  expect(renderWorkshopRecallTodos(result, { now: 0 }).content).toContain('1 older file could not be checked for duplicate session IDs');
 });

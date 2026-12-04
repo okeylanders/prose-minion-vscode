@@ -248,6 +248,7 @@ function footerLines(result: Listed, notShownForSpace: number, firstCut: string 
       : []),
     ...(bounds.unidentifiedByBudget ? [`${recallCount(bounds.unidentifiedByBudget, 'additional file')} could not be identified within the reading budget.`] : []),
     ...(bounds.unidentifiedUnreadable ? [`${recallCount(bounds.unidentifiedUnreadable, 'additional file')} could not be identified or checked for to-dos.`] : []),
+    ...(bounds.uncheckedOverflowFiles ? [`${recallCount(bounds.uncheckedOverflowFiles, 'older file')} could not be checked for duplicate session IDs. To-dos were withheld. Open and re-save older unindexed sessions to refresh their indexes.`] : []),
     ...recallListingNote(bounds.listingTruncated),
     ...(bounds.sessionsWithoutMatchingTodos > 0
       ? [`${recallCount(bounds.sessionsWithoutMatchingTodos, 'scanned session')} had no to-do matching the filters.`]

@@ -1334,3 +1334,7 @@ exists; any cross-workspace memory.
    the default for multi-session reads. D11 sets 150K per turn, not 2 × 150K,
    plus the window clamp. Slice 4 amended the per-turn total to 2 × 150K
    once the clamp had landed.
+
+## December 4, 2026 · Duplicate IDs beyond the to-do listing
+
+A named session can be copied under another filename, so a cached ID must still be checked against older saves. An older valid search index provides the identity directly. Full checkpoint decoding is confined to the store’s listing window. Older unindexed files may contribute the outer envelope identity only, using at most one further window of probes. Each file fits in `todoIdentityFileBytes` (16 KiB), and together they fit in `todoIdentityTotalBytes` (256 KiB) within the ordinary source-byte allowance. Nested room state and conversation archives are skipped. When the remaining files could duplicate a listed ID, recall withholds those to-dos and reports the number of unchecked files. Opening and re-saving a legacy session publishes its usual search index. Indexed archives can use all their existing sidecars regardless of the number of older files. [Release finding R9-1](https://github.com/okeylanders/prose-minion-vscode/pull/379#issuecomment-7398421773)

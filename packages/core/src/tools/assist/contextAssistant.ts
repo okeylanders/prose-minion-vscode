@@ -16,6 +16,8 @@ const SOURCE_UNAVAILABLE = {
   'invalid-file-uri': 'the source does not identify a local file',
   'outside-workspace': 'the source is outside the open workspace folders',
   'unverified-file': 'the source could not be verified as a regular workspace file',
+  'unverified-room-source': 'the room’s excerpt source could not be verified for re-reading',
+  'room-read-failed': 'the room’s source file could not be opened',
   'too-large': 'the file exceeds the source-document byte limit',
   'read-failed': 'the workspace file could not be opened'
 } as const;
