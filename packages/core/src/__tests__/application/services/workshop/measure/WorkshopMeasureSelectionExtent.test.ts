@@ -22,7 +22,7 @@ function statsRoom(selections: NonNullable<Parameters<typeof measurePersona>[0]>
     editor: { currentSelection: jest.fn() },
     listing: { listGroupFiles: jest.fn(), listPatternFiles: jest.fn(), matchPatterns: jest.fn() }
   });
-  const measurements = new ProjectWorkshopMeasures(resolver, new ProseStatsService(fileSystem, workspace, room.log),
+  const measurements = new ProjectWorkshopMeasures(resolver, new ProseStatsService(),
     { analyze: jest.fn() }, { analyze: jest.fn() }, { searchFrozenWords: jest.fn() }, { enrichWithStandards: async stats => stats });
   room.run.mockImplementation(measurements.run.bind(measurements));
   return room;

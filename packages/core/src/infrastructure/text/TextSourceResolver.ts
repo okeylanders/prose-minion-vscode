@@ -11,6 +11,7 @@
 
 import * as path from 'path';
 import { EditorContext, FileSystem, FileType, LogSink, SettingsStore, Workspace } from '@/platform';
+import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
 import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { ResolvedTextSource, TextSourceSpec } from '@shared/types';
 
@@ -85,29 +86,46 @@ export class TextSourceResolver {
   }
 
   private async resolveManuscript(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
-    const patterns = this.getManuscriptPatterns(spec.pathText);
+    return this.resolveFileGroup(this.getManuscriptPatterns(spec.pathText), 'No manuscript files matched the provided patterns.', includeFiles);
+  }
+
+  private async resolveChapters(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
+    return this.resolveFileGroup(this.getChaptersPatterns(spec.pathText), 'No chapter files matched the provided patterns.', includeFiles);
+  }
+
+  /**
+   * Every supported file the patterns match in any open root, once each by
+   * the host's file identity (`hostFileIdentity`), as `ProjectScopeFiles` and
+   * the persona measures count them: two roots that each hold `ch01.md` are
+   * two files (2.18 tech-debt sweep, slice 5), each carrying its root's name
+   * when several roots are open (`rootName`).
+   */
+  private async resolveFileGroup(patterns: string[], noneMatched: string, includeFiles: boolean): Promise<ResolvedTextSource> {
     const matches = await this.findFilesAcrossWorkspaces(patterns);
     const unique: string[] = [];
     const seen = new Set<string>();
 
     for (const filePath of matches) {
       if (!this.isSupportedFile(filePath)) continue;
-      const rel = this.normalizeKey(this.workspace.asRelativePath(filePath, false));
-      if (!seen.has(rel)) {
-        seen.add(rel);
+      const identity = hostFileIdentity(filePath);
+      if (!seen.has(identity)) {
+        seen.add(identity);
         unique.push(filePath);
       }
     }
 
     if (unique.length === 0) {
-      throw new Error('No manuscript files matched the provided patterns.');
+      throw new Error(noneMatched);
     }
 
     const files: NonNullable<ResolvedTextSource['files']> = [];
 
     for (const filePath of unique) {
-      const rel = this.workspace.asRelativePath(filePath, false);
-      files.push({ relative: rel, absolute: filePath, text: await this.readFileUtf8(filePath) });
+      const root = this.rootName(filePath);
+      files.push({
+        relative: this.workspace.asRelativePath(filePath, false), absolute: filePath, text: await this.readFileUtf8(filePath),
+        ...(root !== undefined && { root })
+      });
     }
 
     const relativePaths = files.map(file => file.relative);
@@ -115,35 +133,19 @@ export class TextSourceResolver {
       ...(includeFiles && { files }) };
   }
 
-  private async resolveChapters(spec: TextSourceSpec, includeFiles: boolean): Promise<ResolvedTextSource> {
-    const patterns = this.getChaptersPatterns(spec.pathText);
-    const matches = await this.findFilesAcrossWorkspaces(patterns);
-    const unique: string[] = [];
-    const seen = new Set<string>();
-
-    for (const filePath of matches) {
-      if (!this.isSupportedFile(filePath)) continue;
-      const rel = this.normalizeKey(this.workspace.asRelativePath(filePath, false));
-      if (!seen.has(rel)) {
-        seen.add(rel);
-        unique.push(filePath);
-      }
+  /**
+   * The name of the workspace folder holding `filePath`, only when several
+   * folders are open, so a chapter can say which root it is from (as
+   * `resource.catalog` names a file's workspace folder). The innermost
+   * folder wins when roots nest.
+   */
+  private rootName(filePath: string): string | undefined {
+    const folders = this.workspace.workspaceFolders();
+    if (folders.length < 2) {
+      return undefined;
     }
-
-    if (unique.length === 0) {
-      throw new Error('No chapter files matched the provided patterns.');
-    }
-
-    const files: NonNullable<ResolvedTextSource['files']> = [];
-
-    for (const filePath of unique) {
-      const rel = this.workspace.asRelativePath(filePath, false);
-      files.push({ relative: rel, absolute: filePath, text: await this.readFileUtf8(filePath) });
-    }
-
-    const relativePaths = files.map(file => file.relative);
-    return { text: files.map(file => file.text).join('\n\n'), relativePaths, displayPath: relativePaths.join(', '),
-      ...(includeFiles && { files }) };
+    const holding = folders.filter(folder => isPathWithinRoot(folder.path, filePath));
+    return holding.sort((a, b) => b.path.length - a.path.length)[0]?.name;
   }
 
   private async resolveSingleFilePath(pathText?: string): Promise<string | undefined> {
@@ -252,10 +254,6 @@ export class TextSourceResolver {
       return `**/${normalized}`;
     }
     return normalized;
-  }
-
-  private normalizeKey(value: string): string {
-    return value.trim().replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
   }
 
   private defaultExcludeGlob(): string {

@@ -78,7 +78,7 @@ export function createLightboxHost(options: { enrich?: jest.Mock } = {}) {
   const enrich = options.enrich ?? jest.fn(async (stats: object) => stats);
   let id = 0;
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     // Board options are fixed, so the settings-backed provider is never read.
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
