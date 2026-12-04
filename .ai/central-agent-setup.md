@@ -3973,6 +3973,14 @@ If any checked, **request ADR revision** before coding.
 - Do not conflate Type-Token Ratio (TTR) with lexical density; lexical density is the content-word ratio (non-stopwords/total) × 100.
 - When exporting metrics, rely on the extension-side modal prompt to include/exclude the "## Chapter Details" section. Never remove the on-screen "📖 Chapter-by-Chapter Prose Statistics" summary table.
 - Metrics reports should save under `prose-minion/reports/` using timestamped filenames.
+- **Chapters and manuscripts count files by host identity** (2.18 tech-debt
+  sweep, slice 5). `TextSourceResolver` deduplicates by `hostFileIdentity`,
+  as `ProjectScopeFiles` and the persona measures do, so two roots' `ch01.md`
+  are two chapters and the tab's figures match `measure.stats`. Each resolved
+  file carries `root` (its folder's name) only when several roots are open,
+  and the chapter tables label it `ch01.md · alice` (`metricsChapterLabel`).
+  Per-chapter figures come from the files as read (`analyzeFiles`), never a
+  file found again by its relative path.
 
 ## Questions and Support
 

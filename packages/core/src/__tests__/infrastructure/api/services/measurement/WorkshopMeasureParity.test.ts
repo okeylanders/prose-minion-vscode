@@ -48,7 +48,7 @@ function routes(preset = 'genre:YA', relativePaths = names) {
     listing: { listGroupFiles: async () => listing, listPatternFiles: jest.fn(), matchPatterns: jest.fn() }
   });
   const options = new ToolOptionsProvider(settings);
-  const stats = new ProseStatsService(fileSystem, workspace);
+  const stats = new ProseStatsService();
   const flags = new StyleFlagsService();
   const frequency = new WordFrequencyService(options);
   const search = new WordSearchService(options, fileSystem, workspace);
