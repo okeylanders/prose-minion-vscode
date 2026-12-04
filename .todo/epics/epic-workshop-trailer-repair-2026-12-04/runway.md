@@ -202,7 +202,11 @@ Touches:
   (type ~line 786–807, values ~line 1328–1347);
   `packages/core/resources/system-prompts/helper/10-tool-call-repair.md`;
   `__tests__/architecture/helperPromptSync.test.ts` gains its case; the
-  Workshop-side check of a suggestion: new
+  value-redacted skeleton and its refill (PR #387's review, Astra P2): new
+  `core/application/services/workshop/trailerOutcomes/WorkshopRepairSkeleton.ts`
+  (pure; each kind's visible-value list beside its codec), with the
+  synthetic no-manuscript-text tests; the Workshop-side check of a
+  suggestion: new
   `core/application/services/workshop/trailerOutcomes/WorkshopTrailerSuggestionCheck.ts`
   (runs the reply-context resolutions the room handler uses: memory,
   file edits, to-dos, locations, Passage/Category Search; a sync test runs
