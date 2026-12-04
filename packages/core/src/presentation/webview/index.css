@@ -1138,6 +1138,13 @@ select:focus {
   flex-shrink: 0;
 }
 
+.input-header-actions .choose-excerpt-file {
+  min-height: 32px;
+  padding: 4px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* The context "generate" bot button: small (matches .icon-button dims) but
    keeps the filled coral grad so it stays the prominent action next to the
    soft-coral paste square. */

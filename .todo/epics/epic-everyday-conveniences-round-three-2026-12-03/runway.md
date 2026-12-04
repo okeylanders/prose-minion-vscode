@@ -109,7 +109,7 @@ Verify a complete unique match, an incomplete scan with one result, multiple pla
 
 ### 16. Choose a whole excerpt file
 
-`components/lightbox/LightboxProjectPicker.tsx`, `components/fulltab/ProjectResourcePickerModal.tsx` and `styles/fulltab/modal.css` supply the picker and styling precedents. Use catalog keys or a host dialog result, check workspace membership and read only text. Refuse files above 100,000 characters before replacing the excerpt. Test line coverage, unchanged text on refusal, sidebar layout and existing Workshop picker parity. Document any need for the specified native-dialog fallback.
+`components/lightbox/LightboxProjectPicker.tsx`, `components/fulltab/ProjectResourcePickerModal.tsx` and `styles/fulltab/modal.css` supply the picker and styling precedents. Use catalog keys or a host dialog result, check workspace membership and read only text. Refuse files above 100,000 characters before replacing the excerpt. Test line coverage, unchanged text on refusal, sidebar layout and existing Workshop picker parity. The existing modal rules also cover the sidebar picker wrapper. Its catalog and content search use the same sources as the Lightbox. A fresh catalog resolves the opaque key at selection. The file dialog accepts other UTF-8 workspace text, with the same file and line admission. Test dismissal, supersession, binary data and workspace replacement before delivery.
 
 ## Review gate and verification
 

@@ -51,6 +51,40 @@ describe('Assistant excerpt source', () => {
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
   });
 
+  it('sends only the opaque project key, replaces the whole excerpt, and preserves it on refusal or a stale reply', () => {
+    render(<Assistant />);
+    pasteSelection();
+    const request = () => message(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST).payload;
+    const open = () => fireEvent.click(screen.getByRole('button', {name: 'Choose a file for the excerpt'}));
+    open();
+    act(() => selection.filePicker.handleReply({...host, type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload:{requestId:request().requestId,kind:'catalog',entries:[{
+        group:'chapters',path:'chapters/new.md',label:'New',sizeBytes:42,fileKey:'opaque'
+      }]}}));
+    fireEvent.click(screen.getByRole('button',{name:/Chapters & Scenes/}));
+    fireEvent.click(screen.getByRole('button',{name:/chapters\/new.md/}));
+    expect(request()).toEqual({action:'pick',fileKey:'opaque',requestId:expect.any(String)});
+    const fileSource = {uri:'file:///draft/chapters/new.md',displayPath:'chapters/new.md',startLine:1,endLine:2};
+    act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload:{requestId:request().requestId,kind:'file',source:fileSource,text:'A new chapter.\nThe end.'}}));
+    expect(selection.persistedState).toEqual({selectedText:'A new chapter.\nThe end.',excerptSource:fileSource});
+    expect(screen.getByText(/chapters\/new.md · lines 1–2/)).toBeTruthy();
+    open();
+    fireEvent.click(screen.getByRole('button',{name:/Explore project folders/}));
+    expect(request()).toEqual({action:'explore',requestId:expect.any(String)});
+    act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload:{requestId:request().requestId,kind:'refused',message:'This file is too long. Select a scene and use Paste.'}}));
+    expect(screen.getByText(/This file is too long/)).toBeTruthy();
+    expect(selection.persistedState).toEqual({selectedText:'A new chapter.\nThe end.',excerptSource:fileSource});
+    open();
+    fireEvent.click(screen.getByRole('button',{name:/Explore project folders/}));
+    const oldId = request().requestId;
+    fireEvent.change(screen.getByPlaceholderText(/Select text in your editor/), {target:{value:'Newer words'}});
+    act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload:{requestId:oldId,kind:'file',source,text:excerpt}}));
+    expect(selection.persistedState).toEqual({selectedText:'Newer words',excerptSource:fileSource});
+  });
+
   function findFromClipboard(content: string) {
     fireEvent.click(screen.getByRole('button', {name: 'Paste excerpt'}));
     const {target, requestId} = message(MessageType.REQUEST_SELECTION).payload;

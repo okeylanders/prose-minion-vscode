@@ -20,6 +20,7 @@ export class VsCodeWorkspace implements Workspace {
     return (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
       path: folder.uri.fsPath,
       name: folder.name,
+      ...(folder.uri.scheme && (folder.uri.scheme !== 'file' || folder.uri.authority) ? { nonLocal: true as const } : {}),
     }));
   }
 
