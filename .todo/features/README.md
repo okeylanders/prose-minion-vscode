@@ -92,21 +92,25 @@ Several of these notes still carry their build-time status line (for example
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
 | **H7: the host line names only what landed** (#71) | Handed to Opus on 2026-12-04 (Okey), branch `fix/workshop-trailer-host-line` → `release/v2.18.0`, through the release reviewer. [Kickoff](feature-helper-repairs-tool-calls/kickoff-h7.md). |
-| **The 2.18 bundle orchestrator** | Started 2026-12-04 (Okey): #68, #69, #3, #18, #57, #70, #71 (after H7) and the tech-debt sweep, each through the release reviewer. |
+| **The 2.18 bundle orchestrator** | Started 2026-12-04 (Okey): Opus 5.5 high, `session_01UrwcerfegzHTUfjFVh8pGJ`. Six lanes, each an epic cut from `release/v2.18.0`, reaching it through the release reviewer. Ground rules: [`v2.18.0-bundle-ground-rules.md`](../releases/v2.18.0-bundle-ground-rules.md). Designs for #69, #70 and #71: Fable, `design/v2.18-bundle`. |
+| ↳ **A1** #68 To-dos screen, then #69 Reactions | `epic/workshop-saved-screens` ([epic](../epics/epic-workshop-saved-screens-2026-12-04/README.md)). #68 building; #69 decided (Okey, 2026-12-04), and its `transcript.reactions` waits for A2's recall slice. Notes: [to-dos screen](feature-workshop-todos-screen/README.md) · [reactions screen](feature-workshop-reactions-screen/README.md) |
+| ↳ **A2** #3 session name + #18 session summary | `epic/workshop-session-name-summary` ([epic](../epics/epic-workshop-session-name-summary-2026-12-04/README.md)). Building. Notes: [session name draft](feature-workshop-session-name-draft/README.md) · [session summary](feature-workshop-session-summary/README.md) |
+| ↳ **B** #71 dropped trailers and helper repairs, then #70 | `epic/workshop-trailer-repair` ([epic](../epics/epic-workshop-trailer-repair-2026-12-04/README.md)). Slice 0 (ADR) building; slice 1 waits for H7 ([#383](https://github.com/okeylanders/prose-minion-vscode/pull/383), in review). All leans decided (Okey, 2026-12-04); #71's slice 3 (the persona asks) deferred to after the live pass. Notes: [dropped trailers and helper repairs](feature-helper-repairs-tool-calls/README.md) · [opens saved session](feature-workshop-persona-opens-saved-session/README.md) |
+| ↳ **C** #57 the Searched well | `epic/workshop-searched-well` ([epic](../epics/epic-workshop-searched-well-2026-12-04/README.md)). Building. Note: [searches well](feature-workshop-searches-well/README.md) |
+| ↳ **D1** the tech-debt sweep | `epic/tech-debt-sweep-2-18` ([epic](../epics/epic-tech-debt-sweep-2-18-2026-12-04/README.md)): Lexical Gravity's log leak, the Lightbox timing test (its own PR, `fix/lightbox-passages-clock-test`, straight into the release), the card buttons, the gated send's draft, the Metrics multi-root merge. |
+| ↳ **D2** the stored-file rewrite fence | `epic/stored-file-rewrite-fence` ([epic](../epics/epic-stored-file-rewrite-fence-2026-12-04/README.md)), with the to-do legacy-identities fold-in once #68 merges. |
 
 ## ⏳ Not started
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
-| 3 | Helper drafts the session name | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-workshop-session-summary/design.md), with #18; Fable, 2026-12-03). Small; N1–N4 decided. Pairs with 18. More useful with tabs: more rooms to tell apart. | [session name draft](feature-workshop-session-name-draft/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
 | 9 (Lightbox) | Several Lightbox tabs | Medium | Follow-up to the Workshop tabs epic. | [multiple tabs](feature-multiple-workshop-and-lightbox-tabs/README.md) |
 | 11 | Basic WYSIWYG Markdown editor | Medium | Large; ADR first. | [markdown writing editor](feature-markdown-writing-editor/README.md) |
 | 13+ | Lexical Gravity fix 4 and the helper's repair | — | Deferred pending recurrence. The existing repair passed its 30 regression tests on 2026-11-27. | [tech debt](../tech-debt/2026-11-09-lexical-gravity-reads-json-without-repair.md) |
 | 17 | Compaction that keeps the whole history | High | Epic. | [compaction keeps history](feature-workshop-compaction-keeps-history/README.md) |
-| 18 | Searchable session summary | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-workshop-session-summary/design.md), with #3; Fable, 2026-12-03). Fable recommends the host's own lines for "Changes performed", with no model wording them (Q1). Small to medium. Pairs with 3. A summary holds topics discussed and changes performed, with the changes listed by the host from the ledger (Okey, 2026-12-01). | [session summary](feature-workshop-session-summary/README.md) |
 | 19 | Context strategies (diffs, superseded versions) | Medium | Medium. Pairs with 17. | [context strategies](feature-workshop-context-strategies/README.md) |
 | 31 (rest) | Cadence: the chapter pass (D) | Medium | The Cadence sidebar (#355, with #357's layout), Listen (#359) and the Scansion Report (#360) are in `release/v2.18.0`. D leans toward a Lightbox lane (R7). | [read aloud cadence](feature-read-aloud-cadence/README.md) |
 | 32 | Help section: using an OpenAI or Claude account (BYOK) | Medium | **Round three, slice 10.** Small; the text is drafted in the note. | [help: OpenRouter BYOK](feature-help-openrouter-byok/README.md) |
@@ -120,7 +124,6 @@ Several of these notes still carry their build-time status line (for example
 | 54 | The composer's newline hint shows above Widgets, Tools and Send | Low | **Round three, slice 1.** Small; decided: always visible above the buttons, and Alt/Option+Enter also makes a new line. | [newline hint](feature-workshop-composer-newline-hint/README.md) |
 | 55 (rest) | Session recall (search, to-dos, catalog) continues past its limits with `<page>` | Medium | Small to medium; decided. The one 200-session window shipped in round three (slice 9); paging for all three, and to-dos past 60 items, is not started. | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 56 | Remove all context files in a room with no messages yet | Medium | **Round three, slice 5.** Small; decided: only before the first message, all attachments, the pinned list unchanged. | [remove all](feature-workshop-context-remove-all/README.md) |
-| 57 | A "Searched" well beside Read in, for the searches personas ran | Low | Small to medium; decided: Passage, Category and session searches first, in time order, only searches that ran. | [searches well](feature-workshop-searches-well/README.md) |
 | 58 | Personas highlight any configured file, not only the excerpt's (a `file` field on the highlights trailer) | Medium | **Round three, slice 7.** Small to medium; decided (HX1–HX3 as leaned). Its [kickoff](feature-workshop-highlights-any-file/kickoff-prompt.md)'s "What to build" and "Tests" are the slice's spec. | [highlights in any file](feature-workshop-highlights-any-file/README.md) |
 | 59 | Find in chat: Ctrl/Cmd+F in a Workshop tab, across the whole room | Medium | **Round three, slice 11** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md)). Small to medium; F1–F4 decided (Okey, 2026-12-03: Ada's leans). | [find in chat](feature-workshop-find-in-chat/README.md) |
 | 60 | Personas search the open room, with a results card and "take me to your message" | Medium | **Round three, slice 12**, after #59 ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-59-60.md)). Medium; P1–P4 decided (Okey, 2026-12-03: Ada's leans; P1 uses `<scope>`, as bookmarks do). | [persona room search](feature-workshop-persona-room-search/README.md) |
@@ -131,10 +134,6 @@ Several of these notes still carry their build-time status line (for example
 | 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | **Round three, slice 15**, after the context bot's fix (slice 13) ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small to medium; FS1–FS5 decided (Okey, 2026-12-03: Ada's leans): Okey's item 3 with item 5's chooser, searched by the host at paste. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
 | 66 | Choose a whole file as the Assistant's excerpt | Medium | **Round three, slice 16** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; C1–C3 decided (Okey, 2026-12-03: Ada's leans). | [choose file](feature-assistant-excerpt-choose-file/README.md) |
 | 67 | The Learner widgets: Learner: English and Learner: The Storytelling Craft, one shared shell (Learn, Inspect, Practice, Bring) | Medium | **Proposed as a Claude-side epic** (Okey, 2026-12-03: Fable and Opus, in parallel). Large. Designs pulled from Claude Design into `docs/design/` (Spreads 05 and 06); L1–L5 open. | [learner widgets](feature-learner-widgets/README.md) |
-| 68 | A To-dos screen in the sessions menu, under Bookmarks: every session's to-dos, searchable, with Complete, Dismiss, Reopen, Open session and Open at message. The Decisions widget is retired | Medium | **Designed and approved, ready to build** ([design](feature-workshop-todos-screen/design.md); Okey, 2026-12-03). T2–T6 decided with the design; its Q6 makes Bookmarks, To-dos and Reactions one screen with tabs once #69 arrives. Medium. Ready to build now that round three has merged. | [to-dos screen](feature-workshop-todos-screen/README.md) |
-| 69 | A Reactions screen in the sessions menu, and personas search reacted messages across sessions (`transcript.reactions`) | Medium | Medium. R1 decided (one screen with tabs, from #68's design); R2–R4 leans. Ready to build now that round three has merged. Sibling of 68. | [reactions screen](feature-workshop-reactions-screen/README.md) |
-| 70 | A persona opens a saved session in a new tab, at a message (`<prose-minion-go-to-turn>` takes saved refs) | Medium | Small to medium. O1 decided (a control the writer presses); O2–O5 leans (the existing trailer; reveal the owner tab). Builds on round three's slice 12. | [opens saved session](feature-workshop-persona-opens-saved-session/README.md) |
-| 71 | A dropped trailer shows in the thread (a warning with Try again and Dismiss), and the helper repairs failed requests | Medium | Medium. H1a and H1b decided (Okey: tool calls fixed automatically; a dropped trailer gets a centered warning, and a trailer-only retry lands in the original bubble). Includes a bug: a reply of only a dropped trailer reads "Asked for a passage search." with no card. | [dropped trailers and helper repairs](feature-helper-repairs-tool-calls/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -151,15 +150,15 @@ Several of these notes still carry their build-time status line (for example
 |---|---|---|
 | Workshop tabs follow-ups: an import can keep sending the writer bio after About you is off (High); a Branch retry loses its starting text, and a stale rolling lock sticks the primary room in recovery (Medium); six Low | High | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | Room Controls review follow-ups: explain a missing Fresh input, explain the speed used when endpoint discovery fails, keep a literal reply marker in quoted writer text, restore the OpenRouter client's file header | Low | [fresh input](../tech-debt/2026-11-29-workshop-fresh-input-unreported.md) · [speed endpoints](../tech-debt/2026-11-29-workshop-speed-endpoints-unavailable.md) · [split marker](../tech-debt/2026-11-29-workshop-quoted-reply-split-marker.md) · [file header](../tech-debt/2026-11-29-openrouter-client-file-docblock.md) |
-| Two Workshop cards' buttons (paid search, context paths) use the sidebar's `.settings-button`, whose colors the full tabs don't define, so they likely draw as plain text (found by Fable, confirmed in CSS) | Medium | [card buttons](../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) |
-| The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
-| The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
-| A send refused while the room is busy loses its draft | Medium | [gated send loses draft](../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) |
-| Lexical Gravity logs a rejected reply's text | Medium | [LG logs reply text](../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) |
-| The stored-file rewrite may not fence a stalled writer | Medium | [stalled writer fence](../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) |
+| **In the 2.18 sweep (lane D1).** Two Workshop cards' buttons (paid search, context paths) use the sidebar's `.settings-button`, whose colors the full tabs don't define, so they likely draw as plain text (found by Fable, confirmed in CSS) | Medium | [card buttons](../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) |
+| **In the 2.18 sweep (lane D1).** The Lightbox passage tests fail CI on timing, including unrelated PRs | Medium | [wall-clock test](../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) |
+| **In the 2.18 sweep (lane D1).** The Metrics tab merges same-named files across workspace roots, so its figures can differ from the persona measures' | Low | [multi-root merge](../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) |
+| **In the 2.18 sweep (lane D1).** A send refused while the room is busy loses its draft | Medium | [gated send loses draft](../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) |
+| **In the 2.18 sweep (lane D1).** Lexical Gravity logs a rejected reply's text | Medium | [LG logs reply text](../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) |
+| **In the 2.18 sweep (lane D2).** The stored-file rewrite may not fence a stalled writer | Medium | [stalled writer fence](../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) |
 | Cadence labels same-named files from different folders alike | Medium | [same-named file labels](../tech-debt/2026-12-03-cadence-same-named-file-labels.md) |
 | Cadence and measures, Low follow-ups: stop oversized requests earlier, unlisted hyphenated compounds, how many sentences a summary flags, sidebar focus and status, straight single quotes in report sections, the total input to one counting measure | Low | [byte preflight](../tech-debt/2026-12-01-cadence-aggregate-byte-read-preflight.md) · [hyphenated compounds](../tech-debt/2026-12-01-cadence-hyphenated-compound-pronunciation.md) · [flag density](../tech-debt/2026-12-01-cadence-summary-flag-density.md) · [focus and status](../tech-debt/2026-12-02-cadence-sidebar-focus-and-status.md) · [single quotes](../tech-debt/2026-12-03-cadence-report-straight-single-quotes.md) · [measure input size](../tech-debt/2026-12-01-workshop-counting-measures-total-input-size.md) |
-| The to-do search can decode legacy session files past its 500-file listing (release review R9-1, deferred) | Low | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) |
+| **In the 2.18 sweep (lane D2).** The to-do search can decode legacy session files past its 500-file listing (release review R9-1, deferred) | Low | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) |
 | Earlier turns re-read cost | Low | [re-read cost](../tech-debt/2026-11-18-workshop-earlier-turns-reread-cost.md) |
 
 The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
@@ -173,16 +172,10 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    go-ahead, runs on its own epic branch and reaches `release/v2.18.0`
    through the release reviewer.
    - **The Learners (#67):** Fable's runway and ADR, then Opus builds. L1–L5 open.
-   - **To-dos and Reactions screens (#68, then #69):** #68 is designed and
-     approved; it retires the Decisions widget. #69's R2–R4 are leans.
    - **Memory (#49 + #63):** both designed and approved, as a pair.
-   - **Session name and summary (#3 + #18):** designed and approved. They share the
-     sessions menu and recall code with #68, so run them after it or in the same session.
-   - **A tech-debt sweep:** Lexical Gravity's log leak, the Lightbox timing
-     test, the stalled-writer fence, the card buttons, the gated send that
-     loses its draft, the Metrics multi-root merge.
+   - **Running now** in the 2.18 bundle orchestrator (see In flight): #68 and #69, #3 and #18, #57, #70 and #71, and the tech-debt sweep.
 3. **Then:** #61 read aloud (designed and approved; V1, the provider check,
-   still open), #45 drawings in replies, #55's paging, #57 the Searched well.
+   still open), #45 drawings in replies, #55's paging.
 
 **Larger, when the time is right:** a context and memory epic (19, 17),
 other providers (5), Lightbox tabs (9's other half), the Markdown editor
