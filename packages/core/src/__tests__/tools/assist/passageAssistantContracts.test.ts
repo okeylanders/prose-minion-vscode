@@ -111,7 +111,11 @@ describe('passage assistant contracts', () => {
     ['scansion', 'never count syllables or stresses yourself', 'write a Scansion Report']
   ];
 
-  it.each(['file:///private/novel.md', '/private/novel.md', '../novel.md', 'chapter.md\nprivate instruction'])(
+  it.each([
+    'file:///private/novel.md', 'data:text/plain,private', 'C:\\private\\novel.md', 'C:novel.md',
+    '/private/novel.md', '../novel.md', 'notes/../private.md', 'notes/http://host/file.md',
+    'chapter.md\nprivate instruction'
+  ])(
     'omits an unsafe source label from the actual analysis prompt', async displayPath => {
       const { engine, promptLoader, guideCapability } = makeHarness();
       const assistant = new ProseAssistant(engine as never, promptLoader as never, (() => guideCapability) as never);

@@ -140,6 +140,15 @@ describe('WorkshopApp: the sessions menu follows pinned context', () => {
     const confirm = () => within(screen.getByRole('dialog', { name: 'Remove all 2 files from this room?' }));
     const writes = () => vscode.postMessage.mock.calls.map(([message]) => message)
       .filter(message => message.type === MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS);
+    deliver({ type: MessageType.STREAM_STARTED, payload: { domain: 'workshop-context', requestId: 'wizard-1' } });
+    const locked = screen.getByRole('button', { name: 'Remove all', description: 'Wait for the context wizard to finish.' });
+    expect(locked.getAttribute('aria-disabled')).toBe('true');
+    locked.focus();
+    expect(document.activeElement).toBe(locked);
+    fireEvent.click(locked);
+    expect(screen.queryByRole('dialog', { name: /Remove all/ })).toBeNull();
+    expect(writes()).toHaveLength(0);
+    deliver({ type: MessageType.STREAM_COMPLETE, payload: { domain: 'workshop-context', requestId: 'wizard-1' } });
     open();
     expect(confirm().getByText("Your pinned list isn't changed.")).toBeTruthy();
     fireEvent.click(confirm().getByRole('button', { name: 'Cancel' }));
@@ -150,7 +159,11 @@ describe('WorkshopApp: the sessions menu follows pinned context', () => {
     const { payload } = writes()[0];
     expect(payload).toEqual({ roomRevision: 1, contextRevision: 0, requestId: expect.any(String) });
     expect(screen.getByRole('button', { name: 'Remove Notes' })).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Remove all' }).disabled).toBe(true);
+    const pending = screen.getByRole('button', { name: 'Remove all', description: 'Waiting for the room to remove its context files.' });
+    expect(pending.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pending);
+    expect(screen.queryByRole('dialog', { name: /Remove all/ })).toBeNull();
+    expect(writes()).toHaveLength(1);
     expect(vscode.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: MessageType.WORKSHOP_REMOVE_CONTEXT_ATTACHMENT }));
     const result = (requestId: string, roomRevision: number, message: string) => deliver({
       type: MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT, payload: { requestId, roomRevision, ok: false, message }

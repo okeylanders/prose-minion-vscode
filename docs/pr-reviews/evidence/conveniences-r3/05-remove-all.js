@@ -45,6 +45,9 @@ async function capture(browser, width, theme) {
     assert.equal(removal[0].payload.roomRevision, 7);
     assert.equal(removal[0].payload.contextRevision, 3);
     assert.ok(removal[0].payload.requestId);
+    assert.equal(await remove.getAttribute('aria-disabled'), 'true');
+    assert.equal(await remove.getAttribute('title'), 'Waiting for the room to remove its context files.');
+    await shot(panel, 'removal-pending');
     await post(page, 'workshop_session_state', { ...state, session: { ...state.session, contextRevision: 4, contextAttachments: [] } });
     await post(page, 'workshop_remove_all_context_attachments_result', { ...removal[0].payload, ok: true, message: 'Removed 3 context files from this room.' });
     await panel.getByRole('status').filter({ hasText: 'Removed 3 context files from this room.' }).waitFor();

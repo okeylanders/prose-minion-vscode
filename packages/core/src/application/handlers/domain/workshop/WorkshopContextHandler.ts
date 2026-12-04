@@ -143,7 +143,7 @@ export class WorkshopContextHandler {
       MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS,
       this.handleRemoveAllContextAttachments.bind(this), undefined,
       (reason, message: WorkshopRemoveAllContextAttachmentsMessage) => {
-        void this.answerRemoveAll(message.payload, false, reason);
+        void this.handleRemoveAllContextAttachments(message, reason);
       }
     );
     registerMutation(
@@ -358,11 +358,16 @@ export class WorkshopContextHandler {
     }
   }
 
-  private async handleRemoveAllContextAttachments(message: WorkshopRemoveAllContextAttachmentsMessage): Promise<void> {
+  private async handleRemoveAllContextAttachments(
+    message: WorkshopRemoveAllContextAttachmentsMessage, blockedReason?: string
+  ): Promise<void> {
     const request = message.payload;
     if (!request || typeof request.requestId !== 'string' || request.requestId.length === 0 ||
       request.requestId.length > 128 || !Number.isSafeInteger(request.roomRevision) || !Number.isSafeInteger(request.contextRevision)) {
       return;
+    }
+    if (blockedReason !== undefined) {
+      return this.answerRemoveAll(request, false, blockedReason);
     }
     let outcome: ReturnType<WorkshopSessionService['removeAllContextAttachments']> | undefined;
     try {
@@ -393,7 +398,7 @@ export class WorkshopContextHandler {
   private async answerRemoveAll(
     request: WorkshopRemoveAllContextAttachmentsMessage['payload'], ok: boolean, message: string, count = 0
   ): Promise<void> {
-    if (this.disposed || !request) {
+    if (this.disposed) {
       return;
     }
     this.outputChannel.appendLine(`[WorkshopContextHandler] Remove all context (ok=${ok}, removed=${count})`);

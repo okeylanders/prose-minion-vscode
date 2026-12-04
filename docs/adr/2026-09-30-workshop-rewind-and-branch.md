@@ -193,7 +193,7 @@ Rewind is also cheap to run. A cut history is a byte-identical prefix of what wa
 
 ### 7. Branch installs the live cut in an unsaved tab
 
-1. Bind a fresh destination slot in the source editor group at the gesture, before the first await. Serialize the source operation and check its room revision, run state and cut eligibility. Release a provisional destination on failure.
+1. Bind a fresh destination slot in the source editor group at the gesture, before the first await. Serialize the source operation and check its room revision, run state and cut eligibility. Recheck the source’s accepted workspace after assistant setup, immediately before export. The reserved native tab verifies the window’s root list again before acquiring the destination slot. Release a provisional destination on failure.
 2. Export the live room and transform it with `rewindWorkshopSession` (§5). Saved, unnamed and memory-only rooms use this same path. Branch has no named-file read, write or claim.
 3. Assign a fresh session identity and temporal start. Keep the source timezone, cut history, working set, pin and routing cache key. Drop named-file identity and source-specific ownership. Label the destination “<source title> — branch, unsaved”.
 4. Install the cut in that slot and focus the new editor. Send a restored writer draft or released widget only to that room. The source retains its history, held search results, claims and composer. An installation failure leaves the source intact.

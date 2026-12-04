@@ -157,6 +157,23 @@ describe('WorkshopContextHandler', () => {
     }
   });
 
+  it('validates a blocked bulk removal before returning its correlation fields', () => {
+    const type = MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS;
+    const blocked = registerMutation.mock.calls.find(([registered]) => registered === type)?.[3];
+    if (!blocked) { throw new Error('Missing blocked route'); }
+    const request = { roomRevision: 1, contextRevision: 2, requestId: 'bulk-1' };
+    for (const invalid of [null, { ...request, requestId: { path: 'private' } },
+      { ...request, requestId: 'x'.repeat(129) }, { ...request, roomRevision: 'old' }, { ...request, contextRevision: null }]) {
+      blocked('Room busy', message(type, invalid) as never);
+    }
+    expect(postMessage).not.toHaveBeenCalled();
+    blocked('Room busy', message(type, { ...request, private: 'unrelated' }) as never);
+    expect(posted(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT).map(item => item.payload)).toEqual([
+      { roomRevision: 1, requestId: 'bulk-1', ok: false, message: 'Room busy' }
+    ]);
+    expect(runRoomOperation).not.toHaveBeenCalled();
+  });
+
   const addRoomFile = (label: string) => session.addContextAttachment({
     kind: 'file', origin: 'writer', label, content: 'One', words: 1, relativePath: label
   });

@@ -869,7 +869,11 @@
   flex-shrink: 0;
   color: var(--pm-muted);
 }
-[data-pm-surface="workshop"] .pm-ws-file-refresh:not(:disabled):hover {
+[data-pm-surface="workshop"] .pm-ws-file-refresh[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+[data-pm-surface="workshop"] .pm-ws-file-refresh:not(:disabled):not([aria-disabled="true"]):hover {
   border-color: var(--pm-accent-lo);
   background: color-mix(in srgb, var(--pm-accent-hi) 6%, transparent);
   color: var(--pm-accent-hi);

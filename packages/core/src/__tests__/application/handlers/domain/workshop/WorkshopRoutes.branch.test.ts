@@ -1,7 +1,8 @@
 import { MessageType, WorkshopTurn } from '@messages';
 import {
   WorkshopBranchOutcome,
-  WorkshopRewindRefusedError
+  WorkshopRewindRefusedError,
+  WorkshopWorkspaceChangedError
 } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import { scriptedCheckpoint } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { createWorkshopRouteTestHarness, message } from './WorkshopRouteTestHarness';
@@ -135,6 +136,15 @@ describe('Workshop Branch route', () => {
     await branch(harness, harness.reply);
 
     expect(lastResult(harness)).toEqual({ action: 'branch', ok: false, message: text });
+  });
+
+  it('reports the accepted-workspace refusal without opening the destination', async () => {
+    const harness = await sentRoom();
+    const refusal = new WorkshopWorkspaceChangedError();
+    harness.persistence.branchFrom.mockRejectedValue(refusal);
+    await branch(harness, harness.reply);
+    expect(lastResult(harness)).toEqual({ action: 'branch', ok: false, message: refusal.message });
+    expect(harness.openWorkshopBranch).not.toHaveBeenCalled();
   });
 
   it('reports an open failure without logging the draft or checkpoint title', async () => {

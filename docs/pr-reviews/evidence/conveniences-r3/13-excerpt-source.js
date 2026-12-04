@@ -83,6 +83,8 @@ async function main() {
       await capture(width, theme);
       await captureHelp(browser, { width, theme, section: 'sidebar-tools#assistant',
         first: /When a passage comes from an editor selection/, path: path.join(output, ['help', theme, width].join('-') + '.png') });
+      await captureHelp(browser, { width, theme, section: 'workshop#excerpts-and-message-attachments',
+        first: /The Context wizard can read the file/, path: path.join(output, ['wizard-help', theme, width].join('-') + '.png') });
     }
   } finally { await browser.close(); }
 }
