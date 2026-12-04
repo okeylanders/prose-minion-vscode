@@ -4,50 +4,11 @@
    the rail's `pm-ws-todo-` (design finding 4). Plain CSS on the frame's
    tokens; nothing above the Chromium 114 floor. */
 
-/* Show: a radio group of chips under the toolbar. */
-[data-pm-surface="workshop"] .pm-ws-todo-browser-show {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-show > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-show-label {
-  color: var(--pm-faint);
-  font: 9.5px var(--pm-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--pm-border);
-  border-radius: var(--pm-r-pill);
-  background: var(--pm-surface-2);
-  color: var(--pm-muted);
-  font: 600 11.5px var(--pm-sans);
-  cursor: pointer;
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-chip-active {
-  border-color: var(--pm-accent-lo);
-  background: var(--pm-accent-soft);
-  color: var(--pm-text);
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-chip:focus-visible,
+/* Show uses the saved-item screen's shared chips (`pm-ws-marks-filter`, savedScreens.css). */
 [data-pm-surface="workshop"] .pm-ws-todo-browser-details-toggle:focus-visible,
 [data-pm-surface="workshop"] .pm-ws-todo-browser-link:focus-visible {
   outline: 2px solid var(--pm-accent-hi);
   outline-offset: 2px;
-}
-[data-pm-surface="workshop"] .pm-ws-todo-browser-chip-count {
-  font: 11px var(--pm-mono);
-  opacity: 0.8;
 }
 
 /* A row: the status mark (its shape, never color alone), two lines of the to-do's words. */

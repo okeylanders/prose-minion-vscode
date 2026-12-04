@@ -9,12 +9,12 @@
  * - refusals change nothing. *Alice*, made-up ids.
  */
 
-import { WorkshopTodoScreenChanges, UNDO_LEDGER_SIZE } from '@/application/services/workshop/todoBrowser/WorkshopTodoScreenChanges';
+import { WorkshopTodoScreenChanges, UNDO_LEDGER_SIZE } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenChanges';
 import {
   WorkshopOpenRoomTodos,
   type WorkshopOpenRoomTodoActor,
   type WorkshopOpenRoomTodoChange
-} from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
+} from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
 import { FakeSavedSessionTodos, TODO_TEXT_SENTINEL, TITLE_SENTINEL } from '@/__tests__/application/services/workshop/todos/todoStatusFixtures';
 import type { WorkshopTodoClosedBy } from '@messages';
 

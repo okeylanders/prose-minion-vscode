@@ -155,7 +155,7 @@ const WIDTHS = [760, 1240];
         const shown = await tab.evaluate(() => ({
           rows: [...document.querySelectorAll('.pm-ws-todo-browser-modal .pm-ws-session-browser-row strong')].map((node) => node.textContent),
           notes: [...document.querySelectorAll('.pm-ws-todo-browser-note')].map((node) => node.textContent.trim()),
-          filter: [...document.querySelectorAll('.pm-ws-todo-browser-chip')].map((node) => `${node.textContent.trim()}${node.getAttribute('aria-checked') === 'true' ? ' *' : ''}`),
+          filter: [...document.querySelectorAll('.pm-ws-todo-browser-modal .pm-ws-marks-filter button')].map((node) => `${node.textContent.trim()}${node.getAttribute('aria-checked') === 'true' ? ' *' : ''}`),
           overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
           focused: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim().slice(0, 40)
         }));

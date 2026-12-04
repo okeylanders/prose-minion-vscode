@@ -140,6 +140,14 @@ Choose **Sessions → To-dos…**, under **Bookmarks…**, to see every to-do yo
 
 Each row has **Complete** and **Dismiss**, or **Reopen** once it is closed. The row stays where it is with **Undo** until you change the filter or close the screen. Undo reverses only that change, and only while the to-do still has the status it set. A to-do in a session open in another Workshop tab changes through that tab. If a saved session changed on disk while the screen was open, or another window is saving it, nothing is changed and the row says so; **Try again** reads it afresh. **Details** shows the finding the to-do came from, its original wording if you edited it, **Preview the message** and **Open session**. **Open at message** opens the session at the reply the to-do came from, loading earlier turns back to it if needed; **Show in thread** does the same in this conversation. To add, reword or reorder to-dos, use the room's own list in the **Notes** tab.
 
+## Your reactions
+
+Choose **Sessions → Reactions…**, under **To-dos…**, to see every message with a reaction, yours or a persona's, in this conversation and in your saved sessions. **Bookmarks…**, **To-dos…** and **Reactions…** open one screen; the tabs under its description move between them, with the arrow keys too. This conversation's reacted messages come first, in thread order, then each saved session's, read a page at a time with **Load more**. A split reply's part is its own row, marked "Part 2 of 3"; a reaction made before the reply was split is marked "Whole reply". Each row shows the message's opening, who said it, and each reaction with who made it.
+
+**Reaction** has a chip for each reaction that occurs, with how many messages have it. Press several to see messages with any of them; **All** clears them. **By** chooses Anyone, You or A persona. The two work together on one reaction, so a heart and You shows the messages you hearted. Both are remembered per window. Search covers the message, who said it and the session's title. Group by **Date** or **Session**.
+
+**Preview** shows the whole message, with who reacted and the part reacted to under its heading. **Open session** opens the session, and **Open at message** opens it at the message, landing on the part reacted to; a session open in another Workshop tab is shown there instead. **Show in thread** does the same in this conversation, loading earlier turns back to the message if needed. To add or remove a reaction, use the thread.
+
 ## To-dos a persona closes
 
 A host or guest can mark your to-dos **Done** or **Dismissed** once they are handled, here and in saved sessions. Ask it to gather open to-dos from a chapter's sessions, work through them together, and it marks each one as you finish. It copies each to-do's id from the to-do list it was shown, so it never guesses. One reply can change up to 20 to-dos in up to 10 saved sessions. Only you reopen a to-do.

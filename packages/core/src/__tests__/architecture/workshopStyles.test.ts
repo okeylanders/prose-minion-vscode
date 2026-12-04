@@ -25,6 +25,7 @@ const WORKSHOP_STYLE_IMPORTS = [
   './styles/workshop/contextBreakdown.css',
   './styles/workshop/session.css',
   './styles/workshop/todoBrowser.css',
+  './styles/workshop/savedScreens.css',
   './styles/workshop/memory.css',
   './styles/workshop/fileEdits.css',
   './styles/workshop/todoReceipt.css',

@@ -1,5 +1,5 @@
 /**
- * The To-dos screen's pages (ADR 2026-12-04 D3): saved sessions' to-dos, a
+ * The saved-item screens' pages (ADR 2026-12-04 D3), with the To-dos tab's rows: saved sessions' to-dos, a
  * page at a time, through the store's paged walk.
  * - rows are the writer's to-dos whole (finding, original wording, who
  *   closed one), `stale` against the excerpt version the session ended on;
@@ -10,7 +10,8 @@
  * *Alice*, made-up ids.
  */
 
-import { WorkshopTodoBrowserPager } from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPager';
+import { WorkshopSavedScreenPager } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
+import { WORKSHOP_TODO_SCREEN_ROWS } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenRows';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopStoredTodoItemV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
 import type { WorkshopSessionRecallScope } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
@@ -73,7 +74,7 @@ const sink = () => ({ appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() }
 const entry = (cursor: string, session?: WorkshopPersistedSessionV2, lock?: WorkshopStoredSessionSummary['lock']): WorkshopSessionPageEntry =>
   ({ cursor, ...(session ? { summary: summary(session, lock) } : {}) });
 
-describe('WorkshopTodoBrowserPager', () => {
+describe('WorkshopSavedScreenPager', () => {
   it('pages saved sessions’ to-dos whole, stale against the session’s own excerpt version', async () => {
     const edited = todo('t-2', 'completed', 2, {
       writerEdit: { originalText: 'ZZQ-ORIGINAL', editedAt: 11 },
@@ -84,9 +85,9 @@ describe('WorkshopTodoBrowserPager', () => {
     const files = new Map<string, WorkshopPersistedSessionV2 | 'unreadable'>([['f-1', alice1], ['f-2', alice2]]);
     const corpus = corpusOf([{ entries: [entry('f-1', alice1, 'busy'), entry('f-2', alice2)], remaining: 0 }], files);
     const log = sink();
-    const pager = new WorkshopTodoBrowserPager(corpus, roomOf(undefined, ['alice-1']), log);
+    const pager = new WorkshopSavedScreenPager(corpus, roomOf(undefined, ['alice-1']), log);
 
-    const result = await pager.page({});
+    const result = await pager.page({}, WORKSHOP_TODO_SCREEN_ROWS);
     expect(result.kind).toBe('page');
     if (result.kind !== 'page') { return; }
     expect(result.page).toMatchObject({ read: 2, unreadable: 0, ambiguous: 0, remaining: 0 });
@@ -95,14 +96,14 @@ describe('WorkshopTodoBrowserPager', () => {
     expect(result.page.sessions.map((session) => session.sessionId)).toEqual(['alice-1']);
     const [session] = result.page.sessions;
     expect(session).toMatchObject({ title: `${TITLE} alice-1`, lock: 'busy', openInTab: true });
-    expect(session.todos).toEqual([
+    expect(session.items).toEqual([
       { ...todo('t-1', 'open', 1), stale: true },
       { ...edited, stale: false }
     ]);
-    expect(session.todos[0].source.findingText).toBe(FINDING);
+    expect(session.items[0].source.findingText).toBe(FINDING);
 
     const lines = log.appendLine.mock.calls.map(([line]) => String(line)).join('\n');
-    expect(lines).toContain('todo-page read=2 unreadable=0 ambiguous=0 remaining=0 withTodos=1 todos=2');
+    expect(lines).toContain('todo-page read=2 unreadable=0 ambiguous=0 remaining=0 withRows=1 rows=2');
     expect(lines).not.toMatch(/ZZQ-/);
   });
 
@@ -118,16 +119,16 @@ describe('WorkshopTodoBrowserPager', () => {
       { entries: [entry('f-open', open), entry('f-live', live), entry('f-dupe-a', dupe), entry('f-broken', broken), entry('f-unnamed')], next: '1', remaining: 1 },
       { entries: [entry('f-dupe-b', dupe)], remaining: 0 }
     ], files);
-    const pager = new WorkshopTodoBrowserPager(corpus, roomOf(), sink());
+    const pager = new WorkshopSavedScreenPager(corpus, roomOf(), sink());
 
-    const first = await pager.page({});
+    const first = await pager.page({}, WORKSHOP_TODO_SCREEN_ROWS);
     if (first.kind !== 'page') { throw new Error('expected a page'); }
     expect(first.page.sessions.map((session) => session.sessionId)).toEqual(['alice-dupe']);
     expect(first.page).toMatchObject({ read: 1, unreadable: 2, unreadableSessions: [{ sessionId: 'alice-broken', title: `${TITLE} alice-broken` }] });
     expect(corpus.readPagedSession).not.toHaveBeenCalledWith('f-open', expect.anything());
     expect(corpus.readPagedSession).not.toHaveBeenCalledWith('f-live', expect.anything());
 
-    const second = await pager.page({ after: first.page.next });
+    const second = await pager.page({ after: first.page.next }, WORKSHOP_TODO_SCREEN_ROWS);
     if (second.kind !== 'page') { throw new Error('expected a page'); }
     expect(second.page).toMatchObject({ read: 0, ambiguous: 1, ambiguousSessionIds: ['alice-dupe'], sessions: [] });
     expect(corpus.readPagedSession).not.toHaveBeenCalledWith('f-dupe-b', expect.anything());
@@ -136,16 +137,16 @@ describe('WorkshopTodoBrowserPager', () => {
   it('refuses a forgotten walk, an unavailable scope, and a page whose scope moved while it read', async () => {
     const alice = withTodos('alice-1', [todo('t-1', 'open', 2)]);
     const corpus = corpusOf([{ entries: [entry('f-1', alice)], remaining: 0 }], new Map([['f-1', alice]]));
-    await expect(new WorkshopTodoBrowserPager(corpus, roomOf(), sink()).page({ after: 'walk-99|x' }))
+    await expect(new WorkshopSavedScreenPager(corpus, roomOf(), sink()).page({ after: 'walk-99|x' }, WORKSHOP_TODO_SCREEN_ROWS))
       .resolves.toEqual({ kind: 'walk-expired' });
-    await expect(new WorkshopTodoBrowserPager(corpus, roomOf(() => ({ available: false, reason: 'multi-root' })), sink()).page({}))
+    await expect(new WorkshopSavedScreenPager(corpus, roomOf(() => ({ available: false, reason: 'multi-root' })), sink()).page({}, WORKSHOP_TODO_SCREEN_ROWS))
       .resolves.toEqual({ kind: 'unavailable', reason: 'multi-root' });
 
     let calls = 0;
     const moving = roomOf(() => (calls++ === 0
       ? { available: true, liveSessionId: 'live-1' }
       : { available: true, liveSessionId: 'live-2' }));
-    await expect(new WorkshopTodoBrowserPager(corpus, moving, sink()).page({}))
+    await expect(new WorkshopSavedScreenPager(corpus, moving, sink()).page({}, WORKSHOP_TODO_SCREEN_ROWS))
       .resolves.toEqual({ kind: 'unavailable', reason: 'not-ready' });
   });
 
@@ -154,7 +155,7 @@ describe('WorkshopTodoBrowserPager', () => {
     const corpus = corpusOf([{ entries: [entry('f-1', alice)], remaining: 0 }], new Map([['f-1', alice]]));
     const controller = new AbortController();
     controller.abort();
-    await expect(new WorkshopTodoBrowserPager(corpus, roomOf(), sink()).page({}, controller.signal))
+    await expect(new WorkshopSavedScreenPager(corpus, roomOf(), sink()).page({}, WORKSHOP_TODO_SCREEN_ROWS, controller.signal))
       .rejects.toMatchObject({ name: 'AbortError' });
     expect(corpus.readPagedSession).not.toHaveBeenCalled();
   });

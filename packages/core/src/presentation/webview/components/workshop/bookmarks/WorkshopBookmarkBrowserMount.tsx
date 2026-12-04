@@ -40,6 +40,8 @@ import { useWorkshopTurnJump } from '@hooks/domain/workshop/controllers/useWorks
 
 interface WorkshopBookmarkBrowserMountProps {
   browser: UseWorkshopBookmarkBrowserReturn;
+  /** The saved-item screen's tab row. */
+  tabs?: React.ReactNode;
   /** Room-changing actions are off. */
   openDisabled: boolean;
   openStoredSession: (session: { sessionId: string; title: string }) => void;
@@ -57,6 +59,7 @@ interface WorkshopBookmarkBrowserMountProps {
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopBookmarkBrowserMount: React.FC<WorkshopBookmarkBrowserMountProps> = ({
   browser,
+  tabs,
   openDisabled,
   openStoredSession,
   openAtBookmark,
@@ -132,6 +135,7 @@ export const WorkshopBookmarkBrowserMount: React.FC<WorkshopBookmarkBrowserMount
 
   return (
     <WorkshopBookmarkBrowserModal
+      tabs={tabs}
       open={browser.browserOpen}
       live={browser.live}
       saved={browser.saved}

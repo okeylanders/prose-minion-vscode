@@ -117,23 +117,27 @@ export interface WorkshopTodoScreenUndoMessage extends MessageEnvelope<WorkshopT
   type: MessageType.WORKSHOP_TODO_SCREEN_UNDO;
 }
 
-/** Show a saved session's turn in the Workshop tab that has it open (D6). */
-export interface WorkshopTodoScreenRevealAtPayload {
+/** Show a saved session's turn, or one part of a split reply, in the Workshop tab that has it open (D6). */
+export interface WorkshopSavedScreenRevealAtPayload {
   requestId: string;
   sessionId: string;
   turnId: string;
+  part?: number;
 }
 
-export interface WorkshopTodoScreenRevealAtMessage extends MessageEnvelope<WorkshopTodoScreenRevealAtPayload> {
-  type: MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT;
+export interface WorkshopSavedScreenRevealAtMessage extends MessageEnvelope<WorkshopSavedScreenRevealAtPayload> {
+  type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT;
 }
 
-/** What became of a change, an Undo or a reveal. */
+/** Whether a tab had the session open and showed the turn; when not, the screen opens it here. */
+export interface WorkshopSavedScreenRevealResultMessage extends MessageEnvelope<{ requestId: string; revealed: boolean }> {
+  type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT;
+}
+
+/** What became of a change or an Undo. */
 export type WorkshopTodoScreenOutcome =
   | 'changed'
   | 'undone'
-  | 'revealed'
-  | 'not-open'
   | 'changed-elsewhere'
   | 'busy'
   | 'recovery-required'
@@ -159,9 +163,11 @@ export interface WorkshopTodoScreenResultMessage extends MessageEnvelope<Worksho
   type: MessageType.WORKSHOP_TODO_SCREEN_RESULT;
 }
 
-/** The host asks this tab's webview to show a turn: another tab's To-dos screen asked for it (D6). */
+/** The host asks this tab's webview to show a turn: another tab's saved-item screen asked for it (D6). */
 export interface WorkshopRevealTurnPayload {
   turnId: string;
+  /** The part of a split reply to land on. */
+  part?: number;
 }
 
 export interface WorkshopRevealTurnMessage extends MessageEnvelope<WorkshopRevealTurnPayload> {

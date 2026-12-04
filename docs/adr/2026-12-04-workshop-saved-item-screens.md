@@ -1,6 +1,6 @@
 # ADR 2026-12-04: Workshop Saved-Item Screens (To-dos and Reactions)
 
-**Status:** Proposed (2026-12-04). D1–D9 are decided (#68's T1–T6 and design Q1–Q6, and #69's R1). D10–D12 are written with #69's R2–R4 as leans, **pending Okey**.
+**Status:** Accepted (2026-12-04). D1–D12 are decided: #68's T1–T6 and design Q1–Q6; #69's R1–R4 (Okey: R1 on 2026-12-03, "yes on R2, R3 and R4" on 2026-12-04) and its design Q1–Q4, approved as drawn on 2026-12-04.
 **Date:** 2026-12-04
 **Epic:** [Workshop Saved-Item Screens](../../.todo/epics/epic-workshop-saved-screens-2026-12-04/README.md)
 **Features:** [#68 To-dos screen](../../.todo/features/feature-workshop-todos-screen/README.md) ([design](../../.todo/features/feature-workshop-todos-screen/design.md)); [#69 Reactions screen](../../.todo/features/feature-workshop-reactions-screen/README.md)
@@ -68,7 +68,7 @@ Three facts from the runway shape the decisions:
 
 - **Open session** is the existing Open, its confirmation included. A session another tab owns reveals that tab (existing behavior).
 - **Open at message** is the Bookmarks screen's Open-at (`useWorkshopBookmarkOpenAt`), landing on the to-do's source turn, which always exists (Rewind drops a to-do with its source turn).
-- **In another tab:** the screen asks the host (`WORKSHOP_TODO_SCREEN_REVEAL_AT` `{ requestId, sessionId, turnId }`); the host hands it to the owner's actor, which reveals its tab and posts `WORKSHOP_REVEAL_TURN` `{ turnId }` to its own webview, which jumps through its wrapped jump. The answer (`WORKSHOP_TODO_SCREEN_RESULT`) says `revealed`, or `not-open`, and then the screen opens the session here as above.
+- **In another tab:** the screen asks the host (`WORKSHOP_SAVED_SCREEN_REVEAL_AT` `{ requestId, sessionId, turnId, part? }`, the To-dos and Reactions tabs' one route, registered by `WorkshopTodoBrowserHandler`); the host hands it to the owner's actor, which reveals its tab and posts `WORKSHOP_REVEAL_TURN` `{ turnId, part? }` to its own webview, which jumps through its wrapped jump. The answer (`WORKSHOP_SAVED_SCREEN_REVEAL_RESULT` `{ requestId, revealed }`, correlated by `useWorkshopSavedScreenReveal`) says whether a tab showed it; when not, the screen opens the session here as above.
 - **A click on a row previews the source message** through the existing saved-turn preview (`WORKSHOP_REQUEST_SAVED_TURN_PREVIEW`), or, in this conversation, the room's turn preview.
 
 ### D7. What the screen remembers, and how a changed row behaves
@@ -85,16 +85,21 @@ Three facts from the runway shape the decisions:
 
 ### D9. One screen, three tabs (#69 R1, slice 2)
 
-- **"Bookmarks…", "To-dos…" and "Reactions…"** open one screen, each on its own tab. The tab row sits under the description.
+- **"Bookmarks…", "To-dos…" and "Reactions…"** open one screen, each on its own tab. The tab row (`WorkshopSavedScreenTabs`, a tablist: arrow keys, Home and End) sits under the description, through the shared browser's `headerAction`.
+- **Each tab keeps its own transport hook;** the controller `useWorkshopSavedScreen` closes the others when one opens, so one screen shows at a time and each tab reads afresh when it opens. A tab chosen in the row takes focus.
 - **The tabs share the frame:** sections, paging, coverage, preview, Open session, Open at message. The Bookmarks tab keeps its markup and tests, apart from the tab row itself.
+- **One pager, a row port per tab.** `WorkshopSavedScreenPager` (`savedScreens/`) walks the store's pages once for any tab; a tab passes its `WorkshopSavedScreenRows` (`WORKSHOP_TODO_SCREEN_ROWS`, `WORKSHOP_REACTION_SCREEN_ROWS`). `CoreServices.workshopSavedScreens` carries the room's pager and the window's open rooms.
+- **The filter chips are shared** (`pm-ws-marks-filter`, `styles/workshop/savedScreens.css`), #69's design finding 6.
 
-### D10. The Reactions tab (slice 2; R2, R3 pending Okey)
+### D10. The Reactions tab (slice 2)
 
-- **Rows** are reacted messages across the open room and saved sessions: a page route beside the to-dos page, and the open room's rows from its full reaction ledger (the snapshot's `reactions` cover only the window).
-- **Filters:** by reaction (the palette's glyphs as chips, from `WORKSHOP_REACTIONS` by id) and by who reacted. Search over the message's text.
-- **Read-only:** reacting and un-reacting stay in the thread.
-- **Lean (R2), pending Okey:** personas' own reactions count, labeled by who made them.
-- **Lean (R3), pending Okey:** a split reply's part is named, and Open at message lands on it.
+- **Rows** are reacted messages across the open room and saved sessions (`workshopReactedMessages`, pure, in `savedScreens/`). Saved sessions come through the shared pager (`WORKSHOP_REQUEST_REACTION_PAGE` / `WORKSHOP_CANCEL_REACTION_PAGE`); the open room's rows from its full ledger (`WORKSHOP_REQUEST_LIVE_REACTIONS`: the snapshot's `reactions` cover only the window), read again after each session state while the tab is open. All three are direct reads owned by `WorkshopReactionBrowserHandler`, each answered only for the room it names.
+- **A row is one message, or one part of a split reply** (R3, design Q3). A split reply's part-less reaction (made before parts existed) is a "Whole reply" row. The message is the turn preview's own copy (`workshopTurnPreview`), never a host-private body.
+- **Personas' reactions count** (R2), each named by who made it, by the room's own rule (`workshopReactionLabel`, extracted from the reaction ledger); the writer's own message shows when a persona reacted to it.
+- **Filters:** by reaction, toggles that pick several (Q1), one per reaction that occurs, in the registry's order (Q2), after **All**; and **By** (Anyone, You, A persona), a radio group. Both act on one reaction. Counts are messages over what has been read. Both are remembered per window (`reactionBrowserPicked`, `reactionBrowserBy`). Search covers the message's text, who said it and the session's title. Group by Date (the newest reaction's) or Session.
+- **Open at message opens here, behind Open's confirmation** (Q4), landing on the part reacted to (R3); a session open in another tab is shown there (D6). Show in thread does the same in this conversation. Preview opens the read-only sheet with who reacted and which part under its heading.
+- **Read-only:** reacting and un-reacting stay in the thread, and the footer says so.
+- **Logs** carry request ids and counts, never a message's text or a title.
 
 ### D11. Amends ADR 2026-11-07 D7: `transcript.reactions` is the one door (slice 3)
 
@@ -102,7 +107,7 @@ Three facts from the runway shape the decisions:
 - **`transcript.reactions` is the one door** through which a persona reads reactions later. Shaped like `transcript.bookmarks`: `<scope>` `current`, `saved` or `all`; optional `<reaction>` ids and `<by>` (`writer`, `persona`); each row the turn's ref, its reactions by id and author, a short snippet. The persona reads the whole message with `transcript.read`.
 - **Rows carry ids and counts, never a glyph a model wrote.** The renderer writes reaction ids from the registry.
 - **The open room** is read through a types-only port in `recall/` (`WorkshopLiveRoomReactions`), implemented outside recall and built in `extension.ts`. It returns only turns the reader could see (`isWorkshopTurnVisibleToParticipant`). A result holding an open-room row the room could not see is stamped `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`, as bookmarks' are.
-- **Lean (R4), pending Okey:** the screen ships before the persona operation.
+- **The screen ships before the persona operation** (R4).
 
 ### D12. Bounds
 
@@ -115,7 +120,12 @@ Three facts from the runway shape the decisions:
 - **New routes, no persisted fields.** Slice 1 adds no session-file field and no `schemaVersion` bump: it writes only statuses and `closedBy`, which exist.
 - **A new cross-tab seam.** `WorkshopOpenRoomTodos` is the first core seam that lets one tab's handler act in another tab's room. It is scoped to to-do status and revealing a turn, nothing else.
 - **Recall is untouched in slices 1 and 2;** slice 3 adds one operation.
-- **Stated limits:** Undo cannot tell the screen's change from an identical change made elsewhere since (the to-do holds the same status with no `closedBy`). Counts cover what has been read.
+- **Stated limits:**
+  - Undo cannot tell the screen's change from an identical change made elsewhere since (the to-do holds the same status with no `closedBy`).
+  - Counts cover what has been read.
+  - A part lands only when its turn is drawn. A turn outside the window loads the earlier turns back to it through the Earlier Turns jump, which lands on the turn, not the part.
+  - The Reactions preview names the part reacted to under its heading; it does not label each part in the body as the design's frame 7 draws ([follow-up](../../.todo/features/feature-workshop-reactions-screen/README.md)).
+  - Grouped by session, a row still names its session in its meta line.
 
 ## Slices
 

@@ -13,8 +13,6 @@
  *   change stays in place with Undo, whatever the filter (design Q2).
  * - **Undo** names the change by its request id; the host reverses it only
  *   while the to-do still holds it.
- * - **A reveal** asks the tab that has a session open to show a turn; when no
- *   tab has it, the screen opens the session here instead.
  *
  * Persisted: the Show filter only (`todoBrowserShow`), per window.
  */
@@ -78,8 +76,6 @@ export interface WorkshopTodoBrowserActions {
   change: (item: WorkshopTodoBrowserItem, to: WorkshopTodoStatus) => void;
   undo: (item: WorkshopTodoBrowserItem) => void;
   retry: (item: WorkshopTodoBrowserItem) => void;
-  /** Show a saved session's turn in the tab that has it open; `otherwise` runs when none does. */
-  revealAt: (item: WorkshopTodoBrowserItem, otherwise: () => void) => void;
   handleSessionState: (message: WorkshopSessionStateMessage) => void;
   handleTodoPage: (message: WorkshopTodoPageMessage) => void;
   handleTodoScreenResult: (message: WorkshopTodoScreenResultMessage) => void;
@@ -107,8 +103,7 @@ const EMPTY_SAVED: WorkshopTodoBrowserSaved = {
 
 type Pending =
   | { kind: 'change'; key: string; from: WorkshopTodoStatus; to: WorkshopTodoStatus }
-  | { kind: 'undo'; key: string; landed: Extract<WorkshopTodoRowState, { phase: 'landed' }> }
-  | { kind: 'reveal'; otherwise: () => void };
+  | { kind: 'undo'; key: string; landed: Extract<WorkshopTodoRowState, { phase: 'landed' }> };
 
 export function targetOfItem(item: WorkshopTodoBrowserItem): WorkshopTodoScreenTarget {
   return item.source.kind === 'live' ? { kind: 'current' } : { kind: 'saved', sessionId: item.source.sessionId };
@@ -260,15 +255,6 @@ export function useWorkshopTodoBrowser(): UseWorkshopTodoBrowserReturn {
     });
   }, [mintRequestId, post, rows, setRow]);
 
-  const revealAt = React.useCallback((item: WorkshopTodoBrowserItem, otherwise: () => void) => {
-    if (item.source.kind !== 'saved') {
-      return;
-    }
-    const requestId = mintRequestId();
-    pendingRef.current.set(requestId, { kind: 'reveal', otherwise });
-    post(MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT, { requestId, sessionId: item.source.sessionId, turnId: item.todo.source.turnId });
-  }, [mintRequestId, post]);
-
   const handleSessionState = React.useCallback((message: WorkshopSessionStateMessage) => {
     const { roomRevision: next, todos } = message.payload.session;
     const previous = roomRevisionRef.current;
@@ -323,12 +309,6 @@ export function useWorkshopTodoBrowser(): UseWorkshopTodoBrowserReturn {
       return;
     }
     pendingRef.current.delete(requestId);
-    if (pending.kind === 'reveal') {
-      if (outcome !== 'revealed') {
-        pending.otherwise();
-      }
-      return;
-    }
     const setStatus = (value: WorkshopTodoStatus) =>
       setStatuses((current) => new Map(current).set(pending.key, value));
     if (pending.kind === 'change') {
@@ -378,7 +358,6 @@ export function useWorkshopTodoBrowser(): UseWorkshopTodoBrowserReturn {
     change,
     undo,
     retry,
-    revealAt,
     handleSessionState,
     handleTodoPage,
     handleTodoScreenResult,

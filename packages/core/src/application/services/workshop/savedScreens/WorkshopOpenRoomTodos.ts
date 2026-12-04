@@ -37,8 +37,8 @@ export type WorkshopOpenRoomTodoOutcome =
 export interface WorkshopOpenRoomTodoActor {
   /** Change one of this room's to-dos, synchronously, behind its own room's gate. */
   changeTodo(change: WorkshopOpenRoomTodoChange): WorkshopOpenRoomTodoOutcome;
-  /** Reveal this room's tab at a turn, when the room holds `sessionId`; false otherwise. */
-  revealTurn(sessionId: string, turnId: string): boolean;
+  /** Reveal this room's tab at a turn (or one part of a split reply), when the room holds `sessionId`; false otherwise. */
+  revealTurn(sessionId: string, turnId: string, part?: number): boolean;
 }
 
 export class WorkshopOpenRoomTodos {

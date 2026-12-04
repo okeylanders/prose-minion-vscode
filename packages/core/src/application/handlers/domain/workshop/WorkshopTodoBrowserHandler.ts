@@ -2,14 +2,15 @@
  * The To-dos screen's routes (ADR 2026-12-04 D3–D6).
  *
  * - `WORKSHOP_REQUEST_TODO_PAGE` / `WORKSHOP_CANCEL_TODO_PAGE`: one page of
- *   saved sessions' to-dos, through the room's `WorkshopTodoBrowserPager`.
+ *   saved sessions' to-dos, through the room's `WorkshopSavedScreenPager`.
  *   One page is in flight per webview; a newer request or a cancel aborts it,
  *   and an aborted page answers nothing. Reads, registered directly.
  * - `WORKSHOP_TODO_SCREEN_CHANGE` / `WORKSHOP_TODO_SCREEN_UNDO`: Complete,
  *   Dismiss, Reopen and Undo, through `WorkshopTodoScreenChanges`. Registered
  *   behind the room's mutation gate: a change to this room waits out nothing
  *   and lands at once, and a refused one says so.
- * - `WORKSHOP_TODO_SCREEN_REVEAL_AT`: show a saved session's turn in the tab
+ * - `WORKSHOP_SAVED_SCREEN_REVEAL_AT`: show a saved session's turn, or a part of
+ *   a split reply, in the tab (for the To-dos and Reactions tabs alike)
  *   that has it open (D6).
  *
  * It is also this room's actor in the window's open-room directory (D5): another
@@ -32,30 +33,25 @@ import {
   type WorkshopTodoPagePayload,
   type WorkshopTodoScreenChangeMessage,
   type WorkshopTodoScreenOutcome,
-  type WorkshopTodoScreenRevealAtMessage,
+  type WorkshopSavedScreenRevealAtMessage,
+  type WorkshopSavedScreenRevealResultMessage,
   type WorkshopTodoScreenResultMessage,
   type WorkshopTodoScreenTarget,
   type WorkshopTodoScreenUndoMessage,
   type WorkshopTodoStatus
 } from '@messages';
 import { WORKSHOP_TODO_SCREEN_WORDS } from '@shared/constants/workshopTodoBrowserWords';
-import type { WorkshopTodoBrowserPager, WorkshopTodoBrowserUnavailableReason } from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPager';
+import type { WorkshopSavedScreenUnavailableReason } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
+import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
+import { WORKSHOP_TODO_SCREEN_ROWS } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenRows';
 import type {
   WorkshopOpenRoomTodoActor,
   WorkshopOpenRoomTodoChange,
-  WorkshopOpenRoomTodoOutcome,
-  WorkshopOpenRoomTodos
-} from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
-import { WorkshopTodoScreenChanges } from '@/application/services/workshop/todoBrowser/WorkshopTodoScreenChanges';
+  WorkshopOpenRoomTodoOutcome
+} from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
+import { WorkshopTodoScreenChanges } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenChanges';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
-
-/** The window's to-do screen services, built in `extension.ts`. */
-export interface WorkshopTodoBrowserPorts {
-  readonly roomId: string;
-  readonly pager: WorkshopTodoBrowserPager;
-  readonly openRooms: WorkshopOpenRoomTodos;
-}
 
 /** The room facts this handler reads. */
 export interface WorkshopTodoBrowserRoomState {
@@ -82,7 +78,7 @@ const WALK_EXPIRED = 'The list of saved sessions was reset. Close To-dos and ope
 const MALFORMED = 'That request could not be read.';
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the reasons' kebab-case words. */
-const UNAVAILABLE: Readonly<Record<WorkshopTodoBrowserUnavailableReason, string>> = {
+const UNAVAILABLE: Readonly<Record<WorkshopSavedScreenUnavailableReason, string>> = {
   'no-workspace': 'Saved sessions need an open folder. Open a single folder to browse their to-dos.',
   'multi-root': 'Saved sessions need a single-folder workspace. Open one folder to browse their to-dos.',
   'workspace-changed': 'The workspace changed while the to-dos were read. Try again.',
@@ -101,7 +97,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     private readonly effects: WorkshopTodoBrowserEffects,
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
-    private readonly ports?: WorkshopTodoBrowserPorts,
+    private readonly ports?: WorkshopSavedScreenPorts,
     saved?: WorkshopSavedSessionTodos
   ) {
     this.changes = new WorkshopTodoScreenChanges({
@@ -122,7 +118,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
       (_reason, message: WorkshopTodoScreenChangeMessage) => this.answerBlocked(message.payload));
     registerMutation(MessageType.WORKSHOP_TODO_SCREEN_UNDO, this.handleUndo.bind(this), undefined,
       (_reason, message: WorkshopTodoScreenUndoMessage) => this.answerBlocked(message.payload));
-    router.register(MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT, this.handleRevealAt.bind(this));
+    router.register(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, this.handleRevealAt.bind(this));
   }
 
   /** Stop any page still being read, and leave the window's directory (the webview is going). */
@@ -159,7 +155,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     return { kind: 'changed', ...(cleared ? { cleared } : {}) };
   }
 
-  revealTurn(sessionId: string, turnId: string): boolean {
+  revealTurn(sessionId: string, turnId: string, part?: number): boolean {
     if (!this.ports || this.room.openRoomIdentity().namedSessionId !== sessionId) {
       return false;
     }
@@ -169,11 +165,11 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     const message: WorkshopRevealTurnMessage = {
       type: MessageType.WORKSHOP_REVEAL_TURN,
       source: 'extension.workshop',
-      payload: { turnId },
+      payload: { turnId, ...(part !== undefined ? { part } : {}) },
       timestamp: Date.now()
     };
     void this.postMessage(message);
-    this.log(`reveal turn (sessionId=${sessionId}, turnId=${turnId})`);
+    this.log(`reveal turn (sessionId=${sessionId}, turnId=${turnId}${part !== undefined ? `, part=${part}` : ''})`);
     return true;
   }
 
@@ -204,7 +200,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
         this.postPage({ requestId, roomRevision, error: ROOM_CHANGED }, 'refused', 'room-changed');
         return;
       }
-      const result = await this.ports.pager.page(after !== undefined ? { after } : {}, controller.signal);
+      const result = await this.ports.pager.page(after !== undefined ? { after } : {}, WORKSHOP_TODO_SCREEN_ROWS, controller.signal);
       if (controller.signal.aborted) {
         this.log(`todo page cancelled (requestId=${requestId})`);
         return;
@@ -214,9 +210,12 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
         return;
       }
       switch (result.kind) {
-        case 'page':
-          this.postPage({ requestId, roomRevision, page: result.page }, 'sent');
+        case 'page': {
+          const { sessions, ...counts } = result.page;
+          const page = { ...counts, sessions: sessions.map(({ items, ...session }) => ({ ...session, todos: items })) };
+          this.postPage({ requestId, roomRevision, page }, 'sent');
           return;
+        }
         case 'walk-expired':
           this.postPage({ requestId, roomRevision, error: WALK_EXPIRED }, 'refused', 'walk-expired');
           return;
@@ -294,7 +293,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     }
   }
 
-  async handleRevealAt(message: WorkshopTodoScreenRevealAtMessage): Promise<void> {
+  async handleRevealAt(message: WorkshopSavedScreenRevealAtMessage): Promise<void> {
     const payload = message.payload;
     const requestId = boundedText(payload?.requestId, REQUEST_ID_CHARACTERS);
     if (requestId === undefined) {
@@ -303,13 +302,19 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     }
     const sessionId = boundedText(payload?.sessionId, ID_CHARACTERS);
     const turnId = boundedText(payload?.turnId, ID_CHARACTERS);
-    if (sessionId === undefined || turnId === undefined) {
-      this.answer(requestId, 'invalid-request');
-      return;
-    }
-    const owner = this.room.otherNamedSessionOwner(sessionId);
-    const revealed = owner !== undefined && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId, turnId) === true;
-    this.answer(requestId, revealed ? 'revealed' : 'not-open');
+    const part = payload?.part;
+    const partOk = part === undefined || (typeof part === 'number' && Number.isSafeInteger(part) && part >= 0 && part < 16);
+    const owner = sessionId !== undefined && turnId !== undefined && partOk ? this.room.otherNamedSessionOwner(sessionId) : undefined;
+    const revealed = owner !== undefined
+      && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId!, turnId!, part as number | undefined) === true;
+    this.log(`reveal ${revealed ? 'shown' : 'not-open'} (requestId=${requestId})`);
+    const reply: WorkshopSavedScreenRevealResultMessage = {
+      type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT,
+      source: 'extension.workshop',
+      payload: { requestId, revealed },
+      timestamp: Date.now()
+    };
+    void this.postMessage(reply);
   }
 
   private answerBlocked(payload: { requestId?: unknown } | undefined): void {

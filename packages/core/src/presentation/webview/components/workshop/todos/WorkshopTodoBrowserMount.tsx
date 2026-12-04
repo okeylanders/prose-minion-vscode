@@ -24,10 +24,14 @@ import { WorkshopTodoBrowserModal } from './WorkshopTodoBrowserModal';
 
 interface WorkshopTodoBrowserMountProps {
   browser: UseWorkshopTodoBrowserReturn;
+  /** The saved-item screen's tab row. */
+  tabs?: React.ReactNode;
   openDisabled: boolean;
   openStoredSession: (session: { sessionId: string; title: string }) => void;
   /** Open a saved session here and land on a turn once it is on screen. */
   openAtMessage: (target: WorkshopBookmarkOpenTarget) => void;
+  /** Ask the tab that has a saved session open to show a turn; `otherwise` runs when no tab does. */
+  revealAt: (target: { sessionId: string; turnId: string; part?: number }, otherwise: () => void) => void;
   openTurnPreviewSheet: (turnId: string, label?: string) => void;
   openSavedTurnPreviewSheet: (sessionId: string, turnId: string, label: string, sessionTitle: string) => void;
   /** Loads the earlier turns back through a turn the thread has not drawn, then shows it. */
@@ -38,9 +42,11 @@ interface WorkshopTodoBrowserMountProps {
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
 export const WorkshopTodoBrowserMount: React.FC<WorkshopTodoBrowserMountProps> = ({
   browser,
+  tabs,
   openDisabled,
   openStoredSession,
   openAtMessage,
+  revealAt,
   openTurnPreviewSheet,
   openSavedTurnPreviewSheet,
   loadEarlierThrough,
@@ -81,7 +87,7 @@ export const WorkshopTodoBrowserMount: React.FC<WorkshopTodoBrowserMountProps> =
       openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: item.todo.source.turnId, label: item.todo.text });
     };
     if (source.openInTab) {
-      browser.revealAt(item, openHere);
+      revealAt({ sessionId: source.sessionId, turnId: item.todo.source.turnId }, openHere);
     } else {
       openHere();
     }
@@ -90,6 +96,7 @@ export const WorkshopTodoBrowserMount: React.FC<WorkshopTodoBrowserMountProps> =
   return (
     <WorkshopTodoBrowserModal
       browser={browser}
+      tabs={tabs}
       openDisabled={openDisabled}
       onChange={browser.change}
       onUndo={browser.undo}
