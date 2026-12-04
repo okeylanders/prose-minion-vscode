@@ -1596,6 +1596,24 @@ sessions:
   `WORKSHOP_LIST_SESSIONS`. The live port's `readWriterBookmarks` (every
   bookmark, for the writer) serves only the screen; a persona reads the
   open room only through `readLiveRoomBookmarks`.
+- **Reactions** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-saved-item-screens.md) D11, D12).
+  `transcript.reactions` lists reacted messages, one per message or part, from
+  the open room (first) and the newest `reactionSessions` saved sessions.
+  - Rows are `workshopRecallReactedMessages` (`recall/WorkshopRecallReactions`):
+    reaction ids from the store and reactors by kind and persona id, never a
+    glyph. Saved documents carry them (`WorkshopRecallDocument.reactions`).
+  - The open room comes only through the types-only port
+    `WorkshopLiveRoomReactions`, implemented by `WorkshopLiveRoomReactionReader`
+    over the full ledger and built only in `extension.ts`; it returns only
+    turns the reader could see.
+  - `<reaction>` (ids or names, distinct, at most `reactionFilters`) and
+    `<by>` act on one reaction together. Pages follow the shared rule, and the
+    next page's whole call decodes as written (`transcriptRecallPromptSync.test.ts`).
+  - Publishable like bookmark lists; a page holding an open-room row the room
+    could not see is stamped `open-room-private-turn`. Its card kind
+    `transcript_reactions` is forward-only.
+  - The codec is its own module (`recall/WorkshopTranscriptReactionsXmlCodec`);
+    the recall codec only routes to it.
 - **Memories from bookmarks** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md) D9, D10).
   - **A saved session's turn** is saved by `WorkshopSavedTurnMemoryHandler` (`WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY`). It checks the turn only through recall's `savedTurn`, refuses `ambiguous-session`, and writes only through `WorkshopProjectMemoryHandler.saveWriterMemory`, Project Memory's own write path.
   - **A live turn outside the window** saves through `WORKSHOP_SAVE_TURN_TO_MEMORY` with `roomRevision`.
@@ -2373,7 +2391,7 @@ persona's own reaction:
 - **The setting** `proseMinion.workshop.reactions.personas` turns only
   personas' reactions off; a change rebuilds the persona prompts. Expression
   level sets how often a persona reacts (`reaction-frequency/`).
-- **The shared transcript projection omits reactions** (D7). Export decorates the projected turns with the room's visible reactions and the writer's current display name. Recall reads the shared projection directly.
+- **The shared transcript projection omits reactions** (D7). Export decorates the projected turns with the room's visible reactions and the writer's current display name. Recall reads the shared projection directly; `transcript.reactions` is the one door a persona reads reactions through (ADR 2026-12-04 D11; see **Workshop Session Recall**).
 - **Where they draw.** A persona's bubble keeps its reactions in the footer
   corner (`WorkshopTurnReactionCorner`). On the writer's own message they sit
   on the bubble's corner as a tapback (`WorkshopWriterMessage`, Slice 3c);
@@ -2741,6 +2759,8 @@ anything the three tabs share:
   `useWorkshopTurnJump`'s `part`); outside the window the Earlier Turns jump
   lands on the turn: the stated limit.
 - **Logs** carry request ids and counts; never a message's text or a title.
+- **Personas read reactions through `transcript.reactions`** (D11), never the
+  tab's routes: the tab is the writer's own view. See **Workshop Session Recall**.
 
 ### Workshop File History
 

@@ -241,7 +241,13 @@ describe('prompt budgets', () => {
       bookmarkCharacters: 24_000,
       bookmarkMessageCharacters: 4_000,
       bookmarkQueryCharacters: 200,
-      bookmarkFromMax: 999_999
+      bookmarkFromMax: 999_999,
+      // transcript.reactions (ADR 2026-12-04 D11, D12).
+      reactionSessions: 50,
+      reactionRows: 25,
+      reactionFilters: 5,
+      reactionCharacters: 16_000,
+      reactionSnippetCharacters: 280
     });
     // A bookmarked message is read in windows no larger than the list it came from.
     expect(PROMPT_BUDGETS.workshopTranscriptRecall.bookmarkMessageCharacters)

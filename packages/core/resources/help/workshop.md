@@ -152,6 +152,8 @@ Choose **Sessions → Reactions…**, under **To-dos…**, to see every message 
 
 **Preview** shows the whole message, with who reacted and the part reacted to under its heading. **Open session** opens the session, and **Open at message** opens it at the message, landing on the part reacted to; a session open in another Workshop tab is shown there instead. **Show in thread** does the same in this conversation, loading earlier turns back to the message if needed. To add or remove a reaction, use the thread.
 
+A host or guest can list reacted messages too, from this conversation and from your saved sessions, when you ask what you loved or which notes landed. It sees reactions by name and who made them, only on messages it could see, and reads a saved message whole when it needs to. A list that holds a message from another persona's private work stays with the persona that asked.
+
 ## Session summaries
 
 Each saved session can carry a summary: **Topics discussed**, what the session was about, and **Changes performed**, what it changed. Prose Minion lists the changes from the session's own records: file edits applied, to-dos added, completed or dismissed, project notes saved or updated, and passage or category searches run. No model writes them, and they are counted again at every save.
