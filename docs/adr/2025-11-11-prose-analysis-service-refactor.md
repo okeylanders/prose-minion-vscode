@@ -213,7 +213,7 @@ src/tools/ (unchanged - wrapped by services)
 
 An editor selection gives the Assistant an optional source with a file URI, its display path and the known one-based first and last lines. Context generation and the three analysis requests use the same shared message type. The source line’s × clears that source and preserves the excerpt text.
 
-Before reading the source document, the host validates the URI as a file inside a workspace folder. The filesystem port reads an admitted file and the context service applies its existing source-content bound. An invalid URI, a file outside the workspace or an unreadable file leaves the excerpt available for context generation. The model sees the display path for an admitted source and a fixed explanation for a failed read. URI strings and filesystem errors stay out of the prompt.
+When the Assistant tab supplies the source URI, the host validates it as a file inside a workspace folder. The filesystem port reads an admitted file and the context service applies its existing source-content bound. An invalid URI, a file outside the workspace or an unreadable file leaves the excerpt available for context generation. The model sees the display path for an admitted source and a fixed explanation for a failed read. URI strings and filesystem errors stay out of the prompt.
 
 #### Amendment 2026-12-04 — find the source of pasted prose
 
@@ -1092,3 +1092,8 @@ Wrappers provide architectural consistency. Facade would add unnecessary indirec
 The Assistant's **Choose file** action beside Paste replaces the current excerpt in one step. It uses the Workshop and Lightbox project picker with the same configured catalog, content search and **Explore project folders…** dialog. The project picker can share its existing CSS with the sidebar through a second scope. If that scope alone cannot make the picker usable at the required widths, the sidebar opens the workspace file dialog directly (C1).
 
 A project row carries an opaque host-issued file key. Only that key returns on selection. The host reopens the current catalog and checks membership before reading. Explore takes its selection from the host dialog. Both routes require a local workspace text file, reject links, and read through the filesystem port. Decode the complete text before adopting it and record inclusive lines from 1 through its final line. The 100,000-character ceiling applies to the whole decoded file, including line endings. An oversized file gets an explanation in words and a suggestion to select a scene and use Paste. Read, validation and cancellation failures preserve the previous text and source. A newer writer action supersedes an outstanding choice. Logs contain only counts and fixed outcomes.
+
+
+### Workshop Context wizard source authority (December 4, 2026)
+
+The Workshop Context wizard takes its source from the host-owned room excerpt. It asks `authorizeExcerptReread` for the current path, using the same authority as **Re-read from file**. This admits an exact configured file outside the workspace and can reconnect a saved workspace source. The wizard reads only the path returned by that check, subject to the context service’s byte and word limits. A refused source leaves the supplied excerpt available. The Assistant tab keeps its workspace check for incoming webview messages.
