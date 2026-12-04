@@ -91,6 +91,8 @@ Several of these notes still carry their build-time status line (for example
 |---|---|
 | The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
+| **H7: the host line names only what landed** (#71) | Handed to Opus on 2026-12-04 (Okey), branch `fix/workshop-trailer-host-line` → `release/v2.18.0`, through the release reviewer. [Kickoff](feature-helper-repairs-tool-calls/kickoff-h7.md). |
+| **The 2.18 bundle orchestrator** | Started 2026-12-04 (Okey): #68, #69, #3, #18, #57, #70, #71 (after H7) and the tech-debt sweep, each through the release reviewer. |
 
 ## ⏳ Not started
 
