@@ -383,6 +383,7 @@ export class WorkshopTranscriptRecallService {
           listingTruncated: corpus.truncated,
           ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
           ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
+          ...(corpus.uncheckedOverflowFiles && { uncheckedOverflowFiles: corpus.uncheckedOverflowFiles }),
           ...selected.omitted,
           parsedBytes: corpus.parsedBytes,
           unreadableBytesCharged: corpus.unreadableBytesCharged,

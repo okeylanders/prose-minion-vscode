@@ -91,6 +91,9 @@ export interface PromptBudgets {
     turnRanges: number;
     /** Newest eligible saved sessions for catalog, search and to-dos; also the largest to-do `<recent>`. */
     sessionWindow: number;
+    /** Small legacy envelopes inspected solely for duplicate IDs outside the to-do listing. */
+    todoIdentityFileBytes: number;
+    todoIdentityTotalBytes: number;
     /** Cold parsing for transcript.search. Cached documents cost nothing. */
     searchSourceBytes: number;
     /** Cold parsing for the other recall reads. */
@@ -959,6 +962,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     turnSelectionCharacters: 200,
     turnRanges: 10,
     sessionWindow: 200,
+    todoIdentityFileBytes: 16 * 1024,
+    todoIdentityTotalBytes: 256 * 1024,
     searchSourceBytes: 256 * 1024 * 1024,
     readSourceBytes: 64 * 1024 * 1024,
     searchHits: 20,

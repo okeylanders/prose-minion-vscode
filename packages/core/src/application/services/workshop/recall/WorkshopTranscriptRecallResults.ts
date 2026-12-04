@@ -253,6 +253,7 @@ export interface WorkshopRecallTodosBounds extends WorkshopRecallScanBounds {
   /** Files without usable metadata, omitted before their id or filters could be checked. */
   readonly unidentifiedByBudget?: number;
   readonly unidentifiedUnreadable?: number;
+  readonly uncheckedOverflowFiles?: number;
   /** Recallable sessions the session filters admitted: persona, match, or the one named. */
   readonly corpusSessions: number;
   /** The most sessions this call scans: `recent`, else `sessionWindow`. */

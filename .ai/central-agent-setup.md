@@ -1432,7 +1432,7 @@ sessions:
   (200). The to-do call's optional `recent` runs from 1 to that limit.
   `bookmarkSessions` keeps its own bound. To-do reads stay within
   `readSourceBytes` and report the actual number of sessions scanned if
-  they stop short. The catalog fits complete newest-first rows to half the
+  they stop short. Full checkpoints are decoded only inside the store listing window. Older indexed saves can disqualify duplicate IDs. Older unindexed saves have a separate per-file and total allowance for checking the outer ID, charged against the same source-byte budget. Recall reports unchecked identities and withholds ambiguous results. The catalog fits complete newest-first rows to half the
   available input tokens, including the omission notice in the estimate.
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
