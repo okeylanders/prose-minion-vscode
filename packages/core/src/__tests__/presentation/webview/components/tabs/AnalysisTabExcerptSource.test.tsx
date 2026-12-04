@@ -82,7 +82,7 @@ describe('Assistant excerpt source', () => {
     fireEvent.change(screen.getByPlaceholderText(/Select text in your editor/), {target:{value:'Newer words'}});
     act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:oldId,kind:'file',source,text:excerpt}}));
-    expect(selection.persistedState).toEqual({selectedText:'Newer words',excerptSource:fileSource});
+    expect(selection.persistedState).toEqual({selectedText:'Newer words',excerptSource:{...fileSource,lineLayoutVerified:false}});
   });
 
   function findFromClipboard(content: string) {
@@ -163,7 +163,7 @@ describe('Assistant excerpt source', () => {
     const input = screen.getByDisplayValue(excerpt.replace('\n', ' '));
     const edited = 'Alice set the blue cup down.';
     fireEvent.change(input, { target: { value: edited } });
-    expect(selection.persistedState.excerptSource).toEqual({ ...source, endLine: 7 });
+    expect(selection.persistedState.excerptSource).toEqual({ ...source, endLine: 7, lineLayoutVerified: false });
     fireEvent.click(screen.getByRole('button', { name: 'Clear excerpt source' }));
     expect(selection.persistedState).toEqual({ selectedText: edited, excerptSource: undefined });
     expect(screen.getByDisplayValue(edited)).toBe(input);
@@ -180,6 +180,13 @@ describe('Assistant excerpt source', () => {
     fireEvent.change(screen.getByPlaceholderText(/Select text in your editor/), { target: { value: '' } });
     expect(selection.persistedState.excerptSource).toBeUndefined();
     expect(screen.queryByRole('button', { name: 'Clear excerpt source' })).toBeNull();
+  });
+
+  it('restores a legacy found passage with its range and unverified sentence lines', () => {
+    vscode.getState.mockReturnValue({ selectedText: excerpt, excerptSource: source, sourceFound: true });
+    render(<Assistant />);
+    expect(screen.getByText(/chapters\/alice.md · lines 7–8 · found/)).toBeTruthy();
+    expect(selection.excerptSource).toEqual({ ...source, lineLayoutVerified: false });
   });
 
   it('accepts only the latest verified paste with an actual editor source', () => {

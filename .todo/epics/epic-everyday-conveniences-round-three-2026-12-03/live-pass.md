@@ -85,9 +85,11 @@ Use a disposable manuscript workspace with two saved Workshop rooms, a configure
 - [ ] With the editor selection empty, paste four or more words from a configured chapter. Try the clipboard Paste button and a native paste. A unique match should display its file, inclusive lines and **found**. Clear it with ×. An exact editor selection should keep its original source.
 - [ ] Repeat a passage in one or several files. Open **Choose…**, inspect the lines, and try both a place and **None**. With one matching file and another over 1 MiB, that single known place should also be offered for confirmation. Paste again before an older search returns and confirm only the new answer takes effect. [Native paste and chooser captures](../../../docs/pr-reviews/evidence/conveniences-r3/15-find-excerpt)
 
-- [ ] Choose a place that starts below line 1, then run Scansion. Match the first Measured sentence’s file line to the chosen place. Clear the source and repeat the report to check its unlocated form.
+- [ ] Choose a place that starts below line 1, then run Scansion. Check each Measured sentence’s file line against the chosen place. Move a line break while keeping the same number of breaks, then find and choose that passage again. The source range should remain visible and the report should use sentence numbers alone. Clear the source and repeat the report to check its unlocated form.
 
 ## 16. Choose a whole file as the Assistant excerpt
 
 - [ ] Type a short excerpt, then select **Choose file** beside Paste. Browse Chapters or search for a phrase using **Names + content**. Pick a chapter and check its first and final lines in the excerpt and source. Verify Scansion uses the file’s line numbers.
 - [ ] Choose a chapter above 100,000 characters and check the explanation. The previous excerpt and its source should still be there. Select **Explore project folders…** and cancel, then try again and choose a text file outside the configured groups but inside the workspace. Check its complete text and source. [Native project picker, system dialog and refusal](../../../docs/pr-reviews/evidence/conveniences-r3/16-choose-file)
+
+- [ ] Choose a 3,600-word file under 100,000 characters. Scansion should suggest selecting one scene before a model request. Repeat with a 1,600-word file and check the original sentence lines in Measured.

@@ -513,20 +513,21 @@ export class AssistantToolService {
     focus: WritingToolsFocus = 'editor',
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
+    // Scansion is measured before anything is sent: no measurement, no model call.
+    const scansion = focus === 'scansion'
+      ? await this.scansionReports?.prepare(text, streamingOptions?.signal,
+        excerptSource?.lineLayoutVerified === false ? undefined : excerptSource?.startLine)
+        ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
+      : undefined;
+    if (scansion?.status === 'refused') {
+      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
+    }
+
     if (!this.writingToolsAssistant) {
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
         this.getApiKeyWarning()
       );
-    }
-
-    // Scansion is measured before anything is sent: no measurement, no model call.
-    const scansion = focus === 'scansion'
-      ? await this.scansionReports?.prepare(text, streamingOptions?.signal, excerptSource?.startLine)
-        ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
-      : undefined;
-    if (scansion?.status === 'refused') {
-      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
     }
 
     try {

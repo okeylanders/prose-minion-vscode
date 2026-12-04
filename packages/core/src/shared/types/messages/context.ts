@@ -12,6 +12,8 @@ export interface AssistantExcerptSource {
   readonly displayPath: string;
   readonly startLine?: number;
   readonly endLine?: number;
+  /** False when the file range is known but excerpt offsets cannot identify sentence lines. */
+  readonly lineLayoutVerified?: boolean;
 }
 
 export interface GenerateContextPayload {

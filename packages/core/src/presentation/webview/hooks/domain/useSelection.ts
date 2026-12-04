@@ -61,9 +61,15 @@ export const useSelection = (): UseSelectionReturn => {
     selectedRelativePath?: string;
   }>();
   const [selectedText, setText] = React.useState(persisted?.selectedText ?? '');
-  const [excerptSource, setExcerptSource] = React.useState(() => persisted?.excerptSource ?? sourceFromSelection({
-    sourceUri: persisted?.selectedSourceUri, relativePath: persisted?.selectedRelativePath
-  }));
+  const [excerptSource, setExcerptSource] = React.useState(() => {
+    const saved = persisted?.excerptSource;
+    if (saved && persisted.sourceFound && saved.lineLayoutVerified === undefined) {
+      return { ...saved, lineLayoutVerified: false };
+    }
+    return saved ?? sourceFromSelection({
+      sourceUri: persisted?.selectedSourceUri, relativePath: persisted?.selectedRelativePath
+    });
+  });
   const [dictionaryInjection, setDictionaryInjection] = React.useState<DictionaryInjection | null>(null);
   const nextRequest = React.useRef(0);
   const pending = React.useRef<{ requestId: string; completeExcerpt?: string }>();
@@ -147,7 +153,11 @@ export const useSelection = (): UseSelectionReturn => {
       pending.current = undefined;
     }
     if (!text.trim()) { clearExcerptSource(); }
-  }, [clearExcerptSource, resetSearch, invalidateRead]);
+    else if (text !== selectedText) {
+      setExcerptSource(source => source?.startLine !== undefined && source.lineLayoutVerified !== false
+        ? { ...source, lineLayoutVerified: false } : source);
+    }
+  }, [clearExcerptSource, resetSearch, invalidateRead, selectedText]);
 
   const handleSelectionUpdated = React.useCallback(
     ({ payload }: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
