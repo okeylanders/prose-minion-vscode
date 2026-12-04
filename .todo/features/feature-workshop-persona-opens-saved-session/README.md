@@ -26,11 +26,11 @@
 
 ## Design
 
-[On-screen design](design.md), a short note, for Okey's approval (2026-12-04).
+[On-screen design](design.md), a short note. Okey approved it on 2026-12-04, as drawn: "these look good! approved!"
 
 - **One chip in the reply's footer row,** where Go to message sits: Open "Session title" in a new tab, and with a message, "· at this message".
 - **After the press,** the chip has a check and one line under the row says what happened: opened, shown in the tab that already had it, opened at the end because the message is gone, or not opened.
-- **It draws O2–O5 as given,** and asks three questions: whether the chip names the message (its Q1), whether it says beforehand that the session is open elsewhere, and whether the check survives a reload.
+- **It draws O2–O5 as decided,** and settles three questions as drawn: the chip says "· at this message" and doesn't name it (its Q1); it says a session is open elsewhere only after the press; the check doesn't survive a reload.
 
 ## Decisions
 

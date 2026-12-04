@@ -58,11 +58,11 @@
 
 ## Design
 
-[On-screen design](design.md) for slice 1, for Okey's approval (2026-12-04).
+[On-screen design](design.md) for slice 1. Okey approved it on 2026-12-04, as drawn: "these look good! approved!"
 
 - **The warning is a centered host line under the reply,** with Try again and Dismiss on the full tab's button tokens.
 - **Try again keeps its place while the persona is asked.** A request-only answer puts its card in the original bubble; an answer with prose draws a request line and a new bubble.
-- **It draws H7–H10 as given,** and asks four questions: whether the warning names the bad group or file (its Q1; the record's rule says no), the hidden retry's usage, where Rewind cuts, and whether Dismiss leaves a mark.
+- **It draws H7–H10 as decided,** and settles four questions as drawn: the warning uses fixed words and never names the bad group or file (its Q1, so ADR 2026-11-17 D14 stands); a hidden retry's usage counts in the original bubble's line; Rewind cuts after the retry's answer; Dismiss leaves no mark.
 
 ## Decisions
 

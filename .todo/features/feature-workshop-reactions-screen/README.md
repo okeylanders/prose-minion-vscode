@@ -30,11 +30,11 @@
 
 ## Design
 
-[On-screen design](design.md) of the Reactions tab, a short note, for Okey's approval (2026-12-04). It reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever that applies.
+[On-screen design](design.md) of the Reactions tab, a short note. Okey approved it on 2026-12-04, as drawn: "these look good! approved!" It reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever that applies.
 
 - **The Bookmarks screen's shape,** with two filters: by reaction (a chip per glyph that occurs) and by who reacted.
 - **A row is one reacted message,** or one part of a split reply, with a pill for each reaction on it. Preview, Open session and Open at message.
-- **It draws R2–R4 as given,** and asks four questions: pick-several or one reaction at a time (its Q1), all 19 chips or only those that occur, a row per message or per reaction, and whether Open at message opens here or in a new tab.
+- **It draws R2–R4 as decided,** and settles four questions as drawn: the reaction chips are pick-several (its Q1); only reactions that occur get a chip; a row is a message, or a split reply's part; Open at message opens here, behind Open's confirmation.
 
 ## Decisions
 
