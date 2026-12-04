@@ -453,6 +453,7 @@ export class WorkshopPinnedContextStore {
         return outcome.state === 'busy' ? 'busy' : outcome.state === 'unknown' ? 'io' : 'again';
       case 'withdrawn':
         return lost ? 'lost' : 'withdrawn';
+      case 'lost':
       case 'failed':
         // A source that vanished with a takeover: this write was fenced off.
         return (await lock.stillHeld()) ? 'io' : 'lost';

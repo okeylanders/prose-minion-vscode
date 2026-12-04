@@ -11,8 +11,9 @@
  *   left out) and holds the board expected. A file it cannot read is never
  *   overwritten.
  * - **Staged privately,** under the saved name, hidden, with a random id,
- *   as a new save stages (PR #163 F-03). What would be written is decoded
- *   first; a board that would not read back whole is not written.
+ *   as a new save stages (PR #163 F-03), inside the claim's staging
+ *   directory. What would be written is decoded first; a board that would
+ *   not read back whole is not written.
  * - **Claimed, then committed.** The saved file is renamed, never over
  *   anything, to a hidden name private to this write that records when it
  *   was taken (`LightboxBoardClaims`). A rename is atomic, so once the claim
@@ -28,6 +29,11 @@
  *   wrote. A rewrite that finds the file changed since it read it reads
  *   again; one that finds it claimed by another writer's rewrite says the
  *   board is busy (`busy`), and writes nothing.
+ * - **A rewrite stalled past the lease lands nothing** (ADR 2026-11-04 and
+ *   ADR 2026-10-19 D12, addenda of 2026-12-04). It stages inside its claim's
+ *   staging directory, which another window's recovery of the claim clears
+ *   first. Then the board is `busy` when that window deleted or rewrote it
+ *   meanwhile, and the rewrite `failed` when a recovery alone put it back.
  * - **A claim left behind** (a window closed mid-rewrite) is put back under
  *   its saved name once it is older than the lease, when the folder is next
  *   listed or the file next read; a claim left beside a committed rewrite
@@ -194,6 +200,9 @@ export class LightboxBoardRewrites {
         return 'again';
       case 'gone':
         return gone(outcome.state);
+      case 'lost':
+        // Its claim was recovered while it waited: another window's delete or rewrite stands (busy); recovery alone, failed.
+        return outcome.changed ? { kind: 'busy' } : { kind: 'failed' };
       case 'withdrawn':
       case 'failed':
         return { kind: outcome.kind };

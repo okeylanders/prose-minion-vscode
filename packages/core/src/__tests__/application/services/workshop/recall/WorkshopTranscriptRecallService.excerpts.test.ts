@@ -175,12 +175,12 @@ describe('transcript.catalog <match> (D8)', () => {
     const none = renderWorkshopRecallCatalog(await service.catalog({ match: 'lighthouse', personaId: 'jill' }), { now: NOW });
 
     expect(content.split('\n')[1]).toBe(
-      'Saved Workshop sessions in this workspace with a title or excerpt label matching “chapter-6.7” ' +
+      'Saved Workshop sessions in this workspace with a title, excerpt label or summary matching “chapter-6.7” ' +
       '(terms: chapter, 6, 7; every term matched), newest first. The current session is never listed.'
     );
     expect(content).toContain('excerpt chapter-6.7-draft.md');
     expect(none.split('\n')[1]).toBe(
-      'No other saved Workshop sessions in this workspace that include Jill, with a title or excerpt label ' +
+      'No other saved Workshop sessions in this workspace that include Jill, with a title, excerpt label or summary ' +
       'matching “lighthouse” (terms: lighthouse; no session matched).'
     );
   });

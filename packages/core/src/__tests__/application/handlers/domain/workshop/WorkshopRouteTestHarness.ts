@@ -351,6 +351,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       return { restored: true, degradedConversationKeys: [] };
     }),
     renameNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Renamed Room' }),
+    describeNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Renamed Room', description: { topics: { text: 'The watch.', by: 'writer', turnCount: 2, writtenAt: '2026-11-05T08:00:00.000Z' } } }),
     duplicateNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-2', title: 'Copied Room' }),
     resolveRevealPath: jest.fn().mockResolvedValue(
       '/workspace/prose-minion/sessions/saved-1.json'
