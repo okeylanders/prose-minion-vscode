@@ -230,6 +230,7 @@ export class WorkshopCapabilityXmlCodec {
       case 'transcript.todos':
       // By hand too: without this case, the operation falls to `unknown-capability`.
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return inspectWorkshopTranscriptRecallCall(operation, document);
       // The family's codec, by hand: this switch has no `never` guard (ADR 2026-11-04 D12).
       case 'memory.catalog':

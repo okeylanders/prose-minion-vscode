@@ -263,7 +263,8 @@ describe('each transcript.* operation, request to result', () => {
       search: async () => unavailable,
       read: async () => unavailable,
       todos: async () => unavailable,
-      bookmarks: async () => unavailable
+      bookmarks: async () => unavailable,
+      reactions: async () => unavailable
     };
     const capability = capabilityOver(recall);
 
@@ -575,6 +576,7 @@ describe('cancellation', () => {
       search: service.search.bind(service),
       todos: service.todos.bind(service),
       bookmarks: service.bookmarks.bind(service),
+      reactions: service.reactions.bind(service),
       read: async (request, signal) => {
         const result = await service.read(request, signal);
         during.abort();
@@ -592,6 +594,7 @@ describe('cancellation', () => {
       search: service.search.bind(service),
       read: service.read.bind(service),
       bookmarks: service.bookmarks.bind(service),
+      reactions: service.reactions.bind(service),
       todos: async (request, signal) => {
         controller.abort();
         return service.todos(request, signal);
