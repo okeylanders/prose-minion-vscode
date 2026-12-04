@@ -17,6 +17,7 @@
 import type { WorkshopTodoBrowserSession, WorkshopTodoItem, WorkshopTodoStatus } from '@messages';
 import { groupSavedItems, groupSavedItemsByDate, type SavedItemGroup } from '@utils/savedItemGroups';
 import type { WorkshopBookmarkBrowserCoverage } from '@hooks/domain/workshop/bookmarks/workshopBookmarkBrowserView';
+import { foldSearchText } from '@shared/utils/foldedTextSearch';
 
 export type WorkshopTodoBrowserSource =
   | { kind: 'live' }
@@ -94,12 +95,12 @@ export function matchesShow(item: WorkshopTodoBrowserItem, show: WorkshopTodoSho
 }
 
 export function matchesTodoQuery(item: WorkshopTodoBrowserItem, query: string): boolean {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = foldSearchText(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return true;
   }
   const { todo } = item;
-  const haystack = fold([todo.text, todo.source.findingText, todo.source.participantLabel, todoSessionLabel(item)].join('\n'));
+  const haystack = foldSearchText([todo.text, todo.source.findingText, todo.source.participantLabel, todoSessionLabel(item)].join('\n'));
   return words.every((word) => haystack.includes(word));
 }
 
@@ -223,8 +224,4 @@ export function todoClosedByWords(todo: WorkshopTodoItem): string | undefined {
 
 export function todoPriorityWords(todo: WorkshopTodoItem): string | undefined {
   return todo.priority ? `${todo.priority[0].toUpperCase()}${todo.priority.slice(1)} priority` : undefined;
-}
-
-function fold(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }

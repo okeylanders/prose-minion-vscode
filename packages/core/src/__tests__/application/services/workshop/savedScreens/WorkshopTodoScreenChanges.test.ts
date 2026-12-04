@@ -69,7 +69,7 @@ describe('WorkshopTodoScreenChanges: a saved session', () => {
     expect(saved.sessions.get('alice-1')!.todos[0].status).toBe('completed');
 
     // The row still says "open", but the to-do is completed now: nothing more is written.
-    await expect(changes.change(savedChange('c-2'))).resolves.toEqual({ outcome: 'changed-elsewhere' });
+    await expect(changes.change(savedChange('c-2'))).resolves.toEqual({ outcome: 'changed-elsewhere', status: 'completed' });
     expect(saved.writes).toHaveLength(1);
   });
 
@@ -85,7 +85,7 @@ describe('WorkshopTodoScreenChanges: a saved session', () => {
     // Someone dismissed it elsewhere since: Undo refuses and writes nothing.
     saved.sessions.get('alice-1')!.todos[0].status = 'dismissed';
     const writes = saved.writes.length;
-    await expect(changes.undo('u-3', 'c-3', 7)).resolves.toEqual({ outcome: 'changed-elsewhere' });
+    await expect(changes.undo('u-3', 'c-3', 7)).resolves.toEqual({ outcome: 'changed-elsewhere', status: 'dismissed' });
     expect(saved.writes).toHaveLength(writes);
   });
 

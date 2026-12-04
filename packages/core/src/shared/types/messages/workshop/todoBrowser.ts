@@ -155,7 +155,10 @@ export interface WorkshopTodoScreenResultPayload {
   outcome: WorkshopTodoScreenOutcome;
   /** The host's words for the outcome. */
   message: string;
-  /** The to-do's status after a change or Undo landed. */
+  /**
+   * The to-do's status after a change or Undo landed; on `changed-elsewhere`,
+   * the status it holds now, when the host read it.
+   */
   status?: WorkshopTodoStatus;
 }
 

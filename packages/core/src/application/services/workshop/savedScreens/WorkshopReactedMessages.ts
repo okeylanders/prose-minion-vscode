@@ -56,7 +56,7 @@ export function workshopReactedMessages(
     }
     const parts = workshopReplyParts(turn.content, turn.replyPartStarts);
     const split = parts.length > 1;
-    const text = part !== undefined && part < parts.length ? parts[part] : turn.content;
+    const partText = part !== undefined && part < parts.length ? parts[part] : undefined;
     const ordered = [
       ...list.filter((reaction) => reaction.author.kind === 'writer'),
       ...list.filter((reaction) => reaction.author.kind !== 'writer')
@@ -77,7 +77,7 @@ export function workshopReactedMessages(
       ...(split && part === undefined ? { wholeReply: true as const } : {}),
       speaker: message.speaker,
       ...(identity ? { identity } : {}),
-      text,
+      ...(partText !== undefined ? { text: partText } : {}),
       message,
       reactions: drawn,
       newestAt: Math.max(...list.map((reaction) => reaction.createdAt))

@@ -44,15 +44,16 @@ export interface WorkshopTodoScreenChangeRequest {
 }
 
 /** Why a change or an Undo landed nothing. */
-export type WorkshopTodoScreenRefusal = Exclude<WorkshopTodoScreenOutcome, 'changed' | 'undone' | 'revealed' | 'not-open'>;
+export type WorkshopTodoScreenRefusal = Exclude<WorkshopTodoScreenOutcome, 'changed' | 'undone'>;
 
 export type WorkshopTodoScreenChangeResult =
   | { readonly outcome: 'changed' | 'undone'; readonly status: WorkshopTodoStatus }
-  | { readonly outcome: WorkshopTodoScreenRefusal };
+  /** `status`: on `changed-elsewhere`, the status the to-do holds now, when it was read. */
+  | { readonly outcome: WorkshopTodoScreenRefusal; readonly status?: WorkshopTodoStatus };
 
 type Applied =
   | { readonly kind: 'changed'; readonly cleared?: WorkshopTodoClosedBy }
-  | { readonly kind: 'refused'; readonly reason: WorkshopTodoScreenRefusal };
+  | { readonly kind: 'refused'; readonly reason: WorkshopTodoScreenRefusal; readonly current?: WorkshopTodoStatus };
 
 /** What a change needs of its room and window. */
 export interface WorkshopTodoScreenChangePorts {
@@ -89,7 +90,7 @@ export class WorkshopTodoScreenChanges {
     const outcome = await this.apply(request.target, { todoId: request.todoId, from: request.from, to: request.to });
     if (outcome.kind !== 'changed') {
       this.log('change', request.requestId, request, outcome.reason);
-      return { outcome: outcome.reason };
+      return { outcome: outcome.reason, ...(outcome.current ? { status: outcome.current } : {}) };
     }
     this.remember(request.requestId, { ...request, ...(outcome.cleared ? { cleared: outcome.cleared } : {}) });
     this.log('change', request.requestId, request, 'changed');
@@ -115,7 +116,7 @@ export class WorkshopTodoScreenChanges {
     });
     if (outcome.kind !== 'changed') {
       this.log('undo', requestId, landed, outcome.reason);
-      return { outcome: outcome.reason };
+      return { outcome: outcome.reason, ...(outcome.current ? { status: outcome.current } : {}) };
     }
     this.landed.delete(changeRequestId);
     this.log('undo', requestId, landed, 'undone');
@@ -175,7 +176,7 @@ export class WorkshopTodoScreenChanges {
       return { kind: 'refused', reason: 'unknown-todo' };
     }
     if (todo.status !== change.from || (change.requireUnclosed && todo.closedBy)) {
-      return { kind: 'refused', reason: 'changed-elsewhere' };
+      return { kind: 'refused', reason: 'changed-elsewhere', current: todo.status };
     }
     const written = await saved.write(read, [{
       todoId: change.todoId,
@@ -195,8 +196,13 @@ export class WorkshopTodoScreenChanges {
         return { kind: 'refused', reason: 'busy' };
       case 'sessions-unavailable':
         return { kind: 'refused', reason: 'unavailable' };
-      default:
+      case 'write-failed':
+      case 'receipt-not-saved': // The port never answers it; a room checkpoint does.
         return { kind: 'refused', reason: 'failed' };
+      default: {
+        const unreachable: never = written.reason;
+        return unreachable;
+      }
     }
   }
 
@@ -228,7 +234,13 @@ function fromRoom(
       return { kind: 'refused', reason: words.busy };
     case 'not-open':
       return { kind: 'refused', reason: words.notOpen };
-    default:
-      return { kind: 'refused', reason: outcome.reason };
+    case 'changed-elsewhere':
+      return { kind: 'refused', reason: 'changed-elsewhere', ...(outcome.current ? { current: outcome.current } : {}) };
+    case 'unknown-todo':
+      return { kind: 'refused', reason: 'unknown-todo' };
+    default: {
+      const unreachable: never = outcome.reason;
+      return unreachable;
+    }
   }
 }

@@ -18,6 +18,7 @@ import * as React from 'react';
 import { SavedItemRow, type SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import {
   reactionMessageLabel,
+  reactedRowText,
   reactionOpening,
   reactionPartWords,
   reactionPillName,
@@ -54,7 +55,7 @@ export const WorkshopReactionBrowserRow: React.FC<WorkshopReactionBrowserRowProp
   onShowInThread
 }) => {
   const { row, source } = item;
-  const opening = reactionOpening(row.text);
+  const opening = reactionOpening(reactedRowText(row));
   const first = workshopReaction(row.reactions[0].reaction);
   const partWords = reactionPartWords(row);
   const sessionLabel = reactionSessionLabel(item);

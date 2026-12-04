@@ -319,8 +319,8 @@ export const WorkshopApp: React.FC = () => {
   const todoBrowser = useWorkshopTodoBrowser();
   // The Reactions tab, and the one screen's three tabs (ADR 2026-12-04 D9, D10).
   const reactionBrowser = useWorkshopReactionBrowser();
-  const savedScreenReveal = useWorkshopSavedScreenReveal();
   const savedScreen = useWorkshopSavedScreen({ bookmarks: bookmarkBrowser, todos: todoBrowser, reactions: reactionBrowser });
+  const savedScreenReveal = useWorkshopSavedScreenReveal(savedScreen.active);
   const savedScreenTabs = savedScreen.active ? (
     <WorkshopSavedScreenTabs
       active={savedScreen.active}

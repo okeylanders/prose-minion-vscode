@@ -118,6 +118,8 @@ describe('the To-dos screen’s changes', () => {
     expect(results(room.posted).map(({ requestId, outcome }) => [requestId, outcome])).toEqual([
       ['c-1', 'invalid-request'], ['c-2', 'changed-elsewhere'], ['c-3', 'room-busy']
     ]);
+    // The open room's answer carries the status the to-do holds now (PR #405 review F3).
+    expect(results(room.posted)[1]).toMatchObject({ outcome: 'changed-elsewhere', status: 'open' });
     expect(room.session.findTodo(todo.id)?.status).toBe('open');
   });
 

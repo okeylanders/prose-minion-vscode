@@ -142,7 +142,8 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
       return { kind: 'refused', reason: 'unknown-todo' };
     }
     if (todo.status !== change.from || (change.requireUnclosed && todo.closedBy)) {
-      return { kind: 'refused', reason: 'changed-elsewhere' };
+      // The status it holds now, so the row shows it and a retry starts from it (PR #405 review F3).
+      return { kind: 'refused', reason: 'changed-elsewhere', current: todo.status };
     }
     const cleared = todo.closedBy;
     try {

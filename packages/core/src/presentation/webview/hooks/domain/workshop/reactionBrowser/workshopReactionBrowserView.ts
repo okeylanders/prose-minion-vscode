@@ -17,6 +17,7 @@
 import type { WorkshopReactedMessage, WorkshopReactedMessageReaction, WorkshopReactionBrowserSession } from '@messages';
 import { WORKSHOP_REACTIONS, workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import { groupSavedItems, groupSavedItemsByDate, type SavedItemGroup } from '@utils/savedItemGroups';
+import { foldSearchText } from '@shared/utils/foldedTextSearch';
 
 export type WorkshopReactionBrowserSource =
   | { kind: 'live' }
@@ -84,11 +85,11 @@ export function matchesReactionFilters(
 }
 
 export function matchesReactionQuery(item: WorkshopReactionBrowserItem, query: string): boolean {
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const words = foldSearchText(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return true;
   }
-  const haystack = fold([item.row.message.content, item.row.speaker, reactionSessionLabel(item)].join('\n'));
+  const haystack = foldSearchText([item.row.message.content, item.row.speaker, reactionSessionLabel(item)].join('\n'));
   return words.every((word) => haystack.includes(word));
 }
 
@@ -163,6 +164,11 @@ export function groupReactionsBySession(items: readonly WorkshopReactionBrowserI
 }
 
 /** The message's opening, as the row's title shows it. */
+/** What a row's title opens with: its part's own text, else the message's. */
+export function reactedRowText(row: Pick<WorkshopReactedMessage, 'text' | 'message'>): string {
+  return row.text ?? row.message.content;
+}
+
 export function reactionOpening(text: string): string {
   const flat = text.split('\n').map((line) => line.trim()).filter(Boolean).join(' ');
   return flat.length > OPENING_CHARACTERS ? `${flat.slice(0, OPENING_CHARACTERS - 1).trimEnd()}…` : flat;
@@ -215,8 +221,4 @@ export function savedReactionEmptyText(
   return coverage.remaining === 0
     ? 'No reactions in your saved sessions. React to a reply in the thread, and it shows here.'
     : 'No reactions in the saved sessions read so far.';
-}
-
-function fold(text: string): string {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }

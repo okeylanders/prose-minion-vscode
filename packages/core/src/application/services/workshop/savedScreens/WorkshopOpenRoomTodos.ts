@@ -32,7 +32,7 @@ export interface WorkshopOpenRoomTodoChange {
 export type WorkshopOpenRoomTodoOutcome =
   /** `cleared`: the `closedBy` the change replaced, which an Undo restores. */
   | { readonly kind: 'changed'; readonly cleared?: WorkshopTodoClosedBy }
-  | { readonly kind: 'refused'; readonly reason: 'changed-elsewhere' | 'unknown-todo' | 'busy' | 'not-open' };
+  | { readonly kind: 'refused'; readonly reason: 'changed-elsewhere' | 'unknown-todo' | 'busy' | 'not-open'; readonly current?: WorkshopTodoStatus };
 
 export interface WorkshopOpenRoomTodoActor {
   /** Change one of this room's to-dos, synchronously, behind its own room's gate. */

@@ -23,6 +23,7 @@ import type { WorkshopTurnPreview } from '@messages';
 import type { UseWorkshopReactionBrowserReturn } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
 import {
   reactionMessageLabel,
+  reactedRowText,
   reactionOpening,
   reactionPartWords,
   type WorkshopReactionBrowserItem
@@ -106,7 +107,7 @@ export const WorkshopReactionBrowserMount: React.FC<WorkshopReactionBrowserMount
     const part = row.part !== undefined ? { part: row.part } : {};
     const openHere = () => {
       closeBrowser();
-      openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: row.turnId, label: reactionOpening(row.text), ...part });
+      openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: row.turnId, label: reactionOpening(reactedRowText(row)), ...part });
     };
     if (source.openInTab) {
       revealAt({ sessionId: source.sessionId, turnId: row.turnId, ...part }, openHere);

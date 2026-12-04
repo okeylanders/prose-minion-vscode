@@ -181,6 +181,31 @@ describe('the saved-item screen’s reveal and tabs', () => {
     expect(notShown).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a waiting reveal when the screen closes or changes tab, so a late answer opens nothing (PR #405 F6)', () => {
+    const vscode = createMockVSCode();
+    (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+    const hook = renderHook(({ screen }: { screen?: string }) => useWorkshopSavedScreenReveal(screen), { initialProps: { screen: 'todos' } as { screen?: string } });
+    const answer = (requestId: string): WorkshopSavedScreenRevealResultMessage =>
+      ({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT, source: 'extension.workshop', payload: { requestId, revealed: false }, timestamp: 1 });
+    const closed = jest.fn();
+    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-1' }, closed));
+    const first = vscode.postMessage.mock.calls[0][0];
+    hook.rerender({ screen: undefined });
+    act(() => hook.result.current.handleRevealResult(answer(first.payload.requestId)));
+    expect(closed).not.toHaveBeenCalled();
+    hook.rerender({ screen: 'reactions' });
+    const switched = jest.fn();
+    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-2' }, switched));
+    const second = vscode.postMessage.mock.calls[1][0];
+    hook.rerender({ screen: 'todos' });
+    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId)));
+    expect(switched).not.toHaveBeenCalled();
+    const kept = jest.fn();
+    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-3' }, kept));
+    act(() => hook.result.current.handleRevealResult(answer(vscode.postMessage.mock.calls[2][0].payload.requestId)));
+    expect(kept).toHaveBeenCalledTimes(1);
+  });
+
   it('opens one tab at a time, noting a tab chosen from the row', () => {
     const port = (open: boolean) => ({ browserOpen: open, openBrowser: jest.fn(), closeBrowser: jest.fn() });
     const tabs = { bookmarks: port(true), todos: port(false), reactions: port(false) };
