@@ -295,7 +295,8 @@ example. The engine (`HelperAgentService`) gets no branch.
   - `name`: the host's closed word for what was attempted (a trailer's tag,
     or a capability operation from `WORKSHOP_CAPABILITY_OPERATIONS`), never
     a name the model wrote;
-  - `attempt`: the failed text, bounded (`attemptCharacters`);
+  - `attempt`: the failed request's **skeleton**, never its values (below),
+    bounded (`attemptCharacters`);
   - `reason`: the host's fixed phrase for why it failed (the codec's reason
     or the settlement's), never a model's words;
   - `grammar`: that trailer's or operation's section of its persona prompt
@@ -303,13 +304,39 @@ example. The engine (`HelperAgentService`) gets no branch.
     (`grammarCharacters`);
   - `names`: the host's names (D7), when there are any.
 - **What it is never given:** file contents, the conversation, the writer's
-  text, a session title, or any frame but the one that failed.
+  text, manuscript text, a session title, or any frame but the one that
+  failed.
+- **The skeleton keeps a request's shape and drops its values** (PR #387's
+  review, Astra P2: a failed frame can carry literal manuscript text, such
+  as a highlight's quotes and context, a file edit's find and replace text,
+  a note's body or a search's question, and a length bound does not remove
+  it). Built by one pure Workshop module (`WorkshopRepairSkeleton`) from
+  the parsed frame or call:
+  - element and attribute names, their order and nesting are kept, so the
+    helper can fix a tag, a misplaced or missing element, a wrong nesting;
+  - every free-text value (text content and attribute values) becomes a
+    numbered placeholder, `⟦1⟧`, `⟦2⟧`, …, and the host keeps the map;
+  - only values a closed list names stay visible, each bounded
+    (`visibleValueCharacters`): a closed vocabulary (a to-do status, an
+    edit-offer kind, a reaction id), an id or ref (a to-do or session id, a
+    go-to ref), and a configured context group or path. Each kind's list
+    lives beside its codec; anything not listed is a placeholder;
+  - **a frame or call that does not parse into elements gets no helper
+    call** (no skeleton can be built without guessing what is a value); the
+    persona still gets the reason and the host's names.
+- **The host refills the placeholders before the check.** The helper's
+  `corrected` is a skeleton too. The host puts each `⟦n⟧` back as the value
+  it stands for; a placeholder the attempt did not have, one used twice
+  where the grammar allows one, or a visible value the helper changed into
+  free text, makes the suggestion `not-checked`. Only the refilled text
+  goes on to H2's check and, if it passes, to the persona.
 - **What it returns:** `{ "corrected": "…", "whatChanged": "…" }`, exact,
   read through `parseModelJson`. `corrected` is one trailer frame or one
-  `<prose-minion-tool-call>` envelope, within `responseCharacters`;
-  `whatChanged` is one line within `whatChangedCharacters`
-  (`helperLine`). Anything else is the policy's `rejected` fault, logged by
-  kind and never shown.
+  `<prose-minion-tool-call>` envelope in skeleton form, within
+  `responseCharacters`; `whatChanged` is one line within
+  `whatChangedCharacters` (`helperLine`), and it may name elements and
+  placeholders, never a value. Anything else is the policy's `rejected`
+  fault, logged by kind and never shown.
 - **H2: a suggestion reaches the persona only after the production code
   accepts it,** in the Workshop, never in the helper:
   - a **trailer** suggestion must hold exactly one frame of the attempted
@@ -380,8 +407,10 @@ example. The engine (`HelperAgentService`) gets no branch.
 - **The Workshop's capability** (`WorkshopPersonaCapability`) keeps today's
   words and, when repair is `auto` and the rejection names a known
   operation (a field fault or a document fault), asks the helper (D8) with
-  the rejected candidate, which it holds privately from `inspectRequest`
-  as it holds native-translation state. A checked suggestion is appended:
+  the rejected candidate's skeleton (its values held back as placeholders),
+  holding the candidate privately from `inspectRequest` as it holds
+  native-translation state. A checked suggestion, refilled with the
+  persona's own values, is appended:
 
   ```text
   A corrected request, checked by the host:
@@ -547,8 +576,8 @@ path):
 `PROMPT_BUDGETS.workshopTrailerRepair` (new): `framesPerReply`,
 `frameCharacters`, `suggestedNames`, `nameDistance`.
 `PROMPT_BUDGETS.helper['tool-call-repair']` (new): `inputCharacters`,
-`attemptCharacters`, `grammarCharacters`, `outputTokens`,
-`responseCharacters`, `whatChangedCharacters`. Numbers are set in the slice
+`attemptCharacters`, `visibleValueCharacters`, `grammarCharacters`,
+`outputTokens`, `responseCharacters`, `whatChangedCharacters`. Numbers are set in the slice
 that uses them, and every number a prompt states is pinned by a sync test.
 
 ## Session fields, all optional, exact and forward-only
@@ -635,9 +664,16 @@ ref (D12); `names-this-room` and `ambiguous-session` as go-to reasons
 - **D7:** names are nearest and bounded; an undecodable frame gets none;
   logs hold counts only.
 - **D8:** the worked example decodes through the helper's codec, and its
-  `corrected` passes the production extractor and settlement; an
+  `corrected`, refilled, passes the production extractor and settlement; an
   undecodable or unchecked suggestion never reaches the persona; `off`
   makes no call; the host never runs a suggestion; logs hold no text.
+  **A synthetic test per trailer kind and for a capability call** builds a
+  failed request holding *Alice*-style manuscript text in every free-text
+  field (a highlight's quote and context, a file edit's find and replace,
+  a note's body, a search's question) and asserts that none of those
+  values appears in the helper's request (`buildHelperUserMessage`'s
+  output); an unparseable frame makes no helper call; a placeholder the
+  attempt did not have makes the suggestion `not-checked`.
 - **D9:** a promise and a string both work; a stop during the await ends
   the run stopped; the budget is unchanged; the engine names no feature.
 - **D10:** each trailer folds from its call form; each form decodes; an
@@ -668,6 +704,10 @@ ref (D12); `names-this-room` and `ambiguous-session` as go-to reasons
 - **Tell the persona only with the next message** (Ada's first lean for
   H1b): leaves the writer seeing nothing until they write again. Okey chose
   the warning.
+- **Send the failed frame to the helper as written, bounded** (the first
+  draft of D8): a frame can hold manuscript text, and a bound does not
+  remove it (PR #387's review). The skeleton keeps it out; the helper fixes
+  form, which is all D8 asks of it.
 - **Keep the dropped frame in window memory:** a reload would leave Try
   again without it, while the reply is still the latest (D4).
 - **Reuse the persona's reason phrases for the writer:** they speak to the
