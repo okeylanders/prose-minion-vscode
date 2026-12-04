@@ -1,0 +1,127 @@
+# ADR 2026-12-04: Workshop Saved-Item Screens (To-dos and Reactions)
+
+**Status:** Proposed (2026-12-04). D1–D9 are decided (#68's T1–T6 and design Q1–Q6, and #69's R1). D10–D12 are written with #69's R2–R4 as leans, **pending Okey**.
+**Date:** 2026-12-04
+**Epic:** [Workshop Saved-Item Screens](../../.todo/epics/epic-workshop-saved-screens-2026-12-04/README.md)
+**Features:** [#68 To-dos screen](../../.todo/features/feature-workshop-todos-screen/README.md) ([design](../../.todo/features/feature-workshop-todos-screen/design.md)); [#69 Reactions screen](../../.todo/features/feature-workshop-reactions-screen/README.md)
+**Runway:** [runway.md](../../.todo/epics/epic-workshop-saved-screens-2026-12-04/runway.md)
+**Extends:**
+- [ADR 2026-11-05](2026-11-05-workshop-bookmark-recall.md) D8: a second screen of the Bookmarks screen's shape, then three tabs of one screen.
+- [ADR 2026-11-19](2026-11-19-workshop-persona-tools.md) D5, D6, D6a–D6e: the writer's own changes to a saved session's to-dos go through the same write port.
+- [ADR 2026-11-25](2026-11-25-workshop-tabs.md) D4: a session open in a tab has one live writer, so a change to it goes through that tab's room.
+**Amends:** [ADR 2026-11-07](2026-11-07-workshop-message-reactions.md) D7 (D11 below).
+
+## Context
+
+The writer keeps to-dos from replies and reports in every session, but sees them only in the open room's rail. The Bookmarks screen (ADR 2026-11-05 D8) already reads every saved session a page at a time and opens any of them at a message. #68 asks for the same for to-dos, with Complete, Dismiss and Reopen; #69 asks for reactions, for the writer and for personas.
+
+Three facts from the runway shape the decisions:
+
+1. **Recall strips what the screen shows.** Recall's document keeps a to-do's text, status and source label, never its finding or the writer's original wording (ADR 2026-10-05 D5). The screen's Details shows both. So the screen reads the store's own paged walk, not recall's documents.
+2. **The open room's to-dos are already whole on the webview.** The snapshot's `todos` is the full list, not the message window.
+3. **A tab owns its named session.** `WorkshopSavedSessionTodos` refuses a session another tab owns (`session-busy`), and nothing in core reaches another tab's room.
+
+## Decision
+
+### D1. One menu item, one screen (#68 T1, design Q6 for now)
+
+- **"To-dos…" sits under "Bookmarks…" in the sessions menu,** above "Memory…".
+- **The screen is a second user of the Bookmarks screen's parts:** `SavedItemBrowserModal` with `readOnly`, `SavedItemRow`, the shared date buckets, the coverage and search-coverage notes. The Bookmarks screen's markup and tests do not change in slice 1.
+- **The Show filter** (Open, Completed, Dismissed, All, each with its count) is a radio group in the browser's `status` slot. The shared browser gains nothing.
+- **Grouping:** Session (the default), then Date. The first grouping is the one shown on open.
+- **Slice 2 folds the three screens into one with tabs** (D9).
+
+### D2. The open room's rows: the snapshot
+
+- **Rows of "This conversation" come from `WorkshopSessionSnapshot.todos`,** in the list's order. No live-rows route: the snapshot is already the writer's whole list, and it is current after every change.
+- **Show in thread** jumps through the thread's wrapped jump (`jumpAfterClosing`), which loads earlier turns back to a turn outside the window (ADR 2026-11-17 D6, amended 2026-11-18).
+
+### D3. Saved sessions' rows: a page at a time, from the store
+
+- **Routes:** `WORKSHOP_REQUEST_TODO_PAGE` `{ requestId, roomRevision, after? }`, answered by `WORKSHOP_TODO_PAGE` `{ requestId, roomRevision, page? | error? }`; `WORKSHOP_CANCEL_TODO_PAGE` `{ requestId }`. Reads, registered directly, never behind the mutation gate. Never `WORKSHOP_LIST_SESSIONS`.
+- **The read is the store's paged walk** (`listPage`, `readPagedSession`), bounded per page by `WORKSHOP_BOOKMARK_BROWSER_LIMITS` (files and bytes), every file accounted for: read, unreadable (named when its summary read), ambiguous, or remaining.
+- **It lives in `application/services/workshop/todoBrowser/`,** a closed module list in `boundaries.test.ts`. It knows the store and coordinator as types only, and imports nothing of recall but the walk tracker (`WorkshopRecallBookmarkWalks`): an id two files claim is reported ambiguous, never resolved, exactly as the Bookmarks screen's walk does (PR #216 F-01, F-03). Recall itself is unchanged.
+- **Scope:** the coordinator's `recallScope()` must hold when the page is listed and again once it is read; otherwise the page answers the unavailable reason. The open room's own session is left out, as the Bookmarks page leaves it.
+- **A row** carries what the screen shows: id, text, status, priority, `createdAt`, the source (kind, label, `turnId`, the finding's text), the writer's original wording when edited, who closed it (`closedBy`'s label), and `stale` (promoted on an earlier excerpt version than the session ended on). A session carries its id, title, `savedAt`, its lock (`busy`, `recovery-required`) from the store's summary, and `openInTab` when another tab of this window owns it.
+- **Only sessions holding to-dos** are sent; counts in the filter cover what has been read (design Q5).
+- **Correlation:** a webview-minted `requestId`; one page in flight per webview; a newer request or a cancel aborts the one being read; an answer for another room is dropped.
+
+### D4. Complete, Dismiss, Reopen and Undo (#68 T2, T5)
+
+- **Change:** `WORKSHOP_TODO_SCREEN_CHANGE` `{ requestId, roomRevision, target, todoId, from, to }`, where `target` is `{ kind: 'current' }` or `{ kind: 'saved', sessionId }`, and `from`/`to` are statuses. **Undo:** `WORKSHOP_TODO_SCREEN_UNDO` `{ requestId, roomRevision, changeRequestId }`. Both answer `WORKSHOP_TODO_SCREEN_RESULT` `{ requestId, outcome, message, status? }`, the message from one host table (`workshopTodoBrowserWords`).
+- **Ids only.** The webview never sends a to-do's text. The host checks the to-do is there and still `from` before it writes; a to-do that moved is `changed`, and nothing is written.
+- **The open room** (`current`): a mutation route, behind the room's gate, checking `roomRevision`, then `setTodoStatus` (the writer's change clears `closedBy`, as the rail's does).
+- **A saved session** (`saved`): read and written through `WorkshopSavedSessionTodos` (compare-and-swap under `WorkshopNamedSessionLock`, on the coordinator's session-operation queue). Registered directly: it touches no room.
+- **A session open in another tab** goes through that tab's room (D5).
+- **Undo reverses only the screen's own change.** The host keeps each landed change (target, to-do, `from`, `to`, the `closedBy` it cleared) in a bounded per-handler ledger, keyed by the change's `requestId`. Undo restores `from` and that `closedBy` only while the to-do still holds `to` with no `closedBy`; otherwise it is `changed`. An Undo of a change the ledger no longer holds is `expired`.
+- **Refusals say so on the row, and change nothing:** `changed` (with **Try again**, which reads afresh and repeats the same change), `busy`, `recovery-required`, `ambiguous`, `unknown-session`, `unknown-todo`, `room-changed`, `unavailable`, `failed`.
+- **No delete, add, reword or reorder** (T6, design Q3). Those stay in the room's rail.
+
+### D5. A session open in another tab: through its room
+
+- **`WorkshopOpenRoomTodos`** is a window-level directory, built once in `extension.ts` and placed in `CoreServices`. Each room's `WorkshopTodoBrowserHandler` registers an actor under its room id and unregisters on dispose.
+- **The owner** is the coordinator's `otherNamedSessionOwner(sessionId)` (the named-session owners registry, ADR 2026-11-25 D4). A `saved` change to an owned session is handed to the owner's actor, which runs it as a change to its own open room, behind its own gate, with the same `from` check, and posts its own session state. Its next autosave writes the file, so no write conflicts with it.
+- **An owner with no actor** (closing, not yet ready) answers `busy`.
+- **The ledger stays with the screen's handler,** so Undo goes the same way.
+
+### D6. Open session and Open at message (#68 T4)
+
+- **Open session** is the existing Open, its confirmation included. A session another tab owns reveals that tab (existing behavior).
+- **Open at message** is the Bookmarks screen's Open-at (`useWorkshopBookmarkOpenAt`), landing on the to-do's source turn, which always exists (Rewind drops a to-do with its source turn).
+- **In another tab:** the screen asks the host (`WORKSHOP_TODO_SCREEN_REVEAL_AT` `{ requestId, sessionId, turnId }`); the host hands it to the owner's actor, which reveals its tab and posts `WORKSHOP_REVEAL_TURN` `{ turnId }` to its own webview, which jumps through its wrapped jump. The answer (`WORKSHOP_TODO_SCREEN_RESULT`) says `revealed`, or `not-open`, and then the screen opens the session here as above.
+- **A click on a row previews the source message** through the existing saved-turn preview (`WORKSHOP_REQUEST_SAVED_TURN_PREVIEW`), or, in this conversation, the room's turn preview.
+
+### D7. What the screen remembers, and how a changed row behaves
+
+- **The Show filter is remembered per window** (`persistedState`), Open the first time.
+- **A changed row stays in place** until the filter changes or the screen closes (design Q2), with its Undo. Its buttons wait while it saves. Focus moves to Undo after a change and back after Undo.
+- **Stale to-dos show,** tagged "Earlier excerpt" (design Q4).
+
+### D8. Words, the widget, and logs
+
+- **"To-dos" everywhere** (design Q1), the rail's accessible names included.
+- **The Decisions widget goes:** its card, its id in `WorkshopWidgetId`, and the concept note marked retired. It was never live, so no session holds it.
+- **Logs** carry request ids, session ids, to-do ids, counts, statuses and closed outcomes. Never a to-do's text, a finding, a title or a path.
+
+### D9. One screen, three tabs (#69 R1, slice 2)
+
+- **"Bookmarks…", "To-dos…" and "Reactions…"** open one screen, each on its own tab. The tab row sits under the description.
+- **The tabs share the frame:** sections, paging, coverage, preview, Open session, Open at message. The Bookmarks tab keeps its markup and tests, apart from the tab row itself.
+
+### D10. The Reactions tab (slice 2; R2, R3 pending Okey)
+
+- **Rows** are reacted messages across the open room and saved sessions: a page route beside the to-dos page, and the open room's rows from its full reaction ledger (the snapshot's `reactions` cover only the window).
+- **Filters:** by reaction (the palette's glyphs as chips, from `WORKSHOP_REACTIONS` by id) and by who reacted. Search over the message's text.
+- **Read-only:** reacting and un-reacting stay in the thread.
+- **Lean (R2), pending Okey:** personas' own reactions count, labeled by who made them.
+- **Lean (R3), pending Okey:** a split reply's part is named, and Open at message lands on it.
+
+### D11. Amends ADR 2026-11-07 D7: `transcript.reactions` is the one door (slice 3)
+
+- **D7 stands:** the shared transcript projection still leaves reactions out, and recall's other operations never show one.
+- **`transcript.reactions` is the one door** through which a persona reads reactions later. Shaped like `transcript.bookmarks`: `<scope>` `current`, `saved` or `all`; optional `<reaction>` ids and `<by>` (`writer`, `persona`); each row the turn's ref, its reactions by id and author, a short snippet. The persona reads the whole message with `transcript.read`.
+- **Rows carry ids and counts, never a glyph a model wrote.** The renderer writes reaction ids from the registry.
+- **The open room** is read through a types-only port in `recall/` (`WorkshopLiveRoomReactions`), implemented outside recall and built in `extension.ts`. It returns only turns the reader could see (`isWorkshopTurnVisibleToParticipant`). A result holding an open-room row the room could not see is stamped `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`, as bookmarks' are.
+- **Lean (R4), pending Okey:** the screen ships before the persona operation.
+
+### D12. Bounds
+
+- The page bounds are `WORKSHOP_BOOKMARK_BROWSER_LIMITS`, shared, not prompt budgets.
+- The change ledger holds the newest 64 changes per handler.
+- `transcript.reactions`' bounds join `PROMPT_BUDGETS.workshopTranscriptRecall` in slice 3.
+
+## Consequences
+
+- **New routes, no persisted fields.** Slice 1 adds no session-file field and no `schemaVersion` bump: it writes only statuses and `closedBy`, which exist.
+- **A new cross-tab seam.** `WorkshopOpenRoomTodos` is the first core seam that lets one tab's handler act in another tab's room. It is scoped to to-do status and revealing a turn, nothing else.
+- **Recall is untouched in slices 1 and 2;** slice 3 adds one operation.
+- **Stated limits:** Undo cannot tell the screen's change from an identical change made elsewhere since (the to-do holds the same status with no `closedBy`). Counts cover what has been read.
+
+## Slices
+
+| # | Slice | Decisions |
+|---|---|---|
+| 0 | Runway and this ADR | — |
+| 1 | The To-dos screen | D1–D8, D12 |
+| 2 | Three tabs; the Reactions tab | D9, D10 |
+| 3 | `transcript.reactions` | D11, D12 |

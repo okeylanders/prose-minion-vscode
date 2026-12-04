@@ -15,7 +15,7 @@
 
 | # | Slice | Sprint branch | Waits for | State |
 |---|---|---|---|---|
-| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | Not started |
+| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | In review ([runway](runway.md), [ADR](../../../docs/adr/2026-12-04-workshop-saved-item-screens.md)) |
 | 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | Not started |
 | 2 | #69: the Reactions tab; the three menu items open one screen with three tabs | `sprint/saved-screens-02-reactions-screen` | slice 1; Okey's R2–R4 | Not started |
 | 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | Not started |
@@ -24,6 +24,10 @@
 
 | Where | Default | Why |
 |---|---|---|
+| ADR D2 | The open room's to-do rows come from the snapshot, with no live-rows route. | The snapshot's `todos` is the whole list (unlike bookmarks' message window). |
+| ADR D3 | The saved-session page reads the store's paged walk in a new `todoBrowser/` folder, not recall. | Recall's document strips the finding and original wording the design's Details shows. |
+| ADR D4 | Undo restores the `closedBy` the screen's change cleared. | "Reverses the screen's own change": a persona's receipt Undo keeps matching. |
+| ADR D5 | A change to a session open in another tab goes through a window-level directory of open rooms. | T5 says "through that tab's room"; nothing in core reached another tab. |
 
 ## Decisions added by the orchestrator
 
