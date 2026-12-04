@@ -102,7 +102,7 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     // Helper Agent Slice 2 added the memory sheet's draft request, its cancel and the setting's read.
     expect(router.hasHandler(MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL)).toBe(true);
-    expect(router.hasHandler(MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_EDIT_OFFER_ACTION)).toBe(true);
     // Message Reactions Slice 1 added the writer's reaction change and Hide on a persona's.
     expect(router.hasHandler(MessageType.WORKSHOP_SET_TURN_REACTION)).toBe(true);

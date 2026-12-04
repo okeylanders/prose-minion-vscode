@@ -3704,8 +3704,20 @@ small model job, or touching the memory sheet's automatic draft:
   - **What is taken.** The sheet takes only its own request's answer, fills
     only fields the writer hasn't touched, and never changes the body.
   - **Failure** is one quiet line.
-  - **`proseMinion.workshop.memory.helperDrafts` off** is silence, and the
+  - **`proseMinion.workshop.helperDrafts` off** is silence, and the
     host answers a stray request `off` with no call.
+- **One Workshop-wide switch** (ADR 2026-11-05 amendment D8, #3's N3).
+  `proseMinion.workshop.helperDrafts` covers every automatic helper draft in
+  the Workshop: the memory sheet's and the session sheets'. A press (Draft
+  again, Suggest a draft) is its own consent and is never gated by it.
+  - It was renamed from `proseMinion.workshop.memory.helperDrafts`. The app
+    moves the old value at every level it is set (user, workspace, each
+    folder) before anything reads the key (`renamedSettingMigration.ts`,
+    `VsCodeSettingLevels`), and keeps the old key where a write failed. The
+    old key stays declared, deprecated, only so VS Code can remove it.
+  - The Memory tab's **Helper drafts** row saves at once through
+    `UPDATE_SETTING` (a boolean); the webview hears it from
+    `WORKSHOP_HELPER_DRAFTS_SETTING`.
   - **A capability card's sheet asks for nothing** (`withheld`, PR #231
     F-01).
 - **The `project-locations` task** ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md)

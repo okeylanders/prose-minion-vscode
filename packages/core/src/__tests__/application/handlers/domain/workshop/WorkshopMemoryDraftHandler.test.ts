@@ -8,7 +8,7 @@
 
 import {
   WorkshopMemoryDraftHandler,
-  workshopMemoryDraftsSettingMessage,
+  workshopHelperDraftsSettingMessage,
   type WorkshopMemoryDraftHelper
 } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import { workshopMemoryNoteFromTurn } from '@shared/constants/workshopProjectMemoryWrites';
@@ -148,7 +148,7 @@ describe('WorkshopMemoryDraftHandler', () => {
     const { ask, run, posted, savedTurn, settings, reply } = setup({ enabled: false });
     await ask({ turnId: reply.id });
     await ask({ requestId: 'draft-2', sessionId: 'saved-alice', turnId: reply.id });
-    expect(settings.get).toHaveBeenCalledWith('proseMinion', 'workshop.memory.helperDrafts');
+    expect(settings.get).toHaveBeenCalledWith('proseMinion', 'workshop.helperDrafts');
     expect(run).not.toHaveBeenCalled();
     expect(savedTurn).not.toHaveBeenCalled();
     expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'off' }, { requestId: 'draft-2', outcome: 'off' }]);
@@ -207,7 +207,7 @@ describe('WorkshopMemoryDraftHandler', () => {
     expect([
       MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST,
       MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL,
-      MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING
+      MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING
     ].map((type) => router.hasHandler(type))).toEqual([true, true, true]);
   });
 });
@@ -263,9 +263,9 @@ describe('WorkshopMemoryDraftHandler: lifecycle (A-05) and the setting (D5.7)', 
       ).handleRequestSetting();
     }
     expect(posts).toEqual([true, true, false, true].map((enabled) => expect.objectContaining({
-      type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING, payload: { enabled }
+      type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING, payload: { enabled }
     })));
-    expect(workshopMemoryDraftsSettingMessage({ get: () => false } as never).payload).toEqual({ enabled: false });
+    expect(workshopHelperDraftsSettingMessage({ get: () => false } as never).payload).toEqual({ enabled: false });
   });
 
   it('answers a stray request `off` with zero provider calls when the setting changed meanwhile', async () => {

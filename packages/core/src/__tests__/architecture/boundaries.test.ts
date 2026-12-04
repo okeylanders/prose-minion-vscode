@@ -301,7 +301,7 @@ const WORKSHOP_ROUTE_OWNERS = [
   {
     owner: WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING']
+    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING']
   },
   // Slice 4b's manager routes change no room state (no receipt, no snapshot), so none waits on the gate.
   {

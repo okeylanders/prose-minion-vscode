@@ -31,7 +31,8 @@
 | ADR D4 | The index stays schema 1 with optional keys, rebuilt on the next write. | Rewriting every index at once is a write nobody asked for; the design's old-row look (preview) falls out. |
 | Helper D7 | The draft's topics are one line, within 600 characters. | Q7 asks for one to three sentences; the decoder's one-line rule is the shared one. |
 | Helper D8 | The old setting key stays declared, deprecated, so the migration can remove it at every level. | VS Code can't write an undeclared key. |
-| Slice 2 | The helper-drafts row goes in the Workshop's Conversation settings, Behavior tab. | No settings row existed; the Behavior tab already holds the Workshop-wide modes. |
+| Slice 2 | The Helper drafts row goes on the Workshop's Conversation settings Memory tab, after Suggest notes, saved at once ("Draft as sheets open" / "Only when I ask"). | No settings row existed; the Memory tab already holds the save-at-once rows, and the Behavior tab's rows are a draft applied through a rollback path built for two modes. |
+| Slice 2 | The webview hears the switch through the memory hook (`helperDraftsEnabled`), which already held it, and the message types are renamed `WORKSHOP_(REQUEST_)HELPER_DRAFTS_SETTING`. | Least churn; the hook's doc names it Workshop-wide. |
 
 ## Decisions added by the orchestrator
 

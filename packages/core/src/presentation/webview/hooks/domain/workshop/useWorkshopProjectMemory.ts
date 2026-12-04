@@ -27,7 +27,7 @@ import {
   MessageType,
   type WorkshopMemoryDraft,
   type WorkshopMemoryDraftResultMessage,
-  type WorkshopMemoryDraftsSettingMessage,
+  type WorkshopHelperDraftsSettingMessage,
   type WorkshopMemoryEditDataMessage,
   type WorkshopMemoryEstimateResultMessage,
   type WorkshopMemoryListedTitle,
@@ -58,6 +58,12 @@ export type { WorkshopMemoryReceiptError, WorkshopMemorySheetMode, WorkshopMemor
 
 export interface WorkshopProjectMemoryState {
   sheet: WorkshopMemorySheetState | null;
+  /**
+   * `proseMinion.workshop.helperDrafts` as the host last said it: Workshop-wide
+   * (ADR 2026-11-05 amendment D8), heard here because the memory sheet was its
+   * first reader. Undefined before the host's first answer.
+   */
+  helperDraftsEnabled: boolean | undefined;
   /** Cards whose action is waiting for the host, by `workshopMemoryCardKey`. */
   busyCards: ReadonlySet<string>;
   /** A card's refusal, by `workshopMemoryCardKey`, until its next action. */
@@ -115,7 +121,9 @@ export interface WorkshopProjectMemoryActions {
   /** The helper's draft for the open sheet (Helper Agent Slice 2): taken only for that sheet's request. */
   handleMemoryDraftResult: (message: WorkshopMemoryDraftResultMessage) => void;
   /** Whether drafting is on (D5.7): off, a sheet asks for nothing. */
-  handleMemoryDraftsSetting: (message: WorkshopMemoryDraftsSettingMessage) => void;
+  handleMemoryDraftsSetting: (message: WorkshopHelperDraftsSettingMessage) => void;
+  /** The Memory tab's Helper drafts row: saved at once; the row moves when the host says so. */
+  setHelperDrafts: (enabled: boolean) => void;
 }
 
 export interface WorkshopProjectMemoryPersistence {
@@ -490,6 +498,8 @@ export function useWorkshopProjectMemory({ roomKey, roomRevision }: UseWorkshopP
     handleTurnPreview,
     handleMemoryDraftResult,
     handleMemoryDraftsSetting: drafts.handleDraftsSetting,
+    helperDraftsEnabled: drafts.enabled,
+    setHelperDrafts: drafts.setEnabled,
     persistedState: {}
   };
 }

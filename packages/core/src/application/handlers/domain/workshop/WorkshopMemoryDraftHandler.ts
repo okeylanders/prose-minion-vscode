@@ -19,9 +19,9 @@
  *   arrives, before anything is awaited, and read again after a saved
  *   turn's read: a room replaced meanwhile (a reopen with the same id, a
  *   Rewind) refuses the request before anything is sent (A-02).
- * - **The setting** (`proseMinion.workshop.memory.helperDrafts`) is read
+ * - **The setting** (`proseMinion.workshop.helperDrafts`) is read
  *   when the request arrives; off, it answers `off` and nothing is read or
- *   sent. The webview learns the setting from `WORKSHOP_MEMORY_DRAFTS_SETTING`
+ *   sent. The webview learns the setting from `WORKSHOP_HELPER_DRAFTS_SETTING`
  *   (asked once mounted, pushed by the config watcher) and, off, asks for
  *   nothing at all (D5.7).
  * - **One draft at a time, stopped when not wanted** (A-05). A newer
@@ -43,12 +43,12 @@ import type { MemoryDraft, MemoryDraftInput } from '@services/helper/tasks/Memor
 import type { LogSink, SettingsStore } from '@/platform';
 import {
   MessageType,
-  WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING,
-  coerceWorkshopMemoryHelperDrafts,
+  WORKSHOP_HELPER_DRAFTS_SETTING,
+  coerceWorkshopHelperDrafts,
   type WorkshopMemoryDraftCancelMessage,
   type WorkshopMemoryDraftOutcome,
   type WorkshopMemoryDraftRequestMessage,
-  type WorkshopMemoryDraftsSettingMessage,
+  type WorkshopHelperDraftsSettingMessage,
   type WorkshopMemoryDraftResultMessage,
   type WorkshopMemoryDraftResultPayload,
   type WorkshopTurn,
@@ -82,9 +82,9 @@ const REFUSED_ROOM_CHANGED = 'room-changed';
 const WITHHELD = Symbol('withheld');
 
 /** Whether drafting is on, as the webview hears it: the route's answer and the config watcher's push read this one rule. */
-export function workshopMemoryDraftsSettingMessage(settings: Pick<SettingsStore, 'get'>): WorkshopMemoryDraftsSettingMessage {
+export function workshopHelperDraftsSettingMessage(settings: Pick<SettingsStore, 'get'>): WorkshopHelperDraftsSettingMessage {
   return {
-    type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING,
+    type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING,
     source: 'extension.workshop',
     payload: { enabled: helperDraftsEnabled(settings) },
     timestamp: Date.now()
@@ -92,8 +92,8 @@ export function workshopMemoryDraftsSettingMessage(settings: Pick<SettingsStore,
 }
 
 function helperDraftsEnabled(settings: Pick<SettingsStore, 'get'>): boolean {
-  return coerceWorkshopMemoryHelperDrafts(
-    settings.get<unknown>(WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.section, WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.key)
+  return coerceWorkshopHelperDrafts(
+    settings.get<unknown>(WORKSHOP_HELPER_DRAFTS_SETTING.section, WORKSHOP_HELPER_DRAFTS_SETTING.key)
   );
 }
 const ID_CHARACTERS = 256;
@@ -112,7 +112,7 @@ export class WorkshopMemoryDraftHandler {
   registerRoutes(router: MessageRouter): void {
     router.register(MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST, this.handleDraftRequest.bind(this));
     router.register(MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL, this.handleCancel.bind(this));
-    router.register(MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING, this.handleRequestSetting.bind(this));
+    router.register(MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING, this.handleRequestSetting.bind(this));
   }
 
   /** The composition ends: stop the call in flight, so its request ends too. */
@@ -131,7 +131,7 @@ export class WorkshopMemoryDraftHandler {
   }
 
   async handleRequestSetting(): Promise<void> {
-    void this.postMessage(workshopMemoryDraftsSettingMessage(this.ports.settings));
+    void this.postMessage(workshopHelperDraftsSettingMessage(this.ports.settings));
   }
 
   async handleDraftRequest(message: WorkshopMemoryDraftRequestMessage): Promise<void> {
