@@ -1,6 +1,6 @@
 # Epic: A "Searched" Well Beside Read In
 
-**Status:** Started 2026-12-04 by the 2.18 bundle orchestrator. Lane C of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Merged into `release/v2.18.0` on 2026-12-04: release PR #397, merge `6c58e35` (sprint PRs #382, #390). Started 2026-12-04 by the 2.18 bundle orchestrator. Lane C of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/workshop-searched-well`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 

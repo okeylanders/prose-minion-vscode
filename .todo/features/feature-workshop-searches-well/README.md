@@ -3,6 +3,7 @@
 **Date Identified:** 2026-12-01
 **Status:** Idea, decided (Okey, 2026-12-01: Ada's leans on S1–S4). Small to medium.
 **Epic:** [epic-workshop-searched-well-2026-12-04](../../epics/epic-workshop-searched-well-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
+**Merged:** into `release/v2.18.0` on 2026-12-04, PR #397 (merge `6c58e35`), APPROVED at `5a2962f`. Measures stay a later step (S1).
 **Priority:** Low
 **Origin:** Okey, 2026-12-01: "we should have another well below the read in, that lists the searches the model has done. … passage search, session search, and (maybe) the deterministic tool calls that we are doing now. Not file/catalog searches."
 
