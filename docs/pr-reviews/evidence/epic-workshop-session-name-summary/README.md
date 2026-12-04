@@ -21,3 +21,13 @@ node docs/pr-reviews/evidence/epic-workshop-session-name-summary/harness.js \
 | `export-default-excerpt-{760,1240}.png` | Export… starts from the same name. |
 
 The harness printed `horizontalScroll: false` for every capture.
+
+## Slice 3: the summary in the browser (`slice-3/`)
+
+| File | What it shows |
+|---|---|
+| `browser-rows-{760,1240}.png` | Four rows: helper-drafted topics, the writer's own, a session with no topics ("No topics yet", "No changes"), and one from an older index keeping its preview. TOPICS clamps at two lines; CHANGES is counts only. |
+| `browser-search-match-{760,1240}.png` | A search for "treacle" finds a row by its topics: **Matched in summary**, the topics shown whole, the word marked (tint, bold, underline). |
+| `browser-edit-summary-{760,1240}.png` | The row's editor: Topics discussed with its counter and provenance, Changes performed with the file name as code, Save summary and Cancel. |
+
+The "Loading session summaries…" line in two captures is the harness's own artifact: the browser's newest request is still answered after the frame is taken.

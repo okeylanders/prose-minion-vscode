@@ -2149,6 +2149,7 @@ export const WorkshopApp: React.FC = () => {
         onNewSession={startNewSession}
         onOpen={openStoredSession}
         onRename={workshopSessions.renameSession}
+        onDescribe={workshopSessions.describeSession}
         onDuplicate={workshopSessions.duplicateSession}
         onReveal={workshopSessions.revealSession}
         onDelete={workshopSessions.deleteSession}

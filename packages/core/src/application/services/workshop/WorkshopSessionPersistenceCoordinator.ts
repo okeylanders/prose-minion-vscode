@@ -9,6 +9,11 @@
 import type { WorkshopEffectiveModel } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { workshopSessionName } from '@shared/utils/workshopSessionName';
+import type { WorkshopSessionDescription } from '@messages';
+import {
+  requireWorkshopSessionTopics,
+  workshopDescriptionAfterWriterText
+} from '@/application/services/workshop/session/WorkshopSessionDescription';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -112,6 +117,8 @@ interface LiveSessionIdentity {
   sessionId: string;
   title: string;
   createdAt: string;
+  /** The session's summary, identity like its title (ADR 2026-12-04 D1): rolled back with it, kept by Rewind, dropped by New and Branch. */
+  description?: WorkshopSessionDescription;
 }
 
 interface LiveSessionRollback {
@@ -953,20 +960,28 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
+  /**
+   * Save the room as a named session. `topics` is the Save sheet's Topics
+   * discussed, when it sends one (ADR 2026-12-04 D2): text equal to what the
+   * room holds keeps its provenance, other text is the writer's, empty clears.
+   */
   async saveNamed(
     title: string,
-    targetSessionId?: string
+    targetSessionId?: string,
+    topics?: string
   ): Promise<WorkshopStoredSessionSummary> {
     return this.serializeNamedOperation(async () => {
       const normalizedTitle = requireWorkshopSessionTitle(title);
       const now = normalizedIso(this.now());
+      const description = this.descriptionAfterTopics(topics, now);
       if (targetSessionId !== undefined) {
-        return this.updateActiveNamedSession(targetSessionId, normalizedTitle, now);
+        return this.updateActiveNamedSession(targetSessionId, normalizedTitle, now, { description });
       }
       const checkpointIdentity: LiveSessionIdentity = {
         sessionId: this.idFactory(),
         title: normalizedTitle,
-        createdAt: this.identity.createdAt
+        createdAt: this.identity.createdAt,
+        ...(description ? { description } : {})
       };
       const revision = this.dirtyRevision;
       const checkpoint = {
@@ -1490,6 +1505,7 @@ export class WorkshopSessionPersistenceCoordinator {
       title: identity.title,
       createdAt: identity.createdAt,
       updatedAt: temporal.lastActivityAt,
+      ...(identity.description ? { description: identity.description } : {}),
       temporal,
       summary: this.buildSummary(workshop),
       workshop,
@@ -1563,7 +1579,8 @@ export class WorkshopSessionPersistenceCoordinator {
     this.identity = {
       sessionId: persisted.sessionId,
       title: persisted.title,
-      createdAt: persisted.createdAt
+      createdAt: persisted.createdAt,
+      ...(persisted.description ? { description: persisted.description } : {})
     };
     this.degradedConversationKeys = installed.degradedConversationKeys;
     this.degradedConversations = installed.degradedConversations;
@@ -1817,6 +1834,9 @@ export class WorkshopSessionPersistenceCoordinator {
       excerptLabel: persisted.excerptLabel,
       excerptIdentity: persisted.excerptIdentity,
       preview: persisted.preview, ...(persisted.lock ? { lock: persisted.lock } : {}),
+      ...(persisted.description ? { description: persisted.description } : {}),
+      ...(persisted.changes ? { changes: persisted.changes } : {}),
+      ...(persisted.matchedIn ? { matchedIn: persisted.matchedIn } : {}),
       degradedConversationKeys: isCurrent ? this.getDegradedConversationKeys() : undefined
     };
   }
@@ -1967,11 +1987,45 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /** Commit the authoritative named checkpoint before its rolling mirror. */
+  /** The room's description after the writer's topics (D2); the room's own when none were sent. Refuses text over the bound. */
+  private descriptionAfterTopics(topics: string | undefined, now: string): WorkshopSessionDescription | undefined {
+    if (topics === undefined) {
+      return this.identity.description;
+    }
+    requireWorkshopSessionTopics(topics);
+    return workshopDescriptionAfterWriterText(this.identity.description, topics, {
+      turnCount: this.session.exportCommittedState().turns.length,
+      now
+    });
+  }
+
+  /**
+   * The writer's topics for a saved session, from its browser row (ADR
+   * 2026-12-04 D5). The open room's own named session updates its live
+   * identity and writes through the named update, so the next autosave keeps
+   * the edit; any other goes through the store under the named-session lock.
+   */
+  async describeNamed(sessionId: string, topics: string): Promise<WorkshopStoredSessionSummary> {
+    requireWorkshopSessionTopics(topics);
+    return this.serializeNamedOperation(async () => {
+      this.requireWritableSession(sessionId);
+      const now = normalizedIso(this.now());
+      if (this.activeNamedSessionId === sessionId) {
+        return this.updateActiveNamedSession(sessionId, this.identity.title, now, { description: this.descriptionAfterTopics(topics, now) });
+      }
+      return this.store.describeNamed(sessionId, (current) =>
+        workshopDescriptionAfterWriterText(current.description, topics, { turnCount: current.summary.turnCount, now }));
+    });
+  }
+
   private async updateActiveNamedSession(
     sessionId: string,
     title: string,
-    savedAt: string
+    savedAt: string,
+    /** The description to write; absent keeps the room's (a rename). `{ description: undefined }` clears it. */
+    next?: { readonly description: WorkshopSessionDescription | undefined }
   ): Promise<WorkshopStoredSessionSummary> {
+    const description = next ? next.description : this.identity.description;
     this.requireWritableSession(sessionId);
     if (
       sessionId !== this.identity.sessionId ||
@@ -1981,7 +2035,8 @@ export class WorkshopSessionPersistenceCoordinator {
         'The saved session changed before it could be updated. Refresh Sessions and try again.'
       );
     }
-    const nextIdentity: LiveSessionIdentity = { ...this.identity, title };
+    const { description: _held, ...held } = this.identity;
+    const nextIdentity: LiveSessionIdentity = { ...held, title, ...(description ? { description } : {}) };
     const revision = this.dirtyRevision;
     const checkpoint = {
       ...(await this.capture(nextIdentity)),
@@ -2066,7 +2121,8 @@ export class WorkshopSessionPersistenceCoordinator {
       this.localWorkPending = false;
     }
     this.identity = {
-      sessionId: checkpoint.sessionId, title: checkpoint.title, createdAt: checkpoint.createdAt
+      sessionId: checkpoint.sessionId, title: checkpoint.title, createdAt: checkpoint.createdAt,
+      ...(checkpoint.description ? { description: checkpoint.description } : {})
     };
     // Named durability is complete even if its rolling mirror needs a retry.
     await this.scheduleRollingMirror(checkpoint);

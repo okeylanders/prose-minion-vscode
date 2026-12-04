@@ -15,10 +15,10 @@
 
 | # | Slice | Sprint branch | State |
 |---|---|---|---|
-| 0 | Runway and ADR (#18's session field and its provenance, the search index, recall's catalog and search; the helper ADR's amendment for the session-name / summary task; N3's settings rename and migration) | `sprint/name-summary-00-runway` | In review: [runway](runway.md), [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-session-summary.md), [helper ADR amendment](../../../docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting) |
-| 1 | #3, N1 and N2 with no model: the default name `excerpt - persona - Nov 6, 2026`, the room's start date in its own time zone | `sprint/name-summary-01-default-name` | Not started |
-| 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | Not started |
-| 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Not started |
+| 0 | Runway and ADR (#18's session field and its provenance, the search index, recall's catalog and search; the helper ADR's amendment for the session-name / summary task; N3's settings rename and migration) | `sprint/name-summary-00-runway` | Merged (#385, 12e2362): [runway](runway.md), [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-session-summary.md), [helper ADR amendment](../../../docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting) |
+| 1 | #3, N1 and N2 with no model: the default name `excerpt - persona - Nov 6, 2026`, the room's start date in its own time zone | `sprint/name-summary-01-default-name` | Merged (#393, 699c529) |
+| 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | In review |
+| 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Built; PR after slice 2 merges |
 | 4 | #3 + #18: the helper task (name summary and topics in one call), the Save session sheet's name and Summary section, Export's name, the host's Changes performed lines | `sprint/name-summary-04-helper-draft` | Not started |
 
 ## Defaults taken
@@ -32,6 +32,8 @@
 | Helper D7 | The draft's topics are one line, within 600 characters. | Q7 asks for one to three sentences; the decoder's one-line rule is the shared one. |
 | Helper D8 | The old setting key stays declared, deprecated, so the migration can remove it at every level. | VS Code can't write an undeclared key. |
 | Slice 2 | The Helper drafts row goes on the Workshop's Conversation settings Memory tab, after Suggest notes, saved at once ("Draft as sheets open" / "Only when I ask"). | No settings row existed; the Memory tab already holds the save-at-once rows, and the Behavior tab's rows are a draft applied through a rollback path built for two modes. |
+| Slice 3 | A Recent item's tooltip needs an optional `hint` on the shared `SavedItemsMenu.Recent`; without it the markup is unchanged. | The design asks for the topics in the Recent item's `title`; the shared component had no slot. Lane A1 told. |
+| Slice 3 | To-dos count as added only when created since the room started; changes are counted from receipts and results turns. | A carried to-do was added in another session. |
 | Slice 2 | The webview hears the switch through the memory hook (`helperDraftsEnabled`), which already held it, and the message types are renamed `WORKSHOP_(REQUEST_)HELPER_DRAFTS_SETTING`. | Least churn; the hook's doc names it Workshop-wide. |
 
 ## Decisions added by the orchestrator

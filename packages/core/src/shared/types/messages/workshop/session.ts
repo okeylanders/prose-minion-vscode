@@ -17,6 +17,7 @@ import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
+import type { WorkshopSessionChanges, WorkshopSessionDescription } from './sessionDescription';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
 import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
@@ -940,6 +941,11 @@ export interface WorkshopDismissErrorMessage extends MessageEnvelope<Record<stri
 export interface WorkshopSaveSessionMessage extends MessageEnvelope<{
   title: string;
   sessionId?: string;
+  /**
+   * The sheet's Topics discussed (ADR 2026-12-04 D2), text only: the host
+   * decides who wrote it. Empty clears; absent leaves the room's as it is.
+   */
+  topics?: string;
 }> {
   type: MessageType.WORKSHOP_SAVE_SESSION;
 }
@@ -963,6 +969,14 @@ export interface WorkshopRenameSessionMessage extends MessageEnvelope<{
   title: string;
 }> {
   type: MessageType.WORKSHOP_RENAME_SESSION;
+}
+
+/** A saved session's topics, from its browser row (ADR 2026-12-04 D5): text only, empty clears. */
+export interface WorkshopSetSessionDescriptionMessage extends MessageEnvelope<{
+  sessionId: string;
+  topics: string;
+}> {
+  type: MessageType.WORKSHOP_SET_SESSION_DESCRIPTION;
 }
 
 export interface WorkshopDuplicateSessionMessage extends MessageEnvelope<{
@@ -1206,6 +1220,12 @@ export interface WorkshopSessionSummary {
   scope?: WorkshopSessionScope;
   /** A lock beside the saved file (ADR 2026-11-19 D6e): busy, or left mid-save and needing Recover…. */
   lock?: 'busy' | 'recovery-required';
+  /** Its topics with their provenance (ADR 2026-12-04 D5); absent when it has none, or its index predates them. */
+  description?: WorkshopSessionDescription;
+  /** Changes performed, counted by the host (D3); absent on a row from an index written before them. */
+  changes?: WorkshopSessionChanges;
+  /** This search found the row by its topics, not its title or labels: "Matched in summary". */
+  matchedIn?: 'summary';
 }
 
 export interface WorkshopSessionsDataMessage extends MessageEnvelope<{
@@ -1230,6 +1250,7 @@ export type WorkshopSessionAction =
   | 'save'
   | 'open'
   | 'rename'
+  | 'describe'
   | 'duplicate'
   | 'reveal'
   | 'delete'
