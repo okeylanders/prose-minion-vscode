@@ -1,7 +1,7 @@
 # Feature #71: The Helper Repairs a Persona's Failed Tool Call
 
 **Date Identified:** 2026-12-04
-**Status:** Idea. Medium. H1–H6 are Ada's leans, open. A helper task under ADR 2026-11-05 (one more policy), plus one engine seam.
+**Status:** Idea. Medium. H1 decided (Okey, 2026-12-04, with Ada's lean); H2–H6 are Ada's leans, open. A helper task under ADR 2026-11-05 (one more policy), plus one engine seam.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-04: "helper agent is expanded to allow a persona to correct a tool call. I noticed some models were occasionally having trouble calling passage search, opening a file, etc, even after several turns of me telling it that it failed. It'd be cool if the persona could pass its attempt to the helper agent and it passes back the correct request with commentary."
 
@@ -25,11 +25,11 @@
 6. **Okey's version, a persona asks for it** (H5): a `repair.call` operation (name open) the persona can send its attempt to, getting the corrected call and commentary as evidence. Useful when the persona knows it's stuck. But a model that can't form a Passage Search trailer may also fail to form this call, so the automatic path comes first.
 7. **Logs** carry the operation, the fault kind and the outcome (suggested, not decodable, not needed), never the text.
 
-## Decisions (leans, open)
+## Decisions
 
-| # | Question | Lean |
+| # | Question | Decision or lean |
 |---|---|---|
-| H1 | Automatic, or the persona asks? | Automatic on the first rejection of a call, and on a dropped trailer, since the models that need it most are the ones least able to ask. H5's persona-invoked call is a second slice. |
+| H1 | Automatic, or the persona asks? | **Decided (Okey, 2026-12-04, with Ada's lean):** automatic on the first rejection of a call, and on a dropped trailer, since the models that need it most are the ones least able to ask. H5's persona-invoked call is a second slice. |
 | H2 | Can a suggestion reach the persona unchecked? | No. It must decode through the same codec the real request goes through. |
 | H3 | Does the host run the corrected call itself? | No. The persona resends it, so every call stays the persona's, and a changed file or group is its choice. |
 | H4 | Model for names? | No. Nearest configured names by host code ("Did you mean chapters/ch07.md?"). The helper only fixes form. |
