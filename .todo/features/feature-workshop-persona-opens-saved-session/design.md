@@ -1,8 +1,8 @@
 # A Persona Opens a Saved Session in a New Tab: On-screen Design
 
 **Date:** 2026-12-04
-**Status:** For Okey's approval. No product code. A short note: the control is one more chip in the reply's footer row.
-**Feature:** [README](README.md) (#70). O1 is decided; O2–O5 are leans, and this design draws each as given.
+**Status:** Design approved by Okey on 2026-12-04, as drawn, with each of its leans (Q1–Q3). No product code. A short note: the control is one more chip in the reply's footer row.
+**Feature:** [README](README.md) (#70). O1–O5 are decided (Okey, 2026-12-04), and this design draws each as decided.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets as they stand on `release/v2.18.0`.
 
 ## Summary
@@ -135,9 +135,11 @@ The Workshop ships warm-dark only. This frame swaps the frame's tokens for a lig
 | O4 | Only references the persona received, and only what recall could read | No screen changes. Fewer or more replies get a chip. |
 | O5 | A session without a message is allowed | Frame 2's third row goes, and every chip ends "· at this message". |
 
-## Questions for Okey
+## Questions, decided
 
-| # | Question | Lean, as drawn |
+Okey, 2026-12-04: "these look good! approved!" The design is approved as drawn, so each lean below is the decision.
+
+| # | Question | Decision, as drawn |
 |---|---|---|
 | Q1 | "at this message", or name the message ("at Wren's reply, Nov 4")? | **"at this message", as the note has it.** Naming it tells the writer where they'll land, and the host already read the turn to check it. Frame 2's last row shows it. If yes: every chip's last words change, and nothing else. |
 | Q2 | Does the chip say beforehand that the session is open in another tab? | **No. It says so after the press.** Keeping it true beforehand means every tab hears of every other tab's opens and closes. If yes: frame 1's chip would read "Show "Session title" in its tab". |

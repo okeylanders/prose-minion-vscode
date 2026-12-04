@@ -1,8 +1,8 @@
 # A Dropped Trailer's Warning in the Thread: On-screen Design
 
 **Date:** 2026-12-04
-**Status:** For Okey's approval. No product code. It covers slice 1 of the feature: the warning, Try again and Dismiss. Slices 2 and 3 change nothing the writer sees.
-**Feature:** [README](README.md) (#71). H1a, H1b and the warning's shape are decided; H2–H10 are leans, and this design draws each as given.
+**Status:** Design approved by Okey on 2026-12-04, as drawn, with each of its leans (Q1–Q4). No product code. It covers slice 1 of the feature: the warning, Try again and Dismiss. Slices 2 and 3 change nothing the writer sees.
+**Feature:** [README](README.md) (#71). H1a, H1b, the warning's shape and H2–H10 are decided (Okey, 2026-12-04), and this design draws each as decided.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets as they stand on `release/v2.18.0`.
 
 ## Summary
@@ -174,11 +174,13 @@ The Workshop ships warm-dark only. This frame swaps the frame's tokens for a lig
 | H8 | Every kind but reactions warns | Frame 2 loses rows. Nothing else changes. |
 | H9 | No Try again once the room has moved on | Frame 7's first warning keeps Try again, and frame 4's card could land far up the thread. |
 | H10 | A misspelled tag counts as a drop | Frame 2's second row never appears; that reply shows nothing, as today. |
-| H2–H6 | The helper's part | No screen changes. |
+| H2–H6 | The helper's part | No screen changes. H3 leaves room for a confidence-scored automatic send later; the warning doesn't depend on who starts the retry, so frames 3 to 6 would serve it unchanged. |
 
-## Questions for Okey
+## Questions, decided
 
-| # | Question | Lean, as drawn |
+Okey, 2026-12-04: "these look good! approved!" The design is approved as drawn, so each lean below is the decision.
+
+| # | Question | Decision, as drawn |
 |---|---|---|
 | Q1 | Does the warning name the bad group or file ("drafts")? | **No. Fixed words only.** Naming it means the outcome record carries a name a model wrote, which ADR 2026-11-17 D14 rules out. If yes: the sentences in frames 1, 2, 3, 6 and 7 change, and D14 is amended. |
 | Q2 | Does a hidden retry's usage count in the original bubble's usage line? | **Yes.** Otherwise the tokens are spent and shown nowhere. |
