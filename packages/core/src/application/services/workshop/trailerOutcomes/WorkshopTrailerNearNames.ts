@@ -9,9 +9,11 @@
  *   file a listing can answer, and get none (a stated limit).
  * - **Read from the kept frame** (D4) through the kind's own decoder; a
  *   frame that does not decode gets no names.
- * - **Nearest** is a case-folded edit distance, at most
- *   `nameDistance`, a path compared whole and by its last segment;
- *   at most `suggestedNames` names, nearest first, then in listing order.
+ * - **Nearest** is a case-folded edit distance, at most `nameDistance` and
+ *   at most a third of the written name's length (so a short name is not
+ *   "near" every other short name), a path compared whole and by its last
+ *   segment; at most `suggestedNames` names, nearest first, then in listing
+ *   order.
  * - **They go to the persona and the helper, never to a log.** A listing
  *   that cannot be read gives no names, and says nothing more.
  */
@@ -79,16 +81,17 @@ const lastSegment = (path: string): string => path.slice(path.lastIndexOf('/') +
 
 /** The candidates nearest `written`, within the bound, nearest first, then in the candidates' order; never `written` itself. */
 export function workshopNearestNames(written: string, candidates: readonly string[], compareLastSegment = false): string[] {
-  const { nameDistance, suggestedNames } = PROMPT_BUDGETS.workshopTrailerRepair;
+  const { suggestedNames } = PROMPT_BUDGETS.workshopTrailerRepair;
+  const nameDistance = Math.min(PROMPT_BUDGETS.workshopTrailerRepair.nameDistance, Math.max(1, Math.ceil(written.length / 3)));
   const folded = written.toLowerCase();
   return candidates
     .map((candidate, order) => {
       const whole = workshopBoundedEditDistance(written, candidate, nameDistance);
       const segment = compareLastSegment ? workshopBoundedEditDistance(lastSegment(written), lastSegment(candidate), nameDistance) : whole;
-      return { candidate, order, distance: Math.min(whole, segment) };
+      return { candidate, order, edits: Math.min(whole, segment) };
     })
-    .filter(({ candidate, distance }) => distance <= nameDistance && candidate.toLowerCase() !== folded)
-    .sort((a, b) => a.distance - b.distance || a.order - b.order)
+    .filter(({ candidate, edits }) => edits <= nameDistance && candidate.toLowerCase() !== folded)
+    .sort((a, b) => a.edits - b.edits || a.order - b.order)
     .slice(0, suggestedNames)
     .map(({ candidate }) => candidate);
 }

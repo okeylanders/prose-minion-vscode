@@ -7,6 +7,7 @@
  *   …the request as the persona wrote it, neutralized…
  *   </dropped-request>
  *   Nearest configured names: chapters, characters.
+ *   A corrected request, checked by the host (…):
  *   <checked-correction kind="passage-search">
  *   …the helper's corrected request, refilled and checked by the host, neutralized…
  *   </checked-correction>
@@ -27,6 +28,28 @@
 
 import type { WorkshopDroppedTrailerFrame } from '@shared/types/messages/workshop/trailerWarning';
 import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
+import { WORKSHOP_PASSAGE_SEARCH_TAG } from '@/utils/workshopReplyPassageSearch';
+import { WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
+
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by the warning's kebab-case kinds. */
+/** The tags a checked correction may be written in: the kinds H2's check exists for. */
+const CORRECTION_TAGS: Readonly<Partial<Record<WorkshopDroppedTrailerFrame['kind'], string>>> = Object.freeze({
+  'passage-search': WORKSHOP_PASSAGE_SEARCH_TAG,
+  'category-search': WORKSHOP_CATEGORY_SEARCH_TAG
+});
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/**
+ * A checked correction, neutralized like any quote, with its own frame's two
+ * markers written plainly so the persona can copy it. H2's check passed it as
+ * exactly one frame of the kind, whose values hold no `<`, so those are the
+ * only places the tag can stand.
+ */
+function quoteCorrection(kind: WorkshopDroppedTrailerFrame['kind'], text: string): string {
+  const neutral = neutralizeReservedPersonaPromptDelimiters(text);
+  const tag = CORRECTION_TAGS[kind];
+  return tag ? neutral.split(`&lt;${tag}&gt;`).join(`<${tag}>`).split(`&lt;/${tag}&gt;`).join(`</${tag}>`) : neutral;
+}
 
 export const WORKSHOP_TRAILER_RETRY_TAG = 'workshop-trailer-retry';
 
@@ -64,8 +87,9 @@ export function buildWorkshopTrailerRetryFrame(input: WorkshopTrailerRetryFrameI
     ...(part.names && part.names.length > 0 ? [`Nearest configured names: ${part.names.map(quote).join(', ')}.`] : []),
     ...(part.correction
       ? [
+        'A corrected request, checked by the host (send it yourself if it is what you meant; the host sends nothing):',
         `<checked-correction kind="${part.kind}">`,
-        quote(part.correction.corrected),
+        quoteCorrection(part.kind, part.correction.corrected),
         '</checked-correction>',
         `What changed: ${quote(part.correction.whatChanged)}`
       ]

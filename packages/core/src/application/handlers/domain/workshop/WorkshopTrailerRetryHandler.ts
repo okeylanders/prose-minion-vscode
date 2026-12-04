@@ -37,7 +37,7 @@ import {
   type WorkshopTrailerWarningKind,
   type WorkshopTurn
 } from '@messages';
-import { WORKSHOP_TRAILER_RETRY_REFUSAL_WORDS, workshopTrailerRetryRequestLine } from '@shared/constants/workshopTrailerWarningWords';
+import { WORKSHOP_TRAILER_RETRY_REFUSAL_WORDS, workshopTrailerRetryLandedLine, workshopTrailerRetryRequestLine } from '@shared/constants/workshopTrailerWarningWords';
 import { workshopTrailerOutcomeLines } from '@shared/constants/workshopTrailerOutcomeWords';
 import {
   workshopTrailerWarningRowRetryable,
@@ -138,8 +138,10 @@ export class WorkshopTrailerRetryHandler {
       ? [...this.session.readRoomLedger()].reverse().find((candidate) => candidate.trailerRetryAnswer?.sourceTurnId === turn.id)
       : undefined;
     if (answer) {
-      const landed = !workshopTrailerWarningView(answer);
-      this.answer(requestId, ids, { outcome: 'answered', answerTurnId: answer.id, landed });
+      // Landed: the answer sent a request again and none of it was dropped. Prose alone sent nothing.
+      const landed = answer.trailerOutcomes !== undefined && !workshopTrailerWarningView(answer);
+      const announcement = landed && answer.trailerRetryAnswer?.trailersOnly ? workshopTrailerRetryLandedLine(label, kinds) : undefined;
+      this.answer(requestId, ids, { outcome: 'answered', answerTurnId: answer.id, landed, ...(announcement ? { announcement } : {}) });
       this.log(`press answered turn=${turn.id} answer=${answer.id} landed=${landed} trailersOnly=${answer.trailerRetryAnswer?.trailersOnly === true}`);
       return;
     }
@@ -167,7 +169,7 @@ export class WorkshopTrailerRetryHandler {
     return { turn, target, label: turn.personaLabel, kinds: view.rows.filter(workshopTrailerWarningRowRetryable).map((row) => row.kind) };
   }
 
-  private answer(requestId: string, ids: Ids, result: Pick<WorkshopTrailerRetryResultPayload, 'outcome' | 'answerTurnId' | 'landed' | 'reason'>): void {
+  private answer(requestId: string, ids: Ids, result: Pick<WorkshopTrailerRetryResultPayload, 'outcome' | 'answerTurnId' | 'landed' | 'reason' | 'announcement'>): void {
     const reply: WorkshopTrailerRetryResultMessage = {
       type: MessageType.WORKSHOP_TRAILER_RETRY_RESULT,
       source: 'extension.workshop',

@@ -826,13 +826,14 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
       {/* A trailer-only Try again's cards land in the reply that asked for them (ADR 2026-12-04 D6); each stays its own turn's. */}
       {mergedRetries?.map((answer) => (
-        <React.Fragment key={answer.id}>
+        // Focus lands here, on the cards, not their Run (the design's frame 4).
+        <div key={answer.id} className="pm-ws-retry-answer" data-pm-retry-answer={answer.id} tabIndex={-1}>
           {memory && <WorkshopTurnMemoryCards turn={answer} controls={memory} />}
           {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} />}
           {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
           {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
           {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}
-        </React.Fragment>
+        </div>
       ))}
       <div className="pm-ws-turn-actions">
         <button type="button" aria-label={split ? 'Copy whole reply' : undefined} onClick={() => onCopy(turn.content, turn)}>

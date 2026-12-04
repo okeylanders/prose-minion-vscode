@@ -318,6 +318,16 @@ export const WorkshopApp: React.FC = () => {
     dismiss: trailerWarning.dismiss, dismissing: trailerWarning.dismissing,
     retry: trailerWarning.retry, retrying: trailerWarning.retrying, feedback: trailerWarning.feedback
   }), [trailerWarning.dismiss, trailerWarning.dismissing, trailerWarning.retry, trailerWarning.retrying, trailerWarning.feedback]);
+  // A trailer-only retry that landed moves focus to its cards in the source bubble, once (ADR 2026-12-04 D6).
+  React.useEffect(() => {
+    const target = trailerWarning.landedFocus;
+    if (!target) {
+      return;
+    }
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-pm-retry-answer]')]
+      .find((candidate) => candidate.getAttribute('data-pm-retry-answer') === target.turnId);
+    cards?.focus();
+  }, [trailerWarning.landedFocus]);
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
   const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
@@ -1691,6 +1701,10 @@ export const WorkshopApp: React.FC = () => {
         {/* A persona's new reaction, said once (ADR 2026-11-07 D8). */}
         <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-reaction-announcer="">
           <span key={reactions.announcementSerial}>{reactions.announcement}</span>
+        </div>
+        {/* A trailer-only Try again that landed, said once (ADR 2026-12-04 D6). */}
+        <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-trailer-retry-announcer="">
+          <span key={trailerWarning.announcementSerial}>{trailerWarning.announcement}</span>
         </div>
         {/* What a pressed edit offer came to, said once (ADR 2026-11-10 U6). */}
         <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-edit-offer-announcer="">

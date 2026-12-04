@@ -245,6 +245,14 @@ export function workshopTrailerRetryRequestLine(persona: string, kinds: readonly
     : `Asked ${persona} to send the requests again.`;
 }
 
+/** A trailer-only answer that landed, announced once (the design's frame 4): "Jill's passage search is ready, under the reply." */
+export function workshopTrailerRetryLandedLine(persona: string, kinds: readonly WorkshopTrailerWarningKind[]): string {
+  const distinct = [...new Set(kinds)];
+  return distinct.length === 1
+    ? `${persona}'s ${KIND_WORDS[distinct[0]].one} is ready, under the reply.`
+    : `${persona}'s requests are ready, under the reply.`;
+}
+
 /** Try again's accessible name (the design): "Try again: ask Jill to send it again". */
 export function workshopTrailerRetryButtonLabel(persona: string): string {
   return `Try again: ask ${persona} to send it again`;

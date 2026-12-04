@@ -7,7 +7,7 @@
 
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { workshopTurnForWebview } from '@/application/services/workshop/fileEdits/WorkshopFileEditWebviewView';
-import { projectWorkshopTranscriptTurn } from '@/application/services/workshop/transcript/WorkshopTranscript';
+import { projectWorkshopTranscript, projectWorkshopTranscriptTurn } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { workshopDroppedTrailerFrames } from '@/application/services/workshop/trailerOutcomes/WorkshopDroppedTrailerFrames';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -74,5 +74,20 @@ describe('the kept frames (D4)', () => {
   it('is not recorded on a turn without outcomes', () => {
     const session = new WorkshopSessionService(() => 1);
     expect(session.recordDroppedTrailerFrames('turn-404', [{ kind: 'go-to', text: 'x' }])).toBeUndefined();
+  });
+});
+
+describe('a Try again in the transcript (D6)', () => {
+  it('exports the ask as one event line, and the answer as the reply it is', () => {
+    const scripted = room();
+    const source = scripted.hostMessage('Find the light.', { reply: SEARCH('Where does the light come from?') });
+    const answer = scripted.hostMessage('Asked Jill to send the passage search again.', { reply: `Here it is.\n\n${SEARCH('Where is the light?')}` });
+    const ask = scripted.session.readRoomLedger().find((turn) => turn.role === 'user' && turn.content === 'Asked Jill to send the passage search again.')!;
+    scripted.session.markTrailerRetryRequestTurn(ask.id, source.id);
+    scripted.session.recordTrailerRetryAnswer(answer.id, { sourceTurnId: source.id, trailersOnly: false });
+    const transcript = projectWorkshopTranscript(scripted.session.readRoomLedger(), { title: 'Alice', exportedAt: 0, timezone: 'UTC' } as never);
+    const asked = transcript.entries.filter((entry) => JSON.stringify(entry).includes('Asked Jill to send the passage search again.'));
+    expect(asked).toEqual([expect.objectContaining({ kind: 'event', text: 'Asked Jill to send the passage search again.' })]);
+    expect(JSON.stringify(transcript)).not.toMatch(/trailerRetry|droppedTrailerFrames|Where does the light/);
   });
 });

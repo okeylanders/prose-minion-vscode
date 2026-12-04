@@ -17,8 +17,9 @@ Harness: [`slice-1-harness.js`](slice-1-harness.js).
 | `slice-1-{dark,light}-off.png` | A suggested edit dropped because file edits are off: the design's "turned off" second line, Dismiss alone |
 
 Measured: the thread never scrolls sideways; the warning's box is 642 and
-680 px wide at 1240 px, 596 px at 760 px. Try again joins the warning in
-slice 2, on the full tab's button tokens (lane D1).
+680 px wide at 1240 px, 596 px at 760 px. Recaptured in slice 2 against the
+build with the full tab's button tokens (PR #398): the latest reply's
+warning now shows Try again beside Dismiss.
 
 To reproduce:
 
@@ -27,3 +28,30 @@ npm ci && npm run build   # apps/vscode-extension/dist/webview.js
 node docs/pr-reviews/evidence/workshop-trailer-repair/slice-1-harness.js \
   apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-trailer-repair
 ```
+
+## Slice 2: Try again (ADR 2026-12-04 D5, D6)
+
+Harness: [`slice-2-harness.js`](slice-2-harness.js). Try again is the full
+tab's primary button, on `--pm-primary`, `--pm-primary-text` (the dark ink)
+and `--pm-primary-hover`; nothing in the warning names a colour of its own.
+
+| File | What it shows |
+|---|---|
+| `slice-2-{dark,light}-{1240,760}.png` | The full tab: Jill's latest reply dropped a passage search; the warning offers **Try again** beside Dismiss (the design's frame 2) |
+| `slice-2-{dark,light}-asking.png` | After pressing Try again by keyboard: the button keeps its place and focus and reads "Asking Jill again…"; Dismiss waits beside it (frame 3) |
+| `slice-2-{dark,light}-landed.png` | Answered with the request alone: the ask and the answer draw no turns, and the card lands in the original bubble (frame 4) |
+| `slice-2-{dark,light}-again.png` | That answer dropped it again: the same bubble warns, "Jill tried again, and the passage search still couldn't run" (frame 6) |
+| `slice-2-{dark,light}-prose.png` | Answered with prose too: the request line with "That reply ↑", then Jill's own bubble with its card (frame 5) |
+
+Measured: the thread never scrolls sideways in any capture; after the
+keyboard press, focus is on "Asking Jill again…"; the landed and again rooms
+draw one persona bubble, the prose room two.
+
+To reproduce:
+
+```sh
+npm ci && npm run build
+node docs/pr-reviews/evidence/workshop-trailer-repair/slice-2-harness.js \
+  apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-trailer-repair
+```
+

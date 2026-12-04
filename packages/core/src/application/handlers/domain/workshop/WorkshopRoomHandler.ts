@@ -1671,7 +1671,8 @@ export class WorkshopRoomHandler {
       }
       this.postSessionState();
       await Promise.all([memoryAutoSave.settled(), todoStatus?.settled?.()]);
-      return { committed: assistantTurn !== undefined };
+      // A Stop the engine answered with partial content rolls back here, not in the catch: say it was stopped.
+      return { committed: assistantTurn !== undefined, ...(assistantTurn === undefined && controller.signal.aborted ? { cancelled: true } : {}) };
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
       if (error instanceof AgentRunUnavailableError) {

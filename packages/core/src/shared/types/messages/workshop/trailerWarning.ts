@@ -167,8 +167,14 @@ export interface WorkshopTrailerRetryResultPayload {
   turnId: string;
   outcome: 'answered' | 'refused' | 'failed';
   answerTurnId?: string;
-  /** With `answered`: no request in the answer was dropped. */
+  /** With `answered`: the answer sent a request again and none of it was dropped. */
   landed?: boolean;
+  /**
+   * With a trailer-only answer that landed: the host's words to announce once
+   * ("Jill's passage search is ready, under the reply."), and the webview
+   * moves focus to the answer's cards in the source bubble (D6).
+   */
+  announcement?: string;
   reason?: WorkshopTrailerRetryRefusal;
   /** The writer's words for a refusal or failure; empty when answered. */
   message: string;

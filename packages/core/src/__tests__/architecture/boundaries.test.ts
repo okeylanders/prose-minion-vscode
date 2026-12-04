@@ -107,6 +107,8 @@ const WORKSHOP_EDIT_OFFER_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEditOfferHandler.ts';
 const WORKSHOP_TRAILER_WARNING_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerWarningHandler.ts';
+const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -354,6 +356,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_DISMISS_TRAILER_WARNING']
   },
+  // Try again on it, behind the gate: a host-directed run (ADR 2026-12-04 D5).
+  {
+    owner: WORKSHOP_TRAILER_RETRY_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TRAILER_RETRY']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -558,6 +566,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
   'WorkshopTodoHandler',
+  'WorkshopTrailerRetryHandler',
   'WorkshopTrailerWarningHandler',
   'WorkshopWidgetHostHandler'
 ] as const;
@@ -2566,9 +2575,10 @@ describe('architectural boundaries', () => {
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
-    expect(expectedOwnerPairs).toHaveLength(118);
+    // Trailer Repair slice 2 adds Try again on it (mutation).
+    expect(expectedOwnerPairs).toHaveLength(119);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(61);
+      .toHaveLength(62);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(57);
     expect(duplicateLedgerEntries).toEqual([]);

@@ -7,3 +7,13 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 1) A reply whose Passage Search tag is misspelled (`<passage-search>`) warns that the request couldn't be read, and the bubble shows no raw tag.
 - [ ] (slice 1) A reply that mentions a tag-like word in its prose (`<passage-search>`) mid-sentence, with a real reaction after it, keeps the prose and the reaction.
 - [ ] (slice 1) After you send another message, the warning reads "Jill was told with your next message."; with suggested file edits turned off, a dropped file edit says how to turn them on.
+- [ ] (slice 2) On the latest reply's warning, **Try again** asks the persona; the button reads "Asking Jill again…" in place and keeps focus, and Dismiss waits beside it.
+- [ ] (slice 2) A persona that answers with only the corrected request: its card appears under the original reply, the request line and a second bubble don't draw, and the reply's token count grows by the answer's.
+- [ ] (slice 2) A persona that answers with prose too: a request line ("Asked Jill to send the passage search again.") and its own reply bubble draw.
+- [ ] (slice 2) An answer that drops again warns under the same bubble: "Jill tried again, and the passage search still couldn't run:".
+- [ ] (slice 2) Stop in the composer during a retry leaves no new turns and the warning as it was, Try again included.
+- [ ] (slice 2) Rewind to before the retry brings the warning back with Try again; Rewind on a merged bubble keeps what it shows.
+- [ ] (slice 2) A search naming `chaptrs` gets "Nearest configured names: chapters." in the retry, and, with `proseMinion.workshop.toolCallRepair` on, a checked correction with "What changed"; the Output channel shows `tool-call-repair suggested` with counts only.
+- [ ] (slice 2) With `proseMinion.workshop.toolCallRepair` off, Try again still runs, with no helper call in the Output channel.
+- [ ] (slice 2) Try again isn't offered once another message is sent, for highlights alone, or when the persona has left.
+

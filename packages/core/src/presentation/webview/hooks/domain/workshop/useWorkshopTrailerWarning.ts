@@ -36,6 +36,11 @@ export interface WorkshopTrailerWarningState {
   retrying: ReadonlySet<string>;
   /** The host's words for a Dismiss that was refused, by reply. */
   feedback: ReadonlyMap<string, string>;
+  /** A trailer-only retry that landed, said once (D6); keyed by `announcementSerial` so the same words are read twice. */
+  announcement: string;
+  announcementSerial: number;
+  /** The answer whose cards take focus in the source bubble, once per landing (`serial`). */
+  landedFocus?: { readonly turnId: string; readonly serial: number };
 }
 
 export interface WorkshopTrailerWarningActions {
@@ -71,6 +76,7 @@ export function useWorkshopTrailerWarning({ roomKey, roomRevision }: UseWorkshop
   const retryingRef = React.useRef(new Set<string>());
   const retries = React.useRef(new Map<string, { turnId: string; roomKey: string }>());
   const [feedback, setFeedback] = React.useState<ReadonlyMap<string, string>>(new Map());
+  const [announced, setAnnounced] = React.useState<{ text: string; serial: number; focus?: string }>({ text: '', serial: 0 });
   const room = React.useRef({ key: roomKey, revision: roomRevision });
   const pending = React.useRef(new Map<string, { turnId: string; roomKey: string }>());
   const dismissingRef = React.useRef(new Set<string>());
@@ -188,6 +194,10 @@ export function useWorkshopTrailerWarning({ roomKey, roomRevision }: UseWorkshop
     if (message.payload.outcome !== 'answered' && message.payload.message) {
       setFeedback((current) => new Map(current).set(owner.turnId, message.payload.message));
     }
+    const { announcement, answerTurnId } = message.payload;
+    if (message.payload.outcome === 'answered' && announcement && answerTurnId) {
+      setAnnounced((current) => ({ text: announcement, serial: current.serial + 1, focus: answerTurnId }));
+    }
   }, [setTurnRetrying]);
 
   const routes = React.useMemo(() => ({
@@ -196,5 +206,13 @@ export function useWorkshopTrailerWarning({ roomKey, roomRevision }: UseWorkshop
   }), [handleResult, handleRetryResult]);
   useMessageRouter(routes as Parameters<typeof useMessageRouter>[0]);
 
-  return { dismissing, retrying, feedback, dismiss, retry, handleResult, handleRetryResult, persistedState: NO_PERSISTENCE };
+  const landedFocus = React.useMemo(
+    () => (announced.focus ? { turnId: announced.focus, serial: announced.serial } : undefined),
+    [announced.focus, announced.serial]
+  );
+  return {
+    dismissing, retrying, feedback,
+    announcement: announced.text, announcementSerial: announced.serial, landedFocus,
+    dismiss, retry, handleResult, handleRetryResult, persistedState: NO_PERSISTENCE
+  };
 }
