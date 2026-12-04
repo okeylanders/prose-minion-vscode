@@ -81,6 +81,8 @@ import { WorkshopMemorySheet } from '@components/workshop/memory/WorkshopMemoryS
 import { WorkshopMemoryManagerMount } from '@components/workshop/memory/WorkshopMemoryManagerMount';
 import { WorkshopBookmarkBrowserMount } from '@components/workshop/bookmarks/WorkshopBookmarkBrowserMount';
 import { useWorkshopBookmarkBrowser } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
+import { WorkshopTodoBrowserMount } from '@components/workshop/todos/WorkshopTodoBrowserMount';
+import { useWorkshopTodoBrowser } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import { useWorkshopBookmarkOpenAt } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
@@ -216,6 +218,7 @@ import './styles/workshop/shell.css';
 import './styles/workshop/context.css';
 import './styles/workshop/contextBreakdown.css';
 import './styles/workshop/session.css';
+import './styles/workshop/todoBrowser.css';
 import './styles/workshop/memory.css';
 import './styles/workshop/fileEdits.css';
 import './styles/workshop/todoReceipt.css';
@@ -299,6 +302,11 @@ export const WorkshopApp: React.FC = () => {
   const reactions = useWorkshopReactions({ onBeforeChange: workshop.clearError });
   // The Bookmarks screen (Bookmark Recall Slice 2, ADR 2026-11-05 D8).
   const bookmarkBrowser = useWorkshopBookmarkBrowser();
+  // The To-dos screen (ADR 2026-12-04); a turn another tab's screen asks this tab to show lands through the
+  // thread's jump, defined below, so the route reaches it through a ref.
+  const todoBrowser = useWorkshopTodoBrowser();
+  const revealTurnRef = React.useRef<(turnId: string) => void>();
+  const revealTurn = React.useCallback((turnId: string) => revealTurnRef.current?.(turnId), []);
   // The room's generation (first load, New, Open, Rewind, Branch): the rail's
   // badges and the memory receipts' feedback both start over with a new one.
   const roomKey = workshop.sessionReady ? `room:${workshop.roomRevision}` : 'pending';
@@ -527,6 +535,8 @@ export const WorkshopApp: React.FC = () => {
     bookmarks,
     reactions,
     bookmarkBrowser,
+    todoBrowser,
+    revealTurn,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -573,6 +583,7 @@ export const WorkshopApp: React.FC = () => {
     ...standingDirectives.persistedState,
     ...excerptVerify.persistedState,
     ...selectedText.persistedState,
+    ...todoBrowser.persistedState,
     ...chrome.persistedState,
     ...railTabs.persistedState,
     ...railCollapse.persistedState,
@@ -1168,6 +1179,26 @@ export const WorkshopApp: React.FC = () => {
     openStoredSession,
     jumpToTurn
   });
+  // A to-do's source turn (ADR 2026-12-04 D6): in the thread, or, outside it, through the Earlier Turns jump.
+  const jumpToTodoSource = React.useCallback((turnId: string, label?: string): boolean => {
+    if (threadTurns.some(turn => turn.id === turnId)) {
+      return jumpToTurn(turnId, label);
+    }
+    noteMovement();
+    cancelEarlierJump();
+    pendingSearchMove.current = undefined;
+    loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
+    return false;
+  }, [threadTurns, jumpToTurn, noteMovement, cancelEarlierJump, loadEarlierThrough]);
+  revealTurnRef.current = (turnId: string) => { jumpToTodoSource(turnId); };
+  const todoOpenAt = useWorkshopBookmarkOpenAt({
+    roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
+    sessionConfirm,
+    sessionActionPending: workshopSessions.sessionActionPending,
+    sessionActionResult: workshopSessions.sessionActionResult,
+    openStoredSession,
+    jumpToTurn: jumpToTodoSource
+  });
   // A bookmark outside the window loads the earlier turns back to it, then
   // scrolls there (ADR 2026-11-17 D6, amended 2026-11-18). The host's
   // `inWindow` decides; the thread is never searched to re-derive it. A jump
@@ -1297,6 +1328,7 @@ export const WorkshopApp: React.FC = () => {
         onExportSession={openExportSessionModal}
         onBrowseSessions={openSessionBrowser}
         onBrowseBookmarks={bookmarkBrowser.openBrowser}
+        onBrowseTodos={todoBrowser.openBrowser}
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
@@ -1788,6 +1820,16 @@ export const WorkshopApp: React.FC = () => {
         cancelEarlierJump={cancelEarlierJump}
         rememberRoomBookmark={projectMemory.rememberRoomBookmark}
         rememberSavedBookmark={projectMemory.rememberSavedBookmark}
+      />
+      <WorkshopTodoBrowserMount
+        browser={todoBrowser}
+        openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
+        openStoredSession={openStoredSession}
+        openAtMessage={todoOpenAt.openAtBookmark}
+        openTurnPreviewSheet={openTurnPreviewSheet}
+        openSavedTurnPreviewSheet={openSavedTurnPreviewSheet}
+        loadEarlierThrough={showInThreadThroughEarlier}
+        cancelEarlierJump={cancelEarlierJump}
       />
       {/* The ONE Edit/Preview sheet for excerpt paste, Add text, editing a
           text note, editing a wizard-generated brief, and reading a project file

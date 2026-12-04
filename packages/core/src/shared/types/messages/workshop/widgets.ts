@@ -45,7 +45,6 @@ export type WorkshopWidgetId =
   | 'lens-blending'
   | 'learner-english'
   | 'learner-craft'
-  | 'decisions'
   | 'scratch-pad';
 
 /**

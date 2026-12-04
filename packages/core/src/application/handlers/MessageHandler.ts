@@ -350,6 +350,7 @@ export class MessageHandler {
         helperAgentService,
         editorSelectionSnapshots,
         workshopSavedSessionTodos,
+        workshopTodoBrowser,
         contextPathProposals,
         workshopPassageSearch
       } = room;
@@ -386,6 +387,7 @@ export class MessageHandler {
         { helper: helperAgentService, settings: this.platform.settings },
         editorSelectionSnapshots,
         workshopSavedSessionTodos,
+        workshopTodoBrowser,
         contextPathProposals,
         workshopPassageSearch,
         this.uiActions.revealWorkshopRoom,

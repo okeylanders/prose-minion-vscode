@@ -28,6 +28,7 @@ import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFin
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
+import { WorkshopTodoBrowserHandler } from '@handlers/domain/workshop/WorkshopTodoBrowserHandler';
 import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WorkshopSavedTurnMemoryHandler } from '@handlers/domain/workshop/WorkshopSavedTurnMemoryHandler';
@@ -94,6 +95,7 @@ export class WorkshopSliceComposition {
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
+  private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
   private readonly projectMemoryHandler: WorkshopProjectMemoryHandler;
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
   private readonly savedTurnMemoryHandler: WorkshopSavedTurnMemoryHandler;
@@ -126,6 +128,7 @@ export class WorkshopSliceComposition {
       memoryDrafts,
       selectedText,
       savedSessionTodos,
+      todoBrowser,
       locationsProposals,
       passageSearch,
       outputChannel
@@ -344,6 +347,21 @@ export class WorkshopSliceComposition {
       outputChannel,
       (message) => host.reportRouteError('workshop.bookmark', message, undefined, 'WorkshopBookmarkBrowserHandler')
     );
+    // The To-dos screen (ADR 2026-12-04 D3–D6): its page reads, and its changes behind the gate.
+    this.todoBrowserHandler = new WorkshopTodoBrowserHandler(
+      session,
+      sessionPersistence,
+      {
+        markDirty,
+        postSessionState: host.postSessionState,
+        reportError: (message) => host.reportRouteError('workshop.todo', message, undefined, 'WorkshopTodoBrowserHandler'),
+        ...(dependencies.revealWorkshopRoom ? { revealWorkshopRoom: dependencies.revealWorkshopRoom } : {})
+      },
+      postMessage,
+      outputChannel,
+      todoBrowser,
+      savedSessionTodos
+    );
     // Project memory's write routes (ADR 2026-11-04 D13; Slice 3).
     this.projectMemoryHandler = new WorkshopProjectMemoryHandler(
       session,
@@ -491,6 +509,7 @@ export class WorkshopSliceComposition {
     this.earlierTurnsHandler.registerRoutes(router);
     this.findInChatHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
+    this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
@@ -583,6 +602,7 @@ export class WorkshopSliceComposition {
     this.lightboxTileHandler.dispose();
     this.selectedTextHandler.dispose();
     this.bookmarkBrowserHandler.dispose();
+    this.todoBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
     this.passageSearchHandler.dispose();
     this.highlightHandler.dispose();

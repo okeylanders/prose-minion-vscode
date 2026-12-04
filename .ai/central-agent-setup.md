@@ -185,6 +185,7 @@ packages/core/src/
                 ├── lightboxTiles.ts
                 ├── selectedText.ts
                 ├── pastedText.ts
+                ├── todoBrowser.ts
                 ├── todoStatus.ts
                 ├── locationsProposal.ts
                 ├── highlights.ts

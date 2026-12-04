@@ -265,6 +265,14 @@ import {
   WorkshopLiveBookmarksMessage,
   WorkshopRequestSavedTurnPreviewMessage,
   WorkshopSavedTurnPreviewMessage,
+  WorkshopRequestTodoPageMessage,
+  WorkshopCancelTodoPageMessage,
+  WorkshopTodoPageMessage,
+  WorkshopTodoScreenChangeMessage,
+  WorkshopTodoScreenUndoMessage,
+  WorkshopTodoScreenRevealAtMessage,
+  WorkshopTodoScreenResultMessage,
+  WorkshopRevealTurnMessage,
   WorkshopPickExcerptFileMessage,
   WorkshopRereadExcerptMessage,
   WorkshopSetSessionScopeMessage,
@@ -475,6 +483,11 @@ export type WebviewToExtensionMessage =
   | WorkshopCancelBookmarkPageMessage
   | WorkshopRequestLiveBookmarksMessage
   | WorkshopRequestSavedTurnPreviewMessage
+  | WorkshopRequestTodoPageMessage
+  | WorkshopCancelTodoPageMessage
+  | WorkshopTodoScreenChangeMessage
+  | WorkshopTodoScreenUndoMessage
+  | WorkshopTodoScreenRevealAtMessage
   | WorkshopPickExcerptFileMessage
   | WorkshopRereadExcerptMessage
   | WorkshopSetSessionScopeMessage
@@ -586,6 +599,9 @@ export type ExtensionToWebviewMessage =
   | WorkshopBookmarkPageMessage
   | WorkshopLiveBookmarksMessage
   | WorkshopSavedTurnPreviewMessage
+  | WorkshopTodoPageMessage
+  | WorkshopTodoScreenResultMessage
+  | WorkshopRevealTurnMessage
   | WorkshopRenameBookmarkResultMessage
   | WorkshopMemoryWriteResultMessage
   | WorkshopFileEditExtensionMessage

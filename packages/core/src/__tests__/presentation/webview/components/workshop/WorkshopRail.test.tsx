@@ -176,20 +176,20 @@ describe('WorkshopRail', () => {
 
   it('keeps an unsaved to-do edit across a tab switch, then saves that draft (PR #184 F-01)', () => {
     const { props } = renderRail([todo('draft')], 'notes');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit task text' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit to-do' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit to-do text' }), {
       target: { value: 'Unsaved writer correction' }
     });
 
     fireEvent.click(tab(/^Material/));
-    expect(screen.queryByRole('textbox', { name: 'Edit task text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Edit to-do text' })).toBeNull();
     fireEvent.click(tab(/^Notes/));
 
-    const input = screen.getByRole('textbox', { name: 'Edit task text' }) as HTMLInputElement;
+    const input = screen.getByRole('textbox', { name: 'Edit to-do text' }) as HTMLInputElement;
     expect(input.value).toBe('Unsaved writer correction');
     expect(props.todos.onAction).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to-do' }));
     expect(props.todos.onAction).toHaveBeenCalledWith({
       action: 'edit',
       todoId: 'draft',
@@ -199,14 +199,14 @@ describe('WorkshopRail', () => {
 
   it('still cancels an edit with Escape, and never autosaves on a tab switch', () => {
     const { props } = renderRail([todo('draft')], 'notes');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
-    const input = screen.getByRole('textbox', { name: 'Edit task text' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit to-do' }));
+    const input = screen.getByRole('textbox', { name: 'Edit to-do text' });
     fireEvent.change(input, { target: { value: 'Second thoughts' } });
     fireEvent.click(tab(/^Material/));
     fireEvent.click(tab(/^Notes/));
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit task text' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit to-do text' }), { key: 'Escape' });
 
-    expect(screen.queryByRole('textbox', { name: 'Edit task text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Edit to-do text' })).toBeNull();
     expect(screen.getByText('Check the cup in scene draft.')).toBeTruthy();
     expect(props.todos.onAction).not.toHaveBeenCalled();
   });
@@ -214,29 +214,29 @@ describe('WorkshopRail', () => {
   it('drops a draft when the room is replaced, or when its task leaves the list', () => {
     const props = panelProps([todo('1'), todo('2')]);
     const { rerender } = render(<StatefulRail props={props} initialTab="notes" />);
-    const [firstEdit] = screen.getAllByRole('button', { name: 'Edit task' });
+    const [firstEdit] = screen.getAllByRole('button', { name: 'Edit to-do' });
     fireEvent.click(firstEdit);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit task text' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit to-do text' }), {
       target: { value: 'Old room draft' }
     });
 
     // New, Open, Rewind and Branch bring a new room generation: same ids,
     // different room. The draft must not carry over.
     rerender(<StatefulRail props={props} initialTab="notes" roomKey="room:2" />);
-    expect(screen.queryByRole('textbox', { name: 'Edit task text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Edit to-do text' })).toBeNull();
 
-    const [againEdit] = screen.getAllByRole('button', { name: 'Edit task' });
+    const [againEdit] = screen.getAllByRole('button', { name: 'Edit to-do' });
     fireEvent.click(againEdit);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit task text' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit to-do text' }), {
       target: { value: 'Draft for a task about to go' }
     });
     const withoutFirst = { ...props, todos: { ...props.todos, todos: [todo('2')] } };
     rerender(<StatefulRail props={withoutFirst} initialTab="notes" roomKey="room:2" />);
-    expect(screen.queryByRole('textbox', { name: 'Edit task text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Edit to-do text' })).toBeNull();
 
     // The id coming back does not revive the dropped draft.
     rerender(<StatefulRail props={props} initialTab="notes" roomKey="room:2" />);
-    expect(screen.queryByRole('textbox', { name: 'Edit task text' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Edit to-do text' })).toBeNull();
     expect(props.todos.onAction).not.toHaveBeenCalled();
   });
 

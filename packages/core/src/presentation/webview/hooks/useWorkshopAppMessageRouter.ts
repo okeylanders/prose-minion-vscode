@@ -8,6 +8,7 @@
 
 import { MessageType } from '@messages';
 import type {
+  WorkshopRevealTurnMessage,
   CopyResultSuccessMessage,
   ErrorMessage,
   SaveResultSuccessMessage,
@@ -28,6 +29,7 @@ import type { UseWorkshopReadInReturn } from '@hooks/domain/workshop/useWorkshop
 import type { UseWorkshopBookmarksReturn } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import type { UseWorkshopReactionsReturn } from '@hooks/domain/workshop/useWorkshopReactions';
 import type { UseWorkshopBookmarkBrowserReturn } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
+import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import type {
   UseWorkshopExcerptVerifyReturn
 } from '@hooks/domain/useWorkshopExcerptVerify';
@@ -97,6 +99,9 @@ export interface WorkshopAppMessageRouterDeps {
     UseWorkshopBookmarkBrowserReturn,
     'handleSessionState' | 'handleBookmarkPage' | 'handleLiveBookmarks' | 'handleSavedTurnPreview'
   >;
+  /** The To-dos screen's answers, and a turn another tab's screen asked this tab to show (ADR 2026-12-04 D3–D6); absent reads as none. */
+  todoBrowser?: Pick<UseWorkshopTodoBrowserReturn, 'handleSessionState' | 'handleTodoPage' | 'handleTodoScreenResult'>;
+  revealTurn?: (turnId: string) => void;
   /** Project memory's write answers and the sheet's reads (Project Memory Slice 3). */
   projectMemory: Pick<UseWorkshopProjectMemoryReturn, 'handleWriteResult' | 'handleEditData' | 'handleEstimateResult' | 'handleTurnPreview' | 'handleMemoryDraftResult' | 'handleMemoryDraftsSetting'>;
   /** The Memory tab's listing and the manager's answers (Project Memory Slice 4b). */
@@ -152,6 +157,8 @@ export function buildWorkshopAppMessageRoutes(
     bookmarks,
     reactions,
     bookmarkBrowser,
+    todoBrowser,
+    revealTurn,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -190,6 +197,7 @@ export function buildWorkshopAppMessageRoutes(
       bookmarks.handleSessionState(message);
       reactions.handleSessionState(message);
       bookmarkBrowser.handleSessionState(message);
+      todoBrowser?.handleSessionState(message);
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
@@ -238,6 +246,11 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_BOOKMARK_PAGE]: bookmarkBrowser.handleBookmarkPage,
     [MessageType.WORKSHOP_LIVE_BOOKMARKS]: bookmarkBrowser.handleLiveBookmarks,
     [MessageType.WORKSHOP_SAVED_TURN_PREVIEW]: bookmarkBrowser.handleSavedTurnPreview,
+    ...(todoBrowser ? {
+      [MessageType.WORKSHOP_TODO_PAGE]: todoBrowser.handleTodoPage,
+      [MessageType.WORKSHOP_TODO_SCREEN_RESULT]: todoBrowser.handleTodoScreenResult
+    } : {}),
+    ...(revealTurn ? { [MessageType.WORKSHOP_REVEAL_TURN]: (message: WorkshopRevealTurnMessage) => revealTurn(message.payload.turnId) } : {}),
     // Slice 3's answers reach both hooks; each takes only its own requests.
     [MessageType.WORKSHOP_MEMORY_WRITE_RESULT]: (message) => {
       projectMemory.handleWriteResult(message);

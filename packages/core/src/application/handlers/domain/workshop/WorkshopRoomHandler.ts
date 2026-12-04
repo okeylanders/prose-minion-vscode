@@ -26,6 +26,7 @@ import {
 import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
+import type { WorkshopTodoBrowserPorts } from '@handlers/domain/workshop/WorkshopTodoBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
@@ -354,6 +355,8 @@ export class WorkshopRoomHandler {
     selectedText: WorkshopSelectedTextSnapshotsPort,
     /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in `extension.ts`. */
     savedSessionTodos?: WorkshopSavedSessionTodos,
+    /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms, built in `extension.ts`. */
+    todoBrowser?: WorkshopTodoBrowserPorts,
     /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings, built in `extension.ts`. */
     private readonly locationsProposals?: WorkshopLocationsProposalPorts,
     /** A persona's passage search (ADR 2026-11-20 D20): the engine, the listing and the report file, built in `extension.ts`. */
@@ -400,7 +403,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch,
+        selectedText, savedSessionTodos, todoBrowser, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch,
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },

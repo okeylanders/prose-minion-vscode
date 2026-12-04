@@ -264,6 +264,18 @@ const WORKSHOP_ROUTE_OWNERS = [
   },
   // The Bookmarks screen's reads (ADR 2026-11-05 D8): through recall, never behind the gate.
   {
+    // The To-dos screen's reads (ADR 2026-12-04 D3, D6): pages and a reveal in another tab, never behind the gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REQUEST_TODO_PAGE', 'WORKSHOP_CANCEL_TODO_PAGE', 'WORKSHOP_TODO_SCREEN_REVEAL_AT']
+  },
+  {
+    // The To-dos screen's Complete, Dismiss, Reopen and Undo (ADR 2026-12-04 D4): behind the room's gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TODO_SCREEN_CHANGE', 'WORKSHOP_TODO_SCREEN_UNDO']
+  },
+  {
     owner: WORKSHOP_BOOKMARK_BROWSER_HANDLER_OWNER,
     registration: 'direct',
     messageTypes: [
@@ -549,6 +561,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
+  'WorkshopTodoBrowserHandler',
   'WorkshopTodoHandler',
   'WorkshopWidgetHostHandler'
 ] as const;
@@ -2556,11 +2569,12 @@ describe('architectural boundaries', () => {
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
-    expect(expectedOwnerPairs).toHaveLength(117);
+    // The To-dos screen adds its pages and a reveal (direct), and Complete / Dismiss / Reopen and Undo (mutation).
+    expect(expectedOwnerPairs).toHaveLength(122);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(60);
+      .toHaveLength(62);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(57);
+      .toHaveLength(60);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3293,6 +3307,7 @@ describe('architectural boundaries', () => {
       'settings.ts',
       'showVsTell.ts',
       'standingDirectives.ts',
+      'todoBrowser.ts',
       'todoStatus.ts',
       'widgets.ts'
     ]);
