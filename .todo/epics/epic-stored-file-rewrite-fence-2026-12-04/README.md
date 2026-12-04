@@ -1,6 +1,6 @@
 # Epic: Fence the Stored-File Rewrite Against a Stalled Writer
 
-**Status:** Started 2026-12-04 by the 2.18 bundle orchestrator. Slices 0 and 1 merged; release PR into `release/v2.18.0` in review. Lane D2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Slices 0–1 merged into `release/v2.18.0` on 2026-12-04: release PR #396, merge `245dbb6`, APPROVED at `cec8604` (sprint PRs #388, #391). Optional slice 2 waits for #405. Started 2026-12-04 by the 2.18 bundle orchestrator. Lane D2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/stored-file-rewrite-fence`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 
