@@ -17,3 +17,7 @@ The [release receipt](https://github.com/okeylanders/prose-minion-vscode/pull/37
 - **R9-1, P3, deferred.** An unindexed legacy save outside the to-do window can duplicate the ID of a listed session. Stopping at the file cutoff today would incorrectly treat that ID as unique. The current byte budget and duplicate protection remain. The debt records a bounded index backfill and the required mixed-format regressions. [Debt record](../../.todo/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md)
 - **R15-1, P3.** The reported relative path already passed the configured-path scheme check. A finder regression now exercises `notes/act:1.md` through the configured listing and checks its file lines. The display path uses the shared anchored rule. Tests cover schemes, drives, traversal and empty path segments.
 - **R13-1, P3.** Workshop help and the epic README now explain when the Context wizard can read the source file and which inputs it uses for a file outside the workspace. [Help evidence](evidence/conveniences-r3/13-excerpt-source)
+
+## Cross-slice acceptance
+
+In a native Extension Development Host, the workspace picker loaded the complete 3,600-word chapter. Scansion then displayed its 2,000-word limit and suggested selecting one scene, with no model key configured. In the host integration test the same oversized input makes zero model calls and a 1,600-word chosen file reaches the scripted model once. [Native screenshots](evidence/conveniences-r3/review-scansion)
