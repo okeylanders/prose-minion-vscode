@@ -76,7 +76,7 @@ describe('Workshop measurements through the participant capability', () => {
     expect(result.inferenceCalls).toBeUndefined();
     expect(result.usage).toBeUndefined();
     expect(result.deliveredSources).toEqual([]);
-    expect(JSON.stringify([capability.invalidRequestInstruction(rejected), capability.statusMessage(measure),
+    expect(JSON.stringify([await capability.invalidRequestInstruction(rejected), capability.statusMessage(measure),
       capability.statusTicker(measure), session.readRoomLedger(), result.evidence, log.appendLine.mock.calls])).not.toContain(secret);
   });
 });

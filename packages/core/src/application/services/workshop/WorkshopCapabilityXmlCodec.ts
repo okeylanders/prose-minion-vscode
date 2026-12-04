@@ -1,6 +1,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
 import {
+  isWorkshopCapabilityOperation,
   WorkshopAnalysisInputMode,
   WorkshopCapabilityRequest
 } from '@shared/types/workshopCapabilities';
@@ -203,11 +204,22 @@ export const createWorkshopCapabilityInstruction = (
   return lines.join('\n');
 };
 
+/** An unknown operation's name is kept on its rejection at most this long. */
+export const WORKSHOP_UNKNOWN_OPERATION_CHARACTERS = 80;
+
 /** Strict single-root decoder for the closed Workshop operation set. */
 export class WorkshopCapabilityXmlCodec {
   inspect(candidate: string): WorkshopCapabilityInspection {
     const document = parseWorkshopCapabilityXmlDocument(candidate, WORKSHOP_CAPABILITY_FIELD_POLICY);
     if (document.kind !== 'call') return document;
+    const inspection = this.inspectCall(document);
+    // Every rejection of a known operation names it, whichever family's codec refused it: a correction reads it (ADR 2026-12-04 D9).
+    return inspection.kind === 'invalid' && inspection.operation === undefined && isWorkshopCapabilityOperation(document.operation)
+      ? { ...inspection, operation: document.operation }
+      : inspection;
+  }
+
+  private inspectCall(document: Extract<ReturnType<typeof parseWorkshopCapabilityXmlDocument>, { kind: 'call' }>): WorkshopCapabilityInspection {
     const { operation, fields } = document;
     switch (operation) {
       case 'dictionary.lookup':
@@ -256,7 +268,13 @@ export class WorkshopCapabilityXmlCodec {
       case 'problems.read':
         return inspectWorkshopProblemsCall(document);
       default:
-        return { kind: 'invalid', reason: 'unknown-capability' };
+        // The name as written, bounded, so the correction can tell a trailer written as a call (ADR 2026-12-04 D10).
+        // It is model text: no log carries it (`privateRejectionLogSummary` logs the reason alone).
+        return {
+          kind: 'invalid',
+          reason: 'unknown-capability',
+          ...(operation ? { operation: operation.slice(0, WORKSHOP_UNKNOWN_OPERATION_CHARACTERS) } : {})
+        };
     }
   }
 

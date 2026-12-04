@@ -271,6 +271,22 @@ Touches:
 - **AGENTS.md:** **Workshop Native Tool Calls**' neighbour rules and
   **Helper Agent**.
 
+### As built (slice 3)
+
+- **Engine:** `AgentRunContracts.ts` (`string | Promise<string>`),
+  `AgentRunEngine.ts` (`recoverInvalidRequest` awaits after counting, then
+  checks the signal).
+- **Codec:** `WorkshopCapabilityXmlCodec.ts` keeps an unknown name (bounded)
+  and stamps a known operation on every rejection (`inspect` over
+  `inspectCall`).
+- **New:** `application/services/workshop/WorkshopCapabilityCorrection.ts`
+  (today's words moved, D10's trailer words, D9's checked call);
+  `shared/constants/workshopTrailerForms.ts`.
+- **Wiring:** `WorkshopPersonaCapability.ts` (`lastRejected`, the
+  correction), the factory's optional `repair` port, built in
+  `apps/vscode-extension/src/extension.ts` from `helperAgentService`,
+  `platform.settings` and the prompt loader.
+
 ## Slice 4: #70, open a saved session (ADR D12–D13)
 
 **Waits for:** slice 3. (O2–O5 decided, and the control's [design](../../features/feature-workshop-persona-opens-saved-session/design.md) approved, Okey, 2026-12-04.)

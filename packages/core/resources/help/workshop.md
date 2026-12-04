@@ -186,6 +186,8 @@ For a passage or category search, Try again also asks the helper (`proseMinion.w
 
 Try again isn't offered for highlights, once you've sent another message, when the kind of request is turned off, or when the persona has left the conversation.
 
+The same setting covers a persona's capability requests, such as reading a project file or looking up a word. When Prose Minion can't read one, the persona is told why and asked again while it is still answering, and with the setting on, the helper's checked correction comes with the reason. You see only the reply taking a moment longer. A persona that writes a request meant for the end of a reply (a passage search, a suggested edit) as a capability request is shown that request's form instead, with no helper call.
+
 ## Highlight passages in the excerpt file
 
 To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.

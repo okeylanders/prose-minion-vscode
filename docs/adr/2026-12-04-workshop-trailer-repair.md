@@ -500,6 +500,34 @@ example. The engine (`HelperAgentService`) gets no branch.
   the honest record of what it was told.
 - **The other capabilities** (`GuideCapability`, `ContextFileCapability`,
   `WorkshopToolContextCapability`) keep returning a string.
+- **As built (slice 3, `WorkshopCapabilityCorrection`).** The words move out
+  of `WorkshopPersonaCapability` unchanged; the capability holds the last
+  rejected reply (`lastRejected`, from `inspectRequest`) and hands it to the
+  correction.
+  - **Every rejection of a known operation names it.**
+    `WorkshopCapabilityXmlCodec.inspect` stamps the operation on a rejection
+    a family's codec left unnamed (only the dictionary's field faults were),
+    so the correction can read it. No rejected-attempt card changes: the
+    dictionary family records none.
+  - **The helper is not asked** for a fault no form fixes
+    (`oversized-input`, `mixed-content`, `malformed-xml`), for a reply holding
+    several calls, after a Stop, with `toolCallRepair` off, or when the call
+    does not parse into a skeleton within `attemptCharacters`.
+  - **Visible slots for calls** (`WORKSHOP_CALL_REPAIR_VISIBLE_SLOTS`): the
+    root's `name`, a path's `group`, and closed words, ids, groups, paths, line
+    and page numbers. A query, a word, a context, a purpose or a question is
+    always a placeholder.
+  - **The grammar** is the family's shipped prompt file, or for the
+    dictionary and resource families the capability contract in code
+    (`createWorkshopCapabilityInstruction`).
+  - **The check** is `WorkshopCapabilityXmlCodec.inspect` reading the refilled
+    call as a request of the same operation. The call is quoted under "A
+    corrected request, checked by the host (send it yourself if it is what
+    you meant; the host sends nothing):", its "What changed" neutralized with
+    each placeholder written as "your value".
+  - **The engine reads only the persona's next reply,** so a call quoted in a
+    correction never runs (`AgentRunEngine.test.ts`, "never runs a request
+    the words quote").
 
 ### D10. A trailer written as a call gets that trailer's form, with no model
 
@@ -514,6 +542,12 @@ example. The engine (`HelperAgentService`) gets no branch.
   trailer's form from a fixed table (`WORKSHOP_TRAILER_FORMS`). Each form
   decodes through its kind's judge (sync test). No helper call.
 - **Otherwise** an unknown operation keeps today's words.
+- **As built (slice 3).** The name is kept at most
+  `WORKSHOP_UNKNOWN_OPERATION_CHARACTERS` (80) and never echoed to the
+  persona: the words name the trailer by its noun ("It named a passage
+  search"). The table is `shared/constants/workshopTrailerForms.ts`, one form
+  for each of the eight warning kinds, and `workshopTrailerForms.test.ts`
+  decodes each through `extractWorkshopReplyControls` with no rejection.
 
 ### D11. The persona asks the helper itself (H5): deferred
 

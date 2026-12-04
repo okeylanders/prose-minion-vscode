@@ -727,6 +727,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       diffs: new WorkshopHistoryDiffCache()
     };
     // Each participant turn uses the same session, library and reference readers.
+    // A rejected call's checked correction (ADR 2026-12-04 D9): the helper, its switch and the shipped prompts.
+    const workshopCapabilityRepair = {
+      helper: helperAgentService,
+      settings: platform.settings,
+      readPrompt: (path: string) => resourceLoader.getPromptLoader().loadPrompts([path])
+    };
     const workshopPersonaCapabilityFactory = new WorkshopPersonaCapabilityFactory(
       dictionaryService,
       workshopAnalysisSidePass,
@@ -741,7 +747,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { scan: projectFolderScan, checker: contextPathChecker },
       { intake: fileAuthority, reader: workshopProblemsReader },
       windowServices.workshopMeasures,
-      projectScopeFiles
+      projectScopeFiles,
+      workshopCapabilityRepair
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,

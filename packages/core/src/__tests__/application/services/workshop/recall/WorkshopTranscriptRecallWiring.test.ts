@@ -309,11 +309,11 @@ describe('transcript.* through the persona capability', () => {
 
   it('still refuses an operation outside the closed list', () => {
     const codec = new WorkshopCapabilityXmlCodec();
-    expect(codec.inspect(call('transcript.delete', '<session>a</session>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability' });
+    expect(codec.inspect(call('transcript.delete', '<session>a</session>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability', operation: 'transcript.delete' });
     // `memory.*` is a family now (ADR 2026-11-04 D12), with its own fields; a write operation is still unknown.
     expect(codec.inspect(call('memory.read', '<session>a</session>')))
       .toEqual({ kind: 'invalid', reason: 'unexpected-field', field: 'session', operation: 'memory.read' });
-    expect(codec.inspect(call('memory.save', '<title>a</title>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability' });
+    expect(codec.inspect(call('memory.save', '<title>a</title>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability', operation: 'memory.save' });
   });
 });
 
