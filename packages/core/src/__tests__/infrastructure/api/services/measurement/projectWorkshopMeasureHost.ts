@@ -31,7 +31,7 @@ export function projectWorkshopMeasureHost(cadence?: Pick<CadenceService, 'scan'
   const settings = createFakeSettings(Object.fromEntries([['wordSearch.caseSensitive', true], ['publishingStandards.preset', 'genre:absent']]));
   const logs = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
   const options = new ToolOptionsProvider(settings);
-  const stats = new ProseStatsService(fileSystem, workspace, logs);
+  const stats = new ProseStatsService();
   const measures = new ProjectWorkshopMeasures(resolver, stats, new StyleFlagsService(), new WordFrequencyService(options, logs),
     new WordSearchService(options, fileSystem, workspace, logs), new StandardsService(secretRoot, fileSystem, settings, logs), cadence);
   return { measures, resolver, stats, logs, listGroupFiles, readFile, editor, secretRoot };

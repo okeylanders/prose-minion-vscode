@@ -30,6 +30,7 @@ import {
   WorkshopOpenSessionMessage,
   WorkshopRefreshContextFilesMessage,
   WorkshopRenameSessionMessage,
+  WorkshopSetSessionDescriptionMessage,
   WorkshopRequestSessionMessage,
   WorkshopResetSessionMessage,
   WorkshopRevealSessionMessage,
@@ -109,6 +110,7 @@ export class WorkshopSessionMessageHandler {
     router.register(MessageType.WORKSHOP_LIST_SESSIONS, this.handleListSessions.bind(this));
     registerMutation(MessageType.WORKSHOP_OPEN_SESSION, this.handleOpenSession.bind(this), 'open');
     registerMutation(MessageType.WORKSHOP_RENAME_SESSION, this.handleRenameSession.bind(this), 'rename');
+    registerMutation(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, this.handleSetSessionDescription.bind(this), 'describe');
     registerMutation(MessageType.WORKSHOP_DUPLICATE_SESSION, this.handleDuplicateSession.bind(this), 'duplicate');
     router.register(MessageType.WORKSHOP_REVEAL_SESSION, this.handleRevealSession.bind(this));
     registerMutation(MessageType.WORKSHOP_DELETE_SESSION, this.handleDeleteSession.bind(this), 'delete');
@@ -315,10 +317,11 @@ export class WorkshopSessionMessageHandler {
     }
     try {
       const targetSessionId = message.payload?.sessionId?.trim() || undefined;
-      const saved = await this.persistence.saveNamed(
-        message.payload?.title ?? '',
-        targetSessionId
-      );
+      const topics = typeof message.payload?.topics === 'string' ? message.payload.topics : undefined;
+      const title = message.payload?.title ?? '';
+      const saved = topics === undefined
+        ? await this.persistence.saveNamed(title, targetSessionId)
+        : await this.persistence.saveNamed(title, targetSessionId, topics);
       this.postActionResult(
         'save',
         true,
@@ -481,6 +484,20 @@ export class WorkshopSessionMessageHandler {
         timestamp: Date.now()
       };
       void this.postMessage(message);
+    }
+  }
+
+  /** A row's Save summary (ADR 2026-12-04 D5): the topics only, through the named-session lock. Logs carry no text. */
+  async handleSetSessionDescription(message: WorkshopSetSessionDescriptionMessage): Promise<void> {
+    if (this.rejectWhileRunning('edit a saved session’s summary', 'describe')) {
+      return;
+    }
+    try {
+      const topics = typeof message.payload?.topics === 'string' ? message.payload.topics : '';
+      const described = await this.persistence.describeNamed(message.payload?.sessionId ?? '', topics);
+      this.postActionResult('describe', true, described.description ? 'Summary saved.' : 'Summary cleared.');
+    } catch (error) {
+      this.postActionFailure('describe', error);
     }
   }
 

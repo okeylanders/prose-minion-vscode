@@ -117,6 +117,8 @@ import {
   AssistantExcerptSourceFinder,
   WindowServices,
   WORKSHOP_CONVERSATION_BEHAVIOR_SETTING,
+  WORKSHOP_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
   coerceWorkshopConversationBehavior,
   toInclusiveLineRange,
@@ -143,6 +145,8 @@ import { VsCodeWorkshopProblemsReader } from './platform/vscode/VsCodeWorkshopPr
 import { CRAFT_FLAGS, WORKSHOP_HIGHLIGHTS, VsCodeIssueAnnotator } from './platform/vscode/VsCodeIssueAnnotator';
 import { OpenFileInLightboxHost, openFileInLightbox } from './application/commands/openFileInLightbox';
 import { shutDownExtension, workshopPersistenceLog, type ExtensionShutdownParts } from './application/extensionShutdown';
+import { runRenamedSettingMigration } from './application/settings/renamedSettingMigration';
+import { VsCodeSettingLevels } from './platform/vscode/VsCodeSettingLevels';
 import {
   PROOFREAD_CLEAR_COMMAND,
   PROOFREAD_DISMISS_COMMAND,
@@ -188,6 +192,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   outputChannel.appendLine(`Extension URI: ${context.extensionUri.fsPath}`);
 
   // vscode.window.showInformationMessage('Prose Minion extension activated!');
+
+  // #3's N3 (ADR 2026-11-05 amendment D8): the helper-drafts switch moved to a
+  // Workshop-wide key. Awaited before anything reads it, so a writer who turned
+  // drafts off is never drafted for once under the new key's default.
+  await runRenamedSettingMigration(
+    'workshop.helperDrafts',
+    new VsCodeSettingLevels(WORKSHOP_HELPER_DRAFTS_SETTING.section, WORKSHOP_HELPER_DRAFTS_LEGACY_KEY, WORKSHOP_HELPER_DRAFTS_SETTING.key),
+    outputChannel
+  ).catch((error: unknown) => {
+    outputChannel.appendLine(`[Settings] workshop.helperDrafts migration failed (${error instanceof Error ? error.name : 'error'})`);
+  });
 
   // Platform ports (ADR 2026-06-16). Assembled once at the composition root: the
   // VS Code adapters translate to the vscode-free port shapes; the structural
@@ -265,7 +280,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toolOptions = new ToolOptionsProvider(platform.settings);
 
   // SPRINT 02: Create measurement services
-  const proseStatsService = new ProseStatsService(platform.fileSystem, platform.workspace, outputChannel);
+  const proseStatsService = new ProseStatsService();
   const styleFlagsService = new StyleFlagsService();
   const wordFrequencyService = new WordFrequencyService(toolOptions, outputChannel);
 

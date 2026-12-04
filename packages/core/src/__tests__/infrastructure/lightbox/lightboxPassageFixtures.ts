@@ -24,7 +24,7 @@ export interface LightboxBoardWithPassages {
 export function createPassageService(): LightboxService {
   let id = 0;
   return new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

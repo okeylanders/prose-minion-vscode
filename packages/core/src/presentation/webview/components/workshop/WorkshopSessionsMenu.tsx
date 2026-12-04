@@ -165,6 +165,7 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
         <SavedItemsMenu.Recent
           key={session.sessionId}
           title={session.title}
+          {...(session.description ? { hint: workshopRecentTopicsHint(session.description.topics.text) } : {})}
           meta={<>{workshopPersonaLabel(session.hostPersonaId)} ·{' '}{relativeSessionTime(session.updatedAt)}</>}
           disabled={disabled}
           onSelect={() => onOpenSession(session)}
@@ -190,3 +191,9 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
     </SavedItemsMenu>
   );
 };
+
+/** A Recent item's tooltip: the session's topics, cut at 200 characters (design "The sessions menu"). */
+export function workshopRecentTopicsHint(topics: string): string {
+  const line = topics.replace(/\s+/g, ' ').trim();
+  return line.length <= 200 ? line : `${line.slice(0, 199)}…`;
+}

@@ -59,7 +59,7 @@ function participant(pinned = excerpt) {
   const readAsset = jest.fn(async () => bytes);
   const cadence = new CadenceService(readAsset, () => projectNames);
   const options = new ToolOptionsProvider(settings);
-  const adapter = new ProjectWorkshopMeasures(resolver, new ProseStatsService(fileSystem, workspace),
+  const adapter = new ProjectWorkshopMeasures(resolver, new ProseStatsService(),
     new StyleFlagsService(), new WordFrequencyService(options), new WordSearchService(options, fileSystem, workspace),
     new StandardsService(root, fileSystem, settings), cadence);
   const persona = measurePersona({ excerpt: pinned, selectedTexts: [{ content: selected }] });

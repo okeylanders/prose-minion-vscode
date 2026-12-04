@@ -46,4 +46,5 @@ export * from './passageSearch';
 export * from './categorySearch';
 export * from './highlights';
 export * from './sessionRecovery';
+export * from './sessionDescription';
 export * from './session';

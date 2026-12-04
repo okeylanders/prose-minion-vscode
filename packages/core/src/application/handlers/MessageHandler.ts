@@ -32,7 +32,8 @@ import {
   WORKSHOP_PROJECT_MEMORY_SETTING,
   WORKSHOP_FILE_EDITS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
-  WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   LightboxSetSourcePayload
 } from '@messages';
 import {
@@ -61,7 +62,7 @@ import { UIHandler } from './domain/UIHandler';
 import { FileOperationsHandler } from './domain/FileOperationsHandler';
 import { AccountBalanceHandler } from './domain/AccountBalanceHandler';
 import { WorkshopRoomHandler } from './domain/workshop/WorkshopRoomHandler';
-import { workshopMemoryDraftsSettingMessage } from './domain/workshop/WorkshopMemoryDraftHandler';
+import { workshopHelperDraftsSettingMessage } from './domain/workshop/WorkshopMemoryDraftHandler';
 import { workshopMemoryListSizeSettingMessage } from './domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WORKSHOP_MEMORY_LIST_SIZE_SETTING } from '@shared/constants/workshopProjectMemoryListSizes';
 import { LightboxHandler } from './domain/LightboxHandler';
@@ -717,8 +718,10 @@ export class MessageHandler {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.
-    if (affects(`${WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.key}`)) {
-      void this.postMessage(workshopMemoryDraftsSettingMessage(this.platform.settings));
+    // The old key too: until the rename's copy lands, it can still decide (PR #399 review).
+    if (affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_SETTING.key}`)
+      || affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_LEGACY_KEY}`)) {
+      void this.postMessage(workshopHelperDraftsSettingMessage(this.platform.settings));
     }
     // The start-of-conversation list size (ADR 2026-11-17 D9): the tab hears it; no prompt or frame is rebuilt.
     if (affects(`${WORKSHOP_MEMORY_LIST_SIZE_SETTING.section}.${WORKSHOP_MEMORY_LIST_SIZE_SETTING.key}`)) {

@@ -5,6 +5,18 @@ export function isMissingFileSystemPathError(error: unknown): boolean {
 }
 
 /**
+ * A path confirmed not to be there: the classifier's words, or the code a
+ * host gives a missing path (Node's `ENOENT`, VS Code's `FileSystemError`
+ * `FileNotFound`, whose message the classifier does not know). Anything
+ * else is unknown, never missing: a caller that would move data on
+ * "missing" asks this (PR #396, the stored-file rewrite fence).
+ */
+export function isConfirmedMissingPathError(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return code === 'ENOENT' || code === 'FileNotFound' || isMissingFileSystemPathError(error);
+}
+
+/**
  * A file system error as a bounded category, never its message, which can
  * carry a path (PR #194 F-04): its `code` (`EACCES`, VS Code's
  * `NoPermissions`), else a POSIX code its message opens with (`ENOSPC: …`),

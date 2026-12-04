@@ -102,7 +102,7 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     // Helper Agent Slice 2 added the memory sheet's draft request, its cancel and the setting's read.
     expect(router.hasHandler(MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL)).toBe(true);
-    expect(router.hasHandler(MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_EDIT_OFFER_ACTION)).toBe(true);
     // Message Reactions Slice 1 added the writer's reaction change and Hide on a persona's.
     expect(router.hasHandler(MessageType.WORKSHOP_SET_TURN_REACTION)).toBe(true);
@@ -125,7 +125,7 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_FIND_IN_CHAT)).toBe(true);
     // Trailer Repair slice 1 added Dismiss on a dropped trailer's warning (ADR 2026-12-04 D2).
     expect(router.hasHandler(MessageType.WORKSHOP_DISMISS_TRAILER_WARNING)).toBe(true);
-    expect(router.handlerCount).toBe(119);
+    expect(router.handlerCount).toBe(120);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {
@@ -460,6 +460,29 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
       '[WorkshopExcerptScopeHandler] ERROR [workshop]: ' +
       'Wait for the current session save or replacement to finish before changing the room.'
     );
+  });
+
+  it('gives a send refused by the session gate its draft back, in the gate\'s words', async () => {
+    persistence.isSessionOperationPending.mockReturnValue(true);
+    const roomRevision = session.readRoomRevision();
+    const turns = session.getSnapshot().turns;
+
+    // A correlated send: refused by acknowledgement, which the composer answers by restoring its draft.
+    await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, {
+      text: 'Alice kept her place in the queue.', submissionId: 'send-gated', roomRevision
+    }) as any);
+    expect(posted(MessageType.WORKSHOP_SEND_ACKNOWLEDGED).at(-1).payload)
+      .toEqual({ submissionId: 'send-gated', roomRevision, accepted: false });
+    expect(posted(MessageType.ERROR).at(-1).payload.message)
+      .toBe('Wait for the current session save or replacement to finish before changing the room.');
+    expect(posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toHaveLength(0);
+
+    // An uncorrelated send has no acknowledgement to answer: the shared restore gives its text back, trimmed.
+    await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: '  The Hatter waited too.  ' }) as any);
+    expect(posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).at(-1).payload).toEqual({ text: 'The Hatter waited too.' });
+    expect(posted(MessageType.ERROR).at(-1).payload.message)
+      .toBe('Wait for the current session save or replacement to finish before changing the room.');
+    expect(session.getSnapshot().turns).toEqual(turns);
   });
 
   it('returns a widget-owned rejection when commit meets the session-operation gate', async () => {

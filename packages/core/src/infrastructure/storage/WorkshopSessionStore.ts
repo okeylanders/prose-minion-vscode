@@ -730,6 +730,29 @@ export class WorkshopSessionStore {
   }
 
   /**
+   * Replace a saved session's description in place (ADR 2026-12-04 D5),
+   * through the named-session lock as `renameNamed` is: the file is read
+   * under the lock, and a changed, busy or recovery-required file refuses.
+   */
+  async describeNamed(
+    sessionId: string,
+    describe: (current: WorkshopPersistedSessionV2) => WorkshopPersistedSessionV2['description']
+  ): Promise<WorkshopStoredSessionSummary> {
+    const paths = this.requireAvailability();
+    const found = await this.requireNamedSession(sessionId, paths);
+    this.assertNamedSessionNeedsNoRecoveryBeforeMutation(found);
+    const { description: _previous, ...rest } = found.session;
+    const description = describe(found.session);
+    const updated: WorkshopPersistedSessionV2 = {
+      ...rest,
+      ...(description ? { description } : {}),
+      updatedAt: this.now().toISOString()
+    };
+    const decoded = this.validateSessionForWrite(updated);
+    return this.updateNamed(sessionId, decoded, found.session);
+  }
+
+  /**
    * Persist a coordinator-created duplicate. The store intentionally does not
    * manufacture aggregate identity: it only ensures the supplied snapshot is
    * distinct from the named source and all existing named checkpoint ids.
@@ -1051,7 +1074,7 @@ export class WorkshopSessionStore {
     if (searchIndex) {
       const summary = workshopStoredSummaryFromSearchIndex(searchIndex);
       if (!query || summaryMatches(summary, query)) {
-        return { summary, searchTruncated: false };
+        return { summary: query ? withMatchedIn(summary, query) : summary, searchTruncated: false };
       }
       const full = await this.readSessionFileForBrowser(fullPath, fileName);
       throwIfAborted(signal);
@@ -1081,7 +1104,7 @@ export class WorkshopSessionStore {
     }
     const match = fullSessionMatches(session, query, this.limits.maximumSearchCharacters);
     return {
-      ...(match.matches ? { summary } : {}),
+      ...(match.matches ? { summary: withMatchedIn(summary, query) } : {}),
       searchTruncated: match.truncated
     };
   }
@@ -1409,7 +1432,7 @@ function normalizedQuery(query: string | undefined): string | undefined {
   return normalized || undefined;
 }
 
-function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): boolean {
+function labelsMatch(summary: WorkshopStoredSessionSummary, query: string): boolean {
   return [
     summary.title,
     summary.hostPersonaId,
@@ -1418,6 +1441,20 @@ function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): b
     summary.excerptIdentity ?? '',
     summary.preview ?? ''
   ].join('\n').toLocaleLowerCase().includes(query);
+}
+
+/** The topics are searched too (ADR 2026-12-04 D5), so an index match needs no full parse. */
+function topicsMatch(summary: WorkshopStoredSessionSummary, query: string): boolean {
+  return summary.description?.topics.text.toLocaleLowerCase().includes(query) ?? false;
+}
+
+function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): boolean {
+  return labelsMatch(summary, query) || topicsMatch(summary, query);
+}
+
+/** A row found by its topics and not its title or labels says so: "Matched in summary". */
+function withMatchedIn(summary: WorkshopStoredSessionSummary, query: string): WorkshopStoredSessionSummary {
+  return !labelsMatch(summary, query) && topicsMatch(summary, query) ? { ...summary, matchedIn: 'summary' } : summary;
 }
 
 function fullSessionMatches(

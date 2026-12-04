@@ -56,6 +56,7 @@
   "proseMinion.workshop.fileEdits": "workshop#suggested-file-edits",
   "proseMinion.workshop.memory.suggestions": "workshop-memory#suggest-notes",
   "proseMinion.workshop.memory.listSize": "workshop-memory#starting-list-and-catalog",
+  "proseMinion.workshop.helperDrafts": "workshop-memory#saving-project-notes",
   "proseMinion.workshop.memory.helperDrafts": "workshop-memory#saving-project-notes",
   "proseMinion.workshop.toolCallRepair": "workshop#try-again-on-a-request",
   "proseMinion.workshop.reactions.personas": "workshop#conversation-settings",

@@ -112,7 +112,8 @@ export function catalogSession(summary: WorkshopRecallSessionSummary): WorkshopR
     participants: participantPersonaIds.map(workshopPersonaLabel),
     ...(summary.scope !== undefined ? { scope: summary.scope } : {}),
     ...(summary.excerptLabel ? { excerptLabel: summary.excerptLabel } : {}),
-    lastTurn: summary.turnCount
+    lastTurn: summary.turnCount,
+    ...(summary.description ? { topics: summary.description.topics.text } : {})
   };
 }
 

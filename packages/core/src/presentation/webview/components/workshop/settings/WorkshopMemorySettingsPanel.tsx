@@ -52,6 +52,22 @@ const SUGGESTION_ICONS: Record<WorkshopMemorySuggestionLevel, IconName> = {
   aggressively: 'bolt'
 };
 
+/** The Helper drafts row's two cards (ADR 2026-11-05 amendment D8). */
+const HELPER_DRAFT_CARDS: ReadonlyArray<{ enabled: boolean; name: string; description: string; icon: IconName }> = [
+  {
+    enabled: true,
+    name: 'Draft as sheets open',
+    description: 'A note’s title and summary, and an unsaved session’s name and topics. What you type first is kept.',
+    icon: 'plus'
+  },
+  {
+    enabled: false,
+    name: 'Only when I ask',
+    description: 'Fill the sheets yourself. Nothing is sent until you press Draft again or Suggest a draft.',
+    icon: 'circleSlash'
+  }
+];
+
 const LIST_SIZE_ICONS: Record<WorkshopProjectMemoryListSize, IconName> = {
   standard: 'doc',
   larger: 'plus',
@@ -73,6 +89,10 @@ export interface WorkshopMemorySettingsPanelProps extends WorkshopMemoryTabInput
   suggestionsDisabled: boolean;
   /** Saves the level at once; the selected card moves when the host answers. */
   onSelectSuggestions: (level: WorkshopMemorySuggestionLevel) => void;
+  /** `proseMinion.workshop.helperDrafts` as the host holds it; undefined before its first answer. */
+  helperDrafts?: boolean;
+  /** Saves Helper drafts at once; the selected card moves when the host answers. Absent hides the row. */
+  onSelectHelperDrafts?: (enabled: boolean) => void;
   /** Saves the list size at once; the selected card moves when the host's listing says so. Absent draws the row read-only. */
   onSelectListSize?: (size: WorkshopProjectMemoryListSize) => void;
   onOpenManager: () => void;
@@ -90,6 +110,8 @@ export const WorkshopMemorySettingsPanel: React.FC<WorkshopMemorySettingsPanelPr
   suggestionsDisabled,
   onSelectSuggestions,
   onSelectListSize,
+  helperDrafts,
+  onSelectHelperDrafts,
   onOpenManager,
   onOpenFolder,
   ...input
@@ -176,6 +198,33 @@ export const WorkshopMemorySettingsPanel: React.FC<WorkshopMemorySettingsPanelPr
         ))}
       </div>
       {suggest.notes.map((note) => <p key={note} className="pm-ws-behavior-note">{note}</p>)}
+
+      {onSelectHelperDrafts && (
+        <>
+          <SettingsRule label="Helper drafts" />
+          <div className="pm-ws-behavior-cards" role="group" aria-label="Helper drafts">
+            {HELPER_DRAFT_CARDS.map((card) => {
+              const selected = (helperDrafts ?? true) === card.enabled;
+              return (
+                <OptionCard
+                  key={card.name}
+                  selected={selected}
+                  disabled={suggestionsDisabled}
+                  icon={<Icon name={card.icon} size={14} />}
+                  name={card.name}
+                  description={card.description}
+                  onClick={() => {
+                    if (!selected) {
+                      onSelectHelperDrafts(card.enabled);
+                    }
+                  }}
+                />
+              );
+            })}
+          </div>
+          <p className="pm-ws-behavior-note">This choice is saved as soon as you make it, for all your projects.</p>
+        </>
+      )}
 
       <SettingsRule label="At the start of each conversation" />
       <div className="pm-ws-behavior-row pm-ws-memory-load" role="group" aria-label="At the start of each conversation">

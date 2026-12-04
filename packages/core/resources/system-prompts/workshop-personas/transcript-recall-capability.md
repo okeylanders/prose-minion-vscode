@@ -33,7 +33,7 @@ List saved sessions, newest first. Each entry shows the session's id, title, sav
 </prose-minion-tool-call>
 ```
 
-`<match>` keeps sessions whose title or excerpt label contains its words. When any session matches every word, only those are kept; otherwise sessions that match some of the words are kept, and the result says which. So match on the shortest distinctive term: `<match>6.7</match>` finds every session titled or pinned to 6.7, while `<match>chapter 6.7</match>` leaves out a session titled only "6.7 cliché pass" whenever another session matches both words. `<persona>` keeps sessions that persona took part in.
+`<match>` keeps sessions whose title, excerpt label or summary contains its words. When any session matches every word, only those are kept; otherwise sessions that match some of the words are kept, and the result says which. So match on the shortest distinctive term: `<match>6.7</match>` finds every session titled or pinned to 6.7, while `<match>chapter 6.7</match>` leaves out a session titled only "6.7 cliché pass" whenever another session matches both words. `<persona>` keeps sessions that persona took part in.
 
 Search what was said in saved sessions. The default scope is `saved`. Supply a `<query>`. Optional `<session>`, `<persona>` and `<match>` narrow the saved sessions:
 
@@ -44,7 +44,7 @@ Search what was said in saved sessions. The default scope is `saved`. Supply a `
 </prose-minion-tool-call>
 ```
 
-In saved sessions, query words match the beginnings of words. When any hit contains every word, only those hits are shown; otherwise hits that contain some of the words are shown, and the result says which. Session titles, excerpt labels, and context-attachment labels match too. Hits are grouped by session with their turn numbers. A turn shared by copies or branches of a session appears once, with the other sessions named.
+In saved sessions, query words match the beginnings of words. When any hit contains every word, only those hits are shown; otherwise hits that contain some of the words are shown, and the result says which. Session titles, excerpt labels, context-attachment labels and summaries match too. The catalog shows a session's summary (what it was about) when it has one. Hits are grouped by session with their turn numbers. A turn shared by copies or branches of a session appears once, with the other sessions named.
 
 To find something said in this conversation, use the open-room scope:
 

@@ -25,7 +25,8 @@
  *     under a claim (`commitStoredFileRewrite`): only a file that reads, and
  *     only the bytes that were read, are replaced, so a rewrite never
  *     brings back a memory another window deleted, and one that finds the
- *     file changed under it reads it again.
+ *     file changed under it reads it again. One stalled past the lease lands
+ *     nothing: `busy` if another window changed it meanwhile, else `failed`.
  *   - A delete claims the file too, and retires every earlier version a
  *     rewrite left beside it (`StoredFileClaims.deleteClaimed`), so nothing
  *     comes back after it. A file a live claim holds is busy.
@@ -303,6 +304,8 @@ export class ProjectMemoryStore {
               continue;
             }
             return outcome.state === 'busy' ? { kind: 'busy' } : { kind: 'failed' };
+          case 'lost':
+            return outcome.changed ? { kind: 'busy' } : { kind: 'failed' };
           case 'withdrawn':
             return { kind: 'withdrawn' };
           case 'failed':

@@ -28,7 +28,10 @@ export function unusedMemoryDrafts(): WorkshopHelperPorts {
         throw new Error('the helper was not expected in this test');
       })
     },
-    settings: { get: jest.fn((_section: string, key: string) => (key === 'workshop.toolCallRepair' ? 'off' : false)) as WorkshopHelperPorts['settings']['get'] }
+    settings: {
+      get: jest.fn((_section: string, key: string) => (key === 'workshop.toolCallRepair' ? 'off' : false)) as WorkshopHelperPorts['settings']['get'],
+      levelOf: jest.fn(() => 'default' as const)
+    }
   };
 }
 

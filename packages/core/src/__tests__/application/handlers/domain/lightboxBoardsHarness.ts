@@ -136,7 +136,7 @@ export function createLightboxBoardsHost(options: LightboxBoardsHostOptions = {}
 
   let boardIds = 0;
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,
