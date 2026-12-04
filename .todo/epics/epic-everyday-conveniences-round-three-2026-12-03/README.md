@@ -1,6 +1,6 @@
 # Epic: Everyday Conveniences, Round Three
 
-**Status:** In progress. The [runway](runway.md) traces the original ten slices from release commit `ee7d56ce8`. The [search addendum](addendum-59-60.md) and [Assistant and Scansion addendum](addendum-13-16.md) extend the epic through slice 16. Sprint PRs target the epic in the order below.
+**Status:** The sixteen feature sprints are merged into the epic. The closing sprint contains the [Extension Development Host checklist](live-pass.md) and the release verification handoff. The [runway](runway.md) and the two December 3 addenda record the decisions for all sixteen.
 **Priority:** Medium
 **Opened:** 2026-12-03 (Okey: "this will probably be what we go with, maybe a few more small ones"; the recall window added the same day)
 **Branch:** `epic/everyday-conveniences-round-three`, cut from `release/v2.18.0`. Its one release PR goes into `release/v2.18.0` through the release reviewer ([queue](../../releases/v2.18.0-review-queue.md)).
@@ -54,8 +54,8 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` | [#374](https://github.com/okeylanders/prose-minion-vscode/pull/374) | Merged | [16,055](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47228669460) |
 | 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` | [#375](https://github.com/okeylanders/prose-minion-vscode/pull/375) | Merged | [16,096](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47231536724) |
 | 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` | [#376](https://github.com/okeylanders/prose-minion-vscode/pull/376) | Merged | [16,112](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47236919317) |
-| 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` | [#377](https://github.com/okeylanders/prose-minion-vscode/pull/377) | In review |  |
-| Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | Not started |  |
+| 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` | [#377](https://github.com/okeylanders/prose-minion-vscode/pull/377) | Merged | [16,127](https://github.com/okeylanders/prose-minion-vscode/pull/377#issuecomment-7397622523) |
+| Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | In progress |  |
 
 ## Decisions
 
