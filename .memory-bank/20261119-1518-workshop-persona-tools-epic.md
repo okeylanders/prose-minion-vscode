@@ -61,6 +61,6 @@ Every other default was the orchestrator's and is Okey's to overturn. Q1–Q4 st
 ## Follow-ups
 
 - **Okey:** the [live pass](../.todo/epics/epic-workshop-persona-tools-2026-11-19/live-pass.md) and its 10 open decisions (Q1–Q4; the "not found, try again" wording; an unreadable recovery copy with no in-app way out; "More commits follow" without a count; `textconv` inside a blob read; Apply's `matches-changed`; C2's prompt order).
-- Tech debt: [the shared stored-file rewrite's stalled writer](../.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) (Medium), [the Lightbox passages wall-clock test](../.todo/tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (Medium).
+- Tech debt: [the shared stored-file rewrite's stalled writer](../.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md) (Medium), [the Lightbox passages wall-clock test](../.todo/archive/tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (Medium).
 - Out of v1, still in their notes: `history.read` and the Lightbox's "compare with an earlier commit" ([git history](../.todo/features/feature-workshop-file-git-history/README.md)); a workspace-level context-path write ([context paths](../.todo/features/feature-helper-project-locations/README.md)).
 - After the live pass: the PR to `main`, then archive the epic and its three source notes, and release.
