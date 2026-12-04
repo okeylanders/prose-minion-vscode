@@ -1611,8 +1611,9 @@ sessions:
   - **A list continues from a position, never a page** (`<start>`, PR #411
     review). It shows at most `reactionRows` from there, fewer when the
     window is tight. The next call starts at the first message it left out,
-    so a cut list skips and repeats nothing. It decodes as written
-    (`transcriptRecallPromptSync.test.ts`).
+    so a cut list skips and repeats nothing. A list whose first message
+    does not fit is refused in words, never answered with a call to the
+    same position. It decodes as written (`transcriptRecallPromptSync.test.ts`).
   - Publishable like bookmark lists. A result is stamped
     `open-room-private-turn` when any matching message, shown or not, is an
     open-room turn the room could not see, since the total and positions

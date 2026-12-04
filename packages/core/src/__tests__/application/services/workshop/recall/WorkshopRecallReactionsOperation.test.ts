@@ -20,7 +20,7 @@ import type {
   WorkshopLiveRoomReactionRow,
   WorkshopLiveRoomReactions
 } from '@/application/services/workshop/recall/WorkshopLiveRoomReactions';
-import { renderWorkshopRecallReactions, workshopRecallReactionsCall } from '@/application/services/workshop/recall/WorkshopRecallReactionList';
+import { renderWorkshopRecallReactions, WORKSHOP_RECALL_MINIMUM_REACTION_CHARACTERS, workshopRecallReactionsCall } from '@/application/services/workshop/recall/WorkshopRecallReactionList';
 import { listWorkshopRecallReactions } from '@/application/services/workshop/recall/WorkshopRecallReactionQuery';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD, type WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
@@ -162,6 +162,36 @@ describe('transcript.reactions', () => {
     expect(calls).toBeGreaterThan(2);
     expect(seen).toEqual(rows.map((row) => `current@live-1/${row.turnId}`));
     void saved;
+  });
+
+  it('never names a next call at the same position when no row fits, and refuses at the minimum budget (PR #411 re-review)', async () => {
+    // One message with many persona reactions: its row outgrows the minimum list.
+    const crowded: WorkshopLiveRoomReactionRow = {
+      ...liveRow('turn-1', 1, true),
+      reactions: Array.from({ length: 60 }, (_, index) => ({ reaction: 'heart' as const, by: { kind: 'persona' as const, personaId: 'jill' }, createdAt: NOW - index }))
+    };
+    const rows = [crowded, liveRow('turn-2', 2, true)];
+    const corpus = {
+      liveSessionId: 'live-1', sessions: [], listingTruncated: false,
+      load: async () => ({ documents: [], notReadByByteBudget: 0 }),
+      liveRoom: { readLiveRoomReactions: () => ({ timezone: 'UTC', turnCount: 2, messages: rows }) }
+    } as never;
+    const listed = await listWorkshopRecallReactions(corpus, { scope: 'current' });
+    const rendered = renderWorkshopRecallReactions(listed, { now: NOW, characters: WORKSHOP_RECALL_MINIMUM_REACTION_CHARACTERS });
+    expect(rendered.shown).toEqual([]);
+    expect(rendered.next).toBeUndefined();
+    expect(rendered.content).not.toContain('Next:');
+
+    const { ask, capability } = await setup(rows);
+    const half = Math.ceil(WORKSHOP_RECALL_MINIMUM_REACTION_CHARACTERS / PROMPT_BUDGETS.inferenceContext.bytesPerToken);
+    const window = { contextLength: 100_000, requestTokens: 0, outputTokens: 0, headroomTokens: 0, freeInputTokens: half * 2 };
+    const refused = await capability.fulfill({ capability: 'transcript.reactions', scope: 'current' }, window);
+    expect(refused).toMatchObject({ status: 'rejected', metadata: { rejectionReason: 'recall-context-window' } });
+    expect(refused.error).toContain('could not fit its first message');
+    expect(refused.content ?? '').not.toContain('Next:');
+    // With room, the same call shows both messages.
+    const roomy = await ask({ scope: 'current' });
+    expect(roomy.metadata).toMatchObject({ start: 1, shown: [expect.objectContaining({}), expect.objectContaining({})] });
   });
 
   it('decodes the codec’s forms and refusals', () => {

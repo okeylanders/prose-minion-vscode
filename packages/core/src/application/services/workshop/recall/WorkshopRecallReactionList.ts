@@ -78,7 +78,8 @@ export function renderWorkshopRecallReactions(
   }
   const notShownForSpace = result.rows.length - shown.length;
   const after = result.start - 1 + shown.length;
-  const next = !result.pastEnd && after < result.total ? after + 1 : undefined;
+  // A list that showed nothing names no next call: it would repeat this position (PR #411 re-review).
+  const next = shown.length > 0 && !result.pastEnd && after < result.total ? after + 1 : undefined;
   const content = [head, ...blocks, '', ...spaceLines(notShownForSpace), ...footerLines(result, next)]
     .join('\n').replace(/\n{3,}/g, '\n\n');
   return { content, shown, notShownForSpace, ...(next !== undefined ? { next } : {}) };

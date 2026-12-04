@@ -7,7 +7,9 @@
  * - **Bounds.** A list holds at most `reactionCharacters`, and at most half
  *   the room the window has left, by the preflight's own estimate, never
  *   below the renderer's minimum. A call the window cannot hold is refused
- *   before the service is asked, or after measuring, and says why.
+ *   before the service is asked, or after measuring, and says why. So is a
+ *   list whose first message does not fit: it would show nothing and could
+ *   not move on (PR #411 re-review).
  * - **Publication.** A result the service stamped withheld carries the stamp
  *   (WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD) and the turn ids; the room's
  *   audience policy reads it and never publishes the card.
@@ -78,6 +80,9 @@ export async function runWorkshopRecallReactions(
     return { result: tooSmall(context, request, minimum, 0) };
   }
   const outcome = fitted.fit.outcome;
+  if (result.rows.length > 0 && (outcome.metadata?.shown as readonly unknown[] | undefined)?.length === 0) {
+    return { result: tooSmall(context, request, minimum, fitted.fit.size, 'its first message') };
+  }
   context.log(`reactions limit=${fitted.fit.size} characters=${outcome.content!.length}` +
     (half === undefined ? ' window=unknown' : ` tokens=${fitted.fit.tokens} halfWindow=${half} renders=${fitted.renders}`) +
     (result.withheld ? ` withheld=${result.withheld.reason} turns=${result.withheld.turnIds.length}` : ''));
@@ -124,14 +129,18 @@ function tooSmall(
   context: WorkshopRecallOperationContext,
   request: ReactionsRequest,
   minimum: number,
-  left: number
+  left: number,
+  what?: string
 ): WorkshopCapabilityResult {
+  const need = what
+    ? `This reaction call could not fit ${what} in about ${count(left)} characters, half the room left in your context window.`
+    : `This reaction call needs at least ${count(minimum)} characters, but half the room left in your context window ` +
+      `holds only about ${count(left)}.`;
   return recallRejectedResult(
     context,
     request,
     'recall-context-window',
-    `This reaction call needs at least ${count(minimum)} characters, but half the room left in your context window ` +
-      `holds only about ${count(left)}. Answer from what you have, and tell the writer you could not list the reactions.`,
+    `${need} Answer from what you have, and tell the writer you could not list the reactions.`,
     { charactersLeft: left, minimumCharacters: minimum }
   );
 }
