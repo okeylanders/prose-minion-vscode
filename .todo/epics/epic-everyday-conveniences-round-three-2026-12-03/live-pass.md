@@ -93,3 +93,7 @@ Use a disposable manuscript workspace with two saved Workshop rooms, a configure
 - [ ] Choose a chapter above 100,000 characters and check the explanation. The previous excerpt and its source should still be there. Select **Explore project folders…** and cancel, then try again and choose a text file outside the configured groups but inside the workspace. Check its complete text and source. [Native project picker, system dialog and refusal](../../../docs/pr-reviews/evidence/conveniences-r3/16-choose-file)
 
 - [ ] Choose a 3,600-word file under 100,000 characters. Scansion should suggest selecting one scene before a model request. Repeat with a 1,600-word file and check the original sentence lines in Measured.
+
+### December 4 review follow-up
+
+- [ ] In Workshop, open an excerpt from a file that matches a configured project resource outside the open workspace. Run the Context wizard and verify that the surrounding passage is available. Remove the resource from the project configuration and rerun. The wizard should still have the excerpt. In the Assistant tab, the same outside file should provide no surrounding text. [Workshop help](../../../docs/pr-reviews/evidence/conveniences-r3/13-excerpt-source)
