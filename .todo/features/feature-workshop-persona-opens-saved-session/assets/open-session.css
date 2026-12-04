@@ -1,0 +1,107 @@
+/* ============================================================
+   PROPOSED: the rules the control would add
+   (styles/workshop/editOffers.css, beside the footer's other chips).
+   Plain CSS on the frame's tokens; nothing above the Chromium 114
+   floor.
+   ============================================================ */
+
+/* The chip is the footer's own (.pm-ws-offer), in Go to message's place.
+   Its title is the one part that is cut short in a narrow column. */
+[data-pm-surface="workshop"] .pm-ws-open-session {
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session > svg {
+  flex: none;
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-title {
+  flex: 0 1 auto;
+  min-width: 5ch;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pm-text);
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-at {
+  flex: none;
+  color: var(--pm-muted);
+}
+/* Opening: the chip keeps its place and focus (the asked look of an offer). */
+[data-pm-surface="workshop"] .pm-ws-open-session.pm-ws-offer-asked > svg {
+  display: none;
+}
+/* Opened: the chip is now the way back to that tab. */
+[data-pm-surface="workshop"] .pm-ws-open-session-opened {
+  border-color: var(--pm-border);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-opened > svg {
+  color: var(--pm-green);
+}
+/* Gone: still focusable, and its note says why. */
+[data-pm-surface="workshop"] .pm-ws-open-session[aria-disabled="true"]:not(.pm-ws-offer-asked) > svg {
+  color: var(--pm-dim);
+}
+/* What the press came to: one quiet line under the footer row. */
+[data-pm-surface="workshop"] .pm-ws-open-session-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--pm-muted);
+  font: 11.5px/1.45 var(--pm-sans);
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-note-warn {
+  color: var(--pm-amber);
+}
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body {
+  /* No side padding: a full-tab frame is exactly the viewport's width, so
+     the product's own media queries see what a real tab of that width gives. */
+  margin: 0; padding: 24px 0 40px; background: #0d0a08; color: #c9bbab; overflow: auto;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+}
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px; padding: 0 24px; }
+.mk-shot { display: block; }
+.mk-root { position: relative; border: solid #3a2c1f; border-width: 1px 0; overflow: hidden; }
+.mk-root .pm-ws { height: auto; }
+.mk-root .pm-ws-split { flex: none; }
+.mk-root .pm-ws-main { min-height: 0; min-width: 0; }
+.mk-root .pm-ws-thread { flex: none; overflow: visible; padding-top: 22px; padding-bottom: 20px; }
+.mk-root .pm-ws-rail { overflow: hidden; }
+.mk-root .pm-ws-toast { position: absolute; }
+/* A thread column alone, at the width a 1240px tab gives it. */
+.mk-col { width: 900px; max-width: 100%; margin-left: 24px; border: 1px solid #3a2c1f; border-radius: 8px; background: var(--pm-bg); overflow: hidden; }
+.mk-col .pm-ws-thread { flex: none; overflow: visible; padding: 22px 24px; }
+.mk-col.mk-col-narrow { width: 440px; }
+@media (max-width: 800px) { .mk-col { margin-left: 0; border-width: 1px 0; border-radius: 0; } }
+.mk-sub { color: var(--pm-dim); font: 600 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; }
+.mk-logo-tile { font: 800 17px/1 Georgia, serif; color: #15110d; letter-spacing: -.04em; }
+.mk-rail-ghost { color: var(--pm-faint); font: 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; }
+.mk-strip-ghost { width: 28px; height: 28px; border: 1px solid var(--pm-border); border-radius: 7px; margin-bottom: 8px; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 1px; }
+/* The theme check: the frame's tokens overridden with a light set. The
+   Workshop ships warm-dark only; this shows the control reads no color of
+   its own. */
+.mk-light [data-pm-frame="fulltab"] {
+  --pm-bg: #f6f1ea; --pm-bg-grad-top: #efe6d9;
+  --pm-surface: #fffaf3; --pm-surface-2: #f3eadf; --pm-surface-3: #e9dccb; --pm-inset: #f1e8dc;
+  --pm-border: #d9c9b6; --pm-border-2: #c4b09a; --pm-border-soft: #e4d7c6;
+  --pm-text: #2a2018; --pm-text-2: #4a3c2f; --pm-muted: #6b5a49; --pm-dim: #85735f; --pm-faint: #b3a391;
+  --pm-accent: #c8552c; --pm-accent-hi: #b0451c; --pm-accent-lo: #d27650; --pm-accent-soft: rgba(200, 85, 44, 0.12);
+  --pm-blue: #2b6fc0; --pm-green: #2f8a4d; --pm-pink: #b83a7c; --pm-amber: #946400; --pm-red: #c0432c;
+}
+.mk-light .mk-col { border-color: #b9a892; }
