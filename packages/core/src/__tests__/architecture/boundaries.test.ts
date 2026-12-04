@@ -3296,6 +3296,7 @@ describe('architectural boundaries', () => {
       'projectMemory.ts',
       'projectMemoryManager.ts',
       'reactions.ts',
+      'searched.ts',
       'seedDelivery.ts',
       'selectedText.ts',
       'session.ts',

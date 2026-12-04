@@ -14,6 +14,7 @@
  */
 
 import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
+import { workshopSearchedRows } from '@/application/services/workshop/session/WorkshopSearchedRows';
 import {
   ContextSourceEntry,
   type PassageSearchUnsearchedReasons,
@@ -3015,11 +3016,10 @@ export class WorkshopSessionService {
 
   getSnapshot(): WorkshopSessionSnapshot {
     const windowed = this.turnLedger.window(WORKSHOP_SNAPSHOT_TURN_WINDOW);
+    const ledger = this.turnLedger.project((turn) => turn);
+    const windowIds = new Set(windowed.map((turn) => turn.id));
     // The model-slice seed (ADR 2026-11-03 D8): undefined unless the window truncates.
-    const modelsBeforeWindow = workshopModelsBeforeWindow(
-      this.turnLedger.project((turn) => turn),
-      this.turnLedger.count() - windowed.length
-    );
+    const modelsBeforeWindow = workshopModelsBeforeWindow(ledger, this.turnLedger.count() - windowed.length);
     const passageState = this.passageScope.exportState();
     // One projection for the window and for an earlier page (ADR 2026-11-17 D2).
     const thread = this.threadTurnParts(
@@ -3048,10 +3048,8 @@ export class WorkshopSessionService {
           }
         : undefined,
       todos: this.todoLedger.list(passageState.excerptVersion),
-      bookmarks: this.bookmarkLedger.summaries(
-        this.turnLedger.project((turn) => turn),
-        new Set(windowed.map((turn) => turn.id))
-      ),
+      bookmarks: this.bookmarkLedger.summaries(ledger, windowIds),
+      searched: workshopSearchedRows(ledger, windowIds),
       reactions: thread.reactions,
       widgetConfigs: thread.widgetConfigs,
       standingDirectives: this.standingDirectiveSummaries(),

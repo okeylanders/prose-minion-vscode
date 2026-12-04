@@ -169,6 +169,7 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
                 ├── projectMemoryManager.ts
@@ -266,6 +267,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopLightboxTiles.ts # A Lightbox tile: claim, accept after the grant, answer
 │           ├── useWorkshopSelectedText.ts  # Selected Text: the seed's claim and accept, the "Include selected text" toggle (persisted), the live pill's metadata
 │           ├── useWorkshopEditOffers.ts    # A reply's edit-offer chips: the press (ids only), its correlated answer, the one announcement (ADR 2026-11-10 U2–U6)
+│           ├── useWorkshopSearched.ts      # The rail's Searched well: the snapshot's host-derived rows, whole; persists nothing (ADR 2026-11-03 D11)
 │           ├── useWorkshopEarlierTurns.ts  # A long room's earlier turns: one contiguous run, re-read after each state, and a bookmark's jump (`loadThrough`, `cancelJump`); persists nothing (ADR 2026-11-17 D5, D6 amendment)
 │           ├── earlierTurns/workshopEarlierTurnsRun.ts # The run's pure steps: merge, re-read, jump step and announcements
 │           ├── useWorkshopTodoReceipt.ts   # A to-do receipt's Undo: ids only, the answer by request id; persists nothing (ADR 2026-11-19 D8)
@@ -291,7 +293,14 @@ Patterns and conventions:
   optional aside) and take generic chrome state and routes from
   `useFullTabChrome`. Shared frame styles live in `styles/fulltab/`, scoped to
   `[data-pm-frame="fulltab"]` and imported first from `index.tsx`; a tab's own
-  styles stay under its `[data-pm-surface="…"]`. Surfaces are an exhaustive
+  styles stay under its `[data-pm-surface="…"]`. A shared rule that draws in both
+  frames (`.settings-button`, the context-paths sheet) reads tokens both
+  roots define: the frame declares the sidebar's `--pm-primary`,
+  `--pm-primary-text` and `--pm-primary-hover`, mapped to its accent with the
+  frame's dark ink as the label (white on coral is under 4.5:1).
+  `sharedRuleTokens.test.ts` fails on a fallback-less token one root lacks
+  and on a label under 4.5:1, resting or hovered (2.18 tech-debt sweep,
+  slice 2; PR #398 review P2). Surfaces are an exhaustive
   `Record<WebviewSurface, …>` map in `index.tsx` and `webviewHtml.ts`. A tab
   with an aside (the Lightbox inspector) gets `.pm-ws-with-aside` on the frame
   root: at 1240px and below the tab scrolls as one page with the aside under
@@ -1157,6 +1166,42 @@ touching retained histories or whole-room operations:
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;
   see **Workshop Selected Text**).
+
+### Workshop Searched Well
+
+Follow [ADR 2026-11-03](docs/adr/2026-11-03-workshop-wayfinding.md) D11
+(feature #57, S1–S4) when touching the rail's Searched well, or adding a
+search kind a persona can run:
+
+- **Derived host-side from the whole ledger, never stored.**
+  `workshopSearchedRows` (`session/WorkshopSearchedRows.ts`, pure) builds the
+  snapshot's optional `searched: { rows, omitted }` beside the bookmarks'
+  summaries, each row with `inWindow`. No session field, so an older session
+  lists its searches (`workshop-session-v2-before-searched-well.json`).
+- **Only searches that ran.** A Passage or Category Search counts once a
+  reply holds its delivery receipt (D19a's one proof); a cancelled, un-run,
+  or held-but-unsent card does not. A session search counts when its card's
+  `metadata.outcome` is `searched`. Never `resource.search` or
+  `resource.catalog`; measures only by a later decision.
+- **Time order, one line.** Ordered by when it ran (the receipt's time, or
+  the session-search card's). The host cuts the ask at
+  `WORKSHOP_SEARCHED_LIMITS.askCharacters` with "…" and keeps the newest
+  `rows`, counting the rest; the full text stays on the card.
+- **A session search says where it looked** (`scope`: saved, current,
+  all). The card's `sessionCount` is saved sessions only, so a search of
+  this conversation names none; a continuation page (`metadata.page` > 1)
+  is never a row (PR #397 F1, F3).
+- **The webview derives nothing** (`useWorkshopSearched`, empty
+  persistence). A row opens on the bookmarks' path (`openHostTurn`): the
+  wrapped turn jump in the window, the earlier-turns jump outside it,
+  announced as a search (`labels: 'search'`), with the bookmark row's busy
+  state and Escape (`loadingTurnId`, `onCancelLoad`).
+- **It badges Material** (`useWorkshopRailTabs`' `searchedTurnIds`), and
+  only a new room re-baselines it.
+- **A new kind** joins `WORKSHOP_SEARCHED_KINDS`, `WorkshopSearchedFound`, the
+  projection, the panel's labels and icons, and the help paragraph.
+- **Nothing is logged;** a row carries counts, ids and the persona, and its
+  ask only to the webview.
 
 ### Workshop Earlier Turns
 
@@ -3250,6 +3295,9 @@ D10 (Passages, Slice 4E) when changing what the inspector's wells show:
   holds. Match ranges to instances in one walk and cut segments in one
   open/close sweep, never by scanning every instance per segment (PR #159
   N-01).
+  The tests bound the cut by counted work (`countLightboxPassageWork`: each
+  read of an instance's bounds, throwing past a limit), never a clock, which
+  failed unrelated PRs' CI under load.
 - **Sentences are the board's.** Rows use each paragraph's
   `proseSentenceSpans`. Change the sentence rule there, never in the well.
   A sentence keeps the closing marks written directly after its end, and
