@@ -289,6 +289,26 @@ describe('LexicalGravityModelService', () => {
     await expect(truncated.service.buildLenses('Light')).rejects.toThrow('output limit');
   });
 
+  it('logs a rejected reply by its reason and length, never its text; the recovery file keeps it whole', async () => {
+    // A marker in each rejected reply: the writer's passage rewritten, a lens's text and the subject echoed.
+    const MARKER = 'Curiouser-and-curiouser-cried-Alice';
+    const loggedText = (appendLine: jest.Mock) => appendLine.mock.calls.map(([line]) => String(line)).join('\n');
+
+    const preview = previewResponse(previewBody(`${MARKER} The room waited.`, { selectedDynamicId: 'develop' }));
+    const rejectedPreview = createService(preview);
+    await expect(rejectedPreview.service.preview(musicDraft(), 'The room waited.')).rejects.toThrow(/usable preview/);
+    expect(loggedText(rejectedPreview.appendLine)).not.toContain(MARKER);
+    expect(rejectedPreview.appendLine).toHaveBeenCalledWith(expect.stringContaining(`; ${preview.length} characters`));
+    expect(rejectedPreview.capture).toHaveBeenCalledWith(expect.objectContaining({ rawResponse: preview }));
+
+    const lenses = `${MARKER}\n${buildResponse}`;
+    const rejectedLenses = createService(lenses);
+    await expect(rejectedLenses.service.buildLenses('Light')).rejects.toThrow('unusable interpretive lenses');
+    expect(loggedText(rejectedLenses.appendLine)).not.toContain(MARKER);
+    expect(rejectedLenses.appendLine).toHaveBeenCalledWith(expect.stringContaining(`; ${lenses.length} characters`));
+    expect(rejectedLenses.capture).toHaveBeenCalledWith(expect.objectContaining({ rawResponse: lenses }));
+  });
+
   describe('reading model JSON through the shared repair', () => {
     const frame = (body: string) => [
       '===LEXICAL_GRAVITY_LENSES_V2===', body, '===END_LEXICAL_GRAVITY_LENSES_V2==='

@@ -1,7 +1,7 @@
 # Lexical Gravity logs a rejected reply's text
 
 **Date Identified**: 2026-11-18
-**Status**: Identified
+**Status**: ✅ RESOLVED (2026-12-04, `sprint/debt-03-lexical-gravity-logs`): both rejection paths log the codec's reason and the reply's length; `boundedLogText` is gone; a marker test holds it. The widget-recommendation sibling already logged only a count (`WorkshopRunCompletion`), so it needed no change.
 **Priority**: Medium
 **Estimated Effort**: Small (two log blocks, one test)
 **Source**: [Everyday Conveniences, Round Two](../epics/epic-everyday-conveniences-round-two-2026-11-17/README.md), closing pass

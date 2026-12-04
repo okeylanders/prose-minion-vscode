@@ -9,7 +9,6 @@ import {
   WorkshopLexicalGravityPreview
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { boundedLogText } from '@/utils/boundedLogText';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -170,15 +169,11 @@ export class LexicalGravityModelService {
       return validated.preview!;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      // The reply rewrites the writer's passage: its length is logged, never its text. The recovery file keeps it whole.
       this.outputChannel?.appendLine(
         `[LexicalGravityModelService] Rejected preview response: ${reason}; ` +
-        `finishReason=${result.finishReason ?? 'unknown'}`
+        `finishReason=${result.finishReason ?? 'unknown'}; ${replyLength(content)} characters`
       );
-      this.outputChannel?.appendLine([
-        '[LexicalGravityModelService] Rejected preview response body BEGIN',
-        boundedLogText(typeof content === 'string' ? content : String(content ?? '')),
-        '[LexicalGravityModelService] Rejected preview response body END'
-      ].join('\n'));
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
         this.rejectedResponseRecoveryPresenter,
@@ -231,15 +226,9 @@ export class LexicalGravityModelService {
       return this.usableCandidates(parsed.candidates, lexicalGravityLensSlug(query));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      // The reply holds lens text and echoes the writer's subject: its length is logged, never its text.
       this.outputChannel?.appendLine(
-        `[LexicalGravityModelService] Rejected lens response: ${reason}`
-      );
-      this.outputChannel?.appendLine(
-        [
-          '[LexicalGravityModelService] Rejected lens response body BEGIN',
-          boundedLogText(content),
-          '[LexicalGravityModelService] Rejected lens response body END'
-        ].join('\n')
+        `[LexicalGravityModelService] Rejected lens response: ${reason}; ${replyLength(content)} characters`
       );
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
@@ -386,4 +375,9 @@ export class LexicalGravityModelService {
     }
     return engine;
   }
+}
+
+/** A reply's length for the log, whatever the provider sent. */
+function replyLength(content: unknown): number {
+  return typeof content === 'string' ? content.length : String(content ?? '').length;
 }

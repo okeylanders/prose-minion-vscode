@@ -2194,6 +2194,10 @@ value means "nothing to report" may be left out.
     `parseLexicalGravityLensJson`
     (`services/widgets/LexicalGravityLensReplyJson.ts`). Each repair is
     logged by its kind, never with text.
+  - **A rejected reply logs its reason and length, never its text**
+    (2.18 tech-debt sweep, slice 3): a preview rewrites the writer's passage
+    and a lens build echoes their subject. The rejected-response recovery
+    file keeps the reply whole.
   - **One repair is the feature's:** `early-closed-attention`, an
     `attention` closed after `foregrounds` with `backgrounds` standing just
     after it. It is read from the text's tokens, never a parsed object, and
