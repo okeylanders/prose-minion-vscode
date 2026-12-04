@@ -54,7 +54,7 @@ Astra keeps this table current on the epic branch. Ada doesn't edit this README 
 | 13 | The Assistant context bot reads the excerpt’s source file | tech debt | `sprint/conveniences-r3-13-context-bot-source` | [#374](https://github.com/okeylanders/prose-minion-vscode/pull/374) | Merged | [16,055](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47228669460) |
 | 14 | The Scansion Report opens on its diagnostic and cites file lines | 64 | `sprint/conveniences-r3-14-scansion-order-and-lines` | [#375](https://github.com/okeylanders/prose-minion-vscode/pull/375) | Merged | [16,096](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47231536724) |
 | 15 | A pasted Assistant excerpt finds its file | 65 | `sprint/conveniences-r3-15-excerpt-finds-its-file` | [#376](https://github.com/okeylanders/prose-minion-vscode/pull/376) | Merged | [16,112](https://github.com/okeylanders/prose-minion-vscode/actions/runs/47236919317) |
-| 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` |  | In progress |  |
+| 16 | Choose a whole file as the Assistant excerpt | 66 | `sprint/conveniences-r3-16-excerpt-choose-file` | [#377](https://github.com/okeylanders/prose-minion-vscode/pull/377) | In review |  |
 | Close | Live-pass checklist, AGENTS.md check, memory bank, release PR |  | `sprint/conveniences-r3-11-close` |  | Not started |  |
 
 ## Decisions
