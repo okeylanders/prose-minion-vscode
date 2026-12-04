@@ -1359,6 +1359,12 @@ toggle, or how the editor's selection reaches a message:
   - `WORKSHOP_COMPOSER_DRAFT_RESTORED` is the shared restore: a refused
     send, a rolled-back send, and Rewind's and Branch's composer restore.
     `useWorkshopRoom.handleComposerDraftRestored` seeds it with `keepDraft`.
+  - A correlated send (`submissionId`) is answered by
+    `WORKSHOP_SEND_ACKNOWLEDGED`, and `accepted: false` re-seeds its draft
+    with `keepDraft`, the same rule. A send without an id gets the shared
+    restore instead. Every refusal gives the text back, the session gate's
+    included (`onBlocked`, before the handler runs; 2.18 tech-debt sweep,
+    slice 4).
   - `workshopComposerDraftAfterSeed` (`WorkshopComposer.tsx`): an empty
     composer takes the text exactly; otherwise it goes ahead of what was
     typed since, with a blank line between.
