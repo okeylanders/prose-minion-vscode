@@ -1,8 +1,8 @@
 # The shared stored-file rewrite may not fence a stalled writer
 
 **Date Identified**: 2026-11-19
-**Status**: Identified
-**Priority**: Medium
+**Status**: Resolved 2026-12-04 in the [stored-file rewrite fence](../epics/epic-stored-file-rewrite-fence-2026-12-04/README.md), slice 1. The witnesses reproduced it for boards and memory: after another window recovered the claim and deleted the file, the paused writer reported `replaced` and the file came back; resumed inside the other window's own claim, its stale bytes took the saved name. The shared rewrite now stages inside its claim's staging directory (`.<name>.staging-<claim id>/`), which every recovery clears before it moves the claim, so a writer whose claim was recovered has nothing left to publish ([ADR 2026-11-04, addendum of 2026-12-04](../../docs/adr/2026-11-04-workshop-project-memory.md#addendum-2026-12-04-the-rewrite-stages-inside-its-claim)). The per-file lock recommended below was weighed and not taken: it would serialize rewrites ([runway](../epics/epic-stored-file-rewrite-fence-2026-12-04/runway.md)). Tests: `LightboxBoardStalledWriterFence.test.ts`, `ProjectMemoryStalledWriterFence.test.ts`
+**Priority**: Was Medium; resolved
 **Estimated Effort**: Medium
 **Source**: [Workshop Persona Tools](../epics/epic-workshop-persona-tools-2026-11-19/README.md), PR #286's re-review (finding 1)
 
@@ -43,4 +43,4 @@ inside a per-file lock, as `WorkshopNamedSessionLock` and
 
 ## Completion Criteria
 
-- [ ] A witness for boards and memory, either passing or fixed.
+- [x] A witness for boards and memory, either passing or fixed: it reproduced, and is fixed.

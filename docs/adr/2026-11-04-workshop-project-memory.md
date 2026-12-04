@@ -1164,8 +1164,13 @@ The pinned list was never exposed: it stages inside its own lock
   claims. A directory that is not there counts as gone.
   - A claim whose staging can't be cleared stays where it is, and its file
     reads `busy`.
-  - Settling never lists the staging directory. It deletes by the name
-    derived from the claim, so it adds no folder read.
+  - Settling deletes the directory by the name derived from the claim. It
+    adds no folder read on the common path.
+  - **Gone** means the delete succeeded, or its error says the path is
+    missing. Otherwise the directory is listed, and it is gone only when it
+    holds nothing, or can't be listed. Providers word a missing path
+    differently: VS Code's file service says "Unable to delete nonexistent
+    file", which the message classifier doesn't know.
 - **Why it fences.** A rename resolves its source when it runs. A writer
   stages before it claims, so once a recovery has cleared the staging, the
   writer never writes there again, and its publish finds no source.
@@ -1232,5 +1237,8 @@ clock is past the lease.
 - B only recovers: A `failed`, and the file stands as read.
 - For boards, the recovery's own order: held between clearing and putting
   back, and held before clearing.
+- For memory, a staging that can't be cleared leaves the claim and reads
+  `busy` until it can. A missing directory reported in a provider's own
+  words still counts as gone.
 
 Every existing claim, rewrite, delete and recovery test passes unchanged.
