@@ -57,13 +57,13 @@ const HELPER_DRAFT_CARDS: ReadonlyArray<{ enabled: boolean; name: string; descri
   {
     enabled: true,
     name: 'Draft as sheets open',
-    description: 'A note’s title and summary, and an unsaved session’s name and topics. What you type first is kept.',
+    description: 'A note’s title, summary and kind as the memory sheet opens. What you type first is kept.',
     icon: 'plus'
   },
   {
     enabled: false,
     name: 'Only when I ask',
-    description: 'Fill the sheets yourself. Nothing is sent until you press Draft again or Suggest a draft.',
+    description: 'Fill the sheets yourself. Nothing is sent to the helper.',
     icon: 'circleSlash'
   }
 ];

@@ -499,6 +499,18 @@ describe('Workshop composed routing — session owner', () => {
       expect(persistence.saveNamed).toHaveBeenLastCalledWith('Saved Room', undefined, 'The croquet game.');
     });
 
+    it('refuses a malformed summary request rather than reading it as empty text, which would clear the summary (release review P3-1)', async () => {
+      for (const payload of [{ sessionId: 'saved-1', topics: 42 }, { sessionId: 'saved-1' }, { sessionId: '', topics: 'The watch.' }, { topics: 'The watch.' }]) {
+        await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, payload) as any);
+        expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload)
+          .toEqual({ action: 'describe', ok: false, message: 'The summary wasn’t saved: the request was malformed.' });
+      }
+      expect(persistence.describeNamed).not.toHaveBeenCalled();
+      // An empty string is the writer's clear, and still goes through.
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: '' }) as any);
+      expect(persistence.describeNamed).toHaveBeenCalledWith('saved-1', '');
+    });
+
     it('delegates browser actions and posts typed list/action responses', async () => {
       await router.route(message(
         MessageType.WORKSHOP_SAVE_SESSION,
