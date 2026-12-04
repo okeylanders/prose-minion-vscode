@@ -7,12 +7,15 @@ import {
 } from '@messages';
 import {
   WorkshopSessionDraftHandler,
+  workshopSessionDraftFactsOfState,
   type WorkshopSessionDraftHelper,
   type WorkshopSessionDraftRoomFacts
 } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
 import type { HelperRunResult } from '@services/helper/HelperAgentService';
 import type { SessionDraft } from '@services/helper/tasks/SessionDraftTask';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
+import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
+import type { WorkshopExcerpt, WorkshopExcerptSource, WorkshopSessionScope } from '@messages';
 
 const writer = (id: string, content: string): WorkshopTurn => ({
   id, role: 'user', kind: 'message', participant: 'writer', artifact: 'persona_message', content, timestamp: 1, excerptVersion: 1
@@ -36,17 +39,18 @@ interface SetupOptions {
   readonly named?: string;
   readonly result?: HelperRunResult<SessionDraft> | Error;
   readonly saved?: WorkshopPersistedSessionV2;
+  readonly facts?: () => WorkshopSessionDraftRoomFacts;
 }
 
 function setup(options: SetupOptions = {}) {
   const revision = { value: 3 };
-  const facts = (): WorkshopSessionDraftRoomFacts => ({
+  const facts = options.facts ?? ((): WorkshopSessionDraftRoomFacts => ({
     turns: options.turns ?? EXCHANGE,
     todos: [],
     scope: 'excerpt',
     excerptSource: { kind: 'file', relativePath: 'chapters/alice-ch3.md' },
     start: START
-  });
+  }));
   const run = jest.fn<ReturnType<WorkshopSessionDraftHelper['run']>, Parameters<WorkshopSessionDraftHelper['run']>>(async () => {
     const result = options.result ?? { kind: 'drafted', value: DRAFT };
     if (result instanceof Error) {
@@ -221,5 +225,32 @@ describe('WorkshopSessionDraftHandler (ADR 2026-12-04 D7; ADR 2026-11-05 amendme
     for (const text of [DRAFT.nameSummary, DRAFT.topics, 'White Rabbit', 'alice-ch3']) {
       expect(lines).not.toContain(text);
     }
+  });
+
+  describe('the drafted name keeps the default name\'s first part (PR #404 review P2)', () => {
+    const excerptOf = (source: WorkshopExcerptSource): WorkshopExcerpt => ({ text: 'Alice was beginning to get very tired.', version: 1, source, pinnedAt: 1 });
+    const SOURCES: readonly [string, WorkshopSessionScope, WorkshopExcerptSource][] = [
+      ['a file', 'excerpt', { kind: 'file', sourceUri: 'file:///w/chapters/alice-ch3.md', relativePath: 'chapters/alice-ch3.md' } as WorkshopExcerptSource],
+      ['a verified editor selection', 'excerpt', { kind: 'editor-selection', sourceUri: 'file:///w/chapters/alice-ch3.md', relativePath: 'chapters/alice-ch3.md', startLine: 4, endLine: 9 }],
+      ['a pasted excerpt', 'excerpt', { kind: 'manual' }],
+      ['an open conversation over a file', 'open', { kind: 'editor-selection', sourceUri: 'file:///w/chapters/alice-ch3.md', relativePath: 'chapters/alice-ch3.md' }]
+    ];
+
+    it.each(SOURCES)('for %s', async (_label, scope, source) => {
+      const facts = workshopSessionDraftFactsOfState({ turns: EXCHANGE, todos: [], scope, excerpt: excerptOf(source) }, START);
+      // The webview's default, from the room's own source.
+      const defaultName = workshopSessionName({
+        excerptName: workshopSessionExcerptName(scope, source),
+        middle: 'Jill',
+        startedAt: START.startedAt,
+        timeZone: START.timezone
+      });
+      const { ask, posted } = setup({ facts: () => facts });
+      await ask({});
+      const drafted = posted[0].name!;
+      const prefix = (name: string, middle: string) => name.slice(0, name.indexOf(middle));
+      expect(prefix(drafted, DRAFT.nameSummary)).toBe(prefix(defaultName, 'Jill'));
+      expect(JSON.stringify(facts)).not.toContain('file:///');
+    });
   });
 });

@@ -38,6 +38,7 @@ import {
 } from '@/application/services/workshop/WorkshopHelperDraftsSetting';
 import {
   MessageType,
+  type WorkshopExcerptSource,
   type WorkshopExcerptSourceSnapshot,
   type WorkshopRoomStart,
   type WorkshopSessionDraftCancelMessage,
@@ -108,9 +109,18 @@ export function workshopSessionDraftFactsOfState(
     turns: state.turns,
     todos: state.todos,
     scope: state.scope ?? null,
-    ...(source ? { excerptSource: source.kind === 'file' ? { kind: 'file', relativePath: source.relativePath } : { kind: 'manual' } } : {}),
+    ...(source ? { excerptSource: workshopSessionDraftNameSource(source) } : {}),
     start
   } as WorkshopSessionDraftRoomFacts;
+}
+
+/**
+ * The display-safe part of an excerpt's source the name reads: a file's or a
+ * verified editor selection's workspace-relative path, as the default name
+ * reads it (PR #404 review P2). The selection's document URI stays behind.
+ */
+function workshopSessionDraftNameSource(source: WorkshopExcerptSource | WorkshopExcerptSourceSnapshot): WorkshopExcerptSourceSnapshot {
+  return source.kind === 'manual' ? { kind: 'manual' } : { kind: source.kind, relativePath: source.relativePath };
 }
 
 /** A saved session's facts, read from its file. */
