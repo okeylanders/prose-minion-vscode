@@ -3846,8 +3846,9 @@ small model job, or touching the memory sheet's automatic draft:
   the Workshop: the memory sheet's and the session sheets'. A press (Draft
   again, Suggest a draft) is its own consent and is never gated by it.
   - It was renamed from `proseMinion.workshop.memory.helperDrafts`. The app
-    moves the old value at every level it is set (user, workspace, each
-    folder) before anything reads the key (`renamedSettingMigration.ts`,
+    moves the old value at every level it is set (user and workspace; both
+    keys are window-scoped, so no folder holds one) before anything reads
+    the key (`renamedSettingMigration.ts`,
     `VsCodeSettingLevels`), and keeps the old key where a write failed. The
     old key stays declared, deprecated, only so VS Code can remove it.
   - Every reader goes through `workshopHelperDraftsEnabled`

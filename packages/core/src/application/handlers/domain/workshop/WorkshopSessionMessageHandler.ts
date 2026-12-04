@@ -492,9 +492,16 @@ export class WorkshopSessionMessageHandler {
     if (this.rejectWhileRunning('edit a saved session’s summary', 'describe')) {
       return;
     }
+    // A malformed request is refused, never read as empty text: empty clears the summary (release review P3-1).
+    const topics = message.payload?.topics;
+    const sessionId = message.payload?.sessionId;
+    if (typeof topics !== 'string' || typeof sessionId !== 'string' || sessionId.length === 0) {
+      this.outputChannel.appendLine('[WorkshopSessionMessageHandler] Set session description refused: malformed request');
+      this.postActionResult('describe', false, 'The summary wasn’t saved: the request was malformed.');
+      return;
+    }
     try {
-      const topics = typeof message.payload?.topics === 'string' ? message.payload.topics : '';
-      const described = await this.persistence.describeNamed(message.payload?.sessionId ?? '', topics);
+      const described = await this.persistence.describeNamed(sessionId, topics);
       this.postActionResult('describe', true, described.description ? 'Summary saved.' : 'Summary cleared.');
     } catch (error) {
       this.postActionFailure('describe', error);

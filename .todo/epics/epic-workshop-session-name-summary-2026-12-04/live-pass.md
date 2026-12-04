@@ -7,7 +7,7 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 1) A room started before midnight and saved after it keeps the start day.
 - [ ] (slice 1) The Current session row in Sessions reads `Jill - Nov 4, 2026` for a new unsaved room.
 - [ ] (slice 2) With `proseMinion.workshop.memory.helperDrafts: false` in user settings before upgrading, start Prose Minion: the setting is now `proseMinion.workshop.helperDrafts: false`, the old key is gone, and Save to memory… drafts nothing.
-- [ ] (slice 2) The same at workspace level (`.vscode/settings.json`), and in a multi-root workspace at one folder's level.
+- [ ] (slice 2) The same at workspace level (`.vscode/settings.json`). (Not at a folder's level: both keys are window-scoped, so VS Code reads neither from folder settings.)
 - [ ] (slice 2) Conversation settings → Memory → Helper drafts: choosing **Only when I ask** writes `false` at once (VS Code Settings shows it), and choosing it back writes `true`.
 - [ ] (slice 3) Open prior session…: a session saved by this build shows TOPICS (after a summary is written), CHANGES and the provenance line in place of the preview; one saved before still shows its preview.
 - [ ] (slice 3) Edit the summary on a row: type, Save summary; the row shows "Topics written by you". Escape cancels and returns focus to the button without closing the browser; clicking in the box does not open the session.

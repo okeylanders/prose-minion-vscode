@@ -98,6 +98,8 @@ export interface PromptBudgets {
     searchHits: number;
     searchHitsPerSession: number;
     snippetCharacters: number;
+    /** A session-label hit on a session's summary shows this much of the topics around the match (ADR 2026-12-04 D6). */
+    summarySnippetCharacters: number;
     /**
      * One read's text, shared fairly among its sessions (D9, D11). The
      * renderer takes it as an option, so a caller may lower it (Slice 3's
@@ -985,6 +987,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     searchHits: 20,
     searchHitsPerSession: 5,
     snippetCharacters: 280,
+    summarySnippetCharacters: 240,
     readCharacters: 150_000,
     readSessions: 10,
     readCharactersPerTurn: 300_000,
