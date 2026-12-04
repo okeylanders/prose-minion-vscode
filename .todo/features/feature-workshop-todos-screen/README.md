@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-12-03
 **Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations (its Q1–Q6) and T2–T6 as the design has them. Medium. T1 decided by Okey; T2–T6 decided with the design, which agrees with each. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
+**Epic:** [epic-workshop-saved-screens-2026-12-04](../../epics/epic-workshop-saved-screens-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 

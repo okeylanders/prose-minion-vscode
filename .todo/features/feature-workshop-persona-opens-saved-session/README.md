@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-12-04
 **Status:** Idea. Small to medium. O1 decided (Okey, 2026-12-04, with Ada's lean); O2–O5 are Ada's leans, open. Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-04: "Persona can launch a new tab opening a prior session + navigate to bubble if desired."
 
