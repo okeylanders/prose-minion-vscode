@@ -3,6 +3,7 @@
  */
 
 import * as React from 'react';
+import { useAssistantExcerptFile } from './useAssistantExcerptFile';
 import { useVSCodeApi } from '../useVSCodeApi';
 import { usePersistedState } from '../usePersistence';
 import { MessageType, SelectionTarget, TabId } from '@shared/types';
@@ -26,6 +27,7 @@ export interface SelectionPersistence {
 }
 
 export interface SelectionState extends SelectionPersistence {
+  filePicker: ReturnType<typeof useAssistantExcerptFile>;
   dictionaryInjection: DictionaryInjection | null;
   findingSource: boolean;
   sourceChoices?: AssistantExcerptSourceResultMessage['payload'];
@@ -119,21 +121,33 @@ export const useSelection = (): UseSelectionReturn => {
     if (sourceChoices) { adopt(sourceChoices.requestId, place, place ? 'chosen' : 'none'); }
   };
 
+  const filePicker = useAssistantExcerptFile(() => {
+    pending.current = undefined;
+    resetSearch();
+  }, (text, source) => {
+    setText(text);
+    setExcerptSource(source);
+    setSourceFound(false);
+  });
+  const { invalidateRead } = filePicker;
+
   const clearExcerptSource = React.useCallback(() => {
+    invalidateRead();
     pending.current = undefined;
     setExcerptSource(undefined);
     setSourceFound(false);
     resetSearch();
-  }, [resetSearch]);
+  }, [resetSearch, invalidateRead]);
 
   const setSelectedText = React.useCallback((text: string) => {
+    invalidateRead();
     setText(text);
     if (searchId.current) { resetSearch(); }
     if (pending.current?.completeExcerpt !== undefined && pending.current.completeExcerpt !== text) {
       pending.current = undefined;
     }
     if (!text.trim()) { clearExcerptSource(); }
-  }, [clearExcerptSource, resetSearch]);
+  }, [clearExcerptSource, resetSearch, invalidateRead]);
 
   const handleSelectionUpdated = React.useCallback(
     ({ payload }: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
@@ -190,6 +204,7 @@ export const useSelection = (): UseSelectionReturn => {
     (target: SelectionTarget, completeExcerpt?: string) => {
       let requestId: string | undefined;
       if (target === 'assistant_excerpt' || target === 'assistant_excerpt_verify') {
+        invalidateRead();
         resetSearch();
         requestId = `assistant-excerpt-${Date.now()}-${++nextRequest.current}`;
         pending.current = { requestId, completeExcerpt };
@@ -200,7 +215,7 @@ export const useSelection = (): UseSelectionReturn => {
         payload: { target, ...(requestId ? { requestId } : {}) },
         timestamp: Date.now()
       });
-    }, [vscode, resetSearch]);
+    }, [vscode, resetSearch, invalidateRead]);
 
   const requestSelectionVerify = React.useCallback((completeExcerpt: string) => {
     clearExcerptSource();
@@ -210,7 +225,7 @@ export const useSelection = (): UseSelectionReturn => {
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
   return {
-    selectedText, excerptSource, sourceFound, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
+    filePicker, selectedText, excerptSource, sourceFound, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
     handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
     handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
     persistedState: { selectedText, excerptSource, ...(sourceFound && { sourceFound }) }

@@ -4,6 +4,8 @@
  */
 
 import * as path from 'path';
+import type { AssistantExcerptFiles } from './AssistantExcerptFiles';
+import type { AssistantExcerptFileRequestMessage } from '@messages';
 import type { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 import {
   EditorContext,
@@ -54,7 +56,8 @@ export class UIHandler {
     private readonly editor: EditorContext,
     private readonly globalState: GlobalStateStore,
     private readonly workshopUiActions: WorkshopUiActions = {},
-    private readonly excerptFinder?: Pick<AssistantExcerptSourceFinder, 'find'>
+    private readonly excerptFinder?: Pick<AssistantExcerptSourceFinder, 'find'>,
+    private readonly excerptFiles?: AssistantExcerptFiles
   ) {}
 
   /**
@@ -68,6 +71,9 @@ export class UIHandler {
       router.register(MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, this.cancelExcerptSearch.bind(this));
       router.register(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, this.findExcerptSource.bind(this));
       router.register(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, this.logExcerptAdoption.bind(this));
+    }
+    if (this.workshopUiActions.surface === 'sidebar' && this.excerptFiles) {
+      router.register(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST, this.chooseExcerptFile.bind(this));
     }
     router.register(MessageType.REQUEST_SELECTION, this.handleSelectionRequest.bind(this));
     router.register(MessageType.WEBVIEW_ERROR, this.handleWebviewError.bind(this));
@@ -419,6 +425,15 @@ export class UIHandler {
       || !['applied', 'chosen', 'none'].includes(payload.outcome)) { return; }
     this.lastExcerptResultId = undefined;
     this.outputChannel.appendLine(`[AssistantExcerptSourceFinder] outcome=${payload.outcome}`);
+  }
+
+  private async chooseExcerptFile({ payload }: AssistantExcerptFileRequestMessage): Promise<void> {
+    if (!this.excerptFiles || typeof payload?.requestId !== 'string' || !payload.requestId || payload.requestId.length > 200) { return; }
+    const result = await this.excerptFiles.answer(payload);
+    this.outputChannel.appendLine(`[AssistantExcerptFiles] ${result.kind}` +
+      (result.kind === 'catalog' ? ` files=${result.entries.length}` : ''));
+    this.postMessage({type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY, source: 'extension.ui',
+      timestamp: Date.now(), payload: { ...result, requestId: payload.requestId }});
   }
 
   async handleSelectionRequest(message: RequestSelectionMessage): Promise<void> {

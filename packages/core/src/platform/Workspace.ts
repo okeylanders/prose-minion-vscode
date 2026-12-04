@@ -21,6 +21,8 @@
 export interface WorkspaceFolderInfo {
   /** Absolute filesystem path of the folder. */
   path: string;
+  /** A non-file URI cannot identify a local Assistant source by its filesystem path. */
+  nonLocal?: true;
   /** Display name. */
   name: string;
 }

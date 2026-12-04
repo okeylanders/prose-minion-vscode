@@ -1086,3 +1086,9 @@ Wrappers provide architectural consistency. Facade would add unnecessary indirec
 **Author**: Claude (AI Assistant)
 **Date**: 2025-11-11
 **Updated**: 2025-11-11 (Major revision: removed facade, handlers orchestrate directly, added measurement service wrappers)
+
+### 2026-12-04 amendment — choose a whole file in the Assistant (#66)
+
+The Assistant's **Choose file** action beside Paste replaces the current excerpt in one step. It uses the Workshop and Lightbox project picker with the same configured catalog, content search and **Explore project folders…** dialog. The project picker can share its existing CSS with the sidebar through a second scope. If that scope alone cannot make the picker usable at the required widths, the sidebar opens the workspace file dialog directly (C1).
+
+A project row carries an opaque host-issued file key. Only that key returns on selection. The host reopens the current catalog and checks membership before reading. Explore takes its selection from the host dialog. Both routes require a local workspace text file, reject links, and read through the filesystem port. Decode the complete text before adopting it and record inclusive lines from 1 through its final line. The 100,000-character ceiling applies to the whole decoded file, including line endings. An oversized file gets an explanation in words and a suggestion to select a scene and use Paste. Read, validation and cancellation failures preserve the previous text and source. A newer writer action supersedes an outstanding choice. Logs contain only counts and fixed outcomes.

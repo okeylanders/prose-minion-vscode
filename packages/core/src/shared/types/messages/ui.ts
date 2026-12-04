@@ -3,6 +3,7 @@
  * Tab changes, selections, and guide interactions
  */
 
+import type { ConfiguredResourceEntry, ConfiguredResourceSearchResults } from './configuredResources';
 import type { AssistantExcerptSource } from './context';
 import { MessageEnvelope, MessageType } from './base';
 
@@ -75,6 +76,28 @@ export interface RequestSelectionPayload {
 
 export interface RequestSelectionMessage extends MessageEnvelope<RequestSelectionPayload> {
   type: MessageType.REQUEST_SELECTION;
+}
+
+export type AssistantExcerptFileAction =
+  | { action: 'catalog' | 'explore' }
+  | { action: 'search'; query: string }
+  | { action: 'pick'; fileKey: string };
+
+export interface AssistantExcerptFileRequestMessage extends MessageEnvelope<AssistantExcerptFileAction & { requestId: string }> {
+  type: MessageType.ASSISTANT_EXCERPT_FILE_REQUEST;
+}
+
+export type AssistantExcerptCatalogEntry = ConfiguredResourceEntry & { fileKey: string };
+
+export type AssistantExcerptFileResult =
+  | { kind: 'catalog'; entries: AssistantExcerptCatalogEntry[]; unreadable?: boolean }
+  | { kind: 'search'; results: ConfiguredResourceSearchResults }
+  | { kind: 'file'; text: string; source: AssistantExcerptSource }
+  | { kind: 'refused'; message: string }
+  | { kind: 'cancelled' };
+
+export interface AssistantExcerptFileReplyMessage extends MessageEnvelope<AssistantExcerptFileResult & { requestId: string }> {
+  type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY;
 }
 
 export interface AssistantExcerptFindResult {

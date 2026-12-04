@@ -126,6 +126,7 @@ import {
   OpenGuideFileMessage,
   OpenDocsFileMessage,
   OpenResourceMessage,
+  AssistantExcerptFileRequestMessage, AssistantExcerptFileReplyMessage,
   CancelAssistantExcerptSearchMessage, FindAssistantExcerptSourceMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
@@ -351,6 +352,7 @@ export type WebviewToExtensionMessage =
   | SaveResultMessage
   | UpdateSettingMessage
   | RequestSettingsDataMessage
+  | AssistantExcerptFileRequestMessage
   | CancelAssistantExcerptSearchMessage
   | FindAssistantExcerptSourceMessage
   | AssistantExcerptSourceAdoptedMessage
@@ -536,6 +538,7 @@ export type ExtensionToWebviewMessage =
   | ContextPathsAppliedMessage
   | ContextPathsStatusMessage
   | OpenSettingsToggleMessage
+  | AssistantExcerptFileReplyMessage
   | AssistantExcerptSourceResultMessage
   | SelectionDataMessage
   | RecentWorkshopSessionsResultMessage

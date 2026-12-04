@@ -11,6 +11,8 @@ import { LoadingIndicator } from '../shared/LoadingIndicator';
 import { WordCounter } from '../shared/WordCounter';
 import { StreamingContent } from '../shared/StreamingContent';
 import { Icon } from '../shared/Icon';
+import { ProjectResourcePickerModal } from '@components/fulltab/ProjectResourcePickerModal';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopLauncher } from './WorkshopLauncher';
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from '../../hooks/domain/useWorkshopSessions';
 import { AllToolsModal } from './AllToolsModal';
@@ -53,6 +55,10 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   onOwnSubmission
 }) => {
   const { selectedText: text, excerptSource, sourceChoices } = selection;
+  const picker = selection.filePicker;
+  const closeFilePicker = picker?.close;
+  const invalidateFileRead = picker?.invalidateRead;
+  React.useEffect(() => () => { closeFilePicker?.(); invalidateFileRead?.(); }, [closeFilePicker, invalidateFileRead]);
   const [showContextPreview, setShowContextPreview] = React.useState(false);
   const [contextFlash, setContextFlash] = React.useState(false);
   const [showAllTools, setShowAllTools] = React.useState(false);
@@ -205,7 +211,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const pastedText = e.clipboardData.getData('text').replace(/\r\n?/g, '\n');
     const completeExcerpt = value.slice(0, selectionStart) + pastedText + value.slice(selectionEnd);
-    if (!pastedText.trim() || completeExcerpt.length > 100_000) {
+    if (!pastedText.trim() || completeExcerpt.length > PROMPT_BUDGETS.assistantExcerptFind.excerptCharacters) {
       selection.clearExcerptSource();
       return;
     }
@@ -307,15 +313,28 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
           <label className="text-sm font-medium">
             Excerpt For Assistance &amp; Analysis
           </label>
-          <button
-            className="icon-button"
-            onClick={handlePasteExcerpt}
-            title="Paste excerpt from selection"
-            aria-label="Paste excerpt"
-          >
-            <Icon name="clipboard" size={16} />
-          </button>
+          <div className="input-header-actions">
+            <button type="button" className="btn btn-secondary choose-excerpt-file" aria-label="Choose a file for the excerpt"
+              title="Choose a file for the excerpt" onClick={() => picker.open()}>Choose file</button>
+            <button
+              className="icon-button"
+              onClick={handlePasteExcerpt}
+              title="Paste excerpt from selection"
+              aria-label="Paste excerpt"
+            >
+              <Icon name="clipboard" size={16} />
+            </button>
+          </div>
         </div>
+        {picker?.isOpen && <div className="assistant-file-picker">
+          <ProjectResourcePickerModal open selection="single" closeLabel="Close project picker"
+            copy={{eyebrow: 'Choose an excerpt', description: 'Use a whole text file as the Assistant excerpt.',
+              exploreNote: 'opens the workspace file dialog'}}
+            pickHint="Choose a file for the excerpt" catalog={picker.catalog} catalogUnreadable={picker.unreadable}
+            searchResults={picker.results} onSearch={picker.search} onClearSearch={picker.clearSearch}
+            onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
+        </div>}
+        {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
         {excerptSource && (
           <div className="excerpt-meta assistant-excerpt-source">
             <span>Source: {excerptSource.displayPath}{excerptSource.startLine !== undefined && (

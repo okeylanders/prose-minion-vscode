@@ -56,6 +56,7 @@ import { ConfigurationHandler } from './domain/ConfigurationHandler';
 import { WORKSHOP_MEMORY_SUGGESTIONS_SETTING } from '@shared/constants/workshopMemorySuggestions';
 import { PublishingHandler } from './domain/PublishingHandler';
 import { SourcesHandler } from './domain/SourcesHandler';
+import { AssistantExcerptFiles } from './domain/AssistantExcerptFiles';
 import { UIHandler } from './domain/UIHandler';
 import { FileOperationsHandler } from './domain/FileOperationsHandler';
 import { AccountBalanceHandler } from './domain/AccountBalanceHandler';
@@ -303,7 +304,8 @@ export class MessageHandler {
       this.platform.editor,
       this.platform.globalState,
       this.uiActions,
-      this.services.assistantExcerptFinder
+      this.services.assistantExcerptFinder,
+      new AssistantExcerptFiles(workshopContextIntakeService, this.platform.workspace, this.platform.fileSystem, this.platform.shell)
     );
 
     this.fileOperationsHandler = new FileOperationsHandler(

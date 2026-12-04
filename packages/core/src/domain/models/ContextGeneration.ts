@@ -69,7 +69,7 @@ export interface ContextResourceCandidateReader {
 
 /** Application-facing factory seam implemented by ContextResourceResolver. */
 export interface ContextResourceProviderFactory {
-  createProvider(groups: ContextPathGroup[]): Promise<ContextResourceProvider>;
+  createProvider(groups: ContextPathGroup[], diagnostics?: 'counts' | 'detailed'): Promise<ContextResourceProvider>;
 }
 
 export const DEFAULT_CONTEXT_GROUPS: ContextPathGroup[] = [...CONTEXT_PATH_GROUPS];
