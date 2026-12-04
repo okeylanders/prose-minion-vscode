@@ -226,6 +226,25 @@ Touches:
   Edit Actions**' directed-run sentence, **Workshop Passage Search
   Requests**' "a union" sentence, **Helper Agent**).
 
+### As built (slice 2)
+
+- **New modules:** `trailerOutcomes/WorkshopDroppedTrailerFrames.ts`,
+  `WorkshopTrailerRetryAid.ts`, `WorkshopTrailerNearNames.ts`,
+  `WorkshopRepairSkeleton.ts`, `WorkshopTrailerSuggestionCheck.ts`,
+  `WorkshopTrailerFrameHelperService.ts`; `session/WorkshopTrailerRetryRecords.ts`;
+  `handlers/domain/workshop/WorkshopTrailerRetryHandler.ts` (the 30th composed
+  owner); `utils/workshopTrailerRetryFrame.ts`;
+  `presentation/webview/utils/workshop/workshopTrailerRetryDrawing.ts`; the
+  helper's `tasks/ToolCallRepairTask.ts` and `helper/10-tool-call-repair.md`.
+- **Wiring only** in the files already past 500 lines: the room handler (the
+  retry branch of `runDirected`, the prompt reader, a stopped run's
+  `cancelled`), `WorkshopRunCompletion.ts` (the kept frames and the answer's
+  stamp), `workshopReplyControls.ts` (`trailerFrames`), the session service
+  (three record methods), `WorkshopTurnBubble.tsx` and `WorkshopApp.tsx`.
+- **A widened port:** the room's helper port is `WorkshopHelperPorts` (memory
+  drafts plus `tool-call-repair`), so the harnesses' `unusedMemoryDrafts()`
+  turns `workshop.toolCallRepair` off.
+
 ## Slice 3: tool calls, automatically (ADR D9, D10)
 
 **Waits for:** slice 2.

@@ -26,10 +26,9 @@ import {
 import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
-import type { WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type { WorkshopHelperPorts, WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -349,7 +348,7 @@ export class WorkshopRoomHandler {
     private readonly fileEditStaging: FileEditStaging,
     /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the gateway, built in `extension.ts`. */
     fileEditApply: FileEditApplyPort,
-    memoryDrafts: WorkshopMemoryDraftPorts,
+    memoryDrafts: WorkshopHelperPorts,
     /** Selected Text's snapshots (ADR 2026-11-14 D11): `EditorSelectionSnapshots`, built in `extension.ts`. */
     selectedText: WorkshopSelectedTextSnapshotsPort,
     /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in `extension.ts`. */
@@ -434,6 +433,7 @@ export class WorkshopRoomHandler {
           this.executeMessage(run.message, run.displayText, target, { directedRun: run }),
         hasExcerpt: () => (this.session.getExcerpt()?.text.trim().length ?? 0) > 0,
         editOfferRoomView: () => this.editOfferRoomView(),
+        readPersonaPrompt: (path) => this.assistantToolService.loadWorkshopPromptFile(path),
         formatTurnTime: (timestamp) => workshopEditRequestTime(timestamp, this.sessionTime.exportState().timezone),
         findReadInRecord: (identity) => this.assistantToolService.findConversationContextSourceRead(
           this.chatTargetConversation().conversationId,
@@ -1385,6 +1385,8 @@ export class WorkshopRoomHandler {
     const directedRun = executeOptions?.directedRun;
     // A results delivery (ADR 2026-11-20 D18, D21): its frame is fitted to the room this message has left.
     const delivery = directedRun?.resultsDelivery;
+    // A Try again (ADR 2026-12-04 D5): its reply streams and settles as any reply's; not adopted, it is rolled back.
+    const retry = directedRun?.trailerRetry;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
       [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model?.model));
     if (delivery && resultsFrame === undefined) {
@@ -1449,14 +1451,15 @@ export class WorkshopRoomHandler {
       reactionsFrame: reactionPlan?.frame,
       contextTally
     });
-    const userTurn = delivery?.markRequestTurn(preparedTurn.id) ?? preparedTurn;
+    const userTurn = delivery?.markRequestTurn(preparedTurn.id)
+      ?? (retry && this.session.markTrailerRetryRequestTurn(preparedTurn.id, retry.sourceTurnId)) ?? preparedTurn;
     // A fresh host's envelope tallies its own behavior frames; every other persona message carries them here.
     tallyWorkshopTurnFrames(contextTally, { roomCatchUp, todoSnapshot: todoEvidence?.message, hostUpdate: hostUpdateFrame,
       reactions: reactionPlan?.frame, behavior: conversationId ? personaBehaviorFrames : undefined });
     if (roomReader && reactionPlan) {
       stageWorkshopReactionDelivery(this.session, requestId, roomReader, reactionPlan, this.logLine);
     }
-    this.activeRun = { requestId, label, toolId, guestPersonaId, controller, ...(directedRun ? { directed: true } : {}), ...(delivery ? { provisional: true } : {}) };
+    this.activeRun = { requestId, label, toolId, guestPersonaId, controller, ...(directedRun ? { directed: true } : {}), ...(delivery || retry ? { provisional: true } : {}) };
     // Sprint 13C: capabilities are participant-owned. Host and persona-guest
     // turns each mint one adapter with their own principal; direct-tool
     // sidecars stay capability-free instruments. Decide "which participant is
@@ -1508,7 +1511,7 @@ export class WorkshopRoomHandler {
     this.sendStatus(statusMessage);
 
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
-    const onToken = directedRun && !delivery ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
+    const onToken = directedRun && !delivery && !retry ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
       const choice = model?.options instanceof Promise ? await model.options : model?.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
@@ -1575,6 +1578,7 @@ export class WorkshopRoomHandler {
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),
+        ...(retry ? { notAdopted: 'rollback' as const, trailerRetryAnswer: { sourceTurnId: retry.sourceTurnId } } : {}),
         reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
         session: this.session,
         requestId,
@@ -1667,7 +1671,8 @@ export class WorkshopRoomHandler {
       }
       this.postSessionState();
       await Promise.all([memoryAutoSave.settled(), todoStatus?.settled?.()]);
-      return { committed: assistantTurn !== undefined };
+      // A Stop the engine answered with partial content rolls back here, not in the catch: say it was stopped.
+      return { committed: assistantTurn !== undefined, ...(assistantTurn === undefined && controller.signal.aborted ? { cancelled: true } : {}) };
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
       if (error instanceof AgentRunUnavailableError) {

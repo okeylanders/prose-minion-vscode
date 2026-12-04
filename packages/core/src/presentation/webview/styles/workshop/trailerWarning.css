@@ -2,8 +2,8 @@
  * The warning under a reply whose trailers were dropped (ADR 2026-12-04 D1,
  * D2; #71's design). A host line under its reply, centered in the reply's
  * column between two rules, amber-tinted. Plain CSS on the frame's tokens;
- * nothing above the Chromium 114 floor. Try again's primary button joins it
- * in slice 2, on the full tab's button tokens.
+ * nothing above the Chromium 114 floor. Try again is the full tab's primary
+ * button, on the frame's button tokens.
  */
 
 [data-pm-surface="workshop"] .pm-ws-trailer-warning {
@@ -88,9 +88,33 @@
   outline: 2px solid var(--pm-accent-hi);
   outline-offset: 1px;
 }
-[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button[aria-disabled="true"] {
+/* Try again: the full tab's primary button, on the frame's button tokens (lane D1). */
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-retry {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-primary);
+  color: var(--pm-primary-text);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-retry:not([aria-disabled="true"]):hover {
+  background: var(--pm-primary-hover);
+  color: var(--pm-primary-text);
+}
+/* Asked: the button keeps its place and focus, and says what it waits for. */
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-asked {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-accent) 42%, transparent);
+  background: transparent;
+  color: var(--pm-muted);
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button[aria-disabled="true"]:not(.pm-ws-trailer-warning-asked) {
   opacity: 0.5;
   cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pm-accent-hi);
 }
 /* A narrow column: no rules, and the buttons take their own line. */
 @media (max-width: 620px) {
@@ -101,4 +125,15 @@
   [data-pm-surface="workshop"] .pm-ws-trailer-warning-in {
     justify-content: flex-start;
   }
+}
+
+/* A trailer-only Try again's cards, drawn in the reply that asked for them (D6): focus lands on the group, never its Run. */
+[data-pm-surface="workshop"] .pm-ws-retry-answer:focus {
+  outline: none;
+}
+
+[data-pm-surface="workshop"] .pm-ws-retry-answer:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+  border-radius: 4px;
 }

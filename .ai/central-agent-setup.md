@@ -46,7 +46,7 @@ packages/core/src/
 │   │   ├── workshop/reads/     # The shared read fit: WorkshopReadWindowFit (half the room left) and WorkshopReadShares (fair shares), for session recall and `resource.read` alike; imports nothing of recall (ADR 2026-11-14 D1)
 │   │   ├── workshop/lens/      # The personas' read-only `lens.*` family: codec, renderer, copy, the per-turn capability and the installed-lens port (ADR 2026-11-17 D16–D20)
 │   │   ├── workshop/help/      # The personas' read-only `help.*` family: `WorkshopHelpReference` (built in `extension.ts`, in `CoreServices`), codec, renderer, copy, the per-turn capability (ADR 2026-11-17 D21–D25)
-│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15)
+│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15); the writer's warning, the kept frames, and Try again's aid: names, the helper's skeleton, refill and check (ADR 2026-12-04 D1, D4, D7, D8)
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
@@ -81,7 +81,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 29 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 30 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -105,6 +105,7 @@ packages/core/src/
 │               ├── WorkshopPassageSearchHandler.ts # A persona's passage-search card: price, Run, Stop, Cancel, Send, Discard, Open report (the 26th; ADR 2026-11-20 D20)
 │               ├── WorkshopPassageSearchDelivery.ts # The results this window holds for its cards, and their delivery as a directed run (ADR 2026-11-20 D19a, D21)
 │               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 29th; ADR 2026-12-04 D2)
+│               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 30th; ADR 2026-12-04 D5)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -959,7 +960,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 29 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 30 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1882,9 +1883,8 @@ is told of them:
     pronoun or holds a model's name for anything (the design's Q1).
   - **Try again's state is the view's** (`retry`): `author-left`,
     `not-latest` (a message or tool run after the reply; dividers don't
-    count), `turned-off` (every row dropped as `off`), else `offered`.
-    Slice 2 draws Try again; the Dismiss-only states draw their second line
-    now.
+    count), `offered` when a row can be retried, else `turned-off` (every
+    row dropped as `off`) or `not-retryable` (highlights alone).
   - **Dismiss is the writer's answer** (`WorkshopTrailerWarningHandler`,
     `WORKSHOP_DISMISS_TRAILER_WARNING`, ids only, behind the gate, answered
     by request id). It sets `trailerWarningDismissed` on the turn
@@ -1897,6 +1897,47 @@ is told of them:
     closed frame at the tail, and is never decoded. One in the middle of
     prose, or never closed, stays the writer's text, and the frames are
     found again without it, so it never swallows a real trailer after it.
+- **Try again is the third directed run** (feature #71 slice 2;
+  [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
+  - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'
+    text, bounded by `PROMPT_BUDGETS.workshopTrailerRepair`, written in the
+    reply's own commit (`WorkshopDroppedTrailerFrames`), host-only like
+    `trailerOutcomes`. A one-card kind keeps every frame but the one it
+    kept; a several-card kind only when none landed; highlights none.
+  - **The press carries ids only** (`WORKSHOP_TRAILER_RETRY`,
+    `WorkshopTrailerRetryHandler`, behind the gate, answered by request id).
+    The view's checks run before anything is awaited and again after the
+    host's aid; one attempt per press, no automatic retry.
+  - **The run** (`WorkshopTrailerRetryRun`) rides `runDirected` to the
+    reply's author: the writer turn holds the host's line and
+    `trailerRetryRequest`, the answer `trailerRetryAnswer` (with
+    `trailersOnly`), both optional and exact (fixture
+    `workshop-session-v2-before-trailer-repair.json`). It streams, settles
+    through `completeWorkshopRun`, and rolls back when not adopted, so a
+    stopped retry leaves no turns. Its `<workshop-trailer-retry>` frame
+    (`utils/workshopTrailerRetryFrame.ts`) is evidence; it carries no
+    outcomes line, reaction invite or edit-offer reminder.
+  - **The drawing is the webview's, the ledger stays true** (D6,
+    `utils/workshop/workshopTrailerRetryDrawing.ts`): a trailer-only answer
+    and its ask don't draw as turns; the answer's cards draw in the source
+    bubble, whose usage counts it and whose Rewind cuts after it. A chain
+    folds to its root. An answer with prose draws a request line and its own
+    bubble.
+  - **"Did you mean…" is host code's** (`WorkshopTrailerNearNames`, D7):
+    Passage and Category Search frames only, a bounded case-folded edit
+    distance against the context groups or the named group's listing.
+  - **The helper's correction is evidence, checked, never run** (D8,
+    `WorkshopTrailerFrameHelperService`; `proseMinion.workshop.toolCallRepair`,
+    `auto` | `off`). The helper sees the request's skeleton only
+    (`WorkshopRepairSkeleton`: values as `⟦n⟧` placeholders but for the
+    listed visible slots). The answer is refilled, then accepted only if the
+    same extractor and the room's own settlement give one card and no drop
+    (`WorkshopTrailerSuggestionCheck`, Passage and Category Search). The
+    host never sends or stages it; the persona resends it. A new kind joins
+    `WORKSHOP_CHECKED_SUGGESTION_TAGS`, `WORKSHOP_REPAIR_VISIBLE_SLOTS` and
+    the grammar file table together.
+  - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
+    a name, a correction or "What changed".
 
 ### Workshop help reference
 
@@ -2887,7 +2928,7 @@ extends this same card to a persona's Category Search request.
     no second search (D19). A revision or instance that moved with no word
     drops everything (`WorkshopPassageSearchResults.sync`).
 - **Delivery is a directed run that is not an edit offer**
-  (`WorkshopDirectedRun` is a union; `WorkshopResultsDeliveryRun`). It
+  (`WorkshopDirectedRun` is a union of three: an edit offer's press, `WorkshopResultsDeliveryRun` and Try again's `WorkshopTrailerRetryRun`). It
   streams, completes through `completeWorkshopRun`, carries no reaction
   invite or reminder, and its request turn is never a reaction target.
   - **Not adopted means rolled back, where the run is given up:**
@@ -3784,6 +3825,15 @@ small model job, or touching the memory sheet's automatic draft:
   `helperDrafts`. Its answer goes through the shared checker and waits for
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
+- **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D8) runs only on a Try again press, under
+  `proseMinion.workshop.toolCallRepair`, not `helperDrafts`. It is given a
+  failed request's skeleton (every value a `⟦n⟧` placeholder but a kind's
+  listed visible slots), the host's reason phrase, the shipped grammar and
+  the host's names, never a value, file or conversation. Its `corrected` is
+  refilled and checked by production code in the Workshop before the
+  persona sees it, and nothing it returns is run. See **Workshop Trailer
+  Outcomes**.
 - **Logs** carry the task, model, outcome and counts, never the text.
 
 ### Dictionary History Search

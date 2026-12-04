@@ -127,6 +127,25 @@ export function coerceWorkshopMemoryHelperDrafts(raw: unknown): boolean {
 }
 
 /**
+ * Whether Try again asks the helper for a corrected request (ADR 2026-12-04
+ * D8, H6): `auto`, the default, asks; `off` asks nothing, and Try again still
+ * runs with the reason and the host's names. `auto` never means the host
+ * sends anything.
+ */
+export const WORKSHOP_TOOL_CALL_REPAIR_SETTING = Object.freeze({
+  section: 'proseMinion',
+  key: 'workshop.toolCallRepair'
+});
+
+export const WORKSHOP_TOOL_CALL_REPAIR_MODES = ['auto', 'off'] as const;
+export type WorkshopToolCallRepairMode = typeof WORKSHOP_TOOL_CALL_REPAIR_MODES[number];
+
+/** Only an explicit `off` turns it off; anything else reads as the default, `auto`. */
+export function coerceWorkshopToolCallRepair(raw: unknown): WorkshopToolCallRepairMode {
+  return raw === 'off' ? 'off' : 'auto';
+}
+
+/**
  * Whether personas may react to the writer's message (ADR 2026-11-07 Q8): on
  * by default. Off omits the prompt's permission and drops any reaction
  * trailer as `reactions-off`; the writer's own reactions are not a setting.

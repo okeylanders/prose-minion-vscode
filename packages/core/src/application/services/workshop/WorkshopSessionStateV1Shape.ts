@@ -6,6 +6,7 @@ import { isWorkshopReplyPartStarts, parseWorkshopReplyParts } from '@/utils/work
  * Cross-reference and counter invariants live in the sibling integrity module.
  */
 
+import { assertWorkshopDroppedTrailerFramesShape, assertWorkshopTrailerRetryAnswerShape, assertWorkshopTrailerRetryRequestShape } from '@/application/services/workshop/session/WorkshopTrailerRetryRecords';
 import { MODEL_SERVICE_TIERS } from '@shared/types/messages/modelRunPreferences';
 import {
   CONTEXT_SOURCE_KINDS,
@@ -652,6 +653,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'trailerOutcomes',
       // The writer dismissed its warning (ADR 2026-12-04 D2; additive).
       'trailerWarningDismissed',
+      // A retry's kept frames, its ask and its answer (ADR 2026-12-04 D4, D5; additive).
+      'droppedTrailerFrames', 'trailerRetryRequest', 'trailerRetryAnswer',
       // A persona's to-do receipt (ADR 2026-11-19 D8; additive).
       'todoStatusChanges',
       // A persona's context-paths card (ADR 2026-11-19 D27; additive).
@@ -772,6 +775,15 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   }
   if (turn.trailerWarningDismissed !== undefined) {
     assertWorkshopTrailerWarningDismissedShape(turn.trailerWarningDismissed, `${path}.trailerWarningDismissed`, turn);
+  }
+  if (turn.droppedTrailerFrames !== undefined) {
+    assertWorkshopDroppedTrailerFramesShape(turn.droppedTrailerFrames, `${path}.droppedTrailerFrames`, turn);
+  }
+  if (turn.trailerRetryRequest !== undefined) {
+    assertWorkshopTrailerRetryRequestShape(turn.trailerRetryRequest, `${path}.trailerRetryRequest`, turn);
+  }
+  if (turn.trailerRetryAnswer !== undefined) {
+    assertWorkshopTrailerRetryAnswerShape(turn.trailerRetryAnswer, `${path}.trailerRetryAnswer`, turn);
   }
   if (turn.locationsProposal !== undefined) {
     assertWorkshopLocationsProposalShape(turn.locationsProposal, `${path}.locationsProposal`, turn);

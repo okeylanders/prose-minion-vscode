@@ -12,7 +12,11 @@
  * - the project-locations section (ADR 2026-11-19 D21) quotes only the
  *   checker's per-group cap, names every group and the refused forms, and
  *   its worked example is sent byte for byte and decodes, every pattern in
- *   it one the checker would check.
+ *   it one the checker would check;
+ * - the tool-call-repair section (ADR 2026-12-04 D8) quotes only
+ *   `whatChanged`'s bound, teaches the placeholder rules, and its worked
+ *   example is sent byte for byte and decodes, its correction holding only
+ *   the attempt's placeholders, each once, and no value of its own.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -23,6 +27,7 @@ import { HELPER_TASK_POLICIES } from '@services/helper/HelperTaskPolicies';
 import { HELPER_BASE_PROMPT } from '@services/helper/HelperTaskPolicy';
 import { MEMORY_DRAFT_POLICY } from '@services/helper/tasks/MemoryDraftTask';
 import { PROJECT_LOCATIONS_POLICY, type ProjectLocationsInput } from '@services/helper/tasks/ProjectLocationsTask';
+import { TOOL_CALL_REPAIR_POLICY, type ToolCallRepairInput } from '@services/helper/tasks/ToolCallRepairTask';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
 import { triageContextPathPatterns } from '@/application/services/contextPaths/ContextPathPatternSafety';
@@ -128,5 +133,69 @@ describe('project-locations prompt ↔ code', () => {
       expect(triageContextPathPatterns(patterns).refused).toEqual([]);
     }
     expect(request).toMatch(/Alice/);
+  });
+});
+
+describe('tool-call-repair prompt ↔ code', () => {
+  const prompt = read(TOOL_CALL_REPAIR_POLICY.promptSection);
+  const prose = withoutFences(prompt);
+  const placeholdersIn = (text: string) => [...text.matchAll(/⟦\d+⟧/g)].map((match) => match[0]);
+  const textValues = (xml: string) => [...xml.matchAll(/>([^<]+)</g)].map((match) => match[1]).filter((value) => value.trim() !== '');
+
+  it('quotes `whatChanged`\'s bound, and no other number but its placeholders', () => {
+    const bound = /`whatChanged`: one line, at most ([\d,]+) characters/.exec(prose);
+    expect(bound).not.toBeNull();
+    expect(number(bound![1])).toBe(PROMPT_BUDGETS.helper['tool-call-repair'].whatChangedCharacters);
+    expect(prose.replace(bound![0], '').replace(/⟦\d+⟧/g, '').match(/\d[\d,.]*/g)).toBeNull();
+  });
+
+  it('teaches the skeleton: placeholders kept as written and used once, nothing invented, form only, names as written, no value in `whatChanged`', () => {
+    expect(prose).toContain('A placeholder stands for the persona\'s own text, which you never see.');
+    expect(prose).toContain('**Keep every placeholder exactly as written,** brackets and number included, and use each one at most once');
+    expect(prose).toContain('**Never invent** a value, a placeholder number, a file, a group, or an element or attribute the grammar does not have.');
+    expect(prose).toContain('Fix only the request\'s form: tag and element names, nesting, order, a missing or extra wrapper, and attributes the grammar defines.');
+    expect(prose).toContain('Then use that name exactly as `names` writes it.');
+    expect(prose).toContain('Never turn a visible value into a placeholder, or a placeholder into text.');
+    expect(prose).toContain('Name elements, attributes and placeholders, never a value.');
+    expect(prose).toContain('Return only the JSON');
+  });
+
+  it('shows a request the engine sends byte for byte, and a reply the production codec reads, its correction holding only the attempt\'s placeholders and visible names', () => {
+    const [request, reply] = fences(prompt);
+    const sent = JSON.parse(request.split('\n\n').slice(1).join('\n\n')) as { task: string } & ToolCallRepairInput;
+    expect(sent.task).toBe('tool-call-repair');
+    expect(request).toBe(buildHelperUserMessage('tool-call-repair', TOOL_CALL_REPAIR_POLICY.buildInput({
+      form: sent.form,
+      name: sent.name,
+      attempt: sent.attempt,
+      reason: sent.reason,
+      grammar: sent.grammar,
+      names: sent.names
+    })));
+
+    const decoded = readHelperReply(TOOL_CALL_REPAIR_POLICY, reply, 'stop');
+    expect(decoded).toEqual({ ok: true, value: JSON.parse(reply), repairs: [] });
+    const { corrected, whatChanged } = JSON.parse(reply) as { corrected: string; whatChanged: string };
+
+    // The skeleton holds no free text: each value is a placeholder or a configured group.
+    const visible = textValues(sent.attempt).filter((value) => placeholdersIn(value).length === 0);
+    for (const value of visible) {
+      expect(CONTEXT_PATH_GROUPS).toContain(value);
+    }
+    // The correction keeps every placeholder the attempt holds, once each, and adds none.
+    expect(placeholdersIn(corrected).sort()).toEqual(placeholdersIn(sent.attempt).sort());
+    expect(new Set(placeholdersIn(corrected)).size).toBe(placeholdersIn(corrected).length);
+    // Its text is placeholders and the attempt's visible values, never a value of its own; `whatChanged` names none.
+    for (const value of textValues(corrected)) {
+      expect(placeholdersIn(value).length > 0 || visible.includes(value)).toBe(true);
+    }
+    for (const value of visible) {
+      expect(whatChanged).not.toContain(value);
+    }
+    // One frame of the trailer it names, standing alone, and a trailer the personas are taught.
+    expect(sent.form).toBe('trailer');
+    expect(corrected.startsWith(`<${sent.name}>`)).toBe(true);
+    expect(corrected.endsWith(`</${sent.name}>`)).toBe(true);
+    expect(read('workshop-personas/passage-search-request.md')).toContain(`<${sent.name}>`);
   });
 });

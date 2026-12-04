@@ -176,6 +176,16 @@ The warning names no group, file or quoted text: only what kind of request it wa
 
 Press **Dismiss** to remove the warning. Nothing is left behind, and the persona isn't told. Once you've sent another message, the warning says the persona was told with it. If the kind of request was turned off, it says where to turn it on. If the persona has left the conversation, it says that too.
 
+## Try again on a request
+
+While the reply is the conversation's latest, a warning about a dropped request offers **Try again**, which asks the persona to send that request again. The persona is told why it didn't go through and is shown the request it wrote. When it named a group or a file that isn't configured, the nearest configured names come with it ("Did you mean…"). The button reads "Asking Jill again…" while the persona answers; Stop in the composer stops it, and the warning stays as it was. Each press is one attempt.
+
+If the persona answers with only the request, its card appears under the original reply, and that reply's token count includes the second answer. If the persona also writes something, your request shows as a line in the conversation and the answer as its own reply. If the request is dropped again, the warning says so under the same reply. Rewind to before the retry and the warning comes back with Try again.
+
+For a passage or category search, Try again also asks the helper (`proseMinion.workshop.toolCallRepair`, on by default) to correct the request's form. The helper sees only the request's shape: its question, category and patterns are replaced with numbered placeholders before anything is sent. Prose Minion checks a correction with the same code that refused the request, and the persona sees it only if that check passes, with a line saying what changed. Prose Minion never sends a correction itself: the persona decides what to send. Each correction is a small call on the helper's model. Turn the setting off to retry without it.
+
+Try again isn't offered for highlights, once you've sent another message, when the kind of request is turned off, or when the persona has left the conversation.
+
 ## Highlight passages in the excerpt file
 
 To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.

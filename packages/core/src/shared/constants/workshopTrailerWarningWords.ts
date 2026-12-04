@@ -16,6 +16,7 @@
 
 import type { WorkshopHighlightFrameReason, WorkshopTrailerDropReason } from '@shared/types/workshopTrailerOutcomes';
 import type {
+  WorkshopTrailerRetryRefusal,
   WorkshopTrailerWarningKind,
   WorkshopTrailerWarningRefusal,
   WorkshopTrailerWarningRetry,
@@ -117,7 +118,9 @@ const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven
 const RETRY_NOTES: Readonly<Record<Exclude<WorkshopTrailerWarningRetry, 'offered'>, (persona: string) => string>> = Object.freeze({
   'not-latest': (persona: string) => `${persona} was told with your next message.`,
   'turned-off': (persona: string) => `Turn them on under Conversation behavior, then ask ${persona} again.`,
-  'author-left': (persona: string) => `${persona} isn't in this conversation now.`
+  'author-left': (persona: string) => `${persona} isn't in this conversation now.`,
+  // Highlights alone: a set is placed against the writer's own message, so a retry cannot place it. No second line.
+  'not-retryable': () => ''
 });
 
 /** A warning in words: the bold lead, the why (one kind) or a line a kind (several), and the second line. */
@@ -136,14 +139,18 @@ export interface WorkshopTrailerWarningText {
 
 export function workshopTrailerWarningText(view: WorkshopTrailerWarningView, persona: string): WorkshopTrailerWarningText {
   const dropped = view.rows.reduce((sum, row) => sum + droppedOf(row), 0);
-  const note = view.retry === 'offered' ? undefined : RETRY_NOTES[view.retry](persona);
+  const note = view.retry === 'offered' ? undefined : RETRY_NOTES[view.retry](persona) || undefined;
   const label = `${dropped === 1 ? 'A request' : 'Requests'} in ${persona}'s reply didn't go through`;
   if (view.rows.length === 1) {
     const [row] = view.rows;
-    return { lead: `${rowLead(row, `${persona}'s`)}:`, why: `${reasonsOf(row)}.`, lines: [], ...(note ? { note } : {}), label };
+    // A trailer-only retry dropped again (the design's frame 6): "Jill tried again, and the passage search still couldn't run:".
+    const lead = view.again ? `${persona} tried again, and the ${againLead(row)}` : rowLead(row, `${persona}'s`);
+    return { lead: `${lead}:`, why: `${reasonsOf(row)}.`, lines: [], ...(note ? { note } : {}), label };
   }
   return {
-    lead: `${countWord(dropped)} requests in ${persona}'s reply didn't go through:`,
+    lead: view.again
+      ? `${persona} tried again, and ${countWord(dropped).toLowerCase()} requests still didn't go through:`
+      : `${countWord(dropped)} requests in ${persona}'s reply didn't go through:`,
     lines: view.rows.map((row) => `${capitalize(rowLead(row, ''))}: ${reasonsOf(row)}.`),
     ...(note ? { note } : {}),
     label
@@ -162,6 +169,15 @@ function rowLead(row: WorkshopTrailerWarningRow, owner: string): string {
   return dropped === 1 || row.kind === 'highlights'
     ? `${of}${words.one} ${words.failed}`
     : `${of}${dropped} ${words.many} ${words.failedMany ?? words.failed}`;
+}
+
+/** A second try's lead for one kind: "passage search still couldn't run". */
+function againLead(row: WorkshopTrailerWarningRow): string {
+  const words = kindWords(row);
+  const dropped = droppedOf(row);
+  return dropped === 1 || row.kind === 'highlights'
+    ? `${words.one} still ${words.failed}`
+    : `${dropped} ${words.many} still ${words.failedMany ?? words.failed}`;
 }
 
 /** One reason's words, or each with its count when there are several. */
@@ -204,3 +220,45 @@ export const WORKSHOP_TRAILER_WARNING_REFUSAL_WORDS: Readonly<Record<WorkshopTra
   'no-warning': 'That warning was already dismissed.'
 });
 /* eslint-enable @typescript-eslint/naming-convention */
+
+/** The writer's words for a Try again that was refused or left no answer (D5). */
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by the refusals' kebab-case words. */
+export const WORKSHOP_TRAILER_RETRY_REFUSAL_WORDS: Readonly<Record<WorkshopTrailerRetryRefusal, string>> = Object.freeze({
+  'invalid-request': "That couldn't be asked again.",
+  'room-changed': 'That reply belongs to a conversation that is no longer open.',
+  'session-operation': 'Wait for the session to finish saving, then try again.',
+  'run-active': 'Wait for the reply in progress to finish, then try again.',
+  'no-turn': 'That reply is no longer in this conversation.',
+  'not-offered': "That reply's requests can't be asked for again now.",
+  'already-asked': 'That reply is already being asked again.',
+  'not-sent': "The conversation couldn't take the request just then. Try again in a moment.",
+  stopped: 'Stopped. The warning is as it was.',
+  failed: "Asking again didn't work. The warning is as it was."
+});
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** The host's sentence on a Try again's writer-role turn (the design's request line): "Asked Jill to send the passage search again." */
+export function workshopTrailerRetryRequestLine(persona: string, kinds: readonly WorkshopTrailerWarningKind[]): string {
+  const distinct = [...new Set(kinds)];
+  return distinct.length === 1
+    ? `Asked ${persona} to send the ${KIND_WORDS[distinct[0]].one} again.`
+    : `Asked ${persona} to send the requests again.`;
+}
+
+/** A trailer-only answer that landed, announced once (the design's frame 4): "Jill's passage search is ready, under the reply." */
+export function workshopTrailerRetryLandedLine(persona: string, kinds: readonly WorkshopTrailerWarningKind[]): string {
+  const distinct = [...new Set(kinds)];
+  return distinct.length === 1
+    ? `${persona}'s ${KIND_WORDS[distinct[0]].one} is ready, under the reply.`
+    : `${persona}'s requests are ready, under the reply.`;
+}
+
+/** Try again's accessible name (the design): "Try again: ask Jill to send it again". */
+export function workshopTrailerRetryButtonLabel(persona: string): string {
+  return `Try again: ask ${persona} to send it again`;
+}
+
+/** Try again while it waits (the design's frame 3): "Asking Jill again…". */
+export function workshopTrailerRetryPendingLabel(persona: string): string {
+  return `Asking ${persona} again…`;
+}

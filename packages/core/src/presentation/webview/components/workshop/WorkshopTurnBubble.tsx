@@ -138,6 +138,8 @@ interface WorkshopTurnBubbleProps {
   editOffers?: WorkshopEditOfferControls;
   /** The warning under a reply whose trailers were dropped, and its Dismiss (ADR 2026-12-04 D1, D2). */
   trailerWarning?: WorkshopTrailerWarningControls;
+  /** Trailer-only Try again answers drawn in this bubble, oldest first (ADR 2026-12-04 D6). */
+  mergedRetries?: readonly WorkshopTurn[];
 }
 
 /**
@@ -430,7 +432,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, onHighlightAction,
   reactions,
   editOffers,
-  trailerWarning
+  trailerWarning,
+  mergedRetries
 }) => {
   const memoryAction = workshopSaveToMemoryAction(turn, memory);
   const modelText = workshopTurnModelLabel(turn.model, modelLabel);
@@ -576,6 +579,10 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   if (turn.role === 'user') {
     if (turn.editOfferRequest) {
       return <WorkshopEditOfferRequestLine turn={turn} request={turn.editOfferRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
+    }
+    if (turn.trailerRetryRequest) {
+      // A Try again whose answer has prose (ADR 2026-12-04 D6): the design's request line, "That reply ↑".
+      return <WorkshopEditOfferRequestLine turn={turn} request={turn.trailerRetryRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
     }
     if (turn.passageSearchResults || turn.categorySearchResults) {
       return <WorkshopPassageSearchResultsLine turn={turn} identity={turnIdentity} />;
@@ -817,6 +824,17 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
+      {/* A trailer-only Try again's cards land in the reply that asked for them (ADR 2026-12-04 D6); each stays its own turn's. */}
+      {mergedRetries?.map((answer) => (
+        // Focus lands here, on the cards, not their Run (the design's frame 4).
+        <div key={answer.id} className="pm-ws-retry-answer" data-pm-retry-answer={answer.id} tabIndex={-1}>
+          {memory && <WorkshopTurnMemoryCards turn={answer} controls={memory} />}
+          {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} />}
+          {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
+          {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
+          {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}
+        </div>
+      ))}
       <div className="pm-ws-turn-actions">
         <button type="button" aria-label={split ? 'Copy whole reply' : undefined} onClick={() => onCopy(turn.content, turn)}>
           <Icon name="copy" size={13} /> Copy
@@ -889,7 +907,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {replyFoot}
         </div>
       )}
-      {turn.trailerWarning && <WorkshopTrailerWarning turn={turn} view={turn.trailerWarning} controls={trailerWarning} />}
+      {turn.trailerWarning && <WorkshopTrailerWarning turn={turn} view={turn.trailerWarning} controls={trailerWarning} warnedTurnId={mergedRetries?.at(-1)?.id} />}
       {quickActionToolId && (
         <WorkshopQuickActionBar
           toolId={quickActionToolId}

@@ -28,6 +28,9 @@ import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFin
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
+import { WorkshopTrailerRetryHandler } from '@handlers/domain/workshop/WorkshopTrailerRetryHandler';
+import { WorkshopTrailerRetryAidService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerRetryAid';
+import { WorkshopTrailerFrameHelperService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
@@ -95,6 +98,7 @@ export class WorkshopSliceComposition {
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
+  private readonly trailerRetryHandler: WorkshopTrailerRetryHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly projectMemoryHandler: WorkshopProjectMemoryHandler;
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
@@ -342,6 +346,23 @@ export class WorkshopSliceComposition {
       postSessionState: host.postSessionState, markDirty,
       reportError: (message, details) => host.reportRouteError('workshop', message, details, 'WorkshopTrailerWarningHandler')
     }, postMessage, outputChannel);
+    // Try again on it (ADR 2026-12-04 D5): a host-directed run on the room's own message path.
+    this.trailerRetryHandler = new WorkshopTrailerRetryHandler(session, {
+      activeRunLabel: host.activeRunLabel,
+      warningRoom: () => host.editOfferRoomView(),
+      runDirected: host.runDirected
+    }, new WorkshopTrailerRetryAidService(new WorkshopTrailerFrameHelperService({
+      helper: memoryDrafts.helper,
+      settings: memoryDrafts.settings,
+      listing: () => this.passageSearchHandler.listing(),
+      // The room's own resolution, as a reply's is: H2's check reads only, and commits nothing.
+      settlers: {
+        passageSearch: (reply, signal) => this.replyPassageSearch(reply, signal),
+        categorySearch: (reply, signal) => this.replyCategorySearch(reply, signal)
+      },
+      readPrompt: host.readPersonaPrompt,
+      log: (line) => outputChannel.appendLine(line)
+    }), (line) => outputChannel.appendLine(line)), postMessage, outputChannel);
     // The Bookmarks screen's reads beside them (ADR 2026-11-05 D8): through recall, never the gate.
     this.bookmarkBrowserHandler = new WorkshopBookmarkBrowserHandler(
       bookmarkBrowser,
@@ -500,6 +521,7 @@ export class WorkshopSliceComposition {
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
+    this.trailerRetryHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerRetryHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
       this.createMutationRegistrar(router, 'WorkshopLightboxTileHandler')

@@ -16,7 +16,7 @@ const TURN = { id: 'turn-4', role: 'assistant', kind: 'message', participant: 'h
   excerptVersion: 1, content: 'Replied without a message.', timestamp: 4 } as WorkshopTurn;
 const VIEW: WorkshopTrailerWarningView = { rows: [{ kind: 'passage-search', kept: 0, reasons: [{ reason: 'unknown-group', count: 1 }] }], retry: 'offered' };
 const controls = (over: Partial<WorkshopTrailerWarningControls> = {}): WorkshopTrailerWarningControls =>
-  ({ dismiss: jest.fn(), dismissing: new Set(), feedback: new Map(), ...over });
+  ({ dismiss: jest.fn(), dismissing: new Set(), retry: jest.fn(), retrying: new Set(), feedback: new Map(), ...over });
 
 describe('WorkshopTrailerWarning', () => {
   it('says what didn\'t work in the host\'s words, as a status in a named group', () => {
@@ -54,6 +54,47 @@ describe('WorkshopTrailerWarning', () => {
       "Passage search couldn't run: it named a group that isn't one of your context groups.",
       "Link to a message couldn't be shown: the message is no longer here."
     ]);
+  });
+
+  it('Try again asks once, by the warned reply, and names the persona in its accessible name', () => {
+    const own = controls();
+    render(<WorkshopTrailerWarning turn={TURN} view={VIEW} controls={own} />);
+    const button = screen.getByRole('button', { name: 'Try again: ask Jill to send it again' });
+    expect(button.textContent).toBe('Try again');
+    fireEvent.click(button);
+    expect(own.retry).toHaveBeenCalledWith('turn-4');
+  });
+
+  it('keeps its place and focus while Jill is asked, and Dismiss waits beside it (the design\'s frame 3)', () => {
+    const { rerender } = render(<WorkshopTrailerWarning turn={TURN} view={VIEW} controls={controls()} />);
+    const button = screen.getByRole('button', { name: 'Try again: ask Jill to send it again' });
+    button.focus();
+    const asking = controls({ retrying: new Set(['turn-4']) });
+    rerender(<WorkshopTrailerWarning turn={TURN} view={VIEW} controls={asking} />);
+    const pending = screen.getByRole('button', { name: 'Asking Jill again…' });
+    expect(pending).toBe(button);
+    expect(document.activeElement).toBe(pending);
+    expect(pending.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(pending);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(asking.retry).not.toHaveBeenCalled();
+    expect(asking.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('offers no Try again where the view does not', () => {
+    render(<WorkshopTrailerWarning turn={TURN} view={{ ...VIEW, retry: 'author-left' }} controls={controls()} />);
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+  });
+
+  it('acts for the reply it warns about when drawn under another\'s bubble (a merged retry)', () => {
+    const own = controls();
+    render(<WorkshopTrailerWarning turn={TURN} view={{ ...VIEW, again: true }} controls={own} warnedTurnId="turn-9" />);
+    expect(screen.getByRole('status').textContent).toContain('Jill tried again, and the passage search still couldn\'t run');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again: ask Jill to send it again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(own.retry).toHaveBeenCalledWith('turn-9');
+    expect(own.dismiss).toHaveBeenCalledWith('turn-9');
   });
 
   it('hands focus to its reply when it leaves while holding it (the design\'s frame 8)', () => {

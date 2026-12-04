@@ -83,6 +83,65 @@ describe('useWorkshopTrailerWarning', () => {
     expect(hook.current.feedback.size).toBe(0);
   });
 
+  describe('Try again (D5)', () => {
+    const retries = () => vscode.postMessage.mock.calls
+      .map(([message]: [{ type: MessageType; payload: Record<string, unknown> }]) => message)
+      .filter((message) => message.type === MessageType.WORKSHOP_TRAILER_RETRY);
+    const retryResult = (payload: Record<string, unknown> & { requestId: string }) => ({
+      type: MessageType.WORKSHOP_TRAILER_RETRY_RESULT,
+      source: 'extension.workshop',
+      payload: { roomRevision: 3, turnId: TURN, outcome: 'answered', message: '', ...payload },
+      timestamp: 2
+    }) as never;
+
+    it('posts ids only, and asks one persona at a time across the room', () => {
+      const { result: hook } = mount();
+      act(() => hook.current.retry(TURN));
+      act(() => hook.current.retry('turn-6-assistant-1010'));
+      const [sent, ...more] = retries();
+      expect(more).toEqual([]);
+      expect(Object.keys(sent.payload).sort()).toEqual(['requestId', 'roomRevision', 'turnId']);
+      expect(hook.current.retrying.has(TURN)).toBe(true);
+    });
+
+    it('stops waiting on its own answer, keeping a refusal\'s or failure\'s words for that reply', () => {
+      const { result: hook } = mount();
+      act(() => hook.current.retry(TURN));
+      const first = retries()[0].payload.requestId as string;
+      act(() => hook.current.handleRetryResult(retryResult({ requestId: 'ws-other-9', outcome: 'failed', message: 'No.' })));
+      expect(hook.current.retrying.has(TURN)).toBe(true);
+      act(() => hook.current.handleRetryResult(retryResult({ requestId: first, outcome: 'failed', reason: 'stopped', message: 'Stopped. Nothing was sent.' })));
+      expect(hook.current.retrying.size).toBe(0);
+      expect(hook.current.feedback.get(TURN)).toBe('Stopped. Nothing was sent.');
+      act(() => hook.current.retry(TURN));
+      const second = retries()[1].payload.requestId as string;
+      act(() => hook.current.handleRetryResult(retryResult({ requestId: second, answerTurnId: 'turn-8', landed: true })));
+      expect(hook.current.retrying.size).toBe(0);
+      expect(hook.current.feedback.has(TURN)).toBe(false);
+    });
+
+    it('announces a landed trailer-only answer once, and names its cards for focus; nothing for any other answer', () => {
+      const { result: hook } = mount();
+      act(() => hook.current.retry(TURN));
+      const first = retries()[0].payload.requestId as string;
+      act(() => hook.current.handleRetryResult(retryResult({ requestId: first, answerTurnId: 'turn-8', landed: true, announcement: 'Jill\'s passage search is ready, under the reply.' })));
+      expect(hook.current.announcement).toBe('Jill\'s passage search is ready, under the reply.');
+      expect(hook.current.landedFocus).toEqual({ turnId: 'turn-8', serial: 1 });
+      act(() => hook.current.retry(TURN));
+      const second = retries()[1].payload.requestId as string;
+      act(() => hook.current.handleRetryResult(retryResult({ requestId: second, answerTurnId: 'turn-10', landed: false })));
+      expect(hook.current.announcementSerial).toBe(1);
+      expect(hook.current.landedFocus).toEqual({ turnId: 'turn-8', serial: 1 });
+    });
+
+    it('drops a pending retry when the room changes', () => {
+      const { result: hook, rerender } = mount();
+      act(() => hook.current.retry(TURN));
+      rerender({ roomKey: 'room:4', roomRevision: 4 });
+      expect(hook.current.retrying.size).toBe(0);
+    });
+  });
+
   it('persists nothing', () => {
     expect(mount().result.current.persistedState).toEqual({});
   });

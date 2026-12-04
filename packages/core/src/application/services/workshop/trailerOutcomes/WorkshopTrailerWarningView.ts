@@ -10,8 +10,9 @@
  *   to-do row's later write state never warn: each draws already.
  * - **Try again is offered** unless one of the design's Dismiss-only states
  *   holds, checked in this order: the reply's author left the room; the
- *   room moved on (a message or tool run after the reply, H9); every row was
- *   dropped because its kind was turned off.
+ *   room moved on (a message or tool run after the reply, H9); no row can
+ *   be asked for again, because each was dropped as its kind was turned off
+ *   (`turned-off`) or is highlights alone (`not-retryable`).
  * - **Dismissed is no view** (D2).
  * - **Codes and counts only.** The record holds no frame's text, so the
  *   view cannot carry one.
@@ -83,8 +84,19 @@ function retryOf(turn: WorkshopTurn, rows: readonly WorkshopTrailerWarningRow[],
   if (room && roomMovedOn(turn, room.ledger())) {
     return 'not-latest';
   }
-  const turnedOff = rows.every((row) => row.kind !== 'highlights' && row.reasons.every(({ reason }) => reason === 'off'));
-  return turnedOff ? 'turned-off' : 'offered';
+  if (rows.some(workshopTrailerWarningRowRetryable)) {
+    return 'offered';
+  }
+  return rows.some((row) => row.kind !== 'highlights') ? 'turned-off' : 'not-retryable';
+}
+
+/**
+ * Whether Try again can ask for a row's requests (D5): not highlights (a set
+ * is placed against the writer's own message), and not a row dropped only
+ * because its kind was off.
+ */
+export function workshopTrailerWarningRowRetryable(row: WorkshopTrailerWarningRow): boolean {
+  return row.kind !== 'highlights' && row.reasons.some(({ reason }) => reason !== 'off');
 }
 
 /** A writer message, a persona reply or a tool run after the reply (H9); dividers and receipts don't count. */

@@ -240,6 +240,12 @@
 | --- | --- | --- | --- |
 | proseMinion.workshop.memory.helperDrafts | boolean | true | When you save a Workshop message to project memory, the helper drafts its title, summary and kind while the sheet is open. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheet yourself. |
 
+## Setting workshop tool call repair
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.toolCallRepair | string | "auto" | When a Workshop persona's request at the end of a reply doesn't go through and you press **Try again**, the helper can correct the request's form for the persona to resend. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs. |
+
 ## Setting workshop reactions personas
 
 | Key | Type | Default | Description |

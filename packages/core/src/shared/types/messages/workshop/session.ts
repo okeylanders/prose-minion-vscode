@@ -15,7 +15,7 @@ import type { WorkshopSearchedSummary } from './searched';
 import type { WorkshopHighlightPrompt } from './highlights';
 import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './reactions';
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
-import type { WorkshopTrailerWarningView } from './trailerWarning';
+import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopTrailerRetryRequest, WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
@@ -540,6 +540,16 @@ export interface WorkshopTurn {
    * the persona, and never sent to the webview.
    */
   trailerWarningDismissed?: true;
+  /**
+   * The text of this reply's dropped frames, bounded, host-only (ADR
+   * 2026-12-04 D4): what a Try again shows the persona. Never sent to the
+   * webview, exported, recalled or logged.
+   */
+  droppedTrailerFrames?: WorkshopDroppedTrailerFrame[];
+  /** On the writer-role turn a Try again records (D5). Its content is the host's sentence. */
+  trailerRetryRequest?: WorkshopTrailerRetryRequest;
+  /** On the reply that answers a Try again (D5, D6). */
+  trailerRetryAnswer?: WorkshopTrailerRetryAnswer;
   /**
    * The to-do status changes this persona reply made (ADR 2026-11-19 D8):
    * one receipt row per change, in reply order (optional, additive; never

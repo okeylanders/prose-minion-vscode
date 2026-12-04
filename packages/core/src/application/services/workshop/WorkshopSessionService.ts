@@ -41,6 +41,8 @@ import {
   WorkshopTodoClosedBy,
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
+  type WorkshopDroppedTrailerFrame,
+  type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
   WorkshopTurnArtifact,
   WorkshopTurnWidgetCommit,
@@ -2136,6 +2138,31 @@ export class WorkshopSessionService {
       stored.trailerWarningDismissed = true;
     });
     return 'dismissed';
+  }
+
+  /** The reply's dropped frames, host-only, in its own commit (ADR 2026-12-04 D4); a host or guest reply only. */
+  recordDroppedTrailerFrames(turnId: string, frames: readonly WorkshopDroppedTrailerFrame[]): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest') && turn.trailerOutcomes) {
+        turn.droppedTrailerFrames = frames.map((frame) => ({ ...frame }));
+      }
+    });
+  }
+
+  /** A Try again's writer-role turn names the reply pressed (D5). */
+  markTrailerRetryRequestTurn(turnId: string, sourceTurnId: string): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      turn.trailerRetryRequest = { sourceTurnId };
+    });
+  }
+
+  /** The reply that answers a Try again names the reply pressed, and whether it held no prose (D5, D6). */
+  recordTrailerRetryAnswer(turnId: string, answer: WorkshopTrailerRetryAnswer): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest')) {
+        turn.trailerRetryAnswer = { ...answer };
+      }
+    });
   }
 
   /** Placement reads the live editor after adoption. Store its counts before the reply is announced or saved. */

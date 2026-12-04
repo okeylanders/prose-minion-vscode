@@ -1081,6 +1081,11 @@ export class AssistantToolService {
     return assembled.text;
   }
 
+  /** One shipped prompt file, as a persona's prompt loads it: a trailer's grammar for the helper (ADR 2026-12-04 D8). */
+  loadWorkshopPromptFile(path: string): Promise<string> {
+    return this.resourceLoader.getPromptLoader().loadPrompts([path]);
+  }
+
   /**
    * Reconstruct a retained analysis sidecar from current prompt resources.
    * The deterministic role wrapper keeps this seam independent of the

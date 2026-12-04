@@ -207,6 +207,16 @@ drops back to the frame that made them, which nothing in slice 1 reads).
   model text (every turn's content); this is the same reply's tail.
 - *Default taken*, not an owner question: the notes ask for "the frame as
   the persona wrote it" and say nothing of where it lives.
+- **As built (slice 2, `WorkshopDroppedTrailerFrames`).** A kind of at most
+  one card (Passage Search, Category Search, context paths, a go-to link)
+  keeps every frame of the kind but the one its judge keeps alone. A kind of
+  several cards (memory notes, file edits, to-do changes) keeps its frames
+  only when none of the kind landed: telling which frame of a mixed reply
+  dropped would mean mapping each settlement's drops back to frames, so the
+  retry asks with the reason and counts alone (a stated limit). Highlights
+  keep none: a set is placed against the writer's message, so a retry
+  cannot place it, and the view offers no Try again for highlights alone
+  (`retry: 'not-retryable'`).
 
 ### D5. Try again is the third directed run (H9, decided)
 
@@ -308,6 +318,12 @@ fields, as a split reply's parts are drawn from `replyPartStarts`:
 - **Read from the dropped frame** (D4) through its own decoder; an
   undecodable frame gets no names.
 - **They go to the persona and the helper, never to a log** (counts only).
+- **As built (slice 2, `WorkshopTrailerNearNames`).** Names come for Passage
+  and Category Search frames, the kinds whose frame names a group or a
+  configured file a listing can answer; other kinds get none (a stated
+  limit). The bound is also relative: at most a third of the written name's
+  length, so a short name is not "near" every other short name. An
+  unreadable listing gives no file names and says nothing more.
 
 ---
 
@@ -421,6 +437,35 @@ example. The engine (`HelperAgentService`) gets no branch.
 - **Logs:** task, outcome (`suggested`, `not-decodable`, `not-checked`,
   `off`, `failed`) and counts. Never the attempt, the suggestion, the
   names or "What changed".
+- **As built for trailers (slice 2, `WorkshopTrailerFrameHelperService`,
+  `WorkshopRepairSkeleton`, `WorkshopTrailerSuggestionCheck`):**
+  - **Kinds.** H2's check runs for Passage and Category Search, whose
+    settlement the room resolves outside a commit (`replyPassageSearch`,
+    `replyCategorySearch`). Every other trailer kind gets no helper call in
+    2.18: its settlement needs the commit's own context. Try again still
+    carries the reason, the frame and any names (a stated limit; slice 3's
+    calls are checked through the codec, which needs no commit).
+  - **When the helper is not asked:** a reason no form fixes (a listing that
+    could not be read, a missing excerpt, an extra or a misplaced frame), a
+    frame kept cut, a frame with no skeleton, or a skeleton longer than the
+    helper's `attemptCharacters` (sent cut, a correction could pass without
+    the later fields).
+  - **Visible slots** live beside the kinds' codecs in one table
+    (`WORKSHOP_REPAIR_VISIBLE_SLOTS`): a group's and a path's text, a path's
+    `group` attribute, and Category Search's closed words. A question, a
+    category and a `match` pattern list are always placeholders.
+  - **The check** reads the refilled text as a reply: exactly one frame, of
+    the kind, spelled right, at the tail, standing alone; then the room's own
+    resolution and the kind's settle function give a card and no drop.
+  - **The frame** prints a checked correction under "A corrected request,
+    checked by the host (send it yourself if it is what you meant; the host
+    sends nothing):", neutralized like any quote except its own frame's two
+    markers, which are written plainly so the persona can copy it (the check
+    passed it as exactly one frame whose values hold no `<`). "What changed"
+    writes each placeholder as "your value".
+  - **The grammar** is the kind's shipped persona prompt file
+    (`passage-search-request.md`, `category-search-request.md`), read through
+    the persona prompt loader (`AssistantToolService.loadWorkshopPromptFile`).
 
 ### D9. The engine seam: a correction's instruction may be awaited (H1a)
 
