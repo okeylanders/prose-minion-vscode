@@ -83,6 +83,7 @@ import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorks
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
 import type { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import type { UseWorkshopEarlierTurnsReturn } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
+import type { UseWorkshopSearchedReturn } from '@hooks/domain/workshop/useWorkshopSearched';
 
 export interface WorkshopAppMessageRouterDeps {
   workshopRoom: UseWorkshopRoomReturn;
@@ -125,6 +126,8 @@ export interface WorkshopAppMessageRouterDeps {
   roomSearch?: Pick<ReturnType<typeof useWorkshopRoomSearchView>, 'handleSessionState' | 'handleTurn' | 'handleAcknowledged' | 'handleStreamStarted' | 'handleStreamComplete'>;
   find?: Pick<ReturnType<typeof useWorkshopFind>, 'handleResult' | 'handleRoomRevision'>;
   earlierTurns?: Pick<UseWorkshopEarlierTurnsReturn, 'handleEarlierTurns' | 'handleSessionState'>;
+  /** The Searched well's rows (ADR 2026-11-03 D11); absent reads as none. */
+  searched?: Pick<UseWorkshopSearchedReturn, 'handleSessionState'>;
   widgetHost: UseWorkshopWidgetHostReturn;
   gesturePlayground: UseGesturePlaygroundReturn;
   lexicalGravity: UseLexicalGravityReturn;
@@ -174,6 +177,7 @@ export function buildWorkshopAppMessageRoutes(
     fileEdits,
     editOffers,
     earlierTurns,
+    searched,
     find,
     roomSearch,
     widgetHost,
@@ -213,6 +217,7 @@ export function buildWorkshopAppMessageRoutes(
       editOffers?.noteSessionState();
       find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);
+      searched?.handleSessionState(message);
     },
     [MessageType.WORKSHOP_TURN]: (message) => {
       roomSearch?.handleTurn(message);

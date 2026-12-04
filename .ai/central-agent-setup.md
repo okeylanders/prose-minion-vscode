@@ -171,6 +171,7 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
                 ├── projectMemoryManager.ts
@@ -269,6 +270,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopLightboxTiles.ts # A Lightbox tile: claim, accept after the grant, answer
 │           ├── useWorkshopSelectedText.ts  # Selected Text: the seed's claim and accept, the "Include selected text" toggle (persisted), the live pill's metadata
 │           ├── useWorkshopEditOffers.ts    # A reply's edit-offer chips: the press (ids only), its correlated answer, the one announcement (ADR 2026-11-10 U2–U6)
+│           ├── useWorkshopSearched.ts      # The rail's Searched well: the snapshot's host-derived rows, whole; persists nothing (ADR 2026-11-03 D11)
 │           ├── useWorkshopEarlierTurns.ts  # A long room's earlier turns: one contiguous run, re-read after each state, and a bookmark's jump (`loadThrough`, `cancelJump`); persists nothing (ADR 2026-11-17 D5, D6 amendment)
 │           ├── earlierTurns/workshopEarlierTurnsRun.ts # The run's pure steps: merge, re-read, jump step and announcements
 │           ├── useWorkshopTodoReceipt.ts   # A to-do receipt's Undo: ids only, the answer by request id; persists nothing (ADR 2026-11-19 D8)
@@ -1163,6 +1165,42 @@ touching retained histories or whole-room operations:
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;
   see **Workshop Selected Text**).
+
+### Workshop Searched Well
+
+Follow [ADR 2026-11-03](docs/adr/2026-11-03-workshop-wayfinding.md) D11
+(feature #57, S1–S4) when touching the rail's Searched well, or adding a
+search kind a persona can run:
+
+- **Derived host-side from the whole ledger, never stored.**
+  `workshopSearchedRows` (`session/WorkshopSearchedRows.ts`, pure) builds the
+  snapshot's optional `searched: { rows, omitted }` beside the bookmarks'
+  summaries, each row with `inWindow`. No session field, so an older session
+  lists its searches (`workshop-session-v2-before-searched-well.json`).
+- **Only searches that ran.** A Passage or Category Search counts once a
+  reply holds its delivery receipt (D19a's one proof); a cancelled, un-run,
+  or held-but-unsent card does not. A session search counts when its card's
+  `metadata.outcome` is `searched`. Never `resource.search` or
+  `resource.catalog`; measures only by a later decision.
+- **Time order, one line.** Ordered by when it ran (the receipt's time, or
+  the session-search card's). The host cuts the ask at
+  `WORKSHOP_SEARCHED_LIMITS.askCharacters` with "…" and keeps the newest
+  `rows`, counting the rest; the full text stays on the card.
+- **A session search says where it looked** (`scope`: saved, current,
+  all). The card's `sessionCount` is saved sessions only, so a search of
+  this conversation names none; a continuation page (`metadata.page` > 1)
+  is never a row (PR #397 F1, F3).
+- **The webview derives nothing** (`useWorkshopSearched`, empty
+  persistence). A row opens on the bookmarks' path (`openHostTurn`): the
+  wrapped turn jump in the window, the earlier-turns jump outside it,
+  announced as a search (`labels: 'search'`), with the bookmark row's busy
+  state and Escape (`loadingTurnId`, `onCancelLoad`).
+- **It badges Material** (`useWorkshopRailTabs`' `searchedTurnIds`), and
+  only a new room re-baselines it.
+- **A new kind** joins `WORKSHOP_SEARCHED_KINDS`, `WorkshopSearchedFound`, the
+  projection, the panel's labels and icons, and the help paragraph.
+- **Nothing is logged;** a row carries counts, ids and the persona, and its
+  ask only to the webview.
 
 ### Workshop Earlier Turns
 

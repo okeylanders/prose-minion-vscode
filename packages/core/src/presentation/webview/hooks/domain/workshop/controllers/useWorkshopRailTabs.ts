@@ -53,6 +53,11 @@ export interface UseWorkshopRailTabsOptions {
    */
   readInKey?: string;
   /**
+   * The Searched well's card turn ids (ADR 2026-11-03 D11). A search that
+   * lands while Material is hidden badges it; a new room re-baselines.
+   */
+  searchedTurnIds?: readonly string[];
+  /**
    * The snapshot's bookmark summaries. A bookmark's identity is its `id`;
    * every bookmark may badge, and one cleared while unseen drops its badge.
    */
@@ -168,12 +173,14 @@ function useHiddenTabArrivals({
 
 const NO_READ_IN: readonly ContextSourceEntry[] = [];
 const NO_BOOKMARKS: readonly WorkshopBookmarkSummary[] = [];
+const NO_SEARCHES: readonly string[] = [];
 
 export function useWorkshopRailTabs({
   todos,
   roomKey,
   readIn = NO_READ_IN,
   readInKey = '',
+  searchedTurnIds = NO_SEARCHES,
   bookmarks = NO_BOOKMARKS,
   railHidden = false,
   initialTab
@@ -210,13 +217,22 @@ export function useWorkshopRailTabs({
     () => new Set(readIn.filter((entry) => !entry.stale).map(readInRowIdentity)),
     [readIn]
   );
-  const unseenMaterialCount = useHiddenTabArrivals({
+  const unseenReadInCount = useHiddenTabArrivals({
     visible: !railHidden && activeTab === 'material',
     ids: readInIds,
     badgeableIds: badgeableReadInIds,
     // A new room or a new chat target both re-baseline Material.
     baselineKey: `${roomKey}\u0000${readInKey}`
   });
+  // The Searched well is the room's, not the chat target's: only a new room re-baselines it.
+  const badgeableSearchedIds = React.useMemo(() => new Set(searchedTurnIds), [searchedTurnIds]);
+  const unseenSearchedCount = useHiddenTabArrivals({
+    visible: !railHidden && activeTab === 'material',
+    ids: searchedTurnIds,
+    badgeableIds: badgeableSearchedIds,
+    baselineKey: roomKey
+  });
+  const unseenMaterialCount = unseenReadInCount + unseenSearchedCount;
 
   const selectTab = React.useCallback((tab: WorkshopRailTab) => {
     setActiveTab(tab);
