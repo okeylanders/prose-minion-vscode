@@ -127,6 +127,8 @@ export interface WorkshopRecallSessionSummary {
   readonly turnCount: number;
   readonly scope?: WorkshopSessionScope;
   readonly excerptLabel?: string;
+  /** The session's topics (ADR 2026-12-04 D6): a finding aid, read as text only. */
+  readonly description?: { readonly topics: { readonly text: string } };
 }
 
 /** Read-only operations satisfied by WorkshopSessionStore. */

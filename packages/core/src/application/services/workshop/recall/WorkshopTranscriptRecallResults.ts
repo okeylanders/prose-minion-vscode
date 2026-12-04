@@ -74,6 +74,8 @@ export interface WorkshopRecallCatalogSession {
   readonly excerptLabel?: string;
   /** The last position "turn N" can name. */
   readonly lastTurn: number;
+  /** Topics discussed, when the session has them (ADR 2026-12-04 D6). */
+  readonly topics?: string;
 }
 
 export type WorkshopRecallCatalogResult =

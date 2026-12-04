@@ -301,7 +301,7 @@ const WORKSHOP_ROUTE_OWNERS = [
   {
     owner: WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING']
+    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING']
   },
   // Slice 4b's manager routes change no room state (no receipt, no snapshot), so none waits on the gate.
   {
@@ -358,6 +358,7 @@ const WORKSHOP_ROUTE_OWNERS = [
       'WORKSHOP_SAVE_SESSION',
       'WORKSHOP_OPEN_SESSION',
       'WORKSHOP_RENAME_SESSION',
+      'WORKSHOP_SET_SESSION_DESCRIPTION',
       'WORKSHOP_DUPLICATE_SESSION',
       'WORKSHOP_DELETE_SESSION'
     ]
@@ -2556,9 +2557,9 @@ describe('architectural boundaries', () => {
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
-    expect(expectedOwnerPairs).toHaveLength(117);
+    expect(expectedOwnerPairs).toHaveLength(118);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(60);
+      .toHaveLength(61);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(57);
     expect(duplicateLedgerEntries).toEqual([]);
@@ -3290,6 +3291,7 @@ describe('architectural boundaries', () => {
       'seedDelivery.ts',
       'selectedText.ts',
       'session.ts',
+      'sessionDescription.ts',
       'sessionRecovery.ts',
       'settings.ts',
       'showVsTell.ts',
