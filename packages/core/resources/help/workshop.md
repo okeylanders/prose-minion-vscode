@@ -78,7 +78,7 @@ Your preferred address labels your own messages and exports, including earlier t
 
 Select text in the editor, open the Prose Minion submenu and choose **Send to New Workshop Excerpt** to make it the room's excerpt. **Add Selection to Workshop Message** stages a Selected Text pill for just your next message. In the composer, **Include selected text** lets you stage a selection directly. Review the pills before sending. When continuing with a chapter carried into another room, **Continue** re-reads it from file. Use **Re-read from file** to pick up subsequent edits.
 
-The **Context wizard** can read the file around your excerpt when the file is in an open workspace folder. For an excerpt from a file outside those folders, it uses the excerpt you supplied and can consult your configured project resources. To give it the surrounding text, open the file’s folder in this workspace.
+The **Context wizard** can read the file around your excerpt when **Re-read from file** can open that source. This includes an exact match in your configured project resources, even outside an open workspace folder. If the file is unavailable, the wizard can still use the excerpt and your project resources.
 
 Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
 
