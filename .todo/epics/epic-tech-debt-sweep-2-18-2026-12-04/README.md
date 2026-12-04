@@ -8,11 +8,11 @@
 
 | # | Slice | Note | Branch | State |
 |---|---|---|---|---|
-| 1 | The Lightbox passage tests stop failing CI on timing | [note](../../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (closes its two predecessors) | `fix/lightbox-passages-clock-test` → `release/v2.18.0` | PR #386, awaiting release review |
-| 2 | The full tabs define the button tokens the two Workshop cards read | [note](../../archive/tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) | `sprint/debt-02-card-button-tokens` | Merged (#389); release PR 1 |
+| 1 | The Lightbox passage tests stop failing CI on timing | [note](../../archive/tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (closes its two predecessors) | `fix/lightbox-passages-clock-test` → `release/v2.18.0` | Merged (#386, `8ac7a134`) |
+| 2 | The full tabs define the button tokens the two Workshop cards read | [note](../../archive/tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) | `sprint/debt-02-card-button-tokens` | Merged (#389); release PR 1 (#398) |
 | 3 | Lexical Gravity stops logging a rejected reply's text | [note](../../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) | `sprint/debt-03-lexical-gravity-logs` | PR #392, held for release PR 1; release PR 2 |
 | 4 | A send refused by the session gate gives its draft back | [note](../../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) | `sprint/debt-04-gated-send-draft` | PR #395, held for release PR 1; release PR 2 |
-| 5 | The Metrics tab counts same-named files in different roots apart | [note](../../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) | `sprint/debt-05-metrics-roots` | In progress; release PR 2 |
+| 5 | The Metrics tab counts same-named files in different roots apart | [note](../../tech-debt/2026-12-01-metrics-tab-merges-same-named-files-across-roots.md) | `sprint/debt-05-metrics-roots` | PR #400, held for release PR 1; release PR 2 |
 
 ## Defaults taken
 
