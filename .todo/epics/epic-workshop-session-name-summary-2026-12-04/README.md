@@ -15,7 +15,7 @@
 
 | # | Slice | Sprint branch | State |
 |---|---|---|---|
-| 0 | Runway and ADR (#18's session field and its provenance, the search index, recall's catalog and search; the helper ADR's amendment for the session-name / summary task; N3's settings rename and migration) | `sprint/name-summary-00-runway` | Not started |
+| 0 | Runway and ADR (#18's session field and its provenance, the search index, recall's catalog and search; the helper ADR's amendment for the session-name / summary task; N3's settings rename and migration) | `sprint/name-summary-00-runway` | In review: [runway](runway.md), [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-session-summary.md), [helper ADR amendment](../../../docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting) |
 | 1 | #3, N1 and N2 with no model: the default name `excerpt - persona - Nov 6, 2026`, the room's start date in its own time zone | `sprint/name-summary-01-default-name` | Not started |
 | 2 | N3: one Workshop-wide helper-drafts setting, renamed with a settings migration that keeps "off" off | `sprint/name-summary-02-helper-drafts-setting` | Not started |
 | 3 | #18: the session's summary field (topics, provenance), codec, search index, the browser's row and search, recall's `transcript.catalog` and `transcript.search` | `sprint/name-summary-03-summary-field` | Not started |
@@ -25,6 +25,13 @@
 
 | Where | Default | Why |
 |---|---|---|
+| ADR D1 | `description` lives on the session envelope beside `title`, not in the product aggregate; Branch starts without one. | It is identity metadata like the title, and no persona frame reads it (Q11). |
+| ADR D1 | Provenance vocabulary includes `compaction` now, written by nothing yet. | The never-overwrite rule names its third writer before compaction ships. |
+| ADR D2 | The host decides provenance: text equal to what it holds keeps it; other text is the writer's. | The webview never claims a provenance. |
+| ADR D4 | The index stays schema 1 with optional keys, rebuilt on the next write. | Rewriting every index at once is a write nobody asked for; the design's old-row look (preview) falls out. |
+| Helper D7 | The draft's topics are one line, within 600 characters. | Q7 asks for one to three sentences; the decoder's one-line rule is the shared one. |
+| Helper D8 | The old setting key stays declared, deprecated, so the migration can remove it at every level. | VS Code can't write an undeclared key. |
+| Slice 2 | The helper-drafts row goes in the Workshop's Conversation settings, Behavior tab. | No settings row existed; the Behavior tab already holds the Workshop-wide modes. |
 
 ## Decisions added by the orchestrator
 
