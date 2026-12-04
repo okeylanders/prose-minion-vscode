@@ -132,6 +132,7 @@ async function firstHostRun(seed: (session: WorkshopSessionService) => Promise<v
     new WorkshopSessionTimeService({ now: () => new Date('2026-11-05T10:00:00.000Z'), timezone: 'America/Chicago' }),
     {
       openRoomIdentity: () => ({ sessionId: 'current-room', title: 'Current room' }),
+      roomDescription: () => undefined,
       availability: jest.fn().mockReturnValue({ available: true, rootPath: '/workspace/novel' }),
       getDegradedConversationKeys: jest.fn().mockReturnValue([]),
       getDegradedConversations: jest.fn().mockReturnValue([]),

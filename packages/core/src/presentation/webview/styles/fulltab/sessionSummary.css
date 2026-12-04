@@ -20,6 +20,8 @@
   font-size: 11.5px;
   line-height: 1.45;
 }
+/* The live region stays mounted so its first words are announced; with nothing to say it takes no room. */
+[data-pm-frame="fulltab"] .pm-ws-session-name-draft[hidden] { display: none; }
 [data-pm-frame="fulltab"] .pm-ws-session-name-draft b {
   color: var(--pm-text-2);
   font-weight: 600;

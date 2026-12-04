@@ -31,3 +31,19 @@ The harness printed `horizontalScroll: false` for every capture.
 | `browser-edit-summary-{760,1240}.png` | The row's editor: Topics discussed with its counter and provenance, Changes performed with the file name as code, Save summary and Cancel. |
 
 The "Loading session summaries…" line in two captures is the harness's own artifact: the browser's newest request is still answered after the frame is taken.
+
+## Slice 4: the helper's draft (`slice-4/`)
+
+The helper's answer is replayed as the host would send it (`workshop_session_draft_result` naming the sheet's own request id); no provider is called. Numbers match design states 1–8.
+
+| File | What it shows |
+|---|---|
+| `s4-save-drafting-{760,1240}.png` | State 1. The default name, selected; "Suggesting a name…"; the topics box empty with "Drafting topics…"; Changes performed already listed. |
+| `s4-save-drafted-{760,1240}.png` | State 2. Both fields untouched, so both took the draft; the name stays selected; **Undo**; "Drafted by the helper." with **Draft again**; the path line follows the name. |
+| `s4-save-writer-typed-a-name-{760,1240}.png` | State 3. The typed name stays; "Suggested: … **Use it**"; the untouched topics took their draft. |
+| `s4-save-draft-failed-{760,1240}.png` | State 4. The name line is quiet; "Couldn't draft the topics." with **Try again**. |
+| `s4-save-writer-topics-and-a-draft-{760,1240}.png` | State 5. The writer's own topics stay; the draft sits under them as **The helper's draft** with **Use this draft** and **Keep mine**. |
+| `s4-save-topics-over-the-limit-{760,1240}.png` | State 6. Over 600: the counter in the error color, the dashed box, the error line, and Save held with the footer's reason. |
+| `s4-save-named-room-{760,1240}.png` | State 7. A named room: no name line, no call; the helper's topics with their age ("… at 2 turns. 2 turns since.") and **Draft again**. |
+| `s4-export-drafting-{760,1240}.png`, `s4-export-drafted-{760,1240}.png` | The Export sheet's name line, drafting and landed; no Summary section. |
+| `s4-browser-edit-draft-again-{760,1240}.png` | A row's summary editor after **Draft again**: the helper's new draft replaced its own text in place; **Draft again** sits with Save summary and Cancel. |
