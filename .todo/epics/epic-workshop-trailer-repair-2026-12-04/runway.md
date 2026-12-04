@@ -109,9 +109,11 @@ out of the line), and D4's frames are collected beside the outcomes record.
 
 ## Slice 1: the warning (ADR D1–D4)
 
-**Waits for:** H7 merged into `release/v2.18.0`; the warning's design in
-#71's folder; the full tab's card-button tokens from lane D1
-([tech debt](../../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md)).
+**Waits for:** H7 (PR #383) merged into `release/v2.18.0`; the full tab's
+card-button tokens from lane D1 (PR #389,
+[tech debt](../../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md)).
+The warning's [design](../../features/feature-helper-repairs-tool-calls/design.md)
+is approved; its mockups assume `--pm-primary*` values that PR #389 defines.
 
 Touches:
 
@@ -253,7 +255,7 @@ Touches:
 
 ## Slice 4: #70, open a saved session (ADR D12–D13)
 
-**Waits for:** slice 3; the control's design in #70's folder. (O2–O5 decided, Okey, 2026-12-04.)
+**Waits for:** slice 3. (O2–O5 decided, and the control's [design](../../features/feature-workshop-persona-opens-saved-session/design.md) approved, Okey, 2026-12-04.)
 
 ### #70's drift
 

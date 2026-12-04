@@ -11,15 +11,21 @@ overturn.
 **Date:** 2026-12-04
 **Epic:** [Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session](../../.todo/epics/epic-workshop-trailer-repair-2026-12-04/README.md)
 (its runway, [runway.md](../../.todo/epics/epic-workshop-trailer-repair-2026-12-04/runway.md), says where each decision lands in the code)
+**Designs:** [#71's warning](../../.todo/features/feature-helper-repairs-tool-calls/design.md)
+and [#70's control](../../.todo/features/feature-workshop-persona-opens-saved-session/design.md),
+each approved by Okey as drawn (2026-12-04), with their questions (Q1–Q4,
+Q1–Q3) settled as drawn. Where this ADR and a design meet, the design
+decides what the writer sees.
 **Items:** [#71](../../.todo/features/feature-helper-repairs-tool-calls/README.md)
 (minus H7, which ships on its own from
 [its kickoff](../../.todo/features/feature-helper-repairs-tool-calls/kickoff-h7.md))
 and [#70](../../.todo/features/feature-workshop-persona-opens-saved-session/README.md).
 **Amends:**
 - [ADR 2026-11-17](2026-11-17-everyday-conveniences-round-two.md) D13–D15
-  (trailer outcomes): the record gains a writer-facing view (D1), and
-  misspelled tags join it (D3). The record itself, its builder and the
-  persona's line are unchanged.
+  (trailer outcomes): the record gains a writer-facing view (D1),
+  misspelled tags join it (D3), and its go-to side gains saved refs' reasons
+  and an optional `saved` mark (D12). The builder's rule (every frame
+  counted once) and the persona's line are unchanged.
 - [ADR 2026-11-10](2026-11-10-workshop-reply-edit-actions.md) and
   [ADR 2026-11-20](2026-11-20-passage-search.md) D18: `WorkshopDirectedRun`
   gains a third kind, the retry (D5).
@@ -86,8 +92,10 @@ message in a *saved* session, which opens in its own tab.
   interface WorkshopTrailerWarningView {
     /** One row per kind with something lost, in WORKSHOP_TRAILER_WARNING_KINDS' order. */
     rows: { kind: WorkshopTrailerWarningKind; reasons: { reason: WorkshopTrailerWarningReason; count: number }[] }[];
-    /** Whether Try again is offered now, and if not, why. */
-    retry: 'offered' | 'not-latest' | 'cannot-fix' | 'author-left';
+    /** Whether Try again is offered now, and if not, why (the design's second lines). */
+    retry: 'offered' | 'not-latest' | 'turned-off' | 'author-left';
+    /** The reply is a trailer-only retry's answer: "Jill tried again, and … still couldn't run". */
+    again?: true;
   }
   ```
 
@@ -101,28 +109,33 @@ message in a *saved* session, which opens in its own tab.
   persona's table (`WORKSHOP_TRAILER_DROP_REASON_WORDS`) is unchanged: it
   speaks to the persona, and the writer's speaks about it. One pure
   renderer, `workshopTrailerWarningLines(view, personaLabel)`, writes the
-  lines: "Jill's passage search couldn't run: a group it named isn't one of
-  your context groups." No group, file, title or quote ever enters a line
-  (the note's example quoted a group name; this ADR does not).
+  lines in the design's words ("**Jill's passage search couldn't run:** it
+  named a group that isn't one of your context groups."; counts first when
+  some landed: "2 of Jill's 3 suggested edits couldn't be shown"; one line
+  a kind when several dropped). No group, file, title or quote ever enters
+  a line (the design's Q1; ADR 2026-11-17 D14 stands).
 - **Which outcomes warn (H8, decided).** Every kind that would
   have made a card or a change: all `trailerOutcomes` sides. Reactions and
   edit offers have no side and stay silent, as they are today. Within a
   side:
-  - every `dropped` entry warns, **except `duplicate`**: another frame of
-    the same reply made the card, so nothing was lost;
+  - every `dropped` entry warns, whatever its reason (the design gives
+    each reason the writer's words, `duplicate` included);
   - highlights warn on a `rejected` set, never on a set's dropped places,
     which its summary already counts;
   - a refused file-edit card, a context-paths card's refused patterns and a
     to-do row's later write state never warn: each already draws.
-- **Try again is offered only where a retry could change the outcome.**
+- **Try again is offered unless the design's Dismiss-only states hold.**
   `retry` is, in order:
-  - `cannot-fix` when every warning reason is `off` (the feature's setting
-    was off), `over-cap` or `extra` (the bound is the point; asking again
-    would step around it);
   - `author-left` when the reply's author is no longer in the room (the
-    edit offer's rule, `workshopEditOfferAuthorTarget`);
-  - `not-latest` when the room has moved on (H9, D5);
-  - `offered` otherwise.
+    edit offer's rule, `workshopEditOfferAuthorTarget`): "Jill isn't in
+    this conversation now.";
+  - `not-latest` when the room has moved on (H9, D5): "Jill was told with
+    your next message.";
+  - `turned-off` when every warning row's reason is `off` (the kind's
+    setting was off): "Turn them on under Conversation behavior, then ask
+    Jill again.";
+  - `offered` otherwise. One Try again asks for every dropped request the
+    reply's warning lists, except rows dropped as `off`.
 
   A warning that is not `offered` keeps Dismiss alone.
 - **Dismissed is no view.** A turn whose warning was dismissed (D2) gets no
@@ -211,8 +224,9 @@ WorkshopResultsDeliveryRun | WorkshopTrailerRetryRun`.
   refuses the press with nothing recorded.
 - **The run** rides the room's one message path to the author's own
   conversation (`runDirected`), as a press does:
-  - its writer turn holds the host's sentence ("Asked Jill to try the
-    passage search again.") and `trailerRetryRequest: { sourceTurnId }`;
+  - its writer turn holds the host's sentence ("Asked Jill to send the
+    passage search again.", the design's request line) and
+    `trailerRetryRequest: { sourceTurnId }`;
   - its frame, `<workshop-trailer-retry>` (reserved in
     `RESERVED_PERSONA_FRAME`), is built from the ledger and the helper's
     checked answer, never from anything the press carried: per kind, the
@@ -249,14 +263,25 @@ fields, as a split reply's parts are drawn from `replyPartStarts`:
 
 - **Trailers only** (`trailersOnly`): the ask and the answer do not draw as
   turns. The answer's cards draw in the source bubble, under the source's
-  own, and its warning (if it dropped again) replaces the source's.
+  own, and its warning (if it dropped again, with `again`) replaces the
+  source's. Focus moves to the landed card (not its Run), announced once
+  ("Jill's passage search is ready, under the reply.").
+- **The source bubble's usage line counts the hidden answer's usage**
+  (the design's Q2): the drawing sums each merged answer's stored `usage`
+  into the bubble it is drawn in, so tokens spent are shown somewhere. The
+  stored turns are unchanged.
+- **Rewind on that bubble cuts after the last merged answer** (the design's
+  Q3), so the bubble keeps what it shows: the bubble's Rewind names the
+  latest merged turn's mark. Branch does the same.
 - **Trailers and prose:** the ask draws as a host line (as an edit offer's
   request line does) and the answer as its own bubble, as any reply.
 - **A chain** (a retry of a retry) folds to its root: the root bubble shows
   every trailer-only answer's cards, and the latest answer's warning.
-- **While the retry runs,** the source bubble shows a quiet "Trying
-  again…" line in place of its buttons; streamed prose, if any, draws as a
-  new bubble.
+- **While the retry runs,** Try again keeps its place and focus and reads
+  "Asking Jill again…"; Dismiss waits beside it. Nothing else draws (a
+  trailer-only answer streams nothing); if prose arrives, the request line
+  and the streaming bubble draw then. Stop is the composer's Stop, and a
+  stopped retry leaves the warning as it was.
 - **Stored honestly.** The ask and the answer are their own turns in the
   ledger, so Rewind, retained history and the provider conversation stay
   true; only the drawing merges. Bookmarks, reactions and Find in chat keep
@@ -513,6 +538,15 @@ path):
   session's document read for a session alone. `settleWorkshopReplyGoTo`
   then settles the frame against that verdict, in the reply's own commit,
   as it settles a live ref.
+- **A saved ref that names the open room's own session** (recall's
+  `live-session`) is checked against the open room's ledger instead (the
+  turn is there and visible to that participant) and kept; pressing its
+  control scrolls this thread (D13), as the design's "This is the session
+  you're in" row draws.
+- **The go-to outcome side records the form:** `saved?: true` when the
+  frame named a saved ref (optional, additive, exact), so the warning says
+  "Jill's link to a saved session couldn't be shown" (the #70 design) and
+  not "link to a message".
 - **The record:** `goToSavedSession?: { sessionId: string; turnId?: string }`
   on the reply turn, optional and exact, host or guest replies only, beside
   `goToTurn` (which stays current-room only, as its codec requires today).
@@ -523,8 +557,6 @@ path):
   - `session-not-found`, `session-unreadable`, `sessions-unavailable`
     (existing reasons and phrases, shared with to-do status);
   - `ambiguous-session` (new: two saved files claim the id);
-  - `names-this-room` (new: the saved ref names the open room's own
-    session; a `current@` search ref is the way);
   - `turn-not-found` and `not-delivered` keep their meanings; the
     `not-delivered` phrase becomes "you did not receive that link in a
     search or recall result".
@@ -535,39 +567,61 @@ path):
 
 ### D13. The writer opens it in a new tab, at the message (O1, O3: decided)
 
-- **A control, never an automatic tab** (O1, Okey's). A reply holding
-  `goToSavedSession` draws **Open "Session title" in a new tab** (session
-  alone) or **Open "Session title" at this message** (with a turn), in the
-  reply's footer row beside Go to message (`WorkshopTurnFoot`). The title
-  comes from the saved sessions the webview already lists; one it doesn't
-  list reads "a saved session". The design comes from #70's folder (E1).
+What the writer sees is [#70's design](../../.todo/features/feature-workshop-persona-opens-saved-session/design.md);
+this is how it works.
+
+- **A control, never an automatic tab** (O1). A reply holding
+  `goToSavedSession` draws one chip in its footer row (`WorkshopTurnFoot`),
+  where Go to message sits: **Open "Session title" in a new tab**, and with
+  a turn, **· at this message** (the design's Q1). The title comes from the
+  saved sessions the webview already lists, cut as the design cuts it; one
+  it doesn't list reads "a saved session". The chip says nothing
+  beforehand about another tab (the design's Q2).
 - **The press carries ids only:** `WORKSHOP_OPEN_SAVED_SESSION { requestId, roomRevision, turnId }`,
   naming the reply. A new route owner (`WorkshopSavedSessionOpenHandler`)
   reads `goToSavedSession` from its own ledger, so the webview never names
   a session id. It is a read: not behind the mutation gate, and it changes
-  nothing in the source room.
-- **The destination is resolved before the first await** (ADR 2026-11-25):
-  a new `WorkshopUiActions` port, `openSavedWorkshopSession(sessionId, landOn?)`,
-  implemented by `WorkshopPanelProvider` on its existing reveal-or-open
-  path (`openRecentSession`): the tab that owns the session is revealed
-  (O3), else a retained room is reattached, else a new tab opens with
-  `{ purpose: 'reopen', sessionId, landOnTurnId }`.
-- **The landing goes to the destination tab,** never the source: a new
-  `WORKSHOP_LAND_ON_TURN { turnId }` posted to that tab once its session is
-  in place (for a new tab, after its first session state, as Branch's
-  drafts are posted; for an owner tab, at once). The tab moves through the
-  wrapped jump with a source of its own, so a turn outside the window walks
-  the Earlier Turns pages (`loadThrough`), within the jump's page cap.
-- **Gone since the reply** (#70 item 4):
-  - a turn no longer in the session: the tab opens at the end and says
-    "That message is no longer in this session." (the jump's `refused`);
-  - a session no longer there: the reopen fails, no empty tab is left (the
-    reopen path's existing disposal), and the source's control answers
-    "That saved session no longer exists." by request id.
+  nothing in the source room. While it is pending the chip reads
+  "Opening "Session title"…" and a second press does nothing.
+- **The destination, in order:**
+  1. **this tab's own session:** answer `this-room`, and the webview moves
+     to the turn through the wrapped jump (no tab opens);
+  2. **a tab that owns it** (O3), checked before the first await: reveal it
+     and send it the landing; answer `revealed`;
+  3. **otherwise a new tab, only once the session can open.** The host
+     reads the session first (recall's `savedTurn`, or the document read
+     for a session alone), so a session that is gone, being saved in
+     another window, left mid-save or claimed by two files answers
+     `session-gone`, `session-busy`, `recovery-required` or
+     `ambiguous-session`, and **no tab opens** (the design's frame 7).
+     Ownership is checked again after that read (another tab may have
+     opened it meanwhile, which is then revealed), then the tab opens
+     through a new `WorkshopUiActions` port,
+     `openSavedWorkshopSession(sessionId, landing)`, implemented by
+     `WorkshopPanelProvider` on its reveal-or-open path
+     (`openRecentSession`, `createPanel` with
+     `{ purpose: 'reopen', sessionId, landing }`). Answer `opened`, or
+     `turn-gone` when the read found the session but not the turn.
+- **The landing goes to the destination tab,** never the source:
+  `WORKSHOP_LAND_ON_TURN { landing }`, posted to that tab once its session
+  is in place (a new tab after its first session state, as Branch's drafts
+  are; an owner tab at once). `landing` is a turn id, or `turn-gone`:
+  - a turn moves through the wrapped jump with a source of its own, so a
+    turn outside the window walks the Earlier Turns pages
+    (`loadThrough`); one past the jump's page cap opens the read-only
+    preview, as a bookmark's jump does; the turn takes focus;
+  - `turn-gone` opens at the end with the design's toast ("The message you
+    were sent to is no longer in this session, so it opened at the end.").
+- **Back in the source tab:** the chip's icon becomes a check and one line
+  under the row says what happened, in the design's words for each answer
+  (opened, revealed, turn gone, this room, and each can't-open reason).
+  Pressing again shows that tab again. **Nothing of it is saved** (the
+  design's Q3): the check and the line are the webview's, gone on reload.
 - **The webview's answers** are correlated by request id; the hook
   (`useWorkshopSavedSessionOpen`) persists nothing.
-- **Logs:** ids and outcomes (`opened`, `revealed`, `session-gone`,
-  `turn-gone`, `failed`); never a title.
+- **Logs:** ids and outcomes (`opened`, `revealed`, `this-room`,
+  `turn-gone`, `session-gone`, `session-busy`, `recovery-required`,
+  `ambiguous-session`, `failed`); never a title.
 
 ---
 
@@ -627,11 +681,12 @@ Every new owner joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
 | O5 | A session without a turn? | Allowed: "Open "Session title" in a new tab" (D12, D13). |
 
 Defaults the build session took (not owner questions), also in the epic
-README: the dropped frames kept on the turn (D4); the writer-facing phrase
-table (D1); `over-cap` and `extra` offer Dismiss only (D1); the helper's
-call kept off the reply's bill (D8); recall printing the saved message
-ref (D12); `names-this-room` and `ambiguous-session` as go-to reasons
-(D12).
+README: the dropped frames kept on the turn (D4); the helper's call kept
+off the reply's bill (D8); recall printing the saved message ref (D12);
+`ambiguous-session` as a go-to reason and the go-to side's `saved` mark
+(D12); the press's outcomes checked before any tab opens (D13). The
+writer-facing phrase table (D1) and the retry's drawing (D6) are the
+designs'.
 
 ## Slices
 
@@ -683,8 +738,9 @@ ref (D12); `names-this-room` and `ambiguous-session` as go-to reasons
   decode; recall's saved hit rows and saved bookmarks print the message
   ref.
 - **D13:** owner reveal lands; a new tab lands through Earlier Turns; a
-  gone turn opens at the end with its notice; a gone session answers and
-  leaves no tab; the webview never sends a session id.
+  gone turn opens at the end with its toast and answers `turn-gone`; each
+  can't-open reason answers and opens no tab; this room's own session
+  scrolls; the webview never sends a session id.
 
 ## Consequences
 
