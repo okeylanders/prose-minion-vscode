@@ -335,14 +335,27 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     && session.personaReplyReactionTarget(requestId) ? target : undefined;
   const highlightTarget = highlightChoice?.kind === 'approved' ? highlightChoice : undefined;
   const keepsHighlights = highlightTarget !== undefined && controls.highlights?.set !== undefined;
-  const kinds = { goTo: !!goTo?.target, highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };
+  // The bubble names only what landed (#71 H7): each kind from its own settlement, the counts the outcomes record
+  // carries, never the frames found. Whether the host writes the line at all still reads the frames found above.
+  const kinds = {
+    goTo: !!goTo?.target,
+    highlights: keepsHighlights,
+    memory: memory.proposals.length > 0,
+    fileEdits: fileEdits.proposals.length > 0,
+    todos: (todos.commit?.rows.length ?? 0) > 0,
+    locations: locations.card !== undefined,
+    passageSearch: passageSearch.card !== undefined,
+    categorySearch: categorySearch.card !== undefined
+  };
+  const landedAny = kinds.goTo || kinds.highlights || kinds.memory || kinds.fileEdits || kinds.todos || kinds.locations
+    || kinds.passageSearch || kinds.categorySearch;
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !trailers.categorySearch && !keepsHighlights && !goTo?.target,
+    only: hostLine && !landedAny,
     ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`

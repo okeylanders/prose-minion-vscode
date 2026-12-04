@@ -11,6 +11,7 @@ import type { InferenceCallEvidence, InferenceServiceTiers, LabeledContextBudget
 import type { ModelRunPreferences, ModelServiceTier, ModelReasoningEffort } from '../modelRunPreferences';
 import type { ModelScope } from '../configuration';
 import type { WorkshopBookmarkSummary } from './bookmarks';
+import type { WorkshopSearchedSummary } from './searched';
 import type { WorkshopHighlightPrompt } from './highlights';
 import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './reactions';
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
@@ -729,6 +730,11 @@ export interface WorkshopSessionSnapshot {
    * those whose bubble is outside `turns` (ADR 2026-11-03 D5).
    */
   bookmarks: WorkshopBookmarkSummary[];
+  /**
+   * The searches personas ran, from the whole ledger (ADR 2026-11-03 D11).
+   * Derived for the webview, never stored.
+   */
+  searched?: WorkshopSearchedSummary;
   /**
    * Reactions on the turns in `turns` (ADR 2026-11-07 D8), per turn the
    * writer's first. Display-safe; the stored entries never leave the host.
