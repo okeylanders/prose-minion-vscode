@@ -1,4 +1,4 @@
-import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopEffectiveModel, WorkshopRoomStart } from '@messages';
 import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
@@ -41,6 +41,7 @@ import type { WorkshopProjectMemoryWritePort } from '@handlers/domain/workshop/W
 import type { WorkshopProjectMemoryManagerPort } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopSessionDraftHelper } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type {
   WorkshopPinnedContextServices
@@ -233,7 +234,8 @@ export interface WorkshopSliceCompositionDependencies {
   /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the one gateway, built in extension.ts. */
   fileEditApply: FileEditApplyPort;
   /** The helper's memory drafts (ADR 2026-11-05 D5): the helper agent, built in extension.ts, and the setting that turns it off. */
-  memoryDrafts: WorkshopMemoryDraftPorts;
+  /** The helper and the setting, for the memory sheet's draft and the session sheets' (ADR 2026-11-05 amendment D7, D8). */
+  memoryDrafts: WorkshopHelperDraftPorts;
   /** Selected Text (ADR 2026-11-14 D11): the window's selection snapshots, built in extension.ts. */
   selectedText: WorkshopSelectedTextSnapshotsPort;
   /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in extension.ts. */
@@ -255,6 +257,11 @@ export interface WorkshopSliceCompositionDependencies {
  * WorkshopSliceComposition construction has completed. Persistence stays in
  * the dependency bundle rather than being re-exposed as pass-through effects.
  */
+/** The helper's drafts in the Workshop: one helper serves the memory sheet and the session sheets. */
+export interface WorkshopHelperDraftPorts extends WorkshopMemoryDraftPorts {
+  readonly helper: WorkshopMemoryDraftPorts['helper'] & WorkshopSessionDraftHelper;
+}
+
 export interface WorkshopSliceHostEffects {
   readEffectiveModel: () => WorkshopEffectiveModel;
   prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>;
@@ -289,6 +296,8 @@ export interface WorkshopSliceHostEffects {
    * when a read-in file was read, for the reader's "changed since".
    */
   findReadInRecord: WorkshopReadInRecordLookup;
+  /** The open room's start, in its own zone (session names, #3). */
+  roomStart: () => WorkshopRoomStart;
   disposeRoomSubscriptions: () => void;
   disposeActiveRoomRun: () => void;
 }

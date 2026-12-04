@@ -32,6 +32,7 @@ import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/Workshop
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WorkshopSavedTurnMemoryHandler } from '@handlers/domain/workshop/WorkshopSavedTurnMemoryHandler';
 import { WorkshopMemoryDraftHandler } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import { WorkshopSessionDraftHandler, workshopSessionDraftFactsOfState } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
 import { WorkshopLightboxTileHandler } from '@handlers/domain/workshop/WorkshopLightboxTileHandler';
 import { WorkshopSelectedTextHandler } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import { WorkshopPinnedContextHandler } from '@handlers/domain/workshop/WorkshopPinnedContextHandler';
@@ -98,6 +99,7 @@ export class WorkshopSliceComposition {
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
   private readonly savedTurnMemoryHandler: WorkshopSavedTurnMemoryHandler;
   private readonly memoryDraftHandler: WorkshopMemoryDraftHandler;
+  private readonly sessionDraftHandler: WorkshopSessionDraftHandler;
   private readonly lightboxTileHandler: WorkshopLightboxTileHandler;
   private readonly selectedTextHandler: WorkshopSelectedTextHandler;
   private readonly pinnedContextHandler: WorkshopPinnedContextHandler;
@@ -377,6 +379,18 @@ export class WorkshopSliceComposition {
     );
     // The helper's draft of a memory opened from a turn (Helper Agent Slice 2): it reads the turn itself and writes nothing.
     this.memoryDraftHandler = new WorkshopMemoryDraftHandler(memoryDrafts, session, bookmarkBrowser, postMessage, outputChannel);
+    // The helper's draft of a session's name and topics (#3, #18): it reads the room or a saved file and lands topics only by the machine rule.
+    this.sessionDraftHandler = new WorkshopSessionDraftHandler(memoryDrafts, {
+      readRoomRevision: () => session.readRoomRevision(),
+      // Reads that never throw while a run is active (the committed export does).
+      facts: () => workshopSessionDraftFactsOfState({
+        turns: session.readRoomLedger(),
+        todos: session.getSnapshot().todos,
+        scope: session.getScope(),
+        excerpt: session.getExcerpt()
+      }, host.roomStart()),
+      namedSessionId: () => sessionPersistence.openRoomIdentity().namedSessionId
+    }, sessionPersistence, postMessage, outputChannel);
     // The memory manager's own routes beside them (Slice 4b): listing, Always load in full, Delete, Open file and folder.
     this.projectMemoryManagerHandler = new WorkshopProjectMemoryManagerHandler(
       projectMemory,
@@ -508,6 +522,7 @@ export class WorkshopSliceComposition {
       this.createMutationRegistrar(router, 'WorkshopSavedTurnMemoryHandler')
     );
     this.memoryDraftHandler.registerRoutes(router);
+    this.sessionDraftHandler.registerRoutes(router);
     this.projectMemoryManagerHandler.registerRoutes(router);
     this.pinnedContextHandler.registerRoutes(
       router,
@@ -584,6 +599,7 @@ export class WorkshopSliceComposition {
     this.selectedTextHandler.dispose();
     this.bookmarkBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
+    this.sessionDraftHandler.dispose();
     this.passageSearchHandler.dispose();
     this.highlightHandler.dispose();
     this.host.disposeRoomSubscriptions();

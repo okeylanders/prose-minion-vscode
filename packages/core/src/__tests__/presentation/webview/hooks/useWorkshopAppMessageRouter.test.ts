@@ -17,6 +17,7 @@ const makeDeps = (): WorkshopAppMessageRouterDeps => ({
     handleStreamChunk: jest.fn(),
     handleStreamComplete: jest.fn()
   } as never,
+  sessionDraft: { handleDraftResult: jest.fn() } as never,
   workshopSessions: {
     handleSessionsData: jest.fn(),
     handleSessionActionResult: jest.fn(),

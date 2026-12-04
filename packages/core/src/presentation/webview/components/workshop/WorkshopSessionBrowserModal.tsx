@@ -29,7 +29,7 @@ import { SavedItemRow, type SavedItemRowControls } from '@components/fulltab/Sav
 import { relativeSessionTime } from '@utils/relativeSessionTime';
 import { groupSavedItems, groupSavedItemsByDate } from '@utils/savedItemGroups';
 import { WorkshopSessionRowSummary } from './sessionSummary/WorkshopSessionRowSummary';
-import { WorkshopSessionSummaryEditor } from './sessionSummary/WorkshopSessionSummaryEditor';
+import { WorkshopSessionSummaryEditor, type WorkshopSessionRowDraft } from './sessionSummary/WorkshopSessionSummaryEditor';
 
 interface WorkshopSessionBrowserModalProps {
   open: boolean;
@@ -54,6 +54,8 @@ interface WorkshopSessionBrowserModalProps {
   onRename: (sessionId: string, title: string) => void;
   /** Save summary from a row's editor (ADR 2026-12-04 D5): the topics only; the host decides who wrote them. */
   onDescribe?: (sessionId: string, topics: string) => void;
+  /** The helper's draft for a row's summary editor (ADR 2026-12-04 D7). */
+  summaryDraft?: WorkshopSessionRowDraft;
   onDuplicate: (sessionId: string) => void;
   onReveal: (sessionId: string) => void;
   onDelete: (sessionId: string) => void;
@@ -136,6 +138,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
   onOpen,
   onRename,
   onDescribe,
+  summaryDraft,
   onDuplicate,
   onReveal,
   onDelete,
@@ -239,6 +242,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
           query={query}
           onOpen={onOpen}
           onDescribe={onDescribe}
+          summaryDraft={summaryDraft}
           onDuplicate={(next) => onDuplicate(next.sessionId)}
           onReveal={onReveal}
           onRecover={onRecover}
@@ -281,6 +285,7 @@ interface SessionBrowserRowProps {
   query: string;
   onOpen: (session: WorkshopSessionSummary) => void;
   onDescribe?: (sessionId: string, topics: string) => void;
+  summaryDraft?: WorkshopSessionRowDraft;
   onDuplicate: (session: WorkshopSessionSummary) => void;
   onReveal: (sessionId: string) => void;
   onRecover?: (sessionId: string, title: string) => void;
@@ -297,6 +302,7 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
   query,
   onOpen,
   onDescribe,
+  summaryDraft,
   onDuplicate,
   onReveal,
   onRecover
@@ -382,6 +388,7 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
               session={session}
               disabled={disabled}
               saving={actionPending === 'describe'}
+              draft={summaryDraft}
               onSave={(topics) => { saved.current = topics.trim(); onDescribe(session.sessionId, topics); }}
               onCancel={closeSummary}
             />

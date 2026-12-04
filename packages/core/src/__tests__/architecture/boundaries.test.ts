@@ -97,6 +97,8 @@ const WORKSHOP_SAVED_TURN_MEMORY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedTurnMemoryHandler.ts';
 const WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopMemoryDraftHandler.ts';
+const WORKSHOP_SESSION_DRAFT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSessionDraftHandler.ts';
 const WORKSHOP_PROJECT_MEMORY_MANAGER_OWNER =
   'application/handlers/domain/workshop/WorkshopProjectMemoryManagerHandler.ts';
 const WORKSHOP_PINNED_CONTEXT_HANDLER_OWNER =
@@ -302,6 +304,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     owner: WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER,
     registration: 'direct',
     messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING']
+  },
+  // The helper's draft of a session's name and topics (ADR 2026-12-04 D7): it writes no file, so it waits on no gate.
+  {
+    owner: WORKSHOP_SESSION_DRAFT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_SESSION_DRAFT_REQUEST', 'WORKSHOP_SESSION_DRAFT_CANCEL']
   },
   // Slice 4b's manager routes change no room state (no receipt, no snapshot), so none waits on the gate.
   {
@@ -546,6 +554,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopReactionHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
+  'WorkshopSessionDraftHandler',
   'WorkshopSessionExportHandler',
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
@@ -2557,11 +2566,12 @@ describe('architectural boundaries', () => {
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
-    expect(expectedOwnerPairs).toHaveLength(118);
+    // Session Name Draft and Summary adds the helper's session draft, its request and cancel (direct).
+    expect(expectedOwnerPairs).toHaveLength(120);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(61);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(57);
+      .toHaveLength(59);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3292,6 +3302,7 @@ describe('architectural boundaries', () => {
       'selectedText.ts',
       'session.ts',
       'sessionDescription.ts',
+      'sessionDraft.ts',
       'sessionRecovery.ts',
       'settings.ts',
       'showVsTell.ts',

@@ -18,7 +18,7 @@ import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
-import type { WorkshopSessionChanges, WorkshopSessionDescription } from './sessionDescription';
+import type { WorkshopSessionChanges, WorkshopSessionDescription, WorkshopSessionDescriptionView } from './sessionDescription';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
 import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
@@ -1149,6 +1149,12 @@ export interface WorkshopSessionStatePayload {
    * beside it. The host always sends it; absent, the default name uses now.
    */
   roomStart?: WorkshopRoomStart;
+  /**
+   * The open room's summary (ADR 2026-12-04 D3; #18): its topics as the host
+   * holds them, and the changes derived from the full ledger. The Save sheet
+   * reads it; it is identity metadata, never part of the snapshot.
+   */
+  description?: WorkshopSessionDescriptionView;
   /** Pane-local question replayed on readiness. Never part of the saved room snapshot. */
   highlightPrompt?: WorkshopHighlightPrompt;
   session: WorkshopSessionSnapshot;

@@ -138,13 +138,19 @@ Before downgrading, back up the project’s `prose-minion/sessions/` folder, inc
 
 A saved session left mid-save, usually by a window that closed, reads **Recovery required** in Sessions, and saving or opening it says so. Close any other Prose Minion window on this workspace, then press **Recover…** on that notice or on the session's row and confirm. Recovery puts the saved session back and keeps any unsaved work as a session named "(local recovery)"; an older copy that a finished save already replaced is dropped. A session another window is writing reads busy until that window finishes.
 
+## Suggested session names
+
+When Save session or Export… opens on a room you have not named yet, and you and a persona have each said something, the helper suggests a name while you look: "Suggesting a name…" shows under the field. Its name keeps the file name and the date and puts a few words about the session between them, such as `alice-ch3.md - The Rabbit's watch runs backward - Nov 4, 2026`. If you have not touched the field, the suggestion replaces the default, still selected, so typing replaces it; **Undo** puts the default back. If you already typed, your name stays and the suggestion waits beside it with **Use it**. Save is available throughout: saving before the suggestion arrives keeps what is on screen. A named room suggests nothing on opening. The helper's model is **Helper model** in Settings, and **Helper drafts** on the Memory tab of Conversation settings turns these automatic suggestions off.
+
 ## Session summaries
 
 Each saved session can carry a summary: **Topics discussed**, what the session was about, and **Changes performed**, what it changed. Prose Minion lists the changes from the session's own records: file edits applied, to-dos added, completed or dismissed, project notes saved or updated, and passage or category searches run. No model writes them, and they are counted again at every save.
 
 **Open prior session…** shows each session's topics and changes under its name, and who wrote the topics. Search reads summaries too; a session found by its summary says **Matched in summary**, with the matching words marked. A session saved before summaries keeps its preview line until it is saved again.
 
-To write or change a session's topics, press **Edit the summary** on its row, type at most 600 characters, and press **Save summary**. Leaving the box does not save; **Cancel** or **Escape** leaves the summary as it was. Your own words are never replaced by a draft.
+**Save session** has a **Summary** section under the name. In an unnamed room with a conversation, the helper drafts **Topics discussed** from a few of the session's messages while the sheet is open; **Changes performed** is listed from the session's records at once. **Draft again** asks for a new draft, **Suggest a draft** asks for one beside your own words, and **Try again** follows a draft that failed. These buttons work even with Helper drafts off. A named room's topics say how many turns have passed since they were drafted, and **Draft again** refreshes them.
+
+To write or change a session's topics, press **Edit the summary** on its row, type at most 600 characters, and press **Save summary**. **Draft again** (or **Suggest a draft**) asks the helper to draft from the saved session. Leaving the box does not save; **Cancel** or **Escape** leaves the summary as it was. Your own words are never replaced by a draft: a draft beside them is shown as **The helper's draft**, with **Use this draft** and **Keep mine**.
 
 Personas see a session's topics when they look through past sessions: the session catalog shows them, and session search matches them. A room's own personas are not shown its summary.
 
