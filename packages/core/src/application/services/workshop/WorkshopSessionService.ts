@@ -13,6 +13,7 @@
  * cross the extension/webview boundary.
  */
 
+import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
 import {
   ContextSourceEntry,
   type PassageSearchUnsearchedReasons,
@@ -2112,6 +2113,28 @@ export class WorkshopSessionService {
       };
     }
     return cloneTurn(turn);
+  }
+
+  /**
+   * The writer dismissed a reply's dropped-trailer warning (ADR 2026-12-04
+   * D2): kept on the turn, in the room it was shown in. Never told to the
+   * persona; nothing else changes.
+   */
+  dismissTrailerWarning(roomRevision: number, turnId: string): 'dismissed' | 'room-changed' | 'no-turn' | 'no-warning' {
+    if (roomRevision !== this.roomRevision) {
+      return 'room-changed';
+    }
+    const turn = this.turnLedger.find(turnId);
+    if (!turn) {
+      return 'no-turn';
+    }
+    if (!workshopTrailerWarningView(turn)) {
+      return 'no-warning';
+    }
+    this.turnLedger.update(turnId, (stored) => {
+      stored.trailerWarningDismissed = true;
+    });
+    return 'dismissed';
   }
 
   /** Placement reads the live editor after adoption. Store its counts before the reply is announced or saved. */

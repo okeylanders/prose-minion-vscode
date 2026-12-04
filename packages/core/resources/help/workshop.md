@@ -166,6 +166,14 @@ The card shows the category, places, number of planned calls and an approximate 
 
 When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
+## When a persona's request doesn't go through
+
+A persona asks for things by writing a request at the end of its reply: a passage or category search, a suggested file edit, a memory note, a context-path suggestion, a to-do change, a link to a message, or highlights. When Prose Minion can't use one, the reply says only what did land, and a warning appears under it, centered, such as "**Jill's passage search couldn't run:** it named a group that isn't one of your context groups." A reply that dropped several requests lists each kind on its own line, and counts come first when some landed: "2 of Jill's 3 suggested edits couldn't be shown". A request whose tag is misspelled, such as one written without its `prose-minion` prefix, counts as one that couldn't be read. A dropped reaction never warns.
+
+The warning names no group, file or quoted text: only what kind of request it was and why it couldn't be used. The persona is told what happened with your next message, as before.
+
+Press **Dismiss** to remove the warning. Nothing is left behind, and the persona isn't told. Once you've sent another message, the warning says the persona was told with it. If the kind of request was turned off, it says where to turn it on. If the persona has left the conversation, it says that too.
+
 ## Highlight passages in the excerpt file
 
 To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.

@@ -397,7 +397,10 @@ describe('host-only: the projections never carry it (D13)', () => {
     const posted = workshopTurnForWebview(stored);
     expect(posted).not.toHaveProperty('trailerOutcomes');
     const { trailerOutcomes: _record, ...rest } = stored;
-    expect(posted).toEqual(rest);
+    // The record never leaves; the writer's warning is derived from it instead (ADR 2026-12-04 D1): codes and counts only.
+    const { trailerWarning, ...postedRest } = posted;
+    expect(postedRest).toEqual(rest);
+    expect(trailerWarning).toEqual({ rows: [{ kind: 'memory', kept: 2, reasons: [{ reason: 'malformed', count: 1 }] }], retry: 'offered' });
     // The host's own copy is untouched.
     expect(stored.trailerOutcomes).toEqual({ memory: { cards: 2, dropped: [{ reason: 'malformed', count: 1 }] } });
   });

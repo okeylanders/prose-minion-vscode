@@ -21,6 +21,7 @@ import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
 import { Icon, type IconName } from '@components/shared/Icon';
+import { WorkshopTrailerWarning, type WorkshopTrailerWarningControls } from './trailerWarning/WorkshopTrailerWarning';
 import { MarkdownRenderer } from '@components/shared/MarkdownRenderer';
 import {
   WorkshopPersonaId,
@@ -135,6 +136,8 @@ interface WorkshopTurnBubbleProps {
   reactions?: WorkshopReactionControls;
   /** The footer's edit-offer chips, and the press's and answer's lines (ADR 2026-11-10 U1–U4). */
   editOffers?: WorkshopEditOfferControls;
+  /** The warning under a reply whose trailers were dropped, and its Dismiss (ADR 2026-12-04 D1, D2). */
+  trailerWarning?: WorkshopTrailerWarningControls;
 }
 
 /**
@@ -426,7 +429,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   memory,
   fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, onHighlightAction,
   reactions,
-  editOffers
+  editOffers,
+  trailerWarning
 }) => {
   const memoryAction = workshopSaveToMemoryAction(turn, memory);
   const modelText = workshopTurnModelLabel(turn.model, modelLabel);
@@ -885,6 +889,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {replyFoot}
         </div>
       )}
+      {turn.trailerWarning && <WorkshopTrailerWarning turn={turn} view={turn.trailerWarning} controls={trailerWarning} />}
       {quickActionToolId && (
         <WorkshopQuickActionBar
           toolId={quickActionToolId}

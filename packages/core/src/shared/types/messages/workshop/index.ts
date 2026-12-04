@@ -25,6 +25,7 @@ export * from './memoryDraft';
 export * from './projectMemoryManager';
 export * from './fileEdits';
 export * from './editOffers';
+export * from './trailerWarning';
 export * from './pinnedContext';
 export * from './settings';
 export * from './context';

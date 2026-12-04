@@ -224,6 +224,8 @@ import {
   WorkshopFileEditExtensionMessage,
   WorkshopEditOfferWebviewMessage,
   WorkshopEditOfferExtensionMessage,
+  WorkshopTrailerWarningWebviewMessage,
+  WorkshopTrailerWarningExtensionMessage,
   WorkshopSaveTurnToMemoryMessage,
   WorkshopSaveSavedTurnToMemoryMessage,
   WorkshopMemoryCreateMessage,
@@ -449,6 +451,7 @@ export type WebviewToExtensionMessage =
   | WorkshopMemoryProposalActionMessage
   | WorkshopFileEditWebviewMessage
   | WorkshopEditOfferWebviewMessage
+  | WorkshopTrailerWarningWebviewMessage
   | WorkshopSaveTurnToMemoryMessage
   | WorkshopSaveSavedTurnToMemoryMessage
   | WorkshopMemoryCreateMessage
@@ -590,6 +593,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopMemoryWriteResultMessage
   | WorkshopFileEditExtensionMessage
   | WorkshopEditOfferExtensionMessage
+  | WorkshopTrailerWarningExtensionMessage
   | WorkshopTodoStatusUndoResultMessage
   | WorkshopLocationsProposalResultMessage
   | WorkshopPassageSearchExtensionMessage

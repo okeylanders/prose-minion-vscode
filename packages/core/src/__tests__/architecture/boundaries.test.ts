@@ -105,6 +105,8 @@ const WORKSHOP_FILE_EDIT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopFileEditHandler.ts';
 const WORKSHOP_EDIT_OFFER_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEditOfferHandler.ts';
+const WORKSHOP_TRAILER_WARNING_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerWarningHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -346,6 +348,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_EDIT_OFFER_ACTION']
   },
+  // Dismiss on a dropped trailer's warning, behind the gate (ADR 2026-12-04 D2).
+  {
+    owner: WORKSHOP_TRAILER_WARNING_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_DISMISS_TRAILER_WARNING']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -550,6 +558,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
   'WorkshopTodoHandler',
+  'WorkshopTrailerWarningHandler',
   'WorkshopWidgetHostHandler'
 ] as const;
 
@@ -2556,9 +2565,10 @@ describe('architectural boundaries', () => {
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
-    expect(expectedOwnerPairs).toHaveLength(117);
+    // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
+    expect(expectedOwnerPairs).toHaveLength(118);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(60);
+      .toHaveLength(61);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(57);
     expect(duplicateLedgerEntries).toEqual([]);
@@ -3294,6 +3304,7 @@ describe('architectural boundaries', () => {
       'showVsTell.ts',
       'standingDirectives.ts',
       'todoStatus.ts',
+      'trailerWarning.ts',
       'widgets.ts'
     ]);
     expect(ownedTests.filter((file) => !fs.existsSync(path.join(testRoot, file)))).toEqual([]);

@@ -91,7 +91,7 @@ import {
   type WorkshopReplyNoFileEditControl
 } from '@/utils/workshopNoFileEditProtocol';
 import {
-  findWorkshopReplyTrailerFrames,
+  findWorkshopReplyTrailerFramesFolded,
   removeWorkshopReplyTrailerFrames,
   workshopReplyTrailerFramesAtTail,
   workshopReplyTrailerStructureRejection,
@@ -328,7 +328,8 @@ export function extractWorkshopReplyControls(
   reply: string,
   options: WorkshopReplyControlsOptions
 ): WorkshopReplyControls {
-  const frames = findWorkshopReplyTrailerFrames(reply, TRAILER_TAGS);
+  // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
+  const frames = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
   if (frames.length === 0) {
     return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS };
   }

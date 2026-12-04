@@ -200,3 +200,20 @@ export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes):
       : {})
   };
 }
+
+/**
+ * `trailerWarningDismissed` (ADR 2026-12-04 D2): the writer dismissed the
+ * reply's warning. Optional, additive and exact: `true`, on a host or guest
+ * reply that holds `trailerOutcomes`, and nowhere else. No `schemaVersion`
+ * bump (ADR 2026-07-30); an older build's strict reader refuses the key.
+ */
+export function assertWorkshopTrailerWarningDismissedShape(
+  value: unknown,
+  path: string,
+  turn: { readonly role?: unknown; readonly participant?: unknown; readonly trailerOutcomes?: unknown }
+): void {
+  if (value !== true || turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+    || turn.trailerOutcomes === undefined) {
+    shapeError(path, 'true, on a persona reply that holds trailer outcomes');
+  }
+}

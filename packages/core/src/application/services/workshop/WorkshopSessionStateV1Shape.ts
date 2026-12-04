@@ -75,7 +75,7 @@ import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRe
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
-import { assertWorkshopTrailerOutcomesShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
+import { assertWorkshopTrailerOutcomesShape, assertWorkshopTrailerWarningDismissedShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
 import { assertWorkshopTodoClosedByShape, assertWorkshopTodoStatusChangesShape } from '@/application/services/workshop/session/WorkshopTodoStatusRecords';
 import type {
   WorkshopSessionStateV1
@@ -650,6 +650,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'reactionDelivery',
       // What became of a reply's trailers (ADR 2026-11-17 D13; additive, host-only).
       'trailerOutcomes',
+      // The writer dismissed its warning (ADR 2026-12-04 D2; additive).
+      'trailerWarningDismissed',
       // A persona's to-do receipt (ADR 2026-11-19 D8; additive).
       'todoStatusChanges',
       // A persona's context-paths card (ADR 2026-11-19 D27; additive).
@@ -767,6 +769,9 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   }
   if (turn.trailerOutcomes !== undefined) {
     assertWorkshopTrailerOutcomesShape(turn.trailerOutcomes, `${path}.trailerOutcomes`, turn);
+  }
+  if (turn.trailerWarningDismissed !== undefined) {
+    assertWorkshopTrailerWarningDismissedShape(turn.trailerWarningDismissed, `${path}.trailerWarningDismissed`, turn);
   }
   if (turn.locationsProposal !== undefined) {
     assertWorkshopLocationsProposalShape(turn.locationsProposal, `${path}.locationsProposal`, turn);
