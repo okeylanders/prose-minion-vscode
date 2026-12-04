@@ -382,7 +382,13 @@ export class WorkshopSliceComposition {
     // The helper's draft of a session's name and topics (#3, #18): it reads the room or a saved file and lands topics only by the machine rule.
     this.sessionDraftHandler = new WorkshopSessionDraftHandler(memoryDrafts, {
       readRoomRevision: () => session.readRoomRevision(),
-      facts: () => workshopSessionDraftFactsOfState({ ...session.exportCommittedState(), turns: session.readRoomLedger() }, host.roomStart()),
+      // Reads that never throw while a run is active (the committed export does).
+      facts: () => workshopSessionDraftFactsOfState({
+        turns: session.readRoomLedger(),
+        todos: session.getSnapshot().todos,
+        scope: session.getScope(),
+        excerpt: session.getExcerpt()
+      }, host.roomStart()),
       namedSessionId: () => sessionPersistence.openRoomIdentity().namedSessionId
     }, sessionPersistence, postMessage, outputChannel);
     // The memory manager's own routes beside them (Slice 4b): listing, Always load in full, Delete, Open file and folder.

@@ -318,6 +318,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     onRoomReplaced: jest.fn((listener: Parameters<WorkshopOpenRoomInstance['subscribe']>[0]) => roomInstance.subscribe(listener)),
     rewindTo: jest.fn(),
     openRoomIdentity: jest.fn().mockReturnValue({ sessionId: 'current', title: 'Current Room' }),
+    roomDescription: jest.fn(() => undefined),
     branchFrom: jest.fn(),
     saveNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Saved Room' }),
     list: jest.fn().mockResolvedValue({

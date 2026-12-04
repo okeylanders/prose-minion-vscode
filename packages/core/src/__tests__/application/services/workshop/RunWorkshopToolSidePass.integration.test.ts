@@ -190,6 +190,7 @@ describe('RunWorkshopToolSidePass — handler to agent engine', () => {
       }),
       {
         openRoomIdentity: () => ({ sessionId: 'current-room', title: 'Current room' }),
+        roomDescription: () => undefined,
         availability: jest.fn().mockReturnValue({
           available: true,
           rootPath: '/workspace',

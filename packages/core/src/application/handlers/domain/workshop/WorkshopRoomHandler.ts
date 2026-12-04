@@ -140,6 +140,7 @@ import {
   WorkshopSessionStateMessage,
   WorkshopRoomStart,
   WorkshopSessionDescriptionView,
+  WorkshopSessionSnapshot,
   WorkshopSessionSaveStatusMessage,
   WorkshopToolId,
   WorkshopPersonaId,
@@ -2005,7 +2006,7 @@ export class WorkshopRoomHandler {
         session,
         effectiveModel,
         roomStart: this.roomStart(),
-        description: this.roomDescriptionView(),
+        description: this.roomDescriptionView(snapshot.todos),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),
@@ -2027,11 +2028,12 @@ export class WorkshopRoomHandler {
   }
 
   /** The open room's topics and its changes, derived from the full ledger at every post (ADR 2026-12-04 D3). */
-  private roomDescriptionView(): WorkshopSessionDescriptionView {
+  // Reads that never throw mid-run: the full ledger and the snapshot's to-dos, never the committed export.
+  private roomDescriptionView(todos: WorkshopSessionSnapshot['todos']): WorkshopSessionDescriptionView {
     const topics = this.sessionPersistence.roomDescription()?.topics;
     const changes = workshopSessionChanges({
       turns: this.session.readRoomLedger(),
-      todos: this.session.exportCommittedState().todos,
+      todos,
       startedAt: this.roomStart().startedAt
     });
     return { ...(topics ? { topics: { ...topics } } : {}), changes };
