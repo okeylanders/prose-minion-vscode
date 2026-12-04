@@ -4,9 +4,8 @@
  * useWorkshopTodoBrowser (ADR 2026-12-04 D3, D4, D7): opening reads the first
  * page; pages accumulate by the host's cursor and only the pending answer is
  * taken; a change waits, then lands with Undo and stays shown; a refusal says
- * why, with Try again where it helps; Undo names the change; a reveal no tab
- * answers opens the session here; the room changing starts over; only the
- * Show filter persists. *Alice*, made-up ids.
+ * why, with Try again where it helps; Undo names the change; the room changing
+ * starts over; only the Show filter persists. *Alice*, made-up ids.
  */
 
 import { act, renderHook } from '@testing-library/react';
@@ -131,17 +130,6 @@ describe('useWorkshopTodoBrowser', () => {
 
     act(() => hook.result.current.handleTodoScreenResult(result(sent(MessageType.WORKSHOP_TODO_SCREEN_CHANGE)[1].payload.requestId, 'busy')));
     expect(hook.result.current.rows.get('s-1/c')).not.toHaveProperty('retry');
-  });
-
-  it('opens a session here when no tab answers a reveal', () => {
-    const { hook, sent } = setup();
-    const [item] = savedTodoItems([{ sessionId: 's-1', title: 'Croquet', savedAt: 'x', openInTab: true, todos: [todo('c')] }]);
-    const otherwise = jest.fn();
-    act(() => hook.result.current.revealAt(item, otherwise));
-    const [reveal] = sent(MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT);
-    expect(reveal.payload).toEqual({ requestId: expect.any(String), sessionId: 's-1', turnId: 'turn-c' });
-    act(() => hook.result.current.handleTodoScreenResult(result(reveal.payload.requestId, 'not-open')));
-    expect(otherwise).toHaveBeenCalledTimes(1);
   });
 
   it('starts over when the room changes under the open screen, and cancels on close', () => {

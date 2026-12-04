@@ -6,7 +6,8 @@
  * - Complete, Dismiss and Reopen change the open room through its gate, with
  *   Undo; a saved session through the write port; a session another tab has
  *   open through that tab's room, never the file;
- * - a reveal names the tab that has the session open, or says none does.
+ * - the saved-item screen's reveal shows a message (or part) in the tab that has
+ *   the session open, or says none does.
  * Logs carry ids and outcomes, never a to-do's text. *Alice*, made-up ids.
  */
 
@@ -24,14 +25,15 @@ function pagerStub() {
   return { pager, pending };
 }
 
-function screenRoom(options: { roomId?: string; openRooms?: WorkshopOpenRoomTodos; saved?: FakeSavedSessionTodos } = {}) {
+function screenRoom(options: { roomId?: string; openRooms?: WorkshopOpenRoomTodos; saved?: FakeSavedSessionTodos; revealWorkshopRoom?: (roomId: string) => boolean } = {}) {
   const { session, todos } = roomWithTodos(2);
   const { pager, pending } = pagerStub();
   const openRooms = options.openRooms ?? new WorkshopOpenRoomTodos();
   const harness = createWorkshopRouteTestHarness({
     session,
     savedScreens: { roomId: options.roomId ?? 'room-a', pager, openRooms },
-    ...(options.saved ? { savedSessionTodos: options.saved } : {})
+    ...(options.saved ? { savedSessionTodos: options.saved } : {}),
+    ...(options.revealWorkshopRoom ? { revealWorkshopRoom: options.revealWorkshopRoom } : {})
   });
   harness.postMessage.mockClear();
   return { ...harness, todos, pending, openRooms };
@@ -159,9 +161,28 @@ describe('the To-dos screen’s changes', () => {
     expect(openRooms.actorFor('room-b')).toBeUndefined();
   });
 
-  it('says no tab has a session open when none does', async () => {
+  it('shows a saved session’s message, or a part of it, in the tab that has it open', async () => {
+    const openRooms = new WorkshopOpenRoomTodos();
+    const revealWorkshopRoom = jest.fn(() => true);
+    const owner = screenRoom({ roomId: 'room-b', openRooms, revealWorkshopRoom });
+    owner.persistence.openRoomIdentity.mockReturnValue({ sessionId: 'live-b', title: 'Alice', namedSessionId: 'alice-1' });
+    const asker = screenRoom({ roomId: 'room-a', openRooms });
+    (asker.persistence.otherNamedSessionOwner as jest.Mock).mockReturnValue('room-b');
+
+    await asker.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', sessionId: 'alice-1', turnId: 'turn-1', part: 1 }) as never);
+    expect(owner.posted(MessageType.WORKSHOP_REVEAL_TURN).map((entry) => entry.payload)).toEqual([{ turnId: 'turn-1', part: 1 }]);
+    expect(revealWorkshopRoom).toHaveBeenCalledWith('room-b');
+    expect(asker.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([{ requestId: 'r-1', revealed: true }]);
+  });
+
+  it('says no tab has a session open when none does, and refuses a malformed part', async () => {
     const room = screenRoom();
-    await room.router.route(message(MessageType.WORKSHOP_TODO_SCREEN_REVEAL_AT, { requestId: 'r-1', sessionId: 'alice-1', turnId: 'turn-1' }) as never);
-    expect(results(room.posted)).toEqual([{ requestId: 'r-1', outcome: 'not-open', message: 'That session isn’t open in another tab.' }]);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-2', sessionId: 'alice-1', turnId: 'turn-1', part: -1 }) as never);
+    expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([
+      { requestId: 'r-1', revealed: false },
+      { requestId: 'r-2', revealed: false }
+    ]);
+    expect(room.posted(MessageType.WORKSHOP_REVEAL_TURN)).toEqual([]);
   });
 });
