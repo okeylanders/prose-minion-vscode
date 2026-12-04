@@ -18,6 +18,6 @@
 
 | Where | Default | Why |
 |---|---|---|
-| Slice 2: the full tabs' button tokens | Mapped to the frame's coral accent (`--pm-accent`, `--pm-accent-hi`, white text); VS Code's button colors are not read | The full tabs are pinned warm dark with no follow mode (`tokens.css`), so there is no theme to follow. The sidebar's pinned palette maps them the same way. |
+| Slice 2: the full tabs' button tokens | Mapped to the frame's coral accent (`--pm-accent`, `--pm-accent-hi`), with the frame's dark ink (`--pm-inset`) as the label; VS Code's button colors are not read | The full tabs are pinned warm dark with no follow mode (`tokens.css`), so there is no theme to follow. White labels on the coral were 3.40:1 (2.74:1 hovered), under 4.5:1 (PR #398 review P2); the ink is 5.32:1 and 6.60:1, held by a test. |
 | Slice 2: the guard test | `sharedRuleTokens.test.ts` covers `.settings-button`'s rules and `contextPathsSuggestion.css`, the rules the two cards share with the sidebar | It stays small. Telling which other rules are shared would need a component-to-stylesheet map. |
 | Slice 2: `passageSearch.css` | The progress bar's `var(--pm-primary, var(--pm-accent))` workaround becomes `var(--pm-primary)` | Both frames define it now. |
