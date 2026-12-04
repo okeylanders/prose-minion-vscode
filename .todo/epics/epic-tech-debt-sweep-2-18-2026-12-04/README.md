@@ -8,7 +8,7 @@
 
 | # | Slice | Note | Branch | State |
 |---|---|---|---|---|
-| 1 | The Lightbox passage tests stop failing CI on timing | [note](../../tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (closes its two predecessors) | `fix/lightbox-passages-clock-test` → `release/v2.18.0` | Not started |
+| 1 | The Lightbox passage tests stop failing CI on timing | [note](../../archive/tech-debt/2026-11-19-lightbox-passages-wall-clock-test.md) (closes its two predecessors) | `fix/lightbox-passages-clock-test` → `release/v2.18.0` | PR open |
 | 2 | The full tabs define the button tokens the two Workshop cards read | [note](../../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md) | `sprint/debt-02-card-button-tokens` | Not started |
 | 3 | Lexical Gravity stops logging a rejected reply's text | [note](../../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md) | `sprint/debt-03-lexical-gravity-logs` | Not started |
 | 4 | A send refused by the session gate gives its draft back | [note](../../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md) | `sprint/debt-04-gated-send-draft` | Not started |

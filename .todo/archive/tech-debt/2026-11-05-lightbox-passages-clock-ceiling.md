@@ -1,6 +1,6 @@
 # LightboxPassages "one long row" is bounded by a clock
 
-**Status:** Open
+**Status**: ✅ RESOLVED (2026-12-04, `fix/lightbox-passages-clock-test`): the `one long row` tests count the cut's reads of instance bounds (`countLightboxPassageWork`, throwing past 16 per instance) and read no clock; a quadratic revert throws at the limit.
 **Priority:** Low
 **Found:** 2026-11-05, during Project Memory Slice 6b's full-suite runs.
 
