@@ -1,59 +1,98 @@
-# Feature #71: The Helper Repairs a Persona's Failed Tool Call
+# Feature #71: A Dropped Trailer Shows in the Thread, and the Helper Repairs Failed Requests
 
 **Date Identified:** 2026-12-04
-**Status:** Idea. Medium. H1 decided (Okey, 2026-12-04, with Ada's lean); H2–H6 are Ada's leans, open. A helper task under ADR 2026-11-05 (one more policy), plus one engine seam.
-**Priority:** Medium
-**Origin:** Okey, 2026-12-04: "helper agent is expanded to allow a persona to correct a tool call. I noticed some models were occasionally having trouble calling passage search, opening a file, etc, even after several turns of me telling it that it failed. It'd be cool if the persona could pass its attempt to the helper agent and it passes back the correct request with commentary."
+**Status:** Idea. Medium. H1a, H1b and the trailer warning's shape decided by Okey on 2026-12-04; H2–H10 are Ada's leans, open. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
+**Priority:** Medium. Okey has seen this in use with Passage Search: the persona says "I'm running the passage search now…" and nothing happens.
+**Origin:** Okey, 2026-12-04:
+
+> helper agent is expanded to allow a persona to correct a tool call. I noticed some models were occasionally having trouble calling passage search, opening a file, etc, even after several turns of me telling it that it failed. It'd be cool if the persona could pass its attempt to the helper agent and it passes back the correct request with commentary.
+
+> trailers are the most problematic bc nothing happens and persona talk like something happened so the user is confused.. example: "im running the passage search now.." and that's it. I think if a trailer is dropped (i know that's the end of the turn) the user should see a warning and button(s) in the chat maybe centered that asks the model to try again (helper agent data included) or dismiss. if tried again, and only trailer response just append to original bubble without all the retries and asks on the screen.. if the model also chats with the retry then just show new bubbles.
 
 ## What exists (checked on `release/v2.18.0`)
 
-- **Two kinds of request can fail, and they fail differently:**
-  - **A capability call** (`resource.read`, `transcript.search`, …) is checked by `WorkshopCapabilityXmlCodec`. A rejected call takes the engine's correction path (`AgentRunEngine.recoverInvalidRequest`): the persona gets `capability.invalidRequestInstruction(rejection)`, fixed host words, and tries again, up to `maxCorrectionTurns`. Then the reply ends with "The assistant could not complete its tool request…".
-  - **A trailer** (Passage Search's `<prose-minion-passage-search>`, file edits, highlights…) is settled when the reply commits. A bad frame is dropped and counted, and the persona hears it the next turn through `<workshop-trailer-outcomes>`, as a closed reason.
-- **A call can also pass the codec and still miss:** a path or group the catalog doesn't have ("opening a file"). That's a refusal in the result, not a rejection.
-- **The helper agent** runs small model jobs as policies (`HELPER_TASK_POLICIES`: `memory-draft`, `project-locations`). It proposes and never writes, has no tools, and decodes its reply exactly. It runs on the cheap `helper` model scope.
+- **Two kinds of request fail, and they fail differently:**
+  - **A capability call** (`resource.read`, `transcript.search`, …) fails *inside* the run. `WorkshopCapabilityXmlCodec` rejects it, and the engine's correction path (`AgentRunEngine.recoverInvalidRequest`) sends fixed host words (`invalidRequestInstruction`) and lets the persona try again, up to `maxCorrectionTurns`. The writer sees only a delay, or at the end "The assistant could not complete its tool request…".
+  - **A trailer** (Passage Search, Category Search, file edits, memory notes, context paths, to-do status, go-to, highlights) fails *after* the run. It's settled when the reply commits; a bad frame is dropped and counted in `trailerOutcomes`, which the webview never sees (`workshopTurnForWebview` strips it). The persona hears of it only in its next message (`<workshop-trailer-outcomes>`), and only if the writer sends one.
+- **Worse than silence: the bubble can claim a dropped trailer happened.** A reply whose only content was a trailer gets a host line (`workshopTrailersOnlyReplyLine`). For Passage Search, Category Search, file edits, memory, context paths and to-dos, the line is chosen from the frames *found*, not the ones kept (`WorkshopRunCompletion`, `kinds`). So a reply that was only a dropped Passage Search frame reads "Asked for a passage search." with no card. Reactions, go-to and highlights already name only what landed.
+- **A misspelled tag is never found.** The extractor matches exact trailer names only (`findWorkshopReplyTrailerFrames`), so `<prose-minion-passage_search>` or `<passage-search>` is neither a card nor a drop: nothing tells anyone.
+- **A trailer written as a call** (`<prose-minion-tool-call>` with an operation like `passage.search`) is a capability rejection, an unknown operation, and gets the generic correction words, which don't say Passage Search is a trailer.
+- **The helper agent** runs small model jobs as policies (`HELPER_TASK_POLICIES`: `memory-draft`, `project-locations`). It proposes and never writes, has no tools, decodes its reply exactly, and runs on the cheap `helper` model scope.
 
 ## Idea
 
-1. **When a request fails, the host asks the helper for a corrected one** (H1):
-   - **A rejected capability call:** before the correction turn, so the correction message carries "A corrected request, checked by the host:" with the call, then a one-line "What changed", under the existing host words.
-   - **A dropped trailer frame:** the next turn's `<workshop-trailer-outcomes>` line for that frame carries the corrected trailer the same way.
-2. **The helper's suggestion is checked by the production codec** before the persona sees it (H2). One that doesn't decode is never shown; the persona gets today's words alone.
-3. **The persona sends it, never the host** (H3). The call stays the persona's own: the helper may have picked a different group or file, and "What changed" says so.
-4. **Wrong names are fixed by host code first, no model** (H4): a path or group the catalog doesn't have gets "Did you mean…" with the nearest configured names, computed deterministically. The helper handles form: the XML, fields, attributes, the operation's grammar.
-5. **What the helper is given:** the failed text (bounded), the codec's reason, that operation's or trailer's grammar section from its prompt file, and for name faults the nearest names host code found. Never file contents, the conversation or the writer's text.
-6. **Okey's version, a persona asks for it** (H5): a `repair.call` operation (name open) the persona can send its attempt to, getting the corrected call and commentary as evidence. Useful when the persona knows it's stuck. But a model that can't form a Passage Search trailer may also fail to form this call, so the automatic path comes first.
-7. **Logs** carry the operation, the fault kind and the outcome (suggested, not decodable, not needed), never the text.
+### Slice 1: a dropped trailer shows in the thread (Okey's design)
+
+1. **The bubble names only what landed** (H7). A dropped frame no longer earns "Asked for a passage search." or "Proposed an edit to a project file." The host line is chosen from what was kept, as reactions, go-to and highlights already are; a reply of nothing kept reads "Replied without a message." Retained history keeps the reply's intent, as today.
+2. **A warning under the reply, centered** (H1b), like the thread's other host lines: what didn't work, in host words ("Jill's passage search couldn't run: "drafts" isn't one of your context groups."), with **Try again** and **Dismiss**.
+   - Derived from the reply's `trailerOutcomes`, never stored: the webview gets a display view (the kind, counts and the reason's fixed phrase from `workshopTrailerOutcomeWords`), never the frame's text.
+   - **Which kinds warn** (H8): every kind that would have made a card or a change, so all but reactions. A dropped reaction stays silent.
+3. **Try again** is the writer's press, a directed run (`WorkshopDirectedRun`'s third kind, beside an edit offer's press and results delivery). The persona is asked again with the helper's data:
+   - the dropped frame as the persona wrote it (bounded), and the host's reason;
+   - host-computed "Did you mean…" names for an unknown group or file (H4);
+   - the helper's corrected trailer, checked by the production codec and settlement (H2), with a one-line "What changed".
+4. **How the answer draws** (Okey's rule):
+   - **Trailers only:** the card lands in the original bubble. The ask and the retry turn don't draw.
+   - **Trailers and prose:** new bubbles, as any reply.
+   - **Dropped again:** the warning comes back under the reply, Try again included. Each press is one attempt; there is no automatic retry.
+   - **Stored honestly:** the ask and the answer are their own turns in the ledger, so Rewind, retained history and the provider conversation stay true; only the drawing merges, as a split reply's parts are drawn. Transcript export shows one event line for the retry.
+5. **Try again is offered while the reply is the room's latest** (H9). Once the writer sends something else, the warning keeps only Dismiss, and the persona hears of the drop in that next message, as today. A drop no retry can fix (the feature's setting is off) offers only Dismiss.
+6. **Dismiss** is the writer's answer, kept on the turn, optional and exact (no `schemaVersion` bump), and never told to the persona.
+7. **Misspelled tags count as drops** (H10): a tag at the tail whose name folds (case, `-`, `_`, the `prose-minion` prefix) to a trailer's name is recorded as that kind's `malformed`, so it warns too.
+
+### Slice 2: failed tool calls, automatically (H1a)
+
+8. **A rejected capability call:** the correction turn the persona already gets carries "A corrected request, checked by the host:" with the call and a one-line "What changed", under the existing host words. No turn of its own; the writer still sees only the delay.
+9. **A trailer written as a call:** when the unknown operation names a trailer kind (`passage.search`, `file.edit`, …), host code says it's a trailer and shows that trailer's form, with no model call.
+
+### Slice 3: the persona asks (H5)
+
+10. **Okey's first version:** a persona-callable operation (name open) that sends its own attempt to the helper and gets back the corrected request with commentary, as evidence. Second to the automatic paths, since a model that can't form a trailer may not form this call either.
+
+### Every slice
+
+- **What the helper is given:** the failed text (bounded), the codec's or settlement's reason, that operation's or trailer's grammar section from its prompt file, and the names host code found. Never file contents, the conversation or the writer's text.
+- **Logs** carry the kind, the reason, the outcome (suggested, not decodable, not needed) and counts, never the frame's text.
 
 ## Decisions
 
 | # | Question | Decision or lean |
 |---|---|---|
-| H1 | Automatic, or the persona asks? | **Decided (Okey, 2026-12-04, with Ada's lean):** automatic on the first rejection of a call, and on a dropped trailer, since the models that need it most are the ones least able to ask. H5's persona-invoked call is a second slice. |
-| H2 | Can a suggestion reach the persona unchecked? | No. It must decode through the same codec the real request goes through. |
-| H3 | Does the host run the corrected call itself? | No. The persona resends it, so every call stays the persona's, and a changed file or group is its choice. |
-| H4 | Model for names? | No. Nearest configured names by host code ("Did you mean chapters/ch07.md?"). The helper only fixes form. |
+| H1a | Tool calls: automatic, or the persona asks? | **Decided (Okey, 2026-12-04, with Ada's lean):** automatic, inside the correction turn the run already takes. |
+| H1b | Trailers: how does a drop reach anyone? | **Decided (Okey, 2026-12-04):** a centered warning in the thread with Try again (helper data included) and Dismiss. A trailer-only retry lands in the original bubble with the asks hidden; a retry with prose draws new bubbles. (Ada's first lean, the correction riding the next message's outcomes frame, only reached the persona once the writer wrote again and left the writer seeing nothing.) |
+| H2 | Can a suggestion reach the persona unchecked? | No. It must decode through the same codec, and a trailer pass the same settlement, as the real request. |
+| H3 | Does the host run a corrected request itself? | No. The persona sends it, so every request stays the persona's, and a changed file or group is its choice. |
+| H4 | A model for names? | No. Nearest configured names by host code ("Did you mean chapters/ch07.md?"). The helper fixes form. |
 | H5 | Name of the persona-invoked operation | Open; not `help.*`, which is the Prose Minion help reference. |
-| H6 | A setting? | On by default, with `proseMinion.workshop.toolCallRepair` (`auto`, `off`), since it's one small call on the helper's cheap model per failure. |
+| H6 | A setting? | `proseMinion.workshop.toolCallRepair` (`auto`, `off`), on by default, for the helper's part: one small call on the helper's model per failure. The warning itself has no setting. |
+| H7 | The host line for a dropped trailer | Names only what landed, from slice 1. This fixes a bug on its own, so it can ship before the rest of slice 1. |
+| H8 | Which trailer kinds warn? | All but reactions. |
+| H9 | Try again after the room moves on? | No; the warning keeps Dismiss only. A card landing in a reply far up the thread is easy to miss. |
+| H10 | Misspelled trailer tags | Folded name matches count as that kind's `malformed`, so they warn. A reply that promises an action and holds no frame at all can't be detected without a model; revisit if the live pass shows it's common. |
 
-## How it fits the engine
+## How it fits the engine and the room
 
 - **The engine gets one seam, never a branch:** `invalidRequestInstruction` may return a promise, so the Workshop's capability can ask the helper inside it. `AgentRunEngine` names no feature and no operation (`boundaries.test.ts`).
-- **The repair spends no correction turn of its own.** It enriches the turn the persona already gets.
+- **The retry is a directed run,** like an edit offer's press: ids only from the webview (`turnId`, `roomRevision`, a `requestId`), the host finds the reply and its outcomes in the ledger, and `completeWorkshopRun` settles the answer's trailers as any reply's. A Rewind that cuts the retry brings the warning back, with nothing to repair.
 - **The helper stays the helper:** a new `tool-call-repair` policy with its prompt section, an exact decoder, bounds in `PROMPT_BUDGETS.helper`, and a worked example that decodes through the production codec.
 
 ## Completion criteria
 
-- [ ] A rejected call's correction message carries a codec-checked corrected call and what changed; an undecodable suggestion is never shown (tests).
-- [ ] A dropped trailer's outcome line carries a checked corrected trailer (tests).
-- [ ] Unknown paths and groups get host-computed "Did you mean" names, with no model call (tests).
-- [ ] The persona's resend is what runs; the host never runs a suggestion (test).
-- [ ] Logs carry kinds and outcomes only (test). Help and `AGENTS.md`.
+- [ ] A reply of only dropped trailers reads "Replied without a message.", never a line claiming the request (tests).
+- [ ] A dropped trailer draws the warning with Try again and Dismiss, in host words; reactions don't warn (tests).
+- [ ] Try again asks the persona with the dropped frame, the reason, host names and a checked suggestion; an undecodable suggestion is never shown (tests).
+- [ ] A trailer-only retry lands in the original bubble and the asks don't draw; a retry with prose draws new bubbles; a second drop warns again (tests).
+- [ ] Misspelled trailer tags warn (tests).
+- [ ] A rejected call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form (tests).
+- [ ] The host never runs a suggestion (test). Logs carry kinds, reasons and counts only (test).
+- [ ] Help and `AGENTS.md`.
 
 ## Related files
 
+- `packages/core/src/application/services/workshop/WorkshopRunCompletion.ts` (`kinds`, the host line)
+- `packages/core/src/utils/workshopReplyControls.ts` (`workshopTrailersOnlyReplyLine`), `workshopReplyTrailerFrames.ts`
+- `packages/core/src/application/services/workshop/trailerOutcomes/`, `shared/constants/workshopTrailerOutcomeWords.ts`
 - `packages/core/src/infrastructure/api/orchestration/AgentRunEngine.ts` (`recoverInvalidRequest`), `AgentRunContracts.ts`
 - `packages/core/src/application/services/workshop/WorkshopCapabilityXmlCodec.ts`, `WorkshopPersonaCapability.ts`
-- `packages/core/src/application/services/workshop/trailerOutcomes/` (the outcomes frame)
 - `packages/core/src/infrastructure/api/services/helper/` (`HELPER_TASK_POLICIES`)
-- [ADR 2026-11-05](../../../docs/adr/2026-11-05-helper-agent.md); [native tool calls](../feature-workshop-native-tool-call-adapter/README.md)
+- [ADR 2026-11-05](../../../docs/adr/2026-11-05-helper-agent.md); [ADR 2026-11-17](../../../docs/adr/2026-11-17-everyday-conveniences-round-two.md) D13–D15 (trailer outcomes); [ADR 2026-11-10](../../../docs/adr/2026-11-10-workshop-reply-edit-actions.md) (directed runs)
