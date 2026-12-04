@@ -2590,9 +2590,11 @@ A new module that renames or deletes joins the pinned list on purpose.
   non-overwriting "<title> (local recovery)" create, one per refusal
   episode (`WorkshopNamedSessionRecoveryCopy`). Never rely on
   `current.json`: it is the workspace's, not the window's.
-- **The shared `StoredFileRewrite` and the pinned-context lock are
-  unchanged.** Whether boards and memory share the stalled-writer hazard is
-  [tech debt](.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md).
+- **The pinned-context lock is unchanged.** It still fences its own
+  rewrites by staging inside the lock (`stagingPath`). Boards and project
+  memory are fenced by their claim's staging directory, which every
+  recovery clears first (ADR 2026-11-04, addendum of 2026-12-04; see
+  **Lightbox Saved Boards**).
 - **Logs** carry to-do ids, session ids, counts, states and reasons. Never
   a to-do's text, a note, a session title, or a session file's name (it
   carries a title slug).
@@ -3399,6 +3401,24 @@ records, when it saves, or how a saved one comes back:
   read returns is classified); a live claim is `busy`, and a restore keeps
   its pointer on anything but `missing`. Never move, delete or put back a
   claim except through `LightboxBoardClaims`.
+- **A rewrite stages inside its claim's staging directory** (the
+  stored-file rewrite fence; ADR 2026-11-04 and ADR 2026-10-19 D12,
+  addenda of 2026-12-04). That is `.<file>.staging-<claim id>/`, and the
+  staging comes before the claim.
+  - **No one but its writer moves or removes a claim without first
+    clearing that directory and confirming it gone.** That covers settling,
+    setting aside and a delete's retiring. A claim whose staging stays is
+    left, and reads `busy`.
+  - A rename resolves its source when it runs, so a writer stalled past
+    the lease whose claim was recovered has nothing left to publish. A
+    stale publish never lands after another window has acted on the file.
+  - The shared rewrite's `lost` says so. The board store answers `busy`
+    when the board was deleted or rewritten meanwhile, and `failed` when a
+    recovery alone put it back. Never report success for it.
+  - A new way to move a claim clears its staging first, in
+    `StoredFileClaims`. The witnesses are
+    `LightboxBoardStalledWriterFence.test.ts` and
+    `ProjectMemoryStalledWriterFence.test.ts`.
 - **One notice, two places.** The changed-file notice above the board is
   `lightboxChangedFileNotice` over the rail's own shelf; never compute it
   another way.
