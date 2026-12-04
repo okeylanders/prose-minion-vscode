@@ -24,6 +24,14 @@
 4. **If the turn is gone by the time the writer presses** (the session was rewound or deleted since), the tab opens at the end, or the control says the session no longer exists.
 5. **Logs** carry ids and outcomes, never a title or text.
 
+## Design
+
+[On-screen design](design.md), a short note. Okey approved it on 2026-12-04, as drawn: "these look good! approved!"
+
+- **One chip in the reply's footer row,** where Go to message sits: Open "Session title" in a new tab, and with a message, "· at this message".
+- **After the press,** the chip has a check and one line under the row says what happened: opened, shown in the tab that already had it, opened at the end because the message is gone, or not opened.
+- **It draws O2–O5 as decided,** and settles three questions as drawn: the chip says "· at this message" and doesn't name it (its Q1); it says a session is open elsewhere only after the press; the check doesn't survive a reload.
+
 ## Decisions
 
 | # | Question | Decision or lean |

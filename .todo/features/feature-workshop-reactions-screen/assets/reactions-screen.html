@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Reactions tab of the saved-marks screen (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #69: the Reactions tab of the one screen with
+  three tabs (Bookmarks, To-dos, Reactions) that #68's design sketched.
+
+  It links the webview's real stylesheets, so the menu, the browser modal,
+  its toolbar, rows, badges and buttons, the preview sheet and the thread
+  are drawn by the product's own rules. reactions-screen.css holds what #68
+  approved, the proposed rules, and under "MOCKUP ONLY" the page around the
+  frames.
+
+  The Workshop is warm-dark only; ?theme=light swaps the frame's tokens as a
+  check. The messages are Alice, never a writer's. Every glyph is from
+  shared/constants/workshopReactions.ts.
+
+  Render: node .todo/features/feature-workshop-reactions-screen/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/context.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/reactions.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/editOffers.css">
+<link rel="stylesheet" href="reactions-screen.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="8" rx="1"/><rect x="13" y="4" width="8" height="8" rx="1"/><rect x="3" y="14" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-6 3-12 6"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames" data-pm-frame="fulltab" data-pm-surface="workshop"></div>
+
+<script>
+/* The frames are built from a few small templates. Nothing here is product code. */
+const icon = (name, size) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+/* The registry's glyphs and names (shared/constants/workshopReactions.ts), in its order. */
+const R = {
+  heart: ['❤️', 'heart'], 'thumbs-up': ['👍', 'thumbs up'], fire: ['🔥', 'fire'], 'mind-blown': ['🤯', 'mind-blown'],
+  sparkles: ['✨', 'sparkles'], thinking: ['🤔', 'thinking'], eyes: ['👀', 'eyes'], grimace: ['😬', 'grimace']
+};
+const S1 = 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026';
+const S2 = 'alice-ch7.md - Who gets the last word at the tea party - Oct 29, 2026';
+
+/* One reacted message. `by` lists [reaction id, who]; who is 'You' or a persona's name. */
+const M = (text, speaker, when, by, o = {}) => ({ text, speaker, when, by, ...o });
+const LIVE = [
+  M('Let it lose time, never gain it. A watch that runs fast is only late for something; a watch that runs backward is going somewhere else, and so is Alice.', 'Jill', '20 minutes ago', [['heart', 'You']]),
+  M('What if the key is already on the glass table, and the thing she can’t reach is the reason to use it?', 'You', '1 hour ago', [['eyes', 'Jill']])
+];
+const SAVED1 = [
+  M('The Dormouse doesn’t need a speech. One line from inside the teapot, half asleep, and the table goes quiet around it.', 'Wren', '5 days ago', [['fire', 'You'], ['heart', 'You'], ['thumbs-up', 'Jill']], { part: [2, 3] }),
+  M('Cut the second marmalade jar. Orange does the work alone.', 'Wren', '5 days ago', [['thumbs-up', 'You']])
+];
+const SAVED2 = [
+  M('The riddle has no answer, and the scene is better for it: the Hatter asks it to see who minds.', 'Wren', '2 weeks ago', [['mind-blown', 'You']])
+];
+
+const btn = (label, name, { primary, off } = {}) => `<button class="${primary ? 'pm-ws-session-primary' : 'pm-ws-session-secondary'}" type="button" aria-label="${name}" ${off ? 'aria-disabled="true" style="opacity:.42"' : ''}>${label}</button>`;
+const who = (by) => `<div class="pm-ws-reactscreen-who" role="group" aria-label="Reactions">${by.map(([id, name]) =>
+  `<span class="${name === 'You' ? 'pm-ws-reactscreen-who-writer' : ''}" aria-label="${name} reacted: ${R[id][1]}"><i aria-hidden="true">${R[id][0]}</i>${name}</span>`).join('')}</div>`;
+const mark = (text, q) => q ? text.replace(new RegExp(q, 'gi'), (m) => `<mark style="background:rgba(226,178,74,.26);color:var(--pm-text);font-weight:700;text-decoration:underline">${m}</mark>`) : text;
+
+/* One row. `o.where` is 'live' or a session title; `o.grouped` drops the session from the meta line. */
+const row = (m, o = {}) => {
+  const where = o.where === 'live' ? 'This conversation' : o.where;
+  const short = m.text.length > 46 ? `${m.text.slice(0, 44)}…` : m.text;
+  const speaker = m.speaker === 'You' ? 'your message' : `${m.speaker}’s reply`;
+  const jump = o.where === 'live'
+    ? btn('Show in thread', `Show ${speaker} in the thread: ${short}`, { primary: true })
+    : btn('Open session', `Open session ${o.where}`, { off: o.locked }) + btn('Open at message', `Open ${o.where} at ${speaker}: ${short}`, { primary: true, off: o.locked });
+  return `<div class="pm-ws-reactscreen-row"><article class="pm-ws-session-browser-row">
+    <div class="pm-ws-reactscreen-mark" aria-hidden="true">${R[m.by[0][0]][0]}${m.by.length > 1 ? `<small>${m.by.length}</small>` : ''}</div>
+    <div class="pm-ws-session-row-main">
+      <div class="pm-ws-session-row-title"><strong>${mark(m.text, o.mark)}</strong>
+        ${m.part ? `<span class="pm-ws-session-badge pm-ws-marks-badge-quiet">Part ${m.part[0]} of ${m.part[1]}</span>` : ''}
+        ${m.whole ? '<span class="pm-ws-session-badge pm-ws-marks-badge-quiet">Whole reply</span>' : ''}
+        ${o.badge ? `<span class="pm-ws-session-badge">${o.badge}</span>` : ''}</div>
+      <div class="pm-ws-session-row-meta"><span class="pm-ws-session-host-name">${m.speaker}</span>${o.grouped ? '' : `<span>·</span><span>${where}</span>`}<span>·</span><span>${m.when}</span></div>
+      ${who(m.by)}
+      ${o.note ? `<p class="pm-ws-sessions-truncated" role="status" style="margin:7px 0 0">${o.note}</p>` : ''}
+    </div>
+    <div class="pm-ws-session-row-actions"><div class="pm-ws-reactscreen-actions">${btn('Preview', `Preview ${speaker}: ${short}`)}${jump}</div></div>
+  </article></div>`;
+};
+
+const group = (title, count, rows) => `<div class="pm-ws-session-browser-group"><div class="pm-ws-sessions-group-label">${title} <span>${count}</span></div>${rows}</div>`;
+
+/* The two filters. `on` lists the pressed reaction ids; `by` is the author choice. */
+const filters = (o = {}) => {
+  const on = o.on || [];
+  const counts = o.counts || { heart: 12, 'thumbs-up': 6, fire: 5, 'mind-blown': 3, sparkles: 2, eyes: 2, grimace: 1 };
+  const total = o.total || 31;
+  const by = o.by || 'Anyone';
+  const byCounts = o.byCounts || [31, 22, 9];
+  return `<div class="pm-ws-reactscreen-filters">
+    <div class="pm-ws-marks-filter" role="group" aria-label="Show reactions"><span>Reaction</span>
+      <button type="button" aria-pressed="${on.length === 0}">All <small>${total}</small></button>
+      ${Object.entries(counts).map(([id, n]) => `<button type="button" aria-pressed="${on.includes(id)}" aria-label="${R[id][1]}, ${n}"><span class="pm-ws-reactscreen-glyph" aria-hidden="true">${R[id][0]}</span><small>${n}</small></button>`).join('')}
+    </div>
+    <div class="pm-ws-marks-filter" role="radiogroup" aria-label="Reacted by"><span>By</span>
+      ${['Anyone', 'You', 'A persona'].map((f, i) => `<button type="button" role="radio" aria-checked="${f === by}">${f} <small>${byCounts[i]}</small></button>`).join('')}
+    </div>
+  </div>`;
+};
+
+const tabs = `<div class="pm-ws-marks-tabs" role="tablist" aria-label="Kept from your sessions"><button role="tab" aria-selected="false">${icon('bookmark', 13)}Bookmarks</button><button role="tab" aria-selected="false">${icon('list', 13)}To-dos</button><button role="tab" aria-selected="true">${icon('smile', 13)}Reactions</button></div>`;
+
+const screen = (o) => `<div class="mk-modal${o.narrow ? ' mk-narrow' : ''}"><div class="pm-ws-tools-modal pm-ws-session-browser-modal" role="dialog" aria-modal="true" aria-labelledby="rx-t">
+  <div class="pm-ws-session-browser-layout">
+    ${o.head === false ? '' : `<div class="pm-ws-session-sheet-head pm-ws-session-browser-head"><div>
+      <div class="pm-ws-eyebrow">Workshop · Reactions</div><h2 id="rx-t">Reactions</h2>
+      <p>Every message with a reaction, yours or a persona’s, in this conversation and in your saved sessions. Preview one, open its session, or open the session at the message.</p>
+      ${tabs}
+    </div><button class="pm-ws-modal-close" type="button" aria-label="Close reactions">${icon('x', 16)}</button></div>`}
+    <div class="pm-ws-session-browser-toolbar"${o.head === false ? ' style="padding-top:18px"' : ''}>
+      <label class="pm-ws-sessions-search">${icon('search', 16)}<input type="search" aria-label="Search reacted messages" value="${o.query || ''}" placeholder="Search reacted messages and session names…"><span class="pm-ws-session-search-scope">searches messages</span></label>
+      <div class="pm-ws-sessions-group-control" aria-label="Group reacted messages by"><span>Group by</span><div><button type="button"${o.bySession ? '' : ' class="pm-ws-session-group-active"'}>Date</button><button type="button"${o.bySession ? ' class="pm-ws-session-group-active"' : ''}>Session</button></div></div>
+    </div>
+    <div class="pm-ws-session-browser-status">
+      ${filters(o.filters)}
+      <div class="pm-ws-marks-coverage" role="status">${o.coverage || 'Read 12 of 37 saved sessions.'}</div>
+      ${o.status || ''}
+    </div>
+    <div class="pm-ws-session-browser-scroll">
+      <section class="pm-ws-session-browser-section"><div class="pm-ws-sessions-section-title">This conversation <span>thread order</span></div>${o.live}</section>
+      <section class="pm-ws-session-browser-section"><div class="pm-ws-sessions-section-title">Saved sessions <span>newest first</span></div>${o.saved}</section>
+    </div>
+    <footer class="pm-ws-session-sheet-foot pm-ws-session-browser-foot">
+      <span>Saved sessions are read a page at a time. To add or remove a reaction, open the message: that’s done in the thread.</span>
+      <button class="pm-ws-session-secondary" type="button">Load more</button>
+    </footer>
+  </div></div></div>`;
+
+const empty = (text) => `<div class="pm-ws-sessions-empty">${text}</div>`;
+const menu = () => `<div class="pm-ws-sessions-menu" role="menu" aria-label="Workshop session commands">
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('cards', 14)}<span>Open prior session…</span></button>
+  <div class="pm-ws-sessions-menu-rule"></div>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('search', 14)}<span>Browse all sessions…</span></button>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('bookmark', 14)}<span>Bookmarks…</span></button>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('list', 14)}<span>To-dos…</span></button>
+  <button class="pm-ws-sessions-menu-item mk-focus" role="menuitem">${icon('smile', 14)}<span>Reactions…</span></button>
+  <button class="pm-ws-sessions-menu-item" role="menuitem">${icon('book', 14)}<span>Memory…</span></button></div>`;
+
+/* The preview: the Workshop's read-only text sheet, with who reacted and the part marked. */
+const preview = () => `<div class="mk-modal mk-sheet"><div class="pm-ws-tools-modal pm-ws-text-sheet" role="dialog" aria-modal="true" aria-labelledby="rx-p">
+  <div class="pm-ws-session-sheet-head"><div>
+    <div class="pm-ws-eyebrow">Wren · Nov 29, Sun 4:03 PM</div><h2 id="rx-p">Wren’s reply</h2>
+    <p>A message from the saved session “${S2}”, read-only.</p>
+    ${who([['fire', 'You'], ['heart', 'You'], ['thumbs-up', 'Jill']])}
+  </div><button class="pm-ws-modal-close" type="button" aria-label="Close Wren’s reply">${icon('x', 16)}</button></div>
+  <div class="pm-ws-text-sheet-body"><div class="pm-ws-text-sheet-pane pm-ws-text-sheet-pane-on"><div class="pm-ws-text-sheet-preview" tabindex="0" aria-label="Formatted preview">
+    <div class="pm-ws-reactscreen-preview-part"><small>Part 1 of 3</small><p>The tea party is crowded with talk already. The Hatter and the Hare never stop, and Alice answers both.</p></div>
+    <div class="pm-ws-reactscreen-preview-part pm-ws-reactscreen-preview-part-on"><small>Part 2 of 3 · the part reacted to</small><p>The Dormouse doesn’t need a speech. One line from inside the teapot, half asleep, and the table goes quiet around it.</p></div>
+    <div class="pm-ws-reactscreen-preview-part"><small>Part 3 of 3</small><p>Then let the Hatter talk over the silence, as he would.</p></div>
+  </div><div class="pm-ws-text-sheet-meta"><span class="pm-ws-text-sheet-count">58 words</span><span>Saved session</span></div></div></div>
+  <footer class="pm-ws-session-sheet-foot"><span>Read-only</span><button class="pm-ws-session-secondary" type="button">Close</button></footer>
+</div></div>`;
+
+/* Where Open at message lands: the split reply's group, with the part it was sent to focused. */
+const part = (text, o = {}) => `<div role="group" aria-label="Part ${o.n} of 3" class="pm-ws-turn pm-ws-turn-assistant pm-ws-turn-reply-part${o.focus ? ' mk-focus' : ''}" tabindex="-1">
+  ${o.n === 1 ? `<div class="pm-ws-turn-head"><span class="pm-ws-eyebrow">${icon('person', 12)} Wren <span class="pm-ws-turn-model">· Claude Sonnet 5</span><time class="pm-ws-turn-time"><span aria-hidden="true">· </span>Nov 29, Sun 4:03 PM</time></span><span class="pm-ws-turn-usage-item"><button type="button" class="pm-ws-foot-stat pm-ws-turn-usage-line">5,118 processed</button></span></div>` : ''}
+  <div class="pm-ws-turn-body"><p>${text}</p></div>
+  <div class="pm-ws-reaction-corner">${o.by ? `<div class="pm-ws-reaction-cluster" role="group" aria-label="Reactions to part ${o.n}">${o.by.map(([id, name]) =>
+    `<button type="button" class="pm-ws-reaction-item pm-ws-reaction-item-${name === 'You' ? 'writer' : 'persona'}"><span class="pm-ws-reaction-item-glyph" aria-hidden="true">${R[id][0]}</span>${name === 'You' ? '' : `<span class="pm-ws-reaction-item-name">${name}</span>`}</button>`).join('')}</div>` : ''}<span class="pm-ws-reaction-wrap"><button type="button" class="pm-ws-reaction-add" aria-label="Add reaction">${icon('smile', 15)}</button></span></div>
+  ${o.n === 3 ? `<div class="pm-ws-turn-actions"><button type="button">${icon('copy', 13)} Copy</button><button type="button">${icon('save', 13)} Save to notes</button><button type="button">${icon('bookmark', 13)} Bookmark</button><button type="button">${icon('history', 13)} Rewind to here</button><button type="button">${icon('branch', 13)} Branch from here</button></div>` : ''}
+</div>`;
+const landing = () => `<div class="mk-col"><div class="pm-ws-thread"><div class="pm-ws-turn-reply-group" role="group" aria-label="Wren reply in 3 parts" tabindex="-1">
+  ${part('The tea party is crowded with talk already. The Hatter and the Hare never stop, and Alice answers both.', { n: 1 })}
+  ${part('The Dormouse doesn’t need a speech. One line from inside the teapot, half asleep, and the table goes quiet around it.', { n: 2, focus: true, by: [['fire', 'You'], ['heart', 'You'], ['thumbs-up', 'Jill']] })}
+  ${part('Then let the Hatter talk over the silence, as he would.', { n: 3 })}
+</div></div></div>`;
+
+const liveRows = LIVE.map((m) => row(m, { where: 'live', grouped: true })).join('');
+const savedByDate = group('This week', 2, SAVED1.map((m) => row(m, { where: S2 })).join('')) + group('Earlier', 1, SAVED2.map((m) => row(m, { where: S1 })).join(''));
+
+const FRAMES = [
+  ['r1', '1 · The sessions menu: Reactions under To-dos', `<div class="mk-menu"><figure><figcaption>Three items, one screen; each opens on its own tab</figcaption>${menu()}</figure></div>`],
+  ['r2', '2 · The Reactions tab: this conversation first, then saved sessions, newest first', screen({ live: liveRows, saved: savedByDate })],
+  ['r3', '3 · Filtered: heart, by you. A row shows when one of its reactions matches both filters.', screen({ head: false,
+    filters: { on: ['heart'], by: 'You', counts: { heart: 9, 'thumbs-up': 5, fire: 5, 'mind-blown': 3, sparkles: 2, grimace: 1 }, total: 22, byCounts: [31, 22, 9] },
+    live: row(LIVE[0], { where: 'live', grouped: true }),
+    saved: group('This week', 1, row(SAVED1[0], { where: S2 })) })],
+  ['r4', '4 · Grouped by session: a split reply’s part, an older whole-reply reaction, a session open in another tab', screen({ head: false, bySession: true,
+    live: liveRows,
+    saved: group(S2, 2, row(SAVED1[0], { where: S2, grouped: true }) + row(M('Three paragraphs on the March Hare’s house, and the thatch of fur is the one that earns its place.', 'Wren', '6 days ago', [['sparkles', 'You']], { whole: true }), { where: S2, grouped: true }))
+      + group(S1, 1, row(SAVED2[0], { where: S1, grouped: true, badge: 'Open in another tab' })) })],
+  ['r5', '5 · Search, while saved sessions are still being read', screen({ head: false, query: 'teapot',
+    filters: { counts: { heart: 1, 'thumbs-up': 1, fire: 1 }, total: 1, byCounts: [1, 1, 1] },
+    status: '<div class="pm-ws-sessions-truncated" role="status">This search covers the 12 saved sessions read so far. <button class="pm-ws-session-quiet" type="button">Load more</button></div>',
+    live: empty('No reacted messages in this conversation match this search.'),
+    saved: group('This week', 1, row(SAVED1[0], { where: S2, mark: 'teapot' })) })],
+  ['r6', '6 · Nothing to show', screen({ head: false, coverage: 'Read all 37 saved sessions.',
+    filters: { counts: {}, total: 0, byCounts: [0, 0, 0] },
+    live: empty('No reactions in this conversation yet.'),
+    saved: empty('No reactions in your saved sessions. React to a reply in the thread, and it shows here.') })],
+  ['r7', '7 · Preview: the read-only sheet, with who reacted and the part marked', preview()],
+  ['r8', '8 · Open at message: the session opens on the part, which takes focus', landing()],
+  ['n2', 'Narrow · the tab in a 480px tab', screen({ narrow: true, live: row(LIVE[0], { where: 'live', grouped: true }), saved: group('This week', 1, row(SAVED1[0], { where: S2 })) })]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}" style="display:inline-block;max-width:100%">${html}</div></section>`).join('');
+if (new URLSearchParams(location.search).get('theme') === 'light') {
+  document.body.classList.add('mk-light');
+}
+</script>
+</body>
+</html>
