@@ -1715,6 +1715,7 @@ export class WorkshopSessionService {
         case 'transcript.read': return 'transcript_read';
         case 'transcript.todos': return 'transcript_todos';
         case 'transcript.bookmarks': return 'transcript_bookmarks';
+        case 'transcript.reactions': return 'transcript_reactions';
         case 'memory.catalog': return 'memory_catalog';
         case 'memory.search': return 'memory_search';
         case 'memory.read': return 'memory_read';

@@ -131,6 +131,17 @@ export interface PromptBudgets {
     bookmarkMessageCharacters: number;
     bookmarkQueryCharacters: number;
     bookmarkFromMax: number;
+    /**
+     * `transcript.reactions` (ADR 2026-12-04 D11, D12): the saved sessions one
+     * call reads (newest first), the reacted messages one page shows, the
+     * `<reaction>` filters one call names, the list's hard cap (the
+     * context-window clamp may lower it), and each row's snippet.
+     */
+    reactionSessions: number;
+    reactionRows: number;
+    reactionFilters: number;
+    reactionCharacters: number;
+    reactionSnippetCharacters: number;
   }>;
   /**
    * Workshop Project Memory (ADR 2026-11-04 D11): the memory fields' bounds
@@ -983,7 +994,12 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     bookmarkCharacters: 24_000,
     bookmarkMessageCharacters: 4_000,
     bookmarkQueryCharacters: 200,
-    bookmarkFromMax: 999_999
+    bookmarkFromMax: 999_999,
+    reactionSessions: 50,
+    reactionRows: 25,
+    reactionFilters: 5,
+    reactionCharacters: 16_000,
+    reactionSnippetCharacters: 280
   },
   workshopProjectMemory: {
     titleCharacters: 120,
