@@ -55,6 +55,7 @@ import { useWorkshopProjectMemory } from '@hooks/domain/workshop/useWorkshopProj
 import { useWorkshopMemoryManager } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import { useWorkshopFileEdits } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import { useWorkshopTodoReceiptControls } from '@components/workshop/todos/useWorkshopTodoReceiptControls';
+import { useWorkshopTrailerWarning } from '@hooks/domain/workshop/useWorkshopTrailerWarning';
 import { useWorkshopLocationsProposalControls } from '@components/workshop/locations/useWorkshopLocationsProposalControls';
 import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHighlightPrompt';
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
@@ -222,6 +223,7 @@ import './styles/workshop/todoReceipt.css';
 import './styles/workshop/pinnedContext.css';
 import './styles/workshop/reactions.css';
 import './styles/workshop/editOffers.css';
+import './styles/workshop/trailerWarning.css';
 import './components/workshop/widgets/gesturePlayground/gesturePlayground.css';
 import './components/workshop/widgets/lexicalGravity/lexicalGravity.css';
 import './components/workshop/widgets/creativeVariations/creativeVariations.css';
@@ -305,6 +307,12 @@ export const WorkshopApp: React.FC = () => {
   const projectMemory = useWorkshopProjectMemory({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   const fileEdits = useWorkshopFileEdits({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss by request id; the session keeps the dismissal.
+  const trailerWarning = useWorkshopTrailerWarning({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  const trailerWarningControls = React.useMemo(
+    () => ({ dismiss: trailerWarning.dismiss, dismissing: trailerWarning.dismissing, feedback: trailerWarning.feedback }),
+    [trailerWarning.dismiss, trailerWarning.dismissing, trailerWarning.feedback]
+  );
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
   const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
@@ -1592,6 +1600,7 @@ export const WorkshopApp: React.FC = () => {
             passageSearch={passageSearchControls}
             reactions={reactionControls}
             editOffers={editOfferControls}
+            trailerWarning={trailerWarningControls}
             modelOptions={modelsSettings.modelOptions}
             modelsBeforeWindow={workshop.modelsBeforeWindow}
           />

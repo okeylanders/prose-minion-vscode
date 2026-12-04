@@ -170,6 +170,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopPinnedContextHandler'
   | 'WorkshopFileEditHandler'
   | 'WorkshopEditOfferHandler'
+  | 'WorkshopTrailerWarningHandler'
   | 'WorkshopWidgetHostHandler';
 
 /**

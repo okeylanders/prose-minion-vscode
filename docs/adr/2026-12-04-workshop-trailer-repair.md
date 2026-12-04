@@ -121,7 +121,9 @@ message in a *saved* session, which opens in its own tab.
   - every `dropped` entry warns, whatever its reason (the design gives
     each reason the writer's words, `duplicate` included);
   - highlights warn on a `rejected` set, never on a set's dropped places,
-    which its summary already counts;
+    which its summary already counts, and never on a set the writer
+    declined at the highlight prompt (`skipped`: the writer's own choice;
+    found while building slice 1);
   - a refused file-edit card, a context-paths card's refused patterns and a
     to-do row's later write state never warn: each already draws.
 - **Try again is offered unless the design's Dismiss-only states hold.**
@@ -147,7 +149,8 @@ message in a *saved* session, which opens in its own tab.
 ### D2. Dismiss is the writer's answer, kept on the turn, never told
 
 - **Route:** `WORKSHOP_DISMISS_TRAILER_WARNING { requestId, roomRevision, turnId }`,
-  behind the session-operation gate, answered by request id. Ids only.
+  behind the session-operation gate, answered by request id. Ids only. A
+  run going in the room doesn't block it: no run reads the dismissal.
 - **Stored:** `trailerWarningDismissed?: true` on the reply turn, optional
   and exact, only on a host or guest reply that holds `trailerOutcomes`
   with a warning. A save follows as for any room change (`markDirty`).
@@ -184,6 +187,10 @@ message in a *saved* session, which opens in its own tab.
   pass shows it is common.
 
 ### D4. The dropped frames are kept on the reply, host-only, for a retry
+
+*Built in slice 2, its only reader* (moved from slice 1 while building it:
+keeping each dropped frame's text means mapping every kind's settlement
+drops back to the frame that made them, which nothing in slice 1 reads).
 
 - **Stored:** `droppedTrailerFrames?: { kind: WorkshopTrailerWarningKind; text: string; cut?: true }[]`
   on the reply turn, written in the reply's own commit, only for frames
@@ -640,7 +647,7 @@ that uses them, and every number a prompt states is pinned by a sync test.
 |---|---|---|---|
 | `trailerWarning` | reply (webview view) | 1 | never |
 | `trailerWarningDismissed` | host/guest reply | 1 | yes |
-| `droppedTrailerFrames` | host/guest reply (host-only) | 1 | yes |
+| `droppedTrailerFrames` | host/guest reply (host-only) | 2 | yes |
 | `trailerRetryRequest` | writer turn | 2 | yes |
 | `trailerRetryAnswer` | host/guest reply | 2 | yes |
 | `goToSavedSession` | host/guest reply | 4 | yes |
@@ -692,8 +699,8 @@ designs'.
 
 | # | Slice | Decisions |
 |---|---|---|
-| 1 | The warning, Dismiss, misspelled tags | D1–D4 |
-| 2 | Try again, names, the helper's checked suggestion | D5–D8 |
+| 1 | The warning, Dismiss, misspelled tags | D1–D3 |
+| 2 | The kept frames, Try again, names, the helper's checked suggestion | D4–D8 |
 | 3 | Tool calls repaired inside the run; a trailer written as a call | D8–D10 |
 | 4 | #70: saved refs and opening a saved session | D12–D13 |
 | 5 | The persona asks: deferred to a follow-up after the live pass | D11 |

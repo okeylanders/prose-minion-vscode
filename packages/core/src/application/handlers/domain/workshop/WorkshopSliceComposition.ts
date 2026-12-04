@@ -27,6 +27,7 @@ import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookm
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
+import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import { WorkshopProjectMemoryHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import { WorkshopProjectMemoryManagerHandler } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
@@ -93,6 +94,7 @@ export class WorkshopSliceComposition {
   private readonly findInChatHandler: WorkshopFindInChatHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
+  private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly projectMemoryHandler: WorkshopProjectMemoryHandler;
   private readonly projectMemoryManagerHandler: WorkshopProjectMemoryManagerHandler;
@@ -335,6 +337,11 @@ export class WorkshopSliceComposition {
       isRoomBusy: () => host.isRoomRunActive() || this.contextHandler.isRunning(),
       reportError: (message, details) => host.reportRouteError('workshop.reaction', message, details, 'WorkshopReactionHandler')
     });
+    // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
+    this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
+      postSessionState: host.postSessionState, markDirty,
+      reportError: (message, details) => host.reportRouteError('workshop', message, details, 'WorkshopTrailerWarningHandler')
+    }, postMessage, outputChannel);
     // The Bookmarks screen's reads beside them (ADR 2026-11-05 D8): through recall, never the gate.
     this.bookmarkBrowserHandler = new WorkshopBookmarkBrowserHandler(
       bookmarkBrowser,
@@ -492,6 +499,7 @@ export class WorkshopSliceComposition {
     this.findInChatHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
+    this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
       this.createMutationRegistrar(router, 'WorkshopLightboxTileHandler')

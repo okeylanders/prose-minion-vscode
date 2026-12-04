@@ -81,7 +81,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 28 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 29 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -104,6 +104,7 @@ packages/core/src/
 │               ├── WorkshopHighlightHandler.ts # Reply highlight Show, Clear and room-replacement cleanup
 │               ├── WorkshopPassageSearchHandler.ts # A persona's passage-search card: price, Run, Stop, Cancel, Send, Discard, Open report (the 26th; ADR 2026-11-20 D20)
 │               ├── WorkshopPassageSearchDelivery.ts # The results this window holds for its cards, and their delivery as a directed run (ADR 2026-11-20 D19a, D21)
+│               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 29th; ADR 2026-12-04 D2)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -174,6 +175,7 @@ packages/core/src/
                 ├── fileEdits.ts
                 ├── findInChat.ts        # Find in Chat requests, matching turn IDs and counts
                 ├── editOffers.ts
+                ├── trailerWarning.ts    # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
                 ├── pinnedContext.ts
                 ├── widgets.ts
                 ├── standingDirectives.ts
@@ -948,7 +950,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 28 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 29 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1820,6 +1822,36 @@ is told of them:
   writes a line at all still reads the frames found. Retained history keeps
   the reply's intent (`retainedWithoutTrailers`), and the persona hears of
   the drop through `<workshop-trailer-outcomes>`.
+- **The writer sees a drop, as a warning under the reply** (feature #71
+  slice 1; [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D1–D3). Follow #71's design for what it shows.
+  - **A view, derived, never stored.** `workshopTurnForWebview` adds
+    `trailerWarning` from `trailerOutcomes` (`WorkshopTrailerWarningView.ts`):
+    kinds, reasons and counts only, so no frame's text can reach it. Every
+    side warns, every reason; highlights only for a rejected set the writer
+    didn't decline (`skipped`). Reactions and edit offers have no side and
+    stay silent.
+  - **The writer's words are their own table** (`workshopTrailerWarningWords.ts`):
+    the persona's phrases speak to the persona, so each reason has a second
+    phrase, a `Record` over the same reasons. No phrase names anyone by
+    pronoun or holds a model's name for anything (the design's Q1).
+  - **Try again's state is the view's** (`retry`): `author-left`,
+    `not-latest` (a message or tool run after the reply; dividers don't
+    count), `turned-off` (every row dropped as `off`), else `offered`.
+    Slice 2 draws Try again; the Dismiss-only states draw their second line
+    now.
+  - **Dismiss is the writer's answer** (`WorkshopTrailerWarningHandler`,
+    `WORKSHOP_DISMISS_TRAILER_WARNING`, ids only, behind the gate, answered
+    by request id). It sets `trailerWarningDismissed` on the turn
+    (optional, exact, forward-only; fixture
+    `workshop-session-v2-before-trailer-repair.json`), which never leaves
+    the host and is never told to the persona.
+  - **A misspelled tag is its kind's `malformed`**
+    (`findWorkshopReplyTrailerFramesFolded`): a name that folds to a
+    trailer's (case, `-`, `_`, a leading `prose-minion`) counts only in a
+    closed frame at the tail, and is never decoded. One in the middle of
+    prose, or never closed, stays the writer's text, and the frames are
+    found again without it, so it never swallows a real trailer after it.
 
 ### Workshop help reference
 

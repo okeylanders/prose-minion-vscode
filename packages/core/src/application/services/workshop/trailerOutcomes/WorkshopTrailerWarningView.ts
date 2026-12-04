@@ -1,0 +1,94 @@
+/**
+ * The warning's view, derived from a reply's `trailerOutcomes` for each turn
+ * the host posts (ADR 2026-12-04 D1; #71's design). Pure; never stored.
+ *
+ * - **Which outcomes warn** (H8): every `trailerOutcomes` side, so every
+ *   kind but reactions and edit offers, which have no side. Every dropped
+ *   reason warns. Highlights warn on a rejected set, except one the writer
+ *   declined (`skipped`); a set's dropped places are its summary's to count.
+ *   A refused file-edit card, a context-paths card's refused patterns and a
+ *   to-do row's later write state never warn: each draws already.
+ * - **Try again is offered** unless one of the design's Dismiss-only states
+ *   holds, checked in this order: the reply's author left the room; the
+ *   room moved on (a message or tool run after the reply, H9); every row was
+ *   dropped because its kind was turned off.
+ * - **Dismissed is no view** (D2).
+ * - **Codes and counts only.** The record holds no frame's text, so the
+ *   view cannot carry one.
+ */
+
+import type {
+  WorkshopTrailerWarningKind,
+  WorkshopTrailerWarningRetry,
+  WorkshopTrailerWarningRow,
+  WorkshopTrailerWarningView,
+  WorkshopTurn
+} from '@messages';
+import type { WorkshopTrailerDrop, WorkshopTrailerDropReason, WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
+
+/** The room facts the view reads, when a room is known. */
+export interface WorkshopTrailerWarningRoom {
+  /** The full ledger, not the snapshot's window. */
+  readonly ledger: () => readonly WorkshopTurn[];
+  /** Whether the persona who wrote this reply is still in the room, as host or guest. */
+  readonly authorPresent: (turn: WorkshopTurn) => boolean;
+}
+
+type DropSide = { readonly dropped: readonly WorkshopTrailerDrop<WorkshopTrailerDropReason>[] } | undefined;
+
+export function workshopTrailerWarningView(turn: WorkshopTurn, room?: WorkshopTrailerWarningRoom): WorkshopTrailerWarningView | undefined {
+  const outcomes = turn.trailerOutcomes;
+  if (!outcomes || turn.trailerWarningDismissed || turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')) {
+    return undefined;
+  }
+  const rows = warningRows(outcomes);
+  if (rows.length === 0) {
+    return undefined;
+  }
+  return { rows, retry: retryOf(turn, rows, room) };
+}
+
+/** The rows in the design's order: one a kind with a drop that warns. */
+function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningRow[] {
+  const rows: WorkshopTrailerWarningRow[] = [];
+  const add = (kind: Exclude<WorkshopTrailerWarningKind, 'highlights'>, kept: number, side: DropSide): void => {
+    if (side && side.dropped.length > 0) {
+      rows.push({ kind, kept, reasons: side.dropped.map(({ reason, count }) => ({ reason, count })) });
+    }
+  };
+  add('passage-search', outcomes.passageSearch?.cards ?? 0, outcomes.passageSearch);
+  add('category-search', outcomes.categorySearch?.cards ?? 0, outcomes.categorySearch);
+  add('file-edit', (outcomes.fileEdits?.cards ?? 0) + (outcomes.fileEdits?.refused ?? 0), outcomes.fileEdits);
+  add('memory', outcomes.memory?.cards ?? 0, outcomes.memory);
+  add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);
+  add('todos', outcomes.todos?.changes ?? 0, outcomes.todos);
+  add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo);
+  const highlights = outcomes.highlights;
+  // A set the writer declined is the writer's choice, never a drop to warn about.
+  const rejected = highlights?.rejected.filter(({ reason }) => reason !== 'skipped') ?? [];
+  if (highlights && rejected.length > 0) {
+    rows.push({
+      kind: 'highlights',
+      kept: highlights.placed > 0 || highlights.closed > 0 ? 1 : 0,
+      reasons: rejected.map(({ reason, count }) => ({ reason, count }))
+    });
+  }
+  return rows;
+}
+
+function retryOf(turn: WorkshopTurn, rows: readonly WorkshopTrailerWarningRow[], room: WorkshopTrailerWarningRoom | undefined): WorkshopTrailerWarningRetry {
+  if (room && !room.authorPresent(turn)) {
+    return 'author-left';
+  }
+  if (room && roomMovedOn(turn, room.ledger())) {
+    return 'not-latest';
+  }
+  const turnedOff = rows.every((row) => row.kind !== 'highlights' && row.reasons.every(({ reason }) => reason === 'off'));
+  return turnedOff ? 'turned-off' : 'offered';
+}
+
+/** A writer message, a persona reply or a tool run after the reply (H9); dividers and receipts don't count. */
+function roomMovedOn(turn: WorkshopTurn, ledger: readonly WorkshopTurn[]): boolean {
+  const at = ledger.findIndex((candidate) => candidate.id === turn.id);
+  return at >= 0 && ledger.slice(at + 1).some((later) => later.kind !== 'divider' && later.participant !== 'session');
+}

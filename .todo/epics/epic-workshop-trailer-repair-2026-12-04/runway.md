@@ -107,7 +107,7 @@ out of the line), and D4's frames are collected beside the outcomes record.
 
 (#70's drift is under slice 4.)
 
-## Slice 1: the warning (ADR D1–D4)
+## Slice 1: the warning (ADR D1–D3)
 
 **Waits for:** H7 (PR #383) merged into `release/v2.18.0`; the full tab's
 card-button tokens from lane D1 (PR #389,
@@ -150,15 +150,8 @@ Touches:
   `core/application/services/workshop/session/WorkshopTrailerOutcomeRecords.ts`
   for `trailerWarningDismissed` and `droppedTrailerFrames`, called from
   `WorkshopSessionStateV1Shape.ts` (turn key list ~line 651–665, decoders
-  ~line 774); `WorkshopSessionService.completeRun` (~line 1937) takes the
-  frames; a session method records the dismissal. Fixture
+  ~line 774); a session method records the dismissal. Fixture
   `core/__tests__/fixtures/workshop-session-v2-before-trailer-repair.json`.
-- **Frames kept (D4):** `WorkshopRunCompletion.ts` collects the dropped
-  frames' text from the extractor (new: the extractor reports each dropped
-  frame's span); bounds in `PROMPT_BUDGETS.workshopTrailerRepair`
-  (`core/shared/constants/promptBudgets.ts`). Export and recall exclusions:
-  `core/application/services/workshop/transcript/WorkshopTranscript.ts`
-  (and recall's `projectWorkshopTranscriptTurn`) get pinning tests.
 - **Webview:** new `core/presentation/webview/components/workshop/trailerWarning/WorkshopTrailerWarning.tsx`
   (centered, under the reply, `role="status"` region, Dismiss; Try again
   slot for slice 2), drawn from `WorkshopTurnBubble.tsx` (reply branch,
@@ -174,12 +167,18 @@ Touches:
 - **Screenshots:** full tab, 760px and 1240px, dark and light, under
   `docs/pr-reviews/evidence/workshop-trailer-repair/`.
 
-## Slice 2: Try again (ADR D5–D8)
+## Slice 2: Try again (ADR D4–D8)
 
 **Waits for:** slice 1. (H2–H10 decided, Okey, 2026-12-04.)
 
 Touches:
 
+- **Frames kept (D4, moved here from slice 1, which has no reader for it):** `WorkshopRunCompletion.ts` collects the dropped
+  frames' text from the extractor (new: the extractor reports each dropped
+  frame's span); bounds in `PROMPT_BUDGETS.workshopTrailerRepair`
+  (`core/shared/constants/promptBudgets.ts`). Export and recall exclusions:
+  `core/application/services/workshop/transcript/WorkshopTranscript.ts`
+  (and recall's `projectWorkshopTranscriptTurn`) get pinning tests.
 - **The run kind (D5):** `WorkshopRouteContracts.ts` (`WorkshopDirectedRun`
   at line 83 gains `WorkshopTrailerRetryRun`; the doc comment's "one of
   two" becomes three); `WorkshopRoomHandler.ts` `executeMessage`

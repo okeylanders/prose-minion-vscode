@@ -14,6 +14,7 @@ import type { WorkshopBookmarkSummary } from './bookmarks';
 import type { WorkshopHighlightPrompt } from './highlights';
 import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './reactions';
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
+import type { WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
@@ -526,6 +527,18 @@ export interface WorkshopTurn {
    * the webview never receives it. Host and guest replies only.
    */
   trailerOutcomes?: WorkshopTrailerOutcomes;
+  /**
+   * Webview only, never persisted: the warning under a reply whose trailers
+   * were dropped, derived from `trailerOutcomes` for each turn posted (ADR
+   * 2026-12-04 D1). Codes and counts, never a frame's text.
+   */
+  trailerWarning?: WorkshopTrailerWarningView;
+  /**
+   * The writer dismissed this reply's warning (ADR 2026-12-04 D2): optional
+   * and exact, on a host or guest reply that holds a warning. Never told to
+   * the persona, and never sent to the webview.
+   */
+  trailerWarningDismissed?: true;
   /**
    * The to-do status changes this persona reply made (ADR 2026-11-19 D8):
    * one receipt row per change, in reply order (optional, additive; never

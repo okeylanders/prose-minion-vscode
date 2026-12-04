@@ -309,6 +309,7 @@ workshop/
 ├── memoryDraft.ts           # The helper's draft of a memory's title, summary and kind (Helper Agent Slice 2)
 ├── projectMemoryManager.ts  # The memory manager: listing, estimate, residency, its own actions
 ├── editOffers.ts            # A reply's edit offers: the closed kinds, an offer's resolved file and optional count (ADR 2026-11-10 D2)
+├── trailerWarning.ts        # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
 ├── fileEdits.ts             # Persona file edits: the setting, a card's target, operations, state and what landed (ADR 2026-11-05 D8)
 ├── findInChat.ts            # Find in Chat requests, matching turn IDs and counts
 ├── pinnedContext.ts         # The Pinned context tab: the list, pin, unpin, move, attach missing, open

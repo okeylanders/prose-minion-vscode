@@ -26,12 +26,14 @@
 
 | Where | Default | Why |
 |---|---|---|
-| ADR D4 | The dropped frames' text is kept on the reply turn, host-only and bounded (`droppedTrailerFrames`) | The text is kept nowhere today (counts only, trailers stripped from the turn and retained history), and Try again must still have it after a reload while the reply is the latest. |
+| ADR D4 | The dropped frames' text is kept on the reply turn, host-only and bounded (`droppedTrailerFrames`), built in slice 2 (moved from slice 1, which has no reader for it) | The text is kept nowhere today (counts only, trailers stripped from the turn and retained history), and Try again must still have it after a reload while the reply is the latest. |
 | ADR D5 | A retry carries no `<workshop-trailer-outcomes>` line, reaction invite or edit-offer reminder | Its own frame says what was dropped; a press carries none either. |
 | ADR D8 | The helper's repair call is not added to the reply's `usage` or `inferenceCalls` | It is the helper's call on its own model, as a memory draft is; the correction seam carries no usage today. The alternative (a nested-usage return) is named in the ADR for Okey. |
 | ADR D12 | A new go-to reason `ambiguous-session`, and an optional `saved` mark on the go-to outcome side | Recall's `savedTurn` returns `ambiguous-session`; the #70 design's warning says "link to a saved session", which the record must know. |
 | ADR D13 | The press reads the session before any tab opens, and checks ownership again after the read | The #70 design opens no tab when the session can't open; another tab may open the session during the read. |
 | ADR D12 | Recall's saved search hits and saved bookmarks print `message {sessionId}/{turnId}`, so a persona copies the note's saved ref exactly | No recall result prints a turn ref today (the note assumed one did). Named `message`, not `ref`, so it can't be mistaken for a bookmark's ref. |
+| ADR D1 | Highlights don't warn for a set the writer declined at the highlight prompt (`skipped`) | It's the writer's own choice, not a drop; found while building slice 1. |
+| ADR D2 | Dismiss isn't refused while a run is going | No run reads the dismissal; only a session save or replacement blocks it. |
 | Runway | New logic goes in new modules; the files already past 500 lines (`WorkshopRunCompletion.ts`, `workshopReplyControls.ts`, the room handler, the session service, …) only gain wiring | The bundle's 500-line rule, against files that were already past it. |
 
 ## Decisions added by the orchestrator
