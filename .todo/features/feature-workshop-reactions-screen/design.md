@@ -1,8 +1,8 @@
 # The Reactions Tab: On-screen Design
 
 **Date:** 2026-12-04
-**Status:** For Okey's approval. No product code. A short note: the tab reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever it applies.
-**Feature:** [README](README.md) (#69). R1 is decided; R2–R4 are leans, and this design draws each as given. The persona's `transcript.reactions` draws as any capability card and needs no design.
+**Status:** Design approved by Okey on 2026-12-04, as drawn, with each of its leans (Q1–Q4). No product code. A short note: the tab reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever it applies.
+**Feature:** [README](README.md) (#69). R1–R4 are decided (Okey, 2026-12-03 and 2026-12-04), and this design draws each as decided. The persona's `transcript.reactions` draws as any capability card and needs no design.
 **Mockups:** [`assets/`](assets/), built on the webview's own stylesheets as they stand on `release/v2.18.0`.
 
 ## Summary
@@ -162,9 +162,11 @@ The Workshop ships warm-dark only. This frame swaps the frame's tokens for a lig
 | R3 | A split reply's parts show apart | No "Part 2 of 3" badge (frames 2 and 4), one row per reply, the preview marks no part (frame 7), and Open at message lands on the whole reply (frame 8). |
 | R4 | The screen can ship before the persona's call | No screen changes. |
 
-## Questions for Okey
+## Questions, decided
 
-| # | Question | Lean, as drawn |
+Okey, 2026-12-04: "these look good! approved!" The design is approved as drawn, so each lean below is the decision.
+
+| # | Question | Decision, as drawn |
 |---|---|---|
 | Q1 | Are the reaction chips pick-several, or one at a time? | **Pick several.** "The replies I loved or found funny" is one look. If one at a time: the chips become a radio group like By. No frame changes shape. |
 | Q2 | Does the filter show all 19 reactions, or only those that occur? | **Only those that occur.** If all: the Reaction filter takes three lines, most chips at zero. |
