@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A persona opens a saved session in a new tab (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design mockup for feature #70: the control a persona's reply carries to
+  open a saved session in a new Workshop tab, at a message.
+
+  It links the webview's real stylesheets, in the order index.tsx imports
+  them, so the header, the thread, the bubbles, the reply's footer row and
+  the composer are drawn by the product's own rules. open-session.css holds
+  the proposed rules and, under "MOCKUP ONLY", the page around the frames.
+
+  The Workshop is warm-dark only; ?theme=light swaps the frame's tokens as a
+  check. The text is Alice, never a writer's. The logo is a placeholder tile.
+
+  Render: node .todo/features/feature-workshop-persona-opens-saved-session/assets/render.js
+-->
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/contextPathsSuggestion.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/passageSearch.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/context.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/memory.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/fileEdits.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/reactions.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/styles/workshop/editOffers.css">
+<link rel="stylesheet" href="../../../../packages/core/src/presentation/webview/components/workshop/standingDirectiveRail.css">
+<link rel="stylesheet" href="open-session.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chevDown" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5a2 2 0 0 1 2-2h6v17H4a2 2 0 0 0-2 2z"/><path d="M22 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.200-1.800z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.500v9M18 10.500c0 4-6 3-12 6"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.500 10 17.500 19 7"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500h.01"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.500a1.500 1.500 0 0 1 3 0V12M11 11V4.500a1.500 1.500 0 0 1 3 0V12M14 12V6.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6 6 6 0 0 1-5-2.700L4 14.500a1.500 1.500 0 0 1 2.500-1.600L8 15"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames"></div>
+
+<script>
+/* The frames are built from a few small templates. Nothing here is product code. */
+const icon = (name, size = 15) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const diamond = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L14.5 8 8 14.5 1.5 8 8 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+const MODEL = 'Claude Sonnet 5';
+const SESSION = 'Chapter 3 · Where the watch loses time';
+
+/* ---------- The full tab around the thread ---------- */
+const header = (o = {}) => `
+  <header class="pm-ws-header">
+    <div class="pm-ws-brand">
+      <div class="pm-ws-logo"><span class="mk-logo-tile">pm</span></div>
+      <div>
+        <div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion · Assistant</div>
+        <h1 class="pm-ws-title">Workshop</h1>
+        <p class="pm-ws-subtitle">${icon('doc', 12)} chapters/alice-ch3.md · ${o.sub || 'v2 · 1,842 words'}</p>
+      </div>
+    </div>
+    <div class="pm-ws-header-actions">
+      <button class="pm-ws-persona-trigger" type="button">${icon('person', 15)} ${o.host || 'Jill'}</button>
+      <div class="pm-ws-sessions-menu-wrap">
+        <button class="pm-ws-reset pm-ws-sessions-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          ${icon('book', 14)}<span class="pm-ws-sessions-trigger-label">${o.session || SESSION}</span>${icon('chevDown', 13)}
+        </button>
+        <span class="pm-ws-named-save-state" role="status"><span></span>Saved</span>
+      </div>
+      <div class="pm-ws-model-pin-group"><div class="pm-ws-model-pin-row">
+        <div class="model-selector"><button type="button" class="model-selector-trigger"><span class="model-selector-current">${MODEL}</span>${icon('chevDown', 15)}</button></div>
+        <button type="button" class="pm-ws-model-pin">${icon('pin', 13)}Pin</button>
+      </div></div>
+    </div>
+  </header>`;
+
+const composer = (host = 'Jill') => `
+  <div class="pm-ws-composer-wrap">
+    <form class="pm-ws-composer">
+      <textarea class="pm-ws-comp-input" rows="2" placeholder="Continue with ${host}…" aria-label="Message ${host}"></textarea>
+      <div class="pm-ws-comp-controls pm-ws-comp-controls-v2">
+        <div class="pm-ws-comp-add-wrap"><button class="pm-ws-comp-add" type="button" aria-label="Add context">${icon('plus', 18)}</button></div>
+        <div class="pm-ws-comp-right">
+          <button class="pm-ws-comp-pill pm-ws-mode-chip" type="button">${diamond}<span class="pm-ws-mode-chip-label">Balanced</span></button>
+          <button class="pm-ws-comp-pill" type="button">${icon('sparkle', 13)} Widgets</button>
+          <button class="pm-ws-comp-pill" type="button">${icon('grid', 13)} Tools</button>
+          <button class="pm-ws-comp-send" type="submit" aria-label="Send message to ${host}">${icon('send', 16)}</button>
+        </div>
+      </div>
+    </form>
+    <div class="pm-ws-composer-foot">
+      <span class="pm-ws-foot-left"><button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cache">${icon('clock', 12)} Est. Cache Time Remaining: 28 min</button></span>
+      <span class="pm-ws-foot-right">
+        <button type="button" class="pm-ws-foot-stat">Tokens Processed <b>48,210</b></button>
+        <button type="button" class="pm-ws-foot-stat"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span>OpenRouter <b>$ 9.90</b></button>
+      </span>
+    </div>
+  </div>`;
+
+/** The split, with the rail as it stands at this width: open above 900px, a strip at and below. `o.toast` draws a toast in the tab's corner. */
+function tab(thread, o = {}) {
+  const wide = window.innerWidth > 900;
+  const rail = wide
+    ? '<aside class="pm-ws-rail"><span class="mk-rail-ghost">Session rail</span></aside>'
+    : '<aside class="pm-ws-rail pm-ws-rail-collapsible pm-ws-rail-collapsed"><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span></aside>';
+  return `<div class="mk-root mk-shot"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws">${header(o)}
+    <div class="pm-ws-split pm-ws-split-collapsible${wide ? '' : ' pm-ws-split-rail-collapsed'}">${rail}<section class="pm-ws-main"><div class="pm-ws-thread">${thread}</div>${composer(o.host)}</section></div>
+    ${o.toast ? `<div class="pm-ws-toast" role="status" aria-live="polite">${icon('info', 15)}<span>${o.toast}</span></div>` : ''}
+  </div></div></div>`;
+}
+/** A thread column alone. */
+const col = (thread, narrow) => `<div class="mk-col mk-shot${narrow ? ' mk-col-narrow' : ''}"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws-thread">${thread}</div></div></div>`;
+
+/* ---------- The thread's own parts, in the product's markup ---------- */
+const writer = (text, time = 'Dec 4, Fri 2:10 PM') =>
+  `<div class="pm-ws-turn pm-ws-turn-user"><div class="pm-ws-turn-message-frame"><div class="pm-ws-turn-message"><div class="pm-ws-turn-writer-head"><time class="pm-ws-turn-time">${time}</time></div><span>${text}</span></div></div></div>`;
+
+const actions = () => `<div class="pm-ws-turn-actions">
+  <button type="button">${icon('copy', 13)} Copy</button><button type="button">${icon('save', 13)} Save to notes</button>
+  <button type="button">${icon('bookmark', 13)} Bookmark</button><button type="button">${icon('history', 13)} Rewind to here</button>
+  <button type="button">${icon('branch', 13)} Branch from here</button></div>`;
+const corner = `<div class="pm-ws-reaction-corner"><span class="pm-ws-reaction-wrap"><button type="button" class="pm-ws-reaction-add" aria-label="Add reaction">${icon('smile', 15)}</button></span></div>`;
+/** The reply's footer row (WorkshopTurnFoot): what the persona offers at the left, the reaction corner at the right. */
+const foot = (offers = '') => `<div class="pm-ws-turn-foot">${offers ? `<div class="pm-ws-turn-offers">${offers}</div>` : ''}${corner}</div>`;
+
+/** A persona's reply. `o.offers` fills the footer's left; `o.note` is the line under it. */
+const reply = (body, o = {}) => `
+  <div class="pm-ws-turn pm-ws-turn-assistant${o.focus ? ' mk-focus' : ''}" tabindex="-1">
+    <div class="pm-ws-turn-head">
+      <span class="pm-ws-eyebrow">${icon('person', 12)} ${o.speaker || 'Jill'} <span class="pm-ws-turn-model">· ${MODEL}</span><time class="pm-ws-turn-time"><span aria-hidden="true">· </span>${o.time || 'Dec 4, Fri 2:11 PM'}</time></span>
+      <span class="pm-ws-turn-usage-item"><button type="button" class="pm-ws-foot-stat pm-ws-turn-usage-line">${o.usage || '6,204 processed'}</button></span>
+    </div>
+    <div class="pm-ws-turn-body">${body}</div>
+    ${o.slim ? '' : actions()}
+    ${foot(o.offers)}
+    ${o.note || ''}
+  </div>`;
+
+/* ---------- The control ---------- */
+const S_SHORT = 'The Rabbit’s watch runs backward';
+const S_LONG = 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026';
+
+/** Today's chip for a message in this conversation (round three, slice 12). */
+const goTo = () => `<button type="button" class="pm-ws-offer pm-ws-go-to-message" title="Show this message in the conversation">${icon('link', 12)} Go to message</button>`;
+
+/**
+ * The proposed chip. `o.at`: the words after the session ('at this message' by
+ * default; false for a session alone). `o.state`: 'ready', 'opening', 'opened' or 'gone'.
+ */
+const openChip = (title, o = {}) => {
+  const at = o.at === false ? '' : `<span class="pm-ws-open-session-at">· ${o.at || 'at this message'}</span>`;
+  const state = o.state || 'ready';
+  const name = `Open the saved session “${title}” in a new Workshop tab${o.at === false ? '' : ', at the message Jill pointed to'}`;
+  if (state === 'opening') {
+    return `<button type="button" class="pm-ws-offer pm-ws-open-session pm-ws-offer-asked${o.focus ? ' mk-focus' : ''}" aria-disabled="true" aria-label="Opening the saved session “${title}”"><span class="pm-ws-offer-dot" aria-hidden="true"></span><span>Opening</span><span class="pm-ws-open-session-title">“${title}”</span><span>…</span></button>`;
+  }
+  return `<button type="button" class="pm-ws-offer pm-ws-open-session${state === 'opened' ? ' pm-ws-open-session-opened' : ''}${o.focus ? ' mk-focus' : ''}"${state === 'gone' ? ' aria-disabled="true"' : ''} title="${name}" aria-label="${name}">${icon(state === 'opened' ? 'check' : 'external', 12)}<span>Open</span><span class="pm-ws-open-session-title">“${title}”</span><span>in a new tab</span>${at}</button>`;
+};
+const note = (text, warn) => `<p class="pm-ws-open-session-note${warn ? ' pm-ws-open-session-note-warn' : ''}" role="status">${warn ? icon('alert', 13) : ''}<span>${text}</span></p>`;
+
+const editOffers = `<div class="pm-ws-offer-group" role="group" aria-label="Jill’s edits"><span class="pm-ws-offer-lead" aria-hidden="true">${icon('pen', 12)} As edits</span><button type="button" class="pm-ws-offer"><b>3</b> fixes</button><button type="button" class="pm-ws-offer"><b>2</b> rewrites</button></div>`;
+const widgetChip = `<button type="button" class="pm-ws-widget-reco">${icon('hand', 13)} Show vs. Tell <span class="pm-ws-widget-chip-meta">prefilled · the fall</span></button>`;
+
+/* ---------- The words ---------- */
+const ASK = 'Didn’t we decide which way the watch runs? I can’t find where.';
+const FOUND = '<p>You did, a month ago, with Wren. In the session on the Rabbit’s watch she argued it should lose time after the fall and never gain it, and you agreed to hold that through the tea party. Her reply is worth rereading before you change chapter three.</p>';
+const SHORT = '<p>Wren’s reply on the watch is the one to reread.</p>';
+const WREN = '<p>Let it lose time, never gain it. A watch that runs fast is only late for something; a watch that runs backward is going somewhere else, and so is Alice. If it gains even once after the fall, the reader stops trusting it.</p>';
+
+const sub = (text) => `<div class="mk-sub">${text}</div>`;
+
+const FRAMES = [
+  ['o1', '1 · The control: in the reply’s footer row, where Go to message sits',
+    tab(writer(ASK) + reply(FOUND, { offers: openChip(S_SHORT, { focus: true }) }))],
+
+  ['o2', '2 · The control and its siblings: one chip, shaped by the reference the persona gave',
+    col([
+      sub('Today: a message in this conversation'),
+      reply(SHORT, { slim: true, offers: goTo() }),
+      sub('A saved session, at a message'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT) }),
+      sub('A saved session alone (O5)'),
+      reply('<p>The whole session on the watch is worth a second look.</p>', { slim: true, offers: openChip(S_SHORT, { at: false }) }),
+      sub('A long session name is cut short; the tooltip and the accessible name carry it whole'),
+      reply(SHORT, { slim: true, offers: openChip(S_LONG) }),
+      sub('Beside edit offers and a widget chip: the row wraps, the reaction corner stays right'),
+      reply(SHORT, { slim: true, offers: editOffers + openChip(S_SHORT) + widgetChip }),
+      sub('For question Q1: the message named, in place of “at this message”'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT, { at: 'at Wren’s reply, Nov 4' }) })
+    ].join(''))],
+
+  ['o3', '3 · Opening: the chip keeps its place and focus',
+    col(reply(FOUND, { offers: openChip(S_SHORT, { state: 'opening', focus: true }) }))],
+
+  ['o4', '4 · After the press, in this tab: a check on the chip and one line under the row',
+    col([
+      sub('Opened in a new tab'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT, { state: 'opened' }), note: note('Opened in a new tab, at the message.') }),
+      sub('The session was already open in another tab (O3): that tab is shown'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT, { state: 'opened' }), note: note('“The Rabbit’s watch runs backward” was already open in another tab. That tab is showing the message.') }),
+      sub('The message is gone from the session: it opens at the end'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT, { state: 'opened' }), note: note('The message is no longer in “The Rabbit’s watch runs backward”, so the session opened at its end.', true) })
+    ].join(''))],
+
+  ['o5', '5 · The new tab: the saved session, on the message, which takes focus',
+    tab(writer('Which way should the watch run after the fall? I keep changing it.', 'Nov 4, Wed 4:02 PM')
+      + reply(WREN, { speaker: 'Wren', time: 'Nov 4, Wed 4:03 PM', usage: '5,118 processed', focus: true })
+      + writer('Agreed. Hold it through the tea party.', 'Nov 4, Wed 4:09 PM'),
+    { session: S_SHORT, host: 'Wren', sub: 'v1 · 1,790 words' })],
+
+  ['o6', '6 · The new tab when the message is gone: the session at its end, and why',
+    tab(writer('Agreed. Hold it through the tea party.', 'Nov 4, Wed 4:09 PM')
+      + reply('<p>Then the Hatter’s watch can be the one that tells the day of the month, and the Rabbit’s the one that runs out.</p>', { speaker: 'Wren', time: 'Nov 4, Wed 4:10 PM', usage: '5,640 processed' }),
+    { session: S_SHORT, host: 'Wren', sub: 'v1 · 1,790 words', toast: 'The message you were sent to is no longer in this session, so it opened at the end.' })],
+
+  ['o7', '7 · The session can’t be opened: no tab opens, and the row says why',
+    col([
+      sub('The session is gone'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT, { state: 'gone', focus: true }), note: note('This saved session no longer exists.', true) }),
+      sub('Being saved in another window: the chip stays ready'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT), note: note('“The Rabbit’s watch runs backward” is being saved in another window. Try again in a moment.', true) }),
+      sub('Left mid-save'),
+      reply(SHORT, { slim: true, offers: openChip(S_SHORT), note: note('“The Rabbit’s watch runs backward” was left mid-save and needs recovery before it can open. Recover it from Browse all sessions.', true) })
+    ].join(''))],
+
+  ['n1', 'Narrow · the control in a 440px column: the name is cut short, the corner drops under',
+    col(reply(FOUND, { offers: openChip(S_LONG) }) + reply(SHORT, { slim: true, offers: openChip(S_SHORT, { state: 'opened' }), note: note('Opened in a new tab, at the message.') }), true)]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}">${html}</div></section>`).join('');
+if (new URLSearchParams(location.search).get('theme') === 'light') {
+  document.body.classList.add('mk-light');
+}
+</script>
+</body>
+</html>
