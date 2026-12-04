@@ -295,7 +295,7 @@ describe('WorkshopPersonaCapability', () => {
     }
   });
 
-  it('does not claim that other mixed content contains multiple calls', () => {
+  it('does not claim that other mixed content contains multiple calls', async () => {
     const adapter = capability();
     const response = '<prose-minion-tool-call name="transcript.catalog"></prose-minion-tool-call> Done.';
     const inspection = adapter.inspectRequest(response);
@@ -303,7 +303,7 @@ describe('WorkshopPersonaCapability', () => {
     if (inspection.kind !== 'invalid') {
       throw new Error('Expected a rejected call');
     }
-    expect(adapter.invalidRequestInstruction(inspection)).not.toContain('opening tags');
+    expect(await adapter.invalidRequestInstruction(inspection)).not.toContain('opening tags');
   });
 
   it('runs persona-supplied excerpt text in an open conversation', async () => {

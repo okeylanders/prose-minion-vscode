@@ -2602,6 +2602,22 @@ native call may become:
   correction path (ask for the XML, within `maxCorrectionTurns`, then a
   host-worded outcome). So does every native call of a capability with no
   translator.
+- **A rejected call's correction may be awaited, and may carry a checked
+  call** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D9, D10). `AgentCapability.invalidRequestInstruction` returns
+  `string | Promise<string>`; the engine asks only after counting the
+  correction, checks the signal after the wait, and names no feature
+  (`boundaries.test.ts`).
+  - The Workshop's words live in `WorkshopCapabilityCorrection`: today's
+    words; a trailer written as a call gets its form from
+    `WORKSHOP_TRAILER_FORMS`, with no model and never the name as written;
+    and, with `proseMinion.workshop.toolCallRepair` on, the helper's
+    correction of the call's skeleton, kept only when the codec reads the
+    refilled call as the same operation. It is quoted as evidence; the
+    engine reads only the persona's next reply, so it never runs.
+  - Every rejection of a known operation names it (`inspect` stamps it);
+    an unknown name is kept on `unknown-capability`, bounded, and never
+    logged.
 - **Logs** carry the closed operation, counts and fault kinds
   (`WorkshopNativeToolCallFault`), never an argument or the name a model
   wrote.
@@ -3923,7 +3939,8 @@ small model job, or touching the memory sheet's automatic draft:
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
 - **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
-  D8) runs only on a Try again press, under
+  D8, D9) runs on a Try again press and on a rejected capability call's
+  correction, under
   `proseMinion.workshop.toolCallRepair`, not `helperDrafts`. It is given a
   failed request's skeleton (every value a `⟦n⟧` placeholder but a kind's
   listed visible slots), the host's reason phrase, the shipped grammar and

@@ -648,7 +648,7 @@ describe('app-shell provider assembly', () => {
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceSnapshots,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadencePronunciations,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceListen,?$/m);
-    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles\s*\)/);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*\)/);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
       file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)
     )).toEqual([]);
@@ -678,7 +678,9 @@ describe('app-shell provider assembly', () => {
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY
       && /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Both private read families receive their shared reader from the composition root.
-    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles\s*$/);
+    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*$/);
+    // Try again's helper for a rejected call is the window's one helper agent (ADR 2026-12-04 D9).
+    expect(source).toMatch(/const workshopCapabilityRepair = \{\s*helper: helperAgentService,\s*settings: platform\.settings,/);
     // One scan, checker and writer serve Settings, a persona's calls and her card (ADR 2026-11-19 D18, D26, D27).
     expect(source.match(/new ContextPathProposalChecker\(/g)).toHaveLength(1);
     expect(source.match(/new ProjectFolderScan\(/g)).toHaveLength(1);

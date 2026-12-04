@@ -16,4 +16,6 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 2) A search naming `chaptrs` gets "Nearest configured names: chapters." in the retry, and, with `proseMinion.workshop.toolCallRepair` on, a checked correction with "What changed"; the Output channel shows `tool-call-repair suggested` with counts only.
 - [ ] (slice 2) With `proseMinion.workshop.toolCallRepair` off, Try again still runs, with no helper call in the Output channel.
 - [ ] (slice 2) Try again isn't offered once another message is sent, for highlights alone, or when the persona has left.
-
+- [ ] (slice 3) A persona whose capability call names a misspelled field (a `resource.read` with `<pth>`) is corrected in the same turn: the Output channel shows `tool-call-repair suggested (operation=resource.read, …)` with counts only, and the reply arrives with no extra bubble.
+- [ ] (slice 3) A persona that writes `<prose-minion-tool-call name="passage.search">` is told it is a trailer and shown the form; the reply then ends with a passage-search card, or answers without one.
+- [ ] (slice 3) With `proseMinion.workshop.toolCallRepair` off, a rejected call's correction is today's words alone, and the Output channel shows `tool-call-repair off`.

@@ -2937,6 +2937,8 @@ describe('architectural boundaries', () => {
     expect(/adaptNativeToolCalls\(/.test(engine)).toBe(true);
     expect(operations.test(engine)).toBe(false);
     expect(/\.translateNativeToolCalls\(|NativeToolCallTranslator|\.arguments\b/.test(engine)).toBe(false);
+    // A correction's words may be awaited, and the engine still names no feature (ADR 2026-12-04 D9).
+    expect(/trailer|repair|helper/i.test(engine)).toBe(false);
     const belowTheCapability = [...collectSourceFiles(path.join(api, 'orchestration')), ...collectSourceFiles(path.join(api, 'providers'))];
     expect(belowTheCapability.flatMap((file) => moduleImports(file, fs.readFileSync(file, 'utf8'))
       .filter(({ module }) => module.startsWith('@/application/services/workshop') || module.includes('NativeToolCallTranslator'))

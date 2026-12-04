@@ -659,11 +659,12 @@ export class AgentRunEngine {
       this.outputChannel?.appendLine(
         `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected capability request.`
       );
-      const recovered = await runInstructedTurn(
-        last,
-        capability.invalidRequestInstruction(rejection),
-        'correction'
-      );
+      // The words may be awaited (ADR 2026-12-04 D9): asked only after the correction is counted, and a Stop meanwhile ends the run stopped.
+      const instruction = await capability.invalidRequestInstruction(rejection);
+      if (this.isAborted(runOptions.signal)) {
+        return { ...last, cancelled: true, invalidRequest: undefined };
+      }
+      const recovered = await runInstructedTurn(last, instruction, 'correction');
       return recovered.invalidRequest ? recoverInvalidRequest(recovered) : recovered;
     };
 
