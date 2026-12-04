@@ -1,7 +1,7 @@
 # Feature #69: A Reactions Screen, and Personas Search Reacted Messages Across Sessions
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Medium. R1–R4 are Ada's leans, open. The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
+**Status:** Idea. Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 are Ada's leans, open. The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "It might also be cool to have an item that allows for viewing messages with reactions (similar to bookmarks) and the persona being able to search and see messages with reactions across all sessions."
 
@@ -26,11 +26,11 @@
 3. **The ADR amendment:** D7 still keeps reactions out of the shared projection. `transcript.reactions` is the one door, and its rows carry ids and counts, never a glyph a model wrote.
 4. **Logs** carry reaction ids and counts, never message text.
 
-## Decisions (leans, open)
+## Decisions
 
-| # | Question | Lean |
+| # | Question | Decision or lean |
 |---|---|---|
-| R1 | One screen per menu item, or one screen with tabs (Bookmarks, To-dos, Reactions)? | Separate items, as Okey placed to-dos under Bookmarks. Fable may propose tabs in the design. |
+| R1 | One screen per menu item, or one screen with tabs (Bookmarks, To-dos, Reactions)? | **Decided (Okey, 2026-12-03, approving [#68's design](../feature-workshop-todos-screen/design.md) Q6):** three menu items, one screen with three tabs; each item opens it on its own tab. To-dos ships first as a second user of the Bookmarks screen's parts, and the three fold into tabs when Reactions arrives. |
 | R2 | Do personas' own reactions count? | Yes, labeled by who made them; `<by>` narrows. The writer's are the likely use ("the replies I loved"). |
 | R3 | Do a split reply's parts show apart? | Yes: a reaction on part two names the part, and Open at message lands on it. |
 | R4 | Does the screen come before the persona op? | The screen can ship first; the persona op waits for round three's slice 12. |
