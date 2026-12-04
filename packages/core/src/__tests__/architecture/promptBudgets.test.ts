@@ -228,6 +228,7 @@ describe('prompt budgets', () => {
       searchHits: 20,
       searchHitsPerSession: 5,
       snippetCharacters: 280,
+      summarySnippetCharacters: 240,
       readCharacters: 150_000,
       readSessions: 10,
       readCharactersPerTurn: 300_000,

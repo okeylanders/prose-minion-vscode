@@ -125,7 +125,9 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_FIND_IN_CHAT)).toBe(true);
     // The To-dos screen (ADR 2026-12-04): pages, cancel, change, Undo and a reveal in another tab; the Reactions tab: pages, cancel, live.
     expect(router.hasHandler(MessageType.WORKSHOP_TODO_SCREEN_CHANGE)).toBe(true);
-    expect(router.handlerCount).toBe(126);
+    expect(router.hasHandler(MessageType.WORKSHOP_SESSION_DRAFT_REQUEST)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_SESSION_DRAFT_CANCEL)).toBe(true);
+    expect(router.handlerCount).toBe(128);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {
@@ -460,6 +462,29 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
       '[WorkshopExcerptScopeHandler] ERROR [workshop]: ' +
       'Wait for the current session save or replacement to finish before changing the room.'
     );
+  });
+
+  it('gives a send refused by the session gate its draft back, in the gate\'s words', async () => {
+    persistence.isSessionOperationPending.mockReturnValue(true);
+    const roomRevision = session.readRoomRevision();
+    const turns = session.getSnapshot().turns;
+
+    // A correlated send: refused by acknowledgement, which the composer answers by restoring its draft.
+    await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, {
+      text: 'Alice kept her place in the queue.', submissionId: 'send-gated', roomRevision
+    }) as any);
+    expect(posted(MessageType.WORKSHOP_SEND_ACKNOWLEDGED).at(-1).payload)
+      .toEqual({ submissionId: 'send-gated', roomRevision, accepted: false });
+    expect(posted(MessageType.ERROR).at(-1).payload.message)
+      .toBe('Wait for the current session save or replacement to finish before changing the room.');
+    expect(posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toHaveLength(0);
+
+    // An uncorrelated send has no acknowledgement to answer: the shared restore gives its text back, trimmed.
+    await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: '  The Hatter waited too.  ' }) as any);
+    expect(posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).at(-1).payload).toEqual({ text: 'The Hatter waited too.' });
+    expect(posted(MessageType.ERROR).at(-1).payload.message)
+      .toBe('Wait for the current session save or replacement to finish before changing the room.');
+    expect(session.getSnapshot().turns).toEqual(turns);
   });
 
   it('returns a widget-owned rejection when commit meets the session-operation gate', async () => {

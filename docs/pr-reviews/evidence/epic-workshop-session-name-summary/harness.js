@@ -55,6 +55,7 @@ const snapshot = (room) => ({
       conversationBehavior: { mode: 'workshop' }
     },
     roomStart: ROOM_START,
+    description: room.description ?? { changes: CHANGES },
     writerProfile: {},
     webResearch: { enabled: false },
     persistence: { available: true, degradedConversationKeys: [] }
@@ -88,14 +89,37 @@ const ROWS = [
   browserRow('alice-old', 'alice-ch1.md — Jill — Sep 30', { turnCount: 14, excerptWordCount: 860, excerptLabel: 'alice-ch1.md', updatedAt: now - 60 * 86_400_000, preview: 'Does the fall need the marmalade jar, or is it only there because the original has it?' })
 ];
 
-/** name → { room, open: 'save' | 'export' }. */
+const DRAFT_NAME = 'alice-ch3.md - The Rabbit’s watch runs backward - Nov 4, 2026';
+const DRAFT_TOPICS = { text: 'Whether the White Rabbit’s watch should run backward from the start of the chapter or only after the fall, and how much Alice notices of it.', by: 'helper', turnCount: 4, writtenAt: '2026-11-05T08:00:00.000Z' };
+const DRAFTED = { outcome: 'drafted', name: DRAFT_NAME, topics: DRAFT_TOPICS };
+const SAVE = { open: 'Save session…', sheet: '.pm-ws-save-session-modal' };
+const EXPORT = { open: 'Export…', sheet: '.pm-ws-export-session-modal' };
+
+/**
+ * name → { room, open, sheet } for a sheet, or { room, browser } for the
+ * browser. Slice 4: `typeName` / `typeTopics` are typed before the helper's
+ * answer, `draft` is that answer (the last draft request's id), `named`
+ * opens the room as the browser's current named session.
+ */
 const SCENARIOS = {
   'browser-rows': { room: { scope: 'excerpt', excerpt }, browser: { sessions: ROWS } },
   'browser-search-match': { room: { scope: 'excerpt', excerpt }, browser: { query: 'treacle', sessions: [{ ...ROWS[1], matchedIn: 'summary' }] } },
   'browser-edit-summary': { room: { scope: 'excerpt', excerpt }, browser: { sessions: ROWS.slice(0, 2), edit: ROWS[0].title } },
   'save-default-excerpt': { room: { scope: 'excerpt', excerpt }, open: 'Save session…', sheet: '.pm-ws-save-session-modal' },
   'save-default-open': { room: { scope: 'open' }, open: 'Save session…', sheet: '.pm-ws-save-session-modal' },
-  'export-default-excerpt': { room: { scope: 'excerpt', excerpt }, open: 'Export…', sheet: '.pm-ws-export-session-modal' }
+  'export-default-excerpt': { room: { scope: 'excerpt', excerpt }, open: 'Export…', sheet: '.pm-ws-export-session-modal' },
+  's4-save-drafting': { room: { scope: 'excerpt', excerpt }, ...SAVE },
+  's4-save-drafted': { room: { scope: 'excerpt', excerpt }, ...SAVE, draft: DRAFTED },
+  's4-save-writer-typed-a-name': { room: { scope: 'excerpt', excerpt }, ...SAVE, typeName: 'Rabbit watch', draft: DRAFTED },
+  's4-save-draft-failed': { room: { scope: 'excerpt', excerpt }, ...SAVE, draft: { outcome: 'failed' } },
+  's4-save-writer-topics-and-a-draft': { room: { scope: 'excerpt', excerpt }, ...SAVE, typeTopics: 'The watch, and the fall.', draft: DRAFTED },
+  's4-save-topics-over-the-limit': { room: { scope: 'excerpt', excerpt }, ...SAVE, draft: { outcome: 'failed' }, typeTopicsAfter: 'The watch runs backward. '.repeat(27) },
+  's4-save-named-room': {
+    room: { scope: 'excerpt', excerpt, description: { topics: { ...DRAFT_TOPICS, turnCount: 2 }, changes: CHANGES } }, ...SAVE, named: true
+  },
+  's4-export-drafting': { room: { scope: 'excerpt', excerpt }, ...EXPORT },
+  's4-export-drafted': { room: { scope: 'excerpt', excerpt }, ...EXPORT, draft: DRAFTED },
+  's4-browser-edit-draft-again': { room: { scope: 'excerpt', excerpt }, browser: { sessions: ROWS.slice(0, 2), edit: ROWS[0].title, draftAgain: true } }
 };
 
 const pageHtml = `<!DOCTYPE html>
@@ -152,6 +176,22 @@ async function openBrowser(page, scenario) {
     await page.getByRole('button', { name: `Edit the summary of ${scenario.browser.edit}` }).click({ force: true });
     await page.waitForTimeout(200);
   }
+  if (scenario.browser.draftAgain) {
+    await page.getByRole('button', { name: 'Draft again' }).click();
+    await page.waitForTimeout(200);
+    await answerDraft(page, { ...DRAFTED, topics: { ...DRAFT_TOPICS, turnCount: 23, text: 'The White Rabbit’s watch, and the point where it starts to run backward. How little Alice notices, so the reader gets ahead of her. The garden-door paragraph, trimmed.' } });
+  }
+}
+
+async function answerDraft(page, answer) {
+  const requestId = await page.evaluate(() => window.__pmPosted.filter((m) => m.type === 'workshop_session_draft_request').at(-1)?.payload.requestId);
+  if (!requestId) {
+    throw new Error('no draft request was posted');
+  }
+  await page.evaluate((message) => window.postMessage(message, '*'), {
+    type: 'workshop_session_draft_result', source: 'extension.workshop', timestamp: 1, payload: { requestId, ...answer }
+  });
+  await page.waitForTimeout(300);
 }
 
 async function openSheet(page, scenario) {
@@ -160,11 +200,30 @@ async function openSheet(page, scenario) {
   }
   await page.evaluate((message) => window.postMessage(message, '*'), snapshot(scenario.room));
   await page.waitForSelector('.pm-ws-turn-assistant');
-  await page.evaluate((message) => window.postMessage(message, '*'), sessionsData);
+  const named = { ...ROWS[0], turnCount: turns.length + 9 };
+  const sessionsPayload = scenario.named ? { available: true, current: named, sessions: [named] } : { available: true, sessions: [] };
+  // Answer every list request the app has made with its own id.
+  const asked = await page.evaluate(() => window.__pmPosted.filter((m) => m.type === 'workshop_list_sessions').map((m) => m.payload.requestId));
+  for (const requestId of ['r', ...asked]) {
+    await page.evaluate((message) => window.postMessage(message, '*'), { ...sessionsData, payload: { requestId, ...sessionsPayload } });
+  }
+  await page.waitForTimeout(200);
   await page.click('[aria-haspopup="menu"][title^="Session commands"]');
   await page.getByRole('menuitem', { name: scenario.open }).click();
   await page.waitForSelector(scenario.sheet);
   await page.waitForTimeout(300);
+  if (scenario.typeName) {
+    await page.getByRole('textbox', { name: /Session name|Export name/ }).fill(scenario.typeName);
+  }
+  if (scenario.typeTopics) {
+    await page.getByRole('textbox', { name: 'Topics discussed' }).fill(scenario.typeTopics);
+  }
+  if (scenario.draft) {
+    await answerDraft(page, scenario.draft);
+  }
+  if (scenario.typeTopicsAfter) {
+    await page.getByRole('textbox', { name: 'Topics discussed' }).fill(scenario.typeTopicsAfter);
+  }
 }
 
 (async () => {

@@ -82,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 30 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 31 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -93,9 +93,10 @@ packages/core/src/
 │               ├── WorkshopSessionMessageHandler.ts
 │               ├── WorkshopSessionExportHandler.ts   # Read-only transcript export
 │               ├── WorkshopStandingDirectiveHandler.ts
+│               ├── WorkshopSessionDraftHandler.ts # The helper's draft of a session's name and topics: Save, Export and a row's Draft again, by request id (the 29th; ADR 2026-12-04 D7)
 │               ├── WorkshopTodoHandler.ts # The writer's to-do actions, and a persona's status changes: the saved-session writes and Undo (ADR 2026-11-19 D5, D8)
-│               ├── WorkshopTodoBrowserHandler.ts # The To-dos screen: pages, Complete / Dismiss / Reopen / Undo, the saved-item screen's reveal in another tab; this room's actor in the window's open rooms (the 29th; ADR 2026-12-04)
-│               ├── WorkshopReactionBrowserHandler.ts # The Reactions tab: saved sessions' reacted messages a page at a time, and the open room's from its full ledger; reads only (the 30th; ADR 2026-12-04 D10)
+│               ├── WorkshopTodoBrowserHandler.ts # The To-dos screen: pages, Complete / Dismiss / Reopen / Undo, the saved-item screen's reveal in another tab; this room's actor in the window's open rooms (the 30th; ADR 2026-12-04)
+│               ├── WorkshopReactionBrowserHandler.ts # The Reactions tab: saved sessions' reacted messages a page at a time, and the open room's from its full ledger; reads only (the 31st; ADR 2026-12-04 D10)
 │               ├── WorkshopNamedSessionRecoveryRoute.ts # Recover… for a saved session left mid-save, on the coordinator's session-operation queue (registered by WorkshopSessionMessageHandler; ADR 2026-11-19 D6e)
 │               ├── WorkshopReactionHandler.ts # Message reactions: the writer's add/remove, Hide on a persona's (ADR 2026-11-07)
 │               ├── WorkshopLightboxTileHandler.ts # A Lightbox tile offered, then staged above the composer (seed kind `lightbox-tile`)
@@ -197,6 +198,7 @@ packages/core/src/
                 ├── passageSearch.ts
                 ├── categorySearch.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
+                ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -966,7 +968,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 30 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 31 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1408,6 +1410,12 @@ toggle, or how the editor's selection reaches a message:
   - `WORKSHOP_COMPOSER_DRAFT_RESTORED` is the shared restore: a refused
     send, a rolled-back send, and Rewind's and Branch's composer restore.
     `useWorkshopRoom.handleComposerDraftRestored` seeds it with `keepDraft`.
+  - A correlated send (`submissionId`) is answered by
+    `WORKSHOP_SEND_ACKNOWLEDGED`, and `accepted: false` re-seeds its draft
+    with `keepDraft`, the same rule. A send without an id gets the shared
+    restore instead. Every refusal gives the text back, the session gate's
+    included (`onBlocked`, before the handler runs; 2.18 tech-debt sweep,
+    slice 4).
   - `workshopComposerDraftAfterSeed` (`WorkshopComposer.tsx`): an empty
     composer takes the text exactly; otherwise it goes ahead of what was
     typed since, with a blank line between.
@@ -1509,6 +1517,33 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
 - **Recall reads the topics as a finding aid** (D6): a `Summary:` line in
   `transcript.catalog`, a session-label hit in `transcript.search`, and
   `<match>`. Never the author, and never in the room's own frames.
+- **The helper drafts; code names** (D7; helper ADR amendment D7).
+  `WorkshopSessionDraftHandler` (the 29th composed route owner, direct,
+  never behind the gate) answers `WORKSHOP_SESSION_DRAFT_REQUEST` by request
+  id. The webview sends ids only (`roomRevision`, or a saved row's
+  `sessionId`); the host samples the ledger through the transcript
+  projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
+  `session-draft` task, and builds the name with `workshopSessionName`.
+  - **On opening** (`trigger: 'open'`) only an unnamed room with an
+    exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
+    on; a press (Draft again, Suggest a draft, Try again) is its own
+    consent. One draft serves the room as it stands (revision and ledger
+    length), so Export after Save makes no second call.
+  - **The open room keeps the topics** through the coordinator's
+    `acceptMachineTopics` (the machine rule); a saved row's draft is only
+    offered (`offerSavedTopics`), so a save of exactly that text keeps the
+    helper's provenance. A refused room, a cancel or disposal lands nothing.
+  - **The sheets hold their own state** (`utils/workshop/workshopSessionDraftSheet`,
+    pure; `controllers/useWorkshopSessionSheetDraft`). A draft lands in an
+    untouched name field (touched: any key but Tab, Enter or Escape, a
+    paste, a cut, a pointer press) and in an empty or machine-written topics
+    box; beside the writer's text it is offered, never written over.
+    `useWorkshopSessionDraft` is the transport: one request at a time, only
+    the pending answer, tagged with its owner (`save`, `export`,
+    `row:<id>`); it persists nothing.
+  - **The open room's summary view** rides the session state
+    (`description`: topics and changes from the full ledger), never the
+    snapshot.
 
 ### Workshop Session Recall
 
@@ -2328,6 +2363,13 @@ value means "nothing to report" may be left out.
     `parseLexicalGravityLensJson`
     (`services/widgets/LexicalGravityLensReplyJson.ts`). Each repair is
     logged by its kind, never with text.
+  - **A rejected reply logs a closed kind and its length, never its text**
+    (2.18 tech-debt sweep, slice 3): `output-limit`, `frame`, `json` or
+    `format` (`lexicalGravityRejectionKind`). A preview rewrites the
+    writer's passage, a lens build echoes their subject, and a codec's
+    message can name a field the model wrote. The error the writer sees,
+    which the handler logs, names the kind's words too. Only the
+    rejected-response recovery file keeps the reply and the reason.
   - **One repair is the feature's:** `early-closed-attention`, an
     `attention` closed after `foregrounds` with `backgrounds` standing just
     after it. It is read from the text's tokens, never a parsed object, and
@@ -3938,8 +3980,9 @@ small model job, or touching the memory sheet's automatic draft:
   the Workshop: the memory sheet's and the session sheets'. A press (Draft
   again, Suggest a draft) is its own consent and is never gated by it.
   - It was renamed from `proseMinion.workshop.memory.helperDrafts`. The app
-    moves the old value at every level it is set (user, workspace, each
-    folder) before anything reads the key (`renamedSettingMigration.ts`,
+    moves the old value at every level it is set (user and workspace; both
+    keys are window-scoped, so no folder holds one) before anything reads
+    the key (`renamedSettingMigration.ts`,
     `VsCodeSettingLevels`), and keeps the old key where a write failed. The
     old key stays declared, deprecated, only so VS Code can remove it.
   - Every reader goes through `workshopHelperDraftsEnabled`
@@ -4165,6 +4208,14 @@ If any checked, **request ADR revision** before coding.
 - Do not conflate Type-Token Ratio (TTR) with lexical density; lexical density is the content-word ratio (non-stopwords/total) × 100.
 - When exporting metrics, rely on the extension-side modal prompt to include/exclude the "## Chapter Details" section. Never remove the on-screen "📖 Chapter-by-Chapter Prose Statistics" summary table.
 - Metrics reports should save under `prose-minion/reports/` using timestamped filenames.
+- **Chapters and manuscripts count files by host identity** (2.18 tech-debt
+  sweep, slice 5). `TextSourceResolver` deduplicates by `hostFileIdentity`,
+  as `ProjectScopeFiles` and the persona measures do, so two roots' `ch01.md`
+  are two chapters and the tab's figures match `measure.stats`. Each resolved
+  file carries `root` (its folder's name) only when several roots are open,
+  and the chapter tables label it `ch01.md · alice` (`metricsChapterLabel`).
+  Per-chapter figures come from the files as read (`analyzeFiles`), never a
+  file found again by its relative path.
 
 ## Questions and Support
 

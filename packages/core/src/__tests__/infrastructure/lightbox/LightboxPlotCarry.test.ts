@@ -124,7 +124,7 @@ describe('group E carried onto changed text (Slice 4C)', () => {
 
   it('measures the Sections lane afresh with every board, never carried or stale', async () => {
     const service = new LightboxService(
-      new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+      new ProseStatsService(),
       new WordFrequencyService({} as ToolOptionsProvider),
       new StyleFlagsService(),
       { enrichWithStandards: async (stats: object) => stats } as never,

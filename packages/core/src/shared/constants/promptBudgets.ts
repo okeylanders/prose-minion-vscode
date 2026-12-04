@@ -98,6 +98,8 @@ export interface PromptBudgets {
     searchHits: number;
     searchHitsPerSession: number;
     snippetCharacters: number;
+    /** A session-label hit on a session's summary shows this much of the topics around the match (ADR 2026-12-04 D6). */
+    summarySnippetCharacters: number;
     /**
      * One read's text, shared fairly among its sessions (D9, D11). The
      * renderer takes it as an option, so a caller may lower it (Slice 3's
@@ -811,6 +813,21 @@ export interface PromptBudgets {
       responseCharacters: number;
     }>;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'session-draft': Readonly<{
+      /** A sampled message's text is cut to this (ADR 2026-11-05 amendment D7.2). */
+      turnCharacters: number;
+      /** Each of the latest three writer messages, sent beside the sample on a longer room, is cut shorter. */
+      recentWriterCharacters: number;
+      /** The messages and changes together, as JSON, are held within this by sending fewer messages. */
+      inputCharacters: number;
+      /** The name's middle: one line, 1–10 words, within this. */
+      nameSummaryCharacters: number;
+      /** Output ceiling; a reply that reaches it is rejected, never salvaged. */
+      outputTokens: number;
+      /** A reply longer than this is refused before it is read. */
+      responseCharacters: number;
+    }>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
     'project-locations': Readonly<{
       /** Folders of the scan sent at most; the rest are left out, and the request says so. */
       folders: number;
@@ -981,6 +998,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     searchHits: 20,
     searchHitsPerSession: 5,
     snippetCharacters: 280,
+    summarySnippetCharacters: 240,
     readCharacters: 150_000,
     readSessions: 10,
     readCharactersPerTurn: 300_000,
@@ -1357,6 +1375,15 @@ export const PROMPT_BUDGETS: PromptBudgets = {
       // cut off (2026-11-06). The decoder still holds title and summary to
       // their bounds and `responseCharacters` still refuses a long reply, so
       // the extra room never makes a draft longer; a cut-off is still refused.
+      outputTokens: 1_000,
+      responseCharacters: 4_000
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'session-draft': {
+      turnCharacters: 1_200,
+      recentWriterCharacters: 300,
+      inputCharacters: 8_000,
+      nameSummaryCharacters: 80,
       outputTokens: 1_000,
       responseCharacters: 4_000
     },

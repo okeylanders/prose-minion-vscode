@@ -1,7 +1,7 @@
 # A send refused by the session gate loses its draft
 
 **Date Identified**: 2026-11-18
-**Status**: Identified
+**Status**: ✅ RESOLVED (2026-12-04, `sprint/debt-04-gated-send-draft`). Since this note was filed, the send route gained an `onBlocked` and correlated sends (`submissionId`). The gate already refused a correlated send by acknowledgement, which re-seeds the draft with `keepDraft`. An uncorrelated send still lost its text there, and now gets `WORKSHOP_COMPOSER_DRAFT_RESTORED`. `WorkshopRoomHandler.seams.test.ts` covers both at the gate.
 **Priority**: Medium
 **Estimated Effort**: Small
 **Source**: [Everyday Conveniences, Round Two](../epics/epic-everyday-conveniences-round-two-2026-11-17/README.md), closing pass

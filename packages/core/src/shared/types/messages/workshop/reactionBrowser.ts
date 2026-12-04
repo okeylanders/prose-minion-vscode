@@ -44,8 +44,11 @@ export interface WorkshopReactedMessage {
   speaker: string;
   /** The identity its color comes from (a persona id, or `tool:{toolId}`); absent for the writer. */
   identity?: string;
-  /** The part's own text, or the message's: what the row's title opens with. */
-  text: string;
+  /**
+   * The part's own text, when the row is one part of a split reply. Otherwise
+   * the row reads `message.content`, sent once (PR #405 review F7).
+   */
+  text?: string;
   /** The whole message as the turn preview shows it. */
   message: WorkshopTurnPreview;
   /** The writer's first, then the personas', each by when it was made. */

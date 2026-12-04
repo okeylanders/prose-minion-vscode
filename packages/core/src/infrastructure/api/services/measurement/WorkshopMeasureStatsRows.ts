@@ -6,7 +6,8 @@ import { measureField } from '@/tools/measure/measureField';
 export interface WorkshopStats extends ProseStatsOutput {
   chapterCount?: number;
   averageChapterLength?: number;
-  perChapterStats?: { path: string; stats: ProseStatsOutput }[];
+  /** `root`: the chapter's workspace folder, only when several are open (the Metrics tab's chapter table). */
+  perChapterStats?: { path: string; root?: string; stats: ProseStatsOutput }[];
   comparison?: { items: ComparisonItem[] };
   publishingFormat?: PublishingFormatSummary;
 }

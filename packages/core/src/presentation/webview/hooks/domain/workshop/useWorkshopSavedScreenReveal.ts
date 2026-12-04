@@ -6,7 +6,9 @@
  * Each request carries an id this hook mints, and only its own answer is
  * taken. When no tab had the session open, the caller's `otherwise` runs
  * (the screen then opens the session here, behind Open's confirmation).
- * Nothing is persisted.
+ * A reveal still waiting when the screen closes or changes tab is dropped,
+ * so a late answer never opens a session the writer has moved on from
+ * (PR #405 review F6). Nothing is persisted.
  */
 
 import * as React from 'react';
@@ -37,10 +39,16 @@ export type UseWorkshopSavedScreenRevealReturn = WorkshopSavedScreenRevealState 
 
 const SOURCE = 'webview.workshop.savedScreens';
 
-export function useWorkshopSavedScreenReveal(): UseWorkshopSavedScreenRevealReturn {
+/** `screen` names what the saved-item screen shows (its tab, or nothing when closed); a change drops waiting reveals. */
+export function useWorkshopSavedScreenReveal(screen?: string | null): UseWorkshopSavedScreenRevealReturn {
   const vscode = useVSCodeApi();
   const pending = React.useRef(new Map<string, () => void>());
   const ids = React.useRef({ prefix: `ws-saved-reveal-${Math.random().toString(36).slice(2, 10)}`, count: 0 });
+
+  const dropPendingWhenScreenChanges = React.useCallback(() => {
+    pending.current.clear();
+  }, []);
+  React.useEffect(dropPendingWhenScreenChanges, [screen, dropPendingWhenScreenChanges]);
 
   const revealAt = React.useCallback((target: WorkshopSavedScreenRevealTarget, otherwise: () => void) => {
     ids.current.count += 1;
