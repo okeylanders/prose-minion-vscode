@@ -114,7 +114,7 @@ const inWindow: WorkshopSearchedRow = {
   kind: 'passage-search', instances: 3, files: 1, turnId: 'turn-6', ask: 'Where does Alice cry?', at: 6, personaId: 'jill', byLabel: 'Jill', inWindow: true
 };
 const earlier: WorkshopSearchedRow = {
-  kind: 'session-search', hits: 2, sessions: 1, turnId: 'turn-2', ask: '"the tea table" in this conversation', at: 2, personaId: 'jill', byLabel: 'Jill', inWindow: false
+  kind: 'session-search', scope: 'current', hits: 2, sessions: 0, turnId: 'turn-2', ask: '"the tea table" in this conversation', at: 2, personaId: 'jill', byLabel: 'Jill', inWindow: false
 };
 
 describe('WorkshopApp — the Searched well', () => {
@@ -170,6 +170,27 @@ describe('WorkshopApp — the Searched well', () => {
     expect(document.activeElement).toBe(bubble('turn-2'));
     expect(document.querySelector('[data-pm-earlier-turns-announcer]')!.textContent)
       .toBe('4 earlier turns shown. Showing search: "the tea table" in this conversation.');
+  });
+
+  it('shows the row busy while its earlier turns load, and Escape on it stops the load', async () => {
+    const row = () => within(well()).getByRole('button', { name: /Session search/ });
+    expect(row().textContent).toContain('earlier in thread');
+    fireEvent.click(row());
+    expect(row().getAttribute('aria-busy')).toBe('true');
+    expect(row().textContent).toContain('loading earlier turns…');
+    fireEvent.click(row());
+    expect(asked()).toHaveLength(1);
+    fireEvent.keyDown(row(), { key: 'Escape' });
+    await settle();
+    expect(row().getAttribute('aria-busy')).toBeNull();
+    // A late page lands nothing and moves no focus.
+    answer(asked()[0], { page: page(1, 4) });
+    await settle();
+    expect(document.activeElement).not.toBe(bubble('turn-2'));
+  });
+
+  it('counts its rows in the Material tab', () => {
+    expect(screen.getByRole('tab', { name: /^Material/ }).getAttribute('aria-label')).toBe('Material, 2 items');
   });
 
   it('draws nothing but its empty line when the host sends no rows', () => {

@@ -4,7 +4,9 @@ The rail's Material tab with Read in and the new Searched well under it
 (ADR 2026-11-03 D11), from the built webview bundle rendered in Chromium as
 the Workshop surface at `deviceScaleFactor: 2`, with one replayed session
 snapshot (made-up *Alice* text): Jill's Passage Search, Jill's session
-search, and Margot's Category Search with a long ask the host cut.
+search of this conversation and saved sessions, and Margot's Category
+Search with a long ask the host cut, its card earlier in the thread
+(tagged "earlier in thread"). Recaptured after PR #397's review.
 
 `node harness.js apps/vscode-extension/dist/webview.js <outDir>`
 

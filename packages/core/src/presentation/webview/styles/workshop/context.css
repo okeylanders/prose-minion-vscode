@@ -983,6 +983,9 @@
 [data-pm-surface="workshop"] .pm-ws-searched-part {
   gap: 5px;
 }
+[data-pm-surface="workshop"] .pm-ws-searched-outside {
+  color: var(--pm-text-2);
+}
 [data-pm-surface="workshop"] .pm-ws-searched-icon-passage-search { color: var(--pm-blue); }
 [data-pm-surface="workshop"] .pm-ws-searched-icon-category-search { color: var(--pm-green); }
 [data-pm-surface="workshop"] .pm-ws-searched-icon-session-search { color: var(--pm-pink); }

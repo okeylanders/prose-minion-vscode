@@ -13,6 +13,10 @@
  *   search, the card's for a session search. The newest
  *   `WORKSHOP_SEARCHED_LIMITS.rows` are kept and the rest counted.
  * - **One line (S4),** cut here with an ellipsis; the card keeps the whole.
+ * - **A room search's later pages are not searches of their own:** each
+ *   continuation is its own card (`metadata.page` above 1), so only page 1
+ *   is a row. Its scope says where it looked; `sessions` counts saved
+ *   sessions only, so a search of this conversation names no session count.
  *
  * Nothing is stored and nothing is logged.
  */
@@ -23,6 +27,7 @@ import {
   type WorkshopPersonaId,
   type WorkshopSearchedFound,
   type WorkshopSearchedRow,
+  type WorkshopSearchedSessionScope,
   type WorkshopSearchedSummary,
   type WorkshopTurn
 } from '@messages';
@@ -39,6 +44,9 @@ export function workshopSearchedAsk(text: string): string {
 
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+
+const sessionScopeOf = (value: unknown): WorkshopSearchedSessionScope =>
+  value === 'current' || value === 'all' ? value : 'saved';
 
 const labelOf = (turn: Turn, personaId: WorkshopPersonaId): string =>
   turn.personaLabel ?? workshopPersonaLabel(personaId);
@@ -88,10 +96,17 @@ function sessionSearch(turn: Turn): Ran | undefined {
     || capability.metadata?.outcome !== 'searched') {
     return undefined;
   }
+  // A continuation (page 2 onward) repeats the search it continues.
+  if (typeof capability.metadata.page === 'number' && capability.metadata.page > 1) {
+    return undefined;
+  }
   const personaId = capability.requestedByPersonaId;
   return {
     card: turn, at: turn.timestamp, ask: capability.requestSummary, personaId, byLabel: workshopPersonaLabel(personaId),
-    found: { kind: 'session-search', hits: count(capability.metadata.matchedHits), sessions: count(capability.metadata.sessionCount) }
+    found: {
+      kind: 'session-search', scope: sessionScopeOf(capability.metadata.scope),
+      hits: count(capability.metadata.matchedHits), sessions: count(capability.metadata.sessionCount)
+    }
   };
 }
 

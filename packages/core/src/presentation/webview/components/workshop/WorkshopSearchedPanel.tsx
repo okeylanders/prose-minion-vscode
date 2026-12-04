@@ -4,7 +4,10 @@
  *
  * It records and never controls. Every row is a button that shows its card
  * in the thread; the full ask is on the card (S4). The rows are the host's,
- * derived from the whole ledger.
+ * derived from the whole ledger. A card outside the window is tagged
+ * "earlier in thread"; while its earlier turns load the row is busy
+ * (`loadingTurnId`), a second press does nothing, and Escape on it stops the
+ * load (`onCancelLoad`), as a bookmark's row does.
  */
 
 import * as React from 'react';
@@ -25,6 +28,10 @@ export interface WorkshopSearchedPanelProps {
   omitted: number;
   /** Shows a row's card: in the window, or through the earlier-turns jump. */
   onOpen: (row: WorkshopSearchedRow) => void;
+  /** The turn whose earlier turns are loading, while they load. */
+  loadingTurnId?: string;
+  /** Stops that load. */
+  onCancelLoad?: () => void;
 }
 
 const KIND_ICONS: Record<WorkshopSearchedKind, IconName> = {
@@ -36,7 +43,7 @@ const KIND_ICONS: Record<WorkshopSearchedKind, IconName> = {
   'session-search': 'history'
 };
 
-export const WorkshopSearchedPanel: React.FC<WorkshopSearchedPanelProps> = ({ rows, omitted, onOpen }) => {
+export const WorkshopSearchedPanel: React.FC<WorkshopSearchedPanelProps> = ({ rows, omitted, onOpen, loadingTurnId, onCancelLoad }) => {
   const idPrefix = React.useId();
   return (
     <section className="pm-ws-block pm-ws-readin pm-ws-searched" aria-label="Searched">
@@ -56,6 +63,7 @@ export const WorkshopSearchedPanel: React.FC<WorkshopSearchedPanelProps> = ({ ro
             {rows.map((row, index) => {
               const kind = WORKSHOP_SEARCHED_KIND_LABELS[row.kind];
               const metaId = `${idPrefix}-meta-${index}`;
+              const loading = loadingTurnId === row.turnId;
               return (
                 <li key={`${row.kind}-${row.turnId}`}>
                   <button
@@ -63,7 +71,19 @@ export const WorkshopSearchedPanel: React.FC<WorkshopSearchedPanelProps> = ({ ro
                     className="pm-ws-readin-row pm-ws-readin-row-action pm-ws-searched-row"
                     aria-label={`Show the card for ${kind}: ${row.ask}`}
                     aria-describedby={metaId}
-                    onClick={() => onOpen(row)}
+                    aria-busy={loading || undefined}
+                    aria-disabled={loading || undefined}
+                    onClick={() => {
+                      if (!loading) {
+                        onOpen(row);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (loading && event.key === 'Escape' && onCancelLoad) {
+                        event.preventDefault();
+                        onCancelLoad();
+                      }
+                    }}
                   >
                     <span className={`pm-ws-readin-icon pm-ws-searched-icon-${row.kind}`} aria-hidden="true">
                       <Icon name={KIND_ICONS[row.kind]} size={13} />
@@ -80,6 +100,11 @@ export const WorkshopSearchedPanel: React.FC<WorkshopSearchedPanelProps> = ({ ro
                           />
                           by {row.byLabel}
                         </span>
+                        {loading || !row.inWindow ? (
+                          <span className="pm-ws-readin-meta pm-ws-searched-part pm-ws-searched-outside">
+                            {loading ? 'loading earlier turns…' : 'earlier in thread'}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className="pm-ws-readin-trail" aria-hidden="true">

@@ -20,11 +20,18 @@ export type WorkshopSearchedKind = typeof WORKSHOP_SEARCHED_KINDS[number];
 /** Display bounds: the newest rows the snapshot carries, and the ask's length before its ellipsis. */
 export const WORKSHOP_SEARCHED_LIMITS = { rows: 100, askCharacters: 120 } as const;
 
+/**
+ * Where a session search looked: saved sessions (the default), this
+ * conversation alone, or both. `sessions` counts saved sessions only.
+ */
+export const WORKSHOP_SEARCHED_SESSION_SCOPES = ['saved', 'current', 'all'] as const;
+export type WorkshopSearchedSessionScope = typeof WORKSHOP_SEARCHED_SESSION_SCOPES[number];
+
 /** What a row's kind found, in the counts its card keeps. */
 export type WorkshopSearchedFound =
   | { kind: 'passage-search'; instances: number; files: number }
   | { kind: 'category-search'; words: number; occurrences: number; files: number }
-  | { kind: 'session-search'; hits: number; sessions: number };
+  | { kind: 'session-search'; scope: WorkshopSearchedSessionScope; hits: number; sessions: number };
 
 export type WorkshopSearchedRow = WorkshopSearchedFound & {
   /** The card: the reply that asked for a paid search, or the session search's own card. */

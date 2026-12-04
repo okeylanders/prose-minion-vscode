@@ -328,11 +328,23 @@ Feature #57 (decisions S1–S4, Okey, 2026-12-01), built in the
   bookmark's. It keeps the newest `rows` (`WORKSHOP_SEARCHED_LIMITS`) and
   counts the rest. No session field changes, so an older session lists its
   searches.
+- **A session search says where it looked** (PR #397 F1). Its row carries
+  the card's `metadata.scope`: saved sessions ("4 hits in 2 sessions"),
+  this conversation ("4 hits in this conversation"), or both ("6 hits in
+  this conversation and 1 saved session"). The card's session count is
+  saved sessions only, so a search of this conversation names none.
+- **A room search's continuation is not another search** (F3). Each page
+  is its own card; only page 1 (`metadata.page` absent or 1) is a row.
 - **Every participant's searches, each row naming who ran it.** The well is
   a room record, unlike Read in, which is the chat target's.
 - **A row jumps to its card** on the bookmarks' path: in the window, the
   wrapped turn jump; outside it, the earlier-turns jump (ADR 2026-11-17 D6
-  amendment).
+  amendment). As a bookmark's row does, it is tagged "earlier in thread",
+  is busy while its earlier turns load, and Escape on it stops the load
+  (F4).
+- **A search that lands while Material is hidden badges it** (D1's rule,
+  F5), and the tab's count includes the well's rows. Only a new room
+  re-baselines it: the well is the room's, not the chat target's.
 - **Logs** carry nothing new; the projection logs nothing.
 
 ## Out of Scope (follow-ups)

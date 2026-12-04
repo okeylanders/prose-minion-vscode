@@ -32,7 +32,7 @@ const searched = {
   omitted: 0,
   rows: [
     { kind: 'passage-search', instances: 3, files: 1, turnId: 'turn-2', ask: 'Where does Alice cry in the hall?', at: at + 60000, personaId: 'jill', byLabel: 'Jill', inWindow: true },
-    { kind: 'session-search', hits: 4, sessions: 2, turnId: 'turn-3', ask: '"pool of tears" in this conversation and saved sessions', at: at + 120000, personaId: 'jill', byLabel: 'Jill', inWindow: true },
+    { kind: 'session-search', scope: 'all', hits: 4, sessions: 2, turnId: 'turn-3', ask: '"pool of tears" in this conversation and saved sessions', at: at + 120000, personaId: 'jill', byLabel: 'Jill', inWindow: true },
     { kind: 'category-search', words: 5, occurrences: 12, files: 2, turnId: 'turn-1', ask: 'words for falling, sinking, tumbling and every other way Alice goes down the rabbit hole without a ledge to catch…', at: at + 180000, personaId: 'margot', byLabel: 'Margot', inWindow: false }
   ]
 };

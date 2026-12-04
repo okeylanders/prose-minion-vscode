@@ -39,7 +39,7 @@ describe('the Searched well over a session saved before it', () => {
           ask: 'Where does Alice cry in the hall?', at: 1764000009000, personaId: 'jill', byLabel: 'Jill', inWindow: true
         },
         {
-          kind: 'session-search', hits: 4, sessions: 2, turnId: 'turn-6-assistant-1764000012000',
+          kind: 'session-search', scope: 'all', hits: 4, sessions: 2, turnId: 'turn-6-assistant-1764000012000',
           ask: '"pool of tears" in this conversation and saved sessions', at: 1764000013000, personaId: 'jill', byLabel: 'Jill', inWindow: true
         }
       ]

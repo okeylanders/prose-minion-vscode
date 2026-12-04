@@ -34,7 +34,7 @@ const capability = (id: string, at: number, operation: WorkshopCapabilityOperati
   status: 'success' | 'failed' = 'success', requestedByPersonaId: 'jill' | 'margot' = 'jill') => base(id, at, {
   participant: 'tool', kind: 'tool_run', personaId: undefined, personaLabel: undefined,
   capability: {
-    operation, status, requestSummary: '"the pool of tears" in this conversation', requestedByPersonaId,
+    operation, status, requestSummary: '"the pool of tears"', requestedByPersonaId,
     invokedBy: { kind: 'host' }, metadata
   }
 });
@@ -52,7 +52,7 @@ describe('workshopSearchedRows', () => {
       omitted: 0,
       rows: [
         { kind: 'passage-search', instances: 3, files: 1, turnId: 't1', ask: 'Where does Alice cry?', at: 20, personaId: 'jill', byLabel: 'Jill', inWindow: true },
-        { kind: 'session-search', hits: 4, sessions: 2, turnId: 't3', ask: '"the pool of tears" in this conversation', at: 30, personaId: 'jill', byLabel: 'Jill', inWindow: true },
+        { kind: 'session-search', scope: 'saved', hits: 4, sessions: 2, turnId: 't3', ask: '"the pool of tears"', at: 30, personaId: 'jill', byLabel: 'Jill', inWindow: true },
         { kind: 'category-search', words: 5, occurrences: 12, files: 2, turnId: 't4', ask: 'words for falling', at: 50, personaId: 'jill', byLabel: 'Jill', inWindow: true }
       ]
     });

@@ -1178,10 +1178,17 @@ search kind a persona can run:
   the session-search card's). The host cuts the ask at
   `WORKSHOP_SEARCHED_LIMITS.askCharacters` with "…" and keeps the newest
   `rows`, counting the rest; the full text stays on the card.
+- **A session search says where it looked** (`scope`: saved, current,
+  all). The card's `sessionCount` is saved sessions only, so a search of
+  this conversation names none; a continuation page (`metadata.page` > 1)
+  is never a row (PR #397 F1, F3).
 - **The webview derives nothing** (`useWorkshopSearched`, empty
   persistence). A row opens on the bookmarks' path (`openHostTurn`): the
   wrapped turn jump in the window, the earlier-turns jump outside it,
-  announced as a search (`labels: 'search'`).
+  announced as a search (`labels: 'search'`), with the bookmark row's busy
+  state and Escape (`loadingTurnId`, `onCancelLoad`).
+- **It badges Material** (`useWorkshopRailTabs`' `searchedTurnIds`), and
+  only a new room re-baselines it.
 - **A new kind** joins `WORKSHOP_SEARCHED_KINDS`, `WorkshopSearchedFound`, the
   projection, the panel's labels and icons, and the help paragraph.
 - **Nothing is logged;** a row carries counts, ids and the persona, and its

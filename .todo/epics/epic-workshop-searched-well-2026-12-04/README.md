@@ -28,3 +28,4 @@ Measures join the well only as a later step (S1); not in this epic.
 | Bound | The newest 100 rows, the rest counted ("12 earlier searches not shown") | Keeps the snapshot bounded in a long room |
 | Screenshots | Dark only, at 760 and 1240 px | The full tab is pinned warm dark (`styles/fulltab/tokens.css`); there is no light theme to capture |
 | Jump announcement | A row outside the window announces "Showing search: …", not "Showing bookmark" | It shares the bookmarks' earlier-turns jump; the label names what was opened |
+| Material badge (PR #397 F5) | A search that lands while Material is hidden badges it, and the tab counts the well's rows; only a new room re-baselines | D1's rule: whatever lands in a hidden tab badges it |

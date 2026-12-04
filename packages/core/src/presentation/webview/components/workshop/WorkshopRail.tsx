@@ -70,13 +70,14 @@ export function summarizeWorkshopRailTabs({
   excerpt,
   context,
   readIn,
+  searched,
   todos,
   bookmarks,
   unseenNotesCount,
   unseenMaterialCount
-}: Omit<WorkshopRailProps, 'tabs' | 'roomKey' | 'searched'> &
+}: Omit<WorkshopRailProps, 'tabs' | 'roomKey'> &
   Pick<WorkshopRailTabsState, 'unseenNotesCount' | 'unseenMaterialCount'>): Record<WorkshopRailTab, WorkshopRailTabSummary> {
-  const materialCount = (excerpt.excerpt ? 1 : 0) + context.attachments.length + readIn.entries.length;
+  const materialCount = (excerpt.excerpt ? 1 : 0) + context.attachments.length + readIn.entries.length + (searched?.rows.length ?? 0);
   const openTodos = todos.todos.filter((todo) => todo.status === 'open' && !todo.stale).length;
   const bookmarkCount = bookmarks.bookmarks.length;
   const bookmarkPart = bookmarkCount > 0
@@ -132,6 +133,7 @@ export const WorkshopRail: React.FC<WorkshopRailProps> = ({
     excerpt,
     context,
     readIn,
+    searched,
     todos,
     bookmarks,
     unseenNotesCount,

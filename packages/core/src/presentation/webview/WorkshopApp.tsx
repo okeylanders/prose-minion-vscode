@@ -296,6 +296,7 @@ export const WorkshopApp: React.FC = () => {
   const readIn = useWorkshopReadIn();
   // The searches personas ran (ADR 2026-11-03 D11): the host's rows, whole.
   const searched = useWorkshopSearched();
+  const searchedTurnIds = React.useMemo(() => searched.rows.map((row) => row.turnId), [searched.rows]);
   const highlightPrompts = useWorkshopHighlightPrompt();
   const pastedText = useWorkshopPastedText();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
@@ -349,6 +350,7 @@ export const WorkshopApp: React.FC = () => {
     roomKey,
     readIn: readInSources,
     readInKey: chatTargetIdentity,
+    searchedTurnIds,
     bookmarks: bookmarks.bookmarks,
     initialTab: persistedRailTab?.workshopRailTab
   });
@@ -1432,7 +1434,13 @@ export const WorkshopApp: React.FC = () => {
         onOpenReader: openReadInChatTargetSheet,
         onJump: jumpToTurn
       }}
-      searched={{ rows: searched.rows, omitted: searched.omitted, onOpen: openSearchedRow }}
+      searched={{
+        rows: searched.rows,
+        omitted: searched.omitted,
+        onOpen: openSearchedRow,
+        ...(earlierTurns.jumpingTo !== undefined ? { loadingTurnId: earlierTurns.jumpingTo } : {}),
+        onCancelLoad: cancelEarlierJump
+      }}
       todos={{
         todos: workshop.todos,
         onAction: workshop.todoAction,
