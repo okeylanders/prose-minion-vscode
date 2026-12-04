@@ -1,7 +1,7 @@
 # Feature #68: A To-dos Screen in the Sessions Menu (and the Decisions Widget Retired)
 
 **Date Identified:** 2026-12-03
-**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations (its Q1–Q6) and T2–T6 as the design has them. Medium. T1 decided by Okey; T2–T6 are Ada's leans, open. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations (its Q1–Q6) and T2–T6 as the design has them. Medium. T1 decided by Okey; T2–T6 decided with the design, which agrees with each. Builds after round three's slice 9 (the recall window) merges, since both read saved sessions' to-dos. Sibling of [#69 Reactions screen](../feature-workshop-reactions-screen/README.md).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03:
 
@@ -44,14 +44,16 @@
 
 ## Decisions
 
+The design also decides Q1–Q6: "to-dos" everywhere, the rail's accessible names included (Q1), and three menu items opening one screen with tabs once Reactions arrives (Q6).
+
 | # | Question | Decision |
 |---|---|---|
 | T1 | Widget or menu? | **Decided (Okey, 2026-12-03):** the sessions menu, under Bookmarks. Not a widget; the Decisions widget goes away. |
-| T2 | What does "clearing" do? | Lean: Complete or Dismiss, the existing statuses, with Reopen to take it back. No delete: a to-do keeps its provenance and any persona receipt that names it. Okey to confirm. |
-| T3 | Which to-dos show by default? | Lean: Open only, across every session. Closed ones are a filter away. |
-| T4 | Where does "jump" land? | Lean: both, as bookmarks do. Open session, and Open at message, which lands on the source turn. A session already open in a tab is revealed there (ADR 2026-11-25). |
-| T5 | Changing a saved session's to-do | Lean: through `WorkshopSavedSessionTodos`, as Undo does. A session open in a tab is changed through that tab's room instead, so its next autosave doesn't conflict. A busy or changed file says so on the row and changes nothing. |
-| T6 | Edit, add or reorder from the screen? | Lean: no. Those stay in the room's rail, where the to-do's context is. The screen reads, filters, closes, reopens and jumps. |
+| T2 | What does "clearing" do? | **Decided (Okey, 2026-12-03, with the [design](design.md)):** Complete or Dismiss, the existing statuses, with Reopen to take it back. No delete: a to-do keeps its provenance and any persona receipt that names it. Okey to confirm. |
+| T3 | Which to-dos show by default? | **Decided (Okey, 2026-12-03, with the [design](design.md)):** Open only, across every session. Closed ones are a filter away. |
+| T4 | Where does "jump" land? | **Decided (Okey, 2026-12-03, with the [design](design.md)):** both, as bookmarks do. Open session, and Open at message, which lands on the source turn. A session already open in a tab is revealed there (ADR 2026-11-25). |
+| T5 | Changing a saved session's to-do | **Decided (Okey, 2026-12-03, with the [design](design.md)):** through `WorkshopSavedSessionTodos`, as Undo does. A session open in a tab is changed through that tab's room instead, so its next autosave doesn't conflict. A busy or changed file says so on the row and changes nothing. |
+| T6 | Edit, add or reorder from the screen? | **Decided (Okey, 2026-12-03, with the [design](design.md)):** no. Those stay in the room's rail, where the to-do's context is. The screen reads, filters, closes, reopens and jumps. |
 
 ## Completion criteria
 
