@@ -1,7 +1,7 @@
 # Feature #70: A Persona Opens a Saved Session in a New Tab, at a Message
 
 **Date Identified:** 2026-12-04
-**Status:** Idea. Small to medium. O1–O5 are Ada's leans, open. Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Status:** Idea. Small to medium. O1 decided (Okey, 2026-12-04, with Ada's lean); O2–O5 are Ada's leans, open. Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-04: "Persona can launch a new tab opening a prior session + navigate to bubble if desired."
 
@@ -22,11 +22,11 @@
 4. **If the turn is gone by the time the writer presses** (the session was rewound or deleted since), the tab opens at the end, or the control says the session no longer exists.
 5. **Logs** carry ids and outcomes, never a title or text.
 
-## Decisions (leans, open)
+## Decisions
 
-| # | Question | Lean |
+| # | Question | Decision or lean |
 |---|---|---|
-| O1 | Does the persona open the tab, or offer a control? | A control the writer presses. A tab that opens on its own mid-reply takes focus away from what the writer was reading. If you want it automatic, the reply could open it only when the writer asked in that message ("open it"). |
+| O1 | Does the persona open the tab, or offer a control? | **Decided (Okey, 2026-12-04, with Ada's lean):** a control the writer presses. A tab that opens on its own mid-reply takes focus away from what the writer was reading. |
 | O2 | A new trailer, or the existing one? | The existing `<prose-minion-go-to-turn>`, with the ref deciding: `current@` scrolls, a saved ref opens a tab. One grammar to teach, one place to check. |
 | O3 | A session already open in another tab? | Reveal that tab and land on the turn there (ADR 2026-11-25: a named open reveals its owner). |
 | O4 | Which refs are accepted? | Only refs the persona received in a recall result this conversation, and only what `transcript.read` could read (its projection). Never a guessed id. |
