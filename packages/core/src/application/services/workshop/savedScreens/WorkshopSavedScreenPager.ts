@@ -1,10 +1,11 @@
 /**
- * The To-dos screen's pager (ADR 2026-12-04 D3): one page of saved sessions
- * a call, through the store's read-only paged walk, never the 200-file
- * listing and never `WORKSHOP_LIST_SESSIONS`.
+ * The saved-item screens' pager (ADR 2026-12-04 D3, D10): one page of saved
+ * sessions a call, through the store's read-only paged walk, never the
+ * 200-file listing and never `WORKSHOP_LIST_SESSIONS`. One per room, shared
+ * by the To-dos and Reactions tabs; each call names its tab's rows.
  *
  * - **Walks** are the Bookmarks screen's (`WorkshopRecallBookmarkWalks`): the
- *   cursor the screen echoes names the walk, an id an earlier page met is
+ *   cursor a tab echoes names the walk, an id an earlier page met is
  *   reported ambiguous, and a forgotten walk is refused (`walk-expired`).
  * - **Scope:** the coordinator's `recallScope()` must hold before the page
  *   is listed and again once it is read; otherwise the page is refused with
@@ -22,43 +23,61 @@ import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop
 import type { WorkshopSessionRecallScope } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import type { WorkshopSessionPage, WorkshopSessionPageRequest } from '@/infrastructure/storage/WorkshopSessionStorePage';
 import {
-  readWorkshopTodoBrowserPage,
-  workshopTodoBrowserPageLogLine
-} from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPage';
-import type { WorkshopTodoPage } from '@messages';
+  readWorkshopSavedScreenPage,
+  workshopSavedScreenPageLogLine,
+  type WorkshopSavedScreenSession
+} from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPage';
 
 /** The store's two read-only calls this pager makes. */
-export interface WorkshopTodoBrowserCorpus {
+export interface WorkshopSavedScreenCorpus {
   listPage(request: WorkshopSessionPageRequest, signal?: AbortSignal): Promise<WorkshopSessionPage>;
   readPagedSession(cursor: string, sessionId: string): Promise<WorkshopPersistedSessionV2 | undefined>;
 }
 
 /** The coordinator's part: which room is open, whether the workspace holds, and who owns a named session. */
-export interface WorkshopTodoBrowserRoom {
+export interface WorkshopSavedScreenRoom {
   recallScope(): WorkshopSessionRecallScope;
   openRoomIdentity(): { sessionId: string; namedSessionId?: string };
   isNamedSessionOwnedElsewhere(sessionId: string): boolean;
 }
 
-export type WorkshopTodoBrowserUnavailableReason = Extract<WorkshopSessionRecallScope, { available: false }>['reason'];
+export type WorkshopSavedScreenUnavailableReason = Extract<WorkshopSessionRecallScope, { available: false }>['reason'];
 
-export type WorkshopTodoBrowserPageResult =
-  | { readonly kind: 'page'; readonly page: WorkshopTodoPage }
+/** One page, as a tab's handler receives it. */
+export interface WorkshopSavedScreenPageOf<T> {
+  sessions: WorkshopSavedScreenSession<T>[];
+  read: number;
+  unreadable: number;
+  unreadableSessions: Array<{ sessionId: string; title: string }>;
+  ambiguous: number;
+  ambiguousSessionIds: string[];
+  remaining: number;
+  next?: string;
+}
+
+export type WorkshopSavedScreenPageResult<T> =
+  | { readonly kind: 'page'; readonly page: WorkshopSavedScreenPageOf<T> }
   | { readonly kind: 'walk-expired' }
-  | { readonly kind: 'unavailable'; readonly reason: WorkshopTodoBrowserUnavailableReason };
+  | { readonly kind: 'unavailable'; readonly reason: WorkshopSavedScreenUnavailableReason };
 
-const LOG = '[WorkshopTodoBrowser]';
+/** What a tab names when it asks for a page: its log word and its rows. */
+export interface WorkshopSavedScreenRows<T> {
+  readonly screen: string;
+  readonly rowsOf: (session: WorkshopPersistedSessionV2) => T[];
+}
 
-export class WorkshopTodoBrowserPager {
+const LOG = '[WorkshopSavedScreens]';
+
+export class WorkshopSavedScreenPager {
   private readonly walks = new WorkshopRecallBookmarkWalks();
 
   constructor(
-    private readonly corpus: WorkshopTodoBrowserCorpus,
-    private readonly room: WorkshopTodoBrowserRoom,
+    private readonly corpus: WorkshopSavedScreenCorpus,
+    private readonly room: WorkshopSavedScreenRoom,
     private readonly outputChannel: LogSink
   ) {}
 
-  async page(request: { after?: string }, signal?: AbortSignal): Promise<WorkshopTodoBrowserPageResult> {
+  async page<T>(request: { after?: string }, rows: WorkshopSavedScreenRows<T>, signal?: AbortSignal): Promise<WorkshopSavedScreenPageResult<T>> {
     const opened = this.walks.open(request.after);
     if (opened.kind === 'expired') {
       return { kind: 'walk-expired' };
@@ -70,7 +89,7 @@ export class WorkshopTodoBrowserPager {
     }
     const throwIfAborted = () => {
       if (signal?.aborted) {
-        const error = new Error('The to-dos page was cancelled.');
+        const error = new Error('The page was cancelled.');
         error.name = 'AbortError';
         throw error;
       }
@@ -82,22 +101,23 @@ export class WorkshopTodoBrowserPager {
     throwIfAborted();
     const identity = this.room.openRoomIdentity();
     const openRoomIds = new Set([before.liveSessionId, identity.sessionId, ...(identity.namedSessionId ? [identity.namedSessionId] : [])]);
-    const read = await readWorkshopTodoBrowserPage({
+    const read = await readWorkshopSavedScreenPage({
       page: listed,
       openRoomIds,
       priorIds: walk.seen,
       openInTab: (sessionId) => this.room.isNamedSessionOwnedElsewhere(sessionId),
       read: (cursor, sessionId) => this.corpus.readPagedSession(cursor, sessionId),
+      rowsOf: rows.rowsOf,
       throwIfAborted
     });
     throwIfAborted();
     const after = this.room.recallScope();
     if (!after.available || after.liveSessionId !== before.liveSessionId) {
-      this.outputChannel.appendLine(`${LOG} todo-page discarded: the recall scope changed`);
+      this.outputChannel.appendLine(`${LOG} ${rows.screen}-page discarded: the recall scope changed`);
       return { kind: 'unavailable', reason: after.available ? 'not-ready' : after.reason };
     }
     this.walks.remember(walk.walkId, read.metSessionIds);
-    this.outputChannel.appendLine(`${LOG} ${workshopTodoBrowserPageLogLine(read)}`);
+    this.outputChannel.appendLine(`${LOG} ${workshopSavedScreenPageLogLine(rows.screen, read)}`);
     const { metSessionIds: _met, ...page } = read;
     return {
       kind: 'page',

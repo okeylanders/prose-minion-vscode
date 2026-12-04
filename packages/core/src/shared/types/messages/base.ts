@@ -274,9 +274,16 @@ export enum MessageType {
   WORKSHOP_TODO_PAGE = 'workshop_todo_page',
   WORKSHOP_TODO_SCREEN_CHANGE = 'workshop_todo_screen_change',
   WORKSHOP_TODO_SCREEN_UNDO = 'workshop_todo_screen_undo',
-  WORKSHOP_TODO_SCREEN_REVEAL_AT = 'workshop_todo_screen_reveal_at',
   WORKSHOP_TODO_SCREEN_RESULT = 'workshop_todo_screen_result',
+  WORKSHOP_SAVED_SCREEN_REVEAL_AT = 'workshop_saved_screen_reveal_at',
+  WORKSHOP_SAVED_SCREEN_REVEAL_RESULT = 'workshop_saved_screen_reveal_result',
   WORKSHOP_REVEAL_TURN = 'workshop_reveal_turn',
+  // The Reactions tab (ADR 2026-12-04 D10)
+  WORKSHOP_REQUEST_REACTION_PAGE = 'workshop_request_reaction_page',
+  WORKSHOP_CANCEL_REACTION_PAGE = 'workshop_cancel_reaction_page',
+  WORKSHOP_REACTION_PAGE = 'workshop_reaction_page',
+  WORKSHOP_REQUEST_LIVE_REACTIONS = 'workshop_request_live_reactions',
+  WORKSHOP_LIVE_REACTIONS = 'workshop_live_reactions',
   WORKSHOP_MEMORY_PROPOSAL_ACTION = 'workshop_memory_proposal_action',
   // Workshop Persona File Edits: Apply, Review in editor…, Decline and Preview (epic Slice 4a)
   WORKSHOP_FILE_EDIT_ACTION = 'workshop_file_edit_action',

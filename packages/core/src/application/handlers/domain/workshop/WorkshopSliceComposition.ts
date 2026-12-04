@@ -128,7 +128,7 @@ export class WorkshopSliceComposition {
       memoryDrafts,
       selectedText,
       savedSessionTodos,
-      todoBrowser,
+      savedScreens,
       locationsProposals,
       passageSearch,
       outputChannel
@@ -359,7 +359,7 @@ export class WorkshopSliceComposition {
       },
       postMessage,
       outputChannel,
-      todoBrowser,
+      savedScreens,
       savedSessionTodos
     );
     // Project memory's write routes (ADR 2026-11-04 D13; Slice 3).

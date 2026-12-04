@@ -28,7 +28,7 @@ import type {
   WorkshopOpenRoomTodoChange,
   WorkshopOpenRoomTodoOutcome,
   WorkshopOpenRoomTodos
-} from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
+} from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
 
 /** Landed changes an Undo can still name, per handler. */
 export const UNDO_LEDGER_SIZE = 64;

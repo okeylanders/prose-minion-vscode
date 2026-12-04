@@ -1,34 +1,51 @@
 /**
- * One page of the To-dos screen's saved sessions (ADR 2026-12-04 D3): the
- * store's page, read file by file, as the screen receives it.
+ * One page of a saved-item screen's saved sessions (ADR 2026-12-04 D3, D10):
+ * the store's page, read file by file, with each session's rows taken by the
+ * screen's own rule (`rowsOf`: the To-dos tab's to-dos, the Reactions tab's
+ * reacted messages).
  *
  * - **The page is the store's.** `listPage` bounds it by files and bytes;
  *   every file it took is read here, from the file its own entry names
  *   (`read`), never through the store's exact-read path cache.
- * - **Rows are the writer's to-dos whole:** text, finding, original wording,
- *   who closed one, and `stale` against the excerpt version the session
- *   ended on (the rail's rule). Recall's documents strip the finding, which
- *   is why this reads the session itself.
  * - **The open room is left out**, under every id that names it.
  * - **An id two files claim is never resolved** (PR #216 F-01, F-03): an id
  *   repeated within the page, or met on an earlier page of the walk, is
  *   reported ambiguous and not read.
  * - **Every file is accounted for:** read, unreadable (named when its
  *   summary was readable), ambiguous, or remaining.
+ * - **Only sessions with rows are sent.**
  *
  * Pure but for `read`.
  */
 
-import type { WorkshopTodoBrowserSession, WorkshopTodoItem, WorkshopTodoPage } from '@messages';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopSessionPage } from '@/infrastructure/storage/WorkshopSessionStorePage';
 
-export interface WorkshopTodoBrowserPageRead extends WorkshopTodoPage {
+/** A saved session as a page carries it: who it is, its lock and tab, and its rows. */
+export interface WorkshopSavedScreenSession<T> {
+  sessionId: string;
+  title: string;
+  /** ISO time it was last saved. */
+  savedAt: string;
+  lock?: 'busy' | 'recovery-required';
+  openInTab?: true;
+  items: T[];
+}
+
+export interface WorkshopSavedScreenPageRead<T> {
+  readonly sessions: WorkshopSavedScreenSession<T>[];
+  readonly read: number;
+  readonly unreadable: number;
+  readonly unreadableSessions: Array<{ sessionId: string; title: string }>;
+  readonly ambiguous: number;
+  readonly ambiguousSessionIds: string[];
+  readonly remaining: number;
+  readonly next?: string;
   /** Every id this page met: what its walk remembers. */
   readonly metSessionIds: readonly string[];
 }
 
-export interface WorkshopTodoBrowserPageInputs {
+export interface WorkshopSavedScreenPageInputs<T> {
   readonly page: WorkshopSessionPage;
   /** Every id that names the open room. */
   readonly openRoomIds: ReadonlySet<string>;
@@ -38,10 +55,12 @@ export interface WorkshopTodoBrowserPageInputs {
   readonly openInTab: (sessionId: string) => boolean;
   /** The session from the file its entry names, if it holds that id; throws when unreadable. */
   readonly read: (cursor: string, sessionId: string) => Promise<WorkshopPersistedSessionV2 | undefined>;
+  /** The screen's rows of one session. */
+  readonly rowsOf: (session: WorkshopPersistedSessionV2) => T[];
   readonly throwIfAborted: () => void;
 }
 
-export async function readWorkshopTodoBrowserPage(inputs: WorkshopTodoBrowserPageInputs): Promise<WorkshopTodoBrowserPageRead> {
+export async function readWorkshopSavedScreenPage<T>(inputs: WorkshopSavedScreenPageInputs<T>): Promise<WorkshopSavedScreenPageRead<T>> {
   const { page, openRoomIds, priorIds } = inputs;
   const claims = new Map<string, number>();
   for (const { summary } of page.entries) {
@@ -49,7 +68,7 @@ export async function readWorkshopTodoBrowserPage(inputs: WorkshopTodoBrowserPag
       claims.set(summary.sessionId, (claims.get(summary.sessionId) ?? 0) + 1);
     }
   }
-  const sessions: WorkshopTodoBrowserSession[] = [];
+  const sessions: WorkshopSavedScreenSession<T>[] = [];
   const unreadableSessions: Array<{ sessionId: string; title: string }> = [];
   const ambiguousIds = new Set<string>();
   let ambiguous = 0;
@@ -83,15 +102,15 @@ export async function readWorkshopTodoBrowserPage(inputs: WorkshopTodoBrowserPag
       continue;
     }
     read += 1;
-    const todos = workshopTodoBrowserItems(session);
-    if (todos.length > 0) {
+    const items = inputs.rowsOf(session);
+    if (items.length > 0) {
       sessions.push({
         sessionId: session.sessionId,
         title: session.title,
         savedAt: session.savedAt ?? session.updatedAt,
         ...(summary.lock ? { lock: summary.lock } : {}),
         ...(inputs.openInTab(session.sessionId) ? { openInTab: true as const } : {}),
-        todos
+        items
       });
     }
   }
@@ -108,15 +127,9 @@ export async function readWorkshopTodoBrowserPage(inputs: WorkshopTodoBrowserPag
   };
 }
 
-/** A saved session's to-dos as the rail would show them: each stored item, with `stale` derived. */
-export function workshopTodoBrowserItems(session: WorkshopPersistedSessionV2): WorkshopTodoItem[] {
-  const excerptVersion = session.workshop.revisions.excerpt;
-  return session.workshop.todos.map((todo) => ({ ...todo, stale: todo.source.excerptVersion !== excerptVersion }));
-}
-
-/** The page's log line: counts only, never a title or a to-do. */
-export function workshopTodoBrowserPageLogLine(page: WorkshopTodoBrowserPageRead): string {
-  const todos = page.sessions.reduce((total, session) => total + session.todos.length, 0);
-  return `todo-page read=${page.read} unreadable=${page.unreadable} ambiguous=${page.ambiguous} remaining=${page.remaining} ` +
-    `withTodos=${page.sessions.length} todos=${todos}`;
+/** The page's log line: counts only, never a title or a row's text. */
+export function workshopSavedScreenPageLogLine<T>(screen: string, page: WorkshopSavedScreenPageRead<T>): string {
+  const rows = page.sessions.reduce((total, session) => total + session.items.length, 0);
+  return `${screen}-page read=${page.read} unreadable=${page.unreadable} ambiguous=${page.ambiguous} remaining=${page.remaining} ` +
+    `withRows=${page.sessions.length} rows=${rows}`;
 }

@@ -169,7 +169,7 @@ export interface WorkshopRouteTestHarnessOptions {
   /** A persona's and the To-dos screen's saved-session writes (ADR 2026-11-19 D6); absent by default. */
   savedSessionTodos?: import('@/application/services/workshop/todos/WorkshopSavedSessionTodos').WorkshopSavedSessionTodos;
   /** The To-dos screen's pager and the window's open rooms (ADR 2026-12-04 D3, D5); absent by default. */
-  todoBrowser?: import('@handlers/domain/workshop/WorkshopTodoBrowserHandler').WorkshopTodoBrowserPorts;
+  savedScreens?: import('@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts').WorkshopSavedScreenPorts;
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -423,7 +423,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.memoryDrafts ?? unusedMemoryDrafts(),
     options.selectedText ?? unusedSelectedText(),
     options.savedSessionTodos,
-    options.todoBrowser,
+    options.savedScreens,
     undefined,
     options.passageSearch,
     undefined,

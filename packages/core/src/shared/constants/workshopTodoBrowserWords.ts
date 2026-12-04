@@ -10,8 +10,6 @@ import type { WorkshopTodoScreenOutcome, WorkshopTodoStatus } from '@messages';
 export const WORKSHOP_TODO_SCREEN_WORDS: Readonly<Record<WorkshopTodoScreenOutcome, string>> = {
   changed: 'Changed.',
   undone: 'Undone.',
-  revealed: 'Shown in the Workshop tab that has this session open.',
-  'not-open': 'That session isn’t open in another tab.',
   'changed-elsewhere': 'This session changed while this screen was open, so nothing was changed. Try again.',
   busy: 'This session is being saved in another window. Its to-dos can change once that’s done.',
   'recovery-required': 'This session was left mid-save and needs recovery before its to-dos can change. Recover it from Browse all sessions.',

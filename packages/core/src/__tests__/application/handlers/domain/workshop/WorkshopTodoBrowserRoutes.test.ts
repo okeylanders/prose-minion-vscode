@@ -11,16 +11,16 @@
  */
 
 import { MessageType } from '@messages';
-import { WorkshopOpenRoomTodos } from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
-import type { WorkshopTodoBrowserPager } from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPager';
+import { WorkshopOpenRoomTodos } from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
+import type { WorkshopSavedScreenPager } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
 import { FakeSavedSessionTodos, roomWithTodos, TODO_TEXT_SENTINEL } from '@/__tests__/application/services/workshop/todos/todoStatusFixtures';
 import { createWorkshopRouteTestHarness, message } from './WorkshopRouteTestHarness';
 
 function pagerStub() {
   const pending: Array<{ request: { after?: string }; signal?: AbortSignal; resolve: (value: unknown) => void }> = [];
   const pager = {
-    page: jest.fn((request: { after?: string }, signal?: AbortSignal) => new Promise((resolve) => pending.push({ request, signal, resolve })))
-  } as unknown as WorkshopTodoBrowserPager;
+    page: jest.fn((request: { after?: string }, _rows: unknown, signal?: AbortSignal) => new Promise((resolve) => pending.push({ request, signal, resolve })))
+  } as unknown as WorkshopSavedScreenPager;
   return { pager, pending };
 }
 
@@ -30,7 +30,7 @@ function screenRoom(options: { roomId?: string; openRooms?: WorkshopOpenRoomTodo
   const openRooms = options.openRooms ?? new WorkshopOpenRoomTodos();
   const harness = createWorkshopRouteTestHarness({
     session,
-    todoBrowser: { roomId: options.roomId ?? 'room-a', pager, openRooms },
+    savedScreens: { roomId: options.roomId ?? 'room-a', pager, openRooms },
     ...(options.saved ? { savedSessionTodos: options.saved } : {})
   });
   harness.postMessage.mockClear();

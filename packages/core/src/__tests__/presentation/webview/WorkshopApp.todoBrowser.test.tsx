@@ -24,8 +24,8 @@ import { DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR, MessageType } from '@messages';
 import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBubble';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopStoredTodoItemV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
-import { WorkshopTodoBrowserPager } from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPager';
-import { WorkshopOpenRoomTodos } from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
+import { WorkshopSavedScreenPager } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
+import { WorkshopOpenRoomTodos } from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 import { createWorkshopRouteTestHarness, message } from '@/__tests__/application/handlers/domain/workshop/WorkshopRouteTestHarness';
 import { bookmarkedCheckpoint, bookmarkedRoom } from '@/__tests__/application/services/workshop/recall/workshopBookmarkBrowserFixtures';
@@ -116,10 +116,10 @@ describe('WorkshopApp To-dos screen against the real host (ADR 2026-12-04)', () 
     harness = createWorkshopRouteTestHarness({
       session,
       savedSessionTodos: savedTodos,
-      todoBrowser: {
+      savedScreens: {
         roomId: 'room-a',
         openRooms: new WorkshopOpenRoomTodos(),
-        pager: new WorkshopTodoBrowserPager(corpus, {
+        pager: new WorkshopSavedScreenPager(corpus, {
           recallScope: () => harness.persistence.recallScope(),
           openRoomIdentity: () => harness.persistence.openRoomIdentity(),
           isNamedSessionOwnedElsewhere: () => false

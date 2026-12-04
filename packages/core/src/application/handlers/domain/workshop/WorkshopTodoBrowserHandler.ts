@@ -2,7 +2,7 @@
  * The To-dos screen's routes (ADR 2026-12-04 D3–D6).
  *
  * - `WORKSHOP_REQUEST_TODO_PAGE` / `WORKSHOP_CANCEL_TODO_PAGE`: one page of
- *   saved sessions' to-dos, through the room's `WorkshopTodoBrowserPager`.
+ *   saved sessions' to-dos, through the room's `WorkshopSavedScreenPager`.
  *   One page is in flight per webview; a newer request or a cancel aborts it,
  *   and an aborted page answers nothing. Reads, registered directly.
  * - `WORKSHOP_TODO_SCREEN_CHANGE` / `WORKSHOP_TODO_SCREEN_UNDO`: Complete,
@@ -39,23 +39,17 @@ import {
   type WorkshopTodoStatus
 } from '@messages';
 import { WORKSHOP_TODO_SCREEN_WORDS } from '@shared/constants/workshopTodoBrowserWords';
-import type { WorkshopTodoBrowserPager, WorkshopTodoBrowserUnavailableReason } from '@/application/services/workshop/todoBrowser/WorkshopTodoBrowserPager';
+import type { WorkshopSavedScreenUnavailableReason } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
+import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
+import { WORKSHOP_TODO_SCREEN_ROWS } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenRows';
 import type {
   WorkshopOpenRoomTodoActor,
   WorkshopOpenRoomTodoChange,
-  WorkshopOpenRoomTodoOutcome,
-  WorkshopOpenRoomTodos
-} from '@/application/services/workshop/todoBrowser/WorkshopOpenRoomTodos';
-import { WorkshopTodoScreenChanges } from '@/application/services/workshop/todoBrowser/WorkshopTodoScreenChanges';
+  WorkshopOpenRoomTodoOutcome
+} from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
+import { WorkshopTodoScreenChanges } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenChanges';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
-
-/** The window's to-do screen services, built in `extension.ts`. */
-export interface WorkshopTodoBrowserPorts {
-  readonly roomId: string;
-  readonly pager: WorkshopTodoBrowserPager;
-  readonly openRooms: WorkshopOpenRoomTodos;
-}
 
 /** The room facts this handler reads. */
 export interface WorkshopTodoBrowserRoomState {
@@ -82,7 +76,7 @@ const WALK_EXPIRED = 'The list of saved sessions was reset. Close To-dos and ope
 const MALFORMED = 'That request could not be read.';
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the reasons' kebab-case words. */
-const UNAVAILABLE: Readonly<Record<WorkshopTodoBrowserUnavailableReason, string>> = {
+const UNAVAILABLE: Readonly<Record<WorkshopSavedScreenUnavailableReason, string>> = {
   'no-workspace': 'Saved sessions need an open folder. Open a single folder to browse their to-dos.',
   'multi-root': 'Saved sessions need a single-folder workspace. Open one folder to browse their to-dos.',
   'workspace-changed': 'The workspace changed while the to-dos were read. Try again.',
@@ -101,7 +95,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     private readonly effects: WorkshopTodoBrowserEffects,
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
-    private readonly ports?: WorkshopTodoBrowserPorts,
+    private readonly ports?: WorkshopSavedScreenPorts,
     saved?: WorkshopSavedSessionTodos
   ) {
     this.changes = new WorkshopTodoScreenChanges({
@@ -204,7 +198,7 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
         this.postPage({ requestId, roomRevision, error: ROOM_CHANGED }, 'refused', 'room-changed');
         return;
       }
-      const result = await this.ports.pager.page(after !== undefined ? { after } : {}, controller.signal);
+      const result = await this.ports.pager.page(after !== undefined ? { after } : {}, WORKSHOP_TODO_SCREEN_ROWS, controller.signal);
       if (controller.signal.aborted) {
         this.log(`todo page cancelled (requestId=${requestId})`);
         return;
@@ -214,9 +208,12 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
         return;
       }
       switch (result.kind) {
-        case 'page':
-          this.postPage({ requestId, roomRevision, page: result.page }, 'sent');
+        case 'page': {
+          const { sessions, ...counts } = result.page;
+          const page = { ...counts, sessions: sessions.map(({ items, ...session }) => ({ ...session, todos: items })) };
+          this.postPage({ requestId, roomRevision, page }, 'sent');
           return;
+        }
         case 'walk-expired':
           this.postPage({ requestId, roomRevision, error: WALK_EXPIRED }, 'refused', 'walk-expired');
           return;

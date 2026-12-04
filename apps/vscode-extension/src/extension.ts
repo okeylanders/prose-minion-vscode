@@ -62,7 +62,7 @@ import {
   WorkshopSessionStore,
   WorkshopNamedSessionOwners,
   WorkshopOpenRoomTodos,
-  WorkshopTodoBrowserPager,
+  WorkshopSavedScreenPager,
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
@@ -706,9 +706,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // never recall: the store's claimed compare-and-swap, on the coordinator's queue (ADR 2026-11-19 D6, D6a).
     const workshopSavedSessionTodos = new WorkshopSavedSessionTodoStore(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel);
     // The To-dos screen's saved-session pages: the store's read-only paged walk (ADR 2026-12-04 D3).
-    const workshopTodoBrowser = {
+    const workshopSavedScreens = {
       roomId,
-      pager: new WorkshopTodoBrowserPager(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel),
+      pager: new WorkshopSavedScreenPager(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel),
       openRooms: workshopOpenRoomTodos
     };
     const projectMemoryLibrary = new ProjectMemoryLibrary(
@@ -832,7 +832,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       helperAgentService,
       workshopTranscriptRecallService,
       workshopSavedSessionTodos,
-      workshopTodoBrowser,
+      workshopSavedScreens,
       contextPathProposals: { checker: contextPathChecker, settings: contextPathSettings },
       // A persona's passage-search card (ADR 2026-11-20 D20): the same engine, the resolver's authoritative
       // listing a request is settled against, and the shared report export the sidebar's Save uses.
