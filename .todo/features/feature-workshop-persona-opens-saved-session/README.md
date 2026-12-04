@@ -1,0 +1,48 @@
+# Feature #70: A Persona Opens a Saved Session in a New Tab, at a Message
+
+**Date Identified:** 2026-12-04
+**Status:** Idea. Small to medium. O1–O5 are Ada's leans, open. Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Priority:** Medium
+**Origin:** Okey, 2026-12-04: "Persona can launch a new tab opening a prior session + navigate to bubble if desired."
+
+## What exists (checked on `release/v2.18.0`)
+
+- **A persona can already point at a message in the open room.** Round three's slice 12 added the `<prose-minion-go-to-turn>` trailer, which takes a `current@{roomId}/{turnId}` ref copied from a search result. The reply gets a Go to message control, and the room scrolls once if the writer hasn't moved (`useWorkshopRoomSearchView`, the turn's `goToTurn`). Other refs are refused: "a search result from a different room… cannot supply it".
+- **A persona already finds messages in saved sessions.** `transcript.search`, `transcript.bookmarks` and `transcript.read` return saved refs as `{sessionId}/{turnId}` (`transcript-recall-capability.md`).
+- **The extension can open a saved session in a new tab.** `WorkshopPanelProvider` does it for a preserved room (`createPanel(randomUUID()).openNamedSession(sessionId)`). A named session open in a tab is revealed there, never opened twice (ADR 2026-11-25).
+- **The writer can already open a saved session at a message,** from the Bookmarks screen's Open at bookmark (`useWorkshopBookmarkOpenAt`). But that replaces the room in the current tab, behind Open's confirmation, then jumps through `jumpToTurn` (with the Earlier Turns jump when the turn is outside the window).
+
+## Idea
+
+1. **One trailer, two kinds of ref** (O2). `<prose-minion-go-to-turn>` also takes a saved ref, `{sessionId}/{turnId}`, or a session alone, `{sessionId}`, copied from a recall result.
+   - A `current@` ref works as it does today.
+   - A saved ref gives the reply a control: **Open "Session title" in a new tab**, or **…at this message**.
+2. **The writer presses it** (O1). The host opens the session in a new Workshop tab, or reveals the tab that already has it. That tab then lands on the turn through the Earlier Turns jump.
+3. **Checked when the reply commits:** the session exists and the turn is in it, read through recall's projection. A ref that doesn't resolve is dropped and counted in trailer outcomes (a new reason), with no control.
+4. **If the turn is gone by the time the writer presses** (the session was rewound or deleted since), the tab opens at the end, or the control says the session no longer exists.
+5. **Logs** carry ids and outcomes, never a title or text.
+
+## Decisions (leans, open)
+
+| # | Question | Lean |
+|---|---|---|
+| O1 | Does the persona open the tab, or offer a control? | A control the writer presses. A tab that opens on its own mid-reply takes focus away from what the writer was reading. If you want it automatic, the reply could open it only when the writer asked in that message ("open it"). |
+| O2 | A new trailer, or the existing one? | The existing `<prose-minion-go-to-turn>`, with the ref deciding: `current@` scrolls, a saved ref opens a tab. One grammar to teach, one place to check. |
+| O3 | A session already open in another tab? | Reveal that tab and land on the turn there (ADR 2026-11-25: a named open reveals its owner). |
+| O4 | Which refs are accepted? | Only refs the persona received in a recall result this conversation, and only what `transcript.read` could read (its projection). Never a guessed id. |
+| O5 | A session without a turn? | Allowed: "open that session". The control reads "Open "Session title" in a new tab". |
+
+## Completion criteria
+
+- [ ] A saved ref on the trailer draws the control; pressing it opens a new tab, or reveals the owner, at the turn (tests).
+- [ ] A bad or guessed ref is dropped and counted, with no control (tests).
+- [ ] The prompt teaches both ref kinds; a sync test decodes every taught form.
+- [ ] Help and `AGENTS.md`.
+
+## Related files
+
+- `packages/core/resources/system-prompts/workshop-personas/transcript-recall-capability.md` (the go-to rule, refs)
+- `packages/core/src/presentation/webview/hooks/domain/workshop/useWorkshopRoomSearchView.ts` (`goToTurn`)
+- `packages/core/src/presentation/webview/hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt.ts` (opening at a turn)
+- `apps/vscode-extension/src/application/providers/WorkshopPanelProvider.ts`, `WorkshopPanelTab.ts` (`openNamedSession`)
+- [#60 persona room search](../feature-workshop-persona-room-search/README.md); [ADR 2026-11-25](../../../docs/adr/2026-11-25-workshop-tabs.md)
