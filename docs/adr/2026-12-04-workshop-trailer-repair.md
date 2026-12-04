@@ -1,0 +1,660 @@
+# ADR 2026-12-04: Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session
+
+**Status:** Proposed 2026-12-04, before code (slice 0 of the epic). H1a, H1b
+and O1 are Okey's (2026-12-04). **H2–H10 and O2–O5 are leans, pending
+Okey**: the orchestrator relays his answers, and a changed answer amends the
+decision that names it. Every other default is the build session's, listed
+in the epic README's **Defaults taken** table, and each is Okey's to
+overturn.
+**Date:** 2026-12-04
+**Epic:** [Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session](../../.todo/epics/epic-workshop-trailer-repair-2026-12-04/README.md)
+(its runway, [runway.md](../../.todo/epics/epic-workshop-trailer-repair-2026-12-04/runway.md), says where each decision lands in the code)
+**Items:** [#71](../../.todo/features/feature-helper-repairs-tool-calls/README.md)
+(minus H7, which ships on its own from
+[its kickoff](../../.todo/features/feature-helper-repairs-tool-calls/kickoff-h7.md))
+and [#70](../../.todo/features/feature-workshop-persona-opens-saved-session/README.md).
+**Amends:**
+- [ADR 2026-11-17](2026-11-17-everyday-conveniences-round-two.md) D13–D15
+  (trailer outcomes): the record gains a writer-facing view (D1), and
+  misspelled tags join it (D3). The record itself, its builder and the
+  persona's line are unchanged.
+- [ADR 2026-11-10](2026-11-10-workshop-reply-edit-actions.md) and
+  [ADR 2026-11-20](2026-11-20-passage-search.md) D18: `WorkshopDirectedRun`
+  gains a third kind, the retry (D5).
+- [ADR 2026-11-05](2026-11-05-helper-agent.md): a third helper task,
+  `tool-call-repair` (D8).
+- [ADR 2026-10-05](2026-10-05-workshop-session-transcript-recall.md)'s
+  amendment of 2026-12-03 (Go to message): the go-to trailer takes saved
+  refs (D12, D13).
+- [ADR 2026-11-25](2026-11-25-workshop-tabs.md) D4–D5: opening a saved
+  session from a reply's control is one more external target (D13).
+- [ADR 2026-07-30](2026-07-30-workshop-session-codec-evolution.md): every
+  session field here is optional, exact and forward-only, with no
+  `schemaVersion` bump.
+
+Paths below that start `core/` are under `packages/core/src/`; `app/` is
+`apps/vscode-extension/`.
+
+## Context
+
+Two kinds of persona request fail, and they fail differently.
+
+- **A capability call** (`resource.read`, `transcript.search`, …) fails
+  inside the run. `WorkshopCapabilityXmlCodec` rejects it, and the engine's
+  correction path sends fixed host words and lets the persona try again, up
+  to the run's correction budget. The writer sees a delay, or at the end
+  "The assistant could not complete its tool request…".
+- **A trailer** (Passage Search, Category Search, file edits, memory notes,
+  context paths, to-do status, go-to, highlights) fails after the run. It is
+  settled when the reply commits; a bad frame is dropped and counted in the
+  turn's `trailerOutcomes`, which never reaches the webview. The persona
+  hears of it only with the writer's next message.
+
+So a persona says "I'm running the passage search now…" and nothing
+happens. H7 (separately) stops the bubble from claiming a dropped trailer
+landed; this ADR makes the drop visible, lets the writer ask for one more
+attempt with the helper's checked suggestion, repairs rejected capability
+calls inside the run, and (#70) lets a persona point the writer at a
+message in a *saved* session, which opens in its own tab.
+
+**Where the code differs from the notes** is recorded in the runway's
+"Drift" section. The two that shape decisions here:
+
+- **The persona's reason phrases address the persona** ("you did not
+  receive that link…"). The writer's warning needs its own table (D1).
+- **The dropped frame's text is kept nowhere.** The turn stores its display
+  line, retained history stores the reply with its trailers stripped, and
+  `trailerOutcomes` holds counts only. A retry that hands the persona "the
+  frame as you wrote it" needs it kept (D4).
+
+---
+
+## #71: the warning
+
+### D1. The warning is a view derived from `trailerOutcomes`, never stored
+
+- **The host derives it, for every turn it posts,** in
+  `workshopTurnForWebview` (`core/application/services/workshop/fileEdits/WorkshopFileEditWebviewView.ts`),
+  as it derives a passage-search card's `view`. The turn carries an optional
+  `trailerWarning` that only the webview projection writes; the session
+  codec never reads or writes it.
+- **The view is closed codes and counts,** never text:
+
+  ```ts
+  interface WorkshopTrailerWarningView {
+    /** One row per kind with something lost, in WORKSHOP_TRAILER_WARNING_KINDS' order. */
+    rows: { kind: WorkshopTrailerWarningKind; reasons: { reason: WorkshopTrailerWarningReason; count: number }[] }[];
+    /** Whether Try again is offered now, and if not, why. */
+    retry: 'offered' | 'not-latest' | 'cannot-fix' | 'author-left';
+  }
+  ```
+
+  `WorkshopTrailerWarningKind` is `passage-search`, `category-search`,
+  `file-edit`, `memory`, `todos`, `locations`, `go-to`, `highlights`.
+- **The words are the host's, from one table both sides import.**
+  `core/shared/constants/workshopTrailerOutcomeWords.ts` gains
+  `WORKSHOP_TRAILER_WARNING_KIND_WORDS` and
+  `WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS`, each a `Record` over its
+  closed type, so a kind or reason with no phrase does not compile. The
+  persona's table (`WORKSHOP_TRAILER_DROP_REASON_WORDS`) is unchanged: it
+  speaks to the persona, and the writer's speaks about it. One pure
+  renderer, `workshopTrailerWarningLines(view, personaLabel)`, writes the
+  lines: "Jill's passage search couldn't run: a group it named isn't one of
+  your context groups." No group, file, title or quote ever enters a line
+  (the note's example quoted a group name; this ADR does not).
+- **Which outcomes warn (H8, lean pending Okey).** Every kind that would
+  have made a card or a change: all `trailerOutcomes` sides. Reactions and
+  edit offers have no side and stay silent, as they are today. Within a
+  side:
+  - every `dropped` entry warns, **except `duplicate`**: another frame of
+    the same reply made the card, so nothing was lost;
+  - highlights warn on a `rejected` set, never on a set's dropped places,
+    which its summary already counts;
+  - a refused file-edit card, a context-paths card's refused patterns and a
+    to-do row's later write state never warn: each already draws.
+- **Try again is offered only where a retry could change the outcome.**
+  `retry` is, in order:
+  - `cannot-fix` when every warning reason is `off` (the feature's setting
+    was off), `over-cap` or `extra` (the bound is the point; asking again
+    would step around it);
+  - `author-left` when the reply's author is no longer in the room (the
+    edit offer's rule, `workshopEditOfferAuthorTarget`);
+  - `not-latest` when the room has moved on (H9, D5);
+  - `offered` otherwise.
+
+  A warning that is not `offered` keeps Dismiss alone.
+- **Dismissed is no view.** A turn whose warning was dismissed (D2) gets no
+  `trailerWarning`.
+- **A reply drawn into another (D6) hands its warning to the bubble it is
+  drawn into:** the warning under a bubble is the view of the latest reply
+  in its chain.
+
+### D2. Dismiss is the writer's answer, kept on the turn, never told
+
+- **Route:** `WORKSHOP_DISMISS_TRAILER_WARNING { requestId, roomRevision, turnId }`,
+  behind the session-operation gate, answered by request id. Ids only.
+- **Stored:** `trailerWarningDismissed?: true` on the reply turn, optional
+  and exact, only on a host or guest reply that holds `trailerOutcomes`
+  with a warning. A save follows as for any room change (`markDirty`).
+- **Never told to the persona.** No frame reads it; the persona's
+  `<workshop-trailer-outcomes>` line is the same whether or not the writer
+  dismissed (ADR 2026-11-17 D15 stands).
+- **Rewind and Branch** keep or cut it with its turn; nothing of its own.
+- **Export and recall** never show it (it joins neither projection).
+- **Fixture:** `__tests__/fixtures/workshop-session-v2-before-trailer-repair.json`,
+  a session saved before this epic, must keep reading.
+
+### D3. A misspelled trailer tag is a drop of its kind (H10, lean pending Okey)
+
+- **The fold.** A tag's name is folded by lowercasing it, removing `-` and
+  `_`, and removing a leading `proseminion`. A marker whose name is not a
+  trailer tag but folds to one (`<prose-minion-passage_search>`,
+  `<passage-search>`, `<Prose-Minion-GoTo-Turn>`) names that kind.
+- **Only at the tail.** A folded frame counts only where an exact frame
+  would stand at the tail: nothing but whitespace and other frames after it.
+  A folded name in the middle of prose is the writer's to read, and stays
+  text.
+- **Read as malformed, whole.** A folded frame is removed from `rest` and
+  redacted like any frame, and recorded as its kind's `malformed`
+  (highlights: a `rejected` set, `malformed`). Its inside is never decoded,
+  so a folded frame never becomes a card, however well formed.
+- **Every trailer kind folds;** only kinds with a `trailerOutcomes` side
+  record it. A folded reaction, edit offer or no-file-edit frame is stripped
+  and logged as its kind's drop, silent as today.
+- **The extractor stays the tail's one owner**
+  (`extractWorkshopReplyControls`), with one pass. The fold lives beside
+  the frame finder (`core/utils/workshopReplyTrailerFrames.ts`).
+- **H10's limit, stated:** a reply that promises an action and holds no
+  frame at all is not detected; that needs a model. Revisit if the live
+  pass shows it is common.
+
+### D4. The dropped frames are kept on the reply, host-only, for a retry
+
+- **Stored:** `droppedTrailerFrames?: { kind: WorkshopTrailerWarningKind; text: string; cut?: true }[]`
+  on the reply turn, written in the reply's own commit, only for frames
+  whose drop warns and could be retried (D1). Optional and exact.
+- **Bounded** by `PROMPT_BUDGETS.workshopTrailerRepair`: `framesPerReply`
+  frames, `frameCharacters` each. A longer frame is kept cut at the bound
+  and marked `cut`; the retry says it was cut.
+- **Host-only, like `trailerOutcomes`.** `workshopTurnForWebview` strips
+  it; transcript export, recall and the room's catch-up never read it; no
+  log carries it. A test pins each projection.
+- **Why on the turn, not in memory:** Try again is offered while the reply
+  is the room's latest, which survives a reload; a window-held copy would
+  leave the retry without the frame after one. Session files already hold
+  model text (every turn's content); this is the same reply's tail.
+- *Default taken*, not an owner question: the notes ask for "the frame as
+  the persona wrote it" and say nothing of where it lives.
+
+### D5. Try again is the third directed run (H9, lean pending Okey)
+
+`WorkshopDirectedRun` becomes `WorkshopEditOfferDirectedRun |
+WorkshopResultsDeliveryRun | WorkshopTrailerRetryRun`.
+
+- **The press carries ids only:** `WORKSHOP_TRAILER_RETRY { requestId, roomRevision, turnId }`,
+  answered by `WORKSHOP_TRAILER_RETRY_RESULT` with the request id. A new
+  route owner, `WorkshopTrailerRetryHandler`, behind the session-operation
+  gate, joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
+- **Checked before anything is awaited,** in order, each refusal a closed
+  reason with host words:
+  1. the room revision is the one shown, and no run is going;
+  2. the turn is in the full ledger, is a host or guest reply, holds a
+     warning whose `retry` is `offered`, and is not dismissed;
+  3. it is the room's latest message (H9): no writer message or persona
+     reply after it (dividers, receipts and host lines do not count);
+  4. its author is still in the room.
+- **The press is claimed** (one attempt per press; a second press while it
+  is claimed is refused), then the helper is asked (D8) and the names are
+  found (D7). **After that await**, checks 1–4 run again; a room that moved
+  refuses the press with nothing recorded.
+- **The run** rides the room's one message path to the author's own
+  conversation (`runDirected`), as a press does:
+  - its writer turn holds the host's sentence ("Asked Jill to try the
+    passage search again.") and `trailerRetryRequest: { sourceTurnId }`;
+  - its frame, `<workshop-trailer-retry>` (reserved in
+    `RESERVED_PERSONA_FRAME`), is built from the ledger and the helper's
+    checked answer, never from anything the press carried: per kind, the
+    persona's reason phrase, the dropped frame as written (D4, neutralized
+    as evidence), the host's names (D7) and the checked suggestion with its
+    "What changed" (D8). It asks for the trailer again at the end of the
+    reply; prose is the persona's choice;
+  - the reply streams and is settled by `completeWorkshopRun`, as a results
+    delivery's is, so its trailers settle as any reply's;
+  - the reply turn carries `trailerRetryAnswer: { sourceTurnId, trailersOnly }`,
+    stamped in its own commit: `trailersOnly` is whether the host wrote the
+    display (the reply held no prose of its own);
+  - a run that is not adopted is rolled back (`notAdopted: 'rollback'`), so
+    a stopped or failed retry leaves no turns and the warning stays, Try
+    again included;
+  - it carries no reaction invite, no edit-offer reminder and no
+    `<workshop-trailer-outcomes>` line: its own frame says what was dropped.
+- **Answer by request id:** `answered` (with the answer's turn id and
+  whether anything landed) or `refused`/`failed` with a closed reason.
+- **No automatic retry.** Each press is one attempt; a second drop warns
+  again under the same bubble (D6).
+- **Rewind** needs nothing of its own: a cut that removes the ask and its
+  answer makes the source the latest reply again, and its warning returns
+  with Try again.
+- **Session codec:** `trailerRetryRequest` (writer turn) and
+  `trailerRetryAnswer` (reply turn), optional and exact, in their own
+  decoder module, forward-only, tested against D2's fixture.
+
+### D6. How a retry draws (Okey's rule; H1b)
+
+A pure projection over the thread, `workshopTrailerRetryDrawing`
+(`core/presentation/webview/utils/workshop/`), decides it from the stored
+fields, as a split reply's parts are drawn from `replyPartStarts`:
+
+- **Trailers only** (`trailersOnly`): the ask and the answer do not draw as
+  turns. The answer's cards draw in the source bubble, under the source's
+  own, and its warning (if it dropped again) replaces the source's.
+- **Trailers and prose:** the ask draws as a host line (as an edit offer's
+  request line does) and the answer as its own bubble, as any reply.
+- **A chain** (a retry of a retry) folds to its root: the root bubble shows
+  every trailer-only answer's cards, and the latest answer's warning.
+- **While the retry runs,** the source bubble shows a quiet "Trying
+  again…" line in place of its buttons; streamed prose, if any, draws as a
+  new bubble.
+- **Stored honestly.** The ask and the answer are their own turns in the
+  ledger, so Rewind, retained history and the provider conversation stay
+  true; only the drawing merges. Bookmarks, reactions and Find in chat keep
+  addressing the stored turns: a bookmark on a merged answer jumps to the
+  bubble it is drawn in.
+- **Transcript export** shows one event line for the ask
+  (`projectWorkshopTranscript` gets an explicit decision and a test); the
+  answer exports as the reply it is.
+
+### D7. Host names: "Did you mean…" (H4, lean pending Okey)
+
+- **No model for names.** For `unknown-group`, the nearest configured
+  context groups; for `unknown-file` and `file-not-found`, the nearest
+  paths in the group the frame named, from the authoritative listing
+  (`listGroupFiles`). Nearest is a bounded edit distance, case-folded, at
+  most `PROMPT_BUDGETS.workshopTrailerRepair.suggestedNames` names.
+- **Read from the dropped frame** (D4) through its own decoder; an
+  undecodable frame gets no names.
+- **They go to the persona and the helper, never to a log** (counts only).
+
+---
+
+## #71: the helper and the engine
+
+### D8. The `tool-call-repair` helper task (H2, H3, H6: leans pending Okey)
+
+A third policy in `HELPER_TASK_POLICIES`, with its prompt section
+(`resources/system-prompts/helper/10-tool-call-repair.md`), an exact
+decoder, bounds in `PROMPT_BUDGETS.helper['tool-call-repair']` and a worked
+example. The engine (`HelperAgentService`) gets no branch.
+
+- **What it is given: plain data only,** built by the Workshop caller,
+  because the helper imports no Workshop module (`boundaries.test.ts`'s
+  allowlist):
+  - `form`: `trailer` or `call`;
+  - `name`: the host's closed word for what was attempted (a trailer's tag,
+    or a capability operation from `WORKSHOP_CAPABILITY_OPERATIONS`), never
+    a name the model wrote;
+  - `attempt`: the failed text, bounded (`attemptCharacters`);
+  - `reason`: the host's fixed phrase for why it failed (the codec's reason
+    or the settlement's), never a model's words;
+  - `grammar`: that trailer's or operation's section of its persona prompt
+    file, read by the caller from the shipped prompt, bounded
+    (`grammarCharacters`);
+  - `names`: the host's names (D7), when there are any.
+- **What it is never given:** file contents, the conversation, the writer's
+  text, a session title, or any frame but the one that failed.
+- **What it returns:** `{ "corrected": "…", "whatChanged": "…" }`, exact,
+  read through `parseModelJson`. `corrected` is one trailer frame or one
+  `<prose-minion-tool-call>` envelope, within `responseCharacters`;
+  `whatChanged` is one line within `whatChangedCharacters`
+  (`helperLine`). Anything else is the policy's `rejected` fault, logged by
+  kind and never shown.
+- **H2: a suggestion reaches the persona only after the production code
+  accepts it,** in the Workshop, never in the helper:
+  - a **trailer** suggestion must hold exactly one frame of the attempted
+    kind, standing alone, and pass the same extractor
+    (`extractWorkshopReplyControls`) and the same settlement as a reply's,
+    with no drop: it is settled as a reply holding only that frame,
+    through the room's own reply-context resolution, and nothing is
+    committed;
+  - a **call** suggestion must decode through
+    `WorkshopCapabilityXmlCodec.inspect` to a request of the attempted
+    operation;
+  - one that fails is dropped as `not-checked` and the persona gets the
+    rest (reason, names) without it. The writer never sees a suggestion.
+- **H3: the host never runs a suggestion.** It is quoted to the persona as
+  evidence, under "A corrected request, checked by the host:", and the
+  persona sends it (or another) itself. The capability never fulfils it and
+  no card is staged from it; a test holds both paths.
+- **H6: `proseMinion.workshop.toolCallRepair`** (`auto` | `off`, default
+  `auto`), read when a suggestion would be asked for. `off` asks the helper
+  nothing: Try again still runs with the reason and the names, and a
+  rejected call keeps today's correction words (with D10's trailer form,
+  which needs no model). The warning itself has no setting. The setting
+  maps to the help section that explains Try again.
+- **Its model and cost.** The helper's own scope (`helperModel`), reasoning
+  off, as every helper task. *Default taken:* the call is the helper's, as
+  a memory draft is, and is **not** added to the reply's `usage` or
+  `inferenceCalls`; the reply's cost line stays the persona's calls. The
+  helper's tokens still reach the window's token counter. (The alternative,
+  a nested-usage return from the correction seam like
+  `CapabilityFulfillment`'s, is open to Okey.)
+- **Bounded in time:** the policy's `timeoutMs`, and the caller's signal
+  (the press's, or the persona turn's) forwarded, as every helper call
+  does. A timeout or a stop is "no suggestion", never a failed press.
+- **Logs:** task, outcome (`suggested`, `not-decodable`, `not-checked`,
+  `off`, `failed`) and counts. Never the attempt, the suggestion, the
+  names or "What changed".
+
+### D9. The engine seam: a correction's instruction may be awaited (H1a)
+
+- **`AgentCapability.invalidRequestInstruction` returns `string |
+  Promise<string>`.** `recoverInvalidRequest` (`AgentRunEngine`) awaits it
+  after the budget check and after it counts the correction, so an
+  exhausted budget never asks for one, and the correction budget
+  (`maxCorrectionTurns`) is unchanged.
+- **After the await the engine checks cancellation** as it does after any
+  await, and a stopped run ends stopped.
+- **The engine names no feature.** It does not know a helper exists: the
+  capability bounds its own wait (the helper's timeout, the turn's signal).
+  `boundaries.test.ts` gains a check that `AgentRunEngine` holds no
+  `trailer`, `repair`, `helper` or Workshop operation name, beside the
+  existing ones.
+- **The Workshop's capability** (`WorkshopPersonaCapability`) keeps today's
+  words and, when repair is `auto` and the rejection names a known
+  operation (a field fault or a document fault), asks the helper (D8) with
+  the rejected candidate, which it holds privately from `inspectRequest`
+  as it holds native-translation state. A checked suggestion is appended:
+
+  ```text
+  A corrected request, checked by the host:
+  <prose-minion-tool-call name="resource.read">…</prose-minion-tool-call>
+  What changed: …
+  ```
+
+- **No turn of its own.** The writer still sees only the delay. The
+  correction is retained in the persona's history as any correction is:
+  the honest record of what it was told.
+- **The other capabilities** (`GuideCapability`, `ContextFileCapability`,
+  `WorkshopToolContextCapability`) keep returning a string.
+
+### D10. A trailer written as a call gets that trailer's form, with no model
+
+- **The codec keeps the name it could not place.** `unknown-capability`
+  carries the operation as written (bounded), so the capability can read
+  it. It never enters a log; `privateRejectionLogSummary` keeps logging the
+  reason alone.
+- **When the name folds to a trailer** (case, `.`, `-`, `_` and the
+  `prose-minion` prefix removed: `passage.search`, `file.edit`,
+  `prose_minion_go_to_turn`), the correction says, in host words, that it is
+  a trailer written at the end of a reply, not a call, and shows that
+  trailer's form from a fixed table (`WORKSHOP_TRAILER_FORMS`). Each form
+  decodes through its kind's judge (sync test). No helper call.
+- **Otherwise** an unknown operation keeps today's words.
+
+### D11. The persona asks the helper itself (H5): not decided
+
+Okey's first version (#71 item 10): a persona-callable operation that sends
+its own attempt to the helper and gets back the corrected request with
+commentary, as evidence. Its name is open (H5; not `help.*`, which is the
+Prose Minion help reference), and whether it ships in 2.18 is Okey's call.
+**Nothing here builds it.** If it is kept, it is an amendment: a new
+operation joins `WORKSHOP_CAPABILITY_OPERATIONS` and every family switch
+(ADR 2026-11-17 D16), private and unpublishable, calling D8's task with
+D8's rules.
+
+---
+
+## #70: a persona opens a saved session
+
+**Where #70's note differs from the code** (the runway lists each with its
+path):
+- **No recall result prints a `{sessionId}/{turnId}` ref.** Saved search
+  rows print the session's id and a turn *position* (`turn 4 · Jill: …`),
+  reads print positions, and the bookmark list prints a bookmark's ref
+  (`{sessionId}/{bookmarkId}`) beside its turn id. A position is a per-read
+  address, never an identity. So "a saved ref copied from a recall result"
+  needs recall to print one (D12).
+- **Nothing records which saved refs a persona received.** The live
+  provenance covers `current@` search refs only; the bookmark list's
+  persisted `shown` metadata (`{ ref, turnId, sessionId }`) is the one
+  saved-side record.
+- **Open at bookmark does not use the Earlier Turns jump:** it calls the
+  wrapped jump without a source, so a turn outside the window opens the
+  read-only preview. And when the session is open in another tab, the
+  reveal fires no landing at all.
+- **No message opens a session in a new tab from a Workshop tab,** and no
+  "open at a turn" seed exists. The provider's sidebar path
+  (`WorkshopPanelProvider.openRecentSession`) already does reveal-or-open.
+
+### D12. One trailer, two kinds of ref (O2, O4, O5: leans pending Okey)
+
+- **`<prose-minion-go-to-turn>` keeps one grammar; the ref decides** (O2).
+  `current@{liveSessionId}/{turnId}` scrolls, as today. A saved ref opens a
+  tab. Three saved forms, each copied exactly from a result:
+  - **a saved search hit's ref,** `{sessionId}/{turnId}`: recall's saved
+    hit rows gain `· ref {sessionId}/{turnId}` (the turn's durable id,
+    never its position), in both search scopes;
+  - **a bookmark's ref,** `{sessionId}/{bookmarkId}`, as the bookmark list
+    already prints it; it lands on the bookmark's turn;
+  - **a session's id alone,** `{sessionId}`, as every recall result prints
+    it ("open that session", O5).
+
+  *This changes O2 as put:* the note assumed recall already printed
+  `{sessionId}/{turnId}`. The lean is to print it on saved search hits
+  (about one short ref per hit, within the existing hit bound) and to
+  accept bookmark refs and session ids as they are printed today, rather
+  than teaching a persona to compose a ref from two parts.
+- **Accepted only from results delivered to that participant** (O4). A
+  saved ref is kept only when the room's ledger holds a recall result
+  (`transcript.search`, `transcript.bookmarks`, `transcript.read`,
+  `transcript.catalog`, `transcript.todos`) requested by that persona as that participant
+  (`sameParticipantPrincipal`, as the live check reads it) whose persisted
+  metadata delivered it:
+  - search metadata gains `savedHits: { sessionId, turnId }[]`, bounded by
+    the search's hit bound, beside `liveSearchHits`;
+  - the bookmark list's `shown` already holds `{ ref, turnId, sessionId }`;
+  - a session id counts when any of those results named the session.
+
+  One pure reader, `workshopDeliveredSavedRefs`, beside the live check. A
+  `{a}/{b}` ref is told apart by provenance: it is a hit's turn ref or a
+  bookmark ref according to which result delivered it. A guessed id is
+  never kept, however well formed.
+- **Checked when the reply commits, through recall's projection.** Before
+  completion (it reads a file), the room handler resolves the reply's
+  saved ref with recall's writer-facing seam: `savedTurn(sessionId, turnId)`
+  for a turn (a turn the projection omits is `unknown-turn`), and the
+  session's document read for a session alone. `settleWorkshopReplyGoTo`
+  then settles the frame against that verdict, in the reply's own commit,
+  as it settles a live ref.
+- **The record:** `goToSavedSession?: { sessionId: string; turnId?: string }`
+  on the reply turn, optional and exact, host or guest replies only, beside
+  `goToTurn` (which stays current-room only, as its codec requires today).
+  The webview receives it; it holds ids, never a title. `trailerOutcomes`'
+  `goTo.kept` counts either kind (at most one link a reply, as today).
+- **Drop reasons** join `WORKSHOP_GO_TO_DROP_REASONS`, each with a persona
+  phrase and a writer phrase (D1):
+  - `session-not-found`, `session-unreadable`, `sessions-unavailable`
+    (existing reasons and phrases, shared with to-do status);
+  - `ambiguous-session` (new: two saved files claim the id);
+  - `names-this-room` (new: the saved ref names the open room's own
+    session; a `current@` search ref is the way);
+  - `turn-not-found` and `not-delivered` keep their meanings; the
+    `not-delivered` phrase becomes "you did not receive that link in a
+    search or recall result".
+- **The prompt teaches both kinds** (`transcript-recall-capability.md`'s
+  go-to paragraph), and its sync test decodes every taught form, not only
+  the first example (today's test reads one).
+- **Logs:** ids, kinds and closed outcomes; never a title or a snippet.
+
+### D13. The writer opens it in a new tab, at the message (O1; O3 lean pending Okey)
+
+- **A control, never an automatic tab** (O1, Okey's). A reply holding
+  `goToSavedSession` draws **Open "Session title" in a new tab** (session
+  alone) or **Open "Session title" at this message** (with a turn), in the
+  reply's footer row beside Go to message (`WorkshopTurnFoot`). The title
+  comes from the saved sessions the webview already lists; one it doesn't
+  list reads "a saved session". The design comes from #70's folder (E1).
+- **The press carries ids only:** `WORKSHOP_OPEN_SAVED_SESSION { requestId, roomRevision, turnId }`,
+  naming the reply. A new route owner (`WorkshopSavedSessionOpenHandler`)
+  reads `goToSavedSession` from its own ledger, so the webview never names
+  a session id. It is a read: not behind the mutation gate, and it changes
+  nothing in the source room.
+- **The destination is resolved before the first await** (ADR 2026-11-25):
+  a new `WorkshopUiActions` port, `openSavedWorkshopSession(sessionId, landOn?)`,
+  implemented by `WorkshopPanelProvider` on its existing reveal-or-open
+  path (`openRecentSession`): the tab that owns the session is revealed
+  (O3), else a retained room is reattached, else a new tab opens with
+  `{ purpose: 'reopen', sessionId, landOnTurnId }`.
+- **The landing goes to the destination tab,** never the source: a new
+  `WORKSHOP_LAND_ON_TURN { turnId }` posted to that tab once its session is
+  in place (for a new tab, after its first session state, as Branch's
+  drafts are posted; for an owner tab, at once). The tab moves through the
+  wrapped jump with a source of its own, so a turn outside the window walks
+  the Earlier Turns pages (`loadThrough`), within the jump's page cap.
+- **Gone since the reply** (#70 item 4):
+  - a turn no longer in the session: the tab opens at the end and says
+    "That message is no longer in this session." (the jump's `refused`);
+  - a session no longer there: the reopen fails, no empty tab is left (the
+    reopen path's existing disposal), and the source's control answers
+    "That saved session no longer exists." by request id.
+- **The webview's answers** are correlated by request id; the hook
+  (`useWorkshopSavedSessionOpen`) persists nothing.
+- **Logs:** ids and outcomes (`opened`, `revealed`, `session-gone`,
+  `turn-gone`, `failed`); never a title.
+
+---
+
+## Bounds
+
+`PROMPT_BUDGETS.workshopTrailerRepair` (new): `framesPerReply`,
+`frameCharacters`, `suggestedNames`, `nameDistance`.
+`PROMPT_BUDGETS.helper['tool-call-repair']` (new): `inputCharacters`,
+`attemptCharacters`, `grammarCharacters`, `outputTokens`,
+`responseCharacters`, `whatChangedCharacters`. Numbers are set in the slice
+that uses them, and every number a prompt states is pinned by a sync test.
+
+## Session fields, all optional, exact and forward-only
+
+| Field | On | Slice | Persisted |
+|---|---|---|---|
+| `trailerWarning` | reply (webview view) | 1 | never |
+| `trailerWarningDismissed` | host/guest reply | 1 | yes |
+| `droppedTrailerFrames` | host/guest reply (host-only) | 1 | yes |
+| `trailerRetryRequest` | writer turn | 2 | yes |
+| `trailerRetryAnswer` | host/guest reply | 2 | yes |
+| `goToSavedSession` | host/guest reply | 4 | yes |
+
+No `schemaVersion` bump (ADR 2026-07-30). Each is tested against
+`workshop-session-v2-before-trailer-repair.json` (a session saved before
+the epic) and rejected on any turn it does not belong to. An older build's
+strict reader refuses a session that holds one: the stated limit, as for
+every additive field since v2.16.
+
+## Routes
+
+| Message | Owner | Gate | Slice |
+|---|---|---|---|
+| `WORKSHOP_DISMISS_TRAILER_WARNING` / `…_RESULT` | `WorkshopTrailerWarningHandler` | mutation | 1 |
+| `WORKSHOP_TRAILER_RETRY` / `…_RESULT` | `WorkshopTrailerRetryHandler` | mutation | 2 |
+| `WORKSHOP_OPEN_SAVED_SESSION` / `…_RESULT` | `WorkshopSavedSessionOpenHandler` | read | 4 |
+| `WORKSHOP_LAND_ON_TURN` (host → destination tab) | the provider | none | 4 |
+
+Every new owner joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
+
+## The leans, as put to Okey
+
+| # | Question | Lean |
+|---|---|---|
+| H2 | Can a suggestion reach the persona unchecked? | No: the production codec and settlement accept it first (D8). |
+| H3 | Does the host run a corrected request? | No: the persona sends it (D8, D9). |
+| H4 | A model for names? | No: nearest configured names by host code (D7). |
+| H5 | The persona-invoked operation's name | Open; not built unless kept (D11). |
+| H6 | A setting? | `proseMinion.workshop.toolCallRepair` (`auto`, `off`), on by default, for the helper's part only (D8). |
+| H7 | The host line for a dropped trailer | Names only what landed: shipping on its own branch. |
+| H8 | Which kinds warn? | Every `trailerOutcomes` side (all but reactions; edit offers too stay silent); not `duplicate`; highlights on a rejected set (D1). |
+| H9 | Try again after the room moves on? | No; Dismiss only (D1, D5). |
+| H10 | Misspelled tags | Folded names at the tail count as their kind's `malformed` (D3). |
+| O2 | A new trailer, or the existing one? | The existing one, the ref deciding; recall's saved search hits print a turn ref, and bookmark refs and session ids are accepted as printed (D12). |
+| O3 | A session open in another tab? | Reveal it and land on the turn there (D13). |
+| O4 | Which refs are accepted? | Only refs delivered to that participant in a recall result, read through recall's projection (D12). |
+| O5 | A session without a turn? | Allowed: "Open "Session title" in a new tab" (D12, D13). |
+
+Defaults the build session took (not owner questions), also in the epic
+README: the dropped frames kept on the turn (D4); the writer-facing phrase
+table (D1); `over-cap` and `extra` offer Dismiss only (D1); the helper's
+call kept off the reply's bill (D8); `names-this-room` and
+`ambiguous-session` as go-to reasons (D12).
+
+## Slices
+
+| # | Slice | Decisions |
+|---|---|---|
+| 1 | The warning, Dismiss, misspelled tags | D1–D4 |
+| 2 | Try again, names, the helper's checked suggestion | D5–D8 |
+| 3 | Tool calls repaired inside the run; a trailer written as a call | D8–D10 |
+| 4 | #70: saved refs and opening a saved session | D12–D13 |
+| 5 | The persona asks (only if Okey keeps it) | D11 |
+
+## Tests each decision owes
+
+- **D1:** the view per side and reason (each warns or not as listed);
+  `retry` in each state; the writer table covers every reason (a `Record`,
+  plus a test that no phrase holds a quote mark or a digit); the view never
+  holds frame text; a dismissed turn has no view.
+- **D2:** the route's checks and answers; the field round-trips and is
+  refused on other turns; the fixture reads; the persona's line is
+  byte-identical dismissed or not.
+- **D3:** each misspelling form folds; a folded name mid-prose stays text;
+  a folded frame never becomes a card; conservation still holds.
+- **D4:** bounds and `cut`; the webview, export, recall and catch-up never
+  see the field.
+- **D5:** each check, before and after the await; one attempt per press;
+  rollback on stop or failure; no outcomes line, reaction invite or
+  reminder on the run; Rewind brings the warning back.
+- **D6:** the drawing rule's three cases and a chain; a bookmark on a
+  merged answer lands on its bubble; the export's event line.
+- **D7:** names are nearest and bounded; an undecodable frame gets none;
+  logs hold counts only.
+- **D8:** the worked example decodes through the helper's codec, and its
+  `corrected` passes the production extractor and settlement; an
+  undecodable or unchecked suggestion never reaches the persona; `off`
+  makes no call; the host never runs a suggestion; logs hold no text.
+- **D9:** a promise and a string both work; a stop during the await ends
+  the run stopped; the budget is unchanged; the engine names no feature.
+- **D10:** each trailer folds from its call form; each form decodes; an
+  unknown operation that folds to nothing keeps today's words.
+- **D12:** each saved form is kept only with provenance; a guessed id
+  drops `not-delivered`; each new reason; the prompt's taught forms all
+  decode; recall's hit rows print the turn ref.
+- **D13:** owner reveal lands; a new tab lands through Earlier Turns; a
+  gone turn opens at the end with its notice; a gone session answers and
+  leaves no tab; the webview never sends a session id.
+
+## Consequences
+
+- The writer sees every dropped request and can ask once more, without the
+  retries cluttering the thread; the ledger stays the honest record.
+- Session files grow by the dropped frames' text on replies that dropped
+  something (bounded), and by small id fields.
+- One more helper call per failure while repair is `auto`, on the helper's
+  cheap model, kept off the reply's bill.
+- Recall's saved search rows grow by one short ref per hit.
+- The engine's correction seam becomes asynchronous; every other
+  capability is unchanged.
+
+## Alternatives considered
+
+- **Tell the persona only with the next message** (Ada's first lean for
+  H1b): leaves the writer seeing nothing until they write again. Okey chose
+  the warning.
+- **Keep the dropped frame in window memory:** a reload would leave Try
+  again without it, while the reply is still the latest (D4).
+- **Reuse the persona's reason phrases for the writer:** they speak to the
+  persona ("you did not receive…").
+- **Retry automatically:** Okey's rule is one attempt per press.
+- **Let the host run the corrected request:** every request stays the
+  persona's (H3).
+- **A new trailer for saved sessions:** two grammars to teach and check
+  (O2).
+- **Teach the persona to compose `{sessionId}/{turnId}` from a bookmark's
+  parts:** copying an exact ref is the rule every other ref follows.
