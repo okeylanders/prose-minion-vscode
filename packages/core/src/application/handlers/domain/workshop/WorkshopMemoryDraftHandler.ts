@@ -31,6 +31,10 @@
  * - **Logs** carry ids and outcomes, never the turn's text or the draft.
  */
 
+import {
+  workshopHelperDraftsEnabled,
+  type WorkshopHelperDraftsSettings
+} from '@/application/services/workshop/WorkshopHelperDraftsSetting';
 import type { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
@@ -40,11 +44,9 @@ import {
 } from '@/application/services/workshop/transcript/WorkshopTurnPreview';
 import type { HelperRunResult } from '@services/helper/HelperAgentService';
 import type { MemoryDraft, MemoryDraftInput } from '@services/helper/tasks/MemoryDraftTask';
-import type { LogSink, SettingsStore } from '@/platform';
+import type { LogSink } from '@/platform';
 import {
   MessageType,
-  WORKSHOP_HELPER_DRAFTS_SETTING,
-  coerceWorkshopHelperDrafts,
   type WorkshopMemoryDraftCancelMessage,
   type WorkshopMemoryDraftOutcome,
   type WorkshopMemoryDraftRequestMessage,
@@ -65,7 +67,7 @@ export interface WorkshopMemoryDraftHelper {
 /** What the composition root hands the route: the helper and the settings it reads its switch from. */
 export interface WorkshopMemoryDraftPorts {
   readonly helper: WorkshopMemoryDraftHelper;
-  readonly settings: Pick<SettingsStore, 'get'>;
+  readonly settings: WorkshopHelperDraftsSettings;
 }
 
 /** The open room's facts this route reads. */
@@ -82,20 +84,15 @@ const REFUSED_ROOM_CHANGED = 'room-changed';
 const WITHHELD = Symbol('withheld');
 
 /** Whether drafting is on, as the webview hears it: the route's answer and the config watcher's push read this one rule. */
-export function workshopHelperDraftsSettingMessage(settings: Pick<SettingsStore, 'get'>): WorkshopHelperDraftsSettingMessage {
+export function workshopHelperDraftsSettingMessage(settings: WorkshopHelperDraftsSettings): WorkshopHelperDraftsSettingMessage {
   return {
     type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING,
     source: 'extension.workshop',
-    payload: { enabled: helperDraftsEnabled(settings) },
+    payload: { enabled: workshopHelperDraftsEnabled(settings) },
     timestamp: Date.now()
   };
 }
 
-function helperDraftsEnabled(settings: Pick<SettingsStore, 'get'>): boolean {
-  return coerceWorkshopHelperDrafts(
-    settings.get<unknown>(WORKSHOP_HELPER_DRAFTS_SETTING.section, WORKSHOP_HELPER_DRAFTS_SETTING.key)
-  );
-}
 const ID_CHARACTERS = 256;
 
 export class WorkshopMemoryDraftHandler {
@@ -151,7 +148,7 @@ export class WorkshopMemoryDraftHandler {
       this.answer(requestId, 'refused', 'malformed');
       return;
     }
-    if (!helperDraftsEnabled(this.ports.settings)) {
+    if (!workshopHelperDraftsEnabled(this.ports.settings)) {
       this.answer(requestId, 'off');
       return;
     }

@@ -235,5 +235,6 @@ One call returns both halves the Save session sheet drafts: the name's middle (#
   - Where the new key is unset at that level, the old value is written there, so a writer who turned drafts off stays off.
   - Then the old key is removed at that level. A failed write leaves the old key where it was, and the next activation tries again.
   - The plan (which level gets which write) is pure and tested level by level; logs carry levels and counts, never a value.
-- **The old key stays declared** in the manifest, deprecated with a pointer to the new one, so VS Code can still read and remove it at every level. Nothing else reads it.
+- **Until the copy lands, the old key can still decide** (PR #399 review, P2). Every reader goes through `workshopHelperDraftsEnabled` (`application/services/workshop/WorkshopHelperDraftsSetting.ts`): when the old key sits at a more specific level than the new one (`SettingsStore.levelOf`), its value is read, so a failed copy of `false` never reads as the new key's default and starts an automatic draft. The config watcher pushes the setting when either key changes.
+- **The old key stays declared** in the manifest, deprecated with a pointer to the new one, so VS Code can still read and remove it at every level. Only the migration and that one reader read it.
 - **`helper.project-locations`** stays outside the setting: it only ever runs on a press.

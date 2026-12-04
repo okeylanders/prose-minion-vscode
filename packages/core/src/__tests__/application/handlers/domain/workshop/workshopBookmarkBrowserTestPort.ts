@@ -29,7 +29,10 @@ export function unusedMemoryDrafts(): WorkshopHelperDraftPorts {
         throw new Error('the helper\'s draft was not expected in this test');
       }) as WorkshopHelperDraftPorts['helper']['run']
     },
-    settings: { get: jest.fn(() => false) as WorkshopMemoryDraftPorts['settings']['get'] }
+    settings: {
+      get: jest.fn(() => false) as WorkshopMemoryDraftPorts['settings']['get'],
+      levelOf: jest.fn(() => 'default' as const)
+    }
   };
 }
 

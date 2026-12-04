@@ -33,6 +33,7 @@ import {
   WORKSHOP_FILE_EDITS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
   WORKSHOP_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   LightboxSetSourcePayload
 } from '@messages';
 import {
@@ -717,7 +718,9 @@ export class MessageHandler {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.
-    if (affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_SETTING.key}`)) {
+    // The old key too: until the rename's copy lands, it can still decide (PR #399 review).
+    if (affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_SETTING.key}`)
+      || affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_LEGACY_KEY}`)) {
       void this.postMessage(workshopHelperDraftsSettingMessage(this.platform.settings));
     }
     // The start-of-conversation list size (ADR 2026-11-17 D9): the tab hears it; no prompt or frame is rebuilt.
