@@ -29,7 +29,7 @@ Read on `release/v2.18.0`.
 | 3 | The thread's centered host lines are `.pm-ws-revision-divider` and `.pm-ws-memory-receipt`: text between two rules. The warning takes that shape, held to the bubble's 860px so it sits under its reply in a wide tab. |
 | 4 | A press with nothing typed already draws as a divider line with a link back, "That reply ↑" (`WorkshopEditOfferRequestLine`). The retry's ask uses it when the answer has prose. |
 | 5 | A reply still streaming never shows a trailer (`stripWorkshopReplyTrailersForStreaming`). So a retry that answers with the request alone streams nothing, and the pending state has no bubble to draw. |
-| 6 | The paid-search card's buttons use `.settings-button`, which reads `--pm-primary*`. The full tab doesn't define them yet ([tech debt](../../tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md)). The mockups assume the sidebar's mapping: the accent, white text, the lighter accent on hover. |
+| 6 | The paid-search card's buttons use `.settings-button`, which reads `--pm-primary*`. The full tab didn't define them when this was drawn; lane D1 added them ([#398](https://github.com/okeylanders/prose-minion-vscode/pull/398), [tech debt](../../archive/tech-debt/2026-12-03-workshop-card-buttons-without-primary-tokens.md)). The mockups assume the sidebar's mapping: the accent, white text, the lighter accent on hover. |
 
 ## The warning
 
