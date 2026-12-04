@@ -1,7 +1,7 @@
 # The Lightbox passage linear-time tests still fail CI by the clock
 
 **Date Identified**: 2026-11-19
-**Status**: Identified
+**Status**: ✅ RESOLVED (2026-12-04, `fix/lightbox-passages-clock-test`): the `one long row` tests count the cut's reads of instance bounds (`countLightboxPassageWork`, throwing past 16 per instance) and read no clock; a quadratic revert throws at the limit.
 **Priority**: Medium (raised from Low: it now fails CI for unrelated PRs)
 **Estimated Effort**: Small
 **Source**: [Workshop Persona Tools](../epics/epic-workshop-persona-tools-2026-11-19/README.md), CI on PR #286 (`1e024cdb`, docs only) and PR #289 (`5a4b81f5`)

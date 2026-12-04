@@ -264,6 +264,9 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   --pm-accent-lo:   #c8552c;
   --pm-accent-soft: rgba(224, 103, 58, 0.14);
   --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
+  --pm-primary:       var(--pm-accent);
+  --pm-primary-text:  var(--pm-inset);
+  --pm-primary-hover: var(--pm-accent-hi);
   --pm-blue:   #5aa2f0;
   --pm-green:  #6fc98a;
   --pm-pink:   #e0589e;
