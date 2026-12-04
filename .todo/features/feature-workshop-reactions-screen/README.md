@@ -1,8 +1,9 @@
 # Feature #69: A Reactions Screen, and Personas Search Reacted Messages Across Sessions
 
 **Date Identified:** 2026-12-03
-**Status:** Idea. Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 are Ada's leans, open. The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
+**Status:** Decided; building in the 2.18 bundle's lane A1 (`epic/workshop-saved-screens`). Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 decided as written (Okey, 2026-12-04). The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
 **Epic:** [epic-workshop-saved-screens-2026-12-04](../../epics/epic-workshop-saved-screens-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
+**Leans decided (Okey, 2026-12-04):** "yes on all": R2, R3 and R4 as written below.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-03: "It might also be cool to have an item that allows for viewing messages with reactions (similar to bookmarks) and the persona being able to search and see messages with reactions across all sessions."
 
@@ -26,6 +27,14 @@
    - the open room through a types-only port, only turns the reader could see; a result with an open-room row it couldn't see is withheld from publication, as bookmarks' are.
 3. **The ADR amendment:** D7 still keeps reactions out of the shared projection. `transcript.reactions` is the one door, and its rows carry ids and counts, never a glyph a model wrote.
 4. **Logs** carry reaction ids and counts, never message text.
+
+## Design
+
+[On-screen design](design.md) of the Reactions tab, a short note, for Okey's approval (2026-12-04). It reuses [#68's approved design](../feature-workshop-todos-screen/design.md) wherever that applies.
+
+- **The Bookmarks screen's shape,** with two filters: by reaction (a chip per glyph that occurs) and by who reacted.
+- **A row is one reacted message,** or one part of a split reply, with a pill for each reaction on it. Preview, Open session and Open at message.
+- **It draws R2–R4 as given,** and asks four questions: pick-several or one reaction at a time (its Q1), all 19 chips or only those that occur, a row per message or per reaction, and whether Open at message opens here or in a new tab.
 
 ## Decisions
 
