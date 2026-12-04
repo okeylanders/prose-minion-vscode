@@ -8,7 +8,9 @@
  * taken.
  * - **This conversation** is read from the host's full ledger (the snapshot's
  *   reactions cover only the window): on open, and again after each session
- *   state while open, one request at a time.
+ *   state while open, one request at a time. A new room clears the rows it
+ *   holds before it asks, so a late or failed answer never leaves the last
+ *   room's messages on screen (PR #405 P2).
  * - **Pages** are asked one at a time by the host's cursor. Closing the tab,
  *   or the room changing under it, cancels the page in flight and drops any
  *   late answer; a changed room reads its pages again from the start.
@@ -193,12 +195,20 @@ export function useWorkshopReactionBrowser(): UseWorkshopReactionBrowserReturn {
     const previous = roomRevisionRef.current;
     roomRevisionRef.current = next;
     setRoomRevision(next);
+    const roomChanged = previous !== undefined && previous !== next;
+    if (roomChanged) {
+      // Another room: the last room's rows never show under "This conversation", while the new room's
+      // answer is on its way or if it fails (PR #405 P2). Its pending answer is dropped too.
+      pendingLiveRef.current = undefined;
+      setLiveMessages(NO_MESSAGES);
+      setLiveError(undefined);
+    }
     if (!openRef.current) {
       return;
     }
     // The room's reactions may have changed (a reaction in the thread, a reply landing): read them again.
     requestLive();
-    if (previous !== undefined && previous !== next) {
+    if (roomChanged) {
       readFromStart();
     }
   }, [readFromStart, requestLive]);
@@ -230,8 +240,9 @@ export function useWorkshopReactionBrowser(): UseWorkshopReactionBrowserReturn {
   }, []);
 
   const handleLiveReactions = React.useCallback((message: WorkshopLiveReactionsMessage) => {
-    const { requestId, messages, error } = message.payload;
-    if (requestId !== pendingLiveRef.current) {
+    const { requestId, roomRevision: answered, messages, error } = message.payload;
+    // Only the pending answer, and only for the room on screen.
+    if (requestId !== pendingLiveRef.current || answered !== roomRevisionRef.current) {
       return;
     }
     pendingLiveRef.current = undefined;
