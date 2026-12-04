@@ -136,6 +136,7 @@ import {
   WorkshopSetChatTargetMessage,
   WorkshopSetConversationSettingsMessage,
   WorkshopSessionStateMessage,
+  WorkshopRoomStart,
   WorkshopSessionSaveStatusMessage,
   WorkshopToolId,
   WorkshopPersonaId,
@@ -641,7 +642,12 @@ export class WorkshopRoomHandler {
 
     try {
       if (blocked) {
+        // The session gate refused it before the handler ran (2.18 tech-debt sweep, slice 4). A correlated sender
+        // gets its draft back from the refused acknowledgement below; an uncorrelated one needs the shared restore.
         this.sendError('workshop.send_message', blocked);
+        if (!submissionId && typeof message.payload?.text === 'string') {
+          this.postComposerDraftRestored(message.payload.text.trim());
+        }
         return;
       }
       await this.submitComposerMessage(message, () => {
@@ -2005,6 +2011,7 @@ export class WorkshopRoomHandler {
       payload: {
         session,
         effectiveModel,
+        roomStart: this.roomStart(),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),
@@ -2023,6 +2030,11 @@ export class WorkshopRoomHandler {
       timestamp: Date.now()
     };
     void this.postMessage(message);
+  }
+
+  private roomStart(): WorkshopRoomStart {
+    const { startedAt, timezone } = this.sessionTime.exportState();
+    return { startedAt: Date.parse(startedAt), timezone };
   }
 
   private chatTargetConversation(): { label: string; conversationId: string | undefined } {

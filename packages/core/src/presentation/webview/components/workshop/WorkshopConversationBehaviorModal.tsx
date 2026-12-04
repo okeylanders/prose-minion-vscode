@@ -62,6 +62,9 @@ interface WorkshopConversationBehaviorModalProps {
   /** How readily personas suggest notes, as the host has it: the Memory tab's row, which saves at once (not a draft). */
   memorySuggestions: WorkshopMemorySuggestionLevel;
   onSelectMemorySuggestions: (level: WorkshopMemorySuggestionLevel) => void;
+  /** `proseMinion.workshop.helperDrafts` as the host holds it: the Memory tab's Helper drafts row, which saves at once. */
+  helperDrafts?: boolean;
+  onSelectHelperDrafts?: (enabled: boolean) => void;
   /** The Memory tab's list-size row, which saves at once too; the size shown is the listing's (`memory.listSize`). */
   onSelectMemoryListSize?: (size: WorkshopProjectMemoryListSize) => void;
   /** Open memory folder's status, shown in the Memory tab (PR #202 F04). */
@@ -101,6 +104,8 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
   memorySuggestions,
   onSelectMemorySuggestions,
   onSelectMemoryListSize,
+  helperDrafts,
+  onSelectHelperDrafts,
   memoryFolder,
   pinnedContext,
   memoryExplainerOpen,
@@ -240,6 +245,7 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
         suggestionsDisabled={applyLocked}
         onSelectSuggestions={onSelectMemorySuggestions}
         {...(onSelectMemoryListSize ? { onSelectListSize: onSelectMemoryListSize } : {})}
+        {...(onSelectHelperDrafts ? { helperDrafts, onSelectHelperDrafts } : {})}
         onOpenManager={onOpenMemoryManager}
         onOpenFolder={onOpenMemoryFolder}
       />

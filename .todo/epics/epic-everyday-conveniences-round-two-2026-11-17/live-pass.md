@@ -300,7 +300,7 @@ The frame is `<workshop-trailer-outcomes>`, one phrase per reason
 4. - [ ] Note it if Output ever prints "Rejected lens response body BEGIN"
    or "Rejected preview response body BEGIN": that block holds the reply's
    text (tech debt
-   [2026-11-18-lexical-gravity-logs-rejected-reply-text](../../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md)).
+   [2026-11-18-lexical-gravity-logs-rejected-reply-text](../../archive/tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md)).
 
 ## F. Lens reads (PR #277)
 

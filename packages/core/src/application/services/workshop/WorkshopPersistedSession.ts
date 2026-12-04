@@ -28,7 +28,8 @@ import {
 } from '@/application/services/workshop/WorkshopSessionTimeService';
 import { conversationCacheEstimate, conversationRoutingKey } from '@orchestration/ConversationCacheMetadata';
 import { ConversationArchiveEntryV1 } from '@orchestration/ConversationManager';
-import { WorkshopPersonaId, WorkshopSessionScope, isWorkshopSessionScope } from '@messages';
+import { WorkshopPersonaId, WorkshopSessionScope, isWorkshopSessionScope, type WorkshopSessionDescription } from '@messages';
+import { parseWorkshopSessionDescription } from '@/application/services/workshop/session/WorkshopSessionDescription';
 import { isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import {
   exactKeys,
@@ -77,6 +78,11 @@ interface WorkshopPersistedSessionData {
   savedAt?: string;
   /** Rolling-only proof that this exact payload was already saved in a named file. */
   rollingCleanHash?: string;
+  /**
+   * The session's summary (ADR 2026-12-04 D1): topics with provenance.
+   * Optional, exact and forward-only; changes performed are derived, never here.
+   */
+  description?: WorkshopSessionDescription;
   temporal: WorkshopSessionTemporalStateV1;
   summary: WorkshopPersistedSummaryV1;
   workshop: WorkshopSessionStateV1;
@@ -207,7 +213,7 @@ function assertSupportedWorkshopPersistedSessionEnvelope(
       'workshop',
       'conversations'
     ],
-    ['savedAt', 'rollingCleanHash']
+    ['savedAt', 'rollingCleanHash', 'description']
   );
   if (typeof value.sessionId !== 'string' || value.sessionId.trim().length === 0) {
     throw new Error('Workshop session id must be a non-empty string.');
@@ -254,6 +260,7 @@ function decodeWorkshopPersistedSessionEnvelope(
       ? { savedAt: normalizeTimestamp(value.savedAt as string) }
       : {}),
     ...(value.rollingCleanHash !== undefined ? { rollingCleanHash: value.rollingCleanHash as string } : {}),
+    ...(value.description !== undefined ? { description: parseWorkshopSessionDescription(value.description) } : {}),
     temporal: parseWorkshopSessionTemporalStateV1(value.temporal),
     summary: parseSummary(value.summary),
     workshop,

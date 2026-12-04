@@ -8,7 +8,7 @@
 
 import {
   WorkshopMemoryDraftHandler,
-  workshopMemoryDraftsSettingMessage,
+  workshopHelperDraftsSettingMessage,
   type WorkshopMemoryDraftHelper
 } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import { workshopMemoryNoteFromTurn } from '@shared/constants/workshopProjectMemoryWrites';
@@ -28,7 +28,7 @@ import {
 const DRAFT: MemoryDraft = { title: 'The Rabbit\'s watch', summary: 'The White Rabbit carries a pocket watch and is always late.', kind: 'canon' };
 const REPLY = 'The White Rabbit checks his pocket watch: he is late, and Alice follows him down the hole.';
 
-function setup(options: { enabled?: unknown; result?: HelperRunResult<MemoryDraft> | Error; revision?: { value: number } } = {}) {
+function setup(options: { enabled?: unknown; settings?: { get: jest.Mock; levelOf: jest.Mock }; result?: HelperRunResult<MemoryDraft> | Error; revision?: { value: number } } = {}) {
   const scripted = new ScriptedWorkshopRoom().start();
   const reply = scripted.hostMessage('Why is the Rabbit hurrying?', { reply: REPLY });
   const writer = scripted.session.readRoomLedger().find((turn) => turn.role === 'user' && turn.content === 'Why is the Rabbit hurrying?')!;
@@ -39,7 +39,7 @@ function setup(options: { enabled?: unknown; result?: HelperRunResult<MemoryDraf
     }
     return result;
   });
-  const settings = { get: jest.fn(() => options.enabled) };
+  const settings = options.settings ?? { get: jest.fn(() => options.enabled), levelOf: jest.fn(() => 'default') };
   const savedEntry = projectWorkshopTranscriptTurn(reply)!;
   const savedTurn = jest.fn(async (sessionId: string, turnId: string) => ({
     kind: 'turn' as const, sessionId, title: 'Down the hole', turnId, position: 2, entry: savedEntry, bookmarkable: true
@@ -148,10 +148,24 @@ describe('WorkshopMemoryDraftHandler', () => {
     const { ask, run, posted, savedTurn, settings, reply } = setup({ enabled: false });
     await ask({ turnId: reply.id });
     await ask({ requestId: 'draft-2', sessionId: 'saved-alice', turnId: reply.id });
-    expect(settings.get).toHaveBeenCalledWith('proseMinion', 'workshop.memory.helperDrafts');
+    expect(settings.get).toHaveBeenCalledWith('proseMinion', 'workshop.helperDrafts');
     expect(run).not.toHaveBeenCalled();
     expect(savedTurn).not.toHaveBeenCalled();
     expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'off' }, { requestId: 'draft-2', outcome: 'off' }]);
+  });
+
+  it('keeps the writer\'s opt-out when the rename\'s copy failed: the old key\'s false still reads as off (PR #399 review)', async () => {
+    // The migration kept `workshop.memory.helperDrafts: false` at the user level because writing the new key failed.
+    const values: Record<string, unknown> = { 'workshop.memory.helperDrafts': false };
+    const levels: Record<string, string> = { 'workshop.memory.helperDrafts': 'user' };
+    const settings = {
+      get: jest.fn((_section: string, key: string) => values[key]),
+      levelOf: jest.fn((_section: string, key: string) => levels[key] ?? 'default')
+    };
+    const { ask, run, posted, reply } = setup({ settings });
+    await ask({ turnId: reply.id });
+    expect(run).not.toHaveBeenCalled();
+    expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'off' }]);
   });
 
   it('is on unless the setting is exactly false', async () => {
@@ -207,7 +221,7 @@ describe('WorkshopMemoryDraftHandler', () => {
     expect([
       MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST,
       MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL,
-      MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING
+      MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING
     ].map((type) => router.hasHandler(type))).toEqual([true, true, true]);
   });
 });
@@ -253,7 +267,7 @@ describe('WorkshopMemoryDraftHandler: lifecycle (A-05) and the setting (D5.7)', 
   it('tells the webview whether drafting is on, by the one rule', async () => {
     const posts: unknown[] = [];
     for (const enabled of [undefined, true, false, 'false']) {
-      const settings = { get: jest.fn(() => enabled) };
+      const settings = { get: jest.fn(() => enabled), levelOf: jest.fn(() => 'default') };
       await new WorkshopMemoryDraftHandler(
         { helper: { run: jest.fn() }, settings: settings as never },
         { readRoomLedger: () => [], readRoomRevision: () => 1 },
@@ -263,9 +277,9 @@ describe('WorkshopMemoryDraftHandler: lifecycle (A-05) and the setting (D5.7)', 
       ).handleRequestSetting();
     }
     expect(posts).toEqual([true, true, false, true].map((enabled) => expect.objectContaining({
-      type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING, payload: { enabled }
+      type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING, payload: { enabled }
     })));
-    expect(workshopMemoryDraftsSettingMessage({ get: () => false } as never).payload).toEqual({ enabled: false });
+    expect(workshopHelperDraftsSettingMessage({ get: () => false, levelOf: () => 'user' } as never).payload).toEqual({ enabled: false });
   });
 
   it('answers a stray request `off` with zero provider calls when the setting changed meanwhile', async () => {

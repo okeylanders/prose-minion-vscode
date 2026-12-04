@@ -33,7 +33,7 @@ function chapter(count: number, ...texts: Array<[number, string]>): string[] {
 function newService(): LightboxService {
   let boards = 0;
   return new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

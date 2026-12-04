@@ -70,6 +70,7 @@ import { useWorkshopEditOffers } from '@hooks/domain/workshop/useWorkshopEditOff
 import { WorkshopChatFindBar } from '@components/workshop/WorkshopChatFindBar';
 import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
 import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
@@ -1248,18 +1249,15 @@ export const WorkshopApp: React.FC = () => {
   }, [earlierJumpOutcome, scrollToTurn, openTurnPreviewSheet]);
   React.useEffect(showEarlierJumpWhenSettled, [showEarlierJumpWhenSettled]);
 
-  const excerptSessionLabel = (() => {
-    const sourcePath = workshop.excerpt
-      ? workshopExcerptSourcePath(workshop.excerpt.source)
-      : undefined;
-    return sourcePath?.split(/[\\/]/).filter(Boolean).at(-1) ?? 'Untitled session';
-  })();
   const activeNamedSession = workshopSessions.activeNamedSessionSummary;
   const activeSessionSaveStatus = workshopSessions.sessionSaveStatus?.status ?? 'saved';
-  const suggestedSessionTitle = activeNamedSession?.title ??
-    `${excerptSessionLabel} — ${activePersona.label} — ${
-      new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    }`;
+  // #3's N1 and N2: `alice-ch3.md - Jill - Nov 4, 2026`, the room's own start day.
+  const suggestedSessionTitle = activeNamedSession?.title ?? workshopSessionName({
+    excerptName: workshopSessionExcerptName(workshop.scope, workshop.excerpt?.source),
+    middle: activePersona.label,
+    startedAt: workshop.roomStart?.startedAt ?? Date.now(),
+    timeZone: workshop.roomStart?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  });
   const saveSessionManifest: WorkshopSaveSessionManifest = {
     excerptVersion: workshop.excerpt?.version,
     excerptWordCount,
@@ -2082,6 +2080,8 @@ export const WorkshopApp: React.FC = () => {
         memory={workshopMemoryTabInputOf(memoryManager.listing)}
         memorySuggestions={memorySuggestions.level}
         onSelectMemorySuggestions={memorySuggestions.setLevel}
+        helperDrafts={projectMemory.helperDraftsEnabled}
+        onSelectHelperDrafts={projectMemory.setHelperDrafts}
         onSelectMemoryListSize={memoryManager.setListSize}
         memoryFolder={memoryManager.folder}
         pinnedContext={workshopPinnedContextPanelProps(pinnedContext, workshop)}
@@ -2197,6 +2197,7 @@ export const WorkshopApp: React.FC = () => {
         onNewSession={startNewSession}
         onOpen={openStoredSession}
         onRename={workshopSessions.renameSession}
+        onDescribe={workshopSessions.describeSession}
         onDuplicate={workshopSessions.duplicateSession}
         onReveal={workshopSessions.revealSession}
         onDelete={workshopSessions.deleteSession}
