@@ -36,7 +36,7 @@ export async function boardWithNumbers(
   writer: LightboxWriterAverages = WRITER_AVERAGES
 ): Promise<LightboxBoard> {
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

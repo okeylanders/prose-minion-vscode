@@ -388,9 +388,9 @@ them, Okey's decision of 2026-11-17 on a tool run's synthesis request.
   [`@persona`](../../features/feature-workshop-composer-at-persona/README.md) (G) and
   [a guide persona](../../features/feature-prose-minion-guide-persona/README.md) (H).
 - **Tech debt found at the close:**
-  [Lexical Gravity logs a rejected reply's text](../../tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md),
+  [Lexical Gravity logs a rejected reply's text](../../archive/tech-debt/2026-11-18-lexical-gravity-logs-rejected-reply-text.md),
   [room context reads are not bound to their room](../../tech-debt/2026-11-18-workshop-room-context-reads-unbound-to-room.md),
-  [a send refused by the session gate loses its draft](../../tech-debt/2026-11-18-workshop-gated-send-loses-draft.md),
+  [a send refused by the session gate loses its draft](../../archive/tech-debt/2026-11-18-workshop-gated-send-loses-draft.md),
   and [earlier turns' re-read cost](../../tech-debt/2026-11-18-workshop-earlier-turns-reread-cost.md) (Q7).
 - **Files already over 500 lines** that these slices touch are tracked in
   [tech debt](../../tech-debt/2026-11-14-everyday-conveniences-oversized-files.md).
