@@ -1,7 +1,7 @@
 # Tech debt: the Metrics tab merges same-named files across workspace roots
 
 **Date:** 2026-12-01
-**Status:** Open
+**Status:** ✅ RESOLVED (2026-12-04, `sprint/debt-05-metrics-roots`). The resolver deduplicates by `hostFileIdentity`. Per-chapter stats come from the files as read; before, `analyzeMultipleFiles` found each again by its relative path, so both rows would have read the first root's file. Each file carries its root's name when several roots are open (`ch01.md · alice`). `MetricsTabMultiRoot.test.ts` pins before (1 chapter, 11 words) and after (2, 16) against `measure.stats`, plus an unchanged single root.
 **Priority:** Low
 **Found by:** the independent release review of Persona Measures step 1 (`docs/pr-reviews/persona-measures-step-1-release-review.md`, P3-4, on `epic/persona-measures`), by reading the code. No test shows it yet.
 
@@ -20,9 +20,9 @@
 
 ## Completion criteria
 
-- [ ] Two roots each holding `ch01.md` are both counted by the Metrics tab (test).
-- [ ] The tab's figures match `measure.stats` for the same group in that layout (test).
-- [ ] A single-root workspace's figures are unchanged (test).
+- [x] Two roots each holding `ch01.md` are both counted by the Metrics tab (test).
+- [x] The tab's figures match `measure.stats` for the same group in that layout (test).
+- [x] A single-root workspace's figures are unchanged (test).
 
 ## Related files
 
