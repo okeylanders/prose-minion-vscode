@@ -6,6 +6,8 @@ Astra independently reported the citation issue as an integration P2. [Integrati
 
 The [release receipt](https://github.com/okeylanders/prose-minion-vscode/pull/379#issuecomment-7398498692) tracks the reviewed commit, signed reviewer verdict and merge commit as the PR advances.
 
+[Review sprint #380](https://github.com/okeylanders/prose-minion-vscode/pull/380) carries the fixes, regressions and debt disposition below.
+
 ## Findings and disposition
 
 - **S16-F1, P2.** Each occurrence offered by the source chooser now verifies the positions of line breaks. An aligned choice supplies file lines to Scansion. A differently wrapped choice, an edited excerpt or an older restored search result keeps its file and inclusive range and uses sentence numbers alone. The regression goes from clipboard paste through the real chooser, Scansion request, host measurements and report. It exercises a one-line paste, equally many breaks in different places, aligned CRLF and a cleared source.
@@ -21,3 +23,5 @@ The [release receipt](https://github.com/okeylanders/prose-minion-vscode/pull/37
 ## Cross-slice acceptance
 
 In a native Extension Development Host, the workspace picker loaded the complete 3,600-word chapter. Scansion then displayed its 2,000-word limit and suggested selecting one scene, with no model key configured. In the host integration test the same oversized input makes zero model calls and a 1,600-word chosen file reaches the scripted model once. [Native screenshots](evidence/conveniences-r3/review-scansion)
+
+A second native run saved a synthetic approved highlight reply as a new named Workshop session, closed its tab and reopened the saved copy in a new tab. Show opened `drafts/garden.md`; VS Code Problems showed both annotations at column 1 on lines 3 and 4. Clear removed both. The CRLF manuscript compared byte-for-byte equal after Save, Show and Clear (SHA-256 `ed6919116cc643b320da7e89333b6ed30641517fec8f49f6f7ba5d82a27525dd`). [Reproducible native check](evidence/conveniences-r3/review-highlights.js)

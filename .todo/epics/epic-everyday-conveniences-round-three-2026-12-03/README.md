@@ -1,6 +1,6 @@
 # Epic: Everyday Conveniences, Round Three
 
-**Status:** The sixteen feature sprints are merged into the epic. The closing sprint contains the [Extension Development Host checklist](live-pass.md) and the release verification handoff. The [runway](runway.md) and the two December 3 addenda record the decisions for all sixteen.
+**Status:** The sixteen feature sprints and Close are merged into the epic. [Release PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) tracks the verdict and merge. [Sprint #380](https://github.com/okeylanders/prose-minion-vscode/pull/380) addresses its first review. The closing sprint contains the [Extension Development Host checklist](live-pass.md) and the release verification handoff. The [runway](runway.md) and the two December 3 addenda record the decisions for all sixteen.
 **Priority:** Medium
 **Opened:** 2026-12-03 (Okey: "this will probably be what we go with, maybe a few more small ones"; the recall window added the same day)
 **Branch:** `epic/everyday-conveniences-round-three`, cut from `release/v2.18.0`. Its one release PR goes into `release/v2.18.0` through the release reviewer ([queue](../../releases/v2.18.0-review-queue.md)).
