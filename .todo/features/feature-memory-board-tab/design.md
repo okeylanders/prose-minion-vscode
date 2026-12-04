@@ -1,7 +1,7 @@
 # Memory Board Tab: On-screen Design
 
 **Date:** 2026-12-03
-**Status:** Design proposed, for Okey's review. No product code.
+**Status:** Design approved by Okey on 2026-12-03, with every recommendation in its questions table. No product code.
 **Feature:** [README](README.md) (#63). M1–M4 are open; this design recommends on each.
 **Mockups:** [`assets/`](assets/), built on the full tabs' own stylesheets.
 **Companion:** [#49, the helper reviews project memory](../feature-workshop-memory-maintenance/design.md), designed on this board.
@@ -310,11 +310,11 @@ four across. At a 1600px tab they are five or six across. The bands stay full wi
   note.
 - **Reduced motion.** Nothing on the board moves.
 
-## Open questions
+## Questions, decided
 
-Each has my recommendation. The note's M1–M4 are folded in.
+Okey, 2026-12-03: "You answered your questions (or at least gave leans on them); those sounded right." Each recommendation below is the decision. The note's M1–M4 are folded in.
 
-| # | Question | Recommendation |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | Columns or bands? | **Bands.** Six columns beside a 372px rail are 145px each at a 1280px tab, too narrow for a title. Bands also survive one kind holding 60 notes and another holding one. |
 | Q2 | "Memories" or "notes"? | **"Memories", the modal's word,** on the board and in #49 ("Review memories"). The feature notes and two setting descriptions say "notes". Pick one word for all of it; I'd pick this one because the writer has already seen it on the modal's title. |

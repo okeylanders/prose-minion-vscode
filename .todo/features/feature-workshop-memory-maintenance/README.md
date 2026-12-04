@@ -1,7 +1,7 @@
 # Feature #49: The Helper Reviews Project Memory
 
 **Date Identified:** 2026-11-29
-**Status:** Designed on screen on 2026-12-03, provisionally (Ada is confirming with Okey that the "#47" he asked for is this feature); the design awaits Okey's approval. Medium. A helper task under ADR 2026-11-05 (one more policy, no engine change), with a short addendum for what Apply may write.
+**Status:** Designed on screen and approved by Okey on 2026-12-03, with the design's recommendations as decisions (MM1–MM4 among them). Medium. A helper task under ADR 2026-11-05 (one more policy, no engine change), with a short addendum for what Apply may write.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-29
 
@@ -63,7 +63,7 @@
 
 ## Design
 
-[On-screen design](design.md), provisional, as the [Memory board](../feature-memory-board-tab/design.md)'s companion. It awaits Okey's approval.
+[On-screen design](design.md), the [Memory board](../feature-memory-board-tab/design.md)'s companion. Okey approved it on 2026-12-03 and took its recommendations (its Q1–Q14).
 
 - **"Review memories · ≈ $0.02"** in the Memory modal's footer and the board's header. The result is a Review section above the memories; on the board, the notes a proposal names are marked "In review".
 - **Four cards** (Merge, Tighten, Retitle, Drop), each with its why, now and after, one line saying what Apply does, and Apply and Dismiss. An applied card folds to a line with Undo.
