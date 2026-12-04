@@ -54,9 +54,10 @@ describe('AnalysisTab Copy and Save for a Cadence-tab Scansion Report', () => {
     render(<Harness submission={submission} />);
     act(() => analysis.handleAnalysisResult({ ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'REPORT', toolName: 'writing_tools_scansion' } }));
     act(() => {
-      selection.setSelectedText('Text selected in file B.');
-      selection.setSelectedSourceUri('file:///b/looking-glass.md');
-      selection.setSelectedRelativePath('looking-glass.md');
+      selection.handleSelectionUpdated({
+        ...host, type: MessageType.SELECTION_UPDATED,
+        payload: { text: 'Text selected in file B.', sourceUri: 'file:///b/looking-glass.md', relativePath: 'looking-glass.md' }
+      }, jest.fn());
     });
     vscode.postMessage.mockClear();
   }
@@ -127,9 +128,10 @@ describe('AnalysisTab Copy and Save for a Cadence-tab Scansion Report', () => {
     const ui = render(<AppLike assistantOpen />);
     act(() => analysis.handleAnalysisResult({ ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'SCANSION OF A', toolName: 'writing_tools_scansion' } }));
     act(() => {
-      selection.setSelectedText('Text selected in file B.');
-      selection.setSelectedSourceUri('file:///b/looking-glass.md');
-      selection.setSelectedRelativePath('looking-glass.md');
+      selection.handleSelectionUpdated({
+        ...host, type: MessageType.SELECTION_UPDATED,
+        payload: { text: 'Text selected in file B.', sourceUri: 'file:///b/looking-glass.md', relativePath: 'looking-glass.md' }
+      }, jest.fn());
     });
     fireEvent.click(screen.getByRole('button', { name: /Gestures/ }));
     act(() => analysis.handleAnalysisResult({ ...host, type: MessageType.ANALYSIS_RESULT, payload: { result: 'GESTURES OF B', toolName: 'writing_tools_gestures' } }));

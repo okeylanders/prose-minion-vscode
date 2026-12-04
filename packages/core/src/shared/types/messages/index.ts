@@ -126,6 +126,8 @@ import {
   OpenGuideFileMessage,
   OpenDocsFileMessage,
   OpenResourceMessage,
+  AssistantExcerptFileRequestMessage, AssistantExcerptFileReplyMessage,
+  CancelAssistantExcerptSearchMessage, FindAssistantExcerptSourceMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
   SelectionUpdatedMessage,
@@ -180,6 +182,8 @@ import {
   WorkshopAddContextTextMessage,
   WorkshopAddContextFileMessage,
   WorkshopRefreshContextFilesMessage,
+  WorkshopRemoveAllContextAttachmentsMessage,
+  WorkshopRemoveAllContextAttachmentsResultMessage,
   WorkshopRemoveContextAttachmentMessage,
   WorkshopUpdateContextTextMessage,
   WorkshopRequestContextAttachmentMessage,
@@ -250,6 +254,8 @@ import {
   WorkshopRenameBookmarkResultMessage,
   WorkshopRequestTurnPreviewMessage,
   WorkshopTurnPreviewMessage,
+  WorkshopFindInChatMessage,
+  WorkshopFindInChatResultMessage,
   WorkshopRequestEarlierTurnsMessage,
   WorkshopEarlierTurnsMessage,
   WorkshopRequestBookmarkPageMessage,
@@ -346,6 +352,10 @@ export type WebviewToExtensionMessage =
   | SaveResultMessage
   | UpdateSettingMessage
   | RequestSettingsDataMessage
+  | AssistantExcerptFileRequestMessage
+  | CancelAssistantExcerptSearchMessage
+  | FindAssistantExcerptSourceMessage
+  | AssistantExcerptSourceAdoptedMessage
   | RequestSelectionMessage
   | RequestStartupNoticeMessage
   | DismissStartupNoticeMessage
@@ -407,6 +417,7 @@ export type WebviewToExtensionMessage =
   | WorkshopAddContextTextMessage
   | WorkshopAddContextFileMessage
   | WorkshopRefreshContextFilesMessage
+  | WorkshopRemoveAllContextAttachmentsMessage
   | WorkshopRemoveContextAttachmentMessage
   | WorkshopUpdateContextTextMessage
   | WorkshopRequestContextAttachmentMessage
@@ -458,6 +469,7 @@ export type WebviewToExtensionMessage =
   | WorkshopOpenPinnedContextFileMessage
   | WorkshopRenameBookmarkMessage
   | WorkshopRequestTurnPreviewMessage
+  | WorkshopFindInChatMessage
   | WorkshopRequestEarlierTurnsMessage
   | WorkshopRequestBookmarkPageMessage
   | WorkshopCancelBookmarkPageMessage
@@ -526,6 +538,8 @@ export type ExtensionToWebviewMessage =
   | ContextPathsAppliedMessage
   | ContextPathsStatusMessage
   | OpenSettingsToggleMessage
+  | AssistantExcerptFileReplyMessage
+  | AssistantExcerptSourceResultMessage
   | SelectionDataMessage
   | RecentWorkshopSessionsResultMessage
   | UnsavedWorkshopSessionsResultMessage
@@ -562,10 +576,12 @@ export type ExtensionToWebviewMessage =
   | WorkshopSessionRecoveryNoticeMessage
   | WorkshopContextCatalogMessage
   | WorkshopContextSearchResultsMessage
+  | WorkshopRemoveAllContextAttachmentsResultMessage
   | WorkshopContextAttachmentContentMessage
   | WorkshopMessageAttachmentContentMessage
   | WorkshopReadInResourceContentMessage
   | WorkshopTurnPreviewMessage
+  | WorkshopFindInChatResultMessage
   | WorkshopEarlierTurnsMessage
   | WorkshopBookmarkPageMessage
   | WorkshopLiveBookmarksMessage

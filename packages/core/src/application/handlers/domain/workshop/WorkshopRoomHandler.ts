@@ -23,7 +23,7 @@ import {
   resolveWorkshopReplyLocations,
   type WorkshopReplyLocationsContext
 } from '@/application/services/workshop/locations/WorkshopReplyLocations';
-import { authorizeWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
+import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
@@ -108,7 +108,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
 import type { ModelRunPreferences } from '@messages';
-import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -359,7 +359,7 @@ export class WorkshopRoomHandler {
     /** A persona's passage search (ADR 2026-11-20 D20): the engine, the listing and the report file, built in `extension.ts`. */
     passageSearch?: WorkshopPassageSearchPorts,
     revealWorkshopRoom?: (roomId: string) => boolean,
-    openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'],
+    reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'],
     private readonly workshopHighlights?: WorkshopHighlightEditor,
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
@@ -400,7 +400,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, openWorkshopBranch,
+        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch,
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },
@@ -416,11 +416,15 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
-        prepareEffectiveModel: async () => {
+        prepareEffectiveModel: async pickedModelId => {
           const setting = this.readSettingModel();
           const pin = this.session.getPinnedModel();
-          await Promise.all([this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId)]);
+          await Promise.all([
+            this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId),
+            pickedModelId && this.prepareModel?.(pickedModelId)
+          ]);
         },
+        readPickedModel: (pick, pin) => workshopPickedModel(pick, pin, this.readModelPreferences),
         readEffectiveModel: () => this.readEffectiveRoomModel(),
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
@@ -706,6 +710,9 @@ export class WorkshopRoomHandler {
     await this.executeMessage(text, text, undefined, {
       writerComposed: true,
       onComposerAccepted: accepted,
+      ...(typeof message.payload.submissionId === 'string' && typeof message.payload.roomRevision === 'number' && {
+        writerSubmission: { submissionId: message.payload.submissionId, roomRevision: message.payload.roomRevision }
+      }),
       onModelRefused: restoreOnRefusal,
       includeMessageAttachments: true,
       restoreDraftOnRollback: true
@@ -917,15 +924,22 @@ export class WorkshopRoomHandler {
         ]);
         const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
         const assistantTurn = completeWorkshopRun({
+          goTo: {
+            principal: { kind: 'personaGuest', personaId },
+            roomRevision: joinRoomRevision,
+            liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref)
+          },
           memory: replyMemory,
           memoryAutoSave: memoryAutoSave.hand,
           memoryAutoSavesInRoom: memoryAutoSave.inRoom,
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
-          highlights: await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
+          highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) }),
           reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
           session: this.session,
@@ -1230,10 +1244,11 @@ export class WorkshopRoomHandler {
        * deterministic quick actions never consume them (Phase 6B).
        */
       includeMessageAttachments?: boolean;
-      /** A writer-authored message can ask a persona to highlight its own excerpt. */
+      /** A writer-authored message can receive a persona’s proposal to highlight a file. */
       writerComposed?: true;
       /** The running snapshot and stream start were posted; the composer can release its local send guard. */
       onComposerAccepted?: () => void;
+      writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission'];
       onModelRefused?: () => void;
       /** Restore writer-owned composer text if transient rollback removes its turn. */
       restoreDraftOnRollback?: boolean;
@@ -1541,6 +1556,12 @@ export class WorkshopRoomHandler {
       ]);
       const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
       const assistantTurn = (directedRun?.complete ?? completeWorkshopRun)({
+        goTo: participantCapability && participantOwner ? {
+          principal: participantOwner,
+          roomRevision: messageRoomRevision,
+          liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref)
+        } : undefined,
         memory: replyMemory,
         memoryAutoSave: memoryAutoSave.hand,
         memoryAutoSavesInRoom: memoryAutoSave.inRoom,
@@ -1548,8 +1569,9 @@ export class WorkshopRoomHandler {
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
-          ? await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
+          ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),
@@ -1617,7 +1639,7 @@ export class WorkshopRoomHandler {
         events: {
           streamCompleted: (id, content, cancelled, usage, truncated) =>
             this.sendStreamComplete(id, content, cancelled, usage, truncated),
-          turnCompleted: (turn) => this.postTurn(turn),
+          turnCompleted: (turn) => this.postTurn(turn, executeOptions?.writerSubmission),
           status: (status) => this.sendStatus(status),
           error: (errorMessage, details) =>
             this.sendError('workshop.send_message', errorMessage, details),
@@ -1893,11 +1915,11 @@ export class WorkshopRoomHandler {
 
   // Message helpers (domain owns its message lifecycle)
 
-  private postTurn(turn: WorkshopTurn): void {
+  private postTurn(turn: WorkshopTurn, writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission']): void {
     const message: WorkshopTurnMessage = {
       type: MessageType.WORKSHOP_TURN,
       source: 'extension.workshop',
-      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()) },
+      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()), ...(writerSubmission && { writerSubmission }) },
       timestamp: Date.now()
     };
     void this.postMessage(message);
@@ -1961,7 +1983,7 @@ export class WorkshopRoomHandler {
     // A file-edit card's `documentUri` is host-only (ADR 2026-11-05 D4.3); an offer's status is derived here (ADR 2026-11-10 D3).
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
     const activePersonaReply = snapshot.activeRequestId === this.activeRun?.requestId ? this.activeRun?.personaReply : undefined;
-    const session = { ...snapshot, ...(activePersonaReply && { activePersonaReply }),
+    const session = { ...snapshot, liveSessionId: this.sessionPersistence.openRoomIdentity().sessionId, ...(activePersonaReply && { activePersonaReply }),
       turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
     const effectiveModel = this.readEffectiveRoomModel();
     // Warm the displayed models when the window catalog is ready. A cold-start

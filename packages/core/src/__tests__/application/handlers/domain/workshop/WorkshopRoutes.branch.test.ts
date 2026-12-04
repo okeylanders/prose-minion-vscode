@@ -1,26 +1,18 @@
 import { MessageType, WorkshopTurn } from '@messages';
 import {
-  WorkshopBranchNotOpenedError,
   WorkshopBranchOutcome,
-  WorkshopBranchRefusedError,
-  WorkshopRewindRefusedError
+  WorkshopRewindRefusedError,
+  WorkshopWorkspaceChangedError
 } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
+import { scriptedCheckpoint } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { createWorkshopRouteTestHarness, message } from './WorkshopRouteTestHarness';
 
-/**
- * The Branch route (ADR 2026-09-30 §7): the bubble maps to its cut, the
- * coordinator refuses an unsaved source, re-checks the cut, saves the branch
- * and hands the new session to its own panel. This room receives its result;
- * the new panel receives any restored draft or widget.
- */
+/** The source reports the outcome. Only its reserved destination receives the cut and edit. */
 describe('Workshop Branch route', () => {
+  const checkpoint = { ...scriptedCheckpoint('branch-1'), title: 'Chapter 3 — Felix — branch, unsaved' };
   const outcome = (overrides: Partial<WorkshopBranchOutcome> = {}): WorkshopBranchOutcome => ({
     source: { sessionId: 'chapter-3', title: 'Chapter 3 — Felix' },
-    branch: {
-      sessionId: 'branch-1',
-      title: 'Chapter 3 — Felix — branch',
-      fileName: '20261001-chapter-3-felix-branch.json'
-    } as WorkshopBranchOutcome['branch'],
+    branch: checkpoint,
     summary: {
       keptThroughTurnId: 'turn-1-system-1',
       removedTurnCount: 2,
@@ -47,47 +39,43 @@ describe('Workshop Branch route', () => {
 
   const branch = (
     harness: Awaited<ReturnType<typeof sentRoom>>,
-    turn: Pick<WorkshopTurn, 'id'>,
-    title?: string
+    turn: Pick<WorkshopTurn, 'id'>
   ) => harness.router.route(message(
     MessageType.WORKSHOP_BRANCH_SESSION,
-    { turnId: turn.id, ...(title ? { title } : {}) }
+    { turnId: turn.id, roomRevision: harness.session.readRoomRevision() }
   ) as any);
 
   const lastResult = (harness: Awaited<ReturnType<typeof sentRoom>>) =>
     harness.posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1)?.payload;
 
-  it('branches from an agent reply and names both sessions', async () => {
+  it('binds the destination on receipt and sends the finished cut only there', async () => {
     const harness = await sentRoom();
-    harness.persistence.branchFrom.mockResolvedValue(outcome());
+    let finishCut!: (result: WorkshopBranchOutcome) => void;
+    harness.persistence.branchFrom.mockReturnValue(new Promise(resolve => { finishCut = resolve; }));
 
-    await branch(harness, harness.reply);
-
+    harness.reserveWorkshopBranch.mockReturnValue({ open: harness.openWorkshopBranch, sourceTitle: 'Chapter 3 — Felix' });
+    const pending = branch(harness, harness.reply);
+    expect(harness.reserveWorkshopBranch).toHaveBeenCalledTimes(1);
     expect(harness.persistence.branchFrom).toHaveBeenCalledWith(
-      { kind: 'afterTurn', turnId: harness.reply.id },
-      {}
+      { kind: 'afterTurn', turnId: harness.reply.id }, 'Chapter 3 — Felix'
     );
-    expect(harness.posted(MessageType.WORKSHOP_SESSION_STATE).length).toBeGreaterThan(0);
+    expect(harness.reserveWorkshopBranch.mock.invocationCallOrder[0])
+      .toBeLessThan(harness.persistence.branchFrom.mock.invocationCallOrder[0]);
+    const otherTab = jest.fn();
+    harness.reserveWorkshopBranch.mockReturnValue({ open: otherTab });
+    finishCut(outcome());
+    await pending;
+
+    expect(harness.openWorkshopBranch).toHaveBeenCalledWith(checkpoint, []);
+    expect(otherTab).not.toHaveBeenCalled();
+    expect(harness.posted(MessageType.WORKSHOP_SESSION_STATE)).toEqual([]);
     expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toEqual([]);
-    expect(harness.openWorkshopBranch).toHaveBeenCalledWith('branch-1', []);
     expect(lastResult(harness)).toEqual({
       action: 'branch',
       ok: true,
-      message: 'Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch” in a new Workshop tab. ' +
+      message: 'Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch, unsaved” in a new Workshop tab. ' +
         '2 later turns stay in “Chapter 3 — Felix”.'
     });
-  });
-
-  it('passes a writer-chosen title through', async () => {
-    const harness = await sentRoom();
-    harness.persistence.branchFrom.mockResolvedValue(outcome());
-
-    await branch(harness, harness.reply, 'Felix, take two');
-
-    expect(harness.persistence.branchFrom).toHaveBeenCalledWith(
-      { kind: 'afterTurn', turnId: harness.reply.id },
-      { title: 'Felix, take two' }
-    );
   });
 
   it('branches from a writer message as an edit in the branch', async () => {
@@ -110,15 +98,14 @@ describe('Workshop Branch route', () => {
     await branch(harness, harness.writerTurn);
 
     expect(harness.persistence.branchFrom).toHaveBeenCalledWith(
-      { kind: 'beforeTurn', turnId: harness.writerTurn.id },
-      {}
+      { kind: 'beforeTurn', turnId: harness.writerTurn.id }, undefined
     );
     expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toEqual([]);
-    expect(harness.openWorkshopBranch).toHaveBeenCalledWith('branch-1', [expect.objectContaining({
+    expect(harness.openWorkshopBranch).toHaveBeenCalledWith(checkpoint, [expect.objectContaining({
       type: MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED, payload: { text: 'Open the room.' }
     })]);
     expect(lastResult(harness)?.message).toBe(
-      'Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch” in a new Workshop tab. ' +
+      'Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch, unsaved” in a new Workshop tab. ' +
       '1 later turn stays in “Chapter 3 — Felix”. The host starts fresh from here. ' +
       'Re-attach draft-notes.md before you send it again.'
     );
@@ -133,24 +120,9 @@ describe('Workshop Branch route', () => {
     await branch(harness, harness.writerTurn);
 
     expect(harness.posted(MessageType.WORKSHOP_WIDGET_CONFIG_RESTORED)).toEqual([]);
-    expect(harness.openWorkshopBranch).toHaveBeenCalledWith('branch-1', [expect.objectContaining({
+    expect(harness.openWorkshopBranch).toHaveBeenCalledWith(checkpoint, [expect.objectContaining({
       type: MessageType.WORKSHOP_WIDGET_CONFIG_RESTORED, payload: { widgetConfigId: 'wc-1' }
     })]);
-  });
-
-  it.each([
-    ['unsaved-session', 'Save this session before branching.'],
-    ['unsaved-changes', "Save this session's latest changes before branching."],
-    ['source-changed', "This session's saved file is missing or changed on disk. " +
-      'Reopen it from Sessions, or use Save as new to keep this room, before branching.']
-  ] as const)('refuses an %s source in writer terms and republishes the room', async (reason, text) => {
-    const harness = await sentRoom();
-    harness.persistence.branchFrom.mockRejectedValue(new WorkshopBranchRefusedError(reason));
-
-    await branch(harness, harness.reply);
-
-    expect(lastResult(harness)).toEqual({ action: 'branch', ok: false, message: text });
-    expect(harness.posted(MessageType.WORKSHOP_SESSION_STATE).length).toBeGreaterThan(0);
   });
 
   it.each([
@@ -166,40 +138,29 @@ describe('Workshop Branch route', () => {
     expect(lastResult(harness)).toEqual({ action: 'branch', ok: false, message: text });
   });
 
-  it('says honestly when the branch was saved but could not be opened', async () => {
+  it('reports the accepted-workspace refusal without opening the destination', async () => {
     const harness = await sentRoom();
-    harness.persistence.branchFrom.mockResolvedValue(outcome());
-    harness.openWorkshopBranch.mockRejectedValue(new Error('current.json could not be written'));
-
+    const refusal = new WorkshopWorkspaceChangedError();
+    harness.persistence.branchFrom.mockRejectedValue(refusal);
     await branch(harness, harness.reply);
-
-    expect(lastResult(harness)).toEqual({
-      action: 'branch',
-      ok: false,
-      message: 'Saved the branch as “Chapter 3 — Felix — branch”, but couldn\'t open it: ' +
-        'current.json could not be written. Your room is unchanged. ' +
-        'Open the branch from Sessions to continue there.'
-    });
-    expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toEqual([]);
+    expect(lastResult(harness)).toEqual({ action: 'branch', ok: false, message: refusal.message });
+    expect(harness.openWorkshopBranch).not.toHaveBeenCalled();
   });
 
-  it('asks the writer to keep the room first when its source changed while branching', async () => {
+  it('reports an open failure without logging the draft or checkpoint title', async () => {
     const harness = await sentRoom();
-    harness.persistence.branchFrom.mockRejectedValue(new WorkshopBranchNotOpenedError(
-      outcome().branch,
-      'Workshop branch refused: source-changed',
-      'source-changed'
-    ));
+    harness.persistence.branchFrom.mockResolvedValue(outcome());
+    harness.openWorkshopBranch.mockRejectedValue(new Error('private checkpoint title and draft'));
 
     await branch(harness, harness.reply);
 
     expect(lastResult(harness)).toEqual({
       action: 'branch',
       ok: false,
-      message: 'Saved the branch as “Chapter 3 — Felix — branch”, but didn\'t open it: ' +
-        "this session's saved file went missing or changed on disk while branching. " +
-        'Your room is unchanged. Open the saved branch from Sessions.'
+      message: 'Could not open the branch in a new Workshop tab.'
     });
+    expect(JSON.stringify(jest.mocked(harness.log.appendLine).mock.calls)).not.toContain('private checkpoint');
+    expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED)).toEqual([]);
   });
 
   it('refuses a bubble that offers no branch without asking the coordinator', async () => {
@@ -208,11 +169,25 @@ describe('Workshop Branch route', () => {
 
     await branch(harness, marker ?? { id: 'turn-unknown' });
 
+    expect(harness.reserveWorkshopBranch).not.toHaveBeenCalled();
     expect(harness.persistence.branchFrom).not.toHaveBeenCalled();
     expect(lastResult(harness)).toEqual({
       action: 'branch',
       ok: false,
       message: "Can't branch from this point."
+    });
+  });
+
+  it.each([undefined, -1])('rejects a mismatched room revision (%s) even when the turn exists', async roomRevision => {
+    const harness = await sentRoom();
+    await harness.router.route(message(MessageType.WORKSHOP_BRANCH_SESSION, {
+      turnId: harness.reply.id, roomRevision
+    }) as never);
+
+    expect(harness.reserveWorkshopBranch).not.toHaveBeenCalled();
+    expect(harness.persistence.branchFrom).not.toHaveBeenCalled();
+    expect(lastResult(harness)).toMatchObject({
+      action: 'branch', ok: false, message: 'The room changed before it could be branched.'
     });
   });
 
@@ -222,20 +197,20 @@ describe('Workshop Branch route', () => {
 
     await branch(harness, harness.reply);
 
+    expect(harness.reserveWorkshopBranch).not.toHaveBeenCalled();
     expect(harness.persistence.branchFrom).not.toHaveBeenCalled();
     expect(lastResult(harness)).toMatchObject({ action: 'branch', ok: false });
   });
 
-  it('surfaces any other failure\'s reason', async () => {
+  it('reports an unavailable destination before asking for the cut', async () => {
     const harness = await sentRoom();
-    harness.persistence.branchFrom.mockRejectedValue(new Error('Could not allocate a collision-free Workshop session filename.'));
+    harness.reserveWorkshopBranch.mockReturnValue(undefined);
 
     await branch(harness, harness.reply);
 
-    expect(lastResult(harness)).toEqual({
-      action: 'branch',
-      ok: false,
-      message: 'Could not allocate a collision-free Workshop session filename.'
+    expect(harness.persistence.branchFrom).not.toHaveBeenCalled();
+    expect(lastResult(harness)).toMatchObject({
+      action: 'branch', ok: false, message: 'Opening a new Workshop tab is unavailable.'
     });
   });
 });

@@ -114,7 +114,11 @@ describe('app-shell provider assembly', () => {
 
   it('binds the Workshop handler to services acquired for its attached room', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
-    expect(source).toMatch(/const \{ services, ready \} = this\.rooms\.acquire\(roomId\)/);
+    expect(source).toContain([
+      "const { services, ready } = opening?.purpose === 'branch'",
+      '      ? this.rooms.acquire(roomId, opening.checkpoint)',
+      '      : this.rooms.acquire(roomId);'
+    ].join('\n'));
     expect(source).toMatch(/new WorkshopPanelTab\(\s*roomId, panel, this\.extensionUri, services, ready/);
     const extension = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(extension).toMatch(/new WorkshopPanelProvider\(\s*context\.extensionUri,\s*workshopRooms,/);
@@ -149,7 +153,7 @@ describe('app-shell provider assembly', () => {
     const providerSource = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(providerSource).toContain('implements vscode.Disposable, vscode.WebviewPanelSerializer');
     expect(providerSource).toContain('return this.attachPanel(panel, roomId, panel.active).ready');
-    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, namedOpening)');
+    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, opening)');
 
     // VS Code may activate the extension from any of these saved editor types.
     // The activation integration test checks which provider actually receives each registration.
@@ -644,7 +648,7 @@ describe('app-shell provider assembly', () => {
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceSnapshots,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadencePronunciations,?$/m);
     expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceListen,?$/m);
-    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures\s*\)/);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles\s*\)/);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
       file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)
     )).toEqual([]);
@@ -669,8 +673,12 @@ describe('app-shell provider assembly', () => {
       /liveRoom: new WorkshopLiveRoomBookmarkReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
     );
     expect(source.match(/new WorkshopLiveRoomBookmarkReader\(/g)).toHaveLength(1);
+    expect(recallArgs).toMatch(/liveSearch: new WorkshopLiveRoomSearchReader\(\s*workshopSessionService,\s*\(\) => workshopSessionPersistenceCoordinator\.openRoomIdentity\(\)\.sessionId\s*\)/);
+    expect(source.match(/new WorkshopLiveRoomSearchReader\(/g)).toHaveLength(1);
+    expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY
+      && /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Both private read families receive their shared reader from the composition root.
-    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures\s*$/);
+    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles\s*$/);
     // One scan, checker and writer serve Settings, a persona's calls and her card (ADR 2026-11-19 D18, D26, D27).
     expect(source.match(/new ContextPathProposalChecker\(/g)).toHaveLength(1);
     expect(source.match(/new ProjectFolderScan\(/g)).toHaveLength(1);

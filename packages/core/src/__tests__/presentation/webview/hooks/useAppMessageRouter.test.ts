@@ -18,6 +18,8 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.UNSAVED_WORKSHOP_SESSIONS_RESULT,
   MessageType.SELECTION_UPDATED,
   MessageType.SELECTION_DATA,
+  MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+  MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT,
   MessageType.ANALYSIS_RESULT,
   MessageType.METRICS_RESULT,
   MessageType.CADENCE_SCANSION_STARTED,
@@ -102,7 +104,7 @@ const makeDeps = () => {
       takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
-    selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn() },
+    selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn(), filePicker: {handleReply: jest.fn()} },
     publishingSettings: { handlePublishingStandardsData: jest.fn() },
     wordSearchSettings: { handleSettingsData: jest.fn() },
     wordFrequencySettings: { handleSettingsData: jest.fn() },
@@ -138,6 +140,14 @@ describe('buildAppMessageRoutes', () => {
     const message = { type, payload: { requestId: 'pending' } };
     buildAppMessageRoutes(deps)[type]!(message as never);
     expect(deps.cadence[handler]).toHaveBeenCalledWith(message);
+  });
+
+  it('delivers a correlated whole-file reply to the Assistant picker', () => {
+    const deps = makeDeps();
+    const message = { type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY, source: 'extension.ui',
+      timestamp: 1, payload: {requestId: 'pending', kind: 'cancelled'} } as const;
+    buildAppMessageRoutes(deps)[MessageType.ASSISTANT_EXCERPT_FILE_REPLY]!(message);
+    expect(deps.selection.filePicker.handleReply).toHaveBeenCalledWith(message);
   });
 
   it('ANALYSIS_RESULT delegates to analysis and clears the error', () => {

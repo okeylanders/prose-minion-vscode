@@ -208,7 +208,7 @@ describe('AssistantToolService — manager-owned generation binding', () => {
     await expect(service.analyzeProse(
       'The moon rose.',
       'Night.',
-      'file:///prose.md'
+      { displayPath: 'prose.md' }
     )).rejects.toMatchObject({
       name: 'AgentRunUnavailableError',
       reason: 'insufficient-credits'
@@ -797,10 +797,10 @@ describe('AssistantToolService — manager-owned generation binding', () => {
     await flush();
 
     const result = route === 'dialogue'
-      ? await service.analyzeDialogue('"Leave," Mara said.', 'The room is dark.', 'file:///dialogue.md', 'microbeats', { signal: controller.signal, onToken, retainConversation: true })
+      ? await service.analyzeDialogue('"Leave," Mara said.', 'The room is dark.', { displayPath: 'dialogue.md' }, 'microbeats', { signal: controller.signal, onToken, retainConversation: true })
       : route === 'prose'
-        ? await service.analyzeProse('The moon rose.', 'Night.', 'file:///prose.md', { signal: controller.signal, onToken, retainConversation: true })
-        : await service.analyzeWritingTools('Mara nodded.', 'She is anxious.', 'file:///editor.md', 'editor', { signal: controller.signal, onToken, retainConversation: true });
+        ? await service.analyzeProse('The moon rose.', 'Night.', { displayPath: 'prose.md' }, { signal: controller.signal, onToken, retainConversation: true })
+        : await service.analyzeWritingTools('Mara nodded.', 'She is anxious.', { displayPath: 'editor.md' }, 'editor', { signal: controller.signal, onToken, retainConversation: true });
 
     expect(result).toMatchObject({
       toolName: expectedToolName,

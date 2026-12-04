@@ -1,26 +1,12 @@
-/**
- * The coordinator's Branch operation (ADR 2026-09-30 §7) over real
- * collaborators: the saved room is cut by the pure transform, saved as a new
- * named session, and opened by a separate room's named-session promotion.
- *
- * The key proof branches the canonical scripted room at every rest point and
- * holds the branch file to the room the Rewind equivalence oracle expects
- * there, with only the envelope new.
- */
-
+/** An unsaved branch holds the oracle's cut in a separate room. */
 import * as rewindModule from '@/application/services/workshop/session/WorkshopSessionRewind';
 import {
   WorkshopRewindRefusedError
 } from '@/application/services/workshop/session/WorkshopSessionRewind';
 import type { WorkshopRewindCut } from '@/application/services/workshop/session/WorkshopRewindPolicy';
-import {
-  WorkshopBranchNotOpenedError,
-  WorkshopBranchRefusedError
-} from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopSessionStateV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
 import { clonePersistedJson } from '@/application/services/workshop/persistedJson';
-import { WorkshopSessionStoreUnavailableError } from '@/infrastructure/storage/WorkshopSessionStore';
 import type { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import { runCanonicalScriptedRoom, ScriptedRestPoint, ScriptedWorkshopRoom } from './ScriptedWorkshopRoom';
 import { HARNESS_ROOT, harnessNow, scriptedCheckpoint, setupCoordinator } from './WorkshopCoordinatorHarness';
@@ -122,7 +108,7 @@ describe('the Branch key proof over the canonical scripted room (ADR 2026-09-30 
 
       const outcome = await harness.coordinator.branchFrom(after(point.headTurnId));
 
-      const branch = (await harness.store.readNamed(outcome.branch.sessionId))!;
+      const branch = outcome.branch;
       // The cut room is exactly the one a rewind to this point produces.
       expect({ workshop: branch.workshop, conversations: branch.conversations })
         .toEqual({ workshop: expected.workshop, conversations: expected.archive });
@@ -133,7 +119,6 @@ describe('the Branch key proof over the canonical scripted room (ADR 2026-09-30 
         title: 'Scripted room — branch',
         createdAt: NOW,
         updatedAt: NOW,
-        savedAt: NOW,
         temporal: {
           schemaVersion: 1,
           startedAt: NOW,
@@ -165,110 +150,45 @@ describe('the Branch key proof over the canonical scripted room (ADR 2026-09-30 
 });
 
 describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)', () => {
-  it('names both sessions, lists both, and logs counts but never content', async () => {
-    const { coordinator, room, log } = await openCanonicalSession();
-    const point = restPoint(room, 'host reply: gesture directions');
-
-    const outcome = await coordinator.branchFrom(after(point.headTurnId));
-
-    expect(outcome.source).toEqual({ sessionId: 'scripted', title: 'Scripted room' });
-    expect(outcome.branch).toMatchObject({ title: 'Scripted room — branch' });
-    expect(outcome.composerRestore).toBeUndefined();
-    expect(outcome.widgetRestore).toBeUndefined();
-    const listed = await coordinator.list();
-    expect(listed.sessions.map((session) => session.title).sort())
-      .toEqual(['Scripted room', 'Scripted room — branch']);
-    const lines = (log.appendLine as jest.Mock).mock.calls.map(([line]) => String(line));
-    const branched = lines.filter((line) => line.includes('Room branched'));
-    expect(branched).toHaveLength(1);
-    expect(branched[0]).toContain(`source=scripted, branch=${outcome.branch.sessionId}`);
-    expect(branched[0]).toContain(`keptThrough=${point.headTurnId}`);
-    expect(branched[0]).toMatch(/host \d+→\d+/);
-    expect(lines.join('\n')).not.toContain('Where should the chapter end?');
-    expect(branched[0]).not.toContain(outcome.branch.fileName);
-  });
-
-  it('opens the branch as Open would: a resume frame for retained personas, then a resume marker', async () => {
-    const { coordinator, time, room, fs } = await openCanonicalSession();
-    // The source room already handed its host a frame and spent its marker.
+  it('installs the cut with independent histories and defers its rolling write to close', async () => {
+    const { coordinator, time, room, fs, log } = await openCanonicalSession();
     expect(coordinator.beginInteraction()).toBeDefined();
     time.commitNotice(time.prepareNotice('host')!);
-
+    const filesBefore = await sessionFiles(fs);
     const outcome = await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
     const destination = setupCoordinator({ fileSystem: fs, roomId: BRANCH_SLOT });
-    await destination.coordinator.initialize();
-    await destination.coordinator.openNamed(outcome.branch.sessionId);
+    const identity = { sessionId: outcome.branch.sessionId, title: 'Scripted room — branch', namedSessionId: undefined };
+
+    await destination.coordinator.installBranch(outcome.branch);
+    for (let read = 0; read < 2; read++) {
+      const rows = await destination.coordinator.list();
+      expect(rows.current).toMatchObject({ sessionId: identity.sessionId, title: identity.title, kind: 'current' });
+      expect(rows.sessions.map(row => row.sessionId)).toEqual(['scripted']);
+    }
+    expect((await destination.coordinator.list('Where should the chapter end?')).current).toBeUndefined();
+    expect((await destination.coordinator.list('What is this scene doing?')).current?.sessionId).toBe(identity.sessionId);
+    expect(await sessionFiles(fs)).toEqual(filesBefore);
+    expect(destination.coordinator.openRoomIdentity()).toEqual(identity);
+    expect(destination.time.prepareNotice('host')).toMatchObject({ reason: 'session_resume' });
+    expect(destination.coordinator.takeHighlightRestoreOpening()).toBeUndefined();
     expect(coordinator.openRoomIdentity().namedSessionId).toBe('scripted');
     expect(coordinator.beginInteraction()).toBeUndefined();
+    expect(clonePersistedJson(destination.session.exportCommittedState())).toEqual(outcome.branch.workshop);
 
-    expect(destination.time.exportState()).toEqual({
-      schemaVersion: 1,
-      startedAt: NOW,
-      timezone: SOURCE_TIMEZONE,
-      lastActivityAt: NOW,
-      personaNotices: []
-    });
-    expect(destination.time.prepareNotice('host')).toMatchObject({ reason: 'session_resume' });
-    expect(destination.coordinator.beginInteraction()?.content).toMatch(/^Session resumed /);
-  });
+    await destination.coordinator.flushForClose();
+    const reopened = setupCoordinator({ fileSystem: fs, roomId: BRANCH_SLOT });
+    expect((await reopened.coordinator.initialize()).restored).toBe(true);
+    expect(reopened.coordinator.openRoomIdentity()).toEqual(identity);
+    expect(clonePersistedJson(reopened.session.exportCommittedState())).toEqual(outcome.branch.workshop);
+    expect((await coordinator.list()).sessions.map(entry => entry.sessionId)).toEqual(['scripted']);
+    const saved = await reopened.coordinator.saveNamed('Another direction');
+    expect(saved.sessionId).not.toBe('scripted');
+    expect((await coordinator.list()).sessions.map(entry => entry.title).sort()).toEqual(['Another direction', 'Scripted room']);
 
-  it('describes the cut room in the browser and its search, never the source', async () => {
-    const { coordinator, room } = await openCanonicalSession();
-    const point = restPoint(room, 'prose report');
-
-    const outcome = await coordinator.branchFrom(after(point.headTurnId));
-
-    const row = (await coordinator.list()).sessions
-      .find((session) => session.sessionId === outcome.branch.sessionId)!;
-    expect(row).toMatchObject({
-      title: 'Scripted room — branch',
-      turnCount: point.workshop.turns.length,
-      preview: previewOf(point.workshop)
-    });
-    // The final question was asked after the cut: only the source holds it.
-    const searched = await coordinator.list('Where should the chapter end');
-    expect(searched.sessions.map((session) => session.sessionId)).toEqual(['scripted']);
-  });
-
-  it('takes a writer-chosen title and keeps a long default one within the limit', async () => {
-    const titled = await openCanonicalSession();
-    const point = restPoint(titled.room, 'prose report');
-    const outcome = await titled.coordinator.branchFrom(after(point.headTurnId), { title: '  Felix, take two  ' });
-    expect(outcome.branch.title).toBe('Felix, take two');
-
-    const room = runCanonicalScriptedRoom();
-    const harness = setupCoordinator();
-    await harness.store.saveNamed({ ...sourceCheckpoint(room), title: 'L'.repeat(160) });
-    await harness.coordinator.initialize();
-    await harness.coordinator.openNamed('scripted');
-    const long = await harness.coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
-    expect(long.branch.title).toBe(`${'L'.repeat(151)} — branch`);
-    expect(long.branch.title).toHaveLength(160);
-  });
-
-  it('saves nested branches with incremented titles and preserves each source', async () => {
-    const { coordinator, store, fs, room } = await openCanonicalSession();
-    const cut = after(restPoint(room, 'prose report').headTurnId);
-    let sourceId = 'scripted';
-    let sourceTitle = 'Scripted room';
-
-    for (const title of ['Scripted room — branch', 'Scripted room — branch 2', 'Scripted room — branch 3']) {
-      const sourcePath = await store.resolveRevealPath(sourceId);
-      const sourceBefore = await textOf(fs, sourcePath);
-
-      const outcome = await coordinator.branchFrom(cut);
-
-      expect(outcome.source).toEqual({ sessionId: sourceId, title: sourceTitle });
-      expect(outcome.branch.title).toBe(title);
-      expect((await store.readNamed(outcome.branch.sessionId))?.title).toBe(title);
-      expect(await textOf(fs, sourcePath)).toBe(sourceBefore);
-      await coordinator.openNamed(outcome.branch.sessionId);
-      sourceId = outcome.branch.sessionId;
-      sourceTitle = title;
-    }
-
-    expect((await coordinator.list()).sessions.map((session) => session.title).sort())
-      .toEqual(['Scripted room', 'Scripted room — branch', 'Scripted room — branch 2', 'Scripted room — branch 3']);
+    const line = (log.appendLine as jest.Mock).mock.calls.map(([value]) => String(value)).find(value => value.includes('Branch cut'));
+    expect(line).toContain(`source=scripted, branch=${outcome.branch.sessionId}`);
+    expect(line).not.toContain('Scripted room');
+    expect(line).not.toContain('Where should the chapter end?');
   });
 
   describe('a writer-message branch is an edit in the branch', () => {
@@ -285,7 +205,7 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
         unrestoredAttachmentLabels: []
       });
       const [restagedId] = outcome.composerRestore!.attachmentIds;
-      const branch = (await store.readNamed(outcome.branch.sessionId))!;
+      const branch = outcome.branch;
       expect(branch.workshop.pendingMessageAttachments).toEqual([
         expect.objectContaining({ id: restagedId, label: 'beat-sheet.md' })
       ]);
@@ -313,7 +233,7 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
       room.inviteGuest('margot', 'Margot, read this with us.');
       room.hostWidgetCommit();
       room.guestMessage('margot', 'How does the voice sound?');
-      const { coordinator, session, store } = await openCanonicalSession(room);
+      const { coordinator, session } = await openCanonicalSession(room);
       expect(session.getChatTarget()).toEqual({ kind: 'personaGuest', personaId: 'margot' });
       const message = room.session.readRoomLedger()
         .find((turn) => turn.widgetCommit?.rail === 'thread-artifact')!;
@@ -324,50 +244,57 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
       // Margot is still in the branch; a recommit from the reopened sheet goes to the host.
       expect(session.getPersonaGuestConversationId('margot')).toBeDefined();
       expect(session.getChatTarget()).toEqual({ kind: 'personaGuest', personaId: 'margot' });
-      expect((await store.readNamed(outcome.branch.sessionId))!.workshop.participants.chatTarget)
+      expect(outcome.branch.workshop.participants.chatTarget)
         .toEqual({ kind: 'host' });
     });
   });
 
-  describe('an unnamed room (D2: save first)', () => {
-    async function openUnnamedRoom() {
-      const harness = setupCoordinator();
-      const room = runCanonicalScriptedRoom();
-      await harness.store.writeCurrent(scriptedCheckpoint('rolling', room));
-      await harness.coordinator.initialize();
-      return { ...harness, room };
-    }
+  it('branches from an unnamed rolling room without writing any file', async () => {
+    const { coordinator, store, fs } = setupCoordinator();
+    const room = runCanonicalScriptedRoom();
+    await store.writeCurrent(scriptedCheckpoint('rolling', room));
+    await coordinator.initialize();
+    const filesBefore = await sessionFiles(fs);
+    const outcome = await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
+    expect(outcome.source.sessionId).toBe('rolling');
+    expect(outcome.branch.sessionId).not.toBe('rolling');
+    expect(await sessionFiles(fs)).toEqual(filesBefore);
+  });
 
-    it('is refused, leaving the room, current.json and every named file unchanged', async () => {
-      const { coordinator, session, fs, room } = await openUnnamedRoom();
-      const roomBefore = session.exportCommittedState();
-      const filesBefore = await sessionFiles(fs);
+  it('keeps a cut at the startup marker available to reopen until explicitly saved', async () => {
+    const source = setupCoordinator();
+    await source.coordinator.initialize();
+    await source.coordinator.flush();
+    expect(await source.coordinator.unsavedRoomStatus()).toBe('empty');
+    const start = source.session.readRoomLedger()[0];
+    const outcome = await source.coordinator.branchFrom(after(start.id), 'Workshop 2');
+    const target = setupCoordinator({ fileSystem: source.fs, roomId: BRANCH_SLOT });
+    await target.coordinator.installBranch(outcome.branch);
+    expect(outcome.branch.title).toBe('Workshop 2 — branch');
+    expect(await target.coordinator.unsavedRoomStatus()).toBe('unsaved');
+    await target.coordinator.flushForClose();
+    expect(await source.store.listUnsavedRooms()).toEqual([
+      expect.objectContaining({ roomId: BRANCH_SLOT, title: outcome.branch.title })
+    ]);
+    await target.coordinator.saveNamed(outcome.branch.title);
+    expect(await target.coordinator.unsavedRoomStatus()).toBe('saved');
+    expect(await source.store.listUnsavedRooms()).toEqual([]);
+  });
 
-      const refusal = await refusalOf(coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId)));
-
-      expect(refusal).toBeInstanceOf(WorkshopBranchRefusedError);
-      expect((refusal as WorkshopBranchRefusedError).reason).toBe('unsaved-session');
-      expect(session.exportCommittedState()).toEqual(roomBefore);
-      expect(await sessionFiles(fs)).toEqual(filesBefore);
-      expect((await coordinator.list()).sessions).toEqual([]);
-    });
-
-    it('branches once the writer saves it, and never writes the saved source', async () => {
-      const { coordinator, store, fs, room } = await openUnnamedRoom();
-      const saved = await coordinator.saveNamed('Chapter 3 — Felix');
-      const sourcePath = await store.resolveRevealPath(saved.sessionId);
-      const sourceBefore = await textOf(fs, sourcePath);
-
-      const outcome = await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
-
-      expect(outcome.source).toEqual({ sessionId: saved.sessionId, title: 'Chapter 3 — Felix' });
-      expect(outcome.branch.title).toBe('Chapter 3 — Felix — branch');
-      expect(await textOf(fs, sourcePath)).toBe(sourceBefore);
-      const listed = await coordinator.list();
-      expect(listed.sessions.map((session) => session.title).sort())
-        .toEqual(['Chapter 3 — Felix', 'Chapter 3 — Felix — branch']);
-      expect(listed.current?.sessionId).toBe(saved.sessionId);
-    });
+  it('installs an unnamed cut in memory without a project store', async () => {
+    const { coordinator, session } = setupCoordinator({ workspace: 'none' });
+    const source = scriptedCheckpoint('in-memory');
+    await coordinator.installBranch(source);
+    const outcome = await coordinator.branchFrom(after(source.workshop.turns.at(-1)!.id));
+    const target = setupCoordinator({ workspace: 'none', roomId: BRANCH_SLOT });
+    const status = jest.fn();
+    target.coordinator.addSessionSaveStatusListener(status);
+    await target.coordinator.installBranch(outcome.branch);
+    target.coordinator.markDirty('a memory-only edit');
+    await target.coordinator.flushForClose();
+    expect(status.mock.calls.map(([event]) => event.status)).toEqual(['unsaved', 'unsaved']);
+    expect(target.coordinator.openRoomIdentity()).toMatchObject({ sessionId: outcome.branch.sessionId, namedSessionId: undefined });
+    expect(target.session.readRoomLedger()).toEqual(session.readRoomLedger());
   });
 
   describe('refusals (the host re-checks; webview gating is advisory)', () => {
@@ -381,6 +308,41 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
       expect((refusal as WorkshopRewindRefusedError).reason).toBe('busy');
     });
 
+    it.each(['before the gesture', 'during assistant setup'])('refuses a multi-root source after a root is removed %s', async timing => {
+      const { coordinator, session, fs, workspace, ensureAssistantReady } = setupCoordinator();
+      const roots = [{ name: 'novel', path: HARNESS_ROOT }, { name: 'notes', path: '/workspace/notes' }];
+      jest.spyOn(workspace, 'workspaceFolders').mockImplementation(() => roots);
+      await coordinator.initialize();
+      const start = session.readRoomLedger()[0];
+      const original = session.exportCommittedState();
+      const exportRoom = jest.spyOn(session, 'exportCommittedState');
+      let release!: () => void;
+      let enter!: () => void;
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      ensureAssistantReady.mockImplementationOnce(() => { enter(); return ready; });
+      if (timing === 'before the gesture') { roots.pop(); }
+      const cutting = coordinator.branchFrom(after(start.id));
+      if (timing === 'during assistant setup') {
+        await entered;
+        roots.pop();
+      }
+      release();
+      await expect(cutting).rejects.toThrow('The Workshop workspace changed after this session was loaded.');
+      expect(exportRoom).not.toHaveBeenCalled();
+      expect(session.exportCommittedState()).toEqual(original);
+      expect(fs.files.size).toBe(0);
+    });
+
+    it('refuses a source generation invalidated after the gesture', async () => {
+      const { coordinator, session, room, fs } = await openCanonicalSession();
+      const filesBefore = await sessionFiles(fs);
+      const pending = coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
+      session.invalidatePendingRoomReads();
+      await expect(pending).rejects.toMatchObject({ reason: 'not-a-rest-point' });
+      expect(await sessionFiles(fs)).toEqual(filesBefore);
+    });
+
     it('refuses while another session operation is pending', async () => {
       const { coordinator, room } = await openCanonicalSession();
       const saving = coordinator.saveNamed('Another title', 'scripted');
@@ -389,15 +351,6 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
 
       expect((refusal as WorkshopRewindRefusedError).reason).toBe('busy');
       await saving;
-    });
-
-    it('follows New-session availability: no workspace, no branch', async () => {
-      const { coordinator, session } = setupCoordinator({ workspace: 'none' });
-      await coordinator.initialize();
-
-      const refusal = await refusalOf(coordinator.branchFrom(after(session.readRoomLedger().at(-1)!.id)));
-
-      expect(refusal).toBeInstanceOf(WorkshopSessionStoreUnavailableError);
     });
 
     it.each<[string, (room: ScriptedWorkshopRoom) => WorkshopRewindCut, string]>([
@@ -419,165 +372,33 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
       expect(await sessionFiles(fs)).toEqual(filesBefore);
     });
 
-    it('refuses a named room whose latest changes did not save, and writes nothing itself', async () => {
-      const { coordinator, store, fs, room, sourcePath } = await openCanonicalSession();
-      const sourceBefore = await textOf(fs, sourcePath);
-      jest.spyOn(store, 'updateNamed').mockRejectedValueOnce(new Error('disk full'));
-      const saveNamed = jest.spyOn(store, 'saveNamed');
-      coordinator.markDirty('chat target changed');
-
-      const refusal = await refusalOf(coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId)));
-
-      expect(refusal).toBeInstanceOf(WorkshopBranchRefusedError);
-      expect((refusal as WorkshopBranchRefusedError).reason).toBe('unsaved-changes');
-      expect(saveNamed).not.toHaveBeenCalled();
-      expect(await textOf(fs, sourcePath)).toBe(sourceBefore);
-      expect(Object.keys(await sessionFiles(fs)).filter((name) => name.includes('branch'))).toEqual([]);
-    });
   });
 
-  describe('failures (the source survives every one)', () => {
-    it.each<[string, (harness: Awaited<ReturnType<typeof openCanonicalSession>>) => void]>([
-      ['the transform', () => {
-        jest.spyOn(rewindModule, 'rewindWorkshopSession').mockImplementationOnce(() => {
-          throw new Error('transform failed');
-        });
-      }],
-      ['the branch write', ({ fs }) => {
-        // The atomic rename of the new file: its temporary file is removed.
-        jest.spyOn(fs, 'rename').mockRejectedValueOnce(new Error('branch write failed'));
-      }]
-    ])('leaves the room, the source and no branch file when %s fails', async (stage, inject) => {
-      const harness = await openCanonicalSession();
-      const { coordinator, session, manager, fs, room } = harness;
-      const roomBefore = session.exportCommittedState();
-      const conversationCount = manager.getActiveConversationCount();
-      const filesBefore = await sessionFiles(fs);
-      inject(harness);
-
-      const failure = await refusalOf(coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId)));
-
-      expect(String(failure)).toContain(`${stage.replace('the ', '')} failed`);
-      expect(failure).not.toBeInstanceOf(WorkshopBranchNotOpenedError);
-      expect(session.exportCommittedState()).toEqual(roomBefore);
-      expect(manager.getActiveConversationCount()).toBe(conversationCount);
-      // No branch file and no temporary file: the directory is exactly as it was.
-      expect(await sessionFiles(fs)).toEqual(filesBefore);
-
-      // A failed branch never poisons the operation queue.
-      await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
-      expect((await coordinator.list()).sessions).toHaveLength(2);
-    });
-
-    it.each(['import', 'hydrate', 'mirror'] as const)(
-      'a destination %s failure keeps the source live and the saved branch openable',
-      async stage => {
-        const { coordinator, session, store, fs, room, sourcePath } = await openCanonicalSession();
-        const before = session.exportCommittedState();
-        const sourceBytes = await textOf(fs, sourcePath);
-        const rollingBytes = await textOf(fs, `${SESSIONS_DIRECTORY}/current.json`);
-        const outcome = await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
-        const target = setupCoordinator({ fileSystem: fs, roomId: BRANCH_SLOT });
-        await target.coordinator.initialize();
-        await target.coordinator.flush();
-        const error = new Error('destination failed');
-        if (stage === 'import') {
-          target.assistant.importWorkshopConversationArchive.mockRejectedValueOnce(error);
-        } else if (stage === 'hydrate') {
-          jest.spyOn(target.session, 'hydrateCommittedState').mockImplementationOnce(() => { throw error; });
-        } else {
-          jest.spyOn(target.store, 'writeCurrent').mockRejectedValueOnce(error);
-        }
-        await expect(target.coordinator.openNamed(outcome.branch.sessionId)).rejects.toThrow();
-        expect(coordinator.openRoomIdentity().namedSessionId).toBe('scripted');
-        expect(session.exportCommittedState()).toEqual(before);
-        expect(await textOf(fs, sourcePath)).toBe(sourceBytes);
-        expect(await textOf(fs, `${SESSIONS_DIRECTORY}/current.json`)).toBe(rollingBytes);
-        const branch = await store.readNamed(outcome.branch.sessionId);
-        await target.coordinator.openNamed(outcome.branch.sessionId);
-        expect(clonePersistedJson(target.session.exportCommittedState())).toEqual(branch?.workshop);
-        expect((await coordinator.list()).sessions.map(entry => entry.sessionId).sort()).toEqual([outcome.branch.sessionId, 'scripted'].sort());
-      }
-    );
+  it('cuts a changed or deleted named source from the live room', async () => {
+    const { coordinator, session, fs, room, sourcePath } = await openCanonicalSession();
+    await fs.delete(sourcePath);
+    const filesBefore = await sessionFiles(fs);
+    const before = session.exportCommittedState();
+    const outcome = await coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId));
+    expect(outcome.summary.removedTurnCount).toBeGreaterThan(0);
+    expect(await sessionFiles(fs)).toEqual(filesBefore);
+    expect(session.exportCommittedState()).toEqual(before);
   });
 
-  describe('a source file changed on disk (PR #120 review F-01)', () => {
-    type OpenSession = Awaited<ReturnType<typeof openCanonicalSession>>;
-
-    /** An earlier, valid save of the same session: what a Git checkout could restore. */
-    const earlierSave = (): WorkshopPersistedSessionV2 => {
-      const earlier = new ScriptedWorkshopRoom().start();
-      earlier.hostMessage('What is this scene doing?');
-      return sourceCheckpoint(earlier);
-    };
-
-    const externalChanges: Array<[string, (harness: OpenSession) => Promise<void>]> = [
-      ['deleted', ({ fs, sourcePath }) => fs.delete(sourcePath)],
-      ['corrupted', ({ fs, sourcePath }) =>
-        fs.writeFile(sourcePath, new TextEncoder().encode('{"schemaVersion":2,"sessionId":'))],
-      ['replaced by an earlier save', async ({ fs, sourcePath }) => fs.setJson(sourcePath, earlierSave())]
-    ];
-
-    /** The live room, its runtime histories and its rolling copy, exactly. */
-    async function roomState({ session, manager, fs }: OpenSession) {
-      const host = session.getHostConversationId()!;
-      return {
-        room: session.exportCommittedState(),
-        bindings: { host, guest: session.getPersonaGuestConversationId('margot') },
-        hostHistory: manager.getMessages(host),
-        conversationCount: manager.getActiveConversationCount(),
-        current: await textOf(fs, `${SESSIONS_DIRECTORY}/current.json`)
-      };
-    }
-
-    it.each(externalChanges)('refuses a source that was %s, writing nothing and keeping the room', async (_change, change) => {
-      const harness = await openCanonicalSession();
-      const { coordinator, store, fs, room } = harness;
-      const cut = after(restPoint(room, 'prose report').headTurnId);
-      await change(harness);
-      const before = await roomState(harness);
-      const filesBefore = await sessionFiles(fs);
-      const saveNamed = jest.spyOn(store, 'saveNamed');
-
-      const refusal = await refusalOf(coordinator.branchFrom(cut));
-
-      expect(refusal).toBeInstanceOf(WorkshopBranchRefusedError);
-      expect((refusal as WorkshopBranchRefusedError).reason).toBe('source-changed');
-      expect(saveNamed).not.toHaveBeenCalled();
-      expect(await roomState(harness)).toEqual(before);
-      expect(await sessionFiles(fs)).toEqual(filesBefore);
-
-      // The way out the refusal names: keep this room as a new session.
-      saveNamed.mockRestore();
-      const kept = await coordinator.saveNamed('Scripted room, kept');
-      const outcome = await coordinator.branchFrom(cut);
-      expect(outcome.source).toEqual({ sessionId: kept.sessionId, title: 'Scripted room, kept' });
-      expect(outcome.summary.removedTurnCount).toBeGreaterThan(0);
-    });
-
-    it('keeps the room when the source is deleted during the save, and reports the saved branch', async () => {
-      const harness = await openCanonicalSession();
-      const { coordinator, store, fs, room, sourcePath } = harness;
-      const before = await roomState(harness);
-      const save = store.saveNamed.bind(store);
-      jest.spyOn(store, 'saveNamed').mockImplementationOnce(async checkpoint => {
-        const saved = await save(checkpoint);
-        await fs.delete(sourcePath);
-        return saved;
-      });
-
-      const failure = await refusalOf(coordinator.branchFrom(after(restPoint(room, 'prose report').headTurnId)));
-
-      expect(failure).toBeInstanceOf(WorkshopBranchNotOpenedError);
-      const { branch, refusal } = failure as WorkshopBranchNotOpenedError;
-      expect(refusal).toBe('source-changed');
-      // current.json still holds the whole room, over its live histories.
-      expect(await roomState(harness)).toEqual(before);
-      // The branch was saved before the change showed, so it stays openable;
-      // no temporary rolling file is left behind.
-      expect((await coordinator.list()).sessions.map((session) => session.sessionId))
-        .toEqual([branch.sessionId]);
-      expect(Object.keys(await sessionFiles(fs)).filter((name) => name.includes('.tmp-'))).toEqual([]);
-    });
+  it('leaves the source intact after a failed cut or destination import', async () => {
+    const { coordinator, session, manager, fs, room } = await openCanonicalSession();
+    const before = session.exportCommittedState();
+    const conversationCount = manager.getActiveConversationCount();
+    const filesBefore = await sessionFiles(fs);
+    const cut = after(restPoint(room, 'prose report').headTurnId);
+    jest.spyOn(rewindModule, 'rewindWorkshopSession').mockImplementationOnce(() => { throw new Error('cut failed'); });
+    await expect(coordinator.branchFrom(cut)).rejects.toThrow('cut failed');
+    const outcome = await coordinator.branchFrom(cut);
+    const target = setupCoordinator({ fileSystem: fs, roomId: BRANCH_SLOT });
+    target.assistant.importWorkshopConversationArchive.mockRejectedValueOnce(new Error('destination failed'));
+    await expect(target.coordinator.installBranch(outcome.branch)).rejects.toThrow('destination failed');
+    expect(session.exportCommittedState()).toEqual(before);
+    expect(manager.getActiveConversationCount()).toBe(conversationCount);
+    expect(await sessionFiles(fs)).toEqual(filesBefore);
   });
 });

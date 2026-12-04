@@ -9,6 +9,7 @@ import type {
   WorkshopSessionScope
 } from '@messages';
 import type {
+  WorkshopLiveSearchHit,
   WorkshopRecallReadDetail,
   WorkshopRecallTodoSourceId,
   WorkshopRecallTodoStatusFilter
@@ -20,6 +21,7 @@ import type {
 } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallBookmark } from '@/application/services/workshop/recall/WorkshopRecallBookmarks';
 import type {
+  WorkshopRecallHit,
   WorkshopRecallMatchMode,
   WorkshopRecallQuery,
   WorkshopRecallSearchOutcome
@@ -54,6 +56,8 @@ export interface WorkshopRecallUnknownSession {
   readonly sessionId: string;
   /** The id names the live room, which recall never reads. */
   readonly liveSession: boolean;
+  /** A bounded listing could not establish whether this id exists. */
+  readonly incompleteListing?: true;
 }
 
 export interface WorkshopRecallCatalogSession {
@@ -80,7 +84,7 @@ export type WorkshopRecallCatalogResult =
       readonly personaId?: WorkshopPersonaId;
       /** `<match>` on title and excerpt label (D8), and how sessions matched. */
       readonly match?: WorkshopRecallSessionMatchResult;
-      /** Newest first, at most `catalogSessions`. */
+      /** Newest first, at most `sessionWindow`. */
       readonly sessions: readonly WorkshopRecallCatalogSession[];
       /** Recallable sessions matching every filter, shown or not. */
       readonly matchingSessions: number;
@@ -94,12 +98,12 @@ export interface WorkshopRecallScanBounds {
   readonly listingTruncated: boolean;
   /**
    * Source bytes this call parsed into documents, estimated from each
-   * decoded session; cached documents cost nothing.
+   * decoded session for ordinary recall. To-dos count exact bytes, including legacy discovery.
    */
   readonly parsedBytes: number;
   /**
    * Charged for cold reads that produced no document. A failed read reports
-   * no size, so each is charged the most it can have cost. Together with
+   * no size in ordinary recall, so it is charged the most it can have cost. To-dos use their bounded store charge. Together with
    * `parsedBytes` it spends the call's cold-read budget.
    */
   readonly unreadableBytesCharged: number;
@@ -114,6 +118,21 @@ export interface WorkshopRecallSearchBounds extends WorkshopRecallScanBounds {
   readonly notSearchedByByteBudget: number;
 }
 
+export interface WorkshopRecallRoomSearchPage {
+  readonly scope: 'current' | 'all';
+  readonly page: number;
+  readonly pages: number;
+  readonly pastEnd: boolean;
+  readonly next?: number;
+  readonly total: number;
+  readonly continuation?: string;
+  readonly liveTotal: number;
+  readonly liveAvailable: boolean;
+  readonly liveHits: readonly WorkshopLiveSearchHit[];
+  readonly savedRows: readonly { header: WorkshopRecallHeader; hit: WorkshopRecallHit }[];
+  readonly savedUnavailable?: WorkshopRecallUnavailable | WorkshopRecallUnknownSession;
+}
+
 export type WorkshopRecallSearchResult =
   | WorkshopRecallUnavailable
   | WorkshopRecallUnknownSession
@@ -126,6 +145,7 @@ export type WorkshopRecallSearchResult =
       readonly personaId?: WorkshopPersonaId;
       readonly sessionId?: string;
       readonly search: WorkshopRecallSearchOutcome;
+      readonly roomPage?: WorkshopRecallRoomSearchPage;
       readonly bounds: WorkshopRecallSearchBounds;
     };
 
@@ -201,8 +221,8 @@ interface WorkshopRecallTodoFilters {
 
 /**
  * `transcript.todos` (D6). `<recent>` (the newest N sessions, at most
- * `todoSessions`) and `<session>` are exclusive; with neither, the newest
- * `todoSessions` sessions are scanned.
+ * `sessionWindow`) and `<session>` are exclusive; with neither, the newest
+ * `sessionWindow` sessions are scanned.
  */
 export type WorkshopRecallTodosRequest = WorkshopRecallTodoFilters & (
   | { readonly recent?: number; readonly sessionId?: undefined }
@@ -230,9 +250,12 @@ export interface WorkshopRecallTodoSession {
 }
 
 export interface WorkshopRecallTodosBounds extends WorkshopRecallScanBounds {
+  /** Files without usable metadata, omitted before their id or filters could be checked. */
+  readonly unidentifiedByBudget?: number;
+  readonly unidentifiedUnreadable?: number;
   /** Recallable sessions the session filters admitted: persona, match, or the one named. */
   readonly corpusSessions: number;
-  /** The most sessions this call scans: `recent`, else `todoSessions`. */
+  /** The most sessions this call scans: `recent`, else `sessionWindow`. */
   readonly sessionLimit: number;
   readonly sessionsScanned: number;
   /** Older admitted sessions past `sessionLimit`. */

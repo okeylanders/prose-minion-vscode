@@ -107,7 +107,7 @@ describe('Read in reader routes', () => {
       intake,
       postMessage,
       log as unknown as LogSink,
-      { ...effects, findReadInRecord }
+      { ...effects, findReadInRecord, runRoomOperation: work => work() }
     );
     handler.registerRoutes(router, (type, route) => router.register(type, route as never));
   });

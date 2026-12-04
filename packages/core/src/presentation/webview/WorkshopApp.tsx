@@ -64,6 +64,10 @@ import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorks
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
 import { useWorkshopFileEditControls } from '@components/workshop/fileEdits/useWorkshopFileEditControls';
 import { useWorkshopEditOffers } from '@hooks/domain/workshop/useWorkshopEditOffers';
+import { WorkshopChatFindBar } from '@components/workshop/WorkshopChatFindBar';
+import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -303,6 +307,21 @@ export const WorkshopApp: React.FC = () => {
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
+  const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
+  const { cancelJump } = earlierTurns;
+  const cancelEarlierJump = React.useCallback(() => {
+    pendingSearchMove.current = undefined;
+    cancelJump();
+  }, [cancelJump]);
+  const cancelAutoPage = React.useCallback(() => {
+    if (pendingSearchMove.current?.automatic) { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const roomSearch = useWorkshopRoomSearchView(cancelAutoPage);
+  const { noteMovement, canJump, takeLanding } = roomSearch;
+  const cancelFindMove = React.useCallback(() => {
+    if (pendingSearchMove.current?.source === 'find') { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const find = useWorkshopFind(workshop.sessionReady ? workshop.roomRevision : undefined, cancelFindMove);
   const memoryManager = useWorkshopMemoryManager();
   const memorySuggestions = useWorkshopMemorySuggestions();
   const pinnedContext = useWorkshopPinnedContext({ attachments: workshop.contextAttachments, running: workshop.isRunning || workshop.wizardRunning });
@@ -347,7 +366,8 @@ export const WorkshopApp: React.FC = () => {
   const startupNotice = useStartupNotice('webview.workshop');
   const [toolsModalOpen, setToolsModalOpen] = React.useState(false);
   const [widgetsModalOpen, setWidgetsModalOpen] = React.useState(false);
-  const [behaviorModalOpen, setBehaviorModalOpen] = React.useState(false);
+  const [settingsEntry, setSettingsEntry] = React.useState<'default' | 'memory'>();
+  const behaviorModalOpen = settingsEntry !== undefined;
   const [personaModalOpen, setPersonaModalOpen] = React.useState(false);
   const [schematicPersonaId, setSchematicPersonaId] = React.useState<WorkshopPersonaId | null>(null);
   const [contextSelectorOpen, setContextSelectorOpen] = React.useState(false);
@@ -514,6 +534,8 @@ export const WorkshopApp: React.FC = () => {
     fileEdits,
     editOffers,
     earlierTurns,
+    roomSearch,
+    find,
     workshopRoom: workshop,
     workshopSessions,
     widgetHost,
@@ -604,6 +626,7 @@ export const WorkshopApp: React.FC = () => {
   useWorkshopThreadAutoscroll({
     threadRef,
     latestTurnId,
+    holdScroll: roomSearch.holdScroll,
     streamingContent: visibleStreamingReply.content,
     isRunning: workshop.isRunning,
     errorMessage: workshop.errorMessage
@@ -617,6 +640,20 @@ export const WorkshopApp: React.FC = () => {
   const roomMutationLocked =
     sessionLoading || workshop.isRunning || workshop.wizardRunning ||
     workshopSessions.sessionActionPending !== undefined;
+  const [removeAllConfirmation, setRemoveAllConfirmation] = React.useState<{ room: number; context: number }>();
+  const canRemoveAll = workshop.freshContext && workshop.contextAttachments.length > 0;
+  const removeAllDisabledReason = workshop.removingAllContext ? 'Waiting for the room to remove its context files.'
+    : workshop.submissionPending || workshop.isRunning ? 'Wait for the reply to finish.'
+    : workshop.wizardRunning ? 'Wait for the context wizard to finish.'
+    : roomMutationLocked ? 'Wait for the session to be ready.'
+    : undefined;
+  const confirmRemoveAll = canRemoveAll && !removeAllDisabledReason &&
+    removeAllConfirmation?.room === workshop.roomRevision && removeAllConfirmation.context === workshop.contextRevision;
+  React.useEffect(() => {
+    if (removeAllConfirmation && !confirmRemoveAll) {
+      setRemoveAllConfirmation(undefined);
+    }
+  }, [confirmRemoveAll, removeAllConfirmation]);
   const modelPinDisabledReason = workshop.isRunning || workshop.wizardRunning || workshop.submissionPending
     ? 'Wait for the reply to finish.'
     : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
@@ -720,7 +757,7 @@ export const WorkshopApp: React.FC = () => {
     sessionMutationsDisabled,
     hasReplaceableSessionState,
     hasWorkingSet,
-    roomIsNamed: workshopSessions.activeNamedSessionSummary !== undefined,
+    roomRevision: workshop.roomRevision,
     sessionSearchQuery: workshopSessions.sessionSearchQuery,
     sessionActionResult: workshopSessions.sessionActionResult,
     requestSessions: workshopSessions.requestSessions,
@@ -767,15 +804,15 @@ export const WorkshopApp: React.FC = () => {
     [startupNotice.dismissStartupNotice]
   );
   const { requestListing: requestMemoryListing, setSettingsVisible: setMemorySettingsVisible } = memoryManager;
-  const openBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(true);
+  const openBehaviorModal = React.useCallback((entry: 'default' | 'memory') => {
+    setSettingsEntry(entry);
     setMemorySettingsVisible(true);
     requestMemoryListing();
   }, [requestMemoryListing, setMemorySettingsVisible]);
   // Settings' Manage memories… and the sessions menu's Memory… open the manager unfocused.
   const openMemoryManager = React.useCallback(() => memoryManager.openManager(), [memoryManager.openManager]);
   const closeBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(false);
+    setSettingsEntry(undefined);
     setMemorySettingsVisible(false);
   }, [setMemorySettingsVisible]);
   const openContextSelector = React.useCallback((mode: 'attach' | 'excerpt' | 'message' = 'attach') => {
@@ -964,20 +1001,17 @@ export const WorkshopApp: React.FC = () => {
 
   // Rewind and Branch (ADR 2026-09-30 §4, §6, §7): the host verdict decides
   // each bubble; the room's own busy states pause every bubble at once, with
-  // one reason. Both write sessions, so both need persistence (D7).
+  // one reason. Only the in-place rewind needs persistence (D7).
   const roomPausedReason = showLiveTurn || workshop.isRunning || workshop.wizardRunning
     ? workshopRewindUnavailableReason('busy')
     : roomMutationLocked
       ? 'Wait for the current session change to finish'
       : undefined;
-  const storagePausedReason = (action: 'Rewind' | 'Branch'): string | undefined =>
-    workshop.persistenceAvailable
-      ? undefined
-      : workshop.persistenceUnavailableReason === 'multi-root'
-        ? `${action} needs a single-root workspace`
-        : `${action} needs an open workspace folder`;
-  const rewindPausedReason = roomPausedReason ?? storagePausedReason('Rewind');
-  const branchPausedReason = roomPausedReason ?? storagePausedReason('Branch');
+  const rewindPausedReason = roomPausedReason ?? (workshop.persistenceAvailable
+    ? undefined
+    : workshop.persistenceUnavailableReason === 'multi-root'
+      ? 'Rewind needs a single-root workspace'
+      : 'Rewind needs an open workspace folder');
   // The latest reply is already where the room stands: rewinding there would
   // change nothing, so it offers no Rewind. Branch keeps it: a branch from the
   // head is a new session that continues from here.
@@ -1084,15 +1118,38 @@ export const WorkshopApp: React.FC = () => {
   // jump still loading (PR #281 P2): its late page must not take focus back,
   // nor its refusal open a reader. The pages already shown stay. Only the
   // jump's own outcome scrolls through `scrollToTurn` directly.
-  const { cancelJump: cancelEarlierJump } = earlierTurns;
-  const jumpToTurn = React.useCallback((turnId: string, label?: string): boolean => {
+  const { loadThrough: loadEarlierThrough, threadTurns } = earlierTurns;
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, source?: 'find' | 'room-search', automatic = false): boolean => {
+    if (!automatic) { noteMovement(); }
     cancelEarlierJump();
-    return scrollToTurn(turnId, label);
-  }, [cancelEarlierJump, scrollToTurn]);
+    if (source && !threadTurns.some(turn => turn.id === turnId)) {
+      pendingSearchMove.current = { source, turnId, automatic };
+      loadEarlierThrough({ turnId, label, source });
+      return false;
+    }
+    return scrollToTurn(turnId, label, source !== 'find');
+  }, [noteMovement, cancelEarlierJump, scrollToTurn, loadEarlierThrough, threadTurns]);
+  const jumpRoomRef = React.useCallback((ref: string, automatic = false) => {
+    const target = parseWorkshopCurrentTurnRef(ref);
+    if (target && canJump(ref)) { jumpToTurn(target.turnId, undefined, 'room-search', automatic); }
+  }, [canJump, jumpToTurn]);
+  const roomSearchNavigation = React.useMemo(() => ({ canJump, jump: jumpRoomRef }), [canJump, jumpRoomRef]);
+  React.useEffect(() => {
+    const ref = takeLanding();
+    if (ref) { jumpRoomRef(ref, true); }
+  }, [workshop.turns, takeLanding, jumpRoomRef]);
+  const landedFind = React.useRef<typeof find.current>();
+  React.useEffect(() => {
+    if (find.current && landedFind.current !== find.current) {
+      jumpToTurn(find.current.turnId, undefined, 'find');
+    }
+    landedFind.current = find.current;
+  }, [find.current, jumpToTurn]);
   const jumpAfterClosing = React.useCallback((turnId: string) => {
+    noteMovement();
     cancelEarlierJump();
     scrollAfterClosing(turnId);
-  }, [cancelEarlierJump, scrollAfterClosing]);
+  }, [noteMovement, cancelEarlierJump, scrollAfterClosing]);
   // A reply's edit offers (ADR 2026-11-10 U1–U5): the chips ask through the hook; an answered chip and the
   // lines' links move focus on the thread's one scroll-and-focus path.
   const editOfferControls = React.useMemo<WorkshopEditOfferControls>(() => ({
@@ -1115,10 +1172,14 @@ export const WorkshopApp: React.FC = () => {
   // scrolls there (ADR 2026-11-17 D6, amended 2026-11-18). The host's
   // `inWindow` decides; the thread is never searched to re-derive it. A jump
   // the host refuses (gone, or past `jumpPages`) opens the reader instead.
-  const { loadThrough: loadEarlierThrough, jumpOutcome: earlierJumpOutcome } = earlierTurns;
+  const { jumpOutcome: earlierJumpOutcome } = earlierTurns;
   const showInThreadThroughEarlier = React.useCallback(
-    (turnId: string, label?: string) => loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) }),
-    [loadEarlierThrough]
+    (turnId: string, label?: string) => {
+      noteMovement();
+      pendingSearchMove.current = undefined;
+      loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
+    },
+    [loadEarlierThrough, noteMovement]
   );
   const openBookmark = React.useCallback(
     (bookmark: WorkshopBookmarkSummary) => {
@@ -1139,9 +1200,14 @@ export const WorkshopApp: React.FC = () => {
       return;
     }
     handledJumpSerial.current = earlierJumpOutcome.serial;
+    if (earlierJumpOutcome.source) {
+      const pending = pendingSearchMove.current;
+      if (pending?.source !== earlierJumpOutcome.source || pending.turnId !== earlierJumpOutcome.turnId) { return; }
+      pendingSearchMove.current = undefined;
+    }
     if (earlierJumpOutcome.kind === 'landed') {
       // The pages are drawn by now: the one jump path scrolls and focuses.
-      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
+      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label, earlierJumpOutcome.source !== 'find');
     } else {
       openTurnPreviewSheet(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
     }
@@ -1335,6 +1401,11 @@ export const WorkshopApp: React.FC = () => {
         onRefreshFiles: workshop.refreshContextFiles,
         onOpenAttachment: openAttachmentSheet,
         onRemove: workshop.removeContextAttachment,
+        onAskRemoveAll: canRemoveAll ? () => setRemoveAllConfirmation({
+          room: workshop.roomRevision, context: workshop.contextRevision
+        }) : undefined,
+        removeAllDisabledReason,
+        removeAllNotice: workshop.removeAllContextNotice,
         wizardRunning: workshop.wizardRunning,
         onRunWizard: workshop.runContextWizard,
         onCancelWizard: workshop.cancelContextWizard,
@@ -1400,7 +1471,11 @@ export const WorkshopApp: React.FC = () => {
         }
         onError={handleBoundaryError}
       >
-        <div className="pm-ws-thread" ref={threadRef}>
+        <div className="pm-ws-thread" ref={threadRef} {...roomSearch.threadMovement}>
+          {find.open && <WorkshopChatFindBar
+            inputRef={find.inputRef} query={find.query} countLabel={find.countLabel} canNavigate={find.canNavigate}
+            onQueryChange={find.changeQuery} onPrevious={find.previous} onNext={find.next} onClose={find.close}
+          />}
           {/* §1: the center view keys off SCOPE. Unchosen → the path
               chooser; open → the honest open-chat block (with the scope
               strip above it, which stays visible once an excerpt lands);
@@ -1476,6 +1551,9 @@ export const WorkshopApp: React.FC = () => {
           )}
 
           <WorkshopThread
+            roomSearchNavigation={roomSearchNavigation}
+            findRootRef={threadRef}
+            findMatches={find.open ? { query: find.query, hits: find.hits, current: find.current } : undefined}
             hiddenTurns={workshop.hiddenTurns}
             earlier={earlierTurns.thread}
             turns={earlierTurns.threadTurns}
@@ -1500,7 +1578,7 @@ export const WorkshopApp: React.FC = () => {
             rewindPausedReason={rewindPausedReason}
             onRewind={requestRewind}
             turnBranchability={workshop.turnRewindability}
-            branchPausedReason={branchPausedReason}
+            branchPausedReason={roomPausedReason}
             onBranch={requestBranch}
             bookmarkedTurnIds={bookmarks.bookmarkedTurnIds}
             bookmarkDisabled={roomMutationLocked}
@@ -1657,12 +1735,13 @@ export const WorkshopApp: React.FC = () => {
           }}
           submissionPending={workshop.submissionPending}
           onSend={(text) => workshop.sendMessage(text, selectedText.sendSelection,
-            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined)}
+            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined,
+            roomSearch.noteSubmission)}
           onCancel={workshop.cancelRun}
           onOpenContext={openContext}
           onAttachToMessage={openMessageAttachSelector}
           onRemoveMessageAttachment={workshop.removeMessageAttachment}
-          onOpenConversationSettings={openBehaviorModal}
+          onOpenConversationSettings={() => openBehaviorModal('default')}
           onOpenTools={openToolsModal}
           onOpenWidgets={openWidgetsModal}
         />
@@ -1874,6 +1953,8 @@ export const WorkshopApp: React.FC = () => {
         <WorkshopGesturePlaygroundModal
           open
           opening={widgetOpening.gesturePlaygroundOpening}
+          writeDictionaryFirst={gesturePlayground.writeDictionaryFirst}
+          onWriteDictionaryFirstChange={gesturePlayground.setWriteDictionaryFirst}
           menuResult={gesturePlayground.widgetMenuResult}
           generationProgress={gesturePlayground.widgetGenerationProgress}
           actionResult={gesturePlayground.widgetActionResult}
@@ -1944,6 +2025,7 @@ export const WorkshopApp: React.FC = () => {
           for the host round-trip, so no optimistic state lives here either. */}
       <WorkshopConversationBehaviorModal
         open={behaviorModalOpen}
+        initialTab={settingsEntry === 'memory' ? settingsEntry : undefined}
         behavior={workshop.conversationBehavior}
         writerProfile={workshop.writerProfile}
         webResearch={workshop.webResearch}
@@ -1969,6 +2051,12 @@ export const WorkshopApp: React.FC = () => {
         mode={workshop.projectMemoryMode}
         onEdit={projectMemory.editMemory}
         onNewMemory={projectMemory.newMemory}
+        onOpenSettings={() => {
+          if (!behaviorModalOpen) {
+            openBehaviorModal('memory');
+          }
+          memoryManager.closeManager();
+        }}
       />
         <WorkshopContextSelectorModal
           open={contextSelectorOpen}
@@ -2068,8 +2156,25 @@ export const WorkshopApp: React.FC = () => {
       />
       <WorkshopNamedSessionRecoveryMount recovery={sessionRecovery} />
       <WorkshopConfirmDialog
+        open={confirmRemoveAll}
+        title={`Remove all ${workshop.contextAttachments.length} file${workshop.contextAttachments.length === 1 ? '' : 's'} from this room?`}
+        body="Your pinned list isn't changed."
+        confirmLabel="Remove all"
+        onConfirm={() => {
+          if (confirmRemoveAll) {
+            workshop.removeAllContextAttachments();
+          }
+          setRemoveAllConfirmation(undefined);
+        }}
+        onCancel={() => setRemoveAllConfirmation(undefined)}
+      />
+      <WorkshopConfirmDialog
         open={sessionConfirm !== null}
         {...workshopSessionConfirmCopy(sessionConfirm, { shelvedExcerptTitle, pinnedFileCount: pinnedContext.pinnedFileCount })}
+        alternative={sessionConfirm?.kind === 'rewind' ? {
+          label: 'Branch in new tab instead',
+          onClick: () => sessionSurfaces.requestBranch(sessionConfirm.turnId)
+        } : undefined}
         onConfirm={acceptSessionConfirm}
         onCancel={cancelSessionConfirm}
       />

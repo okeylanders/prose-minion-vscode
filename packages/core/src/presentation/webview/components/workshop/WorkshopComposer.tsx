@@ -216,6 +216,12 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
     if (event.nativeEvent.isComposing) {
       return;
     }
+    if (event.key === 'Enter' && event.altKey) {
+      event.preventDefault();
+      // Chromium's editing command replaces the selection, fires input, and keeps native Undo.
+      event.currentTarget.ownerDocument.execCommand('insertLineBreak');
+      return;
+    }
     // The open file list takes its keys first; Enter sends only when it did not.
     const taken = mention.keyDown(event, draft);
     if (taken.handled) {
@@ -342,6 +348,10 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           placeholder={placeholder}
           aria-label={`Message ${recipientLabel}`}
         />
+        <p className="pm-ws-composer-hint" id={hintId}>
+          Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> or{' '}
+          <span className="pm-ws-hint-key">{navigator.platform.startsWith('Mac') ? '⌥+Enter' : 'Alt+Enter'}</span> for a new line
+        </p>
         <div className="pm-ws-comp-controls">
         <div className="pm-ws-comp-add-wrap" ref={addMenuRef}>
           <button
@@ -480,7 +490,6 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
       </form>
       <WorkshopComposerFooter
         {...windowStats}
-        hintId={hintId}
         coldDescriptionId={coldDescriptionId}
         cacheEstimate={cacheEstimate}
         recipientLabel={recipientLabel}

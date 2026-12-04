@@ -674,6 +674,21 @@ describe('WorkshopSessionService — widget configs', () => {
       .toBe('wc-1');
   });
 
+  it('round-trips an alternatives-only config and rejects a missing dictionary field or blank inclusion', () => {
+    const alternatives = draft({ dictionaryMarkdown: '', includeDictionaryInCommit: false });
+    session.createWidgetConfig({ widgetId: 'gesture-playground', draft: alternatives });
+    const wire = JSON.stringify(session.exportCommittedState());
+    const restored = new WorkshopSessionService(() => 10_000);
+    restored.hydrateCommittedState(parseWorkshopSessionStateV1(JSON.parse(wire)), {}, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
+    expect(gestureConfig(restored.getWidgetConfig('wc-1')).draft).toEqual(alternatives);
+    const missing = JSON.parse(wire);
+    delete missing.widgetConfigs[0].draft.dictionaryMarkdown;
+    expect(() => parseWorkshopSessionStateV1(missing)).toThrow(/dictionaryMarkdown/);
+    const invalid = JSON.parse(wire);
+    invalid.widgetConfigs[0].draft.includeDictionaryInCommit = true;
+    expect(() => parseWorkshopSessionStateV1(invalid)).toThrow(/includeDictionaryInCommit/);
+  });
+
   it('defaults dictionary sharing off for widget drafts saved before the option existed', () => {
     session.setSessionScope('open');
     session.createWidgetConfig({ widgetId: 'gesture-playground', draft: draft() });

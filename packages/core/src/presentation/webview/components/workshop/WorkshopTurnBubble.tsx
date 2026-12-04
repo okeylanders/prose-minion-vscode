@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
 import { WorkshopTurnTime } from './WorkshopTurnTime';
@@ -129,6 +130,7 @@ interface WorkshopTurnBubbleProps {
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
   onHighlightAction?: WorkshopHighlightAction;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
   /** The reaction corner: its cluster and the "Add reaction" palette (ADR 2026-11-07 D8). */
   reactions?: WorkshopReactionControls;
   /** The footer's edit-offer chips, and the press's and answer's lines (ADR 2026-11-10 U1–U4). */
@@ -169,7 +171,7 @@ const WorkshopRewindAction: React.FC<{
 };
 
 /**
- * The bubble's Branch action (ADR 2026-09-30 §7): a new saved session from
+ * The bubble's Branch action (ADR 2026-09-30 §7): an unsaved tab from
  * this point, leaving this one as it is. A writer message's branch is an edit
  * there, as its rewind is here. A disabled action carries the reason.
  */
@@ -183,10 +185,10 @@ const WorkshopBranchAction: React.FC<{
     ? pausedReason
     : workshopRewindUnavailableReason(branchability.reason, 'branch');
   const hint = turn.role !== 'user'
-    ? 'Start a new session that ends with this reply; this one stays as it is'
+    ? 'Open an unsaved tab ending with this reply'
     : turn.widgetCommit
-      ? 'Start a new session from just before this message; its widget reopens there'
-      : 'Start a new session from just before this message; its text returns to the composer there';
+      ? 'Open an unsaved tab before this message and edit its widget there'
+      : 'Open an unsaved tab before this message and edit its text there';
   return (
     <button
       type="button"
@@ -396,6 +398,7 @@ export const workshopPrivateThreadLabel = (instrument: string): string => `Priva
 
 export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(({
   turn,
+  roomSearchNavigation,
   writerName,
   quickActionToolId,
   quickActionsDisabled = false,
@@ -690,7 +693,9 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
               {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
             </ul>
           )}
-          <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+          {turn.capability.operation === 'transcript.search'
+            ? <WorkshopRoomSearchResults turn={turn} navigation={roomSearchNavigation} />
+            : <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />}
         </details>
       ) : parsedVariations ? (
         <div className="pm-ws-turn-body">
@@ -728,7 +733,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       ) : turn.editOfferAnswer ? (
         <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
       ) : (
-        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body pm-ws-find-markdown" />
       )}
     </>
   );
@@ -826,6 +831,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         {branchAction}
       </div>
       <WorkshopTurnFoot
+        roomSearchNavigation={roomSearchNavigation}
         onHighlightAction={onHighlightAction}
         turn={turn}
         offers={editOffers}
@@ -865,7 +871,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           renderPart={(content, index) => (
             <>
               {index === 0 && replyHead}
-              <MarkdownRenderer content={content} className="pm-ws-turn-body" />
+              <MarkdownRenderer content={content} className="pm-ws-turn-body pm-ws-find-markdown" />
               {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} part={index} />}
               {index === parts.length - 1 && replyFoot}
             </>

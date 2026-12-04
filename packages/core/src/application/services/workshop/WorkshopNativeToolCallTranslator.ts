@@ -72,7 +72,10 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
 >> = {
   'dictionary.lookup': DICTIONARY_FIELDS,
   'dictionary.full-entry': DICTIONARY_FIELDS,
-  'analysis.run': { toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT },
+  'analysis.run': {
+    toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT,
+    path: { attributes: ['group'], textKeys: ['text'] }
+  },
   // A narrowing's `<match>` repeats (ADR 2026-11-20 S47): a native array maps to one element per list.
   'resource.catalog': { group: TEXT, page: TEXT, match: { repeatable: true, plural: 'matches' } },
   'resource.search': { query: TEXT, group: TEXT },
@@ -83,7 +86,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     endLine: TEXT
   },
   'transcript.catalog': { persona: TEXT, match: TEXT },
-  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT },
+  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT },
   'transcript.read': {
     session: { repeatable: true, plural: 'sessions', attributes: ['turns'], textKeys: ['id'] },
     turns: TEXT,

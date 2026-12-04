@@ -7,6 +7,7 @@
  */
 
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -91,11 +92,7 @@ import type {
 } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import type { WorkshopSessionStart, WorkshopTurn } from '@messages';
 import { WorkshopOpenRoomInstance, type WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
-import {
-  WorkshopBranchNotOpenedError,
-  WorkshopBranchRefusedError,
-  workshopBranchCheckpoint
-} from '@/application/services/workshop/WorkshopSessionBranch';
+import { workshopBranchCheckpoint } from '@/application/services/workshop/WorkshopSessionBranch';
 import {
   requireWorkshopSessionTitle,
   workshopBranchTitle
@@ -156,10 +153,6 @@ interface WorkshopRoomInstallation {
 // coordinator, never on the session collaborators behind it.
 export type { WorkshopRewindCut } from '@/application/services/workshop/session/WorkshopRewindPolicy';
 export { WorkshopRewindRefusedError } from '@/application/services/workshop/session/WorkshopSessionRewind';
-export {
-  WorkshopBranchNotOpenedError,
-  WorkshopBranchRefusedError
-} from '@/application/services/workshop/WorkshopSessionBranch';
 
 /**
  * Who asked for a rewind. A writer's bubble action re-seeds the composer; a
@@ -178,10 +171,10 @@ export interface WorkshopRewindOutcome {
 }
 
 export interface WorkshopBranchOutcome {
-  /** The named session the branch was cut from. Branch never writes its file. */
+  /** The live source room. */
   source: { sessionId: string; title: string };
-  /** The new named session, ready to open in its own room. */
-  branch: WorkshopStoredSessionSummary;
+  /** The unsaved cut, ready to install in its reserved room. */
+  branch: WorkshopPersistedSessionV2;
   summary: WorkshopRewindCutSummary;
   /** Present only when the writer branched from their own message. */
   composerRestore?: WorkshopRewindComposerRestore;
@@ -272,6 +265,13 @@ function describeWorkshopCut(
       : '');
 }
 
+/** A room cannot be saved or opened under a workspace it did not accept. */
+export class WorkshopWorkspaceChangedError extends Error {
+  constructor() {
+    super('The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.');
+  }
+}
+
 export class WorkshopSessionPersistenceCoordinator {
   private readonly now: () => Date;
   private readonly idFactory: () => string;
@@ -297,6 +297,8 @@ export class WorkshopSessionPersistenceCoordinator {
   private localWorkPending = false;
   private dirtyRevision = 0;
   private writtenRevision = 0;
+  /** The Sessions browser reads the live cut here until its first edit or rolling write. */
+  private initialBranchCheckpoint?: WorkshopPersistedSessionV2;
   private degradedConversationKeys: WorkshopConversationLogicalKey[] = [];
   private degradedConversations: WorkshopConversationDegradation[] = [];
   private pendingRecoveryNotices: WorkshopSessionRecoveryNoticeMessage['payload'][] = [];
@@ -498,14 +500,19 @@ export class WorkshopSessionPersistenceCoordinator {
     if (this.initializePromise) {
       return this.initializePromise;
     }
+    const availability = this.acceptWorkspace();
+    this.initializePromise = this.withNamedOwnership(() => this.initializeOnce(availability));
+    return this.initializePromise;
+  }
+
+  private acceptWorkspace(): WorkshopSessionStoreAvailability {
     const availability = this.store.availability();
     if (availability.available) {
       this.acceptedWorkspaceRoot = availability.rootPath;
     } else {
       this.initialUnavailableReason = availability.reason;
     }
-    this.initializePromise = this.withNamedOwnership(() => this.initializeOnce(availability));
-    return this.initializePromise;
+    return availability;
   }
 
   private async initializeOnce(availability: WorkshopSessionStoreAvailability): Promise<WorkshopSessionHydrateResult> {
@@ -656,26 +663,50 @@ export class WorkshopSessionPersistenceCoordinator {
     request: WorkshopSetModelPinMessage['payload'],
     readEffectiveModel: () => WorkshopEffectiveModel,
     runActive: () => boolean,
-    prepareEffectiveModel?: () => Promise<void>
+    prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>,
+    readPick?: WorkshopModelPickReader
   ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
-      await prepareEffectiveModel?.();
+      const pick = request.pick;
+      if (pick !== undefined && (!request.pinned || !this.session.getPinnedModel() ||
+        typeof pick?.modelId !== 'string' || !pick.modelId.trim() || pick.modelId !== pick.modelId.trim())) {
+        return 'model-changed';
+      }
+      await prepareEffectiveModel?.(pick?.modelId);
       if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
       // Read the authoritative tuple after metadata work and commit in the
       // same synchronous step. Another tab does not share this room's queue.
       const choice = readEffectiveModel();
+      // A picker row edits one field of this pin. An earlier queued edit may
+      // already have changed its speed or reasoning since the picker rendered.
+      const editsCurrentPin = choice.pinned && pick?.preferences !== undefined && pick.modelId === choice.modelId;
+      const pinPreferencesChanged = request.reasoningEffort !== choice.reasoningEffort ||
+        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard');
       if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
-        request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
+        request.modelId !== choice.modelId || (!editsCurrentPin && pinPreferencesChanged) ||
         request.settingReasoningEffort !== choice.settingReasoningEffort ||
-        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard') ||
         (request.settingServiceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard')) {
         return 'model-changed';
       }
       if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
+      if (pick) {
+        const current = this.session.getPinnedModel();
+        const next = current && readPick?.(pick, current);
+        if (!next) {
+          return 'model-changed';
+        }
+        if (current.modelId === next.modelId && current.serviceTier === next.serviceTier &&
+          current.reasoningEffort === next.reasoningEffort) {
+          return 'unchanged';
+        }
+        this.session.setPinnedModel(next);
+        this.markDirty('model-pin');
+        return 'updated';
+      }
       if (request.pinned === choice.pinned) return 'unchanged';
       const choiceChanges = choice.modelId !== choice.settingModelId ||
         (choice.serviceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard') ||
@@ -696,6 +727,7 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /** Mark one fully committed mutation for ordered rolling autosave. */
   markDirty(reason: string): void {
+    this.initialBranchCheckpoint = undefined;
     this.closeAlternative = undefined;
     this.localWorkPending = true;
     // New author work supersedes any older cache-only retry.
@@ -705,6 +737,10 @@ export class WorkshopSessionPersistenceCoordinator {
       this.assertAcceptedWorkspace();
     } catch (error) {
       this.protectCurrentCheckpoint(error, reason);
+      return;
+    }
+    if (this.initialUnavailableReason) {
+      this.emitSessionSaveStatus({ sessionId: this.identity.sessionId, status: 'unsaved' });
       return;
     }
     if (this.currentCheckpointError) {
@@ -953,7 +989,8 @@ export class WorkshopSessionPersistenceCoordinator {
 
   async list(query?: string, signal?: AbortSignal): Promise<WorkshopSessionListData> {
     await this.initialize();
-    await this.flush();
+    // Opening a webview or the Sessions menu reads the list. The new cut already has a summary.
+    if (!this.unwrittenBranch()) { await this.flush(); }
     this.assertAcceptedWorkspace();
     const availability = this.store.availability();
     if (!availability.available) {
@@ -964,7 +1001,7 @@ export class WorkshopSessionPersistenceCoordinator {
         searchTruncated: false
       };
     }
-    const listed = await this.store.list(query, signal);
+    const listed = await this.store.list(query, signal, this.unwrittenBranch());
     return {
       availability,
       current: listed.current
@@ -983,11 +1020,11 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /** Recheck disk on webview load, even when the host initialized before Git sync. */
   async refreshNamedSession(
-    afterLoad?: (changed: boolean) => Promise<void>
+    afterLoad?: (changed: boolean, liveBranch?: boolean) => Promise<void>
   ): Promise<boolean> {
     return this.serializeNamedOperation(async () => {
       const changed = await this.refreshAssociatedNamedSession();
-      await afterLoad?.(changed);
+      await afterLoad?.(changed, !!this.unwrittenBranch());
       return changed;
     });
   }
@@ -1014,8 +1051,7 @@ export class WorkshopSessionPersistenceCoordinator {
 
   async openNamed(
     sessionId: string,
-    afterLoad?: () => Promise<void>,
-    purpose: 'reopen' | 'new-branch' = 'reopen'
+    afterLoad?: () => Promise<void>
   ): Promise<WorkshopSessionHydrateResult> {
     return this.serializeNamedOperation(async () => {
       this.requireWritableSession(sessionId);
@@ -1025,9 +1061,7 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       const result = await this.promoteNamedSession(persisted);
       await afterLoad?.();
-      // A newly created branch continues at its cut. A later saved-session Open or restore
-      // still offers its inherited sets, since the opening purpose is never persisted.
-      if (purpose === 'reopen') { this.recordHighlightRestoreOpening(); }
+      this.recordHighlightRestoreOpening();
       return result;
     });
   }
@@ -1312,81 +1346,42 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
-  /**
-   * Save the cut as an independent named checkpoint. The host opens it in a
-   * fresh Workshop room after the shared named-session operation completes.
-   */
-  async branchFrom(
-    cut: WorkshopRewindCut,
-    options: { title?: string } = {}
-  ): Promise<WorkshopBranchOutcome> {
-    // As for Rewind: a cut chosen against this room must not wait in line and
-    // then run against another one.
+  /** Capture the live room at the cut. The source remains installed in this slot. */
+  async branchFrom(cut: WorkshopRewindCut, sourceTitle?: string): Promise<WorkshopBranchOutcome> {
     if (this.isSessionOperationPending()) {
       throw new WorkshopRewindRefusedError('busy');
     }
-    return this.serializeNamedOperation(async () => {
-      const availability = this.store.availability();
-      if (!availability.available) {
-        throw new WorkshopSessionStoreUnavailableError(availability.reason);
-      }
-      // Branch requires a saved source so both sides remain available in Sessions.
-      const sourceSessionId = this.activeNamedSessionId;
-      if (!sourceSessionId) {
-        throw new WorkshopBranchRefusedError('unsaved-session');
-      }
-      // Only branch from changes already committed to the source.
-      if (this.localWorkPending || this.dirtyRevision > this.writtenRevision) {
-        throw new WorkshopBranchRefusedError('unsaved-changes');
-      }
-      const evaluation = this.session.evaluateRewindCut(cut);
-      if (!evaluation.ok) {
-        throw new WorkshopRewindRefusedError(evaluation.reason);
-      }
-      const accepted = this.acceptedNamedCheckpoint;
-      const requireIntactSource = () => this.requireIntactBranchSource(sourceSessionId, accepted);
-      await requireIntactSource();
-      const source = { sessionId: sourceSessionId, title: this.identity.title };
-      const live = await this.exportLiveRoom();
+    const revision = this.session.readRoomRevision();
+    return this.serializeSessionOperation(async () => {
+      // Provider setup may await. Validate the room and cut immediately before the coherent export.
+      const live = await this.exportLiveRoom(() => {
+        this.assertAcceptedWorkspace();
+        if (this.session.readRoomRevision() !== revision) {
+          throw new WorkshopRewindRefusedError('not-a-rest-point');
+        }
+        const evaluation = this.session.evaluateRewindCut(cut);
+        if (!evaluation.ok) {
+          throw new WorkshopRewindRefusedError(evaluation.reason);
+        }
+      });
+      const source = { sessionId: this.identity.sessionId, title: sourceTitle ?? this.identity.title };
       const branched = rewindWorkshopSession({ ...live, cut });
-      await requireIntactSource();
-      if (this.localWorkPending || this.dirtyRevision > this.writtenRevision) {
-        throw new WorkshopBranchRefusedError('unsaved-changes');
-      }
-      // The store writes atomically: a failed save leaves no branch file.
-      const saved = await this.store.saveNamed(workshopBranchCheckpoint({
+      const branch = workshopBranchCheckpoint({
         sessionId: this.idFactory(),
-        title: options.title === undefined
-          ? workshopBranchTitle(source.title)
-          : requireWorkshopSessionTitle(options.title),
+        title: workshopBranchTitle(source.title),
         now: normalizedIso(this.now()),
         timezone: this.time.exportState().timezone,
         summary: this.buildSummary(branched.workshop),
         workshop: branched.workshop,
         conversations: branched.conversations
-      }));
-      try {
-        await requireIntactSource();
-      } catch (error) {
-        this.outputChannel.appendLine(
-          `[WorkshopSessionPersistence] Branch saved but not opened ` +
-          `(source=${source.sessionId}, branch=${saved.sessionId}): ` +
-          this.errorMessage(error)
-        );
-        throw new WorkshopBranchNotOpenedError(
-          saved,
-          this.errorMessage(error),
-          error instanceof WorkshopBranchRefusedError ? error.reason : undefined
-        );
-      }
+      });
       this.outputChannel.appendLine(
-        `[WorkshopSessionPersistence] Room branched (source=${source.sessionId}, ` +
-        `branch=${saved.sessionId}, ` +
+        `[WorkshopSessionPersistence] Branch cut (source=${source.sessionId}, ` +
+        `branch=${branch.sessionId}, ` +
         `${describeWorkshopCut(cut, branched, live.conversations)})`
       );
       return {
-        source,
-        branch: saved,
+        source, branch,
         summary: branched.summary,
         composerRestore: branched.composerRestore,
         widgetRestore: branched.widgetRestore
@@ -1394,29 +1389,27 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
-  /**
-   * Branch's proof that its source file still holds this room. The named
-   * association and clean revisions describe the live room, not the disk:
-   * Git or another process may have deleted, corrupted or replaced the file
-   * since the room accepted it.
-   */
-  private async requireIntactBranchSource(
-    sessionId: string,
-    accepted: WorkshopPersistedSessionV2 | undefined
-  ): Promise<void> {
-    let latest: WorkshopPersistedSessionCheckpointDecodeResult | undefined;
-    try {
-      latest = await this.readNamedCheckpoint(sessionId);
-    } catch {
-      this.outputChannel.appendLine(`[WorkshopSessionPersistence] Branch source unreadable (id=${sessionId})`);
-      throw new WorkshopBranchRefusedError('source-changed');
+  /** Initialize a newly reserved slot from the cut, bypassing rolling restore and first-room seeding. */
+  installBranch(branch: WorkshopPersistedSessionV2): Promise<WorkshopSessionHydrateResult> {
+    if (this.initializePromise) {
+      return Promise.reject(new Error('A Workshop branch needs a fresh destination room.'));
     }
-    if (!latest || accepted?.sessionId !== sessionId || !hasSameWorkshopCheckpoint(latest.session, accepted)) {
-      this.outputChannel.appendLine(
-        `[WorkshopSessionPersistence] Branch source ${latest ? 'changed' : 'missing'} on disk (id=${sessionId})`
-      );
-      throw new WorkshopBranchRefusedError('source-changed');
-    }
+    const availability = this.acceptWorkspace();
+    this.initializePromise = this.hydrate(branch).then(result => {
+      this.initialized = true;
+      this.localWorkPending = true;
+      this.initialBranchCheckpoint = branch;
+      this.emitSessionSaveStatus({ sessionId: branch.sessionId, status: 'unsaved' });
+      // A normal edit or lifecycle flush will write this slot. Branch itself writes nothing.
+      if (availability.available) { this.dirtyRevision += 1; }
+      return result;
+    });
+    return this.initializePromise;
+  }
+
+  private unwrittenBranch(): WorkshopPersistedSessionV2 | undefined {
+    return this.initialBranchCheckpoint?.sessionId === this.identity.sessionId
+      ? this.initialBranchCheckpoint : undefined;
   }
 
   /**
@@ -1471,13 +1464,14 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /** Both halves of the live room, exactly as a checkpoint captures them. */
-  private async exportLiveRoom(): Promise<{
+  private async exportLiveRoom(beforeCapture?: () => void): Promise<{
     workshop: WorkshopSessionStateV1;
     conversations: WorkshopRetainedArchiveEntry[];
   }> {
     // Assistant generation setup may await. It must settle before either half
     // of the coherent snapshot is read.
     await this.ensureAssistantReady?.();
+    beforeCapture?.();
     const workshop = this.session.exportCommittedState();
     const targets = this.exportTargets(workshop);
     const conversations = targets.length > 0
@@ -1873,7 +1867,7 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /**
-   * The room-replacement transaction New, Open, Rewind and Branch share (ADR
+   * The room-replacement transaction New, Open and Rewind share (ADR
    * 2026-09-30, Sprint 03 kickoff decision 1). `replace` prepares, installs
    * and durably writes the new room. Any failure restores the prior room over
    * its still-live conversations; the conversations the new room superseded
@@ -2077,6 +2071,7 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   private emitSessionSaveStatus(event: WorkshopSessionSaveStatus): void {
+    if (event.status === 'saved') { this.initialBranchCheckpoint = undefined; }
     this.lastSessionSaveStatus = { ...event };
     this.sessionSaveStatusListeners.forEach((listener) => listener({ ...event }));
   }
@@ -2092,9 +2087,7 @@ export class WorkshopSessionPersistenceCoordinator {
    */
   private assertAcceptedWorkspace(): void {
     if (this.workspaceChangedSinceLoad()) {
-      throw new Error(
-        'The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.'
-      );
+      throw new WorkshopWorkspaceChangedError();
     }
   }
 

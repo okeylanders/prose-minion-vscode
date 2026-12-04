@@ -59,6 +59,13 @@ describe('the shipped help reference', () => {
     expect(result.content!.indexOf(sections[0])).toBeLessThan(result.content!.indexOf(sections[2]));
   });
 
+  it.each(['Claude account', 'OpenAI key', 'BYOK'])('finds the OpenRouter BYOK guide through help.search for %s', async (query) => {
+    const { capability } = await realReference();
+    const result = await capability.fulfill({ capability: 'help.search', query });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('- overview#using-your-openai-or-claude-account · Using your OpenAI or Claude account');
+  });
+
   it('finds and reads the measure instructions by their stable section id', async () => {
     const { reference, capability } = await realReference();
     const index = (await reference.load())!.sections;
@@ -122,6 +129,19 @@ describe('the shipped help reference', () => {
     expect(result.content).toContain('**Don’t ask again for these highlights** to skip future prompts for the offered sets');
     expect(result.content).toContain('New sets you keep can still appear in a future restore prompt.');
     expect(result.content).toContain('**Show** remains available on each saved reply.');
+  });
+
+  it('finds help on choosing a configured highlight target and showing its saved marks', async () => {
+    const { capability } = await realReference();
+    const id = 'workshop#highlight-passages-in-a-configured-file';
+    const search = await capability.fulfill({ capability: 'help.search', query: 'highlight passages in a configured file' });
+    expect(search.content).toContain(id);
+    const read = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(read.status).toBe('success');
+    expect(read.content).toContain('even when the file is closed or the room has no excerpt');
+    expect(read.content).toContain('A **Selected Text** pill can show the persona *what* to look for');
+    expect(read.content).toContain('**Show** opens the file if needed');
+    expect(read.content).toContain('**Clear** removes that set’s marks');
   });
 
   it('finds and reads how to ask a Workshop persona about current file Problems', async () => {

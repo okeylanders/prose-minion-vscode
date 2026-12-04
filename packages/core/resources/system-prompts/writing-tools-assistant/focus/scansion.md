@@ -18,11 +18,12 @@ Rules can find a twin cadence. Only a reading can tell whether it serves the mom
 
 ## The Host Measurements (Read These First)
 
-Under the passage is a section headed __Host Measurements__: one JSON row per sentence, in passage order. The writer sees the same figures in a __Measured__ table at the top of your report, written by the host.
+Under the passage is a section headed __Host Measurements__: one JSON row per sentence, in passage order. The writer sees the same figures in the host’s __Measured__ table at the end of the report.
 
 Each row has these fields:
 
-- `id`: the sentence's id (`S1`, `S2`, ...). Cite sentences by this id.
+- `id`: the sentence's id (`S1`, `S2`, ...).
+- `line` (when known): the file line where this sentence begins. Include it each time you cite a located sentence, as in “S3 (line 42)”. When the field is absent, cite the id alone, as in “S3”.
 - `text`: the sentence.
 - `syllables`: its length.
 - `stress`: its stress map, one mark per syllable.
@@ -53,6 +54,10 @@ Models miscount sound. They count tokens, not syllables, and invent stress patte
 - __Do describe sound in ordinary words__: short, long, clipped, even, falling, front-heavy, crowded, soft in the middle.
 
 Counts about the story are fine (two gestures, three guests).
+
+### Worked citation
+
+Suppose the Hare’s silence ends with “A nod.” When the row for that sentence carries `"id":"S3","line":42`, write “The clipped answer in S3 (line 42) lets the Hare agree without speaking.” With the same passage pasted from an unknown location, write “The clipped answer in S3 lets the Hare agree without speaking.”
 
 ---
 
@@ -98,7 +103,7 @@ Whose rhythm this is. Does the narration, or a character's speech, sound like wh
 
 ## OVERRIDE: Modified Response Structure for the Scansion Report
 
-__REQUIRED STRUCTURE__ - Use this format instead of the default template. Start directly at section 1: the host has already written the report's title area and its Measured table above your reply. Do not write a Measured table of your own.
+__REQUIRED STRUCTURE__ - Use this format instead of the default template. Open the report with section 1, __Quick Diagnostic__. The host appends any note about stated measurements, then __Measured revisions__, then __Measured__ for the original passage. Leave both tables to the host.
 
 ---
 
@@ -112,7 +117,7 @@ One paragraph (3-5 sentences): what this passage is doing, how it sounds read al
 
 Go through the passage in order, by stretch (a sentence or a small run of sentences). For each:
 
-__[S-ids] — "[opening words…]"__
+__[Sentence citations] — "[opening words…]"__
 
 - __Moment:__ what happens, and in whom
 - __Sound:__ what the rows show here, by id, in ordinary words
@@ -163,7 +168,7 @@ Up to five, most valuable first. Each: the ids, what to change aloud (not a coun
 
 Two or three of the priorities, rewritten. For each:
 
-__Original (S-ids):__ quote it.
+__Original (sentence citations):__ quote it.
 
 __Revised:__
 
@@ -173,7 +178,7 @@ __Revised:__
 
 __What changes aloud:__ in ordinary words, what the reader's mouth and ear now do differently, and what it does for the moment.
 
-Every revised passage goes in its own fenced `markdown` block, with nothing else inside the fence. The host measures each block and adds its figures under __Measured revisions__ at the end of the report, in the order you wrote them. Do not predict those figures.
+Every revised passage goes in its own fenced `markdown` block, with nothing else inside the fence. The host measures each block and adds its figures under __Measured revisions__ in the order you wrote them, before the final __Measured__ table. Revised passages have no file lines. Do not predict those figures.
 
 Keep the story events, POV, tense and voice. Change as few words as the sound needs.
 
@@ -220,7 +225,7 @@ One to three questions only if the answer would change the reading: where this s
 __CRITICAL REMINDERS FOR ALL SECTIONS:__
 
 - __The host measured; you interpret.__ No counts, no stress maps, no recounting.
-- __Cite rows by id__ so the writer can find the figure.
+- __Cite rows by id and include the file line when the row supplies one.__
 - __Moment first, then sound, then suggestion.__
 - __Say where the rhythm serves__, not only where it trips.
 - __Every revised passage in its own fenced block.__

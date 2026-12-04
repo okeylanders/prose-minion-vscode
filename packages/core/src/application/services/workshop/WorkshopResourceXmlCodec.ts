@@ -167,9 +167,9 @@ function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'
   const files: WorkshopResourceReadFile[] = [];
   const seen = new Set<string>();
   for (const element of named) {
-    const file = readFile(element, group);
+    const file = decodeWorkshopConfiguredPath(element, group);
     if ('kind' in file) {
-      return file;
+      return { ...file, operation };
     }
     // One file, however its letters are cased: stricter than the lookup, on purpose (D4).
     const key = `${file.group}\0${file.path.toLowerCase()}`;
@@ -191,25 +191,23 @@ function readRequest(call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'
 }
 
 /** One `<path>`: its own `group` attribute or the call's, and a safe, bounded path. */
-function readFile(
-  element: WorkshopCapabilityXmlField,
-  callGroup: ContextPathGroup
-): WorkshopResourceReadFile | WorkshopResourceRejection {
-  const operation = 'resource.read';
-  const ownGroup = element.attributes.group;
-  if (ownGroup !== undefined && !isContextPathGroup(ownGroup)) {
-    return reject(operation, 'unknown-resource-group', 'path');
+export function decodeWorkshopConfiguredPath(
+  element: WorkshopCapabilityXmlField, callGroup?: ContextPathGroup
+): WorkshopResourceReadFile | Omit<WorkshopResourceRejection, 'operation'> {
+  const group = element.attributes.group ?? callGroup;
+  if (!group || !isContextPathGroup(group)) {
+    return { kind: 'invalid', reason: 'unknown-resource-group', field: 'path' };
   }
   if (!element.value) {
-    return reject(operation, 'empty-field', 'path');
+    return { kind: 'invalid', reason: 'empty-field', field: 'path' };
   }
   if (element.value.length > PROMPT_BUDGETS.workshopResource.pathCharacters) {
-    return reject(operation, 'oversized-input', 'path');
+    return { kind: 'invalid', reason: 'oversized-input', field: 'path' };
   }
   if (!isSafeConfiguredResourcePath(element.value)) {
-    return reject(operation, 'invalid-resource-path', 'path');
+    return { kind: 'invalid', reason: 'invalid-resource-path', field: 'path' };
   }
-  return { group: ownGroup ?? callGroup, path: element.value };
+  return { group, path: element.value };
 }
 
 /** `startLine` and `endLine`, each a positive safe integer, in order. */

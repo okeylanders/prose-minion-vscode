@@ -64,6 +64,7 @@ import {
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
+  WorkshopLiveRoomSearchReader,
   WorkshopSavedSessionTodoStore,
   ProjectMemoryStore,
   ProjectMemoryLibrary,
@@ -113,6 +114,7 @@ import {
   liveCatalogReasoning,
   LightboxSetSourcePayload,
   CoreServices,
+  AssistantExcerptSourceFinder,
   WindowServices,
   WORKSHOP_CONVERSATION_BEHAVIOR_SETTING,
   WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
@@ -582,6 +584,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Session-derived callbacks capture exactly one room. The stores, provider, and
   // project resources above remain window-owned (ADR 2026-11-25 D1–D4).
   const windowServices: WindowServices = {
+    assistantExcerptFinder: new AssistantExcerptSourceFinder(contextResourceResolver, platform.fileSystem, outputChannel),
     assistantToolService,
     hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
@@ -678,7 +681,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // consumers: the persona capability factory, project memory's provenance,
     // and, through its CoreServices field, the Bookmarks screen's read-only
     // routes (ADR 2026-11-05 D8); no handler constructs it. Its bookmarks
-    // operation alone also reads the open room's bookmarks, through a
+    // operation also reads the open room's bookmarks, through a
     // read-only port over the session's full ledger, in the room's own
     // timezone (ADR 2026-11-05 D1).
     const workshopTranscriptRecallService = new WorkshopTranscriptRecallService(
@@ -686,6 +689,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopSessionPersistenceCoordinator,
       outputChannel,
       {
+        liveSearch: new WorkshopLiveRoomSearchReader(
+          workshopSessionService, () => workshopSessionPersistenceCoordinator.openRoomIdentity().sessionId
+        ),
         liveRoom: new WorkshopLiveRoomBookmarkReader(
           workshopSessionService,
           () => workshopSessionTimeService.exportState().timezone
@@ -734,7 +740,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopHistoryPorts,
       { scan: projectFolderScan, checker: contextPathChecker },
       { intake: fileAuthority, reader: workshopProblemsReader },
-      windowServices.workshopMeasures
+      windowServices.workshopMeasures,
+      projectScopeFiles
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -949,13 +956,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const sendSelection = (
     target: 'assistant' | 'dictionary',
-    payload: { text: string; uri: vscode.Uri; relativePath: string },
+    payload: NonNullable<ReturnType<typeof getSelectionPayload>>,
     autoRun?: boolean
   ) => {
     proseToolsViewProvider?.sendSelectionToWebview({
       text: payload.text,
       sourceUri: payload.uri.toString(),
       relativePath: payload.relativePath,
+      ...payload.lineRange,
       target,
       autoRun
     });

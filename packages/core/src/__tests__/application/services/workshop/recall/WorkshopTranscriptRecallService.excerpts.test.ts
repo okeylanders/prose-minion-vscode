@@ -22,6 +22,7 @@ import type {
   WorkshopRecallTurnRange
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 import type { WorkshopRecallReadDetail } from '@shared/types/workshopCapabilities';
+import { workshopSessionSearchIndexFileName } from '@/infrastructure/storage/WorkshopSessionSearchIndexV1';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { countWords } from '@/utils/textUtils';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
@@ -204,36 +205,43 @@ describe('transcript.catalog <match> disclosure and exhaustiveness', () => {
   });
 
   it('counts every match across more sessions than it lists, and never lists the live room', async () => {
-    const fs = new MemoryFileSystem();
-    let last: SavedRecallRoom | undefined;
-    for (let take = 1; take <= 55; take += 1) {
-      const decoy = take % 18 === 0;
-      last = await saveRecallRoom(`Chapter ${decoy ? '6.8' : '6.7'} take ${take}`, (session, advance) => {
+    const window = PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow;
+    const total = window + 4;
+    const decoys = new Set([2, 5, total - 1]);
+    const saveTake = (take: number) => saveRecallRoom(`Chapter ${decoys.has(take) ? '6.8' : '6.7'} take ${take}`,
+      (session, advance) => {
         advance(take * 60_000);
         session.setSessionScope('open');
-      }, { fs, idPrefix: `take-${take}` });
+      }, { idPrefix: `take-${take}` });
+    const room = await saveTake(1);
+    // Each real save creates its own named file and index. Gather these into
+    // one store without making every fixture save scan every preceding take.
+    for (let take = 2; take <= total; take += 1) {
+      const saved = await saveTake(take);
+      const file = namedFile(saved, saved.savedSessionId);
+      for (const path of [file, workshopSessionSearchIndexFileName(file)]) {
+        room.fs.files.set(path, saved.fs.files.get(path)!);
+      }
     }
-    const room = last!;
     const reads = jest.spyOn(room.store, 'readNamed');
-    const catalogSessions = PROMPT_BUDGETS.workshopTranscriptRecall.catalogSessions;
 
     const result = cataloged(await recallOver(room).catalog({ match: 'chapter-6-7' }));
 
-    // 55 sessions, three of them 6.8 decoys: 52 match, past the 50-session cap.
-    expect(result.matchingSessions).toBe(52);
-    expect(result.sessions).toHaveLength(catalogSessions);
-    expect(result.sessions[0].title).toBe('Chapter 6.7 take 55');
+    // Three decoys leave one matching session beyond the shared window.
+    expect(result.matchingSessions).toBe(window + 1);
+    expect(result.sessions).toHaveLength(window);
+    expect(result.sessions[0].title).toBe(`Chapter 6.7 take ${total}`);
     expect(titles(result).every((title) => title.startsWith('Chapter 6.7 '))).toBe(true);
     expect(renderWorkshopRecallCatalog(result, { now: NOW }))
-      .toContain(`Showing ${catalogSessions} of 52 matching sessions; the rest are older.`);
+      .toContain(`Showing ${window} of ${window + 1} matching sessions. 1 omitted.`);
     expect(reads).not.toHaveBeenCalled();
 
     // The newest match becomes the live room: it is never listed, nor counted.
     await room.coordinator.openNamed(result.sessions[0].sessionId);
     const live = cataloged(await recallOver(room).catalog({ match: 'chapter-6-7' }));
-    expect(live.matchingSessions).toBe(51);
-    expect(titles(live)).not.toContain('Chapter 6.7 take 55');
-    expect(live.sessions[0].title).toBe('Chapter 6.7 take 53'); // take 54 is a 6.8 decoy
+    expect(live.matchingSessions).toBe(window);
+    expect(titles(live)).not.toContain(`Chapter 6.7 take ${total}`);
+    expect(live.sessions[0].title).toBe(`Chapter 6.7 take ${total - 2}`);
   });
 });
 

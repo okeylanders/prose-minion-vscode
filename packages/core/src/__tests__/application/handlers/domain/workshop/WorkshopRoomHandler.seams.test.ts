@@ -121,7 +121,9 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_CLEAR_HIGHLIGHTS)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_ANSWER_HIGHLIGHT_PROMPT)).toBe(true);
     expect(router.hasHandler(MessageType.WORKSHOP_SET_MODEL_PIN)).toBe(true);
-    expect(router.handlerCount).toBe(115);
+    expect(router.hasHandler(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_FIND_IN_CHAT)).toBe(true);
+    expect(router.handlerCount).toBe(117);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {

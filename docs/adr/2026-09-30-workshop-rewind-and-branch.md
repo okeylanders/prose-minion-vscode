@@ -8,14 +8,14 @@
 
 ## Multi-tab amendment
 
-With independent Workshop editors, **Branch from here** still requires a saved source and writes an automatically named branch from the selected turn. After that write succeeds, a new tab opens the saved branch. The destination owns its rolling checkpoint and any draft restored by the cut. The source keeps its named file, history, and draft. Rewind continues to act in the current room. This supersedes the single-tab promotion described below. [Workshop tab ownership](2026-11-25-workshop-tabs.md)
+**2026-12-03, B1 and B2.** Branch opens the live cut in a fresh, unsaved Workshop tab. The operation writes no file. The destination owns its session, private rolling slot and any restored draft. This amendment supersedes the saved-source and named-branch procedures in the historical sprint notes below. [Workshop tab ownership](2026-11-25-workshop-tabs.md)
 
 ## Context
 
 Writers want two per-bubble actions in the Workshop thread:
 
 - **Rewind to here.** Return the room to the chosen point and remove everything after it.
-- **Branch from here.** From a saved session, open a new session that starts from exactly that point. An unsaved room is asked to save first.
+- **Branch from here.** Open a fresh unsaved tab at that point from a saved or unsaved session.
 
 The visible thread is not the whole room. Per ADR 2026-07-24 §1, a room is one ordered ledger (`WorkshopSessionService.turns`) plus an independent retained provider history per participant: the host, each persona guest and each tool sidecar (`ConversationManager`). The ledger is canonical. Each history is an append-only projection of it, specialized by reader:
 
@@ -185,35 +185,19 @@ Rewind is a coordinator session operation, serialized behind queued autosaves an
 7. Write the cut room durably before reporting success, as New and Open do: an unnamed room writes `current.json`; an associated named room writes its named file through the identity-checked update, then schedules the rolling mirror. A failure before the durable write completes restores the prior room. (Amended at Sprint 02 kickoff; the original step marked the room dirty and left the write to autosave, which left no write failure to roll back. See [Sprint 02 kickoff decisions](#sprint-02-kickoff-decisions), item 5.)
 8. Post session state, the action result, and any degradation notice. For a writer-bubble rewind, also post `WORKSHOP_COMPOSER_DRAFT_RESTORED`.
 
-On any failure, `restoreRollback` reinstates the prior room untouched. Rewind on a named room is deliberately destructive to that named file's future. The confirm copy points the writer to Branch when they want to keep both.
+On any failure, `restoreRollback` reinstates the prior room untouched. Rewind on a named room is deliberately destructive to that named file's future. The confirmation offers “Branch in new tab instead”. It invokes the same operation as Branch from here (§7).
 
 Reading the JSON from disk is equivalent in shape, but it races the autosave queue and named-checkpoint authority. The live export is the same data without that race.
 
 Rewind is also cheap to run. A cut history is a byte-identical prefix of what was sent before, so the first post-rewind request can reuse the provider prompt cache when the provider offers it.
 
-### 7. Branch is Save-as-new of a cut room, then Open
+### 7. Branch installs the live cut in an unsaved tab
 
-Branch is a coordinator session operation:
-
-1. Refuse while a run is active or persistence is unavailable, and re-check rewindability.
-2. **Require a saved source.** Branch is available only in a room associated with a named session. An unnamed room's only durable copy is `current.json`, which opening the branch would overwrite.
-   - The webview does not send the request for an unnamed room. It shows a popup explaining that the session must be saved before branching, with a "Save session…" action that opens the existing Save modal.
-   - After saving, the writer clicks Branch again. Nothing is saved automatically.
-   - The host refuses an unnamed-room request anyway, with the same explanation, so a stale webview cannot bypass the rule.
-3. Queued autosaves complete first, via `serializeSessionOperation`, so the associated named file is current on disk. A named room whose latest autosave did not land is refused: Branch never writes the source, so it cannot flush that work either (Sprint 03 kickoff).
-   - **The source file must still hold this room.** Branch reads it back and compares it with the checkpoint the room accepted. A missing, unreadable or replaced file is refused before anything is written (PR #120 review F-01). Git or another process can change the file while the room is open, and the association alone cannot show that.
-4. Export and transform exactly as in §6.
-5. Build a new persisted session:
-   - fresh `sessionId` and timestamps;
-   - a fresh temporal start in the source's timezone, with no persona notices;
-   - title `"<source title> — branch"`, incrementing a trailing branch suffix to `"— branch 2"`, `"— branch 3"`, and so on for nested branches (renamable; the store keeps file names collision-free, and a long source title is trimmed to fit the title limit);
-   - summary rebuilt from the cut aggregate.
-   Write it with the existing named `saveNamed` path. The store writes atomically, so a failure here leaves no branch file and changes nothing.
-6. Read the branch back from its file and promote it into the live room through the named-session promotion that Open uses, on the shared room-replacement transaction (Sprint 03 kickoff, item 1). A failure here restores the prior room; the branch stays on disk as an openable named session, and the result says so.
-   - The source is proved again at the commit of the rolling write, after the new `current.json` is written to a temporary file and immediately before the atomic rename, through the store's `beforeCommit` seam. This covers a change at any point after the first check, including during the mirror's own reads and writes. If the source changed, the temporary file is removed, `current.json` keeps the room, the prior room is restored, and the result asks the writer to keep this room before opening the branch.
-7. Post session state and a result naming both sessions. A writer-bubble branch is an edit in the branch: the composer is re-seeded, or a widget message's released config reopens in its widget.
-
-The source session is never modified by Branch. Branch lineage (`branchedFrom`) is not persisted in v1. See Follow-ups.
+1. Bind a fresh destination slot in the source editor group at the gesture, before the first await. Serialize the source operation and check its room revision, run state and cut eligibility. Recheck the source’s accepted workspace after assistant setup, immediately before export. The reserved native tab verifies the window’s root list again before acquiring the destination slot. Release a provisional destination on failure.
+2. Export the live room and transform it with `rewindWorkshopSession` (§5). Saved, unnamed and memory-only rooms use this same path. Branch has no named-file read, write or claim.
+3. Assign a fresh session identity and temporal start. Keep the source timezone, cut history, working set, pin and routing cache key. Drop named-file identity and source-specific ownership. Label the destination “<source title> — branch, unsaved”.
+4. Install the cut in that slot and focus the new editor. Send a restored writer draft or released widget only to that room. The source retains its history, held search results, claims and composer. An installation failure leaves the source intact.
+5. Ordinary tab checkpoint, close and reopen rules apply to the destination. With zero or several roots the room stays in memory. An explicit Save can promote it to a named session.
 
 ### 8. Why this is not the fork ADR 2026-07-25 rejected
 
@@ -244,12 +228,12 @@ The epic proposed these product decisions and confirmed them through its sprints
 | # | Decision | Accepted as |
 |---|---|---|
 | D1 | Writer-bubble semantics | A writer-bubble action cuts to *before* the message (§1). Its text and one-shot attachments return to the composer. A widget commit's message reopens its widget on the released config instead (Sprint 03 kickoff, item 3). |
-| D2 | Branching from an unnamed room | Not allowed. The webview shows a "Save before branching" popup whose "Save session…" opens the Save modal, and the writer branches again after saving. The host refuses with "Save this session before branching." (§7) |
-| D3 | Branch title | `"<source title> — branch"`, renamable afterwards. Nested branches increment the trailing suffix (`"— branch 2"`, `"— branch 3"`, …); repeated trailing `"— branch"` suffixes count toward that number. A long source title is trimmed so the suffix fits. |
-| D4 | Confirmation | Rewind confirms, naming how many turns go and that the excerpt and context stay current. Branch does not confirm, because it is non-destructive. |
+| D2 | Branching from an unnamed room | Open an unsaved cut in a new tab from any source (§7). |
+| D3 | Branch title | “<source title> — branch, unsaved” identifies the new room. |
+| D4 | Confirmation | Rewind confirms the cut and offers “Branch in new tab instead”. Branch opens the new room directly. |
 | D5 | Legacy sessions | Exact from the reopen point onward through baseline marks (§3). Earlier turns show a disabled action with the reason "Saved before rewind support". No backfill heuristic. |
 | D6 | Standing prose directives | Neither action crosses the latest directive change in v1 (§4, the directive floor). |
-| D7 | Persistence unavailable | Rewind follows New-session availability. Branch is disabled, and each action says why: "Rewind needs …" or "Branch needs …", a single-root workspace or an open workspace folder. |
+| D7 | Persistence unavailable | Rewind follows New-session availability. Branch opens an in-memory tab under the tabs ADR D3b. |
 
 ## Sprint 01 implementation findings
 

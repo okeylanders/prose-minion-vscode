@@ -83,6 +83,8 @@ const WORKSHOP_TODO_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTodoHandler.ts';
 const WORKSHOP_BOOKMARK_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopBookmarkHandler.ts';
+const WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopFindInChatHandler.ts';
 const WORKSHOP_EARLIER_TURNS_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEarlierTurnsHandler.ts';
 const WORKSHOP_REACTION_HANDLER_OWNER =
@@ -171,6 +173,7 @@ const WORKSHOP_ROUTE_OWNERS = [
       'WORKSHOP_ADD_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_FILE',
       'WORKSHOP_REMOVE_CONTEXT_ATTACHMENT',
+      'WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS',
       'WORKSHOP_UPDATE_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_RESOURCES',
       'WORKSHOP_ATTACH_MESSAGE_RESOURCES',
@@ -242,6 +245,11 @@ const WORKSHOP_ROUTE_OWNERS = [
     owner: WORKSHOP_BOOKMARK_HANDLER_OWNER,
     registration: 'direct',
     messageTypes: ['WORKSHOP_REQUEST_TURN_PREVIEW']
+  },
+  {
+    owner: WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_FIND_IN_CHAT']
   },
   {
     // A read (ADR 2026-11-17 D4): it writes nothing and joins no gate.
@@ -521,6 +529,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopExcerptScopeHandler',
   'WorkshopCreativeVariationsHandler',
   'WorkshopEarlierTurnsHandler',
+  'WorkshopFindInChatHandler',
   'WorkshopEditOfferHandler',
   'WorkshopFileEditHandler',
   'WorkshopGesturePlaygroundHandler',
@@ -1221,7 +1230,7 @@ const WORKSHOP_LEGACY_OWNERSHIP_EXCEPTIONS:
 /** Session recall (ADR 2026-10-05): everything under it is capability code. */
 const WORKSHOP_RECALL_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'recall');
 const WORKSHOP_RECALL_MODULES = [
-  'WorkshopLiveRoomBookmarks.ts',
+  'WorkshopLiveRoomBookmarks.ts', 'WorkshopLiveRoomSearch.ts', 'WorkshopRecallRoomSearch.ts',
   'WorkshopRecallBookmarkList.ts',
   'WorkshopRecallBookmarkPage.ts',
   'WorkshopRecallBookmarkPager.ts',
@@ -1246,6 +1255,7 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',
   'WorkshopRecallTime.ts',
+  'WorkshopRecallTodoCorpus.ts',
   'WorkshopRecallTodoList.ts',
   'WorkshopRecallTodosOperation.ts',
   'WorkshopTranscriptRecallCapability.ts',
@@ -1268,7 +1278,7 @@ const RECALL_FORBIDDEN_MODULE = /(?:^|\/)(?:WorkshopRoomFrameRenderer|WorkshopTh
  * 2026-11-05 D1): recall never imports the session aggregate, or the host's
  * side of the port, even as a type.
  */
-const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader)$/;
+const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomSearchReader)$/;
 
 /**
  * Project memory's read path (ADR 2026-11-04 D10, D12, D13): capability
@@ -2070,8 +2080,10 @@ describe('architectural boundaries', () => {
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
     // The port itself is types only: it can carry no behavior into recall.
     expect(imports
-      .filter(({ file, typeOnly }) => file.endsWith('WorkshopLiveRoomBookmarks.ts') && !typeOnly)
+      .filter(({ file, typeOnly }) => /WorkshopLiveRoom(?:Bookmarks|Search)\.ts$/.test(file) && !typeOnly)
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    expect(collectSourceFiles(SRC_ROOT).filter(file =>
+      /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Each module stays under 500 lines.
     expect(recallFiles.filter((file) => fs.readFileSync(file, 'utf8').split('\n').length > 500)
       .map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
@@ -2542,11 +2554,13 @@ describe('architectural boundaries', () => {
     // Reading a sent attachment and opening its current file are both direct.
     // Highlight questions can be answered while the originating Workshop run is waiting.
     // Room Controls adds the session model pin mutation.
-    expect(expectedOwnerPairs).toHaveLength(115);
+    // Everyday Conveniences round three adds Remove all room context as one mutation.
+    // Find in Chat reads the open room directly.
+    expect(expectedOwnerPairs).toHaveLength(117);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(59);
+      .toHaveLength(60);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(56);
+      .toHaveLength(57);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3257,6 +3271,7 @@ describe('architectural boundaries', () => {
       'creativeVariations.ts',
       'editOffers.ts',
       'fileEdits.ts',
+      'findInChat.ts',
       'gesturePlayground.ts',
       'highlights.ts',
       'index.ts',

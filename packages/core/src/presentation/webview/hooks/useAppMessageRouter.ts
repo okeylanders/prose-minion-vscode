@@ -85,6 +85,8 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
   return {
     [MessageType.RECENT_WORKSHOP_SESSIONS_RESULT]: deps.recentSessions.receive,
     [MessageType.UNSAVED_WORKSHOP_SESSIONS_RESULT]: deps.unsavedSessions.receive,
+    [MessageType.ASSISTANT_EXCERPT_FILE_REPLY]: msg => selection.filePicker.handleReply(msg),
+    [MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT]: msg => selection.handleFoundSource(msg),
     [MessageType.SELECTION_UPDATED]: (msg) => selection.handleSelectionUpdated(msg, setActiveTab),
     [MessageType.SELECTION_DATA]: (msg) => selection.handleSelectionData(msg, setActiveTab, context.setContextText),
     [MessageType.ANALYSIS_RESULT]: (msg) => {

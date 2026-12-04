@@ -1,14 +1,15 @@
 /**
- * useSelection - Domain hook for selection and paste operations
- *
- * Manages selected text state, dictionary injection, and paste button handlers.
+ * useSelection - editor selections, pasted excerpts and dictionary injection.
  */
 
 import * as React from 'react';
+import { useAssistantExcerptFile } from './useAssistantExcerptFile';
 import { useVSCodeApi } from '../useVSCodeApi';
 import { usePersistedState } from '../usePersistence';
 import { MessageType, SelectionTarget, TabId } from '@shared/types';
-import { SelectionUpdatedMessage, SelectionDataMessage } from '@messages';
+import { countWords } from '@/utils/textUtils';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import type { AssistantExcerptSourceResultMessage, AssistantExcerptSource, SelectionDataMessage, SelectionUpdatedMessage } from '@messages';
 
 export interface DictionaryInjection {
   word?: string;
@@ -19,246 +20,224 @@ export interface DictionaryInjection {
   timestamp: number;
 }
 
-export interface SelectionState {
+export interface SelectionPersistence {
   selectedText: string;
-  selectedSourceUri: string;
-  selectedRelativePath: string;
+  excerptSource?: AssistantExcerptSource;
+  sourceFound?: boolean;
+}
+
+export interface SelectionState extends SelectionPersistence {
+  filePicker: ReturnType<typeof useAssistantExcerptFile>;
   dictionaryInjection: DictionaryInjection | null;
+  findingSource: boolean;
+  sourceChoices?: AssistantExcerptSourceResultMessage['payload'];
 }
 
 export interface SelectionActions {
   handleSelectionUpdated: (message: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => void;
   handleSelectionData: (message: SelectionDataMessage, onTabChange: (tab: TabId) => void, onContextSet?: (context: string) => void) => void;
   requestSelection: (target: SelectionTarget) => void;
-  /** Request selection to verify against pasted text - only applies source if match */
-  requestSelectionVerify: (pastedText: string) => void;
+  requestSelectionVerify: (completeExcerpt: string) => void;
   handleDictionaryInjectionHandled: () => void;
   setSelectedText: (text: string) => void;
-  setSelectedSourceUri: (uri: string) => void;
-  setSelectedRelativePath: (path: string) => void;
-}
-
-export interface SelectionPersistence {
-  selectedText: string;
-  selectedSourceUri: string;
-  selectedRelativePath: string;
+  clearExcerptSource: () => void;
+  handleFoundSource: (message: AssistantExcerptSourceResultMessage) => void;
+  chooseFoundSource: (place?: AssistantExcerptSource) => void;
 }
 
 export type UseSelectionReturn = SelectionState & SelectionActions & { persistedState: SelectionPersistence };
 
-/**
- * Custom hook for managing selection and paste operations
- *
- * @example
- * ```tsx
- * const selection = useSelection();
- *
- * // Handle selection messages
- * useMessageRouter({
- *   [MessageType.SELECTION_UPDATED]: (msg) => selection.handleSelectionUpdated(msg, setActiveTab),
- *   [MessageType.SELECTION_DATA]: (msg) => selection.handleSelectionData(msg, setActiveTab, context.setContextText),
- * });
- *
- * // Use in AnalysisTab
- * <AnalysisTab
- *   selectedText={selection.selectedText}
- *   selectedRelativePath={selection.selectedRelativePath}
- *   selectedSourceUri={selection.selectedSourceUri}
- *   onRequestSelection={selection.requestSelection}
- * />
- * ```
- */
+function sourceFromSelection({
+  sourceUri: uri, relativePath: displayPath, startLine, endLine
+}: Pick<SelectionDataMessage['payload'], 'sourceUri' | 'relativePath' | 'startLine' | 'endLine'>): AssistantExcerptSource | undefined {
+  if (!uri || !displayPath) { return undefined; }
+  return { uri, displayPath, startLine, endLine };
+}
+
 export const useSelection = (): UseSelectionReturn => {
   const vscode = useVSCodeApi();
-  const persisted = usePersistedState<{
-    selectedText?: string;
+  const persisted = usePersistedState<Partial<SelectionPersistence> & {
     selectedSourceUri?: string;
     selectedRelativePath?: string;
   }>();
-
-  const [selectedText, setSelectedText] = React.useState<string>(persisted?.selectedText ?? '');
-  const [selectedSourceUri, setSelectedSourceUri] = React.useState<string>(persisted?.selectedSourceUri ?? '');
-  const [selectedRelativePath, setSelectedRelativePath] = React.useState<string>(
-    persisted?.selectedRelativePath ?? ''
-  );
+  const [selectedText, setText] = React.useState(persisted?.selectedText ?? '');
+  const [excerptSource, setExcerptSource] = React.useState(() => {
+    const saved = persisted?.excerptSource;
+    if (saved && persisted.sourceFound && saved.lineLayoutVerified === undefined) {
+      return { ...saved, lineLayoutVerified: false };
+    }
+    return saved ?? sourceFromSelection({
+      sourceUri: persisted?.selectedSourceUri, relativePath: persisted?.selectedRelativePath
+    });
+  });
   const [dictionaryInjection, setDictionaryInjection] = React.useState<DictionaryInjection | null>(null);
+  const nextRequest = React.useRef(0);
+  const pending = React.useRef<{ requestId: string; completeExcerpt?: string }>();
 
-  // Ref to store pending paste text for verification
-  const pendingVerifyTextRef = React.useRef<string | null>(null);
+  const searchId = React.useRef<string>();
+  const [findingSource, setFindingSource] = React.useState(false);
+  const [sourceChoices, setSourceChoices] = React.useState<AssistantExcerptSourceResultMessage['payload']>();
+  const [sourceFound, setSourceFound] = React.useState(!!persisted?.sourceFound && !!excerptSource);
+  const cancelHostSearch = React.useCallback(() => {
+    if (searchId.current) {
+      vscode.postMessage({type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, source: 'webview.selection',
+        timestamp: Date.now(), payload: {requestId: searchId.current}});
+    }
+  }, [vscode]);
+  React.useEffect(() => () => { cancelHostSearch(); }, [cancelHostSearch]);
+  const resetSearch = React.useCallback((cancelHost = true) => {
+    if (cancelHost) { cancelHostSearch(); }
+    searchId.current = undefined;
+    setFindingSource(false);
+    setSourceChoices(undefined);
+  }, [cancelHostSearch]);
 
-  // Cleanup ref on unmount to prevent memory leaks
-  React.useEffect(() => {
-    return () => {
-      pendingVerifyTextRef.current = null;
-    };
-  }, []);
+  const startSearch = React.useCallback((excerpt: string, requestId: string) => {
+    resetSearch();
+    const { minimumWords, excerptCharacters } = PROMPT_BUDGETS.assistantExcerptFind;
+    if (excerpt.length > excerptCharacters || countWords(excerpt) < minimumWords) { return; }
+    searchId.current = requestId;
+    setFindingSource(true);
+    vscode.postMessage({ type: MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, source: 'webview.selection',
+      timestamp: Date.now(), payload: { requestId, excerpt } });
+  }, [resetSearch, vscode]);
+
+  const adopt = React.useCallback((requestId: string, place: AssistantExcerptSource | undefined, outcome: 'applied' | 'chosen' | 'none') => {
+    if (requestId !== searchId.current) { return; }
+    setExcerptSource(place);
+    setSourceFound(!!place);
+    resetSearch(false);
+    vscode.postMessage({ type: MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, source: 'webview.selection',
+      timestamp: Date.now(), payload: { requestId, outcome } });
+  }, [resetSearch, vscode]);
+
+  const handleFoundSource = React.useCallback(({ payload }: AssistantExcerptSourceResultMessage) => {
+    if (payload.requestId !== searchId.current) { return; }
+    setFindingSource(false);
+    if (payload.complete && payload.totalPlaces === 1 && payload.places.length === 1) {
+      adopt(payload.requestId, payload.places[0], 'applied');
+    } else if (payload.places.length) {
+      setSourceChoices(payload);
+    } else {
+      resetSearch(false);
+    }
+  }, [adopt, resetSearch]);
+
+  const chooseFoundSource = (place?: AssistantExcerptSource) => {
+    if (sourceChoices) { adopt(sourceChoices.requestId, place, place ? 'chosen' : 'none'); }
+  };
+
+  const filePicker = useAssistantExcerptFile(() => {
+    pending.current = undefined;
+    resetSearch();
+  }, (text, source) => {
+    setText(text);
+    setExcerptSource(source);
+    setSourceFound(false);
+  });
+  const { invalidateRead } = filePicker;
+
+  const clearExcerptSource = React.useCallback(() => {
+    invalidateRead();
+    pending.current = undefined;
+    setExcerptSource(undefined);
+    setSourceFound(false);
+    resetSearch();
+  }, [resetSearch, invalidateRead]);
+
+  const setSelectedText = React.useCallback((text: string) => {
+    invalidateRead();
+    setText(text);
+    if (searchId.current) { resetSearch(); }
+    if (pending.current?.completeExcerpt !== undefined && pending.current.completeExcerpt !== text) {
+      pending.current = undefined;
+    }
+    if (!text.trim()) { clearExcerptSource(); }
+    else if (text !== selectedText) {
+      setExcerptSource(source => source?.startLine !== undefined && source.lineLayoutVerified !== false
+        ? { ...source, lineLayoutVerified: false } : source);
+    }
+  }, [clearExcerptSource, resetSearch, invalidateRead, selectedText]);
 
   const handleSelectionUpdated = React.useCallback(
-    (message: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
-      const { text, sourceUri, relativePath, target, autoRun } = message.payload;
-      const targetValue = target || 'assistant';
-
-      if (targetValue === 'assistant' || targetValue === 'both') {
+    ({ payload }: SelectionUpdatedMessage, onTabChange: (tab: TabId) => void) => {
+      const { text, sourceUri, relativePath, target = 'assistant', autoRun } = payload;
+      if (target === 'assistant' || target === 'both') {
         onTabChange(TabId.ANALYSIS);
-        setSelectedText(text);
-        setSelectedSourceUri(sourceUri ?? '');
-        setSelectedRelativePath(relativePath ?? '');
+        clearExcerptSource();
+        setText(text);
+        setExcerptSource(text.trim() ? sourceFromSelection(payload) : undefined);
       }
-
-      if (targetValue === 'dictionary' || targetValue === 'both') {
+      if (target === 'dictionary' || target === 'both') {
         onTabChange(TabId.UTILITIES);
         setDictionaryInjection({ word: text, sourceUri, relativePath, autoRun, timestamp: Date.now() });
       }
-    },
-    []
-  );
-
-  // Selection data handlers (Strategy pattern - mirrors backend MessageRouter)
-  const selectionDataHandlers = React.useMemo(() => ({
-    assistant_excerpt: (
-      content: string,
-      sourceUri: string | undefined,
-      relativePath: string | undefined,
-      onTabChange: (tab: TabId) => void
-    ) => {
-      onTabChange(TabId.ANALYSIS);
-      setSelectedText(content);
-      setSelectedSourceUri(sourceUri ?? '');
-      setSelectedRelativePath(relativePath ?? '');
-    },
-
-    assistant_excerpt_verify: (
-      content: string,
-      sourceUri: string | undefined,
-      relativePath: string | undefined
-    ) => {
-      // Verify paste: only apply source metadata if pasted text matches editor selection
-      if (pendingVerifyTextRef.current && content === pendingVerifyTextRef.current) {
-        // Match! Apply source metadata (text was already pasted, don't overwrite)
-        setSelectedSourceUri(sourceUri ?? '');
-        setSelectedRelativePath(relativePath ?? '');
-      } else {
-        // No match - text is from unknown source, clear metadata
-        setSelectedSourceUri('');
-        setSelectedRelativePath('');
-      }
-      pendingVerifyTextRef.current = null;
-    },
-
-    assistant_context: (
-      content: string,
-      _sourceUri: string | undefined,
-      _relativePath: string | undefined,
-      onTabChange: (tab: TabId) => void,
-      onContextSet?: (context: string) => void
-    ) => {
-      onTabChange(TabId.ANALYSIS);
-      onContextSet?.(content);
-    },
-
-    dictionary_word: (
-      content: string,
-      sourceUri: string | undefined,
-      relativePath: string | undefined,
-      onTabChange: (tab: TabId) => void
-    ) => {
-      onTabChange(TabId.UTILITIES);
-      setDictionaryInjection({
-        word: content,
-        sourceUri,
-        relativePath,
-        timestamp: Date.now(),
-      });
-    },
-
-    dictionary_context: (
-      content: string,
-      sourceUri: string | undefined,
-      relativePath: string | undefined,
-      onTabChange: (tab: TabId) => void
-    ) => {
-      onTabChange(TabId.UTILITIES);
-      setDictionaryInjection({
-        context: content,
-        sourceUri,
-        relativePath,
-        timestamp: Date.now(),
-      });
-    }
-  }), []);
+    }, [clearExcerptSource]);
 
   const handleSelectionData = React.useCallback(
-    (message: SelectionDataMessage, onTabChange: (tab: TabId) => void, onContextSet?: (context: string) => void) => {
-      const { content = '', target, sourceUri, relativePath } = message.payload;
-
-      const handler = selectionDataHandlers[target as keyof typeof selectionDataHandlers];
-      if (handler) {
-        handler(content, sourceUri, relativePath, onTabChange, onContextSet);
+    ({ payload }: SelectionDataMessage, onTabChange: (tab: TabId) => void, onContextSet?: (context: string) => void) => {
+      const { content, target, sourceUri, relativePath, requestId } = payload;
+      switch (target) {
+        case 'assistant_excerpt':
+          if (requestId && requestId !== pending.current?.requestId) { return; }
+          clearExcerptSource();
+          onTabChange(TabId.ANALYSIS);
+          setText(content);
+          setExcerptSource(content.trim() ? sourceFromSelection(payload) : undefined);
+          if (requestId && payload.clipboardFallback && !sourceUri) { startSearch(content, requestId); }
+          break;
+        case 'assistant_excerpt_verify': {
+          if (!pending.current || requestId !== pending.current.requestId) { return; }
+          const completeExcerpt = pending.current.completeExcerpt ?? '';
+          const verified = content.replace(/\r\n?/g, '\n') === completeExcerpt ? sourceFromSelection(payload) : undefined;
+          setExcerptSource(verified);
+          if (!verified && requestId) { startSearch(completeExcerpt, requestId); }
+          pending.current = undefined;
+          break;
+        }
+        case 'assistant_context':
+          onTabChange(TabId.ANALYSIS);
+          onContextSet?.(content);
+          break;
+        case 'dictionary_word':
+        case 'dictionary_context':
+          onTabChange(TabId.UTILITIES);
+          setDictionaryInjection({
+            [target === 'dictionary_word' ? 'word' : 'context']: content,
+            sourceUri, relativePath, timestamp: Date.now()
+          });
+          break;
       }
-    },
-    [selectionDataHandlers]
-  );
+    }, [clearExcerptSource, startSearch]);
 
   const requestSelection = React.useCallback(
-    (target: SelectionTarget) => {
+    (target: SelectionTarget, completeExcerpt?: string) => {
+      let requestId: string | undefined;
+      if (target === 'assistant_excerpt' || target === 'assistant_excerpt_verify') {
+        invalidateRead();
+        resetSearch();
+        requestId = `assistant-excerpt-${Date.now()}-${++nextRequest.current}`;
+        pending.current = { requestId, completeExcerpt };
+      }
       vscode.postMessage({
         type: MessageType.REQUEST_SELECTION,
         source: 'webview.selection',
-        payload: {
-          target,
-        },
+        payload: { target, ...(requestId ? { requestId } : {}) },
         timestamp: Date.now()
       });
-    },
-    [vscode]
-  );
+    }, [vscode, resetSearch, invalidateRead]);
 
-  /**
-   * Request selection for paste verification.
-   * Stores the pasted text and requests current editor selection.
-   * When response arrives, compares and only applies source if they match.
-   */
-  const requestSelectionVerify = React.useCallback(
-    (pastedText: string) => {
-      pendingVerifyTextRef.current = pastedText;
-      vscode.postMessage({
-        type: MessageType.REQUEST_SELECTION,
-        source: 'webview.selection',
-        payload: {
-          target: 'assistant_excerpt_verify',
-        },
-        timestamp: Date.now()
-      });
-    },
-    [vscode]
-  );
+  const requestSelectionVerify = React.useCallback((completeExcerpt: string) => {
+    clearExcerptSource();
+    requestSelection('assistant_excerpt_verify', completeExcerpt);
+  }, [clearExcerptSource, requestSelection]);
 
-  const handleDictionaryInjectionHandled = React.useCallback(() => {
-    setDictionaryInjection(null);
-  }, []);
+  const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
   return {
-    // State
-    selectedText,
-    selectedSourceUri,
-    selectedRelativePath,
-    dictionaryInjection,
-
-    // Actions
-    handleSelectionUpdated,
-    handleSelectionData,
-    requestSelection,
-    requestSelectionVerify,
-    handleDictionaryInjectionHandled,
-    setSelectedText,
-    setSelectedSourceUri,
-    setSelectedRelativePath,
-
-    // Persistence
-    persistedState: {
-      selectedText,
-      selectedSourceUri,
-      selectedRelativePath,
-    },
+    filePicker, selectedText, excerptSource, sourceFound, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
+    handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
+    handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
+    persistedState: { selectedText, excerptSource, ...(sourceFound && { sourceFound }) }
   };
 };

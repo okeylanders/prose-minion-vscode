@@ -41,12 +41,18 @@ jest.mock('vscode', () => {
   };
 }, { virtual: true });
 jest.mock('p-limit', () => () => (work: () => unknown) => work());
-jest.mock('@app/application/providers/webviewHtml', () => ({ getWebviewHtml: () => '<html></html>' }));
+jest.mock('@app/application/providers/webviewHtml', () => ({
+  getWebviewHtml: (webview: object, _uri: unknown, _surface: unknown, workshopRoomId?: string) => {
+    if (workshopRoomId) { mockSerializedSlots.set(webview, workshopRoomId); }
+    return '<html></html>';
+  }
+}));
 jest.mock('@app/platform/vscode/VsCodeFileSystem', () => ({ VsCodeFileSystem: jest.fn(() => mockFiles) }));
 
 /* eslint-enable @typescript-eslint/naming-convention */
 
 const mockFiles = new MemoryFileSystem();
+const mockSerializedSlots = new WeakMap<object, string>();
 const mockOutputLine = jest.fn();
 const unsub = () => ({ dispose() {} });
 const deliveries = new WeakMap<object, ReturnType<typeof deferred<void>>>();
@@ -57,7 +63,7 @@ function editorPanel(activatePanel: () => void) {
   let focus!: () => void;
   const posted: ExtensionToWebviewMessage[] = [];
   return {
-    active: true, visible: true,
+    active: true, visible: true, title: '', viewColumn: 1,
     webview: {
       onDidReceiveMessage: (listen: typeof receive) => { receive = listen; ready.resolve(); return unsub(); },
       postMessage: async (msg: ExtensionToWebviewMessage) => { posted.push(msg); return true; }
@@ -90,6 +96,7 @@ function editorPanel(activatePanel: () => void) {
 
 describe.each([
   { shape: 'single folder', folders: ['Book'] },
+  { shape: 'single folder after reload', folders: ['Book'] },
   { shape: 'no folders', folders: [] },
   { shape: 'two roots', folders: ['First', 'Second'] },
   { shape: 'two roots before first attachment', folders: ['Book', 'Other'] }
@@ -101,6 +108,11 @@ describe.each([
   const subscriptions: vscode.Disposable[] = [];
   const engines = new Set<AIResourceManager>();
   let shutdownAfterWorkspaceChange = false;
+  const activateHost = () => activate({
+    subscriptions, globalStorageUri: vscode.Uri.file('/storage'), extension: { packageJSON: { version: 'test' } }, extensionUri: vscode.Uri.file('/extension'),
+    secrets: { get: async (key: string) => key === 'openRouterApiKey' ? 'offline-test-key' : undefined, onDidChange: unsub },
+    globalState: { get: () => undefined, update: async () => {} }
+  } as unknown as vscode.ExtensionContext);
   beforeAll(async () => {
     mockFiles.files.clear();
     jest.clearAllMocks();
@@ -149,11 +161,7 @@ describe.each([
       }
       return result;
     });
-    await activate({
-      subscriptions, globalStorageUri: vscode.Uri.file('/storage'), extension: { packageJSON: { version: 'test' } }, extensionUri: vscode.Uri.file('/extension'),
-      secrets: { get: async (key: string) => key === 'openRouterApiKey' ? 'offline-test-key' : undefined, onDidChange: unsub },
-      globalState: { get: () => undefined, update: async () => {} }
-    } as unknown as vscode.ExtensionContext);
+    await activateHost();
   });
   afterAll(async () => {
     try {
@@ -275,6 +283,80 @@ describe.each([
       expect(found.sort()).toEqual(['The door swung open.', 'The rabbit checked the time.']);
       expect([...mockFiles.files.keys()].filter(file => file.includes('/prose-minion/sessions/'))).toEqual([]);
       expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    });
+  }
+
+  if (shape !== 'single folder') {
+    it('branches an unsaved room, reopens the cut, and restores the slot according to workspace storage', async () => {
+      const source = await open('newWorkshopTab', 'Two lanterns on a dark river.');
+      const reply = 'The first lantern signals home.';
+      const transport = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion')
+        .mockImplementation(async function* () {
+          yield { token: reply, done: false };
+          yield { token: '', done: true };
+        });
+      try {
+        await source.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'What does the light mean?' });
+        const assistant = source.snapshot().turns.find(turn => turn.content === reply)!;
+        await source.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'What about the other lantern?' });
+        const model = source.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.effectiveModel!;
+        await source.send(MessageType.WORKSHOP_SET_MODEL_PIN, {
+          roomRevision: source.snapshot().roomRevision, pinned: true, modelId: model.modelId, serviceTier: model.serviceTier,
+          reasoningEffort: model.reasoningEffort, settingModelId: model.settingModelId, settingServiceTier: model.settingServiceTier,
+          settingReasoningEffort: model.settingReasoningEffort
+        });
+        const pin = source.snapshot().pinnedModel;
+        expect(pin?.modelId).toBe(model.modelId);
+        await source.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'drain-source' });
+        const count = panels.length;
+        const writes = jest.spyOn(mockFiles, 'writeFile');
+        try {
+          await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: assistant.id, roomRevision: source.snapshot().roomRevision });
+          expect(panels).toHaveLength(count + 1);
+          expect(writes).not.toHaveBeenCalled();
+        } finally {
+          writes.mockRestore();
+        }
+        const branch = panels.at(-1)!;
+        await branch.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        const cut = source.snapshot().turns.slice(0, source.snapshot().turns.findIndex(turn => turn.id === assistant.id) + 1);
+        expect(branch.snapshot().turns.map(turn => turn.id)).toEqual(cut.map(turn => turn.id));
+        expect(branch.snapshot().pinnedModel).toEqual(pin);
+        const branchTitle = branch.title;
+        expect(branchTitle).toBe('Workshop · ' + source.title.replace(/^Workshop · /, '') + ' — branch, unsaved');
+        const slot = mockSerializedSlots.get(branch.webview)!;
+        expect(slot).toBeDefined();
+        expect(slot).not.toBe(mockSerializedSlots.get(source.webview));
+        branch.dispose();
+        Object.assign(vscode.window, { showQuickPick: async (choices: { roomId: string }[]) => choices.find(room => room.roomId === slot) });
+        await commands.get('prose-minion.reopenWorkshopRoom')!();
+        const reopened = panels.at(-1)!;
+        expect(reopened).not.toBe(branch);
+        expect(mockSerializedSlots.get(reopened.webview)).toBe(slot);
+        await reopened.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(reopened.snapshot().turns.map(turn => turn.id)).toEqual(cut.map(turn => turn.id));
+        expect(reopened.title).toBe(branchTitle);
+
+        await deactivate();
+        subscriptions.splice(0).reverse().forEach(part => part.dispose());
+        await activateHost();
+        const serializer = serializers.mock.calls.filter(([type]) => type === 'prose-minion.workshop.tab').at(-1)![1];
+        const restored = editorPanel(() => {});
+        await serializer.deserializeWebviewPanel(restored as unknown as vscode.WebviewPanel, { workshopRoomId: slot });
+        await restored.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(mockSerializedSlots.get(restored.webview)).toBe(slot);
+        if (folders.length === 1) {
+          expect(restored.snapshot().turns.map(turn => turn.id)).toEqual(cut.map(turn => turn.id));
+          expect(restored.snapshot().pinnedModel).toEqual(pin);
+          expect(restored.title).toBe(branchTitle);
+        } else {
+          expect(restored.snapshot().turns.filter(turn => turn.role !== 'system')).toHaveLength(0);
+          expect(restored.snapshot().excerpt).toBeUndefined();
+          expect([...mockFiles.files.keys()].filter(file => file.includes('/prose-minion/sessions/'))).toEqual([]);
+        }
+      } finally {
+        transport.mockRestore();
+      }
     });
     return;
   }
@@ -421,6 +503,14 @@ describe.each([
     const b = await open('newWorkshopTab', 'The Rabbit checked his watch.');
     const sendingB = b.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'First watch reading.' });
     const signalB = await waitForModel(startedB.promise, sendingB, b);
+    const busyWriter = b.snapshot().turns.find(turn => turn.content === 'First watch reading.')!;
+    const countBeforeBranch = panels.length;
+    await b.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: busyWriter.id, roomRevision: b.snapshot().roomRevision });
+    expect(b.posted).toContainEqual(expect.objectContaining({
+      type: MessageType.WORKSHOP_SESSION_ACTION_RESULT,
+      payload: expect.objectContaining({ action: 'branch', ok: false, message: 'Wait for the current response to finish.' })
+    }));
+    expect(panels).toHaveLength(countBeforeBranch);
     await b.send(MessageType.CANCEL_WORKSHOP_REQUEST, { requestId: b.snapshot().activeRequestId, domain: 'workshop' });
     expect(signalB.aborted).toBe(true);
     expect(signalA.aborted).toBe(false);
@@ -708,7 +798,7 @@ describe.each([
       expect(requests).toHaveLength(3);
       expect(requests[2].session_id).toBe(wireId);
       expect(JSON.stringify(requests[2].messages)).not.toContain('Read the next line.');
-      await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: firstReply.id, title: 'Orchard branch' });
+      await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: firstReply.id, roomRevision: source.snapshot().roomRevision });
       const branch = panels.find(panel => panel.active)!;
       await branch.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Continue the branch.' });
       expect(requests).toHaveLength(4);
@@ -749,67 +839,97 @@ describe.each([
     }
   });
 
-  it('branches a writer bubble into a new saved tab and delivers its edit only to that tab', async () => {
+  it('branches a named writer bubble into its captured group while the source keeps its file and claim', async () => {
     const source = await open('newWorkshopTab', 'The lantern waited under the eaves.');
+    const other = await open('newWorkshopTab', 'The moon rose above the cove.');
     const transport = jest.spyOn(OpenRouterClient.prototype, 'createStreamingChatCompletion')
       .mockImplementation(async function* () {
         yield { token: 'The lantern waited for the boat.', done: false };
         yield { token: '', done: true };
       });
-    const panelCount = panels.length;
     const draftText = 'Why does the lantern stay lit?';
     try {
       await source.send(MessageType.WORKSHOP_SEND_MESSAGE, { text: draftText });
-      const writer = source.snapshot().turns.find(turn => turn.content === draftText)!;
-      await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: writer.id });
-      expect(source.posted).toContainEqual(expect.objectContaining({
-        type: MessageType.WORKSHOP_SESSION_ACTION_RESULT,
-        payload: expect.objectContaining({ action: 'branch', ok: false, message: expect.stringContaining('Save') })
-      }));
-      expect(panels).toHaveLength(panelCount);
-
       await source.send(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Lantern source' });
-      const namedFiles = () => [...mockFiles.files.keys()].filter(file =>
-        file.endsWith('.json') && !file.endsWith('.summary.json') && !path.basename(file).startsWith('current')
-      );
-      const namedFile = (title: string) => namedFiles().find(file => (mockFiles.json(file) as { title?: string }).title === title)!;
-      const original = namedFile('Lantern source');
+      await source.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'drain-source' });
+      const original = [...mockFiles.files.keys()].find(file => file.endsWith('.json') &&
+        !file.endsWith('.summary.json') && !path.basename(file).startsWith('current') &&
+        (mockFiles.json(file) as {title?: string}).title === 'Lantern source')!;
       const sourceBytes = await mockFiles.readFile(original);
-      const sourceRecord = mockFiles.json(original) as { sessionId: string };
-      const turnIds = source.snapshot().turns.map(turn => turn.id);
-      const revision = source.snapshot().roomRevision;
-      // The writer initiated Branch from the second editor group.
-      Object.assign(source, { viewColumn: 2 });
+      const { sessionId } = mockFiles.json(original) as { sessionId: string };
+      const drafts = (panel: typeof source) => panel.posted
+        .filter(msg => msg.type === MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).map(msg => msg.payload.text);
+      source.viewColumn = 2;
+      source.reveal();
+      await source.send(MessageType.WORKSHOP_REQUEST_SESSION);
+      const before = source.snapshot();
+      const writer = before.turns.find(turn => turn.content === draftText)!;
       const create = jest.spyOn(vscode.window, 'createWebviewPanel');
-      const openNamed = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'openNamed');
+      const cutStarted = deferred<void>();
+      const allowCut = deferred<void>();
+      const branchFrom = WorkshopSessionPersistenceCoordinator.prototype.branchFrom;
+      const cutting = jest.spyOn(WorkshopSessionPersistenceCoordinator.prototype, 'branchFrom')
+        .mockImplementationOnce(async function (this: WorkshopSessionPersistenceCoordinator, ...args) {
+          cutStarted.resolve();
+          await allowCut.promise;
+          return branchFrom.apply(this, args);
+        });
+      const writes = jest.spyOn(mockFiles, 'writeFile');
+      const logStart = mockOutputLine.mock.calls.length;
       try {
-        await source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: writer.id, title: 'Lantern branch' });
-        expect(panels).toHaveLength(panelCount + 1);
+        const branching = source.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: writer.id, roomRevision: before.roomRevision });
+        await Promise.race([cutStarted.promise, branching.then(() => { throw new Error('Branch did not reach the cut'); })]);
+        source.viewColumn = 3;
+        other.reveal();
+        allowCut.resolve();
+        await branching;
+        expect(source.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1)?.payload)
+          .toMatchObject({ action: 'branch', ok: true });
+        expect(create).toHaveBeenCalledTimes(1);
         expect(create.mock.calls[0][2]).toBe(2);
         const destination = panels.at(-1)!;
-        const drafts = (panel: ReturnType<typeof editorPanel>) => panel.posted
-          .filter(msg => msg.type === MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).map(msg => msg.payload.text);
-        // Native focus refreshes can precede the React listener. The actual mount requests the edit once.
+        expect(destination.active).toBe(true);
         destination.reveal();
         expect(drafts(destination)).toEqual([]);
         await destination.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        await destination.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'mount' });
+        const listed = destination.posted.filter(msg => msg.type === MessageType.WORKSHOP_SESSIONS_DATA).at(-1)!;
+        expect(listed.payload.current).toMatchObject({ title: 'Lantern source — branch', kind: 'current' });
+        expect(listed.payload.current?.sessionId).not.toBe(sessionId);
+        expect(destination.posted.filter(msg => msg.type === MessageType.WORKSHOP_SESSION_SAVE_STATUS).at(-1)?.payload)
+          .toMatchObject({ sessionId: listed.payload.current?.sessionId, status: 'unsaved' });
+        source.reveal();
+        destination.reveal();
         await destination.send(MessageType.WORKSHOP_REQUEST_SESSION);
-        expect(destination.active).toBe(true);
-        expect(source.snapshot().turns.map(turn => turn.id)).toEqual(turnIds);
-        expect(source.snapshot().roomRevision).toBe(revision);
-        expect(await mockFiles.readFile(original)).toEqual(sourceBytes);
-        const branch = mockFiles.json(namedFile('Lantern branch')) as { sessionId: string };
-        expect(branch.sessionId).not.toBe(sourceRecord.sessionId);
-        expect(openNamed).toHaveBeenCalledWith(branch.sessionId, undefined, 'new-branch');
-        const cut = turnIds.indexOf(writer.id);
-        expect(destination.snapshot().turns.map(turn => turn.id)).toEqual(turnIds.slice(0, cut));
-        expect(drafts(source)).toEqual([]);
+        await destination.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'open-sessions-menu' });
+        expect(destination.title).toBe('Workshop · Lantern source — branch, unsaved');
         expect(drafts(destination)).toEqual([draftText]);
-        expect(source.posted).toContainEqual(expect.objectContaining({
-          type: MessageType.WORKSHOP_SESSION_ACTION_RESULT, payload: expect.objectContaining({ action: 'branch', ok: true })
-        }));
+        expect(drafts(source)).toEqual([]);
+        expect(drafts(other)).toEqual([]);
+        expect(writes).not.toHaveBeenCalled();
+        expect(source.snapshot().turns).toEqual(before.turns);
+        expect(source.snapshot().roomRevision).toBe(before.roomRevision);
+        expect(await mockFiles.readFile(original)).toEqual(sourceBytes);
+        const cut = before.turns.findIndex(turn => turn.id === writer.id);
+        expect(destination.snapshot().turns.map(turn => turn.id)).toEqual(before.turns.slice(0, cut).map(turn => turn.id));
+        const logs = JSON.stringify(mockOutputLine.mock.calls.slice(logStart));
+        expect(logs).not.toContain(draftText);
+        expect(logs).not.toContain('Lantern source');
+        const slot = mockSerializedSlots.get(destination.webview)!;
+        expect(slot).not.toBe(mockSerializedSlots.get(source.webview));
+        await destination.send(MessageType.WORKSHOP_SET_EXCERPT, { text: 'Another light flickered.', source: { kind: 'manual' } });
+        await destination.send(MessageType.WORKSHOP_LIST_SESSIONS, { requestId: 'after-destination-edit' });
+        const checkpoint = mockFiles.json('/Book/prose-minion/sessions/current-' + slot + '.json') as { sessionId: string };
+        expect(checkpoint.sessionId).toBe(listed.payload.current?.sessionId);
+        source.reveal.mockClear();
+        await destination.send(MessageType.WORKSHOP_OPEN_SESSION, { sessionId });
+        expect(source.reveal).toHaveBeenCalledTimes(1);
+        expect(source.active).toBe(true);
+        expect(await mockFiles.readFile(original)).toEqual(sourceBytes);
       } finally {
-        openNamed.mockRestore();
+        allowCut.resolve();
+        writes.mockRestore();
+        cutting.mockRestore();
         create.mockRestore();
       }
     } finally {
@@ -1103,6 +1223,13 @@ describe.each([
         expect(a.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view).toMatchObject({
           status: 'ready', partial: true, counts: { ended: 'word-limit' }
         });
+        await a.send(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: card.id, roomRevision: a.snapshot().roomRevision });
+        const branch = panels.at(-1)!;
+        expect(branch).not.toBe(b);
+        await branch.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(branch.snapshot().turns.find(turn => turn.id === card.id)?.categorySearchRequest?.view?.status).toBe('pending');
+        await sendAction(branch, MessageType.WORKSHOP_PASSAGE_SEARCH_SEND, 'branch-send', card.id);
+        expect(result(branch, 'branch-send')?.outcome).toBe('refused');
         await sendAction(a, MessageType.WORKSHOP_PASSAGE_SEARCH_SEND, 'send-partial', card.id);
         expect(result(a, 'send-partial')?.outcome).toBe('done');
         expect(calls).toHaveLength(3);
@@ -1251,6 +1378,75 @@ describe.each([
         dirty.mockRestore();
         configuration.mockRestore();
         fetch.mockImplementation(offlineFetch);
+      }
+    });
+
+    it('uses the initiating room for picker changes while another tab follows the Workshop setting', async () => {
+      const setting = 'example/workshop-default';
+      const selected = 'example/room-choice';
+      const preferences = { assistant: { [selected]: { serviceTier: 'fast', reasoningEffort: 'high' } } };
+      const update = jest.fn();
+      const getConfiguration = vscode.workspace.getConfiguration;
+      const configuration = jest.spyOn(vscode.workspace, 'getConfiguration').mockImplementation((section, scope) => {
+        const config = getConfiguration(section, scope);
+        return {
+          ...config,
+          get: (key: string, fallback?: unknown) => {
+            if (section === 'proseMinion' && key === 'assistantModel') {
+              return setting;
+            }
+            if (section === 'proseMinion' && key === 'modelRunPreferences') {
+              return preferences;
+            }
+            return config.get(key, fallback);
+          },
+          update
+        } as vscode.WorkspaceConfiguration;
+      });
+      const fetch = jest.mocked(globalThis.fetch);
+      const offline = fetch.getMockImplementation()!;
+      try {
+        OpenRouterModels.clearCache();
+        fetch.mockImplementation(async (url, init) => {
+          if (String(url).endsWith('/models')) {
+            /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter response fields. */
+            return Response.json({ data: [
+              { id: setting, name: 'Workshop default' },
+              { id: selected, name: 'Room choice', reasoning: { mandatory: true, supported_efforts: ['low', 'high'] } }
+            ] });
+          }
+          if (String(url).endsWith('/endpoints')) {
+            return Response.json({ data: { endpoints: [{ service_tier: 'standard' }, { service_tier: 'priority' }] } });
+          }
+          /* eslint-enable @typescript-eslint/naming-convention */
+          return offline(url, init);
+        });
+        const room = await open('newWorkshopTab', 'An oar rested on the bank.');
+        const other = await open('newWorkshopTab', 'A bell sounded over the water.');
+        const displayed = () => {
+          const model = room.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE)
+            .at(-1)!.payload.effectiveModel!;
+          return {
+            roomRevision: room.snapshot().roomRevision, pinned: true,
+            modelId: model.modelId, serviceTier: model.serviceTier, reasoningEffort: model.reasoningEffort,
+            settingModelId: model.settingModelId, settingServiceTier: model.settingServiceTier,
+            settingReasoningEffort: model.settingReasoningEffort
+          };
+        };
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, displayed());
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...displayed(), pick: { modelId: selected } });
+        expect(room.snapshot().pinnedModel).toEqual({ modelId: selected, serviceTier: 'fast', reasoningEffort: 'high' });
+        await room.send(MessageType.WORKSHOP_SET_MODEL_PIN, { ...displayed(), pick: { modelId: selected, preferences: { reasoningEffort: 'low' } } });
+        expect(room.snapshot().pinnedModel).toEqual({ modelId: selected, serviceTier: 'fast', reasoningEffort: 'low' });
+        await other.send(MessageType.WORKSHOP_REQUEST_SESSION);
+        expect(other.snapshot().pinnedModel).toBeUndefined();
+        expect(other.posted.filter(message => message.type === MessageType.WORKSHOP_SESSION_STATE).at(-1)!.payload.effectiveModel)
+          .toMatchObject({ modelId: setting, pinned: false });
+        expect(update.mock.calls.filter(([key]) => key === 'assistantModel' || key === 'modelRunPreferences')).toEqual([]);
+      } finally {
+        configuration.mockRestore();
+        fetch.mockImplementation(offline);
+        OpenRouterModels.clearCache();
       }
     });
 

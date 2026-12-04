@@ -10,7 +10,7 @@ Any Workshop host or guest can look up a product question with help.search and r
 
 ## What's new in 2.17.0
 
-Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens a saved copy at that turn in a new tab.
+Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens an unsaved copy at that turn in a new tab, even when the original room is unsaved.
 
 Use **Pin** to keep the model, speed tier and reasoning level with a Workshop session. The model picker shows available choices and prices. The footer shows an estimated cache time where available, and a reply shows its tier, tokens and billed cost when OpenRouter reports them.
 
@@ -38,13 +38,21 @@ Where you have not chosen a model, the Assistant, Workshop personas and conversa
 
 Temperature controls variation in generation. Max tokens limits response length. Context window trimming sizes the input for supported analysis tools. Include craft guides adds writing guidance at the cost of input tokens. Retained Claude conversations can reuse cached input. Choose a five-minute or one-hour cache in General settings. When you reopen a saved Workshop conversation, it keeps its OpenRouter routing key. If its estimated cache window is still open on the selected model, the Workshop clock shows the remaining time. A branch or rewind can reuse the shared prompt prefix within that window. The cached count on a reply shows the reuse the provider actually reported.
 
+## Using your OpenAI or Claude account
+
+Prose Minion reaches its models through OpenRouter, so it always needs an OpenRouter API key. To have requests for OpenAI or Anthropic (Claude) models billed to your own account with that company, add that company's API key to OpenRouter's Bring Your Own Key (BYOK) settings. OpenRouter then sends those requests with your key, and the provider bills you for them. OpenRouter may charge a small fee for BYOK use beyond a free allowance, and its terms change, so check [OpenRouter's BYOK guide](https://openrouter.ai/docs/guides/overview/auth/byok) for the current ones. There you also choose whether OpenRouter falls back to its own capacity when your key runs out or fails.
+
+BYOK needs an API key from the provider's developer platform: OpenAI's API platform or Anthropic's Console. A ChatGPT or Claude subscription is not an API key, and it can't be used this way.
+
+Then choose that provider's models in Prose Minion's Settings as usual, such as an `anthropic/…` or `openai/…` model ID.
+
 ## Speed, price and reasoning
 
-In the model picker, select a model and choose **Speed & price** and **Reasoning** below the selected card. Each choice applies immediately. Select **Done** to close the picker. The picker remembers your choices for that model and tool. Returning to the model restores them. Each card compares input and output prices per million tokens. **Catalog** marks the published price for that exact model. **Standard** marks a rate shared by its Standard endpoints. If those endpoints disagree, the card shows **pricing unavailable**. The free edition of a model has its own prices and choices.
+In the model picker, select a model. The **Settings for** panel below the model list names the selected model and tool. Choose **Speed & price** and **Reasoning** there. Each choice applies immediately. Select **Done** to close the picker. When you open the picker from Settings or an unpinned room, it remembers your choices for that model and tool. Returning to the model restores them. Each card compares input and output prices per million tokens. **Catalog** marks the published price for that exact model. **Standard** marks a rate shared by its Standard endpoints. If those endpoints disagree, the card shows **pricing unavailable**. The free edition of a model has its own prices and choices.
 
 Economy requests a discounted endpoint. Standard uses ordinary routing. Fast requests a priority endpoint at its advertised price. Percentages are approximate. Availability comes from the model’s endpoints. Economy is unavailable on discounted reduced-precision builds. If Economy is busy, a request can run at Standard and cost more. If the endpoint check fails, select **Try again**. The tool uses Standard and the provider’s default reasoning while the choices are unavailable.
 
-Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. In a pinned Workshop room, the picker changes the Workshop setting. The room keeps its pinned model, speed and reasoning until you unpin it.
+Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. Opening the picker from a pinned Workshop room lets you change that room’s model, speed and reasoning. Choosing a new model starts a new cache. See [Pin a model to a session](workshop.md#pin-a-model-to-a-session).
 
 ## Sidebar appearance and diagnostics
 

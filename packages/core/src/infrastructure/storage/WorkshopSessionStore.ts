@@ -9,6 +9,7 @@
  */
 
 import * as path from 'path';
+import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
 import { createHash, randomUUID } from 'crypto';
 import { PRIMARY_WORKSHOP_ROOM_ID, isNamedSessionFileName, roomIdFromWorkshopFile, workshopRoomFileName } from '@/application/services/workshop/WorkshopRoomSlot';
 import { hasSameWorkshopRecoveryContent } from '@/application/services/workshop/WorkshopSessionRecoveryEquality';
@@ -606,12 +607,14 @@ export class WorkshopSessionStore {
       : undefined;
   }
 
-  async list(query?: string, signal?: AbortSignal): Promise<WorkshopSessionListResult> {
+  async list(query?: string, signal?: AbortSignal, unwrittenCurrent?: WorkshopPersistedSessionV2): Promise<WorkshopSessionListResult> {
     const paths = this.requireAvailability();
     const normalized = normalizedQuery(query);
     const entries = await this.readNamedBrowserSessions(paths, normalized, signal);
     throwIfAborted(signal);
-    const current = await this.readCurrentForBrowser(paths, normalized, signal);
+    const current = unwrittenCurrent
+      ? this.browserSummaryForSession(unwrittenCurrent, this.currentFileName, normalized)
+      : await this.readCurrentForBrowser(paths, normalized, signal);
     return {
       ...(current.summary ? { current: current.summary }
         : {}),
@@ -619,6 +622,22 @@ export class WorkshopSessionStore {
       truncated: entries.truncated,
       searchTruncated: entries.searchTruncated || current.searchTruncated
     };
+  }
+
+  /** A to-do call has one allowance for every snapshot read, including legacy discovery. */
+  openTodoCorpus(byteBudget: number, check: () => void) {
+    const paths = this.requireAvailability();
+    return openWorkshopTodoCorpus({
+      fs: this.fileSystem, directory: paths.sessionsDirectory, byteBudget, check,
+      maximumFiles: this.limits.maximumFiles, maximumFileBytes: this.limits.maximumFileBytes,
+      maximumExactFileBytes: this.limits.maximumExactFileBytes,
+      index: async fileName => {
+        const indexPath = this.namedPath(paths, workshopSessionSearchIndexFileName(fileName));
+        const index = await this.readSearchIndex(indexPath, fileName).catch(() => undefined);
+        return index && workshopStoredSummaryFromSearchIndex(index);
+      },
+      decode: (bytes, fileName) => decodeSessionFile(bytes, fileName).session
+    });
   }
 
   /** Saved filenames retain their creation date, so the three most recently updated rooms can be anywhere in the directory. */
@@ -1052,11 +1071,15 @@ export class WorkshopSessionStore {
     if (!full.session) {
       return { searchTruncated: full.limited && query !== undefined };
     }
-    const summary = workshopStoredSessionSummary(full.session, fileName);
+    return this.browserSummaryForSession(full.session, fileName, query);
+  }
+
+  private browserSummaryForSession(session: WorkshopPersistedSessionV2, fileName: string, query?: string) {
+    const summary = workshopStoredSessionSummary(session, fileName);
     if (!query) {
       return { summary, searchTruncated: false };
     }
-    const match = fullSessionMatches(full.session, query, this.limits.maximumSearchCharacters);
+    const match = fullSessionMatches(session, query, this.limits.maximumSearchCharacters);
     return {
       ...(match.matches ? { summary } : {}),
       searchTruncated: match.truncated
@@ -1098,9 +1121,7 @@ export class WorkshopSessionStore {
     try {
       this.assertExactFileSize(bytes.byteLength, displayName);
       observed?.(bytes);
-      const text = decoder.decode(bytes);
-      assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
-      return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
+      return decodeSessionFile(bytes, displayName);
     } catch (error) {
       if (error instanceof WorkshopSessionFileReadError) {
         throw error;
@@ -1146,23 +1167,25 @@ export class WorkshopSessionStore {
     expectedFullFileName: string
   ): Promise<WorkshopSessionSearchIndexV1 | undefined> {
     try {
-      const stat = await this.fileSystem.stat(filePath);
-      if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      const bytes = await this.fileSystem.readFile(filePath);
-      if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
+      return await this.readSearchIndex(filePath, expectedFullFileName);
     } catch (error) {
       if (!isMissingFileError(error)) {
         this.skip(displayName, errorMessage(error));
       }
       return undefined;
     }
+  }
+
+  private async readSearchIndex(filePath: string, expectedFullFileName: string): Promise<WorkshopSessionSearchIndexV1> {
+    const stat = await this.fileSystem.stat(filePath);
+    if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    const bytes = await this.fileSystem.readFile(filePath);
+    if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
   }
 
   private async writeSearchIndex(
@@ -1365,6 +1388,12 @@ export class WorkshopSessionStore {
   private skip(fileName: string, reason: string): void {
     this.log.appendLine(`[WorkshopSessionStore] Skipped ${fileName}: ${reason}`);
   }
+}
+
+function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {
+  const text = decoder.decode(bytes);
+  assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
+  return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
 }
 
 function compareSummariesNewestFirst(left: WorkshopStoredSessionSummary, right: WorkshopStoredSessionSummary): number {

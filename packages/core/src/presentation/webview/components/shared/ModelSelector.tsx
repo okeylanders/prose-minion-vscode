@@ -8,6 +8,8 @@ import { ModelScope, ModelOption } from '@shared/types';
 import { Icon } from '@components/shared/Icon';
 import { ModelBrowserModal, type ModelBrowserFollow } from '@components/shared/ModelBrowserModal';
 
+import type { ModelBrowserRunControls } from './ModelBrowserOptions';
+
 interface ModelSelectorProps {
   scope: ModelScope;
   options: ModelOption[];
@@ -21,6 +23,7 @@ interface ModelSelectorProps {
   /** A chip can describe the model it displays independently of the checked browser choice. */
   trigger?: { modelLabel: string; detail?: string; leadingIcon?: React.ReactNode; badge?: React.ReactNode };
   browserNotice?: string;
+  runControls?: ModelBrowserRunControls;
   /**
    * A following scope's way back to no model of its own (Lightbox Slice 4L).
    * While it follows, the trigger names the choice ("Same as Workshop (…)")
@@ -41,6 +44,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   disabled = false,
   trigger,
   browserNotice,
+  runControls,
   follow
 }) => {
   const [browserOpen, setBrowserOpen] = React.useState(false);
@@ -94,6 +98,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
         onSelect={onChange}
         follow={follow}
         notice={browserNotice}
+        runControls={runControls}
       />
     </div>
   );

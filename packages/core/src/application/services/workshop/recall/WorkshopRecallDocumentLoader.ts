@@ -85,7 +85,10 @@ export class WorkshopRecallDocumentLoader {
     let cacheHits = 0;
     for (const summary of sessions) {
       throwIfRecallAborted(signal);
-      const cached = this.cache.get(summary.sessionId, summary.updatedAt, this.sourceOf(summary.sessionId));
+      const source = this.sourceOf(summary.sessionId);
+      const cached = source === undefined
+        ? this.cache.getForExactRead(summary.sessionId, summary.updatedAt)
+        : this.cache.get(summary.sessionId, summary.updatedAt, source);
       if (cached) {
         outcomes.push({ kind: 'loaded', document: cached, cacheHit: true });
         documents.push(cached);

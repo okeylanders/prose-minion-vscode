@@ -31,6 +31,7 @@
  * a visible artifact for it, as the resource family does.
  */
 
+import { workshopCapabilityPage } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_PERSONA_CATALOG } from '@shared/constants/workshopPersonas';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
@@ -154,12 +155,26 @@ class TranscriptRequestValidator {
   }
 
   search(): WorkshopTranscriptRecallInspection {
-    return this.validated(['query', 'session', 'persona'], ['query'], () => ({
-      capability: 'transcript.search',
-      query: this.bounded(this.call.fields.get('query')!, 'query', this.budgets.queryCharacters),
-      ...this.optional('session', (value) => ({ sessionId: this.sessionId(value) })),
-      ...this.optional('persona', (value) => ({ personaId: personaId(value) }))
-    }));
+    return this.validated(['query', 'session', 'persona', 'match', 'scope', 'page'], ['query'], () => {
+      const scope = this.optional('scope', value => ({ scope: recallScope(value) }));
+      if (scope.scope === 'current') {
+        const chooser = this.call.elements.find(element => SAVED_SESSION_CHOOSERS.includes(element.name));
+        if (chooser) { throw new Refusal('conflicting-scope', chooser.name); }
+      }
+      const page = this.optional('page', value => {
+        if (scope.scope !== 'current' && scope.scope !== 'all') { throw new Refusal('conflicting-scope', 'page'); }
+        const parsed = workshopCapabilityPage(value);
+        if (parsed.kind === 'invalid') { throw new Refusal('invalid-page', 'page'); }
+        return { page: parsed.page };
+      });
+      return {
+        capability: 'transcript.search', ...scope, ...page,
+        query: this.bounded(this.call.fields.get('query')!, 'query', this.budgets.queryCharacters),
+        ...this.optional('session', value => ({ sessionId: this.sessionId(value) })),
+        ...this.optional('persona', value => ({ personaId: personaId(value) })),
+        ...this.optional('match', value => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) }))
+      };
+    });
   }
 
   read(): WorkshopTranscriptRecallInspection {
@@ -233,7 +248,7 @@ class TranscriptRequestValidator {
       }));
     }
     return this.validated(['scope', 'recent', 'session', 'match', 'persona', 'query', 'speaker', 'since', 'until'], [], () => {
-      const scope = this.optional('scope', (value) => ({ scope: bookmarkScope(value) }));
+      const scope = this.optional('scope', (value) => ({ scope: recallScope(value) }));
       if ('scope' in scope && scope.scope === 'current') {
         const chooser = this.call.elements.find((element) => SAVED_SESSION_CHOOSERS.includes(element.name));
         if (chooser) {
@@ -356,7 +371,7 @@ class TranscriptRequestValidator {
     });
   }
 
-  private recent(value: string, ceiling = this.budgets.todoSessions): number {
+  private recent(value: string, ceiling = this.budgets.sessionWindow): number {
     const recent = RECENT.test(value) ? Number(value) : Number.NaN;
     if (!(recent >= 1 && recent <= ceiling)) {
       throw new Refusal('invalid-recent', 'recent');
@@ -401,7 +416,7 @@ function todoStatus(value: string): WorkshopRecallTodoStatusFilter {
   return status;
 }
 
-function bookmarkScope(value: string): WorkshopRecallBookmarkScope {
+function recallScope(value: string): WorkshopRecallBookmarkScope {
   const scope = WORKSHOP_RECALL_BOOKMARK_SCOPES.find((candidate) => candidate === value.trim().toLowerCase());
   if (!scope) {
     throw new Refusal('invalid-scope', 'scope');

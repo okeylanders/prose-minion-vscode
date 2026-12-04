@@ -46,11 +46,8 @@ export interface WorkshopSessionsActions {
    * optimistically: the host's next snapshot replaces the thread wholesale.
    */
   rewindTo: (turnId: string) => void;
-  /**
-   * Branch a saved room from one bubble (ADR 2026-09-30 §7). Callers check
-   * the room is saved first; the host refuses an unsaved one regardless.
-   */
-  branchFrom: (turnId: string) => void;
+  /** Open an unsaved branch in a fresh tab (ADR 2026-09-30 §7). */
+  branchFrom: (turnId: string, roomRevision: number) => void;
   requestSessions: (query?: string) => void;
   setSessionSearchQuery: (query: string) => void;
   saveSession: (title: string, sessionId?: string) => void;
@@ -137,10 +134,10 @@ export function useWorkshopSessions(
     post(MessageType.WORKSHOP_REWIND_SESSION, { turnId });
   }, [post, roomReplacement]);
 
-  const branchFrom = React.useCallback((turnId: string) => {
+  const branchFrom = React.useCallback((turnId: string, roomRevision: number) => {
     roomReplacement.clearStatus();
     setSessionActionPending('branch');
-    post(MessageType.WORKSHOP_BRANCH_SESSION, { turnId });
+    post(MessageType.WORKSHOP_BRANCH_SESSION, { turnId, roomRevision });
   }, [post, roomReplacement]);
 
   const requestSessions = React.useCallback((query?: string) => {

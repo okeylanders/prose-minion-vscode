@@ -153,7 +153,7 @@ export const WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH =
 export const WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH =
   'workshop-personas/category-search-request.md';
 
-/** The ask-only highlights trailer, available to hosts and guests with a file-backed excerpt. */
+/** The ask-only highlights trailer for an excerpt’s source or a configured project file. */
 export const WORKSHOP_HIGHLIGHTS_PROMPT_PATH =
   'workshop-personas/highlights.md';
 

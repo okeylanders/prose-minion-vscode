@@ -3,6 +3,7 @@
  * Dialogue, prose, and writing tools analysis contracts
  */
 
+import type { AssistantExcerptSource } from './context';
 import { MessageEnvelope, MessageType } from './base';
 
 /**
@@ -44,7 +45,7 @@ export type AssistantFocus = DialogueFocus | WritingToolsFocus;
 export interface AnalyzeDialoguePayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
   focus?: DialogueFocus;
 }
 
@@ -59,7 +60,7 @@ export interface AnalyzeDialogueMessage extends MessageEnvelope<AnalyzeDialogueP
 export interface AnalyzeProsePayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
 }
 
 export interface AnalyzeProseMessage extends MessageEnvelope<AnalyzeProsePayload> {
@@ -73,7 +74,7 @@ export interface AnalyzeProseMessage extends MessageEnvelope<AnalyzeProsePayload
 export interface AnalyzeWritingToolsPayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
   focus: WritingToolsFocus;
 }
 

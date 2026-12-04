@@ -65,6 +65,7 @@ import {
   type WorkshopReplyTodoStatusContext
 } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
+import { settleWorkshopReplyGoTo, type WorkshopReplyGoToContext } from './WorkshopReplyGoTo';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
@@ -190,6 +191,7 @@ export interface WorkshopRunCompletionInput {
   locations?: WorkshopReplyLocationsContext;
   /** The reply's passage-search request, checked before completion (ADR 2026-11-20 D17), for that reply only. Absent, a frame is dropped as not listed. */
   passageSearch?: WorkshopReplyPassageSearchContext;
+  goTo?: WorkshopReplyGoToContext;
   categorySearch?: WorkshopReplyCategorySearchContext;
   /**
    * What a run that is not adopted does with its writer turn (ADR 2026-11-20 D19a): `abandon` (the default) keeps
@@ -273,6 +275,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     ...locations.logs, ...passageSearch.logs, ...categorySearch.logs]) {
     input.log(`${line} (${label})`);
   }
+  const goTo = controls.goTo && settleWorkshopReplyGoTo(controls.goTo, input.goTo, session);
   const reply = controls.rest;
   const actionableFindings = inspectWorkshopActionableFindings(reply);
   if (actionableFindings.outcome !== 'absent') {
@@ -325,20 +328,21 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined || controls.goTo !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
-    && target.excerptVersion === session.getExcerptVersion() && session.personaReplyReactionTarget(requestId) ? target : undefined;
+    && (target.targetKind !== 'excerpt' || target.excerptVersion === session.getExcerptVersion())
+    && session.personaReplyReactionTarget(requestId) ? target : undefined;
   const highlightTarget = highlightChoice?.kind === 'approved' ? highlightChoice : undefined;
   const keepsHighlights = highlightTarget !== undefined && controls.highlights?.set !== undefined;
-  const kinds = { highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };
+  const kinds = { goTo: !!goTo?.target, highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !trailers.categorySearch && !keepsHighlights,
+    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !trailers.categorySearch && !keepsHighlights && !goTo?.target,
     ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`
@@ -377,6 +381,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       fileEdits: { proposals: fileEdits.proposals, drops: fileEdits.drops },
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
+      goTo: goTo && { kept: goTo.target ? 1 : 0, drops: goTo.drops },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
@@ -387,7 +392,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     result.serviceTiers,
     result.inferenceCalls,
     hostWritesDisplay ? undefined : parts.replyPartStarts,
-    { request: categorySearch.card, delivery: input.categorySearchDelivery }
+    { request: categorySearch.card, delivery: input.categorySearchDelivery },
+    goTo?.target
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {
@@ -398,6 +404,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       `Discarded zombie completion: ${requestId} (${label}) — session was reset or the run preempted mid-stream`
     );
     return undefined;
+  }
+  if (turn.trailerOutcomes?.goTo) {
+    input.log(`Workshop go-to message: ${JSON.stringify(turn.trailerOutcomes.goTo)}`);
   }
   if (controls.highlights && (turn.participant === 'host' || turn.participant === 'guest')) {
     const counts = displayCommittedWorkshopHighlights(turn, controls.highlights, highlightChoice);

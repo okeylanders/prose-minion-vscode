@@ -1,4 +1,5 @@
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
@@ -242,7 +243,7 @@ export interface WorkshopSliceCompositionDependencies {
   /** A persona's passage search (ADR 2026-11-20 D20): the one engine, the listing and the report file, built in extension.ts. */
   passageSearch?: WorkshopPassageSearchPorts;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
-  openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'];
+  reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string) => boolean;
   outputChannel: LogSink;
 }
@@ -256,7 +257,8 @@ export interface WorkshopSliceCompositionDependencies {
  */
 export interface WorkshopSliceHostEffects {
   readEffectiveModel: () => WorkshopEffectiveModel;
-  prepareEffectiveModel?: () => Promise<void>;
+  prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>;
+  readPickedModel?: WorkshopModelPickReader;
   postSessionState: () => void;
   postTurn: (turn: WorkshopTurn) => void;
   reportRouteError: (

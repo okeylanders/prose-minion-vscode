@@ -1,8 +1,8 @@
 /**
  * Session recall's engine (ADR 2026-10-05 §2, §4–§5, D6): catalog, search,
  * read, to-dos and bookmarks over the writer's other saved Workshop
- * sessions. Bookmarks alone also read the open room, through its read-only
- * port (ADR 2026-11-05 D1). It returns data,
+ * sessions. Bookmarks and scoped searches also read the open room through read-only
+ * ports (ADR 2026-12-03). It returns data,
  * never prose; the renderer writes the model-facing text, and a persona
  * capability is one consumer among several to come.
  *
@@ -22,6 +22,9 @@
  */
 
 import type { WorkshopPersonaId, WorkshopSessionScope } from '@messages';
+import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
+import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
+import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -29,7 +32,8 @@ import {
   WorkshopRecallDocumentCache,
   WorkshopRecallDocumentCacheLimits
 } from '@/application/services/workshop/recall/WorkshopRecallDocumentCache';
-import { WorkshopRecallDocumentLoader } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
+import { loadWorkshopTodoDocuments, type WorkshopRecallTodoCorpus } from '@/application/services/workshop/recall/WorkshopRecallTodoCorpus';
+import { throwIfRecallAborted, WorkshopRecallDocumentLoader } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
 import { WorkshopRecallOpenScope, WorkshopRecallScopeGate } from '@/application/services/workshop/recall/WorkshopRecallScopeGate';
 import { WorkshopRecallBookmarkPager } from '@/application/services/workshop/recall/WorkshopRecallBookmarkPager';
 import type {
@@ -125,7 +129,7 @@ export interface WorkshopRecallSessionSummary {
   readonly excerptLabel?: string;
 }
 
-/** Satisfied by WorkshopSessionStore: four read methods and nothing else. */
+/** Read-only operations satisfied by WorkshopSessionStore. */
 export interface WorkshopRecallCorpusPort {
   availability():
     | { available: true }
@@ -135,6 +139,7 @@ export interface WorkshopRecallCorpusPort {
     query: undefined,
     signal?: AbortSignal
   ): Promise<{ sessions: readonly WorkshopRecallSessionSummary[]; truncated: boolean }>;
+  openTodoCorpus(byteBudget: number, check: () => void): Promise<WorkshopRecallTodoCorpus>;
   readNamed(sessionId: string): Promise<WorkshopPersistedSessionV2 | undefined>;
   /** Every session file, a bounded page at a time, uncapped by `list`'s 200 (ADR 2026-11-05 D8). */
   listPage(request: { after?: string; limit: number }, signal?: AbortSignal): Promise<WorkshopRecallSessionPage>;
@@ -151,6 +156,7 @@ export interface WorkshopTranscriptRecallServiceOptions {
    * room's bookmarks are reported unavailable.
    */
   liveRoom?: WorkshopLiveRoomBookmarks;
+  liveSearch?: WorkshopLiveRoomSearch;
 }
 
 interface RecallCorpus {
@@ -166,6 +172,7 @@ export class WorkshopTranscriptRecallService {
   private readonly loader: WorkshopRecallDocumentLoader;
   private readonly gate: WorkshopRecallScopeGate;
   private readonly pager: WorkshopRecallBookmarkPager;
+  private readonly liveSearch?: WorkshopLiveRoomSearch;
   private readonly liveRoom?: WorkshopLiveRoomBookmarks;
 
   constructor(
@@ -179,6 +186,7 @@ export class WorkshopTranscriptRecallService {
     this.cache = new WorkshopRecallDocumentCache(this.limits);
     this.pager = new WorkshopRecallBookmarkPager(corpus, this.limits, this.limits.unreadableSessionBytes, (line) => this.log(line));
     this.liveRoom = options.liveRoom;
+    this.liveSearch = options.liveSearch;
     this.gate = new WorkshopRecallScopeGate(corpus, scope, this.cache, (line) => this.log(line));
     this.loader = new WorkshopRecallDocumentLoader(
       corpus,
@@ -208,7 +216,7 @@ export class WorkshopTranscriptRecallService {
         ...(request.personaId ? { personaId: request.personaId } : {}),
         ...(match ? { match } : {}),
         sessions: matching
-          .slice(0, PROMPT_BUDGETS.workshopTranscriptRecall.catalogSessions)
+          .slice(0, PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow)
           .map(catalogSession),
         matchingSessions: matching.length,
         listingTruncated: corpus.listingTruncated
@@ -217,9 +225,15 @@ export class WorkshopTranscriptRecallService {
   }
 
   search(
-    request: { query: string; sessionId?: string; personaId?: WorkshopPersonaId },
-    signal?: AbortSignal
+    request: WorkshopRoomSearchRequest, signal?: AbortSignal, reader?: WorkshopCapabilityPrincipal
   ): Promise<WorkshopRecallSearchResult> {
+    if (request.scope === 'current' || request.scope === 'all') {
+      return searchWorkshopRoom(request, request.scope, this.scope, this.liveSearch, reader, signal, () => this.searchSaved(request, signal));
+    }
+    return this.searchSaved(request, signal);
+  }
+
+  private searchSaved(request: WorkshopRoomSearchRequest, signal?: AbortSignal): Promise<WorkshopRecallSearchResult> {
     const started = this.now();
     const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
     return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallSearchResult> => {
@@ -227,8 +241,8 @@ export class WorkshopTranscriptRecallService {
       if ('unknown' in narrowed) {
         return narrowed.unknown;
       }
-      const candidates = narrowed.sessions;
-      const scanned = candidates.slice(0, budgets.searchSessions);
+      const { sessions: candidates } = matchedSessions(narrowed.sessions, request.match);
+      const scanned = candidates.slice(0, budgets.sessionWindow);
       const loaded = await this.loader.loadAll(scanned, budgets.searchSourceBytes, corpus.scope, signal);
       const query = parseWorkshopRecallQuery(request.query);
       const search = searchWorkshopRecallDocuments(loaded.documents, query, {
@@ -342,50 +356,59 @@ export class WorkshopTranscriptRecallService {
   /**
    * The writer's to-do lists (D6), newest session first. `<session>`,
    * `<persona>`, and `<match>` choose sessions from the listing, which reads
-   * no file; `<recent>` (else `todoSessions`) caps how many are read. Status
+   * indexed metadata or a byte-bounded legacy snapshot; `<recent>` (else `sessionWindow`) caps how many are read. Status
    * and source then filter each list, and `todoItems` caps the whole.
    */
   todos(request: WorkshopRecallTodosRequest, signal?: AbortSignal): Promise<WorkshopRecallTodosResult> {
     const started = this.now();
     const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
-    return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallTodosResult> => {
-      const chosen = todoCandidates(corpus.sessions, request, corpus.scope.liveSessionId, budgets.todoSessions);
-      if ('unknown' in chosen) {
-        return chosen.unknown;
-      }
-      const { candidates, scanned } = chosen;
-      const loaded = await this.loader.loadAll(scanned, budgets.readSourceBytes, corpus.scope, signal);
-      const status = request.status ?? 'open';
-      const selected = selectWorkshopRecallTodos(loaded.documents, { status, source: request.source }, budgets.todoItems);
-      const bounds: WorkshopRecallTodosBounds = {
-        corpusSessions: candidates.length,
-        sessionLimit: chosen.sessionLimit,
-        sessionsScanned: loaded.documents.length,
-        notScannedBySessionLimit: candidates.length - scanned.length,
-        notScannedByByteBudget: loaded.notReadByByteBudget,
-        listingTruncated: corpus.listingTruncated,
-        ...selected.omitted,
-        ...loaded.cost
-      };
-      this.log(
-        `todos status=${status} sessions=${bounds.sessionsScanned}/${bounds.corpusSessions} ` +
-        `notScanned=${bounds.notScannedBySessionLimit}+${bounds.notScannedByByteBudget} ` +
-        `unreadable=${bounds.unreadableSessions} parsedBytes=${bounds.parsedBytes} cacheHits=${bounds.cacheHits} ` +
-        `shown=${selected.kept} omitted=${bounds.omittedByItemLimit} durationMs=${this.now() - started}`
-      );
-      return {
-        available: true,
-        outcome: 'todos',
-        status,
-        ...(request.recent !== undefined ? { recent: request.recent } : {}),
-        ...(request.sessionId !== undefined ? { sessionId: request.sessionId } : {}),
-        ...(chosen.match ? { match: chosen.match } : {}),
-        ...(request.source ? { source: request.source } : {}),
-        ...(request.personaId ? { personaId: request.personaId } : {}),
-        sessions: selected.sessions,
-        bounds
-      };
-    });
+    const check = (scope: WorkshopRecallOpenScope) => { throwIfRecallAborted(signal); scope.assertHolds(); };
+    return this.gate.open(signal, (_, scope) => this.corpus.openTodoCorpus(budgets.readSourceBytes, () => check(scope)),
+      async (scope, corpus): Promise<WorkshopRecallTodosResult> => {
+        const chosen = todoCandidates(recallableSessions(corpus.sessions, scope.liveSessionId), request, scope.liveSessionId, budgets.sessionWindow);
+        if ('unknown' in chosen) {
+          const incomplete = corpus.truncated || corpus.unidentifiedByBudget > 0 || corpus.unidentifiedUnreadable > 0;
+          return incomplete && !chosen.unknown.liveSession ? { ...chosen.unknown, incompleteListing: true } : chosen.unknown;
+        }
+        const { candidates, scanned } = chosen;
+        const loaded = await loadWorkshopTodoDocuments(corpus, scanned, this.cache, scope, () => check(scope));
+        const status = request.status ?? 'open';
+        const selected = selectWorkshopRecallTodos(loaded.documents, { status, source: request.source }, budgets.todoItems);
+        const bounds: WorkshopRecallTodosBounds = {
+          corpusSessions: candidates.length,
+          sessionLimit: chosen.sessionLimit,
+          sessionsScanned: loaded.documents.length,
+          notScannedBySessionLimit: candidates.length - scanned.length,
+          notScannedByByteBudget: loaded.notReadByByteBudget,
+          listingTruncated: corpus.truncated,
+          ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
+          ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
+          ...selected.omitted,
+          parsedBytes: corpus.parsedBytes,
+          unreadableBytesCharged: corpus.unreadableBytesCharged,
+          unreadableSessions: loaded.unreadableSessions,
+          cacheHits: loaded.cacheHits
+        };
+        this.log(
+          `todos status=${status} sessions=${bounds.sessionsScanned}/${bounds.corpusSessions} ` +
+          `notScanned=${bounds.notScannedBySessionLimit}+${bounds.notScannedByByteBudget} ` +
+          `unreadable=${bounds.unreadableSessions} parsedBytes=${bounds.parsedBytes} cacheHits=${bounds.cacheHits} ` +
+          `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} failedBytes=${bounds.unreadableBytesCharged} ` +
+          `shown=${selected.kept} omitted=${bounds.omittedByItemLimit} durationMs=${this.now() - started}`
+        );
+        return {
+          available: true,
+          outcome: 'todos',
+          status,
+          ...(request.recent !== undefined ? { recent: request.recent } : {}),
+          ...(request.sessionId !== undefined ? { sessionId: request.sessionId } : {}),
+          ...(chosen.match ? { match: chosen.match } : {}),
+          ...(request.source ? { source: request.source } : {}),
+          ...(request.personaId ? { personaId: request.personaId } : {}),
+          sessions: selected.sessions,
+          bounds
+        };
+      });
   }
 
   /**

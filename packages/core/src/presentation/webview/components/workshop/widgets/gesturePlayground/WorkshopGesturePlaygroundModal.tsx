@@ -3,7 +3,7 @@
  * surface (ADR 2026-07-22, Sprint 01; design Spread 01).
  *
  * The Draft is LOCAL until commit: Cancel/Esc discards it, Generate makes
- * one deliberate model call for a writer-facing Gesture Dictionary and a
+ * one deliberate model call for an optional writer-facing dictionary and a
  * grouped multi-select menu. More gestures extends that visible result through
  * a compact stateless call; Regenerate all re-rolls both; commit never re-runs
  * either. Commit posts the whole Draft to the atomic host route; the sheet
@@ -41,6 +41,8 @@ import type {
 
 interface WorkshopGesturePlaygroundModalProps {
   open: boolean;
+  writeDictionaryFirst: boolean;
+  onWriteDictionaryFirstChange: (enabled: boolean) => void;
   opening: WorkshopGesturePlaygroundOpening;
   menuResult: WorkshopGesturePlaygroundMenuResultPayload | null;
   generationProgress: WorkshopGesturePlaygroundGenerationProgressPayload | null;
@@ -75,11 +77,15 @@ const stageLabels: Record<WorkshopGesturePlaygroundGenerationProgressPayload['st
   requesting: 'Preparing the request',
   dictionary: 'Building the gesture dictionary',
   menu: 'Building creative alternatives',
-  validating: 'Validating the craft scan'
+  validating: 'Validating the craft scan',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- This key is the progress wire value.
+  'checking-alternatives': 'Checking the alternatives'
 };
 
 export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundModalProps> = ({
   open,
+  writeDictionaryFirst,
+  onWriteDictionaryFirstChange,
   opening,
   menuResult,
   generationProgress,
@@ -99,6 +105,8 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
   roomRunActive,
   onClose
 }) => {
+  const generateOptionId = React.useId();
+  const shareOptionId = React.useId();
   const [targetPhrase, setTargetPhrase] = React.useState('');
   const [writerInstructions, setWriterInstructions] = React.useState('');
   const [contextText, setContextText] = React.useState('');
@@ -198,6 +206,9 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
     setGenerateToken(null);
     if (menuResult.mode === 'full') {
       setDictionaryMarkdown(menuResult.dictionaryMarkdown ?? '');
+      if (!menuResult.dictionaryMarkdown) {
+        setIncludeDictionaryInCommit(false);
+      }
     }
     if (menuResult.ok && menuResult.menu) {
       if (menuResult.dictionaryMarkdown) {
@@ -225,6 +236,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
 
   const generating = generateToken !== null;
   const interactionLocked = generating || commitPending;
+  const hasDictionary = dictionaryMarkdown.trim().length > 0;
   const visibleProgress =
     generationProgress?.token === generateToken ? generationProgress : null;
   const progressStage = stageLabels[visibleProgress?.stage ?? 'requesting'];
@@ -337,6 +349,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
       widgetId: 'gesture-playground',
       token,
       mode: 'full',
+      writeDictionaryFirst,
       targetPhrase,
       writerInstructions,
       contextText,
@@ -352,6 +365,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
     characterNotes,
     sourceReferences,
     invalidateGeneratedArtifacts,
+    writeDictionaryFirst,
     onGenerate
   ]);
 
@@ -359,7 +373,6 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
     if (
       interactionLocked
       || !menu
-      || dictionaryMarkdown.trim().length === 0
       || menu.every((group) => group.options.length >= BUDGET.gestureOptionsPerGroup)
     ) {
       return;
@@ -376,12 +389,13 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
       contextText,
       characterNotes,
       sourceReferences,
-      dictionaryMarkdown,
+      ...(hasDictionary ? { dictionaryMarkdown } : {}),
       menu
     });
   }, [
     interactionLocked,
     menu,
+    hasDictionary,
     dictionaryMarkdown,
     targetPhrase,
     writerInstructions,
@@ -414,7 +428,6 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
       || commitPending
       || roomRunActive
       || !menu
-      || dictionaryMarkdown.trim().length === 0
       || selections.length === 0
       || hasUnavailableSelectedSources
     ) {
@@ -434,7 +447,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
         menu,
         selections,
         note,
-        includeDictionaryInCommit
+        includeDictionaryInCommit: hasDictionary && includeDictionaryInCommit
       },
       opening.kind === 'clone' ? opening.config.id : undefined
     );
@@ -453,6 +466,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
     dictionaryMarkdown,
     note,
     includeDictionaryInCommit,
+    hasDictionary,
     onCommit,
     onConsumeActionResult,
     opening
@@ -483,8 +497,8 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
 
   const generationProgressPanel = generating ? (
     <div className="pm-ws-gesture-progress">
-      <div className="pm-ws-gesture-progress-copy" role="status" aria-live="polite">
-        <span>{progressStage}…</span>
+      <div className="pm-ws-gesture-progress-copy">
+        <span role="status" aria-live="polite">{progressStage}…</span>
         <strong>
           ~{estimatedVisibleTokens.toLocaleString()} estimated visible tokens
         </strong>
@@ -690,24 +704,6 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
             </div>
           </fieldset>
 
-          {!menu && (generating ? generationProgressPanel : (
-            <button
-              type="button"
-              className="pm-ws-gesture-gen"
-              disabled={
-                targetPhrase.trim().length === 0
-                || hasUnavailableSelectedSources
-              }
-              onClick={generateAll}
-            >
-              <Icon name="sparkle" size={13} /> Generate alternatives
-            </button>
-          ))}
-          {!menu && !dictionaryMarkdown && !generating && (
-            <div className="pm-ws-gesture-seam">
-              one deliberate model call · craft scan + alternatives · commit never re-runs it
-            </div>
-          )}
           {menu && (
             <div className="pm-ws-gesture-menu">
               {menu.map((group, groupIndex) => (
@@ -739,14 +735,29 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
             </div>
           )}
 
-          {menu && (generating ? generationProgressPanel : (
+          <label className="pm-ws-gesture-dictionary-toggle">
+            <input
+              type="checkbox"
+              checked={writeDictionaryFirst}
+              disabled={interactionLocked}
+              aria-labelledby={generateOptionId}
+              aria-describedby={generateOptionId + '-note'}
+              onChange={(event) => onWriteDictionaryFirstChange(event.target.checked)}
+            />
+            <span>
+              <b id={generateOptionId}>Write the Gesture Dictionary first</b>
+              <small id={generateOptionId + '-note'}>
+                Takes longer, but can be more helpful. It's a craft scan of the beat, written before the alternatives.
+              </small>
+            </span>
+          </label>
+
+          {generating ? generationProgressPanel : menu ? (
             <div className="pm-ws-gesture-generation-actions">
               <button
                 type="button"
                 className="pm-ws-gesture-gen"
-                disabled={dictionaryMarkdown.trim().length === 0 || menu.every(
-                  (group) => group.options.length >= BUDGET.gestureOptionsPerGroup
-                )}
+                disabled={commitPending || menu.every((group) => group.options.length >= BUDGET.gestureOptionsPerGroup)}
                 onClick={generateMore}
               >
                 <Icon name="sparkle" size={13} /> More gestures
@@ -754,17 +765,37 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
               <button
                 type="button"
                 className="pm-ws-gesture-gen pm-ws-gesture-gen-ghost"
+                disabled={commitPending}
                 onClick={generateAll}
               >
                 <Icon name="refresh" size={13} /> Regenerate all
               </button>
             </div>
-          ))}
+          ) : (
+            <button
+              type="button"
+              className="pm-ws-gesture-gen"
+              disabled={commitPending || targetPhrase.trim().length === 0 || hasUnavailableSelectedSources}
+              onClick={generateAll}
+            >
+              <Icon name="sparkle" size={13} /> Generate alternatives
+            </button>
+          )}
+          {!menu && !hasDictionary && !generating && (
+            <div className="pm-ws-gesture-seam">
+              one deliberate model call · {writeDictionaryFirst ? 'craft scan + alternatives' : 'alternatives only'} · commit never re-runs it
+            </div>
+          )}
+          {menu && !hasDictionary && writeDictionaryFirst && !generating && (
+            <div className="pm-ws-gesture-seam pm-ws-gesture-seam-left">
+              Regenerate all will write the Gesture Dictionary too.
+            </div>
+          )}
 
           {generateError && <div className="pm-ws-gesture-error" role="alert">{generateError}</div>}
           {commitError && <div className="pm-ws-gesture-error" role="alert">{commitError}</div>}
 
-          {dictionaryMarkdown && (
+          {hasDictionary && (
             <div className="pm-ws-gesture-dictionary-shell">
               <details className="pm-ws-gesture-dictionary">
                 <summary>
@@ -796,18 +827,27 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
             </div>
           )}
 
-          {dictionaryMarkdown && (
-            <label className="pm-ws-gesture-dictionary-share">
+          {(menu || hasDictionary) && (
+            <label className={`pm-ws-gesture-dictionary-share${hasDictionary ? '' : ' pm-ws-gesture-dictionary-share-unavailable'}`}>
               <input
                 type="checkbox"
-                checked={includeDictionaryInCommit}
+                checked={hasDictionary && includeDictionaryInCommit}
                 disabled={interactionLocked}
-                onChange={(event) => setIncludeDictionaryInCommit(event.target.checked)}
+                aria-disabled={!hasDictionary || undefined}
+                aria-labelledby={shareOptionId}
+                aria-describedby={shareOptionId + '-note'}
+                onChange={(event) => {
+                  if (hasDictionary) {
+                    setIncludeDictionaryInCommit(event.target.checked);
+                  }
+                }}
               />
               <span>
-                <b>Include the full Gesture Dictionary for the room</b>
-                <small>
-                  Delivers it once to every host or guest when this room turn reaches them.
+                <b id={shareOptionId}>Include the full Gesture Dictionary for the room</b>
+                <small id={shareOptionId + '-note'}>
+                  {hasDictionary
+                    ? 'Delivers it once to every host or guest when this room turn reaches them.'
+                    : 'Not available: this run made alternatives only. To get a Gesture Dictionary, turn on "Write the Gesture Dictionary first" and choose Regenerate all.'}
                 </small>
               </span>
             </label>
@@ -819,6 +859,7 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
               <input
                 type="text"
                 value={note}
+                disabled={interactionLocked}
                 maxLength={BUDGET.gestureNoteCharacters}
                 placeholder="e.g. keep it small"
                 onChange={(event) => setNote(event.target.value)}
@@ -860,7 +901,6 @@ export const WorkshopGesturePlaygroundModal: React.FC<WorkshopGesturePlaygroundM
               || commitPending
               || roomRunActive
               || !menu
-              || dictionaryMarkdown.trim().length === 0
               || selections.length === 0
               || hasUnavailableSelectedSources
             }

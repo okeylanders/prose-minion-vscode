@@ -600,7 +600,7 @@ describe('WorkshopNoticeModal', () => {
     expect(within(copy()).getByText('Rewind to here')).toBeTruthy();
     expect(within(copy()).getByText('Edit from here')).toBeTruthy();
     expect(within(copy()).getByText('Branch from here')).toBeTruthy();
-    expect(within(copy()).getByText(/Save the session before you branch/)).toBeTruthy();
+    expect(within(copy()).getByText('Branch in new tab instead')).toBeTruthy();
     expect(within(copy()).getByText(/excerpt and context\s+always stay as they are now/)).toBeTruthy();
     expect(document.querySelector('.pm-ws-notice-note')).toBeNull();
   });
@@ -623,7 +623,7 @@ describe('WorkshopNoticeModal', () => {
     expect(within(legend()).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
       '1Rewind to here — keep this reply; remove everything after it.',
       '2Edit from here — your message comes back to edit and send again.',
-      '3Branch from here — open a saved branch in a new Workshop tab.'
+      '3Branch from here — open an unsaved copy in a new Workshop tab.'
     ]);
   });
 

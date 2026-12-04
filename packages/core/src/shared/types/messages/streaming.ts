@@ -66,6 +66,8 @@ export interface StreamCompletePayload {
   usage?: TokenUsage;
   /** Whether the stream was cancelled */
   cancelled?: boolean;
+  /** A stopped Scansion includes the host measurements finalized after the last model token. */
+  finalizedScansion?: true;
   /** Whether the response was truncated due to max token limit */
   truncated?: boolean;
 }

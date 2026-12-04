@@ -491,6 +491,20 @@ describe('WorkshopRoomHandler routing — room and run owner', () => {
     });
   });
 
+  it('correlates the fresh persona reply only to its writer submission and keeps that origin outside the ledger', async () => {
+    await pin();
+    postMessage.mockClear();
+    const writerSubmission = { submissionId: 'this-webview-send', roomRevision: session.readRoomRevision() };
+    await router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Where did the scene turn?', ...writerSubmission }) as any);
+    const delivered = posted(MessageType.WORKSHOP_TURN);
+    expect(delivered.map(entry => entry.payload.writerSubmission)).toEqual([undefined, writerSubmission]);
+    expect(delivered[1].payload.turn.role).toBe('assistant');
+    const snapshot = posted(MessageType.WORKSHOP_SESSION_STATE).at(-1).payload.session;
+    expect(snapshot.liveSessionId).toBe('current');
+    expect(JSON.stringify(snapshot)).not.toContain(writerSubmission.submissionId);
+    expect(JSON.stringify(session.readRoomLedger())).not.toContain(writerSubmission.submissionId);
+  });
+
   it('starts Jill directly from the composer and retains the host conversation', async () => {
     await pin();
     postMessage.mockClear();

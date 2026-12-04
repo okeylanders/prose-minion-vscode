@@ -4,17 +4,23 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
+
 ## Pin a model to a session
 
 Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
 
-Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip as **Workshop setting:**. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, a confirmation names what the next reply will use. Choose **Unpin** to accept or **Keep pinned** to stay. Finish the current reply before changing the pin.
+Open the model chip to choose a model. In an unpinned room, your choice changes the Workshop setting. In a pinned room, choosing a model re-pins this session to it and starts a new cache. The new pin takes that model’s saved Workshop speed and reasoning, or Standard and the model’s default reasoning if you have no saved choices. Use **Speed & price** or **Reasoning** in this picker to adjust just this room. Other rooms and your saved Workshop preferences keep their choices.
+
+A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip as **Workshop setting:**. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, a confirmation names what the next reply will use. Choose **Unpin** to accept or **Keep pinned** to stay. Finish the current reply before changing the pin.
 
 If OpenRouter no longer offers the pinned model, **Not available** appears under the chip and nothing is sent while the pin stands. Choose **Unpin and use** followed by the setting’s model in the notice to continue on the Workshop setting. Your draft stays in the composer so you can send it when ready.
 
 ## Multiple Workshop tabs
 
 Click **Workshop** in the sidebar or run **Open Workshop** to open your primary room or bring its tab to the front. **+** and **New Workshop Tab** also open the primary room if no Workshop tabs are open. Once any Workshop tab is open, **+** opens a fresh room so you can discuss two chapters side by side. Each tab has its own excerpt, conversation history and reply in progress. You can send a message or stop a reply in one room while the other keeps working. A message stays with the room you sent it from. If that room is replaced before the send is accepted, for example by opening another session in the same tab, the message is not sent and its text returns to the composer, ahead of anything you typed since.
+
+**Branch from here** opens an unsaved copy at the chosen turn in a new tab in the same editor group. The title names the source and ends in “— branch, unsaved”. Like other rooms, a branch has its own checkpoint.
 
 Before using **Add Selection to Workshop Message**, **Send to New Workshop Excerpt**, or a Lightbox action that sends material to Workshop, focus the tab you want to receive it. You can then return to the editor or Lightbox to send. If you have no Workshop tab open, the command opens one.
 
@@ -72,6 +78,8 @@ Your preferred address labels your own messages and exports, including earlier t
 
 Select text in the editor, open the Prose Minion submenu and choose **Send to New Workshop Excerpt** to make it the room's excerpt. **Add Selection to Workshop Message** stages a Selected Text pill for just your next message. In the composer, **Include selected text** lets you stage a selection directly. Review the pills before sending. When continuing with a chapter carried into another room, **Continue** re-reads it from file. Use **Re-read from file** to pick up subsequent edits.
 
+The **Context wizard** can read the file around your excerpt when the file is in an open workspace folder. For an excerpt from a file outside those folders, it uses the excerpt you supplied and can consult your configured project resources. To give it the surrounding text, open the file’s folder in this workspace.
+
 Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
 
 Click a pill on a sent writer message, including one in **Show earlier turns**, to inspect the copy that went with that message. The sheet shows its source and any cut. **Open current file** opens the file as it is now when the project can identify it. A private instrument message has no attachment copy in the room.
@@ -83,6 +91,8 @@ Type @ in the composer and start a file name. The list groups matching configure
 To pin a file, open **Conversation settings → Pinned context** in the Workshop. Choose **Add from project…**, select the file, then press **Pin 1 file**. For files already attached to the room, choose **Pin what’s attached now**. Pin files from this project only. Changes save as you make them. Use the arrows beside a row to change attachment order, or **Unpin** to remove it from the template.
 
 Each new conversation copies these files once, in order, subject to its context limits. The project list holds up to 50 files in prose-minion/pinned-context.json. To bring newly pinned files into the current room, choose **Attach missing to this conversation** after the current reply finishes. Removing a room attachment leaves the pin in place. Unpinning leaves existing conversations as they were. **New session: full reset, empty context** skips the template.
+
+Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place. After the first message, use the remove button on each context file you want to drop.
 
 ## What a participant's context holds
 
@@ -96,9 +106,25 @@ Bookmark a message to find it again. **Sessions → Bookmarks…** includes save
 
 ## Earlier turns and saved sessions
 
+With the Workshop tab focused, press **Ctrl+F** (**⌘F** on macOS) to find a message anywhere in the open conversation. Type part of a word or phrase. Find ignores case and accents and searches your messages and persona replies, including replies in several parts. The count shows your position. Use the arrow buttons or **Enter** and **Shift+Enter** to move between matches. The current match has its own highlight.
+
+An older match loads into the thread when it is within three earlier pages. A match farther back opens in the read-only reader. If more than 200 turns match, narrow the query to reach the rest. Press **Escape** to close Find and return focus. The query belongs only to this view.
+
 At the top of a long conversation, press **Show earlier turns** to load the preceding page. The count tells you how many turns remain hidden. Repeat to reach the start of the thread. Earlier turns stay in the saved conversation and are available to export and recall while off screen.
 
-**Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/. To explore another direction, save your session and choose **Branch from here** under a turn. Workshop opens a new tab with a saved copy through that point. Branching from a writer message puts that message in the new composer for editing, or reopens its widget there. Your original tab keeps its conversation and draft. To remove later turns from the current session, choose **Rewind to here**. Rewind asks for confirmation before removing later turns. You can edit a previous writer message and send again. Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
+**Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/.
+
+To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
+
+Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.
+
+Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
+
+To find something in the room you have open, ask a persona, for example, “Find my message about the lighthouse in this conversation.” It can search your messages and the replies it could see, even if they are off screen. You can also ask it to search this conversation and your saved sessions together. The open conversation comes first. Its results stay between you and the persona you asked.
+
+Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
+
+Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. If a to-do lookup reaches its file-reading limit, it reports how many sessions it scanned. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 
@@ -142,13 +168,21 @@ When it completes in an idle room, the persona receives matched terms, counts an
 
 ## Highlight passages in the excerpt file
 
-Pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set.
+To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.
 
 Workshop asks before it keeps a set. The question names the set, the number of highlights and the file. Choose **Apply highlights** to save it with the reply or **Skip** to discard it. If the excerpt's file is already open, applying the set draws its read-only marks in the editor. Hover a mark to read its note, or use the **Problems** panel and **F8** to visit the marks. Workshop checks each quote against the live file. When a quote appears more than once, the persona can give the words around it, and Workshop uses them to find the right place. A quote it cannot find, one that is still ambiguous, or one inside protected markup such as code or a link target is left out.
 
 Sets from different replies can appear together. A reply with a kept set shows the set’s title and highlight count in its footer, with **Show** and **Clear**. Use **Clear** to remove that set’s current marks, or run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear all Workshop marks in the window. **Show** on a reply opens the source file if needed and directly redraws that set against the live text.
 
 When you reopen a saved conversation, Workshop may offer to restore its kept sets for the excerpt. If the release notice is open, close it to see the question. Choose **Restore highlights** to redraw the offered sets, **Not now** to skip this opening, or **Don’t ask again for these highlights** to skip future prompts for the offered sets. New sets you keep can still appear in a future restore prompt. **Show** remains available on each saved reply.
+
+## Highlight passages in a configured file
+
+Ask your host or guest, “In chapter two, highlight each place Mara changes her mind and leave a note explaining what tipped you off.” Name a file in one of your configured project groups. The persona can propose highlights there even when the file is closed or the room has no excerpt. Each reply can mark one file. Ask for a second file in a follow-up.
+
+Without a named target, the marks go in the pinned excerpt’s source file. If your excerpt was pasted or the room has no excerpt, name a configured file in your request. A **Selected Text** pill can show the persona *what* to look for. The file named in the proposal, or the pinned excerpt’s source when none is named, determines *where* the marks go.
+
+Check the filename when Workshop asks **Apply highlights**. Workshop checks that the target is still the same file before keeping the set. On the reply, **Show** opens the file if needed and places the marks against its current text. **Clear** removes that set’s marks and leaves the set on the reply so you can show it again.
 
 ## Read file Problems
 
@@ -166,6 +200,10 @@ When a persona proposes a memory note, file edit, context-path change or paid se
 
 Choose a widget in the Workshop to explore an idea before committing it to the conversation. **Gesture Playground** explores a gesture's associations and alternatives. **Creative Variations Explorer** compares different versions of a passage while preserving the constraints you specify. **Show vs. Tell Playground** moves a beat between stating and inhabiting it. Select the choices that fit and commit the result to the thread. These actions leave the manuscript for you to edit. The widget model setting controls model-powered widget generation.
 
+In **Gesture Playground**, **Write the Gesture Dictionary first** starts on. Leave it on for a craft scan followed by alternatives, or turn it off to generate alternatives directly. Workshop remembers this preference in the window. Changing it keeps the result on screen. **Regenerate all** uses the new choice. **More gestures** adds alternatives using the dictionary already on screen, if there is one.
+
+Select a direction to commit it to the conversation. When the result includes a dictionary, you can also choose **Include the full Gesture Dictionary for the room**. An alternatives-only result can be committed on its own. Reopen a committed chip to see the choices it held.
+
 ## Lexical Gravity
 
 Open **Lexical Gravity** in Widgets to explore how a lens changes which details, vocabulary and associations a passage foregrounds. Preview it, adjust its weight and reach, and install it as a standing influence until you remove it. A lens build can offer the usable candidates even when some returned candidates fail validation. A count tells you how many could not be used. The preview and builder accept supported minor JSON formatting mistakes when the original content can be preserved.
@@ -178,7 +216,7 @@ If the project is a git repository, a host or guest can read the history of the 
 
 ## Clear Workshop highlights
 
-Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. Use **Show** on a reply to bring its set back.
+Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. For marks in just one set, use **Clear** on its reply. Use **Show** there to reopen the source file if needed and bring its set back.
 
 ## Measuring prose
 

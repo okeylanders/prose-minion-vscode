@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
 import { ListenerSet } from '@/utils/ListenerSet';
@@ -107,6 +108,8 @@ export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'service
    * continue via continueConversation(); single-shot callers omit this.
    */
   retainConversation?: boolean;
+  /** Workshop's visible resource provenance, inserted before Scansion's measured tail. */
+  scansionDeliveredContext?: (delivery: Pick<AnalysisResult, 'requestedResources' | 'usedGuides'>) => string | undefined;
   /** Per-turn Workshop host capability; absent for retained tool sidecars. */
   capability?: AnyAgentCapability;
   /**
@@ -413,7 +416,7 @@ export class AssistantToolService {
    *
    * @param text - Dialogue text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Dialogue focus: 'dialogue', 'microbeats', or 'both' (default)
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -421,7 +424,7 @@ export class AssistantToolService {
   async analyzeDialogue(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus?: DialogueFocus,
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
@@ -446,7 +449,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,
@@ -498,7 +501,7 @@ export class AssistantToolService {
    *
    * @param text - Text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Writing tools focus: 'cliche', 'continuity', 'style', or 'editor'
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -506,27 +509,25 @@ export class AssistantToolService {
   async analyzeWritingTools(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus: WritingToolsFocus = 'editor',
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
-    if (!this.writingToolsAssistant) {
-      return AnalysisResultFactory.createAnalysisResult(
-        `writing_tools_${focus}`,
-        this.getApiKeyWarning()
-      );
-    }
-
     // Scansion is measured before anything is sent: no measurement, no model call.
     const scansion = focus === 'scansion'
-      ? await this.scansionReports?.prepare(text, streamingOptions?.signal)
+      ? await this.scansionReports?.prepare(text, streamingOptions?.signal,
+        excerptSource?.lineLayoutVerified === false ? undefined : excerptSource?.startLine)
         ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
       : undefined;
     if (scansion?.status === 'refused') {
       return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
     }
-    if (scansion) {
-      streamingOptions?.onToken?.(scansion.section);
+
+    if (!this.writingToolsAssistant) {
+      return AnalysisResultFactory.createAnalysisResult(
+        `writing_tools_${focus}`,
+        this.getApiKeyWarning()
+      );
     }
 
     try {
@@ -541,7 +542,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri,
+          excerptSource,
           ...(scansion && { supplements: [{ heading: 'Host Measurements', body: scansion.supplement }] })
         },
         {
@@ -564,9 +565,10 @@ export class AssistantToolService {
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
         scansion
-          ? await this.scansionReport(scansion.section, executionResult.content, streamingOptions)
+          ? await this.scansionReport(scansion.section, executionResult, streamingOptions)
           : executionResult.content,
         {
+          ...(scansion && { finalizedScansion: true as const }),
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
           ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
@@ -589,13 +591,17 @@ export class AssistantToolService {
     }
   }
 
-  /** The host's Measured section, the model's reply, then what the host measured and checked after it. */
-  private async scansionReport(section: string, reply: string, streamingOptions?: AnalysisStreamingOptions): Promise<string> {
-    const after = await this.scansionReports?.finish(reply, streamingOptions?.signal) ?? '';
-    if (after) {
-      streamingOptions?.onToken?.(`\n\n${after}`);
-    }
-    return [section, reply, after].filter(Boolean).join('\n\n');
+  /** Stream the same tail the stored report receives, even after a stopped reply. */
+  private async scansionReport(
+    section: string, result: Pick<AnalysisResult, 'content' | 'requestedResources' | 'usedGuides'>, options?: AnalysisStreamingOptions
+  ): Promise<string> {
+    const deliveredContext = options?.scansionDeliveredContext?.({
+      requestedResources: result.requestedResources, usedGuides: result.usedGuides
+    });
+    const tail = await this.scansionReports?.finish(result.content, section, options?.signal, deliveredContext) ?? section;
+    const suffix = (result.content ? '\n\n' : '') + tail;
+    options?.onToken?.(suffix);
+    return result.content + suffix;
   }
 
   /**
@@ -603,14 +609,14 @@ export class AssistantToolService {
    *
    * @param text - Prose text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
    */
   async analyzeProse(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
     if (!this.proseAssistant) {
@@ -634,7 +640,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,

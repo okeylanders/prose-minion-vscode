@@ -84,12 +84,12 @@ describe('useWorkshopSessions', () => {
     const { result } = renderHook(() => useWorkshopSessions(replacement));
     const vscode = useVSCodeApi() as ReturnType<typeof createMockVSCode>;
 
-    act(() => result.current.branchFrom('turn-4-assistant-9'));
+    act(() => result.current.branchFrom('turn-4-assistant-9', 7));
 
     expect(vscode.postMessage).toHaveBeenCalledWith(expect.objectContaining({
       type: MessageType.WORKSHOP_BRANCH_SESSION,
       source: 'webview.workshop',
-      payload: { turnId: 'turn-4-assistant-9' }
+      payload: { turnId: 'turn-4-assistant-9', roomRevision: 7 }
     }));
     expect(replacement.clearStatus).toHaveBeenCalledTimes(1);
     expect(replacement.beginReplacement).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ describe('useWorkshopSessions', () => {
     const settled: WorkshopSessionActionResultMessage = {
       type: MessageType.WORKSHOP_SESSION_ACTION_RESULT,
       source: 'extension.workshop',
-      payload: { action: 'branch', ok: true, message: 'Branched “A” into “A — branch”.' },
+      payload: { action: 'branch', ok: true, message: 'Opened an unsaved branch in a new Workshop tab.' },
       timestamp: 1
     };
     act(() => result.current.handleSessionActionResult(settled));

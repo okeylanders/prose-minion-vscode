@@ -178,7 +178,7 @@ export const App: React.FC = () => {
     ...accountBalance.persistedState,
   });
 
-  // Request initial model data on app mount
+  // After the message router is listening, this first model request also releases any queued editor selection.
   React.useEffect(() => {
     modelsSettings.requestModelData();
   }, [modelsSettings.requestModelData]);

@@ -89,8 +89,8 @@ export interface PromptBudgets {
     sessionIdCharacters: number;
     turnSelectionCharacters: number;
     turnRanges: number;
-    catalogSessions: number;
-    searchSessions: number;
+    /** Newest eligible saved sessions for catalog, search and to-dos; also the largest to-do `<recent>`. */
+    sessionWindow: number;
     /** Cold parsing for transcript.search. Cached documents cost nothing. */
     searchSourceBytes: number;
     /** Cold parsing for the other recall reads. */
@@ -113,8 +113,6 @@ export interface PromptBudgets {
      */
     readCharactersPerTurn: number;
     readsPerTurn: number;
-    /** `transcript.todos` (D6): the most sessions one call scans, and the largest `<recent>`. */
-    todoSessions: number;
     todoItems: number;
     /** The rendered list's hard cap; the renderer takes it as an overridable option. */
     todoCharacters: number;
@@ -360,6 +358,8 @@ export interface PromptBudgets {
     pageBytes: number;
     jumpPages: number;
   }>;
+  /** Find in Chat bounds raw query code points and matching turns returned from the full ledger. */
+  readonly workshopFindInChat: Readonly<{ queryCharacters: number; matchingTurns: number }>;
   readonly workshopTodos: Readonly<{
     items: number;
     characters: number;
@@ -411,7 +411,10 @@ export interface PromptBudgets {
   readonly guestOpening: Readonly<{ characters: number }>;
   readonly contextFiles: Readonly<{ words: number; catalogItems: number }>;
   readonly guides: Readonly<{ words: number }>;
-  readonly sourceDocument: Readonly<{ words: number }>;
+  readonly assistantExcerptFind: Readonly<{
+    minimumWords: number; excerptCharacters: number; discoveryQueries: number; files: number; fileBytes: number; totalBytes: number; places: number;
+  }>;
+  readonly sourceDocument: Readonly<{ words: number; bytes: number }>;
   /**
    * Lightbox (ADR 2026-10-19 D4, D7, D8). `sourceWords` is the hard ceiling: a
    * longer source is refused, with its count, before anything is measured.
@@ -583,6 +586,7 @@ export interface PromptBudgets {
     gestureSourceReferenceCharacters: number;
     gestureReferencedSourceCharacters: number;
     gestureOutputTokens: number;
+    gestureMenuOnlyOutputTokens: number;
     gestureMoreOutputTokens: number;
     gestureRecommendationFrameAllowanceCharacters: number;
     gestureDictionaryCharacters: number;
@@ -954,8 +958,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sessionIdCharacters: 100,
     turnSelectionCharacters: 200,
     turnRanges: 10,
-    catalogSessions: 50,
-    searchSessions: 200,
+    sessionWindow: 200,
     searchSourceBytes: 256 * 1024 * 1024,
     readSourceBytes: 64 * 1024 * 1024,
     searchHits: 20,
@@ -965,7 +968,6 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     readSessions: 10,
     readCharactersPerTurn: 300_000,
     readsPerTurn: 10,
-    todoSessions: 50,
     todoItems: 60,
     todoCharacters: 16_000,
     todoMatchCharacters: 200,
@@ -1080,6 +1082,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   workshopPastedText: { thresholdCharacters: 500, words: 5_000, characters: 40_000 },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
+  workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },
   workshopThread: { pageTurns: 100, pageBytes: 1024 * 1024, jumpPages: 3 },
   workshopTodos: { items: 12, characters: 12_000, headerAllowanceCharacters: 600 },
   categorySearch: { outputTokensPerBatch: 7500, itemsPerBatch: { words: 400, bigrams: 200, trigrams: 150 } },
@@ -1098,7 +1101,11 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   guestOpening: { characters: 2_000 },
   contextFiles: { words: 50_000, catalogItems: 100 },
   guides: { words: 50_000 },
-  sourceDocument: { words: 50_000 },
+  assistantExcerptFind: {
+    minimumWords: 4, excerptCharacters: 100_000, discoveryQueries: 100, files: 100, fileBytes: 1024 * 1024, totalBytes: 16 * 1024 * 1024, places: 20
+  },
+  // Full source priming always has a byte ceiling, including when optional word trimming is off.
+  sourceDocument: { words: 50_000, bytes: 1024 * 1024 },
   lightbox: {
     sourceWords: 50_000,
     chapterWords: 12_000,
@@ -1176,6 +1183,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     gestureSourceReferenceCharacters: 500,
     gestureReferencedSourceCharacters: CONTEXT_ATTACHMENTS.characters + PERSONA_EXCERPT.characters,
     gestureOutputTokens: 50_000,
+    gestureMenuOnlyOutputTokens: 8_000,
     gestureMoreOutputTokens: 8_000,
     gestureRecommendationFrameAllowanceCharacters: 2_000,
     gestureDictionaryCharacters: 64_000,

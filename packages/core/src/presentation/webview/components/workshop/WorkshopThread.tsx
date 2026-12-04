@@ -1,5 +1,7 @@
 /** Render completed Workshop history with sidecar-correlated affordances. */
 
+import type { WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
+import { workshopFindVisibleRanges, type WorkshopFindMatches } from '@utils/workshopFindHighlights';
 import type { WorkshopTurnMemoryControls } from './memory/WorkshopTurnMemory';
 import type { WorkshopFileEditControls } from './fileEdits/WorkshopFileEditCard';
 import type { WorkshopTodoReceiptControls } from './todos/WorkshopTodoReceipt';
@@ -32,6 +34,9 @@ import {
 } from '@shared/workshop/workshopModelSlices';
 
 interface WorkshopThreadProps {
+  findRootRef?: React.RefObject<HTMLElement>;
+  findMatches?: WorkshopFindMatches;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
   turns: readonly WorkshopTurn[];
   /** Current display name for all writer turns, including the earlier pages. */
   writerName?: string;
@@ -112,6 +117,9 @@ function slicesByTurn(slices: readonly WorkshopModelSlice[]): ReadonlyMap<string
 }
 
 export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
+  findRootRef,
+  findMatches,
+  roomSearchNavigation,
   turns,
   writerName,
   hiddenTurns = 0,
@@ -147,6 +155,53 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   reactions,
   editOffers
 }) => {
+  const rangesByTurn = React.useRef(new Map<string, Range[]>());
+  const query = findMatches?.query;
+  const hits = findMatches?.hits;
+  const current = findMatches?.current;
+  React.useEffect(() => {
+    const root = findRootRef?.current;
+    if (!root || !query || !hits?.size || typeof CSS === 'undefined' || !CSS.highlights) {
+      return;
+    }
+    const ranges = workshopFindVisibleRanges(root, query, hits);
+    rangesByTurn.current = ranges;
+    const highlights = new Highlight();
+    for (const turn of ranges.values()) {
+      for (const range of turn) {
+        highlights.add(range);
+      }
+    }
+    CSS.highlights.set('workshop-find-match', highlights);
+    return () => {
+      rangesByTurn.current.clear();
+      CSS.highlights.delete('workshop-find-match');
+    };
+  }, [findRootRef, query, hits, turns]);
+  React.useEffect(() => {
+    const root = findRootRef?.current;
+    const range = current && rangesByTurn.current.get(current.turnId)?.[current.occurrence];
+    if (!root || !range) {
+      return;
+    }
+    const highlight = new Highlight(range);
+    highlight.priority = 1;
+    CSS.highlights.set('workshop-find-current', highlight);
+    const frame = window.requestAnimationFrame(() => {
+      // A jump reveals the turn. Within a long turn also reveal this occurrence.
+      const viewport = root.getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
+      const bar = root.querySelector(':scope > .pm-ws-chat-find');
+      const visibleTop = Math.max(viewport.top, bar?.getBoundingClientRect().bottom ?? viewport.top);
+      if (rect.top < visibleTop || rect.bottom > viewport.bottom) {
+        root.scrollTop += rect.top - visibleTop - (viewport.bottom - visibleTop) / 3;
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      CSS.highlights.delete('workshop-find-current');
+    };
+  }, [findRootRef, current?.turnId, current?.occurrence, query, hits, turns]);
   // Every turn the thread holds, seeded from the window: the same derivation
   // the transcript export runs over the full ledger.
   // With earlier turns drawn, the seed is the one for the first of them.
@@ -201,6 +256,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
             ))}
             <WorkshopTurnBubble
               turn={turn}
+              roomSearchNavigation={roomSearchNavigation}
               writerName={turn.role === 'user' ? writerName : undefined}
               quickActionToolId={quickActionToolId}
               quickActionsDisabled={quickActionsDisabled || !ownsLiveSidecar}

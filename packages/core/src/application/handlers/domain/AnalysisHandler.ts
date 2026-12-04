@@ -9,6 +9,7 @@
 import { SettingsStore } from '@/platform';
 import { AssistantToolService } from '@services/analysis/AssistantToolService';
 import {
+  type AssistantExcerptSource,
   AnalyzeDialogueMessage,
   AnalyzeProseMessage,
   AnalyzeWritingToolsMessage,
@@ -35,7 +36,7 @@ const generateRequestId = (type: string) => `${type}-${Date.now()}-${++requestId
 
 /** What the Cadence tab's Scansion Report reads of a held measurement. */
 export interface CadencePassages {
-  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string } } | undefined;
+  lookup(id: string): { readonly text: string; readonly source: { readonly fileName: string; readonly label: string; readonly startLine: number } } | undefined;
 }
 
 export class AnalysisHandler {
@@ -192,7 +193,8 @@ export class AnalysisHandler {
     content: string,
     cancelled: boolean = false,
     usage?: { promptTokens: number; completionTokens: number; totalTokens: number; costUsd?: number },
-    truncated: boolean = false
+    truncated: boolean = false,
+    finalizedScansion?: true
   ): void {
     const message: StreamCompleteMessage = {
       type: MessageType.STREAM_COMPLETE,
@@ -203,7 +205,8 @@ export class AnalysisHandler {
         content,
         cancelled,
         usage,
-        truncated
+        truncated,
+        ...(finalizedScansion && { finalizedScansion })
       },
       timestamp: Date.now()
     };
@@ -214,7 +217,7 @@ export class AnalysisHandler {
   // Message handlers
 
   async handleAnalyzeDialogue(message: AnalyzeDialogueMessage): Promise<void> {
-    const { text, contextText, sourceFileUri, focus } = message.payload;
+    const { text, contextText, excerptSource, focus } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.dialogue', 'Dialogue analysis requires text to analyze');
@@ -242,7 +245,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeDialogue(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         focus,
         {
           signal: controller.signal,
@@ -278,7 +281,7 @@ export class AnalysisHandler {
   }
 
   async handleAnalyzeProse(message: AnalyzeProseMessage): Promise<void> {
-    const { text, contextText, sourceFileUri } = message.payload;
+    const { text, contextText, excerptSource } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.prose', 'Prose analysis requires text to analyze');
@@ -306,7 +309,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeProse(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         {
           signal: controller.signal,
           onToken: (token: string) => {
@@ -341,13 +344,13 @@ export class AnalysisHandler {
   }
 
   async handleAnalyzeWritingTools(message: AnalyzeWritingToolsMessage): Promise<void> {
-    const { text, contextText, sourceFileUri, focus } = message.payload;
+    const { text, contextText, excerptSource, focus } = message.payload;
 
     if (!text.trim()) {
       this.sendError('analysis.writing_tools', 'Writing tools analysis requires text to analyze');
       return;
     }
-    await this.runWritingTool(text, contextText, sourceFileUri, focus);
+    await this.runWritingTool(text, contextText, excerptSource, focus);
   }
 
   /** The Cadence tab's button: the Scansion writing tool on the passage a measurement froze, read host-side by id. */
@@ -368,13 +371,13 @@ export class AnalysisHandler {
     await this.runWritingTool(
       record.text,
       typeof contextText === 'string' && contextText.trim() ? contextText : undefined,
-      record.source.fileName === 'Untitled' ? undefined : record.source.fileName,
+      record.source.fileName === 'Untitled' ? undefined : { displayPath: record.source.fileName, startLine: record.source.startLine },
       'scansion'
     );
   }
 
   private async runWritingTool(
-    text: string, contextText: string | undefined, sourceFileUri: string | undefined, focus: WritingToolsFocus
+    text: string, contextText: string | undefined, excerptSource: Omit<AssistantExcerptSource, 'uri'> | undefined, focus: WritingToolsFocus
   ): Promise<void> {
 
     const requestId = generateRequestId(`writing_tools_${focus}`);
@@ -414,7 +417,7 @@ export class AnalysisHandler {
       const result = await this.assistantToolService.analyzeWritingTools(
         text,
         contextText,
-        sourceFileUri,
+        excerptSource,
         focus,
         {
           signal: controller.signal,
@@ -426,7 +429,8 @@ export class AnalysisHandler {
 
       // Check if cancelled
       const cancelled = controller.signal.aborted;
-      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length');
+      this.sendStreamComplete(requestId, result.content, cancelled, result.usage, result.finishReason === 'length',
+        cancelled ? result.finalizedScansion : undefined);
 
       // Also send analysis result for backward compatibility
       if (!cancelled) {

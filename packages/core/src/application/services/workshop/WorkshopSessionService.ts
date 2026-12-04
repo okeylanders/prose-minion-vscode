@@ -745,6 +745,29 @@ export class WorkshopSessionService {
     return this.recordContextEvent(content);
   }
 
+  private hasMessages(): boolean {
+    return this.turnLedger.some(turn => turn.kind !== 'divider');
+  }
+
+  /** Check the whole ledger and clear standing context in one synchronous room mutation. */
+  removeAllContextAttachments(roomRevision: number, contextRevision: number): number | 'room-changed' | 'has-messages' | 'context-changed' {
+    if (this.roomRevision !== roomRevision) {
+      return 'room-changed';
+    }
+    if (this.hasMessages()) {
+      return 'has-messages';
+    }
+    if (contextRevision !== this.contextRevision) {
+      return 'context-changed';
+    }
+    const removed = this.contextAttachments.length;
+    if (removed > 0) {
+      this.contextAttachments = [];
+      this.recordContextChange();
+    }
+    return removed;
+  }
+
   removeContextAttachment(id: string): { removed?: WorkshopContextAttachment; eventTurn?: WorkshopTurn } {
     const index = this.contextAttachments.findIndex((attachment) => attachment.id === id);
     if (index === -1) {
@@ -1750,13 +1773,13 @@ export class WorkshopSessionService {
    * artifact would be accepted.
    */
   describeCapabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     return this.capabilityArtifactRefusal(input);
   }
 
   private capabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     const active = this.activeRun;
     if (!active) {
@@ -1910,7 +1933,8 @@ export class WorkshopSessionService {
     serviceTiers?: WorkshopTurn['serviceTiers'],
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
     replyPartStarts?: readonly number[],
-    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit
+    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
+    goToTurn?: WorkshopTurn['goToTurn']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2038,6 +2062,9 @@ export class WorkshopSessionService {
       turn.locationsProposal = cloneWorkshopLocationsProposal(locationsProposal);
     }
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
+    if ((isHost || isGuest) && goToTurn) {
+      turn.goToTurn = { ref: goToTurn.ref };
+    }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
@@ -3008,6 +3035,7 @@ export class WorkshopSessionService {
       turns: thread.turns,
       turnRewindability: thread.turnRewindability,
       totalTurns: this.turnLedger.count(),
+      hasMessages: this.hasMessages(),
       truncatedTurns: this.turnLedger.count() - windowed.length,
       ...(modelsBeforeWindow ? { modelsBeforeWindow } : {}),
       roomHasMemory: this.hasRoomMemory(),

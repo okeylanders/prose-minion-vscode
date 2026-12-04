@@ -235,7 +235,7 @@ describe('receipts in the delivered view (ADR 2026-11-04 D7, D14)', () => {
     await harness.coordinator.initialize();
     await harness.coordinator.openNamed('receipted');
     const branched = await harness.coordinator.branchFrom({ kind: 'afterTurn', turnId: first.id });
-    expect(viewOf((await harness.store.readNamed(branched.branch.sessionId))!.workshop.turns)).toBeUndefined();
+    expect(viewOf(branched.branch.workshop.turns)).toBeUndefined();
     expect(viewOf((await harness.store.readNamed('receipted'))!.workshop.turns)).toBe('bbbbbbbbbbbb');
   });
 

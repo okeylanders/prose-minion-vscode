@@ -32,9 +32,9 @@ describe('Workshop highlights prompt', () => {
     expect(prose).toContain('When you find more matching places than the set can hold, tell the writer you found more and wait for them to ask for another set.');
   });
 
-  it('decodes and places the worked example as written', () => {
+  it('decodes and places both target examples as written', () => {
     const examples = [...prompt.matchAll(/```xml\n([\s\S]*?)```/g)];
-    expect(examples).toHaveLength(1);
+    expect(examples).toHaveLength(2);
     const trailer = examples[0][1].trim();
     expect(trailer.startsWith(`<${WORKSHOP_HIGHLIGHTS_TAG}>`)).toBe(true);
     expect(trailer.endsWith(`</${WORKSHOP_HIGHLIGHTS_TAG}>`)).toBe(true);
@@ -46,6 +46,7 @@ describe('Workshop highlights prompt', () => {
     const set = controls.highlights?.set;
     expect(set?.title).toBe("Mara's sweater and exit");
     expect(set?.places).toHaveLength(2);
+    expect(controls.highlights?.file).toBeUndefined();
 
     const source = prompt.match(/^> (.+)$/m)?.[1];
     if (!source || !set) {
@@ -61,6 +62,21 @@ describe('Workshop highlights prompt', () => {
       }
     ]);
     expect(Object.values(result.dropped)).toEqual([0, 0, 0, 0]);
+
+    const configuredTrailer = examples[1][1].trim();
+    const configured = extractWorkshopReplyControls(`${reply}\n\n${configuredTrailer}`, { memoryOpen: false });
+    expect(configured.rest).toBe(reply);
+    expect(configured.highlights?.rejections).toEqual([]);
+    expect(configured.highlights?.file).toEqual({ group: 'chapters', path: 'Drafts/Mara.md' });
+    const configuredSet = configured.highlights?.set;
+    if (!configuredSet) {
+      throw new Error('Missing configured-file set');
+    }
+    expect(configuredSet.title).toBe('Mara leaves');
+    expect(configuredSet).not.toHaveProperty('file');
+    const placed = placeWorkshopHighlights(source, 'markdown', configuredSet);
+    expect(placed.placed.map(({ start, end }) => source.slice(start, end))).toEqual(['She slipped out.']);
+    expect(Object.values(placed.dropped)).toEqual([0, 0, 0, 0]);
   });
 
   it('teaches when to send a concrete proposal and when to stay in prose', () => {
@@ -90,6 +106,7 @@ describe('Workshop highlights prompt', () => {
       expect.objectContaining({ name: 'Workshop highlights', part: 'tool-use' })
     ]));
     expect(prompt).toContain('`Kind: file` and `Kind: editor-selection` both qualify.');
-    expect(prompt).toContain('If there is no source frame for the current excerpt');
+    expect(prompt).toContain('The optional `file` object contains only `group` and `path`. Both are required nonempty strings.');
+    expect(prompt).toContain("leave out `file` to mark the current pinned excerpt's source file");
   });
 });

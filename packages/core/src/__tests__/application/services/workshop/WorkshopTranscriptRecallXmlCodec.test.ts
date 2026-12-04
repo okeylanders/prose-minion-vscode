@@ -37,6 +37,22 @@ const request = (operation: string, body: string) => {
 
 const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
 
+describe('scoped transcript search refusals', () => {
+  it.each([
+    ['<scope>current</scope><session>room-id</session>', 'conflicting-scope', 'session'],
+    ['<scope>current</scope><persona>jill</persona>', 'conflicting-scope', 'persona'],
+    ['<scope>current</scope><match>port</match>', 'conflicting-scope', 'match'],
+    ['<page>1</page>', 'conflicting-scope', 'page'],
+    ['<scope>saved</scope><page>1</page>', 'conflicting-scope', 'page'],
+    ['<scope>all</scope><page>0</page>', 'invalid-page', 'page'],
+    ['<scope>current</scope><page>1.5</page>', 'invalid-page', 'page'],
+    ['<scope>elsewhere</scope>', 'invalid-scope', 'scope']
+  ])('refuses %s', (fields, reason, field) => {
+    expect(inspect('transcript.search', '<query>bay</query>' + fields))
+      .toMatchObject({ kind: 'invalid', reason, field });
+  });
+});
+
 describe('transcript.* requests the codec accepts', () => {
   it.each([
     ['', { capability: 'transcript.catalog' }],
@@ -50,6 +66,12 @@ describe('transcript.* requests the codec accepts', () => {
 
   it.each([
     ['<query>lighthouse mother</query>', { capability: 'transcript.search', query: 'lighthouse mother' }],
+    ['<query>bay</query><scope>current</scope><page>2</page>',
+      { capability: 'transcript.search', query: 'bay', scope: 'current', page: 2 }],
+    ['<query>bay</query><scope>all</scope><persona>Jill</persona><match>port</match><page>3</page>',
+      { capability: 'transcript.search', query: 'bay', scope: 'all', personaId: 'jill', match: 'port', page: 3 }],
+    ['<query>bay</query><scope>saved</scope><match>port</match>',
+      { capability: 'transcript.search', query: 'bay', scope: 'saved', match: 'port' }],
     [
       `<query>keeper</query><session>${SESSION}</session><persona>Cliff</persona>`,
       { capability: 'transcript.search', query: 'keeper', sessionId: SESSION, personaId: 'cliff' }
@@ -114,7 +136,7 @@ describe('transcript.* requests the codec accepts', () => {
     ['<status>dismissed</status>', { capability: 'transcript.todos', status: 'dismissed' }],
     ['<status>all</status>', { capability: 'transcript.todos', status: 'all' }],
     ['<recent>1</recent>', { capability: 'transcript.todos', recent: 1 }],
-    [`<recent>${budgets.todoSessions}</recent>`, { capability: 'transcript.todos', recent: budgets.todoSessions }],
+    [`<recent>${budgets.sessionWindow}</recent>`, { capability: 'transcript.todos', recent: budgets.sessionWindow }],
     [`<session>${SESSION}</session>`, { capability: 'transcript.todos', sessionId: SESSION }],
     ['<match>chapter 6-7</match><source>cliche</source>', { capability: 'transcript.todos', match: 'chapter 6-7', source: 'cliche' }],
     ['<source>Jill</source><persona>sister agnes</persona>', { capability: 'transcript.todos', source: 'jill', personaId: 'agnes' }],
@@ -181,7 +203,7 @@ describe('transcript.* requests the codec refuses', () => {
     ['transcript.todos', '<source>bogus</source>', 'unknown-source', 'source'],
     ['transcript.todos', '<status>stale</status>', 'invalid-status', 'status'],
     ['transcript.todos', '<recent>0</recent>', 'invalid-recent', 'recent'],
-    ['transcript.todos', `<recent>${budgets.todoSessions + 1}</recent>`, 'invalid-recent', 'recent'],
+    ['transcript.todos', `<recent>${budgets.sessionWindow + 1}</recent>`, 'invalid-recent', 'recent'],
     ['transcript.todos', '<recent>three</recent>', 'invalid-recent', 'recent'],
     ['transcript.todos', '<recent>1.5</recent>', 'invalid-recent', 'recent'],
     ['transcript.todos', '<recent>-1</recent>', 'invalid-recent', 'recent'],

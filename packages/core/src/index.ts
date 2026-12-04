@@ -41,6 +41,7 @@ export type {
   MessageTransport,
   ResultCache,
   SecretsPort,
+  WorkshopBranchDestination,
   WorkshopBranchDraftMessage,
   WorkshopUiActions
 } from '@/application/handlers/MessageHandlerContracts';
@@ -76,6 +77,7 @@ export type {
   WorkshopSessionTimeRuntimeState,
   WorkshopTimeNoticeReason
 } from '@/application/services/workshop/WorkshopSessionTimeService';
+export { isWorkshopBranchTitle } from '@/application/services/workshop/WorkshopSessionTitles';
 export { PRIMARY_WORKSHOP_ROOM_ID, isWorkshopRoomId } from '@/application/services/workshop/WorkshopRoomSlot';
 export { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 export {
@@ -114,6 +116,7 @@ export {
 export {
   WorkshopTranscriptRecallService
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
+export { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 export { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
 export { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
 export { ProjectMemoryLibrary } from '@/application/services/workshop/memory/ProjectMemoryLibrary';
@@ -230,6 +233,7 @@ export type {
 export { StandardsService } from '@services/resources/StandardsService';
 export { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
 export { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
+export { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 export { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 export { LightboxService, type LightboxSourceTicket } from '@/infrastructure/lightbox/LightboxService';
 export { LightboxReadingRunner } from '@/infrastructure/lightbox/LightboxReadingRunner';

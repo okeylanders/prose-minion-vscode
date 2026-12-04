@@ -1,3 +1,4 @@
+import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { DraftEditAnchor } from '@/domain/models/DraftEdit';
 import {
@@ -20,10 +21,19 @@ export interface WorkshopHighlightsDraft {
   readonly places: readonly WorkshopHighlightPlace[];
 }
 
+/** The model's configured-file request, kept outside the drawable set. */
+export interface WorkshopHighlightFile {
+  readonly group: string;
+  readonly path: string;
+}
+
+type WorkshopHighlightsWire = WorkshopHighlightsDraft & { readonly file?: WorkshopHighlightFile };
+
 type HighlightsRejection = WorkshopReplyTrailerStructureRejection | 'malformed' | 'extra';
 
 export interface WorkshopReplyHighlightsControl {
   readonly set?: WorkshopHighlightsDraft;
+  readonly file?: WorkshopHighlightFile;
   readonly rejections: readonly HighlightsRejection[];
 }
 
@@ -58,17 +68,32 @@ export function isWorkshopHighlightsDraft(value: unknown): value is WorkshopHigh
     value.places.length <= bounds.placesPerSet && value.places.every(isPlace);
 }
 
-/** Allow JSON escaping of every character in each bounded field. */
-const maxFrameCharacters = bounds.titleCharacters * 6 + 100 +
+/** Allow six-character JSON escapes in the optional file target as well as every drawable field. */
+const maxGroupCharacters = Math.max(...CONTEXT_PATH_GROUPS.map(group => group.length));
+const maxFileCharacters = ',"file":{"group":"","path":""}'.length +
+  (maxGroupCharacters + PROMPT_BUDGETS.workshopResource.pathCharacters) * 6;
+const maxFrameCharacters = maxFileCharacters + bounds.titleCharacters * 6 + 100 +
   bounds.placesPerSet * ((6 * bounds.quoteCharacters + bounds.noteCharacters) * 6 + 200);
 
-export function decodeWorkshopHighlights(inner: string): WorkshopHighlightsDraft | undefined {
+function isWorkshopHighlightsWire(value: unknown): value is WorkshopHighlightsWire {
+  if (!hasOnlyKeys(value, ['title', 'places', 'file'])) {
+    return false;
+  }
+  const { file, ...set } = value;
+  return isWorkshopHighlightsDraft(set) && (file === undefined || (
+    hasOnlyKeys(file, ['group', 'path']) &&
+    typeof file.group === 'string' && file.group.trim().length > 0 &&
+    typeof file.path === 'string' && file.path.trim().length > 0
+  ));
+}
+
+export function decodeWorkshopHighlights(inner: string): WorkshopHighlightsWire | undefined {
   if (inner.length > maxFrameCharacters) {
     return undefined;
   }
   try {
     const value: unknown = JSON.parse(inner);
-    return isWorkshopHighlightsDraft(value) ? value : undefined;
+    return isWorkshopHighlightsWire(value) ? value : undefined;
   } catch {
     return undefined;
   }
@@ -77,7 +102,7 @@ export function decodeWorkshopHighlights(inner: string): WorkshopHighlightsDraft
 export function judgeWorkshopReplyHighlights(
   frames: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>
 ): WorkshopReplyHighlightsControl {
-  let set: WorkshopHighlightsDraft | undefined;
+  let decoded: WorkshopHighlightsWire | undefined;
   const rejections: HighlightsRejection[] = [];
   for (const { frame, atTail } of frames) {
     const structural = workshopReplyTrailerStructureRejection(frame, atTail);
@@ -85,14 +110,18 @@ export function judgeWorkshopReplyHighlights(
       rejections.push(structural);
       continue;
     }
-    if (set) {
+    if (decoded) {
       rejections.push('extra');
       continue;
     }
-    set = decodeWorkshopHighlights(frame.inner ?? '');
-    if (!set) {
+    decoded = decodeWorkshopHighlights(frame.inner ?? '');
+    if (!decoded) {
       rejections.push('malformed');
     }
   }
-  return { ...(set ? { set } : {}), rejections };
+  if (!decoded) {
+    return { rejections };
+  }
+  const { file, ...set } = decoded;
+  return { set, ...(file ? { file } : {}), rejections };
 }

@@ -81,7 +81,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 27 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 28 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -98,6 +98,7 @@ packages/core/src/
 │               ├── WorkshopLightboxTileHandler.ts # A Lightbox tile offered, then staged above the composer (seed kind `lightbox-tile`)
 │               ├── WorkshopSelectedTextHandler.ts # Selected Text: the seed's offer and accept, the toggle's watch, and the send's room check (seed kind `selected-text`; ADR 2026-11-14 D12, D14)
 │               ├── WorkshopPinnedContextHandler.ts # Pinned context: the settings tab's list, pins, unpin, move, Attach missing, Open (ADR 2026-11-04)
+│               ├── WorkshopFindInChatHandler.ts # The open room’s Find in Chat read, by request id and room revision
 │               ├── WorkshopEarlierTurnsHandler.ts # A long room's earlier turns, a page before a turn, and a bookmark jump's pages (ADR 2026-11-17 D1–D4, D6 amendment)
 │               ├── WorkshopLocationsProposalHandler.ts # A persona's context-paths card: Apply and Decline, through C1's write (the 25th; ADR 2026-11-19 D24, D27)
 │               ├── WorkshopHighlightHandler.ts # Reply highlight Show, Clear and room-replacement cleanup
@@ -171,6 +172,7 @@ packages/core/src/
                 ├── memoryDraft.ts
                 ├── projectMemoryManager.ts
                 ├── fileEdits.ts
+                ├── findInChat.ts        # Find in Chat requests, matching turn IDs and counts
                 ├── editOffers.ts
                 ├── pinnedContext.ts
                 ├── widgets.ts
@@ -428,7 +430,7 @@ useMessageRouter({
 | useDictionaryHistory | DictionaryHandler (+ `DictionaryHistoryStore`) | Dictionary lookup history |
 | useDictionaryHistorySearch | DictionaryHistorySearchRoute (in DictionaryHandler; + `DictionaryHistoryStore.searchDefinitions`) | The history's definitions search |
 | useCadence | CadenceRoute (in MetricsHandler) | Source preview, measured sentences, copy, reveal and project pronunciations |
-| useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab's Scansion Report, run on a measured passage by id |
+| useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
 | useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Price and run a reading of a measured passage, stop it and link claims to sentences |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
@@ -445,6 +447,7 @@ useMessageRouter({
 | useWorkshopLightboxTiles | WorkshopLightboxTileHandler | A Lightbox tile staged in the Workshop |
 | useWorkshopSelectedText | WorkshopSelectedTextHandler (+ `EditorSelectionSnapshots`) | The editor's selection as a message's Selected Text pill |
 | useWorkshopEarlierTurns | WorkshopEarlierTurnsHandler (+ `WorkshopSessionService.readEarlierTurns`) | A long room's earlier turns and a bookmark's jump |
+| useWorkshopFind | WorkshopFindInChatHandler (+ `findWorkshopChatTurns`) | Find bar queries, matching message IDs and navigation in the open room |
 | useWorkshopTodoReceipt | WorkshopTodoHandler (+ `WorkshopSavedSessionTodos`) | A persona's to-do receipt and its Undo |
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
@@ -945,7 +948,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 27 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 28 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1063,6 +1066,12 @@ while Workshop features are under active development. Follow [ADR
   they do not need independent schema versions unless they become separately
   stored or decoded outside a Workshop session.
 
+- Gesture Playground keeps `dictionaryMarkdown` required in every saved
+  draft. An alternatives-only result writes the empty string and
+  `includeDictionaryInCommit: false`. This is a forward-only expansion
+  of v2. Older builds can refuse that session. Keep authentic older
+  dictionary-bearing sessions readable.
+
 - Room Controls keeps `schemaVersion: 2`. The turn fields `serviceTiers`
   (requested and served tiers, including fallback), `inferenceCalls`
   (per-call usage), and `replyPartStarts` (UTF-16 offsets into the stored
@@ -1073,10 +1082,21 @@ while Workshop features are under active development. Follow [ADR
 
 ### Workshop room model controls
 
-- The picker stores speed tier and reasoning effort in
+- Every model picker uses `ModelBrowserOptions` for the selected model’s
+  settings panel below the independently scrolling list. Its heading names
+  the model. Keep the group’s accessible name `Options for {model}` and
+  the radio group names `Speed and price` and `Reasoning`.
+
+- Settings and unpinned room pickers store speed tier and reasoning effort in
   `proseMinion.modelRunPreferences`, keyed by scope and model id.
   A room without a pin follows the Workshop scope. Pinning copies the
   effective model id, tier and effort into the session's `pinnedModel`.
+  In a pinned room, picking a model copies its saved Workshop speed and
+  reasoning, with Standard and the model’s default reasoning as fallbacks.
+  Speed & price and Reasoning edits in that picker update the corresponding
+  pin field. Keep the Workshop model setting and its saved preferences intact.
+  Bind each edit to the initiating room revision and pin, and recheck both
+  under the session operation gate before applying it.
   Rewind retains the room's current pin and Branch copies it. A model-only
   pin uses Standard and the model's default reasoning. An unavailable pin
   requires the writer to unpin before sending. [Room controls ADR](docs/adr/2026-11-29-workshop-room-controls.md)
@@ -1123,11 +1143,14 @@ touching retained histories or whole-room operations:
 - **Room replacement.** New, Open and Rewind share the coordinator's
   room-replacement transaction. A new whole-room operation joins it rather
   than hand-rolling rollback.
-- **Branch.** Branch never writes its source session file. It refuses an
-  unnamed room, a named room with unsaved work, and a room whose file on
-  disk no longer matches it. The source checks its saved checkpoint before
-  and after creating the named branch. A fresh Workshop tab opens the
-  branch and receives its restored writer draft or widget.
+- **Branch.** From any room, Branch reserves a fresh tab in the source editor
+  group before the first await. It opens the live cut as an unsaved room with
+  its own session identity and rolling slot, retaining the model pin and cache
+  key. Only an explicit Save creates a named session. A writer cut restores
+  its draft or widget in the destination. The source
+  keeps its named claim, file, held results and composer. Folderless and
+  multi-root branches use the ordinary in-memory tab rules. Rewind's
+  **Branch in new tab instead** uses the same operation.
 - **The composer's restore keeps newer typing.** The message a Rewind or
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;
@@ -1160,6 +1183,17 @@ window, or how a bookmark reaches a turn there:
   route owner) registers directly, never behind the mutation gate, writes
   nothing, waits out queued room replacements, and compares
   `roomRevision` before it reads the ledger.
+- **Find in chat.** While a Workshop tab has focus, Ctrl+F (⌘F on macOS)
+  opens that tab's find bar. The room-bound read waits for queued
+  replacements and searches the entire ledger through the transcript's
+  writer and persona message projection. Folded substring matches include
+  split replies. Card bodies, attachments and host-only frames are excluded.
+  The host returns ordered turn IDs and occurrence counts. Limit the query
+  and returned turns through `PROMPT_BUDGETS`.
+- Find navigation uses the wrapped jump, including its cancellation and
+  bounded earlier-page walk. A farther match opens the read-only reader.
+  Query, request, result position and painted marks belong to the view.
+  Log only counts and closed outcomes.
 - **One contiguous run, never persisted** (`useWorkshopEarlierTurns`, empty
   persistence). It ends directly before the window's first turn.
   - After each session state in the same room, the run is re-read page by
@@ -1393,6 +1427,16 @@ sessions:
   `WORKSHOP_CAPABILITY_OPERATIONS`; the compiler then requires a case in
   `workshopCapabilityFamily()` and every family switch. A switch that can
   return `undefined` carries an explicit `never` default.
+- **One saved-session window.** Search, open to-dos and the catalog admit
+  the newest matching sessions through `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`
+  (200). The to-do call's optional `recent` runs from 1 to that limit.
+  `bookmarkSessions` keeps its own bound. To-do reads stay within
+  `readSourceBytes` and report the actual number of sessions scanned if
+  they stop short. The catalog fits complete newest-first rows to half the
+  available input tokens, including the omission notice in the estimate.
+  With no window estimate, the session count still bounds the list.
+  Count known matching sessions omitted by either limit and report a
+  truncated source listing separately.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
@@ -1410,9 +1454,25 @@ sessions:
   - The fit and the fair shares live in `reads/` (`WORKSHOP_READS_MODULES`),
     not `recall/`. Recall may import `reads/`; `reads/` imports nothing of
     recall. See **Workshop File Reads**.
+- **Search the open room.** Search defaults to saved sessions. `current`
+  reads only the open conversation. `all` puts its hits before the bounded
+  saved results. Current-only calls refuse saved filters. Current and all
+  scopes page by the shared capability paging rule. Return only text the
+  asking participant can see, using Find in chat’s projection and the
+  full ledger. The types-only search port is implemented outside recall
+  and built in `extension.ts`. Every result with a live hit receives
+  `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`.
+- **Go to message.** A reply may cite one `current@{liveSessionId}/{turnId}`
+  copied from a search result delivered to that participant. The one-pass
+  reply-control extractor strips the trailer. Settlement checks the room,
+  result provenance, target and audience before the turn commits. The
+  resulting optional exact reference supports the chip after reload. A
+  fresh reply may scroll once if the writer has stayed in place since
+  sending. Opening a saved room or receiving an earlier page cannot replay
+  it. Both results and chips use the wrapped turn jump.
 - **Bookmarks and the open room** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md)).
-  `transcript.bookmarks` is the one operation that reads the open room, and
-  only its bookmarks, through `WorkshopLiveRoomBookmarks`: a types-only port
+  `transcript.bookmarks` reads open-room bookmarks through
+  `WorkshopLiveRoomBookmarks`, a types-only port
   in `recall/`, implemented by `WorkshopLiveRoomBookmarkReader` over the full
   ledger and built only in `extension.ts`. Recall never imports the session
   service or the reader. The port returns only bookmarks on turns the reader
@@ -1598,7 +1658,10 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
   - The list: `components/workshop/WorkshopComposerMentionList`, a listbox
     the textarea controls (`aria-controls`, `aria-activedescendant`); it
     never takes focus.
-- **Keys.** While an option is active, Enter and Tab pick it. With no
+- **Keys.** Shift+Enter and Alt/Option+Enter insert a newline, including
+  while the list is open. The composer hint above the controls names the
+  platform shortcut and describes the textarea. While an option is active,
+  plain Enter and Tab pick it. With no
   match nothing is active, so Enter sends as it always has. Escape closes
   the list for that `@` and keeps the draft. Nothing acts during IME
   composition, the send included.
@@ -1624,6 +1687,11 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
 - **Nothing is persisted, and nothing of the `@` list is logged.**
 
 ### Workshop Memory Index and Suggestion Level
+
+- `WorkshopApp` owns the Memory settings action in the Project memories header.
+  From Sessions, it opens Conversation settings on the Memory tab and focuses
+  that tab. From settings, close only the memory manager so the open drafts
+  and the opener’s focus survive.
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D8–D12 (round two, items B and C) when touching the `<project-memory>`
@@ -1676,7 +1744,29 @@ frame, `memory.catalog`, or how readily personas suggest notes:
   holds the element names, `catalogEntries` and every taught form and
   hint to the codec.
 
+### Workshop Highlights
+
+- A host or guest can propose one set in one file per reply. An optional
+  `file: { group, path }` names a configured project file. Without it, the
+  target is the pinned excerpt's file. A pasted excerpt or Selected Text
+  pill alone supplies no file target.
+- Resolve every explicit pair through `resolveConfiguredResource` (see
+  **Workshop File Reads**). It checks the group's listing for an exact match
+  first, then a unique case-folded match. Keep the host file identity with
+  the offer. At Apply, resolve the pair again and require the same file,
+  reply and room revision. If it names the excerpt's own file, the excerpt
+  authorization and version guard also apply.
+- Count `no-target`, `file-not-found`, `file-ambiguous` and
+  `file-unverified` through **Workshop Trailer Outcomes**. An unreadable
+  listing refuses the set before any file text is read. Logs carry counts
+  and reasons only. Paths, titles, quotes and notes stay out.
+- Apply keeps the set on the reply. Show opens its source as needed and
+  anchors the quotes against live text. Clear removes that set's marks
+  while keeping the saved set available to Show again.
+
 ### Workshop Trailer Outcomes
+
+Go-to controls join the reply’s trailer outcomes. Count each eligible or dropped frame once and report closed reasons. Keep the query, snippet and reply text out of those diagnostics.
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D13–D15 and the D15 addendum (round two, item D; PR #276) when touching
@@ -1793,9 +1883,21 @@ port to each room's persona factory. Use the existing participant commit to publ
 admitted results, and tally the delivered frame under Requested content. Logs carry
 operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+### Assistant Excerpt Source
+
+The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt. A native paste takes the editor source only when the entire resulting excerpt matches the selection. Scansion reads the first file line from `excerptSource.startLine` for its original sentence rows unless `lineLayoutVerified` is false. Each whitespace-folded search match verifies relative editor lines per occurrence. Edited excerpts and legacy unverified search results keep the file and range but omit sentence lines.
+
+An unmatched native paste and the Paste button’s clipboard fallback ask the host to locate the complete resulting excerpt. The selection hook correlates the reply by request ID. A newer paste or × invalidates it and sends its request ID to cancel active host work. Editor selection wins. The host lists `chapters` and `manuscript` once each and matches runs of whitespace while preserving case, accents and original file offsets. Repeated occurrences count separately. Discovery caps each provider lookup to the remaining file allowance plus one sentinel, shares its metadata and 100-query budgets across both groups, and forwards cancellation to VS Code. At most 100 files, 1 MiB per file and 16 MiB per request are admitted for an excerpt of at least four words. Only one place in a complete scan is applied automatically. Multiple places and a single place in a partial scan offer up to 20 choices and None. Found sources use the same file and inclusive line fields as editor selections. Logs record counts and closed outcomes.
+
+**Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
+
+Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+
 ### Scansion writing tool
 
-A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The host writes the report's **Measured** section and, after the reply, **Measured revisions** for each fenced block. The model's prose is checked lightly for stated measures (`scansionReportCheck`), and nothing is removed. The Cadence tab's **Scansion Report** button posts `CADENCE_SCANSION_REPORT` with a measurement id and the context brief; `AnalysisHandler` reads the passage host-side and the report opens in the Assistant tab. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
+A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
+
+The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and context brief. `AnalysisHandler` reads the frozen passage and its first line from `CadenceSnapshots`. A persona’s Scansion `analysis.run` can select one configured file with `<path group="…">…</path>` in place of the excerpt fields. That file starts on line 1. An inherited selection uses its recorded first line. A sentence takes the file line at its starting offset. Revision rows and passages without known file lines omit the line field and column. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
 
 ### Workshop Lens Reads
 
@@ -1975,6 +2077,11 @@ settings tab, or how a room start attaches it:
     (PR #217).
   - Attach missing runs as a room operation (`runContextRefresh`), so a room
     replacement cannot roll back what it reported (PR #210 F02).
+  - Remove all in the Context panel uses one `WorkshopContextHandler` request
+    with the initiating `roomRevision` and a webview-minted `requestId`.
+    Under `runContextRefresh`, the host checks the revision and that the room
+    still has no messages, then clears the room’s context attachments together.
+    Preserve the excerpt, staged message attachments and project pinned list.
   - Every list answer carries the store's `observation`. The hook never
     replaces a list with an older one, but still shows that answer's own
     outcome (PR #210 F03).
@@ -2072,6 +2179,14 @@ value means "nothing to report" may be left out.
   config codecs (`*ConfigCodec`) still require it.
 - **A new widget field** joins the tolerance only when its absence and its
   empty value mean the same thing.
+- **Gesture Playground** captures **Write the Gesture Dictionary first**
+  when Generate or Regenerate begins. The preference is local to the
+  window and defaults on. Off uses the bounded alternatives-only prompt
+  and the standalone menu decoder. More gestures extends the displayed menu
+  with its current dictionary when present. The worked prompt example
+  must pass the same decoder as a provider response. Log counts and
+  outcomes for rejected menus.
+
 - **Lexical Gravity reads its JSON through the shared parser** (Everyday
   Conveniences round two, item E). Neither reader calls `JSON.parse`
   (`boundaries.test.ts`).

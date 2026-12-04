@@ -8,6 +8,7 @@ import {
   DEFAULT_WORKSHOP_WRITER_PROFILE,
   WorkshopHighlightPrompt,
   WorkshopSessionStateMessage,
+  WorkshopSessionSaveStatusMessage,
   WorkshopTurn
 } from '@messages';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
@@ -389,8 +390,7 @@ describe('WorkshopApp', () => {
       fireEvent.click(screen.getByRole('button', { name: /Rewind to here/ }));
       const dialog = screen.getByRole('dialog', { name: 'Rewind to here?' });
       expect(dialog.textContent).toContain(
-        '2 turns will be removed. Your excerpt and context stay as they are now. ' +
-        'To keep this conversation too, use Branch instead.'
+        '2 turns will be removed. Your excerpt and context stay as they are now.'
       );
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -442,6 +442,7 @@ describe('WorkshopApp', () => {
     });
 
     it('edits a widget message in its widget: the host\'s restore reopens the released config', () => {
+      vscode.getState.mockReturnValue({ writeDictionaryFirst: false });
       render(<WorkshopApp />);
       const widgetMessage: WorkshopTurn = {
         ...question,
@@ -508,8 +509,8 @@ describe('WorkshopApp', () => {
                   characterNotes: '',
                   sourceReferences: [],
                   dictionaryMarkdown: '',
-                  menu: [],
-                  selections: [],
+                  menu: [{ heading: 'Hands', options: ['She gathered the ribbons.'] }],
+                  selections: ['She gathered the ribbons.'],
                   note: '',
                   includeDictionaryInCommit: false
                 }
@@ -520,6 +521,12 @@ describe('WorkshopApp', () => {
       });
 
       expect(screen.getByText(/Reopened from a message you rewound/)).not.toBeNull();
+      const preference = screen.getByRole('checkbox', { name: 'Write the Gesture Dictionary first' }) as HTMLInputElement;
+      expect(preference.checked).toBe(false);
+      fireEvent.click(preference);
+      expect(vscode.setState).toHaveBeenLastCalledWith(expect.objectContaining({ writeDictionaryFirst: true }));
+      expect(screen.getByRole('button', { name: /She gathered the ribbons/ }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByText('Regenerate all will write the Gesture Dictionary too.')).not.toBeNull();
     });
 
     describe('Branch (§7)', () => {
@@ -563,6 +570,36 @@ describe('WorkshopApp', () => {
         });
       };
 
+      it('announces an unsaved branch until the host writes its first checkpoint', () => {
+        render(<WorkshopApp />);
+        const branch = roomWith([existingTurn, question, answer]);
+        const publishRoom = () => act(() => {
+          window.dispatchEvent(new MessageEvent('message', { data: branch }));
+        });
+        const publishSaveStatus = (status: WorkshopSessionSaveStatusMessage['payload']['status']) => act(() => {
+          window.dispatchEvent(new MessageEvent('message', { data: {
+            type: MessageType.WORKSHOP_SESSION_SAVE_STATUS,
+            source: 'extension.workshop',
+            payload: { sessionId: 'branch-1', status },
+            timestamp: 1
+          } }));
+        });
+
+        publishRoom();
+        publishSaveStatus('unsaved');
+        const statusLine = screen.getByText('Unsaved', { selector: '[role="status"]' });
+        expect(statusLine.getAttribute('aria-live')).toBe('polite');
+        fireEvent.click(screen.getByRole('button', { name: 'Sessions' }));
+        publishRoom();
+        expect(screen.getByRole('menu', { name: 'Workshop session commands' })).toBeTruthy();
+        expect(statusLine.textContent).toBe('Unsaved');
+
+        publishSaveStatus('saving');
+        expect(statusLine.textContent).toBe('Saving…');
+        publishSaveStatus('saved');
+        expect(statusLine.textContent).toBe('Saved');
+      });
+
       it('offers Branch on every eligible bubble, the latest reply included', () => {
         render(<WorkshopApp />);
         act(() => {
@@ -575,25 +612,39 @@ describe('WorkshopApp', () => {
         expect(screen.getAllByRole('button', { name: /Rewind to here/ })).toHaveLength(1);
       });
 
-      it('asks an unsaved room to save first: the popup opens Save and nothing is sent', () => {
+      it.each([
+        ['Branch from here', question.id],
+        ['Edit from here', question.id],
+        ['Rewind to here', answer.id]
+      ] as const)('branches from an unsaved room via %s', (entry, turnId) => {
         render(<WorkshopApp />);
         act(() => {
           window.dispatchEvent(new MessageEvent('message', {
             data: roomWith([existingTurn, question, answer, followUp, latest])
           }));
         });
+        fireEvent.click(screen.getAllByRole('button', { name: entry })[0]);
+        if (entry !== 'Branch from here') {
+          fireEvent.click(screen.getByRole('button', { name: 'Branch in new tab instead' }));
+        }
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(branchPosts()).toEqual([expect.objectContaining({ payload: { turnId, roomRevision: 1 } })]);
+        expect(rewindPosts()).toEqual([]);
+      });
 
-        fireEvent.click(screen.getAllByRole('button', { name: /Branch from here/ }).at(-1)!);
-        const dialog = screen.getByRole('dialog', { name: 'Save before branching' });
-        expect(dialog.textContent).toContain(
-          'Branching creates a new session from this point. ' +
-          "Save this session first so it isn't replaced."
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Save session…' }));
+      it('dismisses a rewind confirmation when the source is replaced, even with the same turn IDs', () => {
+        render(<WorkshopApp />);
+        const state = roomWith([existingTurn, question, answer, followUp, latest]);
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: state })); });
+        fireEvent.click(screen.getByRole('button', { name: /Rewind to here/ }));
+        expect(screen.getByRole('button', { name: 'Branch in new tab instead' })).toBeTruthy();
 
-        expect(screen.queryByRole('dialog', { name: 'Save before branching' })).toBeNull();
-        expect(screen.getByRole('dialog', { name: 'Save session' })).not.toBeNull();
+        const replaced = roomWith([existingTurn, question, answer, followUp, latest]);
+        replaced.payload.session.roomRevision++;
+        act(() => { window.dispatchEvent(new MessageEvent('message', { data: replaced })); });
+        expect(screen.queryByRole('dialog')).toBeNull();
         expect(branchPosts()).toEqual([]);
+        expect(rewindPosts()).toEqual([]);
       });
 
       it('keeps the source conversation, composer and selected-text pill after branching from a writer message', () => {
@@ -623,7 +674,7 @@ describe('WorkshopApp', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(branchPosts()).toEqual([expect.objectContaining({
           source: 'webview.workshop',
-          payload: { turnId: question.id }
+          payload: { turnId: question.id, roomRevision: 1 }
         })]);
         // Pending: every room action pauses until the host answers.
         expect((screen.getAllByRole('button', { name: /Branch from here/ })[0] as HTMLButtonElement).disabled)
@@ -638,7 +689,7 @@ describe('WorkshopApp', () => {
               payload: {
                 action: 'branch',
                 ok: true,
-                message: 'Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch” in a new Workshop tab.'
+                message: 'Opened an unsaved branch in a new Workshop tab.'
               },
               timestamp: 5
             }
@@ -648,19 +699,20 @@ describe('WorkshopApp', () => {
         expect(composer.value).toBe('Unsent source draft.');
         expect(screen.getByTitle(/A selection from source/)).toBe(selection);
         expect(screen.getByText(latest.content)).toBeTruthy();
-        expect(screen.getByText('Branched “Chapter 3 — Felix” into “Chapter 3 — Felix — branch” in a new Workshop tab.'))
+        expect(screen.getByText('Opened an unsaved branch in a new Workshop tab.'))
           .not.toBeNull();
-        // The Sessions list is re-read whole, so the new saved session appears there.
-        expect(listPosts().length).toBeGreaterThan(listsBefore);
-        expect(listPosts().at(-1)!.payload.query).toBeUndefined();
+        expect(listPosts()).toHaveLength(listsBefore);
       });
 
-      it('disables Branch with its own D7 reason when sessions cannot be saved', () => {
+      it.each([
+        ['no-workspace', 'Rewind needs an open workspace folder'],
+        ['multi-root', 'Rewind needs a single-root workspace']
+      ] as const)('opens a memory-only branch with %s while in-place rewind requires storage', (reason, rewindHint) => {
         render(<WorkshopApp />);
         const state = roomWith([existingTurn, question, answer, followUp, latest]);
         state.payload.persistence = {
           available: false,
-          unavailableReason: 'no-workspace',
+          unavailableReason: reason,
           degradedConversationKeys: []
         };
         act(() => {
@@ -668,10 +720,11 @@ describe('WorkshopApp', () => {
         });
 
         const action = screen.getAllByRole('button', { name: /Branch from here/ })[0] as HTMLButtonElement;
-        expect(action.disabled).toBe(true);
-        expect(action.getAttribute('title')).toBe('Branch needs an open workspace folder');
+        expect(action.disabled).toBe(false);
         expect(screen.getAllByRole('button', { name: /Edit from here/ })[0].getAttribute('title'))
-          .toBe('Rewind needs an open workspace folder');
+          .toBe(rewindHint);
+        fireEvent.click(action);
+        expect(branchPosts()).toEqual([expect.objectContaining({ payload: { turnId: question.id, roomRevision: 1 } })]);
       });
     });
   });

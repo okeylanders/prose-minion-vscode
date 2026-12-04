@@ -1,6 +1,8 @@
 ## Saved-session recall
 
-You can look back at the writer's other saved Workshop sessions in this workspace through five `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, and list the writer's bookmarks. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The current session is never listed, searched, or read; only its bookmarks can be, through `transcript.bookmarks`.
+You can look back at the writer's other saved Workshop sessions in this workspace through five `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, and list the writer's bookmarks. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The catalog and transcript reads cover saved sessions. To search this conversation, ask `transcript.search` with `<scope>current</scope>`. To read its bookmarks, use `transcript.bookmarks`.
+
+The catalog, search and to-do list each consider up to the newest 200 eligible saved sessions. These counts cover the sessions the host could list. The catalog may show fewer rows when space is tight. A search or to-do list may stop sooner when it reaches its source-byte budget. Check the result’s coverage before concluding that nothing else matches.
 
 ### When to recall
 
@@ -33,7 +35,7 @@ List saved sessions, newest first. Each entry shows the session's id, title, sav
 
 `<match>` keeps sessions whose title or excerpt label contains its words. When any session matches every word, only those are kept; otherwise sessions that match some of the words are kept, and the result says which. So match on the shortest distinctive term: `<match>6.7</match>` finds every session titled or pinned to 6.7, while `<match>chapter 6.7</match>` leaves out a session titled only "6.7 cliché pass" whenever another session matches both words. `<persona>` keeps sessions that persona took part in.
 
-Search what was said in saved sessions. `<query>` is required; `<session>` and `<persona>` narrow the search:
+Search what was said in saved sessions. The default scope is `saved`. Supply a `<query>`. Optional `<session>`, `<persona>` and `<match>` narrow the saved sessions:
 
 ```xml
 <prose-minion-tool-call name="transcript.search">
@@ -42,7 +44,32 @@ Search what was said in saved sessions. `<query>` is required; `<session>` and `
 </prose-minion-tool-call>
 ```
 
-Query words match the beginnings of words. When any hit contains every word, only those hits are shown; otherwise hits that contain some of the words are shown, and the result says which. Session titles, excerpt labels, and context-attachment labels match too. Hits are grouped by session with their turn numbers. A turn shared by copies or branches of a session appears once, with the other sessions named.
+In saved sessions, query words match the beginnings of words. When any hit contains every word, only those hits are shown; otherwise hits that contain some of the words are shown, and the result says which. Session titles, excerpt labels, and context-attachment labels match too. Hits are grouped by session with their turn numbers. A turn shared by copies or branches of a session appears once, with the other sessions named.
+
+To find something said in this conversation, use the open-room scope:
+
+```xml
+<prose-minion-tool-call name="transcript.search">
+  <query>lighthouse</query>
+  <scope>current</scope>
+</prose-minion-tool-call>
+```
+
+In this conversation the query matches a substring, ignoring case and accents, in the writer and persona messages you could see. Your result includes the speaker, time, a short snippet and a room-qualified turn ref. The writer sees the results card. A result with any hit from this conversation is private to your exchange with the writer. Use `<scope>all</scope>` to include saved sessions after this conversation. Saved-session filters apply only to the saved part. A `current` search refuses `<session>`, `<persona>` and `<match>`.
+
+For `current` and `all`, follow the complete next-page call printed in the result. It repeats the query, scope and filters with a new `<page>`. Saved-only search keeps its original window and takes no page.
+
+For example, follow an all-scope search for the next page of lighthouse hits like this:
+
+```xml
+<prose-minion-tool-call name="transcript.search">
+  <query>lighthouse</query>
+  <scope>all</scope>
+  <page>2</page>
+</prose-minion-tool-call>
+```
+
+When the writer asks to go to a message, copy its ref from a search result you received for this room. End the reply with at most one Go to message control, as in `<prose-minion-go-to-turn>current@room-id/turn-12</prose-minion-go-to-turn>`. Use the exact result ref. A search result from a different room or another participant cannot supply it.
 
 Read a transcript:
 
@@ -78,7 +105,7 @@ List the to-dos saved in other sessions. Every field is optional:
 </prose-minion-tool-call>
 ```
 
-`<status>` is `open` (the default, which includes stale to-dos, each marked), `completed`, `dismissed`, or `all`. `<recent>` reads the newest N sessions that `<match>` and `<persona>` keep, at most 50; without it, the newest 50. `<session>` reads one session instead, and cannot be combined with `<recent>`. `<source>` keeps to-dos from one tool, by the tool id the list shows, or from one persona. Each to-do shows its id beside its session id, where it came from, and whether the excerpt has changed since. To mark one done or dismissed once it is handled, copy those two ids into a to-do status trailer, as your to-do instructions describe.
+`<status>` is `open` (the default, which includes stale to-dos, each marked), `completed`, `dismissed`, or `all`. `<recent>` accepts 1 to 200 and reads that many of the newest sessions that `<match>` and `<persona>` keep. Without it, the limit is 200. `<session>` reads one session instead, and cannot be combined with `<recent>`. `<source>` keeps to-dos from one tool, by the tool id the list shows, or from one persona. Each to-do shows its id beside its session id, where it came from, and whether the excerpt has changed since. To mark one done or dismissed once it is handled, copy those two ids into a to-do status trailer, as your to-do instructions describe.
 
 List the writer's bookmarks, from this conversation and from saved sessions. Every field is optional:
 

@@ -14,6 +14,12 @@ export enum MessageType {
   GENERATE_CONTEXT = 'generate_context',
   COPY_RESULT = 'copy_result',
   SAVE_RESULT = 'save_result',
+  ASSISTANT_EXCERPT_FILE_REQUEST = 'assistant_excerpt_file_request',
+  ASSISTANT_EXCERPT_FILE_REPLY = 'assistant_excerpt_file_reply',
+  CANCEL_ASSISTANT_EXCERPT_SEARCH = 'cancel_assistant_excerpt_search',
+  FIND_ASSISTANT_EXCERPT_SOURCE = 'find_assistant_excerpt_source',
+  ASSISTANT_EXCERPT_SOURCE_RESULT = 'assistant_excerpt_source_result',
+  ASSISTANT_EXCERPT_SOURCE_ADOPTED = 'assistant_excerpt_source_adopted',
   REQUEST_SELECTION = 'request_selection',
 
   // Metrics tab messages
@@ -187,6 +193,8 @@ export enum MessageType {
   WORKSHOP_ADD_CONTEXT_TEXT = 'workshop_add_context_text',
   WORKSHOP_ADD_CONTEXT_FILE = 'workshop_add_context_file',
   WORKSHOP_REFRESH_CONTEXT_FILES = 'workshop_refresh_context_files',
+  WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS = 'workshop_remove_all_context_attachments',
+  WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT = 'workshop_remove_all_context_attachments_result',
   WORKSHOP_REMOVE_CONTEXT_ATTACHMENT = 'workshop_remove_context_attachment',
   WORKSHOP_UPDATE_CONTEXT_TEXT = 'workshop_update_context_text',
   WORKSHOP_REQUEST_CONTEXT_ATTACHMENT = 'workshop_request_context_attachment',
@@ -248,6 +256,10 @@ export enum MessageType {
   WORKSHOP_REQUEST_EARLIER_TURNS = 'workshop_request_earlier_turns',
   // eslint-disable-next-line @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours.
   WORKSHOP_EARLIER_TURNS = 'workshop_earlier_turns',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT = 'workshop_find_in_chat',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT_RESULT = 'workshop_find_in_chat_result',
   /* eslint-disable @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours; the rule's camelCase default predates the enum. */
   WORKSHOP_REQUEST_BOOKMARK_PAGE = 'workshop_request_bookmark_page',
   WORKSHOP_CANCEL_BOOKMARK_PAGE = 'workshop_cancel_bookmark_page',

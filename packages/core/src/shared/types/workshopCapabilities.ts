@@ -1,3 +1,5 @@
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { InferenceCallEvidence } from './messages/inferenceContext';
 import type { TokenUsage } from './messages/tokenUsage';
 import type {
@@ -138,7 +140,7 @@ export const WORKSHOP_RECALL_TODO_STATUS_FILTERS =
 export type WorkshopRecallTodoSourceId = WorkshopToolId | WorkshopPersonaId;
 
 /**
- * `<scope>` on `transcript.bookmarks` (ADR 2026-11-05 D2): the open room
+ * `<scope>` on transcript search and bookmark recall: the open room
  * only, saved sessions only, or both, the open room first.
  */
 export const WORKSHOP_RECALL_BOOKMARK_SCOPES = ['current', 'saved', 'all'] as const;
@@ -173,6 +175,27 @@ export function formatWorkshopRecallBookmarkRef(ref: WorkshopRecallBookmarkRef):
  * the reason, by id; the room's audience policy reads it.
  */
 export const WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD = 'publicationWithheld';
+
+/** One visible open-room message actually shown in a transcript search result. */
+export interface WorkshopLiveSearchHit {
+  readonly ref: string;
+  readonly turnId: string;
+  readonly speaker: string;
+  readonly timestamp: number;
+  readonly snippet: string;
+}
+
+export function isWorkshopLiveSearchHit(value: unknown): value is WorkshopLiveSearchHit {
+  if (!value || typeof value !== 'object') { return false; }
+  const hit = value as Partial<WorkshopLiveSearchHit>;
+  return typeof hit.ref === 'string' && typeof hit.turnId === 'string'
+    && parseWorkshopCurrentTurnRef(hit.ref)?.turnId === hit.turnId
+    && typeof hit.timestamp === 'number' && Number.isFinite(new Date(hit.timestamp).getTime())
+    && typeof hit.speaker === 'string' && hit.speaker.length > 0 && hit.speaker.length <= 200
+    && typeof hit.snippet === 'string' && hit.snippet.length > 0
+    && hit.snippet.length <= PROMPT_BUDGETS.workshopTranscriptRecall.snippetCharacters;
+}
+
 
 export type WorkshopAnalysisInputMode = 'inherit' | 'prepend' | 'replace' | 'omit';
 
@@ -211,6 +234,8 @@ export type WorkshopCapabilityRequest =
   | {
       capability: 'analysis.run';
       toolId: WorkshopToolId;
+      /** Scansion may read this one configured file in place of the room's excerpt. */
+      path?: ConfiguredResourceRef;
       excerpt: WorkshopAnalysisInputSelection;
       context: WorkshopAnalysisInputSelection;
     }
@@ -438,6 +463,10 @@ export type WorkshopTranscriptRecallRequest =
   | {
       capability: 'transcript.search';
       query: string;
+      scope?: WorkshopRecallBookmarkScope;
+      match?: string;
+      /** Open-room result pages. Saved-only search keeps its original window. */
+      page?: number;
       sessionId?: string;
       personaId?: WorkshopPersonaId;
     }

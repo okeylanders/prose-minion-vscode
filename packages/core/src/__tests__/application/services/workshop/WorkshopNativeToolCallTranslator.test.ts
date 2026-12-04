@@ -120,9 +120,26 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
 };
 
 describe('the Workshop\'s native tool-call translator', () => {
+  it('selects a single catalog path for Scansion and retains its independent context', () => {
+    const args = { toolId: 'scansion', path: { group: 'chapters', text: 'Drafts/Alice & Hare.md' },
+      contextMode: 'replace', contextText: 'The scene is playful.' };
+    expect(decode('analysis.run', args)).toEqual({
+      kind: 'request', request: { capability: 'analysis.run', toolId: 'scansion',
+        path: { group: 'chapters', path: 'Drafts/Alice & Hare.md' }, excerpt: { mode: 'inherit' },
+        context: { mode: 'replace', text: 'The scene is playful.' } }
+    });
+    expect(decode('analysis.run', { ...args, excerptMode: 'inherit' })).toMatchObject({ kind: 'invalid' });
+  });
+
   it.each(WORKSHOP_CAPABILITY_OPERATIONS)('writes %s as XML the codec decodes to the request typed XML would give', (operation) => {
     const { args, request } = EVERY_OPERATION[operation];
     expect(decode(operation, args)).toEqual({ kind: 'request', request: { capability: operation, ...request } });
+  });
+
+  it('translates open-room search, saved filters and the shared page field', () => {
+    expect(decode('transcript.search', { query: 'tea party', scope: 'all', match: 'tea', session: SESSION, page: 2 }))
+      .toEqual({ kind: 'request', request: { capability: 'transcript.search', query: 'tea party',
+        scope: 'all', match: 'tea', sessionId: SESSION, page: 2 } });
   });
 
   it('reads a name whose separators a provider changed, and no name outside the closed list', () => {
@@ -349,8 +366,9 @@ describe('the Workshop\'s native tool-call translator', () => {
         expect([operation, field, [...WORKSHOP_CAPABILITY_FIELD_POLICY.attributes(operation, field)]])
           .toEqual([operation, field, [...(rule.attributes ?? [])]]);
         // A field alone may be refused for many reasons, but never as one the grammar lacks.
-        // `<from>` belongs to the one-bookmark form, so it is probed beside its `<bookmark>`.
-        const beside = operation === 'transcript.bookmarks' && field === 'from' ? '<bookmark>x</bookmark>' : '';
+        // Probe conditional fields beside the selector that admits them.
+        const beside = operation === 'transcript.bookmarks' && field === 'from' ? '<bookmark>x</bookmark>'
+          : operation === 'analysis.run' && field === 'path' ? '<toolId>scansion</toolId>' : '';
         const inspection = codec.inspect(`<prose-minion-tool-call name="${operation}">${beside}<${field}>x</${field}></prose-minion-tool-call>`);
         expect([operation, field, inspection.kind === 'invalid' && inspection.reason === 'unexpected-field'])
           .toEqual([operation, field, false]);

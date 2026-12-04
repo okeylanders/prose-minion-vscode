@@ -24,6 +24,7 @@ import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/Workshop
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
+import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
@@ -89,6 +90,7 @@ export class WorkshopSliceComposition {
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
+  private readonly findInChatHandler: WorkshopFindInChatHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
@@ -150,7 +152,8 @@ export class WorkshopSliceComposition {
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopContextHandler'),
         sendStatus: host.sendStatus,
-        findReadInRecord: host.findReadInRecord
+        findReadInRecord: host.findReadInRecord,
+        runRoomOperation: work => sessionPersistence.runContextRefresh(work)
       }
     );
     this.excerptScopeHandler = new WorkshopExcerptScopeHandler(
@@ -185,8 +188,9 @@ export class WorkshopSliceComposition {
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopSessionMessageHandler'),
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
-        openWorkshopBranch: dependencies.openWorkshopBranch,
+        reserveWorkshopBranch: dependencies.reserveWorkshopBranch,
         activeRunLabel: host.activeRunLabel,
+        readRoomRevision: () => session.readRoomRevision(),
         rewindCutForBubble: (turnId) => session.rewindCutForBubble(turnId)
       }
     );
@@ -322,6 +326,7 @@ export class WorkshopSliceComposition {
       sessionPersistence
     );
     // A long room's earlier turns (ADR 2026-11-17 D4): a read beside the preview, never behind the gate.
+    this.findInChatHandler = new WorkshopFindInChatHandler(session, sessionPersistence, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
       session, outputChannel, postMessage, sessionPersistence, host.editOfferRoomView
     );
@@ -453,7 +458,8 @@ export class WorkshopSliceComposition {
       router,
       this.createMutationRegistrar(router, 'WorkshopSessionMessageHandler'),
       this.host.readEffectiveModel,
-      this.host.prepareEffectiveModel
+      this.host.prepareEffectiveModel,
+      this.host.readPickedModel
     );
     this.sessionExportHandler.registerRoutes(router);
     this.highlightHandler.registerRoutes(router);
@@ -483,6 +489,7 @@ export class WorkshopSliceComposition {
       this.createMutationRegistrar(router, 'WorkshopBookmarkHandler')
     );
     this.earlierTurnsHandler.registerRoutes(router);
+    this.findInChatHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.lightboxTileHandler.registerRoutes(

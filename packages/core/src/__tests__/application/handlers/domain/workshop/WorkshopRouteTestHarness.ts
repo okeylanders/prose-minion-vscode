@@ -97,6 +97,7 @@ const widgetRuntime = (
 export interface WorkshopRouteTestHarness {
   session: WorkshopSessionService;
   postMessage: jest.Mock;
+  reserveWorkshopBranch: jest.Mock;
   openWorkshopBranch: jest.Mock;
   log: LogSink;
   service: jest.Mocked<AssistantToolService>;
@@ -121,6 +122,7 @@ export interface WorkshopRouteTestHarness {
     content: string;
   }>;
   resourceProviderFactory: { createProvider: jest.Mock; };
+  groupFiles: ReturnType<typeof groupFilesOver>;
   persistence: jest.Mocked<WorkshopSessionPersistenceCoordinator>;
   /** The open-room instance behind the mock coordinator: `resetSession` replaces it; a test may tell a Rewind or a replacement itself. */
   roomInstance: WorkshopOpenRoomInstance;
@@ -178,6 +180,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   const retainedHistory = new Map<string, number>();
   const postMessage = jest.fn().mockResolvedValue(undefined);
   const openWorkshopBranch = jest.fn().mockResolvedValue(undefined);
+  const reserveWorkshopBranch = jest.fn(() => ({ open: openWorkshopBranch }));
   const log = { appendLine: jest.fn() } as unknown as LogSink;
   const disposeStatusListener = jest.fn();
   const disposeSessionSaveStatusListener = jest.fn();
@@ -267,6 +270,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       content: 'Echo: sacred breaks into terror.'
     }
   ];
+  const groupFiles = groupFilesOver(() => resourceFiles);
   const resourceProviderFactory = {
     createProvider: jest.fn(async () => ({
       listResources: () => resourceFiles.map(({ content: _content, ...summary }) => summary),
@@ -385,7 +389,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       resourceProviderFactory as never,
       fileSystem,
       workspace,
-      groupFilesOver(() => resourceFiles)
+      groupFiles
     ),
     new WorkshopConversationSettingsService(
       session,
@@ -417,7 +421,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     undefined,
     options.passageSearch,
     undefined,
-    openWorkshopBranch,
+    reserveWorkshopBranch,
     options.workshopHighlights,
     options.readSettingModel,
     options.readModelPreferences,
@@ -457,6 +461,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   return {
     session,
     postMessage,
+    reserveWorkshopBranch,
     openWorkshopBranch,
     log,
     service,
@@ -474,6 +479,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     contextSources,
     resourceFiles,
     resourceProviderFactory,
+    groupFiles,
     persistence,
     roomInstance,
     transcriptFiles,
