@@ -125,6 +125,9 @@ elsewhere.
 | Low | [Explain missing Fresh input in turn usage](2026-11-29-workshop-fresh-input-unreported.md) | Identified |
 | Low | [Preserve a literal reply marker in quoted writer text](2026-11-29-workshop-quoted-reply-split-marker.md) | Identified |
 | Low | [Restore the OpenRouter client file header](2026-11-29-openrouter-client-file-docblock.md) | Identified |
+| Low | [Capture the pre-summary session fixtures from a released build](2026-12-04-session-summary-captured-fixtures.md) (PR #406 P3-4) | Identified |
+| Low | [Bound the session catalog's summary lines when the room's window is unknown](2026-12-04-recall-catalog-summary-without-window.md) (PR #406 P3-6) | Identified |
+| Low | [A branch's Changes performed counts the source's records](2026-12-04-session-changes-after-branch.md) (PR #406 P3-7) | Identified |
 | Low | [The Metrics chapter table doesn't escape `|` in a chapter's label](2026-12-04-metrics-chapter-label-pipes.md) (release review of #410, P3-1) | Identified |
 
 ## Review Guidance

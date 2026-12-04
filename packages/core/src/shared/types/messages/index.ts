@@ -236,6 +236,8 @@ import {
   WorkshopMemoryEstimateResultMessage,
   WorkshopMemoryDraftWebviewMessage,
   WorkshopMemoryDraftHostMessage,
+  WorkshopSessionDraftWebviewMessage,
+  WorkshopSessionDraftHostMessage,
   WorkshopMemoryListMessage,
   WorkshopMemoryListingMessage,
   WorkshopMemoryListSizeSettingMessage,
@@ -279,6 +281,7 @@ import {
   WorkshopOpenSessionMessage,
   WorkshopSetModelPinMessage,
   WorkshopRenameSessionMessage,
+  WorkshopSetSessionDescriptionMessage,
   WorkshopDuplicateSessionMessage,
   WorkshopRevealSessionMessage,
   WorkshopDeleteSessionMessage,
@@ -457,6 +460,7 @@ export type WebviewToExtensionMessage =
   | WorkshopMemoryRequestEditMessage
   | WorkshopMemoryEstimateMessage
   | WorkshopMemoryDraftWebviewMessage
+  | WorkshopSessionDraftWebviewMessage
   | WorkshopMemoryListMessage
   | WorkshopMemoryManagerActionMessage
   | WorkshopRequestPinnedContextMessage
@@ -489,6 +493,7 @@ export type WebviewToExtensionMessage =
   | WorkshopOpenSessionMessage
   | WorkshopSetModelPinMessage
   | WorkshopRenameSessionMessage
+  | WorkshopSetSessionDescriptionMessage
   | WorkshopDuplicateSessionMessage
   | WorkshopRevealSessionMessage
   | WorkshopDeleteSessionMessage
@@ -597,6 +602,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopMemoryEditDataMessage
   | WorkshopMemoryEstimateResultMessage
   | WorkshopMemoryDraftHostMessage
+  | WorkshopSessionDraftHostMessage
   | WorkshopMemoryListingMessage
   | WorkshopMemoryListSizeSettingMessage
   | WorkshopMemoryManagerResultMessage

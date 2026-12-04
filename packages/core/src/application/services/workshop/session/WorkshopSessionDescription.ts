@@ -90,12 +90,15 @@ export interface WorkshopDescriptionWriteContext {
 /**
  * What a save or a row's edit leaves (D2). The text equal to what is held
  * keeps it, provenance and all; other text is the writer's; empty clears.
- * Text over the bound is refused by the caller before this is reached.
+ * A machine draft the sheet offered, saved unchanged, keeps the machine's
+ * provenance. Text over the bound is refused by the caller before this is reached.
  */
 export function workshopDescriptionAfterWriterText(
   current: WorkshopSessionDescription | undefined,
   text: string,
-  context: WorkshopDescriptionWriteContext
+  context: WorkshopDescriptionWriteContext,
+  /** A machine's draft the sheet offered beside the writer's words: saved unchanged, it keeps its provenance. */
+  offered?: WorkshopSessionTopics
 ): WorkshopSessionDescription | undefined {
   const kept = workshopSessionTopicsText(text);
   if (kept === undefined) {
@@ -103,6 +106,9 @@ export function workshopDescriptionAfterWriterText(
   }
   if (current?.topics.text === kept) {
     return current;
+  }
+  if (offered && offered.by !== 'writer' && offered.text === kept) {
+    return { topics: offered };
   }
   return { topics: { text: kept, by: 'writer', turnCount: context.turnCount, writtenAt: context.now } };
 }
