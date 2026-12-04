@@ -36,8 +36,10 @@ const row = (turnId: string): WorkshopReactedMessage => ({
   reactions: [{ reaction: 'heart', author: { kind: 'writer' }, label: 'You', createdAt: 1 }], newestAt: 1
 });
 
-const liveAnswer = (requestId: string, messages: WorkshopReactedMessage[]): WorkshopLiveReactionsMessage =>
-  ({ type: MessageType.WORKSHOP_LIVE_REACTIONS, source: 'extension.workshop', payload: { requestId, roomRevision: 1, messages }, timestamp: 1 });
+const liveAnswer = (requestId: string, messages: WorkshopReactedMessage[], roomRevision = 1): WorkshopLiveReactionsMessage =>
+  ({ type: MessageType.WORKSHOP_LIVE_REACTIONS, source: 'extension.workshop', payload: { requestId, roomRevision, messages }, timestamp: 1 });
+const liveRefusal = (requestId: string, roomRevision: number): WorkshopLiveReactionsMessage =>
+  ({ type: MessageType.WORKSHOP_LIVE_REACTIONS, source: 'extension.workshop', payload: { requestId, roomRevision, error: 'The room changed before the reactions could be shown.' }, timestamp: 1 });
 
 const pageAnswer = (requestId: string, body: Record<string, unknown> = {}): WorkshopReactionPageMessage => ({
   type: MessageType.WORKSHOP_REACTION_PAGE,
@@ -98,6 +100,45 @@ describe('useWorkshopReactionBrowser', () => {
     expect(sent(MessageType.WORKSHOP_CANCEL_REACTION_PAGE)).toHaveLength(2);
     act(() => hook.result.current.handleSessionState(snapshot(3)));
     expect(sent(MessageType.WORKSHOP_REQUEST_LIVE_REACTIONS)).toHaveLength(3);
+  });
+
+  it('never shows the last room’s messages after a switch, while the new answer is late or when it fails (PR #405 P2)', () => {
+    const { hook, sent } = setup();
+    act(() => hook.result.current.openBrowser());
+    const first = sent(MessageType.WORKSHOP_REQUEST_LIVE_REACTIONS)[0].payload.requestId;
+    act(() => hook.result.current.handleLiveReactions(liveAnswer(first, [row('t-old')])));
+    expect(hook.result.current.liveMessages.map((entry) => entry.turnId)).toEqual(['t-old']);
+
+    // The room changes; its answer has not come yet.
+    act(() => hook.result.current.handleSessionState(snapshot(2)));
+    expect(hook.result.current.liveMessages).toEqual([]);
+    const second = sent(MessageType.WORKSHOP_REQUEST_LIVE_REACTIONS).at(-1)!.payload;
+    expect(second.roomRevision).toBe(2);
+    // A late answer for the old room changes nothing.
+    act(() => hook.result.current.handleLiveReactions(liveAnswer(first, [row('t-old')])));
+    expect(hook.result.current.liveMessages).toEqual([]);
+    // The new room's answer fails: an error, never the old rows.
+    act(() => hook.result.current.handleLiveReactions(liveRefusal(second.requestId, 2)));
+    expect(hook.result.current.liveMessages).toEqual([]);
+    expect(hook.result.current.liveError).toBe('The room changed before the reactions could be shown.');
+
+    // Another switch clears the error too, and only the new room's answer lands.
+    act(() => hook.result.current.handleSessionState(snapshot(3)));
+    expect(hook.result.current.liveError).toBeUndefined();
+    const third = sent(MessageType.WORKSHOP_REQUEST_LIVE_REACTIONS).at(-1)!.payload.requestId;
+    act(() => hook.result.current.handleLiveReactions(liveAnswer(third, [row('t-new')], 2)));
+    expect(hook.result.current.liveMessages).toEqual([]);
+    act(() => hook.result.current.handleLiveReactions(liveAnswer(third, [row('t-new')], 3)));
+    expect(hook.result.current.liveMessages.map((entry) => entry.turnId)).toEqual(['t-new']);
+  });
+
+  it('drops the last room’s rows on a switch while the tab is closed', () => {
+    const { hook, sent } = setup();
+    act(() => hook.result.current.openBrowser());
+    act(() => hook.result.current.handleLiveReactions(liveAnswer(sent(MessageType.WORKSHOP_REQUEST_LIVE_REACTIONS)[0].payload.requestId, [row('t-old')])));
+    act(() => hook.result.current.closeBrowser());
+    act(() => hook.result.current.handleSessionState(snapshot(2)));
+    expect(hook.result.current.liveMessages).toEqual([]);
   });
 
   it('toggles reaction chips, clears them with All, and persists both filters', () => {
