@@ -1,7 +1,7 @@
 # Feature #71: A Dropped Trailer Shows in the Thread, and the Helper Repairs Failed Requests
 
 **Date Identified:** 2026-12-04
-**Status:** Idea. Medium. H1a, H1b and the trailer warning's shape decided by Okey on 2026-12-04; H2–H10 are Ada's leans, open. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
+**Status:** Decided; building in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`). H7 is its own PR (#383, in review). Medium. H1a, H1b, the trailer warning's shape and H2–H10 decided by Okey on 2026-12-04; H3 leaves room for a confidence-scored auto-send later, and slice 3 (H5) is deferred until after the live pass. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
 **Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Leans decided (Okey, 2026-12-04):** "yes on all": H2–H10 as written below. **H3 keeps the door open:** "leave the door open for future auto bc we may give a confidence score back from helper agent then auto based on that". So the host doesn't run a suggestion in 2.18, but the design mustn't rule it out: the helper's reply format and the directed run should leave room for a later confidence score that could let the host send a high-confidence fix on its own. **Slice 3 (the persona asks, H5)** becomes a follow-up after the live pass, the orchestrator's lean, taken in the same yes.
 **Priority:** Medium. Okey has seen this in use with Passage Search: the persona says "I'm running the passage search now…" and nothing happens.
