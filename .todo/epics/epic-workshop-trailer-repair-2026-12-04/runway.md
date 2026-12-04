@@ -11,7 +11,7 @@ this file says where they land.
 - **Files already over 500 lines that the slices must touch.** None is in a
   closed 500-line list, but the bundle's rule is that files stay under 500,
   so the slices put new logic in new modules and only wire it into these:
-  - `core/application/services/workshop/WorkshopRunCompletion.ts` (532)
+  - `core/application/services/workshop/WorkshopRunCompletion.ts` (532; 545 after H7)
   - `core/utils/workshopReplyControls.ts` (540)
   - `core/application/handlers/domain/workshop/WorkshopRoomHandler.ts` (2103)
   - `core/application/handlers/domain/workshop/WorkshopSliceComposition.ts` (637)
@@ -32,32 +32,30 @@ this file says where they land.
   provider's named-session opening; if lane A changes those seams first,
   slice 4 rebases on them.
 
-## What H7 changes (not this epic; `fix/workshop-trailer-host-line`)
+## What H7 changes (not this epic; PR #383, `fix/workshop-trailer-host-line`)
 
-From [H7's kickoff](../../features/feature-helper-repairs-tool-calls/kickoff-h7.md);
-the branch was not yet pushed when this was written.
+From [H7's kickoff](../../features/feature-helper-repairs-tool-calls/kickoff-h7.md)
+and PR #383 as it stood at `3976ba9` (open, in the release review queue):
 
-- `core/application/services/workshop/WorkshopRunCompletion.ts`:
-  - line 338, `const kinds = {…}`: memory, file edits, to-dos, locations,
-    Passage Search and Category Search chosen from what landed
-    (`memory.proposals`, `fileEdits.proposals`, `todos.commit`,
-    `locations.card`, `passageSearch.card`, `categorySearch.card`), not
-    `controls.trailers.*`;
-  - line 345, the reaction's `only`, and line 346, `unlandedContent`: the
-    same rule;
-  - line 329, `hostWritesDisplay`: unchanged (still the frames found);
-  - line 354, the displayed line: from the new `kinds`.
-- `core/utils/workshopReplyControls.ts` `workshopTrailersOnlyReplyLine`
-  (line 191) is called with fewer kinds; its retention caller
-  (`retainedWithoutTrailers`, line 438–448) is unchanged and pinned.
-- Possibly `core/application/services/workshop/fileEdits/WorkshopEditOfferAnswerCompletion.ts`
-  and `RunWorkshopToolSidePass.ts` if they name a trailer kind in a host line.
-- `AGENTS.md` **Workshop Trailer Outcomes** gains one bullet.
+- `core/application/services/workshop/WorkshopRunCompletion.ts` (+15 −2,
+  so 532 → 545 lines):
+  - line 338, `const kinds = {…}` becomes a multi-line object: memory, file
+    edits, to-dos, locations, Passage Search and Category Search are chosen
+    from what landed (`memory.proposals.length`, `fileEdits.proposals.length`,
+    `todos.commit?.rows.length`, `locations.card`, `passageSearch.card`,
+    `categorySearch.card`), not `controls.trailers.*`; a new `landedAny`;
+  - line 345, the reaction's `only`, becomes `hostLine && !landedAny`;
+    `unlandedContent` and the displayed line (line 354) read the new `kinds`;
+  - line 329, `hostWritesDisplay`: unchanged (still the frames found).
+- Tests: a new `__tests__/application/services/workshop/WorkshopTrailersOnlyHostLine.test.ts`;
+  `WorkshopPersonaReactionCommit.test.ts` changes on purpose.
+- Not touched: `workshopReplyControls.ts` (retention keeps the intent line),
+  the edit-offer and side-pass completions.
 
 Slice 1 starts after H7 merges and the release branch is merged into the
-epic; slice 1's own changes to `completeWorkshopRun` are additive (D3's
-folded frames reach the settlement as drops; D4's frames are collected
-beside the record).
+epic. Slice 1's own changes to `completeWorkshopRun` sit beside H7's: D3's
+folded frames reach settlement as drops (so H7's `kinds` already leave them
+out of the line), and D4's frames are collected beside the outcomes record.
 
 ## Drift: where the notes' "What exists" no longer matches the code
 
@@ -105,6 +103,7 @@ beside the record).
     (`AgentRunPolicies.ts:28–33`), so slice 3's suggestion rides the one
     correction a persona already gets.
 12. **H7's kickoff says "near line 337"**; the `kinds` object is at line 338.
+    After H7, `WorkshopRunCompletion.ts` is 545 lines.
 
 (#70's drift is under slice 4.)
 
@@ -175,7 +174,7 @@ Touches:
 
 ## Slice 2: Try again (ADR D5–D8)
 
-**Waits for:** slice 1; Okey's H2–H10.
+**Waits for:** slice 1. (H2–H10 decided, Okey, 2026-12-04.)
 
 Touches:
 
@@ -250,7 +249,7 @@ Touches:
 
 ## Slice 4: #70, open a saved session (ADR D12–D13)
 
-**Waits for:** slice 3; Okey's O2–O5; the control's design in #70's folder.
+**Waits for:** slice 3; the control's design in #70's folder. (O2–O5 decided, Okey, 2026-12-04.)
 
 ### #70's drift
 
@@ -263,8 +262,8 @@ Touches:
     `turn id {turnId} · ref {sessionId}/{bookmarkId}`
     (`recall/WorkshopRecallBookmarkList.ts:226`, `:338`), where the part after
     the slash is a *bookmark* id (`recall/WorkshopRecallBookmarkRef.ts`). ADR D12
-    adds a turn ref to saved hit rows and accepts bookmark refs and session
-    ids as printed (a change to O2 as put, flagged for Okey).
+    has saved hit rows and saved bookmarks print `message {sessionId}/{turnId}`,
+    so the persona copies the note's saved ref exactly.
 14. **No record of saved refs delivered.** The live provenance is an
     in-turn set (`recall/WorkshopTranscriptRecallCapability.ts:40`, filled at
     `:62–68`, read at `:81–83`) plus a ledger fallback over
@@ -310,8 +309,10 @@ Touches:
 - **Provenance:** new `core/application/services/workshop/recall/WorkshopDeliveredSavedRefs.ts`
   (pure, over the ledger's recall capability turns), joining
   `WORKSHOP_RECALL_MODULES` in `boundaries.test.ts`; search metadata gains
-  `savedHits` (`recall/WorkshopRecallSearchOperation.ts`), the renderer
-  prints the hit's ref (`WorkshopTranscriptRecallRenderer.ts` `hitLine`).
+  `savedHits` (`recall/WorkshopRecallSearchOperation.ts`); the renderer
+  prints `message {sessionId}/{turnId}` on saved hits
+  (`WorkshopTranscriptRecallRenderer.ts` `hitLine`) and the bookmark list
+  on saved bookmarks (`recall/WorkshopRecallBookmarkList.ts:226`, `:338`).
 - **Settlement:** `core/application/services/workshop/WorkshopReplyGoTo.ts`
   (`settleWorkshopReplyGoTo`, `WorkshopReplyGoToContext` gains the saved
   verdict); the room handler resolves it before completion beside
@@ -350,10 +351,11 @@ Touches:
   **Workshop Earlier Turns** (one more jump source).
 - **Screenshots:** full tab, 760px and 1240px, dark and light.
 
-## Slice 5: #71 slice 3, the persona asks (ADR D11)
+## Slice 5: #71 slice 3, the persona asks (ADR D11): deferred
 
-Only if Okey keeps it in 2.18. It would touch
+Deferred by Okey (2026-12-04) to a follow-up after the live pass. The
+closing slice writes `.todo/features/feature-helper-persona-asks-repair/README.md`
+(status: follow-up from #71). When taken up it would touch
 `core/shared/types/workshopCapabilities.ts` (`WORKSHOP_CAPABILITY_OPERATIONS`,
 line 28–57, and every family switch), the codec, a persona prompt section
-and its sync test, and D8's task. Otherwise it becomes a follow-up note in
-`.todo/features/`.
+and its sync test, and D8's task.

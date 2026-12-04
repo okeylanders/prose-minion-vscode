@@ -17,10 +17,10 @@
 |---|---|---|---|---|
 | 0 | Runway and ADR (the trailer warning's display view; Dismiss on the turn; the third directed-run kind; the `tool-call-repair` helper policy and its setting; the engine seam; #70's saved ref kinds on `<prose-minion-go-to-turn>` and their drop reasons) | `sprint/trailer-repair-00-runway` | — | In review: [runway](runway.md), [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) |
 | 1 | #71 slice 1a: the centered warning under a reply with dropped trailers, Dismiss, misspelled tags as drops | `sprint/trailer-repair-01-warning` | slice 0; H7 merged into `release/v2.18.0`; the warning's design; the card-button tokens (lane D1) | Not started |
-| 2 | #71 slice 1b: Try again as a directed run, with the helper's checked suggestion and host "Did you mean…" names; a trailer-only retry draws into the original bubble | `sprint/trailer-repair-02-try-again` | slice 1; Okey's H2–H10 | Not started |
+| 2 | #71 slice 1b: Try again as a directed run, with the helper's checked suggestion and host "Did you mean…" names; a trailer-only retry draws into the original bubble | `sprint/trailer-repair-02-try-again` | slice 1 (H2–H10 decided) | Not started |
 | 3 | #71 slice 2: a rejected capability call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form | `sprint/trailer-repair-03-call-repair` | slice 2 | Not started |
-| 4 | #70: a saved ref on the go-to trailer draws Open in a new tab (at the message) | `sprint/trailer-repair-04-open-saved` | slice 3; Okey's O2–O5; the control's design | Not started |
-| 5 | #71 slice 3: the persona asks the helper (H5) | `sprint/trailer-repair-05-persona-asks` | slice 4; Okey's call on whether it ships in 2.18 | Not started |
+| 4 | #70: a saved ref on the go-to trailer draws Open in a new tab (at the message) | `sprint/trailer-repair-04-open-saved` | slice 3 (O2–O5 decided); the control's design | Not started |
+| 5 | #71 slice 3: the persona asks the helper (H5) | — | — | Deferred (Okey, 2026-12-04) to a follow-up after the live pass; the closing slice writes `.todo/features/feature-helper-persona-asks-repair/README.md` |
 
 ## Defaults taken
 
@@ -33,7 +33,7 @@
 | ADR D5 | A retry carries no `<workshop-trailer-outcomes>` line, reaction invite or edit-offer reminder | Its own frame says what was dropped; a press carries none either. |
 | ADR D6 | With prose, the retry's ask draws as a host line (like an edit offer's request line) | The new bubble needs its context; Okey's rule hides the asks only for a trailer-only answer. |
 | ADR D8 | The helper's repair call is not added to the reply's `usage` or `inferenceCalls` | It is the helper's call on its own model, as a memory draft is; the correction seam carries no usage today. The alternative (a nested-usage return) is named in the ADR for Okey. |
-| ADR D12 | Recall's saved search hits print `ref {sessionId}/{turnId}`; bookmark refs and session ids are accepted as printed | No recall result prints a turn ref today (the note assumed one did); copying an exact ref is every other ref's rule. Flagged to the orchestrator as a change to O2. |
+| ADR D12 | Recall's saved search hits and saved bookmarks print `message {sessionId}/{turnId}`, so a persona copies the note's saved ref exactly | No recall result prints a turn ref today (the note assumed one did). Named `message`, not `ref`, so it can't be mistaken for a bookmark's ref. |
 | ADR D12 | New go-to reasons `ambiguous-session` and `names-this-room` | Recall's `savedTurn` returns both outcomes; each needs a closed reason and phrase. |
 | Runway | New logic goes in new modules; the files already past 500 lines (`WorkshopRunCompletion.ts`, `workshopReplyControls.ts`, the room handler, the session service, …) only gain wiring | The bundle's 500-line rule, against files that were already past it. |
 

@@ -1,10 +1,12 @@
 # ADR 2026-12-04: Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session
 
-**Status:** Proposed 2026-12-04, before code (slice 0 of the epic). H1a, H1b
-and O1 are Okey's (2026-12-04). **H2–H10 and O2–O5 are leans, pending
-Okey**: the orchestrator relays his answers, and a changed answer amends the
-decision that names it. Every other default is the build session's, listed
-in the epic README's **Defaults taken** table, and each is Okey's to
+**Status:** Accepted 2026-12-04, before code (slice 0 of the epic). H1a,
+H1b and O1 are Okey's. **H2–H10 and O2–O5 are Okey's too** ("yes on all",
+2026-12-04, relayed by the bundle orchestrator), as the notes write them.
+H3 keeps a door open for a later confidence-scored auto-send (a stated
+future in D8, not built). #71's slice 3 (H5) is deferred to a follow-up
+after the live pass (D11). Every other default is the build session's,
+listed in the epic README's **Defaults taken** table, and each is Okey's to
 overturn.
 **Date:** 2026-12-04
 **Epic:** [Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session](../../.todo/epics/epic-workshop-trailer-repair-2026-12-04/README.md)
@@ -102,7 +104,7 @@ message in a *saved* session, which opens in its own tab.
   lines: "Jill's passage search couldn't run: a group it named isn't one of
   your context groups." No group, file, title or quote ever enters a line
   (the note's example quoted a group name; this ADR does not).
-- **Which outcomes warn (H8, lean pending Okey).** Every kind that would
+- **Which outcomes warn (H8, decided).** Every kind that would
   have made a card or a change: all `trailerOutcomes` sides. Reactions and
   edit offers have no side and stay silent, as they are today. Within a
   side:
@@ -144,7 +146,7 @@ message in a *saved* session, which opens in its own tab.
 - **Fixture:** `__tests__/fixtures/workshop-session-v2-before-trailer-repair.json`,
   a session saved before this epic, must keep reading.
 
-### D3. A misspelled trailer tag is a drop of its kind (H10, lean pending Okey)
+### D3. A misspelled trailer tag is a drop of its kind (H10, decided)
 
 - **The fold.** A tag's name is folded by lowercasing it, removing `-` and
   `_`, and removing a leading `proseminion`. A marker whose name is not a
@@ -186,7 +188,7 @@ message in a *saved* session, which opens in its own tab.
 - *Default taken*, not an owner question: the notes ask for "the frame as
   the persona wrote it" and say nothing of where it lives.
 
-### D5. Try again is the third directed run (H9, lean pending Okey)
+### D5. Try again is the third directed run (H9, decided)
 
 `WorkshopDirectedRun` becomes `WorkshopEditOfferDirectedRun |
 WorkshopResultsDeliveryRun | WorkshopTrailerRetryRun`.
@@ -264,7 +266,7 @@ fields, as a split reply's parts are drawn from `replyPartStarts`:
   (`projectWorkshopTranscript` gets an explicit decision and a test); the
   answer exports as the reply it is.
 
-### D7. Host names: "Did you mean…" (H4, lean pending Okey)
+### D7. Host names: "Did you mean…" (H4, decided)
 
 - **No model for names.** For `unknown-group`, the nearest configured
   context groups; for `unknown-file` and `file-not-found`, the nearest
@@ -279,7 +281,7 @@ fields, as a split reply's parts are drawn from `replyPartStarts`:
 
 ## #71: the helper and the engine
 
-### D8. The `tool-call-repair` helper task (H2, H3, H6: leans pending Okey)
+### D8. The `tool-call-repair` helper task (H2, H3, H6: decided)
 
 A third policy in `HELPER_TASK_POLICIES`, with its prompt section
 (`resources/system-prompts/helper/10-tool-call-repair.md`), an exact
@@ -325,6 +327,22 @@ example. The engine (`HelperAgentService`) gets no branch.
   evidence, under "A corrected request, checked by the host:", and the
   persona sends it (or another) itself. The capability never fulfils it and
   no card is staged from it; a test holds both paths.
+- **A stated future, not a decision (Okey on H3: "leave the door open for
+  future auto bc we may give a confidence score back from helper agent then
+  auto based on that").** Nothing in 2.18 rules it out:
+  - the reply is an exact object read through the policy's decoder, so a
+    later optional `confidence` field is one more optional key, additive,
+    with no change to the fields above;
+  - the check (H2) already runs before anything reaches the persona, so a
+    later host send above a threshold would be one step after it, in the
+    same place, sending only what passed;
+  - the retry run (D5) already carries the checked suggestion as its own
+    part of the frame, so a later auto path can send it as the persona's
+    request without reshaping the run.
+
+  No score, threshold or auto path is built, and no setting value names
+  one (`toolCallRepair` stays `auto` | `off`, where `auto` means "ask the
+  helper", never "send").
 - **H6: `proseMinion.workshop.toolCallRepair`** (`auto` | `off`, default
   `auto`), read when a suggestion would be asked for. `off` asks the helper
   nothing: Try again still runs with the reason and the names, and a
@@ -391,16 +409,18 @@ example. The engine (`HelperAgentService`) gets no branch.
   decodes through its kind's judge (sync test). No helper call.
 - **Otherwise** an unknown operation keeps today's words.
 
-### D11. The persona asks the helper itself (H5): not decided
+### D11. The persona asks the helper itself (H5): deferred
 
 Okey's first version (#71 item 10): a persona-callable operation that sends
 its own attempt to the helper and gets back the corrected request with
-commentary, as evidence. Its name is open (H5; not `help.*`, which is the
-Prose Minion help reference), and whether it ships in 2.18 is Okey's call.
-**Nothing here builds it.** If it is kept, it is an amendment: a new
-operation joins `WORKSHOP_CAPABILITY_OPERATIONS` and every family switch
-(ADR 2026-11-17 D16), private and unpublishable, calling D8's task with
-D8's rules.
+commentary, as evidence. **Deferred to a follow-up after the live pass**
+(Okey, 2026-12-04), recorded in
+`.todo/features/feature-helper-persona-asks-repair/README.md` by the epic's
+closing slice. **Nothing here builds it.** When it is taken up it is an
+amendment: its name is open (H5; not `help.*`, which is the Prose Minion
+help reference), and a new operation joins `WORKSHOP_CAPABILITY_OPERATIONS`
+and every family switch (ADR 2026-11-17 D16), private and unpublishable,
+calling D8's task with D8's rules.
 
 ---
 
@@ -410,7 +430,7 @@ D8's rules.
 path):
 - **No recall result prints a `{sessionId}/{turnId}` ref.** Saved search
   rows print the session's id and a turn *position* (`turn 4 · Jill: …`),
-  reads print positions, and the bookmark list prints a bookmark's ref
+  reads print positions, and the bookmark list prints a *bookmark's* ref
   (`{sessionId}/{bookmarkId}`) beside its turn id. A position is a per-read
   address, never an identity. So "a saved ref copied from a recall result"
   needs recall to print one (D12).
@@ -426,24 +446,24 @@ path):
   "open at a turn" seed exists. The provider's sidebar path
   (`WorkshopPanelProvider.openRecentSession`) already does reveal-or-open.
 
-### D12. One trailer, two kinds of ref (O2, O4, O5: leans pending Okey)
+### D12. One trailer, two kinds of ref (O2, O4, O5: decided)
 
 - **`<prose-minion-go-to-turn>` keeps one grammar; the ref decides** (O2).
   `current@{liveSessionId}/{turnId}` scrolls, as today. A saved ref opens a
-  tab. Three saved forms, each copied exactly from a result:
-  - **a saved search hit's ref,** `{sessionId}/{turnId}`: recall's saved
-    hit rows gain `· ref {sessionId}/{turnId}` (the turn's durable id,
-    never its position), in both search scopes;
-  - **a bookmark's ref,** `{sessionId}/{bookmarkId}`, as the bookmark list
-    already prints it; it lands on the bookmark's turn;
-  - **a session's id alone,** `{sessionId}`, as every recall result prints
-    it ("open that session", O5).
-
-  *This changes O2 as put:* the note assumed recall already printed
-  `{sessionId}/{turnId}`. The lean is to print it on saved search hits
-  (about one short ref per hit, within the existing hit bound) and to
-  accept bookmark refs and session ids as they are printed today, rather
-  than teaching a persona to compose a ref from two parts.
+  tab. The note's two saved forms, each copied exactly from a result:
+  - **a saved message,** `{sessionId}/{turnId}` (the turn's durable id,
+    never its position);
+  - **a session alone,** `{sessionId}`, as every recall result already
+    prints it ("open that session", O5).
+- **Recall prints the saved message ref where a persona finds a message**
+  (*default taken*, from the drift above): each saved search hit row, in
+  both search scopes, and each saved bookmark in the bookmark list, gain
+  `· message {sessionId}/{turnId}`. It is named `message`, not `ref`, so it
+  can't be mistaken for a bookmark's ref (`{sessionId}/{bookmarkId}`),
+  which the bookmark tools keep using. One short ref per row, within each
+  result's existing bounds. Teaching a persona to compose a ref from two
+  printed parts was the alternative; copying an exact ref is every other
+  ref's rule.
 - **Accepted only from results delivered to that participant** (O4). A
   saved ref is kept only when the room's ledger holds a recall result
   (`transcript.search`, `transcript.bookmarks`, `transcript.read`,
@@ -456,9 +476,7 @@ path):
   - a session id counts when any of those results named the session.
 
   One pure reader, `workshopDeliveredSavedRefs`, beside the live check. A
-  `{a}/{b}` ref is told apart by provenance: it is a hit's turn ref or a
-  bookmark ref according to which result delivered it. A guessed id is
-  never kept, however well formed.
+  guessed id is never kept, however well formed.
 - **Checked when the reply commits, through recall's projection.** Before
   completion (it reads a file), the room handler resolves the reply's
   saved ref with recall's writer-facing seam: `savedTurn(sessionId, turnId)`
@@ -486,7 +504,7 @@ path):
   the first example (today's test reads one).
 - **Logs:** ids, kinds and closed outcomes; never a title or a snippet.
 
-### D13. The writer opens it in a new tab, at the message (O1; O3 lean pending Okey)
+### D13. The writer opens it in a new tab, at the message (O1, O3: decided)
 
 - **A control, never an automatic tab** (O1, Okey's). A reply holding
   `goToSavedSession` draws **Open "Session title" in a new tab** (session
@@ -561,20 +579,20 @@ every additive field since v2.16.
 
 Every new owner joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
 
-## The leans, as put to Okey
+## The decisions on the leans (Okey, 2026-12-04: yes on all)
 
-| # | Question | Lean |
+| # | Question | Decision |
 |---|---|---|
 | H2 | Can a suggestion reach the persona unchecked? | No: the production codec and settlement accept it first (D8). |
-| H3 | Does the host run a corrected request? | No: the persona sends it (D8, D9). |
+| H3 | Does the host run a corrected request? | No: the persona sends it (D8, D9). The door stays open for a later confidence-scored auto-send (D8's stated future). |
 | H4 | A model for names? | No: nearest configured names by host code (D7). |
-| H5 | The persona-invoked operation's name | Open; not built unless kept (D11). |
+| H5 | The persona-invoked operation's name | Open; the slice is deferred to a follow-up after the live pass (D11). |
 | H6 | A setting? | `proseMinion.workshop.toolCallRepair` (`auto`, `off`), on by default, for the helper's part only (D8). |
 | H7 | The host line for a dropped trailer | Names only what landed: shipping on its own branch. |
 | H8 | Which kinds warn? | Every `trailerOutcomes` side (all but reactions; edit offers too stay silent); not `duplicate`; highlights on a rejected set (D1). |
 | H9 | Try again after the room moves on? | No; Dismiss only (D1, D5). |
 | H10 | Misspelled tags | Folded names at the tail count as their kind's `malformed` (D3). |
-| O2 | A new trailer, or the existing one? | The existing one, the ref deciding; recall's saved search hits print a turn ref, and bookmark refs and session ids are accepted as printed (D12). |
+| O2 | A new trailer, or the existing one? | The existing one, the ref deciding: `{sessionId}/{turnId}` or `{sessionId}`; recall prints the message ref on saved hits and bookmarks (D12). |
 | O3 | A session open in another tab? | Reveal it and land on the turn there (D13). |
 | O4 | Which refs are accepted? | Only refs delivered to that participant in a recall result, read through recall's projection (D12). |
 | O5 | A session without a turn? | Allowed: "Open "Session title" in a new tab" (D12, D13). |
@@ -582,8 +600,9 @@ Every new owner joins `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`.
 Defaults the build session took (not owner questions), also in the epic
 README: the dropped frames kept on the turn (D4); the writer-facing phrase
 table (D1); `over-cap` and `extra` offer Dismiss only (D1); the helper's
-call kept off the reply's bill (D8); `names-this-room` and
-`ambiguous-session` as go-to reasons (D12).
+call kept off the reply's bill (D8); recall printing the saved message
+ref (D12); `names-this-room` and `ambiguous-session` as go-to reasons
+(D12).
 
 ## Slices
 
@@ -593,7 +612,7 @@ call kept off the reply's bill (D8); `names-this-room` and
 | 2 | Try again, names, the helper's checked suggestion | D5–D8 |
 | 3 | Tool calls repaired inside the run; a trailer written as a call | D8–D10 |
 | 4 | #70: saved refs and opening a saved session | D12–D13 |
-| 5 | The persona asks (only if Okey keeps it) | D11 |
+| 5 | The persona asks: deferred to a follow-up after the live pass | D11 |
 
 ## Tests each decision owes
 
@@ -625,7 +644,8 @@ call kept off the reply's bill (D8); `names-this-room` and
   unknown operation that folds to nothing keeps today's words.
 - **D12:** each saved form is kept only with provenance; a guessed id
   drops `not-delivered`; each new reason; the prompt's taught forms all
-  decode; recall's hit rows print the turn ref.
+  decode; recall's saved hit rows and saved bookmarks print the message
+  ref.
 - **D13:** owner reveal lands; a new tab lands through Earlier Turns; a
   gone turn opens at the end with its notice; a gone session answers and
   leaves no tab; the webview never sends a session id.
@@ -638,7 +658,8 @@ call kept off the reply's bill (D8); `names-this-room` and
   something (bounded), and by small id fields.
 - One more helper call per failure while repair is `auto`, on the helper's
   cheap model, kept off the reply's bill.
-- Recall's saved search rows grow by one short ref per hit.
+- Recall's saved search rows and saved bookmarks grow by one short ref
+  each.
 - The engine's correction seam becomes asynchronous; every other
   capability is unchanged.
 
@@ -657,4 +678,9 @@ call kept off the reply's bill (D8); `names-this-room` and
 - **A new trailer for saved sessions:** two grammars to teach and check
   (O2).
 - **Teach the persona to compose `{sessionId}/{turnId}` from a bookmark's
-  parts:** copying an exact ref is the rule every other ref follows.
+  printed parts:** copying an exact ref is the rule every other ref
+  follows.
+- **Accept a bookmark's ref (`{sessionId}/{bookmarkId}`) on the go-to
+  trailer:** a third saved form, the same shape as a message ref, told
+  apart only by provenance; the note's two forms are enough once recall
+  prints the message ref.
