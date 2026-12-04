@@ -56,6 +56,14 @@
 - **What the helper is given:** the failed text (bounded), the codec's or settlement's reason, that operation's or trailer's grammar section from its prompt file, and the names host code found. Never file contents, the conversation or the writer's text.
 - **Logs** carry the kind, the reason, the outcome (suggested, not decodable, not needed) and counts, never the frame's text.
 
+## Design
+
+[On-screen design](design.md) for slice 1. Okey approved it on 2026-12-04, as drawn: "these look good! approved!"
+
+- **The warning is a centered host line under the reply,** with Try again and Dismiss on the full tab's button tokens.
+- **Try again keeps its place while the persona is asked.** A request-only answer puts its card in the original bubble; an answer with prose draws a request line and a new bubble.
+- **It draws H7–H10 as decided,** and settles four questions as drawn: the warning uses fixed words and never names the bad group or file (its Q1, so ADR 2026-11-17 D14 stands); a hidden retry's usage counts in the original bubble's line; Rewind cuts after the retry's answer; Dismiss leaves no mark.
+
 ## Decisions
 
 | # | Question | Decision or lean |
