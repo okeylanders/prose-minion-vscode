@@ -28,6 +28,7 @@ import {
   liveReactionEmptyText,
   liveReactionItems,
   reactionCounts,
+  reactedRowText,
   reactionOpening,
   reactionShownAnnouncement,
   savedReactionEmptyText,
@@ -168,7 +169,7 @@ export const WorkshopReactionBrowserModal: React.FC<WorkshopReactionBrowserModal
       emptyText={savedReactionEmptyText(filtered, query, saved.coverage)}
       items={savedItems}
       itemKey={(item) => item.key}
-      itemTitle={(item) => reactionOpening(item.row.text)}
+      itemTitle={(item) => reactionOpening(reactedRowText(item.row))}
       renderRow={(item) => renderRow(item)}
       footer={
         <>

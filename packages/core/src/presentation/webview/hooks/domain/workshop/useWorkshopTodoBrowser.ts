@@ -319,11 +319,19 @@ export function useWorkshopTodoBrowser(): UseWorkshopTodoBrowserReturn {
         announce(landedWords);
         return;
       }
+      // Changed elsewhere: the row shows the status the host read, and a retry starts from it (PR #405 review F3).
+      // Unread (another tab's room, or a file that changed under its write), a retry reads afresh from the same status.
+      const current = outcome === 'changed-elsewhere' ? status : undefined;
+      if (current) {
+        setStatus(current);
+      }
+      const retryFrom = current ?? pending.from;
+      const canRetry = (outcome === 'changed-elsewhere' || outcome === 'room-busy') && retryFrom !== pending.to;
       setRow(pending.key, {
         phase: 'refused',
         outcome,
         message: words,
-        ...(outcome === 'changed-elsewhere' || outcome === 'room-busy' ? { retry: { from: pending.from, to: pending.to } } : {})
+        ...(canRetry ? { retry: { from: retryFrom, to: pending.to } } : {})
       });
       announce(words, true);
       return;
@@ -335,6 +343,9 @@ export function useWorkshopTodoBrowser(): UseWorkshopTodoBrowserReturn {
       return;
     }
     // An Undo that couldn't land leaves the change standing, and says why.
+    if (outcome === 'changed-elsewhere' && status) {
+      setStatus(status);
+    }
     setRow(pending.key, { phase: 'refused', outcome, message: words });
     announce(words, true);
   }, [announce, setRow]);

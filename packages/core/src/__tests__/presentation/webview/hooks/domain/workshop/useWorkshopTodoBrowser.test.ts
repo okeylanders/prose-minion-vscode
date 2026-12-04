@@ -132,6 +132,23 @@ describe('useWorkshopTodoBrowser', () => {
     expect(hook.result.current.rows.get('s-1/c')).not.toHaveProperty('retry');
   });
 
+  it('shows the status a changed-elsewhere answer read, and retries from it, never from the refused one (PR #405 F3)', () => {
+    const { hook, sent } = setup();
+    act(() => hook.result.current.openBrowser());
+    const [item] = savedTodoItems([{ sessionId: 's-1', title: 'Croquet', savedAt: 'x', todos: [todo('c')] }]);
+    act(() => hook.result.current.change(item, 'dismissed'));
+    act(() => hook.result.current.handleTodoScreenResult(result(sent(MessageType.WORKSHOP_TODO_SCREEN_CHANGE)[0].payload.requestId, 'changed-elsewhere', 'completed')));
+    expect(hook.result.current.statuses.get('s-1/c')).toBe('completed');
+    expect(hook.result.current.rows.get('s-1/c')).toMatchObject({ retry: { from: 'completed', to: 'dismissed' } });
+    act(() => hook.result.current.retry(item));
+    expect(sent(MessageType.WORKSHOP_TODO_SCREEN_CHANGE)[1].payload).toMatchObject({ from: 'completed', to: 'dismissed' });
+
+    // Already where the writer wanted it: nothing to try again.
+    act(() => hook.result.current.handleTodoScreenResult(result(sent(MessageType.WORKSHOP_TODO_SCREEN_CHANGE)[1].payload.requestId, 'changed-elsewhere', 'dismissed')));
+    expect(hook.result.current.statuses.get('s-1/c')).toBe('dismissed');
+    expect(hook.result.current.rows.get('s-1/c')).not.toHaveProperty('retry');
+  });
+
   it('starts over when the room changes under the open screen, and cancels on close', () => {
     const { hook, sent } = setup();
     act(() => hook.result.current.openBrowser());

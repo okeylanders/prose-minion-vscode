@@ -44,9 +44,11 @@ describe('workshopReactedMessages', () => {
       [split.id, 1]
     ]);
     const [plainRow, askRow, firstPart, secondPart] = rows;
-    expect(plainRow).toMatchObject({ text: 'The Hatter talks too much.', newestAt: 10 });
+    expect(plainRow).toMatchObject({ message: { content: 'The Hatter talks too much.' }, newestAt: 10 });
+    // A row that is not a part sends its text once, in the preview (PR #405 review F7).
+    expect(plainRow).not.toHaveProperty('text');
     expect(plainRow).not.toHaveProperty('partCount');
-    expect(askRow).toMatchObject({ speaker: 'You', text: 'And the ending?' });
+    expect(askRow).toMatchObject({ speaker: 'You', message: { content: 'And the ending?' } });
     expect(askRow).not.toHaveProperty('identity');
     expect(askRow.reactions).toEqual([expect.objectContaining({ reaction: 'eyes', author: { kind: 'host' } })]);
     expect(firstPart).toMatchObject({ part: 0, partCount: 2, text: FIRST });
@@ -62,7 +64,8 @@ describe('workshopReactedMessages', () => {
   it('calls a split reply’s part-less reaction a whole-reply row', () => {
     const { split, turns } = room();
     const [row] = workshopReactedMessages(turns, [{ turnId: split.id, reaction: 'heart', author: writer, createdAt: 1 }], 'jill');
-    expect(row).toMatchObject({ wholeReply: true, partCount: 2, text: split.content });
+    expect(row).toMatchObject({ wholeReply: true, partCount: 2, message: { content: split.content } });
+    expect(row).not.toHaveProperty('text');
     expect(row).not.toHaveProperty('part');
   });
 
