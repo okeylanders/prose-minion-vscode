@@ -118,6 +118,7 @@ export {
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 export { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 export { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
+export { WorkshopLiveRoomReactionReader } from '@/application/services/workshop/WorkshopLiveRoomReactionReader';
 export { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
 export { WorkshopSavedScreenPager } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
 export { WorkshopOpenRoomTodos } from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';

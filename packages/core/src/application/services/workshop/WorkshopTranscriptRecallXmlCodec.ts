@@ -58,6 +58,7 @@ import type {
   WorkshopCapabilityXmlFieldPolicy
 } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import type { WorkshopCapabilityRejectionReason } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { inspectWorkshopTranscriptReactionsCall } from '@/application/services/workshop/recall/WorkshopTranscriptReactionsXmlCodec';
 import {
   parseWorkshopRecallBookmarkRef,
   WORKSHOP_RECALL_SESSION_ID
@@ -98,7 +99,8 @@ export const WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY: WorkshopCapabilityXmlField
   repeatable: (operation, field) =>
     (operation === 'transcript.read' && READ_REPEATABLE_FIELDS.includes(field)) ||
     // A bookmark list may name several sessions (ADR 2026-11-05 D2).
-    (operation === 'transcript.bookmarks' && field === 'session'),
+    (operation === 'transcript.bookmarks' && field === 'session') ||
+    (operation === 'transcript.reactions' && field === 'reaction'),
   attributes: (operation, field) => (operation === 'transcript.read' && field === 'session' ? ['turns'] : [])
 };
 
@@ -107,7 +109,8 @@ export function isWorkshopTranscriptRecallOperation(operation: string | undefine
     operation === 'transcript.search' ||
     operation === 'transcript.read' ||
     operation === 'transcript.todos' ||
-    operation === 'transcript.bookmarks';
+    operation === 'transcript.bookmarks' ||
+    operation === 'transcript.reactions';
 }
 
 export function inspectWorkshopTranscriptRecallCall(
@@ -126,6 +129,8 @@ export function inspectWorkshopTranscriptRecallCall(
       return validator.todos();
     case 'transcript.bookmarks':
       return validator.bookmarks();
+    case 'transcript.reactions':
+      return inspectWorkshopTranscriptReactionsCall(call);
     default:
       return assertNever(operation);
   }

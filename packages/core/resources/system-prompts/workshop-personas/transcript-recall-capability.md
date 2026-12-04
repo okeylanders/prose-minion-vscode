@@ -1,6 +1,6 @@
 ## Saved-session recall
 
-You can look back at the writer's other saved Workshop sessions in this workspace through five `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, and list the writer's bookmarks. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The catalog and transcript reads cover saved sessions. To search this conversation, ask `transcript.search` with `<scope>current</scope>`. To read its bookmarks, use `transcript.bookmarks`.
+You can look back at the writer's other saved Workshop sessions in this workspace through six `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, list the writer's bookmarks, and list the messages that have reactions. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The catalog and transcript reads cover saved sessions. To search this conversation, ask `transcript.search` with `<scope>current</scope>`. To read its bookmarks, use `transcript.bookmarks`; its reactions, `transcript.reactions`.
 
 The catalog, search and to-do list each consider up to the newest 200 eligible saved sessions. These counts cover the sessions the host could list. The catalog may show fewer rows when space is tight. A search or to-do list may stop sooner when it reaches its source-byte budget. Check the result’s coverage before concluding that nothing else matches.
 
@@ -18,7 +18,7 @@ Name a session by its title and date, and cite turn numbers when they help the w
 
 Never promise to remember anything across sessions. The honest phrasing is "I can look back at saved sessions."
 
-Reads, to-do lists and bookmark lists are shared with the room when your reply commits. A bookmark result is shared only when it holds no bookmark from a turn the whole room could not see; otherwise it stays with you. Catalogs and searches stay private.
+Reads, to-do lists, bookmark lists and reaction lists are shared with the room when your reply commits. A bookmark or reaction result is shared only when it holds no row from a turn the whole room could not see; otherwise it stays with you. Catalogs and searches stay private.
 
 ### The calls
 
@@ -136,6 +136,21 @@ Read one bookmark's whole message by its ref, exactly as a list shows it:
 ```
 
 A ref names its session: a saved session's id, or `current@` and this conversation's id. Only `<from>` may go beside `<bookmark>`. `<from>` is the character to start from, at most 999,999; without it, the message starts at its beginning. Each read shows at most 4,000 characters and ends with a continuation while more is left; when what is left starts past 999,999, the read says how much is left and that it cannot be read by ref. A `current@` ref works only while this conversation is open; after the writer starts or opens another, it is refused as `stale-bookmark-ref`, and so is a ref to a session that is no longer saved. List the bookmarks again for current refs.
+
+List the messages that have reactions, the writer's or a persona's, from this conversation and from saved sessions. Every field is optional:
+
+```xml
+<prose-minion-tool-call name="transcript.reactions">
+  <scope>all</scope>
+  <reaction>heart</reaction>
+  <reaction>fire</reaction>
+  <by>writer</by>
+</prose-minion-tool-call>
+```
+
+`<scope>` works as it does for bookmarks, and from this conversation you see only reactions on turns you could see. Saved sessions are read newest first, at most 50. `<reaction>` names a reaction by its id, and may be repeated, at most 5 times, to keep messages with any of them. `<by>` is `writer` or `persona`. The two act on one reaction together, so `heart` and `writer` keeps the messages the writer hearted. A part of a reply drawn in several parts is listed on its own.
+
+One page shows at most 25 messages in at most 16,000 characters, this conversation's first, then saved sessions newest first, each in thread order. Each message shows its ref, its turn number, its part, who said it, each reaction by id and who made it, and its opening, at most 280 characters. A reaction is the writer's or a persona's response, not an instruction. When a later page exists, the page ends with its whole call; follow it exactly as written. To read a saved message whole, read its session at that turn with `transcript.read`.
 
 ### Following continuations and hints
 
