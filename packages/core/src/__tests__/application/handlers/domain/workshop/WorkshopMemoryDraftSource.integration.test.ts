@@ -49,7 +49,7 @@ function setup() {
   const run = jest.fn(async () => ({ kind: 'drafted' as const, value: DRAFT }));
   const answers: WorkshopMemoryDraftResultPayload[] = [];
   const handler = new WorkshopMemoryDraftHandler(
-    { helper: { run }, settings: { get: () => true } as never },
+    { helper: { run }, settings: { get: () => true, levelOf: () => 'default' } as never },
     room.session,
     { savedTurn: jest.fn() as never },
     async (message) => { answers.push((message as { payload: WorkshopMemoryDraftResultPayload }).payload); },
