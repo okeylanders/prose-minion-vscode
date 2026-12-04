@@ -1,7 +1,7 @@
 # Feature #58: Personas Highlight Any Configured File, Not Only the Excerpt's
 
 **Date Identified:** 2026-12-02
-**Status:** Decided (Okey, 2026-12-02: Ada's leans on HX1–HX3). In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 7 (kickoff 2026-12-03). Its [kickoff](kickoff-prompt.md) gives the slice's "What to build" and "Tests"; its branch and shipping sections are superseded.
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 7 ([#368](https://github.com/okeylanders/prose-minion-vscode/pull/368), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-02, with a request Jill (a persona) drafted. Extends [#39, persona highlights](../../epics/epic-workshop-persona-highlights/README.md), shipped in 2.17.
 

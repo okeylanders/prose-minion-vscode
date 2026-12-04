@@ -1,7 +1,7 @@
 # Feature #50: The Memory Modal Opens the Memory Settings
 
 **Date Identified:** 2026-11-29
-**Status:** Decided (Okey, 2026-11-29). Small. No ADR. In [Everyday Conveniences, round three](../../epics/epic-everyday-conveniences-round-three-2026-12-03/README.md), slice 4 (kickoff 2026-12-03).
+**Status:** **Done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 4 ([#365](https://github.com/okeylanders/prose-minion-vscode/pull/365), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). Decisions below stand as recorded.
 **Priority:** Low
 **Origin:** Okey, 2026-11-29
 
