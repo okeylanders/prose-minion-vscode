@@ -28,6 +28,8 @@ import { SavedItemBrowserModal, type SavedItemGrouping } from '@components/fullt
 import { SavedItemRow, type SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import { relativeSessionTime } from '@utils/relativeSessionTime';
 import { groupSavedItems, groupSavedItemsByDate } from '@utils/savedItemGroups';
+import { WorkshopSessionRowSummary } from './sessionSummary/WorkshopSessionRowSummary';
+import { WorkshopSessionSummaryEditor } from './sessionSummary/WorkshopSessionSummaryEditor';
 
 interface WorkshopSessionBrowserModalProps {
   open: boolean;
@@ -50,6 +52,8 @@ interface WorkshopSessionBrowserModalProps {
   onNewSession: () => void;
   onOpen: (session: WorkshopSessionSummary) => void;
   onRename: (sessionId: string, title: string) => void;
+  /** Save summary from a row's editor (ADR 2026-12-04 D5): the topics only; the host decides who wrote them. */
+  onDescribe?: (sessionId: string, topics: string) => void;
   onDuplicate: (sessionId: string) => void;
   onReveal: (sessionId: string) => void;
   onDelete: (sessionId: string) => void;
@@ -131,6 +135,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
   onNewSession,
   onOpen,
   onRename,
+  onDescribe,
   onDuplicate,
   onReveal,
   onDelete,
@@ -154,8 +159,8 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
         </>
       }
       search={{
-        label: 'Search session names and content',
-        placeholder: 'Search names and session content…',
+        label: 'Search session names, summaries and content',
+        placeholder: 'Search names, summaries and session content…',
         scope: 'greps content',
         query,
         disabled: available !== true,
@@ -208,6 +213,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
               disabled={stateChangingDisabled}
               actionPending={actionPending}
               controls={NO_CONTROLS}
+              query={query}
               onOpen={onOpen}
               onDuplicate={() => undefined}
               onReveal={onReveal}
@@ -230,7 +236,9 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
           disabled={stateChangingDisabled}
           actionPending={actionPending}
           controls={controls}
+          query={query}
           onOpen={onOpen}
+          onDescribe={onDescribe}
           onDuplicate={(next) => onDuplicate(next.sessionId)}
           onReveal={onReveal}
           onRecover={onRecover}
@@ -269,7 +277,10 @@ interface SessionBrowserRowProps {
   disabled: boolean;
   actionPending?: WorkshopSessionAction;
   controls: SavedItemRowControls;
+  /** The browser's search: a row found by its topics marks the words. */
+  query: string;
   onOpen: (session: WorkshopSessionSummary) => void;
+  onDescribe?: (sessionId: string, topics: string) => void;
   onDuplicate: (session: WorkshopSessionSummary) => void;
   onReveal: (sessionId: string) => void;
   onRecover?: (sessionId: string, title: string) => void;
@@ -283,12 +294,30 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
   disabled,
   actionPending,
   controls,
+  query,
   onOpen,
+  onDescribe,
   onDuplicate,
   onReveal,
   onRecover
 }) => {
   const persona = getWorkshopPersona(session.hostPersonaId);
+  const [editingSummary, setEditingSummary] = React.useState(false);
+  const summaryButton = React.useRef<HTMLButtonElement>(null);
+  const closeSummary = React.useCallback(() => {
+    setEditingSummary(false);
+    window.setTimeout(() => summaryButton.current?.focus(), 0);
+  }, []);
+  // The editor closes once its own save lands: the host's row comes back holding the text it sent.
+  // A failed save keeps it open with the writer's words; an autosave meanwhile never closes it.
+  const saved = React.useRef<string>();
+  const heldTopics = session.description?.topics.text ?? '';
+  React.useEffect(() => {
+    if (saved.current !== undefined && actionPending !== 'describe' && heldTopics === saved.current) {
+      saved.current = undefined;
+      setEditingSummary(false);
+    }
+  }, [actionPending, heldTopics]);
   const focusIcon = WORKSHOP_PERSONA_FOCUS_ICONS[session.hostPersonaId];
 
   return (
@@ -314,6 +343,7 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
           {active && <span className="pm-ws-session-badge">Open in this tab</span>}
           {session.lock === 'recovery-required' && <span className="pm-ws-session-badge">Recovery required</span>}
           {session.lock === 'busy' && <span className="pm-ws-session-badge">Being saved in another window</span>}
+          {session.matchedIn === 'summary' && <span className="pm-ws-session-match">Matched in summary</span>}
         </>
       }
       metaTitle={[
@@ -346,10 +376,16 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
       }
       extra={
         <>
-          {session.preview && (
-            <div className="pm-ws-session-row-preview" title={session.preview}>
-              {session.preview}
-            </div>
+          {editingSummary && onDescribe ? (
+            <WorkshopSessionSummaryEditor
+              session={session}
+              disabled={disabled}
+              saving={actionPending === 'describe'}
+              onSave={(topics) => { saved.current = topics.trim(); onDescribe(session.sessionId, topics); }}
+              onCancel={closeSummary}
+            />
+          ) : (
+            <WorkshopSessionRowSummary session={session} query={query} />
           )}
           {current && session.degradedConversationKeys &&
             session.degradedConversationKeys.length > 0 && (
@@ -363,6 +399,19 @@ const SessionBrowserRow: React.FC<SessionBrowserRowProps> = ({
       renameLabel="Rename session"
       utilities={
         <>
+          {onDescribe && (
+            <button
+              ref={summaryButton}
+              className="pm-ws-session-icon"
+              type="button"
+              disabled={disabled}
+              aria-label={`Edit the summary of ${session.title}`}
+              aria-expanded={editingSummary}
+              onClick={() => setEditingSummary((open) => !open)}
+            >
+              <Icon name="list" size={13} />
+            </button>
+          )}
           <button
             className="pm-ws-session-icon"
             type="button"

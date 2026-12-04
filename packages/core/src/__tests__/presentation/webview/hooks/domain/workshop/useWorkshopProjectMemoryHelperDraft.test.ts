@@ -59,7 +59,7 @@ describe('useWorkshopProjectMemory — the helper\'s draft', () => {
   const requests = () => postedOf(MessageType.WORKSHOP_MEMORY_DRAFT_REQUEST);
   const cancels = () => postedOf(MessageType.WORKSHOP_MEMORY_DRAFT_CANCEL);
   const setting = (enabled: boolean) => ({
-    type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING, source: 'extension.workshop', payload: { enabled }, timestamp: 8
+    type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING, source: 'extension.workshop', payload: { enabled }, timestamp: 8
   }) as never;
 
   beforeEach(() => {
@@ -217,7 +217,7 @@ describe('useWorkshopProjectMemory — the helper\'s draft', () => {
 
   it('asks the host whether drafting is on once mounted; off, a sheet asks for nothing and shows nothing (D5.7)', () => {
     const { result: hook } = renderHook(() => useWorkshopProjectMemory());
-    expect(postedOf(MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING)).toHaveLength(1);
+    expect(postedOf(MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING)).toHaveLength(1);
     act(() => hook.current.handleMemoryDraftsSetting(setting(false)));
     act(() => hook.current.saveTurn(turn));
     act(() => hook.current.closeSheet());
@@ -231,6 +231,17 @@ describe('useWorkshopProjectMemory — the helper\'s draft', () => {
     act(() => hook.current.handleMemoryDraftsSetting(setting(true)));
     act(() => hook.current.saveTurn(turn));
     expect(requests()).toHaveLength(1);
+  });
+
+  it('holds the Workshop-wide switch as the host says it, and saves the Memory tab\'s choice through the settings route (D8)', () => {
+    const { result: hook } = renderHook(() => useWorkshopProjectMemory());
+    expect(hook.current.helperDraftsEnabled).toBeUndefined();
+    act(() => hook.current.handleMemoryDraftsSetting(setting(false)));
+    expect(hook.current.helperDraftsEnabled).toBe(false);
+    act(() => hook.current.setHelperDrafts(true));
+    expect(postedOf(MessageType.UPDATE_SETTING)).toEqual([{ key: 'workshop.helperDrafts', value: true }]);
+    // The switch moves only when the host pushes it back.
+    expect(hook.current.helperDraftsEnabled).toBe(false);
   });
 
   it('names the open room on a live turn\'s request, and the bookmark\'s own room outside the window (A-02)', () => {

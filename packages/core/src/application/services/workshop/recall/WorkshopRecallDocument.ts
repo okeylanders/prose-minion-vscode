@@ -63,6 +63,8 @@ export interface WorkshopRecallHeader {
   readonly excerptLabel?: string;
   /** Labels only: attachment bodies never leave the session. */
   readonly contextLabels: readonly string[];
+  /** Topics discussed (ADR 2026-12-04 D6), searched as a session label. */
+  readonly topics?: string;
   /** Ledger length: the last position "turn N" can name. */
   readonly turnCount: number;
   /** The excerpt version the session ended on; a to-do promoted on another is stale. */
@@ -256,6 +258,7 @@ function buildHeader(session: WorkshopPersistedSessionV2): WorkshopRecallHeader 
     ...(scope !== undefined ? { scope } : {}),
     ...(summary.excerptLabel ? { excerptLabel: summary.excerptLabel } : {}),
     contextLabels: workshop.contextAttachments.map((attachment) => attachment.label),
+    ...(session.description ? { topics: session.description.topics.text } : {}),
     turnCount: workshop.turns.length,
     excerptVersion: workshop.revisions.excerpt,
     openTodos: workshop.todos.filter((todo) => todo.status === 'open').length,

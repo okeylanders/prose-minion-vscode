@@ -209,8 +209,8 @@ describe('buildWorkshopAppMessageRoutes', () => {
     buildWorkshopAppMessageRoutes(deps)[MessageType.WORKSHOP_MEMORY_DRAFT_RESULT]!(message);
 
     expect(deps.projectMemory.handleMemoryDraftResult).toHaveBeenCalledWith(message);
-    const setting = { type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING, payload: { enabled: false } } as never;
-    buildWorkshopAppMessageRoutes(deps)[MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING]!(setting);
+    const setting = { type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING, payload: { enabled: false } } as never;
+    buildWorkshopAppMessageRoutes(deps)[MessageType.WORKSHOP_HELPER_DRAFTS_SETTING]!(setting);
     expect(deps.projectMemory.handleMemoryDraftsSetting).toHaveBeenCalledWith(setting);
   });
 

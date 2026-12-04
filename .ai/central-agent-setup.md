@@ -196,6 +196,7 @@ packages/core/src/
                 ├── highlights.ts
                 ├── passageSearch.ts
                 ├── categorySearch.ts
+                ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -1461,6 +1462,53 @@ touching what the thread shows or how it is styled:
 - **Mirrored styles.** The HTML export copies thread CSS rules verbatim and a
   test pins them to their sources. Restyling the thread means regenerating the
   mirror; export-only rules live in the page layer.
+
+### Workshop Session Names and Summaries
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-session-summary.md)
+and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting)
+(#3, #18) when touching a session's default or drafted name:
+
+- **One name rule, built by code.** `workshopSessionName`
+  (`shared/utils/workshopSessionName.ts`) joins the excerpt's file name,
+  a middle and the room's start date with ` - `: `alice-ch3.md - Jill -
+  Nov 4, 2026`. The webview's default, the host's unsaved-room title and
+  the drafted name all go through it, so every name reads alike.
+  - **The date is the room's start in the room's own zone**
+    (`roomStart` on the session state, from the time service), in the fixed
+    form `Nov 4, 2026`, never the system locale. An unknown zone reads as
+    UTC, never the reader's own.
+  - **No placeholder part.** `workshopSessionExcerptName` names the
+    excerpt's file only in excerpt scope with a source file; an open
+    conversation or pasted excerpt is `Jill - Nov 4, 2026`.
+- **The summary is `description`, on the envelope beside `title`** (D1).
+  `summary` is already the file's metadata block and the row type. It holds
+  `topics` (text within `PROMPT_BUDGETS.workshopSessionDescription`,
+  author, turn count, time), optional and exact, forward-only, with no
+  `schemaVersion` bump; `workshop-session-v2-before-description*.json`
+  must keep reading. The coordinator holds it in `LiveSessionIdentity`:
+  Rewind keeps it, New and Branch drop it, a rollback restores it.
+- **The host decides provenance** (D2). A save or a row's edit sends text
+  only: the text held keeps its author, other text is the writer's, empty
+  clears. A machine writes only an empty or machine-written field
+  (`workshopDescriptionAfterMachineDraft`), the helper and compaction alike.
+- **Changes performed are derived, never stored** (D3).
+  `workshopSessionChanges` (`shared/utils/`) counts the records; its lines
+  are the sheet's, the editor's and the row's words. No model words them.
+- **The index carries both as optional keys,** rebuilt by the next write,
+  never migrated (D4). A row from an older index keeps its preview.
+- **A row's edit is `WORKSHOP_SET_SESSION_DESCRIPTION`,** a session
+  mutation answered as action `describe` (D5). The open room's own named
+  session updates its live identity, so the next autosave keeps the edit;
+  any other goes through `describeNamed`, under the named-session lock.
+- **The browser's search reads the topics;** a row found by them alone
+  carries `matchedIn: 'summary'`. The shared row's `extra` and `utilities`
+  slots draw the summary and its editor; `SavedItemsMenu.Recent`'s
+  optional `hint` is the only shared change, and without it the markup is
+  as it was.
+- **Recall reads the topics as a finding aid** (D6): a `Summary:` line in
+  `transcript.catalog`, a session-label hit in `transcript.search`, and
+  `<match>`. Never the author, and never in the room's own frames.
 
 ### Workshop Session Recall
 
@@ -3837,8 +3885,24 @@ small model job, or touching the memory sheet's automatic draft:
   - **What is taken.** The sheet takes only its own request's answer, fills
     only fields the writer hasn't touched, and never changes the body.
   - **Failure** is one quiet line.
-  - **`proseMinion.workshop.memory.helperDrafts` off** is silence, and the
+  - **`proseMinion.workshop.helperDrafts` off** is silence, and the
     host answers a stray request `off` with no call.
+- **One Workshop-wide switch** (ADR 2026-11-05 amendment D8, #3's N3).
+  `proseMinion.workshop.helperDrafts` covers every automatic helper draft in
+  the Workshop: the memory sheet's and the session sheets'. A press (Draft
+  again, Suggest a draft) is its own consent and is never gated by it.
+  - It was renamed from `proseMinion.workshop.memory.helperDrafts`. The app
+    moves the old value at every level it is set (user, workspace, each
+    folder) before anything reads the key (`renamedSettingMigration.ts`,
+    `VsCodeSettingLevels`), and keeps the old key where a write failed. The
+    old key stays declared, deprecated, only so VS Code can remove it.
+  - Every reader goes through `workshopHelperDraftsEnabled`
+    (`services/workshop/WorkshopHelperDraftsSetting.ts`): an old key at a
+    more specific level than the new one still decides, so a failed copy
+    never turns the writer's opt-out back on (PR #399 review).
+  - The Memory tab's **Helper drafts** row saves at once through
+    `UPDATE_SETTING` (a boolean); the webview hears it from
+    `WORKSHOP_HELPER_DRAFTS_SETTING`.
   - **A capability card's sheet asks for nothing** (`withheld`, PR #231
     F-01).
 - **The `project-locations` task** ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md)

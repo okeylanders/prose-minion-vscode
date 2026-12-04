@@ -70,6 +70,16 @@ describe('WorkshopSessionsMenu', () => {
     expect(screen.queryByText('This one stays in the browser')).toBeNull();
   });
 
+  it('gives a Recent item its topics as a tooltip, cut at 200 characters, and none without them (ADR 2026-12-04)', () => {
+    const long = `The Hatter’s riddle stays unanswered. ${'Alice leaves on her own line. '.repeat(10)}`;
+    const described = { ...session('alice', 'Tea party', 'jill', Date.now() - 1_000), description: { topics: { text: long, by: 'writer' as const, turnCount: 4, writtenAt: '2026-11-05T08:00:00.000Z' } } };
+    renderMenu({ sessions: [described, session('two', 'Kayla — blackout scene', 'margot', Date.now() - 86_400_000)] });
+    const hint = screen.getByRole('menuitem', { name: /Tea party/ }).getAttribute('title');
+    expect(hint).toHaveLength(200);
+    expect(hint?.endsWith('…')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: /Kayla/ }).hasAttribute('title')).toBe(false);
+  });
+
   it('shows the active named room and its real persistence state in the header', () => {
     const { view } = renderMenu({
       activeSessionTitle: 'Pentecost — auditorium beat',

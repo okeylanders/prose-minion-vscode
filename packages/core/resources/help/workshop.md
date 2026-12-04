@@ -116,6 +116,8 @@ At the top of a long conversation, press **Show earlier turns** to load the prec
 
 **Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/.
 
+**Save session** opens with a name already filled in: the excerpt's file name, the host persona and the day the room started, such as `alice-ch3.md - Jill - Nov 4, 2026`. The date is the room's start in the time zone it started in, not the day you save. An open conversation, or a pasted excerpt, leaves out the file name: `Jill - Nov 4, 2026`. Type over it to name the session yourself. **Export…** starts from the same name.
+
 To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
 
 Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.
@@ -130,7 +132,7 @@ Session search, the session catalog and open to-do lookups each consider the new
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 
-Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later.
+Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary requires 2.18.0 or later.
 
 Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to 2.16.0. Keep newer files separately and use 2.17.0 or later to resume those sessions or reopen a secondary Workshop room. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
 
@@ -149,6 +151,16 @@ Choose **Sessions → Reactions…**, under **To-dos…**, to see every message 
 **Reaction** has a chip for each reaction that occurs, with how many messages have it. Press several to see messages with any of them; **All** clears them. **By** chooses Anyone, You or A persona. The two work together on one reaction, so a heart and You shows the messages you hearted. Both are remembered per window. Search covers the message, who said it and the session's title. Group by **Date** or **Session**.
 
 **Preview** shows the whole message, with who reacted and the part reacted to under its heading. **Open session** opens the session, and **Open at message** opens it at the message, landing on the part reacted to; a session open in another Workshop tab is shown there instead. **Show in thread** does the same in this conversation, loading earlier turns back to the message if needed. To add or remove a reaction, use the thread.
+
+## Session summaries
+
+Each saved session can carry a summary: **Topics discussed**, what the session was about, and **Changes performed**, what it changed. Prose Minion lists the changes from the session's own records: file edits applied, to-dos added, completed or dismissed, project notes saved or updated, and passage or category searches run. No model writes them, and they are counted again at every save.
+
+**Open prior session…** shows each session's topics and changes under its name, and who wrote the topics. Search reads summaries too; a session found by its summary says **Matched in summary**, with the matching words marked. A session saved before summaries keeps its preview line until it is saved again.
+
+To write or change a session's topics, press **Edit the summary** on its row, type at most 600 characters, and press **Save summary**. Leaving the box does not save; **Cancel** or **Escape** leaves the summary as it was. Your own words are never replaced by a draft.
+
+Personas see a session's topics when they look through past sessions: the session catalog shows them, and session search matches them. A room's own personas are not shown its summary.
 
 ## To-dos a persona closes
 
