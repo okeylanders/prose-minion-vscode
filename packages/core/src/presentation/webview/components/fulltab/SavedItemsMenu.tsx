@@ -177,13 +177,15 @@ const SavedItemsMenuItem: React.FC<SavedItemsMenuItemProps> = ({ icon, disabled,
 export interface SavedItemsMenuRecentProps {
   title: string;
   meta: React.ReactNode;
+  /** The item's tooltip (the Workshop's session topics, ADR 2026-12-04); without it the markup is as it was. */
+  hint?: string;
   disabled?: boolean;
   onSelect: () => void;
 }
 
 /** A recent item: its title, and a line about it; choosing it opens it. */
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const SavedItemsMenuRecent: React.FC<SavedItemsMenuRecentProps> = ({ title, meta, disabled, onSelect }) => {
+const SavedItemsMenuRecent: React.FC<SavedItemsMenuRecentProps> = ({ title, meta, hint, disabled, onSelect }) => {
   const invoke = useInvoke();
   return (
     <button
@@ -191,6 +193,7 @@ const SavedItemsMenuRecent: React.FC<SavedItemsMenuRecentProps> = ({ title, meta
       type="button"
       role="menuitem"
       disabled={disabled}
+      {...(hint ? { title: hint } : {})}
       onClick={() => invoke(onSelect)}
     >
       <strong>{title}</strong>

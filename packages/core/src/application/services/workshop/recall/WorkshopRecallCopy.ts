@@ -110,7 +110,7 @@ export function recallSavedAt(iso: string, timezone: string, now: number): strin
  */
 export function recallMatchWords(match: WorkshopRecallSessionMatchResult): string {
   const { terms, overflowTerms } = match.query;
-  const matching = `title or excerpt label matching ${recallQuoted(match.text)}`;
+  const matching = `title, excerpt label or summary matching ${recallQuoted(match.text)}`;
   if (terms.length === 0) {
     return `${matching} (it has no words to match)`;
   }

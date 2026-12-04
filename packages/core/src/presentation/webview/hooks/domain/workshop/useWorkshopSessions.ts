@@ -53,6 +53,7 @@ export interface WorkshopSessionsActions {
   saveSession: (title: string, sessionId?: string) => void;
   openSession: (sessionId: string) => void;
   renameSession: (sessionId: string, title: string) => void;
+  describeSession: (sessionId: string, topics: string) => void;
   duplicateSession: (sessionId: string, title?: string) => void;
   revealSession: (sessionId: string) => void;
   deleteSession: (sessionId: string) => void;
@@ -174,6 +175,12 @@ export function useWorkshopSessions(
     setSessionActionPending('rename');
     pendingNamedActionRef.current = { action: 'rename', sessionId, title };
     post(MessageType.WORKSHOP_RENAME_SESSION, { sessionId, title });
+  }, [post]);
+
+  /** A row's Save summary (ADR 2026-12-04 D5): the topics only; the list refreshes with the host's answer. */
+  const describeSession = React.useCallback((sessionId: string, topics: string) => {
+    setSessionActionPending('describe');
+    post(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId, topics });
   }, [post]);
 
   const duplicateSession = React.useCallback((sessionId: string, title?: string) => {
@@ -328,6 +335,7 @@ export function useWorkshopSessions(
     saveSession,
     openSession,
     renameSession,
+    describeSession,
     duplicateSession,
     revealSession,
     deleteSession,
