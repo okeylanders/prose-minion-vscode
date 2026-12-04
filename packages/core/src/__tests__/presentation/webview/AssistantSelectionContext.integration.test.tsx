@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
+import { assistantRoutes, scansionFixture } from '@/__tests__/infrastructure/api/services/analysis/scansion/scansionOriginFixture';
 import { App } from '@/presentation/webview/App';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { MessageRouter } from '@handlers/MessageRouter';
@@ -90,7 +91,8 @@ it.each(['editor selection', 'clipboard fallback'] as const)('pastes the %s in t
 
   fireEvent.click(screen.getByRole('button', { name: 'Generate context with assistant' }));
   const payload = await dispatchLast(MessageType.GENERATE_CONTEXT);
-  expect(payload.excerptSource).toEqual({ uri, displayPath, startLine: 2, endLine: 2 });
+  expect(payload.excerptSource).toEqual({ uri, displayPath, startLine: 2, endLine: 2,
+    ...(origin === 'clipboard fallback' && { lineLayoutVerified: true }) });
   expect(readFile.mock.calls).toEqual([[filename]]);
   expect(engine.runInitial).toHaveBeenCalledTimes(1);
   const prompt = engine.runInitial.mock.calls[0][0].userMessage;
@@ -100,4 +102,69 @@ it.each(['editor selection', 'clipboard fallback'] as const)('pastes the %s in t
   expect(prompt).not.toContain('file://');
   expect(prompt).not.toContain('Invalid URL');
   expect(screen.getByDisplayValue('The compass connects the selection to the lost bridge.')).toBeTruthy();
+});
+
+it.each([
+  { range: '10–12', lines: [10, 12], separator: '\n\n' },
+  { range: '14–16', lines: undefined, separator: '\n\n' },
+  { range: '18', lines: undefined, separator: '\n\n' },
+  { range: '10–12', lines: undefined, separator: ' ' }
+])('chooses the repeated passage at $range and gives Scansion only verified sentence lines (case %#)', async ({ range, lines, separator }) => {
+  const pasted = 'Alice had tea.' + separator + 'The Hare nodded.';
+  const path = '/novel/tea.md';
+  const file = '\n'.repeat(9) + [
+    'Alice  had tea.\r\n\r\n  The Hare nodded.',
+    'Alice had\n\ntea. The Hare nodded.',
+    'Alice had tea. The Hare nodded.'
+  ].join('\n\n');
+  const files = createFakeFileSystem({}, { [path]: Buffer.from(file) });
+  const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'Novel', path: '/novel' }] });
+  const finder = new AssistantExcerptSourceFinder({ openWorkspaceFolders: () => workspace.workspaceFolders(),
+    listGroupFiles: async groups => groups.includes('chapters') ? [{
+      absolutePath: path, workspaceFolderPath: '/novel', relativePath: 'tea.md', group: 'chapters', sizeBytes: file.length
+    }] : []
+  }, files);
+  const { service, logs, runInitial } = scansionFixture();
+  const post = (message: unknown) => { window.dispatchEvent(new MessageEvent('message', { data: message })); };
+  const { router, messages } = assistantRoutes(service, undefined, post);
+  new UIHandler(async message => post(message), logs, files, workspace, createFakeShellService({ readClipboard: async () => pasted }),
+    createFakeEditorContext(), createFakeGlobalState(), { surface: 'sidebar' }, finder).registerRoutes(router);
+  const webview = createMockVSCode();
+  jest.mocked(useVSCodeApi).mockReturnValue(webview);
+  const dispatch = async (type: MessageType) => {
+    const message = webview.postMessage.mock.calls.map(([value]) => value).filter(value => value.type === type).pop();
+    expect(message).toBeDefined();
+    await act(async () => { await router.route(message); });
+    return message.payload;
+  };
+  const scan = async (expected?: number[]) => {
+    fireEvent.click(screen.getByRole('button', { name: /All tools/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Scansion/i }));
+    const payload = await dispatch(MessageType.ANALYZE_WRITING_TOOLS);
+    expect(payload.text).toBe(pasted);
+    const prompt = runInitial.mock.calls.at(-1)![0].userMessage;
+    const rows = prompt.split('\n').filter(line => line.startsWith('{"id":')).map(line => JSON.parse(line));
+    expect(rows.map(row => row.id)).toEqual(['S1', 'S2']);
+    expect(rows.map(row => row.line)).toEqual(expected ?? [undefined, undefined]);
+    const report = messages.filter(message => message.type === MessageType.ANALYSIS_RESULT).at(-1)!.payload.result;
+    if (expected) {
+      expected.forEach((line, i) => expect(report).toContain(`| S${i + 1} | ${line} |`));
+    } else {
+      expect(report).toContain('| # | Opens |');
+      expect(report).not.toContain('| # | Line |');
+    }
+    return payload.excerptSource;
+  };
+
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Paste excerpt' }));
+  await dispatch(MessageType.REQUEST_SELECTION);
+  await dispatch(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE);
+  fireEvent.click(screen.getByText(/Found in 3 places/));
+  const label = 'tea.md · ' + (range === '18' ? 'line ' : 'lines ') + range;
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  expect(screen.getByText('Source: ' + label + ' · found')).toBeTruthy();
+  expect(await scan(lines)).toMatchObject({ uri: 'file:///novel/tea.md', lineLayoutVerified: !!lines });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear excerpt source' }));
+  expect(await scan()).toBeUndefined();
 });

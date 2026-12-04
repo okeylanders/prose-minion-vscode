@@ -35,12 +35,41 @@ describe('an Assistant paste searches its configured prose', () => {
   it('lists each group once, reads an overlapping file once, and reports its original CRLF file lines', async () => {
     const { finder, listGroupFiles, readFile, log } = project({ 'secret.md': '# Scene\r\nOne bird\r\n  found home.' });
     expect(await finder.find(excerpt)).toEqual({ complete: true, totalPlaces: 1, places: [
-      { uri: 'file:///novel/secret.md', displayPath: 'secret.md', startLine: 2, endLine: 3 }
+      { uri: 'file:///novel/secret.md', displayPath: 'secret.md', startLine: 2, endLine: 3, lineLayoutVerified: false }
     ] });
     expect(listGroupFiles.mock.calls.map(([groups]) => groups)).toEqual([['chapters'], ['manuscript']]);
     expect(readFile).toHaveBeenCalledTimes(1);
     expect(log.appendLine.mock.calls).toEqual([['[AssistantExcerptSourceFinder] filesRead=1 places=1 outcome=complete']]);
   });
+  it('keeps leading blank lines in the comparison and ignores separators after the final word', async () => {
+    const { finder } = project({ 'secret.md': '  One bird\r\n  found home.\n' });
+    for (const [paste, verified] of [
+      ['  One bird\nfound home.\n\n', true],
+      ['\nOne bird\nfound home.', false]
+    ] as const) {
+      const result = await finder.find(paste);
+      expect(result.places).toEqual([{ uri: 'file:///novel/secret.md', displayPath: 'secret.md',
+        startLine: 1, endLine: 2, lineLayoutVerified: verified }]);
+    }
+  });
+
+  it('finds a configured chapter with a literal colon in its filename', async () => {
+    const relative = 'notes/act:1.md';
+    const file = '/novel/' + relative;
+    const content = 'Act One\n' + excerpt;
+    const fs = createFakeFileSystem({ stat: async target => ({
+      type: target === file ? FileType.File : FileType.Directory,
+      size: target === file ? Buffer.byteLength(content) : 0, ctime: 0, mtime: 0
+    }) }, { [file]: content });
+    const workspace = createFakeWorkspace({ workspaceFolders: () => [{ name: 'Novel', path: '/novel' }],
+      findFiles: async () => [file] });
+    const listing = new ContextResourceResolver(createFakeSettings({ 'contextPaths.chapters': 'notes/*.md' }), fs, workspace);
+    const result = await new AssistantExcerptSourceFinder(listing, fs).find(excerpt);
+    expect(result).toMatchObject({ complete: true, totalPlaces: 1, places: [{
+      uri: 'file:///novel/notes/act:1.md', displayPath: relative, startLine: 2, endLine: 2
+    }] });
+  });
+
   it.each(['missingGroup', 'denied', 'oversized'] as const)('keeps one real place as a choice after %s', async reason => {
     const { finder, readFile } = project({ 'secret.md': excerpt, 'other.md': 'other' }, { [reason]: reason === 'missingGroup' || '/novel/other.md' });
     expect(await finder.find(excerpt)).toMatchObject({ complete: false, totalPlaces: 1, places: [{ displayPath: 'secret.md' }] });

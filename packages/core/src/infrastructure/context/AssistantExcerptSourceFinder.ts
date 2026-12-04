@@ -23,6 +23,11 @@ interface FileRead {
   source?: { text: string; displayPath: string; uri: string };
 }
 
+/** Ignore horizontal spacing and trailing separators. Leading and internal editor lines matter. */
+function excerptLineLayout(text: string): string {
+  return text.trimEnd().split(/\r\n|[\r\n]/u).map(line => line.trim().replace(/\s+/gu, ' ')).join('\n');
+}
+
 /** An unmatched paste can discover only text files in the writer's two configured prose groups. */
 export class AssistantExcerptSourceFinder {
   constructor(private readonly listing: Listing, private readonly fs: SourceFileSystem, private readonly log?: Pick<LogSink, 'appendLine'>) {}
@@ -70,6 +75,7 @@ export class AssistantExcerptSourceFinder {
 
     complete = complete && !discovery.incomplete;
     const match = pastedExcerptMatcher(excerpt);
+    const pastedLayout = excerptLineLayout(excerpt);
     let remaining = limits.totalBytes;
     for (const candidate of candidates.values()) {
       if (signal?.aborted) { throw new Error('Source search cancelled.'); }
@@ -81,8 +87,9 @@ export class AssistantExcerptSourceFinder {
       filesRead++;
       const located = match(read.source.text, limits.places - places.length);
       totalPlaces += located.totalPlaces;
-      for (const { startLine, endLine } of located.places) {
-        places.push({ uri: read.source.uri, displayPath: read.source.displayPath, startLine, endLine });
+      for (const { start, end, startLine, endLine } of located.places) {
+        const lineLayoutVerified = excerptLineLayout(read.source.text.slice(start, end)) === pastedLayout;
+        places.push({ uri: read.source.uri, displayPath: read.source.displayPath, startLine, endLine, lineLayoutVerified });
       }
     }
     if (!sameWorkspace()) {

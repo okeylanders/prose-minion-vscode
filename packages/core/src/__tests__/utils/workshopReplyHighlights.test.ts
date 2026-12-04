@@ -58,6 +58,22 @@ describe('Workshop highlights trailer', () => {
     }
   });
 
+  it('admits maximally escaped places together with a longest configured path', () => {
+    const { placesPerSet, titleCharacters, noteCharacters, quoteCharacters } = PROMPT_BUDGETS.workshopHighlights;
+    const quote = 'x'.repeat(quoteCharacters);
+    const anchor = { quote, before: quote, after: quote };
+    const pathLength = PROMPT_BUDGETS.workshopResource.pathCharacters;
+    const path = ('x'.repeat(99) + '/').repeat(Math.ceil(pathLength / 100)).slice(0, pathLength - 3) + '.md';
+    const wire = {
+      title: 'x'.repeat(titleCharacters),
+      places: Array(placesPerSet).fill({ start: anchor, end: anchor, note: 'x'.repeat(noteCharacters) }),
+      file: { group: 'projectBrief', path }
+    };
+    const inner = JSON.stringify(wire).replace(/x/g, '\\u0078');
+    expect(decodeWorkshopHighlights(inner)).toEqual(wire);
+    expect(decodeWorkshopHighlights(inner.padEnd(inner.length * 2, ' '))).toBeUndefined();
+  });
+
   it('rejects extra fields, blank attributes and out-of-budget sets', () => {
     const { placesPerSet, titleCharacters } = PROMPT_BUDGETS.workshopHighlights;
     expect(decodeWorkshopHighlights(JSON.stringify({ ...set, file: 'elsewhere.md' }))).toBeUndefined();

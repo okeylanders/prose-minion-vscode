@@ -265,6 +265,13 @@ function describeWorkshopCut(
       : '');
 }
 
+/** A room cannot be saved or opened under a workspace it did not accept. */
+export class WorkshopWorkspaceChangedError extends Error {
+  constructor() {
+    super('The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.');
+  }
+}
+
 export class WorkshopSessionPersistenceCoordinator {
   private readonly now: () => Date;
   private readonly idFactory: () => string;
@@ -674,10 +681,14 @@ export class WorkshopSessionPersistenceCoordinator {
       // Read the authoritative tuple after metadata work and commit in the
       // same synchronous step. Another tab does not share this room's queue.
       const choice = readEffectiveModel();
+      // A picker row edits one field of this pin. An earlier queued edit may
+      // already have changed its speed or reasoning since the picker rendered.
+      const editsCurrentPin = choice.pinned && pick?.preferences !== undefined && pick.modelId === choice.modelId;
+      const pinPreferencesChanged = request.reasoningEffort !== choice.reasoningEffort ||
+        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard');
       if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
-        request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
+        request.modelId !== choice.modelId || (!editsCurrentPin && pinPreferencesChanged) ||
         request.settingReasoningEffort !== choice.settingReasoningEffort ||
-        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard') ||
         (request.settingServiceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard')) {
         return 'model-changed';
       }
@@ -1344,6 +1355,7 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.serializeSessionOperation(async () => {
       // Provider setup may await. Validate the room and cut immediately before the coherent export.
       const live = await this.exportLiveRoom(() => {
+        this.assertAcceptedWorkspace();
         if (this.session.readRoomRevision() !== revision) {
           throw new WorkshopRewindRefusedError('not-a-rest-point');
         }
@@ -2075,9 +2087,7 @@ export class WorkshopSessionPersistenceCoordinator {
    */
   private assertAcceptedWorkspace(): void {
     if (this.workspaceChangedSinceLoad()) {
-      throw new Error(
-        'The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.'
-      );
+      throw new WorkshopWorkspaceChangedError();
     }
   }
 

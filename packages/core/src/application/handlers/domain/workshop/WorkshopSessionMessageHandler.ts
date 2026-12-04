@@ -16,6 +16,7 @@ import {
   WorkshopRewindCut,
   WorkshopRewindOutcome,
   WorkshopRewindRefusedError,
+  WorkshopWorkspaceChangedError,
   WorkshopSessionPersistenceCoordinator
 } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import { LogSink, ShellService } from '@/platform';
@@ -245,7 +246,8 @@ export class WorkshopSessionMessageHandler {
         this.postActionResult('branch', false, `${workshopRewindUnavailableReason(error.reason, 'branch')}.`);
       } else {
         this.outputChannel.appendLine(`[WorkshopSessionMessageHandler] Branch failed (turn=${turnId})`);
-        this.postActionResult('branch', false, 'Could not open the branch in a new Workshop tab.');
+        this.postActionResult('branch', false, error instanceof WorkshopWorkspaceChangedError
+          ? error.message : 'Could not open the branch in a new Workshop tab.');
       }
     }
   }

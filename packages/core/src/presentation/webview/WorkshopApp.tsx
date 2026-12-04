@@ -642,8 +642,12 @@ export const WorkshopApp: React.FC = () => {
     workshopSessions.sessionActionPending !== undefined;
   const [removeAllConfirmation, setRemoveAllConfirmation] = React.useState<{ room: number; context: number }>();
   const canRemoveAll = workshop.freshContext && workshop.contextAttachments.length > 0;
-  const removeAllLocked = roomMutationLocked || workshop.submissionPending || workshop.removingAllContext;
-  const confirmRemoveAll = canRemoveAll && !removeAllLocked &&
+  const removeAllDisabledReason = workshop.removingAllContext ? 'Waiting for the room to remove its context files.'
+    : workshop.submissionPending || workshop.isRunning ? 'Wait for the reply to finish.'
+    : workshop.wizardRunning ? 'Wait for the context wizard to finish.'
+    : roomMutationLocked ? 'Wait for the session to be ready.'
+    : undefined;
+  const confirmRemoveAll = canRemoveAll && !removeAllDisabledReason &&
     removeAllConfirmation?.room === workshop.roomRevision && removeAllConfirmation.context === workshop.contextRevision;
   React.useEffect(() => {
     if (removeAllConfirmation && !confirmRemoveAll) {
@@ -1400,7 +1404,7 @@ export const WorkshopApp: React.FC = () => {
         onAskRemoveAll: canRemoveAll ? () => setRemoveAllConfirmation({
           room: workshop.roomRevision, context: workshop.contextRevision
         }) : undefined,
-        removingAll: workshop.submissionPending || workshop.removingAllContext,
+        removeAllDisabledReason,
         removeAllNotice: workshop.removeAllContextNotice,
         wizardRunning: workshop.wizardRunning,
         onRunWizard: workshop.runContextWizard,

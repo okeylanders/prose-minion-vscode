@@ -1,3 +1,4 @@
+import { scansionFixture } from '@/__tests__/infrastructure/api/services/analysis/scansion/scansionOriginFixture';
 import { MessageRouter } from '@handlers/MessageRouter';
 import { UIHandler } from '@handlers/domain/UIHandler';
 import { MessageType } from '@messages';
@@ -26,6 +27,25 @@ function setup(content: string | Uint8Array = passage, dialog: PickedFile | unde
 }
 
 describe('whole Assistant excerpt file', () => {
+  it.each([1600, 3600])('loads a %i-word workspace file and applies Scansion’s separate word limit', async words => {
+    const text = 'Alice took her tea.\n'.repeat(words / 4);
+    const { service: picker } = setup(text);
+    const picked = await picker.answer({ action: 'explore' });
+    if (picked.kind !== 'file') { throw new Error(picked.kind); }
+    expect(picked.text).toBe(text);
+    const { service, runInitial } = scansionFixture();
+    await service.refreshConfiguration();
+    const report = await service.analyzeWritingTools(picked.text, undefined, picked.source, 'scansion');
+    if (words === 3600) {
+      expect(report.content).toContain('Select one scene');
+      expect(report.content).toContain('3,600 words');
+      expect(runInitial).not.toHaveBeenCalled();
+    } else {
+      expect(runInitial).toHaveBeenCalledTimes(1);
+      expect(report.content).toContain('| S1 | 1 |');
+    }
+  });
+
   it('registers only on the sidebar and logs outcomes and counts without paths, queries or file contents', async () => {
     const {service, fs, shell} = setup();
     const log = {appendLine:jest.fn(),clear:jest.fn(),show:jest.fn()};

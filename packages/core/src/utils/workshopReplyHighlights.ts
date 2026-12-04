@@ -1,3 +1,4 @@
+import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { DraftEditAnchor } from '@/domain/models/DraftEdit';
 import {
@@ -67,8 +68,11 @@ export function isWorkshopHighlightsDraft(value: unknown): value is WorkshopHigh
     value.places.length <= bounds.placesPerSet && value.places.every(isPlace);
 }
 
-/** Allow JSON escaping of every character in each bounded field. */
-const maxFrameCharacters = bounds.titleCharacters * 6 + 100 +
+/** Allow six-character JSON escapes in the optional file target as well as every drawable field. */
+const maxGroupCharacters = Math.max(...CONTEXT_PATH_GROUPS.map(group => group.length));
+const maxFileCharacters = ',"file":{"group":"","path":""}'.length +
+  (maxGroupCharacters + PROMPT_BUDGETS.workshopResource.pathCharacters) * 6;
+const maxFrameCharacters = maxFileCharacters + bounds.titleCharacters * 6 + 100 +
   bounds.placesPerSet * ((6 * bounds.quoteCharacters + bounds.noteCharacters) * 6 + 200);
 
 function isWorkshopHighlightsWire(value: unknown): value is WorkshopHighlightsWire {

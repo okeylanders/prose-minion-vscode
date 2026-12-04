@@ -161,6 +161,53 @@ describe('Workshop session model pin', () => {
     }
   });
 
+  it('applies consecutive picker row edits from one displayed pin in click order', async () => {
+    const { coordinator, session, store } = setupCoordinator();
+    await coordinator.initialize();
+    session.setPinnedModel({ modelId, serviceTier: 'standard', reasoningEffort: 'low' });
+    const metadata = jest.spyOn(capabilities, 'getCachedModelRunCapabilities').mockReturnValue({
+      tiers: ['standard', 'economy', 'fast'], reasoningEfforts: ['low', 'high'], mandatoryReasoning: true,
+      percentChange: {}, reducedPrecisionEconomy: false
+    });
+    try {
+      const read = projected(session);
+      const shown = { ...read(), roomRevision: session.readRoomRevision() };
+      let release!: () => void;
+      const preparing = new Promise<void>(resolve => { release = resolve; });
+      const readSaved = jest.fn();
+      const edit = (preferences: NonNullable<Parameters<typeof workshopPickedModel>[0]['preferences']>) =>
+        coordinator.setModelPin({ ...shown, pick: { modelId, preferences } }, read, idle, () => preparing,
+          (pick, current) => workshopPickedModel(pick, current, readSaved));
+      const pending = [edit({ serviceTier: 'economy' }), edit({ reasoningEffort: 'high' }), edit({ serviceTier: 'fast' })];
+      release();
+      expect(await Promise.all(pending)).toEqual(['updated', 'updated', 'updated']);
+      await coordinator.flush();
+      expect((await store.readCurrent())?.workshop.pinnedModel)
+        .toEqual({ modelId, serviceTier: 'fast', reasoningEffort: 'high' });
+      expect(readSaved).not.toHaveBeenCalled();
+    } finally {
+      metadata.mockRestore();
+    }
+  });
+
+  it.each(['model', 'setting'] as const)('drops a row edit when its %s changes during preparation', async change => {
+    const { coordinator, session } = setupCoordinator();
+    await coordinator.initialize();
+    session.setPinnedModel({ modelId });
+    let setting = modelId;
+    const read = () => resolveWorkshopEffectiveModel(session.getPinnedModel(), setting);
+    const shown = { ...read(), roomRevision: session.readRoomRevision() };
+    const readPick = jest.fn();
+    const outcome = await coordinator.setModelPin({ ...shown, pick: { modelId, preferences: { serviceTier: 'fast' } } },
+      read, idle, async () => {
+        if (change === 'model') session.setPinnedModel({ modelId: 'test/new' });
+        else setting = 'test/other';
+      }, readPick);
+    expect(outcome).toBe('model-changed');
+    expect(readPick).not.toHaveBeenCalled();
+    expect(session.getPinnedModel()).toEqual({ modelId: change === 'model' ? 'test/new' : modelId });
+  });
+
   it.each(['room', 'busy', 'unpin'] as const)('drops a pending pick after a %s change during metadata lookup', async change => {
     const { coordinator, session } = setupCoordinator();
     await coordinator.initialize();

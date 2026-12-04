@@ -308,6 +308,32 @@ describe('WorkshopSessionPersistenceCoordinator.branchFrom (ADR 2026-09-30 §7)'
       expect((refusal as WorkshopRewindRefusedError).reason).toBe('busy');
     });
 
+    it.each(['before the gesture', 'during assistant setup'])('refuses a multi-root source after a root is removed %s', async timing => {
+      const { coordinator, session, fs, workspace, ensureAssistantReady } = setupCoordinator();
+      const roots = [{ name: 'novel', path: HARNESS_ROOT }, { name: 'notes', path: '/workspace/notes' }];
+      jest.spyOn(workspace, 'workspaceFolders').mockImplementation(() => roots);
+      await coordinator.initialize();
+      const start = session.readRoomLedger()[0];
+      const original = session.exportCommittedState();
+      const exportRoom = jest.spyOn(session, 'exportCommittedState');
+      let release!: () => void;
+      let enter!: () => void;
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const ready = new Promise<void>(resolve => { release = resolve; });
+      ensureAssistantReady.mockImplementationOnce(() => { enter(); return ready; });
+      if (timing === 'before the gesture') { roots.pop(); }
+      const cutting = coordinator.branchFrom(after(start.id));
+      if (timing === 'during assistant setup') {
+        await entered;
+        roots.pop();
+      }
+      release();
+      await expect(cutting).rejects.toThrow('The Workshop workspace changed after this session was loaded.');
+      expect(exportRoom).not.toHaveBeenCalled();
+      expect(session.exportCommittedState()).toEqual(original);
+      expect(fs.files.size).toBe(0);
+    });
+
     it('refuses a source generation invalidated after the gesture', async () => {
       const { coordinator, session, room, fs } = await openCanonicalSession();
       const filesBefore = await sessionFiles(fs);

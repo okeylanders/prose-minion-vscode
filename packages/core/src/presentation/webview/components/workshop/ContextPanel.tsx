@@ -54,7 +54,7 @@ interface ContextPanelProps {
   onOpenAttachment: (attachment: WorkshopContextAttachmentSnapshot) => void;
   onRemove: (id: string) => void;
   onAskRemoveAll?: () => void;
-  removingAll?: boolean;
+  removeAllDisabledReason?: string;
   removeAllNotice?: string;
   /** Context wizard lane (Sprint 12): one run at a time, results are pills. */
   wizardRunning: boolean;
@@ -92,7 +92,7 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
   onRefreshFiles,
   onOpenAttachment,
   onRemove,
-  onAskRemoveAll, removingAll, removeAllNotice,
+  onAskRemoveAll, removeAllDisabledReason, removeAllNotice,
   wizardRunning,
   onRunWizard,
   onCancelWizard,
@@ -143,7 +143,8 @@ export const ContextPanel: React.FC<ContextPanelProps> = ({
       </div>
       {hasAttachments && onAskRemoveAll && (
         <button className="pm-ws-file-refresh pm-ws-ctx-refresh" type="button"
-          disabled={isRunning || removingAll} onClick={onAskRemoveAll}>
+          aria-disabled={removeAllDisabledReason ? true : undefined} title={removeAllDisabledReason}
+          onClick={removeAllDisabledReason ? undefined : onAskRemoveAll}>
           Remove all
         </button>
       )}
