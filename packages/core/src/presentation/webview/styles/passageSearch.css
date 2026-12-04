@@ -92,8 +92,7 @@
   display: block;
   height: 100%;
   border-radius: 999px;
-  /* The sidebar names its accent --pm-primary; the full tabs name it --pm-accent. */
-  background: var(--pm-primary, var(--pm-accent));
+  background: var(--pm-primary);
   transition: width 0.3s ease;
 }
 

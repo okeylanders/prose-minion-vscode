@@ -289,7 +289,12 @@ Patterns and conventions:
   optional aside) and take generic chrome state and routes from
   `useFullTabChrome`. Shared frame styles live in `styles/fulltab/`, scoped to
   `[data-pm-frame="fulltab"]` and imported first from `index.tsx`; a tab's own
-  styles stay under its `[data-pm-surface="…"]`. Surfaces are an exhaustive
+  styles stay under its `[data-pm-surface="…"]`. A shared rule that draws in both
+  frames (`.settings-button`, the context-paths sheet) reads tokens both
+  roots define: the frame declares the sidebar's `--pm-primary`,
+  `--pm-primary-text` and `--pm-primary-hover`, mapped to its accent, and
+  `sharedRuleTokens.test.ts` fails on a fallback-less token one root lacks
+  (2.18 tech-debt sweep, slice 2). Surfaces are an exhaustive
   `Record<WebviewSurface, …>` map in `index.tsx` and `webviewHtml.ts`. A tab
   with an aside (the Lightbox inspector) gets `.pm-ws-with-aside` on the frame
   root: at 1240px and below the tab scrolls as one page with the aside under
