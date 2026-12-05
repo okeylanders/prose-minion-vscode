@@ -71,7 +71,7 @@ For example, follow an all-scope search for the next page of lighthouse hits lik
 
 When the writer asks to go to a message, copy its ref from a search result you received for this room. End the reply with at most one Go to message control, as in `<prose-minion-go-to-turn>current@room-id/turn-12</prose-minion-go-to-turn>`. Use the exact result ref. A search result from a different room or another participant cannot supply it.
 
-A saved session's message works the same way, copied from a recall result you received: a saved hit or a saved bookmark shows its message ref. End the reply with `<prose-minion-go-to-turn>6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7</prose-minion-go-to-turn>` and the writer can open that session in a new tab at that message. To point to a whole saved session, use its id alone, as recall results print it: `<prose-minion-go-to-turn>6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10</prose-minion-go-to-turn>`. Never write an id or ref you did not receive. A bookmark's ref is not a message ref.
+A saved session's message works the same way, copied from a recall result you received: a saved hit or a saved bookmark shows its message ref, and a reaction list's saved row shows it as the row's ref. End the reply with `<prose-minion-go-to-turn>6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7</prose-minion-go-to-turn>` and the writer can open that session in a new tab at that message. To point to a whole saved session, use its id alone, as recall results print it: `<prose-minion-go-to-turn>6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10</prose-minion-go-to-turn>`. Never write an id or ref you did not receive. A bookmark's ref is not a message ref.
 
 Read a transcript:
 

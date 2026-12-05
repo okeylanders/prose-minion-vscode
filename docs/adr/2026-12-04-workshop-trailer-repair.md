@@ -738,6 +738,12 @@ build:
 - **A trailer-only retry answer's link** draws in its source bubble (D6), so
   the press names that bubble; the handler finds the link along the
   `trailerRetryAnswer` chain, keeping the press ids-only.
+- **A reaction list's saved rows deliver too** (after #415 brought
+  `transcript.reactions` into the release): each saved row's ref,
+  `{sessionId}/{turnId}` in the shown metadata, is a delivered message,
+  since the prompt teaches a link "copied from a recall result". A
+  `current@` row is no saved ref; this-room go-to keeps reading search
+  results only, as round three built it.
 - **With no title in the saved list,** the chip reads "a saved session"
   without quotation marks, and its name "Open a saved session in a new
   Workshop tab".

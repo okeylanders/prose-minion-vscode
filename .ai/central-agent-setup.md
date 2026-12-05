@@ -1627,7 +1627,8 @@ sessions:
     sync test decodes every taught form.
   - Kept only when a recall result delivered it to that participant
     (`recall/WorkshopDeliveredSavedRefs`: search `savedHits`, the catalog's
-    `sessionIds`, bookmark rows and reads, read and to-do sessions), in turn
+    `sessionIds`, bookmark rows and reads, reaction rows' saved refs, read
+    and to-do sessions), in turn
     and from the ledger. Only a delivered ref is read, through recall's exact
     `savedSession` (busy and recovery-required told apart), before the reply
     commits; settlement records `goToSavedSession` (ids only, optional and

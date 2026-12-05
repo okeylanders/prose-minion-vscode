@@ -194,6 +194,16 @@ describe('transcript.reactions', () => {
     expect(roomy.metadata).toMatchObject({ start: 1, shown: [expect.objectContaining({}), expect.objectContaining({})] });
   });
 
+  it('delivers each saved row’s ref for a go-to link, and no live row’s (ADR 2026-12-04 D12)', async () => {
+    const { saved, replyId, ask, capability } = await setup([liveRow('turn-live-1', 1, true)]);
+    const result = await ask({ scope: 'all' });
+    expect(result.status).toBe('success');
+    expect(capability.wasSavedRefDelivered(`${saved.savedSessionId}/${replyId}`)).toBe(true);
+    expect(capability.wasSavedRefDelivered(saved.savedSessionId)).toBe(true);
+    expect(capability.wasSavedRefDelivered(`${saved.savedSessionId}/turn-404`)).toBe(false);
+    expect(capability.wasSavedRefDelivered('current@room-live/turn-live-1')).toBe(false);
+  });
+
   it('decodes the codec’s forms and refusals', () => {
     const call = (body: string) => codec.inspect(`<prose-minion-tool-call name="transcript.reactions">${body}</prose-minion-tool-call>`);
     expect(call('')).toEqual({ kind: 'request', request: { capability: 'transcript.reactions' } });

@@ -33,6 +33,13 @@ describe('workshopDeliveredSavedRefs', () => {
     expect(workshopDeliveredSavedRefs('transcript.todos', ok({ shown: [{ sessionId: B, todoId: 'todo-1' }] }))).toEqual({ messages: [], sessions: [B] });
   });
 
+  it('reads a reaction list\'s saved rows by their refs, never this conversation\'s', () => {
+    expect(workshopDeliveredSavedRefs('transcript.reactions', ok({
+      outcome: 'reactions',
+      shown: [{ ref: `${A}/turn-4`, part: 1 }, { ref: 'current@room/turn-5' }, { ref: `${B}/turn-6` }, { ref: 7 }, { ref: `${A}` }]
+    }))).toEqual({ messages: [`${A}/turn-4`, `${B}/turn-6`], sessions: [A, B] });
+  });
+
   it('delivers nothing from a failed or refused result, another family, or a malformed row', () => {
     expect(workshopDeliveredSavedRefs('transcript.catalog', { status: 'failed', metadata: { sessionIds: [A] } })).toEqual({ messages: [], sessions: [] });
     expect(workshopDeliveredSavedRefs('transcript.catalog', { status: 'rejected', metadata: { sessionIds: [A] } } as never)).toEqual({ messages: [], sessions: [] });

@@ -6,7 +6,9 @@
  *
  * - **A message** (`{sessionId}/{turnId}`): each saved hit a search showed
  *   with its turn (`savedHits`), each saved bookmark a list showed
- *   (`shown`), and a saved bookmark read.
+ *   (`shown`), a saved bookmark read, and each saved row a reactions list
+ *   showed (`shown`, by its ref; this conversation's `current@` rows are no
+ *   saved ref).
  * - **A session alone** (`{sessionId}`): any session one of those named,
  *   and each session a catalog listed, a read delivered turns from, or a
  *   to-do list showed.
@@ -70,6 +72,15 @@ export function workshopDeliveredSavedRefs(
       break;
     case 'transcript.todos':
       records(metadata.shown).forEach((row) => add(row.sessionId));
+      break;
+    case 'transcript.reactions':
+      // A saved row's ref is `{sessionId}/{turnId}`; a `current@` row parses as none.
+      records(metadata.shown).forEach((row) => {
+        const saved = typeof row.ref === 'string' ? parseWorkshopSavedTurnRef(row.ref) : undefined;
+        if (saved?.turnId !== undefined) {
+          add(saved.sessionId, saved.turnId);
+        }
+      });
       break;
     default:
       return NONE;
