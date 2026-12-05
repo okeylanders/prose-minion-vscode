@@ -18,7 +18,7 @@
 | 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | Merged (PR #384) |
 | 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | Merged (PR #394) |
 | 2 | #69: the Reactions tab; the three menu items open one screen with three tabs | `sprint/saved-screens-02-reactions-screen` | slice 1; Okey's R2–R4 | Merged (PR #402) |
-| 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | In review (A2's recall slice reached `release/v2.18.0` in #406) |
+| 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | Merged (PR #411) |
 
 **Two release PRs** (orchestrator, 2026-12-04): release PR 1 carries slices 0–2 (#68, and #69's screen) into `release/v2.18.0` now. Slice 3 (`transcript.reactions`) follows in release PR 2 from this same epic, once lane A2's recall slice is in `release/v2.18.0` and slice 3 merges into the epic.
 
@@ -36,6 +36,10 @@
 | Slice 2 | The reveal in another tab is one screen-wide route (`WORKSHOP_SAVED_SCREEN_REVEAL_AT`, with `part`) answered `{ revealed }`, owned by the To-dos handler. | The To-dos and Reactions tabs need the same reveal; the To-dos handler is already the room's actor. |
 | Slice 2 | The Reactions preview names the part under its heading and shows the reply whole. | Labelling each part in the body needs the text sheet to draw parts; recorded as a follow-up on #69's note. |
 | Slice 2 | The To-dos tab's Show chips moved to the shared `pm-ws-marks-filter`. | #69's design finding 6. |
+| Slice 3 | `transcript.reactions` continues from a position (`<start>`), not a page. | A list the window cuts short would strand its cut rows under a fixed page; the next call starts at the first message left out (PR #411 review). |
+| Slice 3 | A list is withheld from the room when any matching message, shown or not, is an open-room turn the room could not see. | Its total and positions count every match (PR #411 review). |
+| Slice 3 | A list whose first message does not fit is refused as `recall-context-window`, with no next call. | A list that showed nothing would name its own position again (PR #411 re-review). |
+| Slice 3 | Reactions are named by registry id or label, never a glyph; a reactor is `writer` or `persona`. | One vocabulary with the store and the palette (`WORKSHOP_REACTIONS`). |
 
 ## Decisions added by the orchestrator
 

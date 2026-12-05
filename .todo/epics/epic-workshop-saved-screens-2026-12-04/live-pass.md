@@ -17,5 +17,5 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 2) Open at message on a saved session's split-reply row opens it, after Open's confirmation, with the second part focused. With that session open in a second tab, it reveals that tab at the part instead.
 - [ ] (slice 2) Preview shows the whole reply, "Reacted: …" and "Part 2 of 2 is the part reacted to." under its heading.
 - [ ] (slice 3) Ask a persona which replies you loved across your sessions. It lists reacted messages (heart, by you), this conversation's first, then saved sessions, and can read a saved one whole.
-- [ ] (slice 3) With more than 25 reacted messages, the persona follows the list's next-page call; nothing in the list shows a glyph it made up.
+- [ ] (slice 3) With more than 25 reacted messages, the persona follows the list's next call, which starts at the first message not shown; nothing in the list shows a glyph it made up.
 - [ ] (slice 3) A reaction on a persona's private work (a tool result only it saw) is not shown to another persona, and a list holding one stays with the persona that asked.
