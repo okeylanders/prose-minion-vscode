@@ -164,16 +164,7 @@ export class WorkshopReactionLedger {
       list.push(reaction);
       byTurn.set(reaction.turnId, list);
     }
-    const labelOf = (reaction: WorkshopTurnReaction): string => {
-      switch (reaction.author.kind) {
-        case 'writer': return WRITER_LABEL;
-        case 'personaGuest': return workshopPersonaLabel(reaction.author.personaId);
-        case 'host': {
-          const reply = reaction.viaTurnId === undefined ? undefined : findTurn(reaction.viaTurnId);
-          return reply?.personaLabel ?? workshopPersonaLabel(reply?.personaId ?? hostPersonaId);
-        }
-      }
-    };
+    const labelOf = (reaction: WorkshopTurnReaction): string => workshopReactionLabel(reaction, findTurn, hostPersonaId);
     return windowTurns.flatMap((turn) => {
       const list = byTurn.get(turn.id) ?? [];
       return [
@@ -202,5 +193,26 @@ export class WorkshopReactionLedger {
 
   reset(): void {
     this.reactions = [];
+  }
+}
+
+/**
+ * Who a reaction is from, as the room names them: "You", a guest's persona,
+ * or the host persona of the reply that carried it (the room's host then, if
+ * that reply is gone). The snapshot's summaries and the saved-item screens'
+ * Reactions tab (ADR 2026-12-04 D10) both name authors by it. Pure.
+ */
+export function workshopReactionLabel(
+  reaction: Pick<WorkshopTurnReaction, 'author' | 'viaTurnId'>,
+  findTurn: (turnId: string) => Readonly<WorkshopTurn> | undefined,
+  hostPersonaId: WorkshopPersonaId
+): string {
+  switch (reaction.author.kind) {
+    case 'writer': return WRITER_LABEL;
+    case 'personaGuest': return workshopPersonaLabel(reaction.author.personaId);
+    case 'host': {
+      const reply = reaction.viaTurnId === undefined ? undefined : findTurn(reaction.viaTurnId);
+      return reply?.personaLabel ?? workshopPersonaLabel(reply?.personaId ?? hostPersonaId);
+    }
   }
 }

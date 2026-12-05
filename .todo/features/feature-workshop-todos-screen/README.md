@@ -58,12 +58,12 @@ The design also decides Q1–Q6: "to-dos" everywhere, the rail's accessible name
 
 ## Completion criteria
 
-- [ ] "To-dos…" opens the screen from the sessions menu, under Bookmarks.
-- [ ] The open room's and saved sessions' to-dos list, filter and search, with the coverage note while loading (tests).
-- [ ] Complete, Dismiss and Reopen change a saved session's file only if it's unchanged, and a session open in a tab through its room (tests).
-- [ ] Open session and Open at message land on the source turn, outside the window included (tests).
-- [ ] The Decisions widget is gone from the browser and the union.
-- [ ] Help and `AGENTS.md` describe the screen.
+- [x] "To-dos…" opens the screen from the sessions menu, under Bookmarks.
+- [x] The open room's and saved sessions' to-dos list, filter and search, with the coverage note while loading (tests).
+- [x] Complete, Dismiss and Reopen change a saved session's file only if it's unchanged, and a session open in a tab through its room (tests).
+- [x] Open session and Open at message land on the source turn, outside the window included (tests).
+- [x] The Decisions widget is gone from the browser and the union.
+- [x] Help and `AGENTS.md` describe the screen.
 
 ## Related files
 

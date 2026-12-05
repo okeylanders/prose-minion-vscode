@@ -270,6 +270,25 @@ const WORKSHOP_ROUTE_OWNERS = [
   },
   // The Bookmarks screen's reads (ADR 2026-11-05 D8): through recall, never behind the gate.
   {
+    // The To-dos screen's reads (ADR 2026-12-04 D3, D6): pages, and the saved-item screen's reveal in another
+    // tab (the To-dos and Reactions tabs share it), never behind the gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REQUEST_TODO_PAGE', 'WORKSHOP_CANCEL_TODO_PAGE', 'WORKSHOP_SAVED_SCREEN_REVEAL_AT']
+  },
+  {
+    // The Reactions tab's reads (ADR 2026-12-04 D10): saved sessions' pages and the open room's reacted messages.
+    owner: 'application/handlers/domain/workshop/WorkshopReactionBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REQUEST_REACTION_PAGE', 'WORKSHOP_CANCEL_REACTION_PAGE', 'WORKSHOP_REQUEST_LIVE_REACTIONS']
+  },
+  {
+    // The To-dos screen's Complete, Dismiss, Reopen and Undo (ADR 2026-12-04 D4): behind the room's gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TODO_SCREEN_CHANGE', 'WORKSHOP_TODO_SCREEN_UNDO']
+  },
+  {
     owner: WORKSHOP_BOOKMARK_BROWSER_HANDLER_OWNER,
     registration: 'direct',
     messageTypes: [
@@ -567,6 +586,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
   'WorkshopProjectMemoryManagerHandler',
+  'WorkshopReactionBrowserHandler',
   'WorkshopReactionHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
@@ -575,6 +595,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
+  'WorkshopTodoBrowserHandler',
   'WorkshopTodoHandler',
   'WorkshopTrailerRetryHandler',
   'WorkshopTrailerWarningHandler',
@@ -1404,6 +1425,16 @@ const WORKSHOP_HISTORY_MODULES = [
  * recall or memory, and stays under 500 lines a module.
  */
 const WORKSHOP_LOCATIONS_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'locations');
+/** The saved-item screen's services (ADR 2026-12-04): the generic pager and each tab's rows, the To-dos tab's writes. */
+const WORKSHOP_SAVED_SCREENS_MODULES = [
+  'WorkshopOpenRoomTodos.ts',
+  'WorkshopReactedMessages.ts',
+  'WorkshopSavedScreenPage.ts',
+  'WorkshopSavedScreenPager.ts',
+  'WorkshopSavedScreenPorts.ts',
+  'WorkshopTodoScreenChanges.ts',
+  'WorkshopTodoScreenRows.ts'
+];
 const WORKSHOP_LOCATIONS_MODULES = [
   'WorkshopLocationsCapability.ts',
   'WorkshopLocationsCopy.ts',
@@ -2251,6 +2282,23 @@ describe('architectural boundaries', () => {
     }
   });
 
+  it('keeps the saved-item screen\'s services a closed list, off recall, and under 500 lines (ADR 2026-12-04)', () => {
+    const root = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'savedScreens');
+    const files = collectSourceFiles(root);
+    expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_SAVED_SCREENS_MODULES);
+    const imports = files.flatMap((file) =>
+      moduleImports(file, fs.readFileSync(file, 'utf8')).map((entry) => ({ file: path.relative(SRC_ROOT, file), ...entry }))
+    );
+    // Recall strips what the screens show; they read the store's paged walk instead (D3), sharing only the
+    // Bookmarks screen's walk tracker.
+    expect(imports
+      .filter(({ module }) => /(?:^|\/)recall(?:\/|$)/.test(module) && !/\/WorkshopRecallBookmarkWalks$/.test(module))
+      .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    for (const file of files) {
+      expect(fs.readFileSync(file, 'utf8').split('\n').length).toBeLessThanOrEqual(500);
+    }
+  });
+
   it('keeps the locations family read-only, off recall and memory, and under 500 lines (ADR 2026-11-19 D26)', () => {
     const files = collectSourceFiles(WORKSHOP_LOCATIONS_ROOT);
     expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_LOCATIONS_MODULES);
@@ -2584,14 +2632,16 @@ describe('architectural boundaries', () => {
     // Room Controls adds the session model pin mutation.
     // Everyday Conveniences round three adds Remove all room context as one mutation.
     // Find in Chat reads the open room directly.
+    // The To-dos screen adds its pages and a reveal (direct), and Complete / Dismiss / Reopen and Undo (mutation).
+    // The Reactions tab adds its pages, their cancel and the open room's reacted messages (direct).
     // Session Name Draft and Summary adds the helper's session draft, its request and cancel (direct).
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
-    expect(expectedOwnerPairs).toHaveLength(122);
+    expect(expectedOwnerPairs).toHaveLength(130);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(63);
+      .toHaveLength(65);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(59);
+      .toHaveLength(65);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3318,6 +3368,7 @@ describe('architectural boundaries', () => {
       'pinnedContext.ts',
       'projectMemory.ts',
       'projectMemoryManager.ts',
+      'reactionBrowser.ts',
       'reactions.ts',
       'searched.ts',
       'seedDelivery.ts',
@@ -3329,6 +3380,7 @@ describe('architectural boundaries', () => {
       'settings.ts',
       'showVsTell.ts',
       'standingDirectives.ts',
+      'todoBrowser.ts',
       'todoStatus.ts',
       'trailerWarning.ts',
       'widgets.ts'

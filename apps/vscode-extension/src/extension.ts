@@ -61,6 +61,8 @@ import {
   WorkshopSessionTimeService,
   WorkshopSessionStore,
   WorkshopNamedSessionOwners,
+  WorkshopOpenRoomTodos,
+  WorkshopSavedScreenPager,
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
@@ -630,6 +632,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     passageSearchEngine
   };
   const namedOwners = new WorkshopNamedSessionOwners();
+  // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).
+  const workshopOpenRoomTodos = new WorkshopOpenRoomTodos();
   const createRoomServices = (roomId: string): CoreServices => {
     const assistantToolService = windowServices.assistantToolService.forWorkshopRoom();
     const workshopSessionStore = sessionStore.forRoom(roomId);
@@ -716,6 +720,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // A persona's to-do changes in saved sessions write through their own port,
     // never recall: the store's claimed compare-and-swap, on the coordinator's queue (ADR 2026-11-19 D6, D6a).
     const workshopSavedSessionTodos = new WorkshopSavedSessionTodoStore(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel);
+    // The To-dos screen's saved-session pages: the store's read-only paged walk (ADR 2026-12-04 D3).
+    const workshopSavedScreens = {
+      roomId,
+      pager: new WorkshopSavedScreenPager(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel),
+      openRooms: workshopOpenRoomTodos
+    };
     const projectMemoryLibrary = new ProjectMemoryLibrary(
       projectMemoryStore,
       workshopSessionPersistenceCoordinator,
@@ -844,6 +854,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       helperAgentService,
       workshopTranscriptRecallService,
       workshopSavedSessionTodos,
+      workshopSavedScreens,
       contextPathProposals: { checker: contextPathChecker, settings: contextPathSettings },
       // A persona's passage-search card (ADR 2026-11-20 D20): the same engine, the resolver's authoritative
       // listing a request is settled against, and the shared report export the sidebar's Save uses.

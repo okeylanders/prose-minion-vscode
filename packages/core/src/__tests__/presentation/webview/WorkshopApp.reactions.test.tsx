@@ -604,6 +604,13 @@ describe('WorkshopApp reactions', () => {
     deliver(session({ reactions: [mine('turn-2', 'fire')] }));
     fireEvent.click(within(bubble('turn-2')).getByRole('button', { name: 'You reacted: fire. Remove' }));
 
-    expect(JSON.stringify(vscode.setState.mock.calls)).not.toContain('reaction');
+    // The Reactions tab's two filter preferences persist by design (ADR 2026-12-04 D10), and hold no reaction data.
+    const states = vscode.setState.mock.calls.map(([state]: [Record<string, unknown>]) => {
+      const { reactionBrowserPicked, reactionBrowserBy, ...rest } = state;
+      expect(reactionBrowserPicked).toEqual([]);
+      expect(reactionBrowserBy).toBe('anyone');
+      return rest;
+    });
+    expect(JSON.stringify(states)).not.toContain('reaction');
   });
 });

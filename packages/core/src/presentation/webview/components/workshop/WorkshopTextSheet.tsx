@@ -248,12 +248,17 @@ const sheetCopy = (
         title: mode.label ?? turn?.speaker ?? 'A message from this session',
         sub: source?.kind === 'saved'
           ? `A message from the saved session “${source.sessionTitle}”, read-only.`
-          : source?.kind === 'given'
+          : source?.kind === 'given' && source.reacted
+            ? source.reacted.sessionTitle !== undefined
+              ? `A message from the saved session “${source.reacted.sessionTitle}”, read-only.`
+              : 'A message from this conversation, read-only.'
+            : source?.kind === 'given'
             ? 'A bookmarked message from this conversation, read-only.'
             : 'This message is outside the thread’s loaded window, so it opens here, read-only.',
         placeholder: '',
         editLabel: 'Source',
-        meta: source?.kind === 'saved' ? 'Saved session' : source?.kind === 'given' ? 'From your bookmarks' : 'Outside the loaded window',
+        meta: source?.kind === 'saved' ? 'Saved session'
+          : source?.kind === 'given' ? (source.reacted ? 'From your reactions' : 'From your bookmarks') : 'Outside the loaded window',
         foot: turn?.truncated ? 'The reply stopped at the max-token limit · read-only' : 'Read-only',
         applyLabel: '',
         readOnly: true,
@@ -359,6 +364,12 @@ export const WorkshopTextSheet: React.FC<WorkshopTextSheetProps> = ({
           <div className="pm-ws-eyebrow">{copy.kicker}</div>
           <h2 id={TITLE_ID}>{copy.title}</h2>
           <p>{copy.sub}</p>
+          {mode.kind === 'turn-preview' && mode.source?.kind === 'given' && mode.source.reacted ? (
+            <p className="pm-ws-reactscreen-preview-who">
+              Reacted: {mode.source.reacted.reactedBy}
+              {mode.source.reacted.partNote ? <> · {mode.source.reacted.partNote}</> : null}
+            </p>
+          ) : null}
           {mode.kind === 'turn-preview' && turnPreview?.privateWith ? (
             <p className="pm-ws-private-thread-label">
               <Icon name="info" size={11} /> {workshopPrivateThreadLabel(turnPreview.privateWith)}

@@ -32,6 +32,8 @@ export interface WorkshopBookmarkOpenTarget {
   title: string;
   turnId: string;
   label: string;
+  /** One part of a split reply to land on (the Reactions tab; ADR 2026-12-04 D10). */
+  part?: number;
 }
 
 export interface UseWorkshopBookmarkOpenAtOptions {
@@ -44,7 +46,7 @@ export interface UseWorkshopBookmarkOpenAtOptions {
   /** The latest session action result, as `useWorkshopSessions` holds it. */
   sessionActionResult?: { action: string; ok: boolean };
   openStoredSession: (session: { sessionId: string; title: string }) => void;
-  jumpToTurn: (turnId: string, label?: string) => boolean;
+  jumpToTurn: (turnId: string, label?: string, part?: number) => boolean;
 }
 
 export type WorkshopBookmarkOpenPhase = 'starting' | 'confirming' | 'opening' | 'opened';
@@ -106,7 +108,11 @@ export function useWorkshopBookmarkOpenAt({
       return;
     }
     setPendingJump(null);
-    jumpToTurn(pendingJump.turnId, pendingJump.label);
+    if (pendingJump.part !== undefined) {
+      jumpToTurn(pendingJump.turnId, pendingJump.label, pendingJump.part);
+    } else {
+      jumpToTurn(pendingJump.turnId, pendingJump.label);
+    }
   }, [jumpToTurn, pendingJump, roomRevision]);
   React.useEffect(jumpWhenRoomArrived, [jumpWhenRoomArrived]);
 

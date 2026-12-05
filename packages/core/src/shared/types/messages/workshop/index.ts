@@ -20,6 +20,8 @@ export * from './bookmarks';
 export * from './searched';
 export * from './findInChat';
 export * from './bookmarkBrowser';
+export * from './todoBrowser';
+export * from './reactionBrowser';
 export * from './reactions';
 export * from './projectMemory';
 export * from './memoryDraft';

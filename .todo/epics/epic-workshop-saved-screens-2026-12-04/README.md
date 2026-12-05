@@ -15,15 +15,27 @@
 
 | # | Slice | Sprint branch | Waits for | State |
 |---|---|---|---|---|
-| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | Not started |
-| 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | Not started |
-| 2 | #69: the Reactions tab; the three menu items open one screen with three tabs | `sprint/saved-screens-02-reactions-screen` | slice 1; Okey's R2–R4 | Not started |
-| 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | Not started |
+| 0 | Runway and ADR (new routes for the To-dos screen; the three-tab screen; the ADR 2026-11-07 D7 amendment and `transcript.reactions`, written with R2–R4 as leans and marked pending) | `sprint/saved-screens-00-runway` | — | Merged (PR #384) |
+| 1 | #68: the To-dos screen, Complete / Dismiss / Reopen with Undo, Open session and Open at message, the Decisions widget retired, "tasks" → "to-dos" | `sprint/saved-screens-01-todos` | slice 0 | Merged (PR #394) |
+| 2 | #69: the Reactions tab; the three menu items open one screen with three tabs | `sprint/saved-screens-02-reactions-screen` | slice 1; Okey's R2–R4 | Merged (PR #402) |
+| 3 | #69: `transcript.reactions` for personas | `sprint/saved-screens-03-transcript-reactions` | slice 2; lane A2's recall slice merged into `release/v2.18.0` (see kickoff) | In progress: the reaction rows and live-room port are built; the operation, codec, renderer and prompt wait for A2 |
+
+**Two release PRs** (orchestrator, 2026-12-04): release PR 1 carries slices 0–2 (#68, and #69's screen) into `release/v2.18.0` now. Slice 3 (`transcript.reactions`) follows in release PR 2 from this same epic, once lane A2's recall slice is in `release/v2.18.0` and slice 3 merges into the epic.
 
 ## Defaults taken
 
 | Where | Default | Why |
 |---|---|---|
+| ADR D2 | The open room's to-do rows come from the snapshot, with no live-rows route. | The snapshot's `todos` is the whole list (unlike bookmarks' message window). |
+| ADR D3 | The saved-session page reads the store's paged walk in a new `todoBrowser/` folder, not recall. | Recall's document strips the finding and original wording the design's Details shows. |
+| ADR D4 | Undo restores the `closedBy` the screen's change cleared. | "Reverses the screen's own change": a persona's receipt Undo keeps matching. |
+| Slice 1 | The host's error strings for malformed rail actions ("Task action must include an id") keep their wording. | Q1 renames what the rail shows; those strings are developer-facing, and tests pin them. |
+| Slice 1 | Screenshots use dark and VS Code's light body class; the Workshop keeps its one warm-dark palette in both. | The Workshop has no light theme. |
+| ADR D5 | A change to a session open in another tab goes through a window-level directory of open rooms. | T5 says "through that tab's room"; nothing in core reached another tab. |
+| Slice 2 | `todoBrowser/` became `savedScreens/`: one pager for every tab, with a row port per tab; `CoreServices.workshopSavedScreens`. | Two tabs walk the same pages; a second pager would duplicate the walk tracker and scope checks. |
+| Slice 2 | The reveal in another tab is one screen-wide route (`WORKSHOP_SAVED_SCREEN_REVEAL_AT`, with `part`) answered `{ revealed }`, owned by the To-dos handler. | The To-dos and Reactions tabs need the same reveal; the To-dos handler is already the room's actor. |
+| Slice 2 | The Reactions preview names the part under its heading and shows the reply whole. | Labelling each part in the body needs the text sheet to draw parts; recorded as a follow-up on #69's note. |
+| Slice 2 | The To-dos tab's Show chips moved to the shared `pm-ws-marks-filter`. | #69's design finding 6. |
 
 ## Decisions added by the orchestrator
 

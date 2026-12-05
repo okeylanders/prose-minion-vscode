@@ -166,6 +166,12 @@ export interface WorkshopRouteTestHarnessOptions {
   selectedText?: WorkshopSelectedTextSnapshotsPort;
   /** A persona's passage search (ADR 2026-11-20 D20); absent by default, so a card's routes answer `unavailable`. */
   passageSearch?: import('@handlers/domain/workshop/WorkshopPassageSearchHandler').WorkshopPassageSearchPorts;
+  /** A persona's and the To-dos screen's saved-session writes (ADR 2026-11-19 D6); absent by default. */
+  savedSessionTodos?: import('@/application/services/workshop/todos/WorkshopSavedSessionTodos').WorkshopSavedSessionTodos;
+  /** The To-dos screen's pager and the window's open rooms (ADR 2026-12-04 D3, D5); absent by default. */
+  savedScreens?: import('@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts').WorkshopSavedScreenPorts;
+  /** Brings a room's Workshop tab forward (ADR 2026-12-04 D6); absent by default, so no tab can be revealed. */
+  revealWorkshopRoom?: (roomId: string) => boolean;
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -314,6 +320,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       return { attachmentLabels: [] };
     }),
     takeHighlightRestoreOpening: jest.fn(() => undefined),
+    otherNamedSessionOwner: jest.fn(() => undefined),
     openRoomInstance: jest.fn(() => roomInstance.current()),
     onRoomReplaced: jest.fn((listener: Parameters<WorkshopOpenRoomInstance['subscribe']>[0]) => roomInstance.subscribe(listener)),
     rewindTo: jest.fn(),
@@ -419,10 +426,11 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.fileEditApply ?? fakeFileEditApply(),
     options.memoryDrafts ?? unusedMemoryDrafts(),
     options.selectedText ?? unusedSelectedText(),
-    undefined,
+    options.savedSessionTodos,
+    options.savedScreens,
     undefined,
     options.passageSearch,
-    undefined,
+    options.revealWorkshopRoom,
     reserveWorkshopBranch,
     options.workshopHighlights,
     options.readSettingModel,
