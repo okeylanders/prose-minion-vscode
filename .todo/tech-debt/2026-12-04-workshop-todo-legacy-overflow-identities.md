@@ -9,3 +9,12 @@ Stopping at file 500 would let a duplicate ID appear unique. Rejecting every lis
 Establish a bounded way to obtain identities for legacy saves, such as a resumable summary-index backfill outside the read-only recall call. Specify how a changed, unindexed, or malformed save affects the result while the backfill runs. Keep the call read-only and report incomplete coverage. Exercise a cache-warmed ID duplicated by an unindexed file beyond the window, an unrelated old save, and a mixed indexed and legacy directory. Verify that no out-of-window snapshot is decoded by to-do recall, the duplicated ID stays unreadable, and unrelated listed to-dos remain available.
 
 The storage implementation and its existing duplicate regression are in `packages/core/src/infrastructure/storage/WorkshopSessionStoreTodoCorpus.ts` and `packages/core/src/__tests__/infrastructure/storage/WorkshopSessionStoreTodoCorpus.test.ts`.
+
+## Scope, as assessed for 2.18 (deferred to 2.19)
+
+Lane D2 of the 2.18 bundle read this fresh on December 5, 2026, and recommended 2.19. The orchestrator agreed. Today's behavior is safe: a copied id stays refused, and the only cost is bytes taken from the to-do allowance.
+
+1. **A new background writer.** Saves' identities must be learned outside the read-only recall call. That means a new writer of search-index files, with a trigger, a per-run budget, resume, cancellation and a drain at shutdown. None of this exists today.
+2. **Freshness under the lock.** Index files carry no freshness check against the session's bytes, so a backfill racing another window's save could leave a stale index. The backfill would take `WorkshopNamedSessionLock` and re-read under it. That is new concurrency work in the area ADR 2026-11-19 D6b–D6e settled over three re-reviews.
+3. **A product rule for "while the backfill runs."** Recall can't decode an unindexed save beyond the 500-file window. So either a copied id briefly reads as unique, or listed to-dos are marked unconfirmed. Either changes the recall result, its rendered wording and the prompt-sync tests.
+4. **Size.** It needs an ADR amendment, help and AGENTS updates, the three tests above, and backfill and lock tests. Realistically that is an ADR slice plus one or two build slices.
