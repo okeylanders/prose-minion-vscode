@@ -1,6 +1,6 @@
 # Epic: Fence the Stored-File Rewrite Against a Stalled Writer
 
-**Status:** Slices 0–1 merged into `release/v2.18.0` on 2026-12-04: release PR #396, merge `245dbb6`, APPROVED at `cec8604` (sprint PRs #388, #391). Optional slice 2 waits for #405. Started 2026-12-04 by the 2.18 bundle orchestrator. Lane D2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Slices 0–1 merged into `release/v2.18.0` on 2026-12-04: release PR #396, merge `245dbb6`, APPROVED at `cec8604` (sprint PRs #388, #391). Optional slice 2 deferred to 2.19 on 2026-12-05 (D2's assessment, agreed by the orchestrator: it needs an ADR slice and a background index writer; the note has the scope). **Lane D2 is complete;** there is no second release PR. Started 2026-12-04 by the 2.18 bundle orchestrator. Lane D2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/stored-file-rewrite-fence`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 
@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | 0 | Runway and ADR amendment | [note](../../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md); [runway](runway.md) | `sprint/fence-00-runway` | — | Merged: #388 (`931a070`) |
 | 1 | The fence for Lightbox boards and project memory | same | `sprint/fence-01-fence` | slice 0 | Merged: #391 (`c5456b8`) |
-| 2 | Optional: bound legacy identity reads in to-do discovery | [note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | `sprint/fence-02-todo-legacy-identities` | slice 1; the orchestrator's go (lane A1's slice 1 merged) | Not started |
+| 2 | Optional: bound legacy identity reads in to-do discovery | [note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | `sprint/fence-02-todo-legacy-identities` | slice 1; the orchestrator's go (lane A1's slice 1 merged) | Deferred to 2.19 (2026-12-05) |
 
 ## Defaults taken
 
