@@ -164,6 +164,25 @@ describe('WorkshopSavedSessionOpenHandler', () => {
     expect(answer().payload.outcome).toBe('opened');
   });
 
+  it('re-checks the source room after the read: a room replaced or a replacement queued meanwhile opens nothing (PR #417 Astra P2)', async () => {
+    for (const during of ['replaced', 'queued'] as const) {
+      let revision = 3;
+      let pending = false;
+      const { press, answer, openTab, ports } = setup({
+        read: async () => {
+          // The writer opens another session while this one is read.
+          if (during === 'replaced') { revision = 4; } else { pending = true; }
+          return { kind: 'found' as const, sessionId: SESSION, turn: 'found' as const };
+        }
+      });
+      ports.session.readRoomRevision = () => revision;
+      ports.room.isSessionOperationPending = () => pending;
+      await press();
+      expect(answer().payload).toMatchObject({ outcome: 'refused', reason: 'room-changed' });
+      expect(openTab).not.toHaveBeenCalled();
+    }
+  });
+
   it('finds a trailer-only retry answer\'s link from the bubble it draws in (D6)', async () => {
     const source = reply({ goToSavedSession: undefined });
     const ask = { id: 'turn-5-user-1', role: 'user', content: 'Asked Jill to send the link again.', timestamp: 2 } as WorkshopTurn;

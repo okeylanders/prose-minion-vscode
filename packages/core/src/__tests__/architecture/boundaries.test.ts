@@ -1315,6 +1315,9 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallReactionsOperation.ts',
   'WorkshopTranscriptReactionsXmlCodec.ts',
   'WorkshopRecallSavedTurn.ts',
+  // A saved session's link (ADR 2026-12-04 D12): what a result delivered, and the exact read before the reply commits.
+  'WorkshopDeliveredSavedRefs.ts',
+  'WorkshopRecallSavedSession.ts',
   'WorkshopRecallScopeGate.ts',
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',

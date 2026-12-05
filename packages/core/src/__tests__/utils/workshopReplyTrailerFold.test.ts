@@ -80,6 +80,22 @@ describe('the fold (ADR 2026-12-04 D3)', () => {
     expect(frames[0].foldedMarkers).toHaveLength(2);
   });
 
+  it('keeps a real trailer whose body holds a tag-like word: the word is the frame\'s text, never a frame (PR #417 P3-1)', () => {
+    // A passage search whose question quotes a reaction tag, and one quoting a misspelled passage-search tag.
+    for (const word of ['<reaction>heart</reaction>', '<passage_search>', '<prose_minion_reaction id="x">']) {
+      const reply = `${PROSE}\n\n<prose-minion-passage-search>\n<question>Where does Alice write ${word}?</question>\n<excerpt/>\n</prose-minion-passage-search>`;
+      const frames = findWorkshopReplyTrailerFramesFolded(reply, ['prose-minion-passage-search', 'prose-minion-reaction']);
+      expect(frames).toHaveLength(1);
+      expect(frames[0]).toMatchObject({ tag: 'prose-minion-passage-search', closed: true });
+      expect(frames[0].misspelled).toBeUndefined();
+      expect(frames[0].nested).toBe(false);
+      expect(frames[0].malformedTag).toBeUndefined();
+    }
+    // The frame's own misspelled closing tag still closes it, and still counts as misspelled.
+    const misclosed = findWorkshopReplyTrailerFramesFolded(`${PROSE}\n\n<prose-minion-passage-search>${INSIDE}</passage_search>`, ['prose-minion-passage-search']);
+    expect(misclosed).toEqual([expect.objectContaining({ closed: true, misspelled: true, malformedTag: true })]);
+  });
+
   it('leaves a name that folds to no trailer alone', () => {
     const reply = `${PROSE}\n\n<search>light</search>`;
     expect(read(reply).rest).toBe(reply);

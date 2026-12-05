@@ -21,7 +21,10 @@
  *   reads its inside. Only a closed frame standing at the tail keeps a
  *   folded marker: one in the middle of prose (or one never closed, which
  *   would run to the end) is the writer's text, and the frames are found
- *   again without it.
+ *   again without it. Inside a frame opened by an exact tag, a folded
+ *   marker is the frame's own text (a replacement holding `<reaction>`),
+ *   never a frame of its own; only a misspelled closing tag of the frame's
+ *   own kind closes it (PR #417 review P3-1).
  */
 
 /** One trailer frame found in a reply. */
@@ -98,7 +101,7 @@ export function findWorkshopReplyTrailerFrames(
     : new RegExp(`<(/?)(${tags.map(escapeTag).join('|')})(?![a-z0-9_-])`, 'gi');
   const frames: WorkshopReplyTrailerFrame[] = [];
   let depth = 0;
-  let opening: { tag: string; start: number; innerStart: number } | undefined;
+  let opening: { tag: string; start: number; innerStart: number; folded: boolean } | undefined;
   let nested = false;
   // Folded markers met inside the frame being read (ADR 2026-12-04 D3).
   let folded: number[] = [];
@@ -107,6 +110,10 @@ export function findWorkshopReplyTrailerFrames(
   // One pass, left to right: each search resumes after the marker it found,
   // so no token is ever read inside another's bytes (PR #200 F-03 recheck).
   for (let found = nextMarker(reply, marker, 0, resolve); found; found = nextMarker(reply, marker, found.end, resolve)) {
+    if (found.folded && opening && !opening.folded && !(!found.open && depth === 1 && found.tag === opening.tag)) {
+      // A tag-like word in an exact frame's body is its text, never another frame (PR #417 P3-1).
+      continue;
+    }
     if (found.folded) {
       folded = [...folded, found.start];
     }
@@ -127,7 +134,7 @@ export function findWorkshopReplyTrailerFrames(
     }
     if (found.open) {
       if (depth === 0) {
-        opening = { tag: found.tag, start: found.start, innerStart: found.end };
+        opening = { tag: found.tag, start: found.start, innerStart: found.end, folded: found.folded };
         nested = false;
       } else {
         nested = true;

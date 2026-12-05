@@ -172,6 +172,10 @@ message in a *saved* session, which opens in its own tab.
   would stand at the tail: nothing but whitespace and other frames after it.
   A folded name in the middle of prose is the writer's to read, and stays
   text.
+- **Inside a correctly spelled frame, a folded name is that frame's text**
+  (PR #417 review P3-1): a passage search whose question quotes
+  `<reaction>`, or a file edit whose replacement holds one, keeps its frame.
+  Only a misspelled closing tag of the frame's own kind closes it.
 - **Read as malformed, whole.** A folded frame is removed from `rest` and
   redacted like any frame, and recorded as its kind's `malformed`
   (highlights: a `rejected` set, `malformed`). Its inside is never decoded,

@@ -230,4 +230,15 @@ describe('goToSavedSession persistence (ADR 2026-07-30)', () => {
     writer.goToSavedSession = { sessionId: SESSION };
     expect(() => parseWorkshopPersistedSession(saved)).toThrow();
   });
+
+  it('holds the saved mark to a counted frame: a dropped saved link keeps it, a side with no frame refuses it (PR #417 P3-7)', () => {
+    const saved = prior();
+    const reply = saved.workshop.turns.find((turn: WorkshopTurn) => turn.role === 'assistant' && turn.participant === 'host');
+    // What the builder writes when a saved link is dropped: nothing kept, one frame dropped, and the mark the warning reads.
+    reply.trailerOutcomes = { ...reply.trailerOutcomes, goTo: { kept: 0, dropped: [{ reason: 'not-delivered', count: 1 }], saved: true } };
+    expect(parseWorkshopPersistedSession(saved)).toEqual(saved);
+    // A saved mark on a side that counts no frame at all is refused.
+    reply.trailerOutcomes.goTo = { kept: 0, dropped: [], saved: true };
+    expect(() => parseWorkshopPersistedSession(saved)).toThrow();
+  });
 });

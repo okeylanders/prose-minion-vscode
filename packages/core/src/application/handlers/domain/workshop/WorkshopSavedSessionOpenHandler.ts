@@ -115,6 +115,11 @@ export class WorkshopSavedSessionOpenHandler {
     if (verdict !== 'open') {
       return verdict;
     }
+    // The writer may have moved on while the session was read (PR #417 Astra P2): a replacement queued or
+    // landed means this press belongs to a room no longer shown, so nothing opens after the newer navigation.
+    if (room.isSessionOperationPending() || session.readRoomRevision() !== roomRevision) {
+      return 'room-changed';
+    }
     // Another tab may have opened it meanwhile: the provider's reveal-or-open shows that tab.
     return openTab(link.sessionId, link.turnId);
   }

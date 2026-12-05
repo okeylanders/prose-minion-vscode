@@ -250,7 +250,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.workshop.toolCallRepair | string | "auto" | When a Workshop persona's request at the end of a reply doesn't go through and you press **Try again**, the helper can correct the request's form for the persona to resend. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs. |
+| proseMinion.workshop.toolCallRepair | string | "auto" | When a Workshop persona's request doesn't go through, the helper can correct the request's form for the persona to resend: when you press **Try again** on a request at the end of a reply, and on its own, mid-reply, when a persona's capability request (reading a file, looking up a word) is refused. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs, and a refused request is still explained to the persona. |
 
 ## Setting workshop reactions personas
 

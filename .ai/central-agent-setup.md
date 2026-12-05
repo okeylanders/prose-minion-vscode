@@ -2046,6 +2046,9 @@ is told of them:
     closed frame at the tail, and is never decoded. One in the middle of
     prose, or never closed, stays the writer's text, and the frames are
     found again without it, so it never swallows a real trailer after it.
+    Inside a frame opened by an exact tag, a folded name is that frame's
+    text; only a misspelled closer of the frame's own kind closes it (PR
+    #417 P3-1).
 - **Try again is the third directed run** (feature #71 slice 2;
   [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
   - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'
