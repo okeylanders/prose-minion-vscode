@@ -20,7 +20,7 @@
 | 2 | #71 slice 1b: Try again as a directed run, with the helper's checked suggestion and host "Did you mean…" names; a trailer-only retry draws into the original bubble | `sprint/trailer-repair-02-try-again` | slice 1 (H2–H10 decided) | Merged: PR #408 (`83cb72e`; D4–D8; the helper's check covers Passage and Category Search) |
 | 3 | #71 slice 2: a rejected capability call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form | `sprint/trailer-repair-03-call-repair` | slice 2 | Merged: PR #413 (`b1d6589`; D9, D10) |
 | 4 | #70: a saved ref on the go-to trailer draws Open in a new tab (at the message) | `sprint/trailer-repair-04-open-saved-session` | slice 3 (O2–O5 decided; the [design](../../features/feature-workshop-persona-opens-saved-session/design.md) is approved) | In review (D12, D13) |
-| 5 | #71 slice 3: the persona asks the helper (H5) | — | — | Deferred (Okey, 2026-12-04) to a follow-up after the live pass; the closing slice writes `.todo/features/feature-helper-persona-asks-repair/README.md` |
+| 5 | #71 slice 3: the persona asks the helper (H5) | — | — | Deferred (Okey, 2026-12-04) to a follow-up after the live pass: [follow-up note](../../features/feature-helper-persona-asks-repair/README.md) |
 
 ## Defaults taken
 
