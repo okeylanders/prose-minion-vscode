@@ -8,7 +8,9 @@ import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { fitWorkshopReadToWindow, workshopReadEvidenceTokens } from '../reads/WorkshopReadWindowFit';
 import { WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD, type WorkshopCapabilityResult } from '@shared/types/workshopCapabilities';
 import type { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
-import { renderWorkshopRecallSearch, renderWorkshopRoomSearchPage } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
+import {
+  renderWorkshopRecallSearch, renderWorkshopRoomSearchPage, workshopRecallSavedHits
+} from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import { workshopTranscriptRecallRequestSummary } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRequestCopy';
 import {
   recallFailedResult, recallRejectedResult,
@@ -45,12 +47,13 @@ export async function runWorkshopRecallSearch(
   if (page) {
     const pageSize = page.liveHits.length + page.savedRows.length;
     const render = (count: number): WorkshopCapabilityResult => {
-      const { content, liveHits, ...offsets } = renderWorkshopRoomSearchPage(result, page, count);
+      const { content, liveHits, savedHits, ...offsets } = renderWorkshopRoomSearchPage(result, page, count);
       return {
         capability: request.capability, status: 'success', requestSummary: workshopTranscriptRecallRequestSummary(request), content,
         metadata: {
           outcome: 'searched', scope: page.scope, page: page.page, pages: page.pages,
           liveSearchHits: liveHits, ...offsets,
+          ...(savedHits.length ? { savedHits } : {}),
           ...(liveHits.length ? { [WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD]: 'live-room-search' } : {}),
           matchedHits: page.liveTotal + result.search.matchedHits, shownHits: count,
           pageRowsOmittedForSpace: pageSize - count, sessionCount: result.bounds.sessionsSearched,
@@ -70,6 +73,8 @@ export async function runWorkshopRecallSearch(
   }
   const content = renderWorkshopRecallSearch(result, { now: context.now() });
   const { bounds, search } = result;
+  // What a go-to link may cite (ADR 2026-12-04 D12): every saved hit the text shows.
+  const savedHits = workshopRecallSavedHits(search.sessions.flatMap(({ header, hits }) => hits.map((hit) => ({ header, hit }))));
   const notSearched = bounds.notSearchedBySessionLimit + bounds.notSearchedByByteBudget;
   return {
     capability: request.capability,
@@ -86,6 +91,7 @@ export async function runWorkshopRecallSearch(
       shownHits: search.shownHits,
       ...recallScanCosts(bounds),
       truncated: search.shownHits < search.matchedHits || notSearched > 0 || bounds.listingTruncated,
+      ...(savedHits.length ? { savedHits } : {}),
       characters: content.length
     }
   };

@@ -58,7 +58,10 @@ export function assertWorkshopTrailerOutcomesShape(
   }
   if (outcomes.goTo !== undefined) {
     const at = `${path}.goTo`;
-    const side = exactObject(outcomes.goTo, at, ['kept', 'dropped']);
+    const side = exactObject(outcomes.goTo, at, ['kept', 'dropped'], ['saved']);
+    if (side.saved !== undefined && side.saved !== true) {
+      shapeError(`${at}.saved`, 'true when present');
+    }
     const kept = countAt(side.kept, `${at}.kept`, 0);
     if (kept > 1 || kept + droppedAt(side.dropped, `${at}.dropped`, WORKSHOP_GO_TO_DROP_REASONS) === 0) {
       shapeError(at, 'at most one kept link and at least one counted frame');
@@ -166,7 +169,8 @@ function droppedAt(value: unknown, path: string, reasons: readonly string[]): nu
 /** A defensive copy of one record. */
 export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerOutcomes {
   return {
-    ...(outcomes.goTo ? { goTo: { kept: outcomes.goTo.kept, dropped: outcomes.goTo.dropped.map(drop => ({ ...drop })) } } : {}),
+    ...(outcomes.goTo ? { goTo: { kept: outcomes.goTo.kept, dropped: outcomes.goTo.dropped.map(drop => ({ ...drop })),
+      ...(outcomes.goTo.saved ? { saved: true as const } : {}) } } : {}),
     ...(outcomes.highlights ? { highlights: { ...outcomes.highlights,
       dropped: outcomes.highlights.dropped.map((drop) => ({ ...drop })),
       rejected: outcomes.highlights.rejected.map((drop) => ({ ...drop })) } } : {}),

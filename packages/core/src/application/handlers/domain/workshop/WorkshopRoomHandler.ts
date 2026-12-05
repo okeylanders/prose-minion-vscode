@@ -941,7 +941,9 @@ export class WorkshopRoomHandler {
             principal: { kind: 'personaGuest', personaId },
             roomRevision: joinRoomRevision,
             liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
-            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref)
+            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref),
+            wasSavedDelivered: ref => guestCapability.wasSavedRefDelivered(ref),
+            saved: await this.sliceComposition.replySavedGoTo(result.content, ref => guestCapability.wasSavedRefDelivered(ref), controller.signal)
           },
           memory: replyMemory,
           memoryAutoSave: memoryAutoSave.hand,
@@ -1576,7 +1578,9 @@ export class WorkshopRoomHandler {
           principal: participantOwner,
           roomRevision: messageRoomRevision,
           liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
-          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref)
+          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref),
+          wasSavedDelivered: ref => participantCapability.wasSavedRefDelivered(ref),
+          saved: await this.sliceComposition.replySavedGoTo(result.content, ref => participantCapability.wasSavedRefDelivered(ref), controller.signal)
         } : undefined,
         memory: replyMemory,
         memoryAutoSave: memoryAutoSave.hand,

@@ -9,6 +9,7 @@
  * envelopes; room-owned steps enter as named host effects.
  */
 
+import { resolveWorkshopReplySavedGoTo } from '@/application/services/workshop/WorkshopReplyGoTo';
 import { MessageRouter } from '@handlers/MessageRouter';
 import { WorkshopContextHandler } from '@handlers/domain/workshop/WorkshopContextHandler';
 import { WorkshopExcerptScopeHandler } from '@handlers/domain/workshop/WorkshopExcerptScopeHandler';
@@ -612,6 +613,10 @@ export class WorkshopSliceComposition {
   replyPassageSearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyPassageSearch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   });
+
+  /** A reply's saved-session link, read through recall before completion (ADR 2026-12-04 D12); no read without the tag. */
+  replySavedGoTo = (reply: string, wasSavedDelivered: (ref: string) => boolean, signal: AbortSignal) =>
+    resolveWorkshopReplySavedGoTo(reply, { wasSavedDelivered, savedSession: (...read) => this.dependencies.bookmarkBrowser.savedSession(...read) }, signal);
 
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): read when a turn is sent to the webview. */
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);

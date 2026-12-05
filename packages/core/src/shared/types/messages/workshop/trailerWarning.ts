@@ -35,6 +35,8 @@ export type WorkshopTrailerWarningRow =
     readonly kept: number;
     /** At least one entry, each `count` at least 1, in the record's order. */
     readonly reasons: readonly { readonly reason: WorkshopTrailerDropReason; readonly count: number }[];
+    /** A go-to link that named a saved session (ADR 2026-12-04 D12): "link to a saved session". */
+    readonly saved?: true;
   }
   | {
     readonly kind: 'highlights';

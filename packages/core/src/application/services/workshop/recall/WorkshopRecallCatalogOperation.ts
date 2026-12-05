@@ -42,6 +42,8 @@ export async function runWorkshopRecallCatalog(
       metadata: {
         outcome: 'catalog',
         sessionCount: count,
+        // The sessions the text names, for a go-to link's session alone (ADR 2026-12-04 D12).
+        ...(count > 0 ? { sessionIds: sessions.slice(0, count).map((session) => session.sessionId) } : {}),
         matchingSessions,
         omittedSessions: matchingSessions - count,
         ...(result.match ? { matchMode: result.match.mode ?? 'none' } : {}),

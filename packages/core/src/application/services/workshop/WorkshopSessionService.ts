@@ -1938,7 +1938,8 @@ export class WorkshopSessionService {
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
     replyPartStarts?: readonly number[],
     categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
-    goToTurn?: WorkshopTurn['goToTurn']
+    goToTurn?: WorkshopTurn['goToTurn'],
+    goToSavedSession?: WorkshopTurn['goToSavedSession']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2068,6 +2069,10 @@ export class WorkshopSessionService {
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
     if ((isHost || isGuest) && goToTurn) {
       turn.goToTurn = { ref: goToTurn.ref };
+    }
+    // A saved session's link (ADR 2026-12-04 D12): ids only, never a title.
+    if ((isHost || isGuest) && goToSavedSession) {
+      turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
     }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);

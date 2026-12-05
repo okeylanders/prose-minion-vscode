@@ -46,6 +46,7 @@ export async function workshopRecallSavedTurn(
   const loaded = await read(sessionId);
   if (!loaded.document) {
     return {
+      // A locked file reads as unreadable here, as it always has; the preview's words need no more.
       kind: loaded.reason === 'missing' ? 'unknown-session' : loaded.reason === 'conflict' ? 'ambiguous-session' : 'unreadable'
     };
   }

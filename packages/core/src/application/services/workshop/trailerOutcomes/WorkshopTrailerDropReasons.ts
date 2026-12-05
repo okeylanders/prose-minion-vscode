@@ -65,6 +65,11 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
     case 'not-visible':
     case 'not-delivered':
     case 'misplaced':
+    // A go-to link's saved session, read at settlement (ADR 2026-12-04 D12).
+    case 'session-not-found':
+    case 'session-unreadable':
+    case 'sessions-unavailable':
+    case 'ambiguous-session':
       return code;
     case 'duplicate':
       return 'duplicate';

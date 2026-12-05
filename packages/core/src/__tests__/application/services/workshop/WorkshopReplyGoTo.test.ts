@@ -42,9 +42,12 @@ describe('go to a message named in a search result', () => {
     expect(neutralizeReservedPersonaPromptDelimiters(frame(ref))).not.toMatch(/<\/?prose-minion-go-to-turn>/);
     expect(stripWorkshopReplyTrailersForRetention(attempt)).toBe('More prose.');
     expect(controls.redacted).not.toMatch(/private|current@|prose-minion-go-to/i);
-    for (const broken of [frame(frame(ref)), frame(ref).replace('</prose-minion-go-to-turn>', ''), '</prose-minion-go-to-turn>', frame('saved/turn-1')]) {
+    for (const broken of [frame(frame(ref)), frame(ref).replace('</prose-minion-go-to-turn>', ''), '</prose-minion-go-to-turn>', frame('saved/turn 1'),
+      frame('saved/turn-1/again'), frame('/turn-1')]) {
       expect(read(broken).goTo).toEqual({ rejections: ['malformed'] });
     }
+    // A saved session's ref is well formed now (ADR 2026-12-04 D12): its provenance is settlement's to check.
+    expect(read(frame('saved/turn-1')).goTo).toEqual({ ref: 'saved/turn-1', rejections: [] });
     expect(parseWorkshopCurrentTurnRef(address('turn-3-user-54321'))).toEqual({ liveSessionId, turnId: 'turn-3-user-54321' });
     expect(parseWorkshopCurrentTurnRef('current@' + 'a'.repeat(101) + '/turn-1')).toBeUndefined();
     expect(parseWorkshopCurrentTurnRef(address('turn-1/turn-2'))).toBeUndefined();

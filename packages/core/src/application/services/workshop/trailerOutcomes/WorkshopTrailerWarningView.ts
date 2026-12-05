@@ -52,9 +52,9 @@ export function workshopTrailerWarningView(turn: WorkshopTurn, room?: WorkshopTr
 /** The rows in the design's order: one a kind with a drop that warns. */
 function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningRow[] {
   const rows: WorkshopTrailerWarningRow[] = [];
-  const add = (kind: Exclude<WorkshopTrailerWarningKind, 'highlights'>, kept: number, side: DropSide): void => {
+  const add = (kind: Exclude<WorkshopTrailerWarningKind, 'highlights'>, kept: number, side: DropSide, saved?: true): void => {
     if (side && side.dropped.length > 0) {
-      rows.push({ kind, kept, reasons: side.dropped.map(({ reason, count }) => ({ reason, count })) });
+      rows.push({ kind, kept, reasons: side.dropped.map(({ reason, count }) => ({ reason, count })), ...(saved ? { saved } : {}) });
     }
   };
   add('passage-search', outcomes.passageSearch?.cards ?? 0, outcomes.passageSearch);
@@ -63,7 +63,7 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   add('memory', outcomes.memory?.cards ?? 0, outcomes.memory);
   add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);
   add('todos', outcomes.todos?.changes ?? 0, outcomes.todos);
-  add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo);
+  add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo, outcomes.goTo?.saved);
   const highlights = outcomes.highlights;
   // A set the writer declined is the writer's choice, never a drop to warn about.
   const rejected = highlights?.rejected.filter(({ reason }) => reason !== 'skipped') ?? [];

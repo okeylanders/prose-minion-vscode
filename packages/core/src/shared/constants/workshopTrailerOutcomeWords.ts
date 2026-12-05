@@ -28,7 +28,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'room-changed': 'it names a different conversation',
   'turn-not-found': 'the message is no longer here',
   'not-visible': 'the message is no longer visible to you',
-  'not-delivered': 'you did not receive that link in a search result',
+  'not-delivered': 'you did not receive that link in a search or recall result',
   malformed: 'malformed',
   misplaced: 'not at the end of the reply',
   duplicate: 'a repeat of another in the same reply',
@@ -49,6 +49,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'session-not-found': 'no saved session has the id it named',
   'session-unreadable': 'the session it named could not be read, or must be opened first',
   'sessions-unavailable': 'saved sessions could not be reached just then',
+  'ambiguous-session': 'more than one saved session file has the id it named',
   'todo-not-found': 'no to-do in that session has the id it named',
   'todo-not-open': 'the to-do it named is not open',
   'nothing-kept': 'no pattern it proposed was safe and found a file',
@@ -136,8 +137,9 @@ export function workshopTrailerOutcomeLines(
   const lines: string[] = [];
   if (outcomes.goTo) {
     const { kept, dropped } = outcomes.goTo;
-    const parts = [...(kept ? ['1 shown as a message link'] : []), ...dropped.map(droppedFor)];
-    lines.push(`Your last reply's message link: ${parts.join(', ')}.`);
+    const parts = [...(kept ? [outcomes.goTo.saved ? '1 shown as a link to open a saved session' : '1 shown as a message link'] : []),
+      ...dropped.map(droppedFor)];
+    lines.push(`Your last reply's ${outcomes.goTo.saved ? 'saved-session link' : 'message link'}: ${parts.join(', ')}.`);
   }
   if (outcomes.highlights) {
     const { placed, closed, dropped, rejected } = outcomes.highlights;
