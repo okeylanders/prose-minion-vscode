@@ -22,7 +22,9 @@
  */
 
 import type { WorkshopPersonaId, WorkshopSessionScope } from '@messages';
-import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
+import type { WorkshopCapabilityPrincipal, WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
+import type { WorkshopLiveRoomReactions } from './WorkshopLiveRoomReactions';
+import { listWorkshopRecallReactions, workshopRecallReactionsLogLine, type WorkshopRecallReactionsListed } from './WorkshopRecallReactionQuery';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
 import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRecallRoomSearch';
 import type { LogSink } from '@/platform';
@@ -103,33 +105,8 @@ export interface WorkshopTranscriptRecallLimits extends WorkshopRecallDocumentCa
   readonly unreadableSessionBytes: number;
 }
 
-export type WorkshopRecallScope =
-  | { available: true; liveSessionId: string }
-  | { available: false; reason: WorkshopRecallUnavailableReason };
-
-/** Satisfied by WorkshopSessionPersistenceCoordinator. */
-export interface WorkshopRecallScopePort {
-  recallScope(): WorkshopRecallScope;
-}
-
-/**
- * The listing fields recall may read. `preview` and `excerptIdentity` are
- * deliberately absent, so no recall code can reach them (F6).
- */
-export interface WorkshopRecallSessionSummary {
-  readonly sessionId: string;
-  readonly title: string;
-  readonly updatedAt: string;
-  readonly savedAt?: string;
-  readonly timezone: string;
-  readonly hostPersonaId: WorkshopPersonaId;
-  readonly participantPersonaIds: readonly WorkshopPersonaId[];
-  readonly turnCount: number;
-  readonly scope?: WorkshopSessionScope;
-  readonly excerptLabel?: string;
-  /** The session's topics (ADR 2026-12-04 D6): a finding aid, read as text only. */
-  readonly description?: { readonly topics: { readonly text: string } };
-}
+export type { WorkshopRecallScope, WorkshopRecallScopePort, WorkshopRecallSessionSummary } from '@/application/services/workshop/recall/WorkshopRecallPorts';
+import type { WorkshopRecallScopePort, WorkshopRecallSessionSummary } from '@/application/services/workshop/recall/WorkshopRecallPorts';
 
 /** Read-only operations satisfied by WorkshopSessionStore. */
 export interface WorkshopRecallCorpusPort {
@@ -159,6 +136,8 @@ export interface WorkshopTranscriptRecallServiceOptions {
    */
   liveRoom?: WorkshopLiveRoomBookmarks;
   liveSearch?: WorkshopLiveRoomSearch;
+  /** The open room's reactions (ADR 2026-12-04 D11): read only by `reactions()`. */
+  liveReactions?: WorkshopLiveRoomReactions;
 }
 
 interface RecallCorpus {
@@ -176,6 +155,7 @@ export class WorkshopTranscriptRecallService {
   private readonly pager: WorkshopRecallBookmarkPager;
   private readonly liveSearch?: WorkshopLiveRoomSearch;
   private readonly liveRoom?: WorkshopLiveRoomBookmarks;
+  private readonly liveReactions?: WorkshopLiveRoomReactions;
 
   constructor(
     private readonly corpus: WorkshopRecallCorpusPort,
@@ -189,6 +169,7 @@ export class WorkshopTranscriptRecallService {
     this.pager = new WorkshopRecallBookmarkPager(corpus, this.limits, this.limits.unreadableSessionBytes, (line) => this.log(line));
     this.liveRoom = options.liveRoom;
     this.liveSearch = options.liveSearch;
+    this.liveReactions = options.liveReactions;
     this.gate = new WorkshopRecallScopeGate(corpus, scope, this.cache, (line) => this.log(line));
     this.loader = new WorkshopRecallDocumentLoader(
       corpus,
@@ -461,6 +442,21 @@ export class WorkshopTranscriptRecallService {
       (listSignal) => this.corpus.listPage({ ...(walk.storeCursor !== undefined ? { after: walk.storeCursor } : {}), limit }, listSignal),
       (scope, page) => this.pager.read(walk, page, scope, signal)
     );
+  }
+
+  /** Reacted messages (ADR 2026-12-04 D11), by WorkshopRecallReactionQuery's rules; only this reads the open room's reactions. */
+  reactions(
+    request: Omit<WorkshopTranscriptReactionsRequest, 'capability'>, reader?: WorkshopCapabilityPrincipal, signal?: AbortSignal
+  ): Promise<WorkshopRecallReactionsListed | WorkshopRecallUnavailable> {
+    return this.withCorpus(signal, async (corpus) => {
+      const result = await listWorkshopRecallReactions({
+        liveSessionId: corpus.scope.liveSessionId, sessions: corpus.sessions, listingTruncated: corpus.listingTruncated,
+        load: (sessions) => this.loader.loadAll(sessions, PROMPT_BUDGETS.workshopTranscriptRecall.readSourceBytes, corpus.scope, signal),
+        ...(this.liveReactions ? { liveRoom: this.liveReactions } : {}), ...(reader ? { reader } : {})
+      }, request);
+      this.log(workshopRecallReactionsLogLine(result));
+      return result;
+    });
   }
 
   /** Every bookmark in the open room, for the writer's screen (D8); undefined without the live port. */

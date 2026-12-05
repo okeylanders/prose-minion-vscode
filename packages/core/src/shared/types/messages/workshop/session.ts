@@ -174,6 +174,8 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'transcript_todos',
   // ADR 2026-11-05 D6: forward-only, as Wayfinding D9 was.
   'transcript_bookmarks',
+  // ADR 2026-12-04 D11: forward-only, as `transcript_bookmarks` was.
+  'transcript_reactions',
   'memory_catalog',
   'memory_search',
   'memory_read',

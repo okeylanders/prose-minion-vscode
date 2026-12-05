@@ -6,6 +6,7 @@
  * after a read and are never here.
  */
 
+import { workshopReaction } from '@shared/constants/workshopReactions';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
   formatWorkshopRecallBookmarkRef,
@@ -30,6 +31,8 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
       return request.bookmark
         ? `${speaker} is reading a bookmarked message…`
         : `${speaker} is checking the writer's bookmarks…`;
+    case 'transcript.reactions':
+      return `${speaker} is checking reactions…`;
     default:
       return assertNever(request);
   }
@@ -47,6 +50,8 @@ export function workshopTranscriptRecallStatusTicker(request: WorkshopTranscript
       return `Recall · ${request.status ?? 'open'} to-dos`;
     case 'transcript.bookmarks':
       return request.bookmark ? 'Recall · one bookmark' : `Recall · bookmarks (${request.scope ?? 'all'})`;
+    case 'transcript.reactions':
+      return `Recall · reactions (${request.scope ?? 'all'})`;
     default:
       return assertNever(request);
   }
@@ -76,6 +81,10 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
           `sessions=${request.sessionIds?.length ?? 0}; persona=${request.personaId ?? 'any'}; ` +
           `matchChars=${request.match?.length ?? 0}; queryChars=${request.query?.length ?? 0}; ` +
           `speaker=${request.speaker ?? 'any'}; since=${request.since ?? 'any'}; until=${request.until ?? 'any'}`;
+    case 'transcript.reactions':
+      // Registry ids only: a model's words never reach the log.
+      return `scope=${request.scope ?? 'all'}; reactions=${request.reactions?.join(',') ?? 'any'}; ` +
+        `by=${request.by ?? 'anyone'}; start=${request.start ?? 1}`;
     default:
       return assertNever(request);
   }
@@ -121,6 +130,13 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         ...(request.match ? [`in sessions matching ${recallQuoted(request.match)}`] : []),
         ...(request.recent !== undefined ? [`from the ${recallCount(request.recent, 'latest session')}`] : []),
         ...(request.sessionIds ? [`from ${recallCount(request.sessionIds.length, 'named session')}`] : [])
+      ].join(' ');
+    case 'transcript.reactions':
+      return [
+        request.scope === 'current' ? 'reactions in this conversation' : request.scope === 'saved' ? 'reactions in saved sessions' : 'reactions',
+        ...(request.reactions ? [`(${request.reactions.map((id) => workshopReaction(id).label).join(', ')})`] : []),
+        ...(request.by === 'writer' ? ['by the writer'] : request.by === 'persona' ? ['by personas'] : []),
+        ...(request.start !== undefined && request.start > 1 ? [`· from message ${request.start}`] : [])
       ].join(' ');
     default:
       return assertNever(request);
