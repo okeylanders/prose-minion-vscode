@@ -1,7 +1,7 @@
 # Feature #69: A Reactions Screen, and Personas Search Reacted Messages Across Sessions
 
 **Date Identified:** 2026-12-03
-**Status:** Decided; building in the 2.18 bundle's lane A1 (`epic/workshop-saved-screens`). Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 decided as written (Okey, 2026-12-04). The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
+**Status:** Done: in `release/v2.18.0` (the screen in #405, merge 611706a; `transcript.reactions` in #415, merge d14bbcb), lane A1 of the 2.18 bundle. Decided; building in the 2.18 bundle's lane A1 (`epic/workshop-saved-screens`). Medium. R1 decided with #68's design (Okey, 2026-12-03); R2–R4 decided as written (Okey, 2026-12-04). The persona half builds after round three's slice 12 (`<scope>` in `transcript.search`) merges, since both change the `transcript.*` family. Sibling of [#68 To-dos screen](../feature-workshop-todos-screen/README.md).
 **Epic:** [epic-workshop-saved-screens-2026-12-04](../../epics/epic-workshop-saved-screens-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Leans decided (Okey, 2026-12-04):** "yes on all": R2, R3 and R4 as written below.
 **Priority:** Medium
