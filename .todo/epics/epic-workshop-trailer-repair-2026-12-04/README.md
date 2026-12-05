@@ -1,6 +1,6 @@
 # Epic: Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session
 
-**Status:** Slices 0–4 merged into the epic (2026-12-05); slice 5 deferred to a [follow-up](../../features/feature-helper-persona-asks-repair/README.md). In release review. Started 2026-12-04 by the 2.18 bundle orchestrator. Lane B of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Slices 0–4 merged into the epic (2026-12-05); slice 5 deferred to a [follow-up](../../features/feature-helper-persona-asks-repair/README.md). Complete 2026-12-05: in `release/v2.18.0` through release PR #417 (merge 4cf5e96, APPROVED at deb30f8, carried to 94f0e0a). Started 2026-12-04 by the 2.18 bundle orchestrator. Lane B of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/workshop-trailer-repair`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 

@@ -1,7 +1,7 @@
 # Feature #70: A Persona Opens a Saved Session in a New Tab, at a Message
 
 **Date Identified:** 2026-12-04
-**Status:** Built in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`, slice 4, PR #416, merge `8940270`; ADR 2026-12-04 D12, D13); in release review. Small to medium. O1–O5 decided as written (Okey, 2026-12-04). Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Status:** Built in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`, slice 4, PR #416, merge `8940270`; ADR 2026-12-04 D12, D13); in `release/v2.18.0` through release PR #417 (merge 4cf5e96). Small to medium. O1–O5 decided as written (Okey, 2026-12-04). Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
 **Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Leans decided (Okey, 2026-12-04):** "yes on all": O2, O3, O4 and O5 as written below.
 **Priority:** Medium

@@ -1,6 +1,6 @@
 # Epic: Workshop Session Name Draft and Summary
 
-**Status:** Started 2026-12-04 by the 2.18 bundle orchestrator. Lane A2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Complete 2026-12-05: in `release/v2.18.0` through release PRs #406 (slices 0–3, merge 3e35dfc) and #414 (the rest, merge d7eabee). Started 2026-12-04 by the 2.18 bundle orchestrator. Lane A2 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/workshop-session-name-summary`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 
