@@ -81,6 +81,24 @@ describe('Try again\'s state', () => {
     expect(workshopTrailerWarningView(turn, room([writer('turn-1'), turn, writer('turn-3')]))?.retry).toBe('not-latest');
   });
 
+  it('stays offered while its own Try again runs: the ask, recorded first, is not the room moving on (PR #417 P2-1)', () => {
+    const turn = reply(PASSAGE_DROPPED);
+    const ask = { ...writer('turn-3'), trailerRetryRequest: { sourceTurnId: turn.id } };
+    expect(workshopTrailerWarningView(turn, room([writer('turn-1'), turn, ask]))?.retry).toBe('offered');
+    // Another reply's ask is a message like any other.
+    const other = { ...writer('turn-3'), trailerRetryRequest: { sourceTurnId: 'turn-0' } };
+    expect(workshopTrailerWarningView(turn, room([writer('turn-1'), turn, other]))?.retry).toBe('not-latest');
+  });
+
+  it('is not-latest once its Try again is answered, trailers alone or with prose: the answer moves the room on', () => {
+    const turn = reply(PASSAGE_DROPPED);
+    const ask = { ...writer('turn-3'), trailerRetryRequest: { sourceTurnId: turn.id } };
+    for (const trailersOnly of [true, false]) {
+      const answer = reply(undefined, { id: 'turn-4', trailerRetryAnswer: { sourceTurnId: turn.id, trailersOnly } });
+      expect(workshopTrailerWarningView(turn, room([turn, ask, answer]))?.retry).toBe('not-latest');
+    }
+  });
+
   it('is author-left when the persona is no longer in the room, before anything else', () => {
     const turn = reply(PASSAGE_DROPPED);
     expect(workshopTrailerWarningView(turn, room([turn, writer('turn-3')], false))?.retry).toBe('author-left');

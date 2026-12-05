@@ -364,6 +364,8 @@ export class WorkshopSliceComposition {
     // Try again on it (ADR 2026-12-04 D5): a host-directed run on the room's own message path.
     this.trailerRetryHandler = new WorkshopTrailerRetryHandler(session, {
       activeRunLabel: host.activeRunLabel,
+      sessionOperationPending: () => sessionPersistence.isSessionOperationPending(),
+      onRoomReplaced: sessionPersistence.onRoomReplaced,
       warningRoom: () => host.editOfferRoomView(),
       runDirected: host.runDirected
     }, new WorkshopTrailerRetryAidService(new WorkshopTrailerFrameHelperService({
@@ -677,6 +679,7 @@ export class WorkshopSliceComposition {
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
     this.passageSearchHandler.dispose();
+    this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();
     this.host.disposeRoomSubscriptions();
     this.sessionMessageHandler.dispose();

@@ -18,19 +18,26 @@ function setUp(options: { aid?: WorkshopTrailerRetryAid; ran?: WorkshopDirectedR
   const scripted = new ScriptedWorkshopRoom().start('Alice was beginning to get very tired of sitting by her sister on the bank.');
   const reply = scripted.hostMessage('Find the rabbit.', { reply: DROPPED });
   const session = scripted.session;
-  const state = { running: false };
+  const state = { running: false, sessionOperation: false };
   const runs: WorkshopDirectedRun[] = [];
   const posted: Array<{ type: MessageType; payload: Record<string, unknown> }> = [];
   const log = { appendLine: jest.fn() };
+  const replaced = new Set<() => void>();
+  const replaceRoom = () => replaced.forEach((listener) => listener());
   const handler = new WorkshopTrailerRetryHandler(session, {
     activeRunLabel: () => (state.running ? 'response' : undefined),
+    sessionOperationPending: () => state.sessionOperation,
+    onRoomReplaced: (listener) => {
+      replaced.add(listener as () => void);
+      return () => replaced.delete(listener as () => void);
+    },
     warningRoom: () => ({ ledger: () => session.readRoomLedger(), authorPresent: () => true }),
     runDirected: async (_target, run) => { runs.push(run); return options.ran ?? { committed: false, cancelled: true }; }
   }, options.aid ?? { prepare: async (turn) => turn.droppedTrailerFrames ?? [] }, (message) => {
     posted.push(message as never);
     return Promise.resolve(true);
   }, log as never);
-  return { scripted, session, reply, state, runs, posted, handler, log };
+  return { scripted, session, reply, state, runs, posted, handler, log, replaced, replaceRoom };
 }
 
 const press = (payload: Record<string, unknown>): WorkshopTrailerRetryMessage =>
@@ -81,6 +88,59 @@ describe('Try again at the handler (D5)', () => {
     state = set.state;
     await set.handler.handleRetry(press({ requestId: 'r-1', roomRevision: set.session.readRoomRevision(), turnId: set.reply.id }));
     expect(results(set.posted)).toEqual([expect.objectContaining({ outcome: 'refused', reason: 'run-active' })]);
+    expect(set.runs).toHaveLength(0);
+  });
+
+  it('refuses a press while a session operation is pending, before the aid and again after it (PR #417 P2-2)', async () => {
+    const aid = jest.fn(async () => []);
+    const before = setUp({ aid: { prepare: aid } });
+    before.state.sessionOperation = true;
+    await before.handler.handleRetry(press({ requestId: 'r-0', roomRevision: before.session.readRoomRevision(), turnId: before.reply.id }));
+    expect(results(before.posted)).toEqual([expect.objectContaining({ outcome: 'refused', reason: 'session-operation' })]);
+    expect(aid).not.toHaveBeenCalled();
+
+    // Save, rename or Open pressed while the helper works: the revision has not moved yet, but nothing is recorded or run.
+    let state: { sessionOperation: boolean } | undefined;
+    const during = setUp({ aid: { prepare: async () => { state!.sessionOperation = true; return []; } } });
+    state = during.state;
+    const turns = during.session.readRoomLedger().length;
+    await during.handler.handleRetry(press({ requestId: 'r-1', roomRevision: during.session.readRoomRevision(), turnId: during.reply.id }));
+    expect(results(during.posted)).toEqual([expect.objectContaining({ outcome: 'refused', reason: 'session-operation' })]);
+    expect(during.runs).toHaveLength(0);
+    expect(during.session.readRoomLedger()).toHaveLength(turns);
+  });
+
+  it('aborts the aid when the room is replaced, and refuses the press with nothing run (PR #417 P3-3)', async () => {
+    let signal: AbortSignal | undefined;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const set = setUp({ aid: { prepare: async (_turn, aborted) => { signal = aborted; await gate; return []; } } });
+    const pressed = set.handler.handleRetry(press({ requestId: 'r-1', roomRevision: set.session.readRoomRevision(), turnId: set.reply.id }));
+    await Promise.resolve();
+    expect(signal?.aborted).toBe(false);
+
+    set.replaceRoom();
+    expect(signal?.aborted).toBe(true);
+    release();
+    await pressed;
+    expect(results(set.posted)).toEqual([expect.objectContaining({ outcome: 'refused', reason: 'room-changed' })]);
+    expect(set.runs).toHaveLength(0);
+  });
+
+  it('aborts the aid when the panel closes, answers nothing and runs nothing, and stops listening (PR #417 P3-3)', async () => {
+    let signal: AbortSignal | undefined;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const set = setUp({ aid: { prepare: async (_turn, aborted) => { signal = aborted; await gate; return []; } } });
+    const pressed = set.handler.handleRetry(press({ requestId: 'r-1', roomRevision: set.session.readRoomRevision(), turnId: set.reply.id }));
+    await Promise.resolve();
+
+    set.handler.dispose();
+    expect(signal?.aborted).toBe(true);
+    expect(set.replaced.size).toBe(0);
+    release();
+    await pressed;
+    expect(results(set.posted)).toEqual([]);
     expect(set.runs).toHaveLength(0);
   });
 

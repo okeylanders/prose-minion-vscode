@@ -345,6 +345,35 @@ describe('Workshop routes — Try again on a reply whose trailers were dropped',
       return called;
     };
 
+    it('while it runs, the posted state keeps the warning offering Try again, so the button keeps its place (PR #417 P2-1)', async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      let started: () => void = () => undefined;
+      const called = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      continued().mockImplementationOnce((() => new Promise((resolve) => {
+        started();
+        finish = resolve;
+      })) as never);
+      const pressed = route(MessageType.WORKSHOP_TRAILER_RETRY, {
+        requestId: 'mid-run', roomRevision: harness.session.readRoomRevision(), turnId: source.id
+      });
+      await called;
+
+      // The ask stands in the ledger and the state the webview last drew was posted after it.
+      const ask = ledger().at(-1)!;
+      expect(ask.trailerRetryRequest).toEqual({ sourceTurnId: source.id });
+      expect(viewOf(ask.id)).toBeDefined();
+      expect(viewOf(source.id)?.trailerWarning?.retry).toBe('offered');
+
+      finish(analysisResult(LANDS, { conversationId: 'host-conv' }));
+      await pressed;
+      await settle();
+      expect(resultsOf('mid-run')).toEqual([expect.objectContaining({ outcome: 'answered', landed: true })]);
+      // Once answered, the answer moves the room on.
+      expect(viewOf(source.id)?.trailerWarning?.retry).toBe('not-latest');
+    });
+
     const stopRetry = async (called: Promise<void>) => {
       const turns = ledger().length;
       const pressed = route(MessageType.WORKSHOP_TRAILER_RETRY, {

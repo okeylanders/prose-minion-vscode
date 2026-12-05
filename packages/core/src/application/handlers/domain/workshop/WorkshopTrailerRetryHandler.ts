@@ -14,8 +14,12 @@
  *   the same reply is refused while it is prepared. There is no automatic
  *   retry.
  * - **Then the host's aid is asked** (the names, D7; the helper's checked
- *   correction, D8), and every check runs again; a room that moved refuses
- *   the press with nothing recorded.
+ *   correction, D8), and every check runs again, a pending session operation
+ *   (Save, rename, Open) included; a room that moved refuses the press with
+ *   nothing recorded (PR #417 review P2-2).
+ * - **The aid stops with its room.** A room replacement (New, Open, Rewind,
+ *   a reload) or the panel closing aborts the listings and the helper's call
+ *   in flight (P3-3).
  * - **The run is addressed to the reply's author's own conversation,** on
  *   the room's one message path (`runDirected`), as an edit offer's press
  *   is. The host never sends a request itself (H3): the frame carries the
@@ -47,11 +51,14 @@ import {
 import { buildWorkshopTrailerRetryFrame, WORKSHOP_TRAILER_RETRY_MESSAGE, type WorkshopTrailerRetryFramePart } from '@/utils/workshopTrailerRetryFrame';
 import { workshopEditOfferAuthorTarget } from '@handlers/domain/workshop/WorkshopEditOfferHandler';
 import type { WorkshopDirectedRun, WorkshopDirectedRunResult, WorkshopMutationRouteRegistrar } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type { WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
 import { workshopMemoryRequestIdOf as requestIdOf } from '@handlers/domain/workshop/WorkshopProjectMemoryRefusals';
 
 /** The room facts a Try again reads, and the one message path it runs on. */
-export interface WorkshopTrailerRetryRoomGate {
+export interface WorkshopTrailerRetryRoomGate extends Pick<WorkshopOpenRoomInstancePort, 'onRoomReplaced'> {
   activeRunLabel(): string | undefined;
+  /** A Save, rename, Open or other session operation queued or running: the room may be about to be replaced. */
+  sessionOperationPending(): boolean;
   /** The full ledger and author presence, as the warning's view reads them. */
   warningRoom(): WorkshopTrailerWarningRoom;
   runDirected(target: WorkshopChatTarget, run: WorkshopDirectedRun): Promise<WorkshopDirectedRunResult>;
@@ -72,6 +79,10 @@ const LOG = '[WorkshopTrailerRetryHandler]';
 
 export class WorkshopTrailerRetryHandler {
   private readonly claimed = new Set<string>();
+  /** The aid's calls in flight, each aborted when its room is replaced or the panel closes. */
+  private readonly preparing = new Set<AbortController>();
+  private readonly stopListening: () => void;
+  private disposed = false;
 
   constructor(
     private readonly session: Pick<WorkshopSessionService, 'readRoomRevision' | 'readRoomLedger' | 'getSelectedPersonaId' | 'isLivePersonaGuest'>,
@@ -79,7 +90,15 @@ export class WorkshopTrailerRetryHandler {
     private readonly aid: WorkshopTrailerRetryAid,
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink
-  ) {}
+  ) {
+    this.stopListening = room.onRoomReplaced(() => this.abortPreparing());
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.stopListening();
+    this.abortPreparing();
+  }
 
   registerRoutes(registerMutation: WorkshopMutationRouteRegistrar): void {
     registerMutation(MessageType.WORKSHOP_TRAILER_RETRY, this.handleRetry.bind(this), undefined,
@@ -108,11 +127,17 @@ export class WorkshopTrailerRetryHandler {
       return;
     }
     this.claimed.add(ids.turnId);
+    const controller = new AbortController();
+    this.preparing.add(controller);
     try {
-      const controller = new AbortController();
       const parts = await this.aid.prepare(first.turn, controller.signal);
+      this.preparing.delete(controller);
+      if (this.disposed) {
+        // The panel closed while the host looked: nothing is recorded, and no one is left to answer.
+        return;
+      }
       // The room may have moved while the host looked: every check runs again, with nothing recorded.
-      const prepared = this.prepare(ids);
+      const prepared = controller.signal.aborted ? 'room-changed' : this.prepare(ids);
       if (typeof prepared === 'string') {
         controller.abort();
         this.answer(requestId, ids, { outcome: 'refused', reason: prepared });
@@ -120,8 +145,16 @@ export class WorkshopTrailerRetryHandler {
       }
       await this.run(requestId, ids, prepared, parts);
     } finally {
+      this.preparing.delete(controller);
       this.claimed.delete(ids.turnId);
     }
+  }
+
+  private abortPreparing(): void {
+    for (const controller of this.preparing) {
+      controller.abort();
+    }
+    this.preparing.clear();
   }
 
   private async run(requestId: string, ids: Ids, prepared: Prepared, parts: readonly WorkshopTrailerRetryFramePart[]): Promise<void> {
@@ -153,6 +186,9 @@ export class WorkshopTrailerRetryHandler {
   private prepare(ids: Ids): WorkshopTrailerRetryRefusal | Prepared {
     if (ids.roomRevision !== this.session.readRoomRevision()) {
       return 'room-changed';
+    }
+    if (this.room.sessionOperationPending()) {
+      return 'session-operation';
     }
     if (this.room.activeRunLabel() !== undefined) {
       return 'run-active';

@@ -10,7 +10,8 @@
  *   to-do row's later write state never warn: each draws already.
  * - **Try again is offered** unless one of the design's Dismiss-only states
  *   holds, checked in this order: the reply's author left the room; the
- *   room moved on (a message or tool run after the reply, H9); no row can
+ *   room moved on (a message or tool run after the reply, H9, but never
+ *   this reply's own Try again ask); no row can
  *   be asked for again, because each was dropped as its kind was turned off
  *   (`turned-off`) or is highlights alone (`not-retryable`).
  * - **Dismissed is no view** (D2).
@@ -99,8 +100,17 @@ export function workshopTrailerWarningRowRetryable(row: WorkshopTrailerWarningRo
   return row.kind !== 'highlights' && row.reasons.some(({ reason }) => reason !== 'off');
 }
 
-/** A writer message, a persona reply or a tool run after the reply (H9); dividers and receipts don't count. */
+/**
+ * A writer message, a persona reply or a tool run after the reply (H9);
+ * dividers and receipts don't count. Nor does this reply's own Try again
+ * ask (D6, PR #417 review P2-1): it is recorded before the run, so while
+ * the retry runs the warning keeps its Try again, reading "Asking …
+ * again…". The answer, recorded only when it commits, does move the room
+ * on: a trailer-only answer's own warning then replaces this one in the
+ * bubble (D6), so one reply is never asked again twice.
+ */
 function roomMovedOn(turn: WorkshopTurn, ledger: readonly WorkshopTurn[]): boolean {
   const at = ledger.findIndex((candidate) => candidate.id === turn.id);
-  return at >= 0 && ledger.slice(at + 1).some((later) => later.kind !== 'divider' && later.participant !== 'session');
+  return at >= 0 && ledger.slice(at + 1).some((later) => later.kind !== 'divider' && later.participant !== 'session'
+    && later.trailerRetryRequest?.sourceTurnId !== turn.id);
 }
