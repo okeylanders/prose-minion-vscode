@@ -565,6 +565,13 @@ export interface WorkshopTurn {
   locationsProposal?: WorkshopLocationsProposalCard;
   /** Message link settled against the asking persona’s delivered search results. */
   goToTurn?: { ref: string };
+  /**
+   * A saved session's link (ADR 2026-12-04 D12), settled against a recall
+   * result delivered to that persona and read through recall's projection:
+   * the session, and its message when one was named. Host and guest replies
+   * only; ids, never a title. The writer opens it in a tab (D13).
+   */
+  goToSavedSession?: { sessionId: string; turnId?: string };
   /** Host-owned redraw data. The webview receives only highlightSummary. */
   highlights?: {
     source: { sourceUri: string; relativePath: string };

@@ -49,7 +49,7 @@ import {
 /** What the screen reads: the recall service's three writer-facing seams. */
 export type WorkshopBookmarkBrowserPort = Pick<
   WorkshopTranscriptRecallService,
-  'bookmarkPage' | 'liveRoomBookmarks' | 'savedTurn'
+  'bookmarkPage' | 'liveRoomBookmarks' | 'savedTurn' | 'savedSession'
 >;
 
 /** The one persistence fact these reads need: a room replacement in flight, and a way to wait it out. */

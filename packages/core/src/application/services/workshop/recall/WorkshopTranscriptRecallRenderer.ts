@@ -16,6 +16,7 @@
  * room-frame renderer, whose output includes thread-artifact bodies (F11).
  */
 
+import { parseWorkshopSavedTurnRef, workshopSavedMessageRef } from '@shared/utils/workshopSavedTurnRef';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { WORKSHOP_TRANSCRIPT_WRITER_LABEL } from '@/application/services/workshop/transcript/WorkshopTranscript';
@@ -226,7 +227,7 @@ export function renderWorkshopRoomSearchPage(
       tail.push(`${recallCount(shownHits, 'saved hit')} available across pages.` +
         (matchedHits > shownHits ? ` ${matchedHits - shownHits} further saved hits omitted by search limits.` : ''));
       for (const { header, hit } of savedRows) {
-        tail.push(`- ${recallQuoted(header.title)} · id ${recallLabel(header.sessionId)} · ${hitLine(hit)}`);
+        tail.push(`- ${recallQuoted(header.title)} · id ${recallLabel(header.sessionId)} · ${hitLine(hit, header.sessionId)}`);
       }
     }
   }
@@ -236,6 +237,7 @@ export function renderWorkshopRoomSearchPage(
   if (page.continuation) { tail.push(`Continue with ${page.continuation}`); }
   return {
     content: [body, ...tail].join('\n'), liveHits,
+    savedHits: page.scope === 'all' && !page.savedUnavailable ? workshopRecallSavedHits(savedRows) : [],
     ...(rows ? { liveSearchRowsStart: heading.length + 1, liveSearchRowsEnd: body.length } : {})
   };
 }
@@ -359,14 +361,37 @@ function sessionHits(session: WorkshopRecallSessionHits, now: number): string[] 
   const { header } = session;
   return [
     `${recallQuoted(header.title)} · id ${recallLabel(header.sessionId)} · saved ${recallSavedAt(header.savedAt, header.timezone, now)}`,
-    ...session.hits.map((hit) => `- ${hitLine(hit)}`),
+    ...session.hits.map((hit) => `- ${hitLine(hit, header.sessionId)}`),
     ...(session.omittedHits > 0
       ? [`  ${recallCount(session.omittedHits, 'more hit')} in this session not shown.`]
       : [])
   ];
 }
 
-function hitLine(hit: WorkshopRecallHit): string {
+/**
+ * The saved hits a search shows, as a go-to link may cite them (ADR
+ * 2026-12-04 D12): a turn hit by its message, a session-label hit by its
+ * session alone. Recorded in the result's metadata, never printed.
+ */
+export function workshopRecallSavedHits(
+  rows: readonly { readonly header: { readonly sessionId: string }; readonly hit: WorkshopRecallHit }[]
+): { sessionId: string; turnId?: string }[] {
+  return rows.map(({ header, hit }) => hit.kind === 'turn'
+    ? { sessionId: header.sessionId, turnId: hit.turnId }
+    : { sessionId: header.sessionId });
+}
+
+/**
+ * ` · message {sessionId}/{turnId}`, printed whole and only when it reads
+ * back as a saved ref, so what a persona copies always decodes; never cut.
+ */
+export function workshopRecallMessageRefPart(sessionId: string, turnId: string): string {
+  const ref = workshopSavedMessageRef(sessionId, turnId);
+  return parseWorkshopSavedTurnRef(ref)?.turnId === turnId ? ` · message ${ref}` : '';
+}
+
+/** A saved hit's row. A turn names its message ref, `{sessionId}/{turnId}`, for a go-to link to copy (D12). */
+function hitLine(hit: WorkshopRecallHit, sessionId: string): string {
   if (hit.kind === 'session') {
     const labels = [
       ...(hit.title ? [`title ${recallQuoted(hit.title)}`] : []),
@@ -384,7 +409,7 @@ function hitLine(hit: WorkshopRecallHit): string {
   const also = hit.alsoIn.length > 0
     ? ` (also in ${shared.join(', ')})`
     : '';
-  return `turn ${hit.position} · ${speakerOf(hit.entry)}: ${hit.snippet}${also}`;
+  return `turn ${hit.position}${workshopRecallMessageRefPart(sessionId, hit.turnId)} · ${speakerOf(hit.entry)}: ${hit.snippet}${also}`;
 }
 
 function speakerOf(entry: WorkshopTranscriptEntry): string {

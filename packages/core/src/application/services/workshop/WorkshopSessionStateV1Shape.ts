@@ -72,6 +72,7 @@ import {
 import { assertWorkshopProjectMemoryDeliveryShape } from '@/application/services/workshop/session/WorkshopProjectMemoryDeliveryRecords';
 import { assertWorkshopReactionDeliveryShape } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
 import { assertWorkshopLocationsProposalShape } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
@@ -660,6 +661,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       // A persona's context-paths card (ADR 2026-11-19 D27; additive).
       'locationsProposal',
       'highlights', 'goToTurn',
+      // A saved session's link (ADR 2026-12-04 D12; additive).
+      'goToSavedSession',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
@@ -794,6 +797,17 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
     if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
       || typeof target.ref !== 'string' || !parseWorkshopCurrentTurnRef(target.ref)) {
       shapeError(at, 'a canonical current-room search ref on a persona reply');
+    }
+  }
+  if (turn.goToSavedSession !== undefined) {
+    const at = `${path}.goToSavedSession`;
+    const target = exactObject(turn.goToSavedSession, at, ['sessionId'], ['turnId']);
+    const ref = typeof target.sessionId === 'string' && (target.turnId === undefined || typeof target.turnId === 'string')
+      ? parseWorkshopSavedTurnRef(target.turnId === undefined ? target.sessionId : `${target.sessionId}/${target.turnId}`)
+      : undefined;
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
+      || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
+      shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
     }
   }
   if (turn.highlights !== undefined) {

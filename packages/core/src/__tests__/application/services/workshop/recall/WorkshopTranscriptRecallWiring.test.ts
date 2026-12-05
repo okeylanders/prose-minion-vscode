@@ -168,6 +168,27 @@ describe('transcript.* through the persona capability', () => {
     expect(followUp.wasCurrentSearchRefDelivered(ref)).toBe(false);
   });
 
+  it('records the saved refs a search delivered, for the same persona\u2019s saved-session link (ADR 2026-12-04 D12)', async () => {
+    const { session, factory, capability, controller } = wire(corpus);
+    const sent = await capability.fulfill({ capability: 'transcript.search', query: 'laughter' } as const);
+    const message = / · message ([^\s/]+\/[^\s]+) · /.exec(sent.evidence)?.[1];
+    expect(message).toBeDefined();
+    const sessionId = message!.split('/')[0];
+    expect(capability.wasSavedRefDelivered(message!)).toBe(true);
+    expect(capability.wasSavedRefDelivered(sessionId)).toBe(true);
+    expect(capability.wasSavedRefDelivered(`${sessionId}/turn-guessed`)).toBe(false);
+    expect(capability.wasSavedRefDelivered('b2c4e6a8-1d3f-4a5b-9c7d-0e2f4a6b8c1d')).toBe(false);
+    session.completeRun('host-request', 'Found it.', undefined, false, 'host-conversation');
+    session.beginPersonaMessage('follow-up', 'Open it.');
+    const owner = { requestId: 'follow-up', excerptVersion: session.getExcerptVersion(),
+      personaId: 'jill', owner: { kind: 'host' }, signal: controller.signal,
+      events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() } } as const;
+    // A later turn reads the delivery from the ledger's card, for the same participant only.
+    expect(factory.create(owner).wasSavedRefDelivered(message!)).toBe(true);
+    expect(factory.create({ ...owner, personaId: 'agnes' }).wasSavedRefDelivered(message!)).toBe(false);
+    expect(factory.create({ ...owner, owner: { kind: 'personaGuest', personaId: 'jill' } }).wasSavedRefDelivered(message!)).toBe(false);
+  });
+
   it('proves the live rows in a partially fitted page and no later row from the same search', async () => {
     const { session, factory, controller } = wire(corpus);
     const chapter = 'Aster opened the observatory shutters and made a note beside the star chart.';

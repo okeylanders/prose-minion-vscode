@@ -26,6 +26,7 @@ import { workshopEditOfferGroupLabel } from '@hooks/domain/workshop/editOffers/w
 import { isWorkshopReactableTurn } from '@shared/constants/workshopReactions';
 import { type WorkshopReactionControls, WorkshopTurnReactionCorner } from '../reactions/WorkshopTurnReactions';
 import { WorkshopEditOfferChip, type WorkshopEditOfferControls } from './WorkshopEditOfferChip';
+import { workshopSavedSessionChipParts, type WorkshopSavedSessionOpenControls } from './WorkshopSavedSessionChip';
 
 const WRITER = { kind: 'writer' } as const;
 
@@ -39,11 +40,15 @@ export interface WorkshopTurnFootProps {
   widgetChip?: React.ReactNode;
   /** The reaction corner's controls; the corner is composed unchanged. */
   reactions?: WorkshopReactionControls;
+  /** A persona's saved-session link (ADR 2026-12-04 D13): absent, no chip is drawn. */
+  savedSessionOpen?: WorkshopSavedSessionOpenControls;
   wholeReplyReactionsOnly?: boolean;
 }
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers, widgetChip, reactions, onHighlightAction, roomSearchNavigation, wholeReplyReactionsOnly = false }) => {
+export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({
+  turn, offers, widgetChip, reactions, onHighlightAction, roomSearchNavigation, savedSessionOpen, wholeReplyReactionsOnly = false
+}) => {
   // Fixes, then rewrites, whatever order the reply declared them in (U1; PR #253 N1).
   const editOffers = offers && turn.personaLabel
     ? [...(turn.editOffers ?? [])].sort((left, right) =>
@@ -53,10 +58,13 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
   const summary = turn.highlightSummary;
   const goTo = turn.goToTurn;
   const canGoTo = goTo && roomSearchNavigation?.canJump(goTo.ref);
-  const hasOffers = !!goTo || editOffers.length > 0 || !!widgetChip || (!!summary && !!onHighlightAction);
+  // A saved session's link: a chip in Go to message's place, and its line under the row (#70's design).
+  const saved = savedSessionOpen ? workshopSavedSessionChipParts(turn, savedSessionOpen) : undefined;
+  const hasOffers = !!goTo || !!saved || editOffers.length > 0 || !!widgetChip || (!!summary && !!onHighlightAction);
   const cornerDrawn = !!reactions && ((!wholeReplyReactionsOnly && isWorkshopReactableTurn(turn, WRITER))
     || reactions.reactionsOf(turn.id).some(reaction => reaction.part === undefined));
   return (
+    <>
     <div className={`pm-ws-turn-foot${hasOffers || cornerDrawn ? '' : ' pm-ws-turn-foot-bare'}`}>
       {hasOffers && (
         <div className="pm-ws-turn-offers">
@@ -102,10 +110,13 @@ export const WorkshopTurnFoot: React.FC<WorkshopTurnFootProps> = ({ turn, offers
               <Icon name="link" size={12} /> Go to message
             </button>
           )}
+          {saved?.chip}
           {widgetChip}
         </div>
       )}
       {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} wholeReplyOnly={wholeReplyReactionsOnly} />}
     </div>
+    {saved?.note}
+    </>
   );
 };

@@ -55,3 +55,30 @@ node docs/pr-reviews/evidence/workshop-trailer-repair/slice-2-harness.js \
   apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-trailer-repair
 ```
 
+
+## Slice 4: a persona opens a saved session (#70)
+
+Harness: [`slice-4-harness.js`](slice-4-harness.js). The chip is the
+footer's own, in Go to message's place; every capture is the built bundle
+with the saved list answered, so the chip names its session's title.
+
+| Capture | What it shows |
+|---|---|
+| `slice-4-{dark,light}-{1240,760}.png` | The full tab: Jill's reply ends with **Open "alice-ch3.md - The Rabbit's watch runs ba…" in a new tab · at this message**; the title is cut at 34ch (the design's frame 1) |
+| `slice-4-{dark,light}-opening.png` | After pressing it by keyboard: dashed, a dot, "Opening …", and focus stays on the chip (frame 3) |
+| `slice-4-{dark,light}-opened.png` | The answer `opened`: a check, and "Opened in a new tab, at the message." under the row (frame 4) |
+| `slice-4-{dark,light}-turn-gone.png` | The answer `turn-gone`: the amber line with the alert icon (frame 4) |
+| `slice-4-{dark,light}-gone.png` | The answer `session-gone`: the chip stays focusable (`aria-disabled`), described by "This saved session no longer exists." (frame 7) |
+| `slice-4-{dark,light}-landing.png` | The destination tab sent a landing on a message no longer there: the toast (frame 6) |
+
+Measured: the thread never scrolls sideways; the press posts only
+`{ requestId, roomRevision, turnId }`, never a session id; focus stays on
+the chip while it opens; the gone chip's `aria-describedby` names its line.
+
+To reproduce:
+
+```sh
+npm ci && npm run build
+node docs/pr-reviews/evidence/workshop-trailer-repair/slice-4-harness.js \
+  apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-trailer-repair
+```

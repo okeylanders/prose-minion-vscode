@@ -28,10 +28,7 @@ import { searchWorkshopRoom, type WorkshopRoomSearchRequest } from './WorkshopRe
 import type { LogSink } from '@/platform';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import {
-  WorkshopRecallDocumentCache,
-  WorkshopRecallDocumentCacheLimits
-} from '@/application/services/workshop/recall/WorkshopRecallDocumentCache';
+import { WorkshopRecallDocumentCache, WorkshopRecallDocumentCacheLimits } from '@/application/services/workshop/recall/WorkshopRecallDocumentCache';
 import { loadWorkshopTodoDocuments, type WorkshopRecallTodoCorpus } from '@/application/services/workshop/recall/WorkshopRecallTodoCorpus';
 import { throwIfRecallAborted, WorkshopRecallDocumentLoader } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
 import { WorkshopRecallOpenScope, WorkshopRecallScopeGate } from '@/application/services/workshop/recall/WorkshopRecallScopeGate';
@@ -42,11 +39,9 @@ import type {
   WorkshopRecallSessionPage
 } from '@/application/services/workshop/recall/WorkshopRecallBookmarkPage';
 import { WorkshopRecallSavedTurn, workshopRecallSavedTurn } from '@/application/services/workshop/recall/WorkshopRecallSavedTurn';
+import { type WorkshopRecallSavedSession, workshopRecallSavedSession } from '@/application/services/workshop/recall/WorkshopRecallSavedSession';
 import { WORKSHOP_BOOKMARK_BROWSER_LIMITS } from '@shared/constants/workshopBookmarkBrowser';
-import {
-  parseWorkshopRecallQuery,
-  searchWorkshopRecallDocuments
-} from '@/application/services/workshop/recall/WorkshopTranscriptRecallSearch';
+import { parseWorkshopRecallQuery, searchWorkshopRecallDocuments } from '@/application/services/workshop/recall/WorkshopTranscriptRecallSearch';
 import {
   catalogSession,
   matchedSessions,
@@ -58,19 +53,13 @@ import {
   todoCandidates,
   withParticipant
 } from '@/application/services/workshop/recall/WorkshopRecallCorpusSelection';
-import type {
-  WorkshopLiveRoomBookmarkRead,
-  WorkshopLiveRoomBookmarks
-} from '@/application/services/workshop/recall/WorkshopLiveRoomBookmarks';
+import type { WorkshopLiveRoomBookmarkRead, WorkshopLiveRoomBookmarks } from '@/application/services/workshop/recall/WorkshopLiveRoomBookmarks';
 import {
   listWorkshopRecallBookmarks,
   readWorkshopRecallBookmark,
   workshopRecallBookmarksLogLine
 } from '@/application/services/workshop/recall/WorkshopRecallBookmarkQuery';
-import type {
-  WorkshopRecallBookmarksRequest,
-  WorkshopRecallBookmarksResult
-} from '@/application/services/workshop/recall/WorkshopRecallBookmarkResults';
+import type { WorkshopRecallBookmarksRequest, WorkshopRecallBookmarksResult } from '@/application/services/workshop/recall/WorkshopRecallBookmarkResults';
 import type {
   WorkshopRecallCatalogResult,
   WorkshopRecallReadRequest,
@@ -475,6 +464,12 @@ export class WorkshopTranscriptRecallService {
       this.log(`saved-turn outcome=${result.kind}`);
       return result;
     });
+  }
+
+  /** A go-to link's saved session, and its turn when named (ADR 2026-12-04 D12, D13): an exact read, as `savedTurn`'s. */
+  savedSession(sessionId: string, turnId: string | undefined, signal?: AbortSignal): Promise<WorkshopRecallSavedSession | WorkshopRecallUnavailable> {
+    return this.gate.open(signal, async () => undefined, (scope) =>
+      workshopRecallSavedSession(sessionId, turnId, scope.liveSessionId, (id) => this.loader.readDocument(id, scope, signal)));
   }
 
   /** Open the scope, list the corpus, and run `work` over it (WorkshopRecallScopeGate's rule). */

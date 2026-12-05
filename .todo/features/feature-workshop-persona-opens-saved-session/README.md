@@ -1,7 +1,7 @@
 # Feature #70: A Persona Opens a Saved Session in a New Tab, at a Message
 
 **Date Identified:** 2026-12-04
-**Status:** Decided; planned in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`), after #71. Small to medium. O1–O5 decided as written (Okey, 2026-12-04). Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
+**Status:** Built in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`, slice 4; ADR 2026-12-04 D12, D13). Decided; planned after #71. Small to medium. O1–O5 decided as written (Okey, 2026-12-04). Builds on round three's slice 12 (`<prose-minion-go-to-turn>`, now in `release/v2.18.0`).
 **Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Leans decided (Okey, 2026-12-04):** "yes on all": O2, O3, O4 and O5 as written below.
 **Priority:** Medium
@@ -44,10 +44,10 @@
 
 ## Completion criteria
 
-- [ ] A saved ref on the trailer draws the control; pressing it opens a new tab, or reveals the owner, at the turn (tests).
-- [ ] A bad or guessed ref is dropped and counted, with no control (tests).
-- [ ] The prompt teaches both ref kinds; a sync test decodes every taught form.
-- [ ] Help and `AGENTS.md`.
+- [x] A saved ref on the trailer draws the control; pressing it opens a new tab, or reveals the owner, at the turn (tests: `WorkshopSavedSessionChip.test.tsx`, `WorkshopSavedSessionOpenHandler.test.ts`, `WorkshopSavedSessionOpening.test.ts`, `useWorkshopSavedSessionOpen.test.ts`).
+- [x] A bad or guessed ref is dropped and counted, with no control (tests: `WorkshopReplySavedGoTo.test.ts`, `WorkshopDeliveredSavedRefs.test.ts`).
+- [x] The prompt teaches both ref kinds; a sync test decodes every taught form (`transcriptRecallPromptSync.test.ts`).
+- [x] Help ("Open a saved session a persona points to") and `AGENTS.md` (**Workshop Session Recall**, **Workshop tab ownership**, **Workshop Earlier Turns**).
 
 ## Related files
 

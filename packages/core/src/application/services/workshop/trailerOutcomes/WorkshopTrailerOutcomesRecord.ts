@@ -66,7 +66,7 @@ export interface WorkshopTrailerOutcomesInput {
     readonly patterns: { readonly kept: number; readonly unmatched: number; readonly incomplete: number; readonly refused: number };
   };
   /** Paid-search request frames, counted separately by kind. */
-  readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[] };
+  readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[]; readonly saved?: boolean };
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
@@ -107,7 +107,8 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
   const hasCategorySearch = categorySearch.cards > 0 || categorySearch.dropped.length > 0;
   const goTo = input.goTo && {
     kept: input.goTo.kept,
-    dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS)
+    dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
+    ...(input.goTo.saved ? { saved: true as const } : {})
   };
   if (!goTo && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
     return undefined;

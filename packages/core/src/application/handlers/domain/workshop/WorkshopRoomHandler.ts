@@ -369,7 +369,8 @@ export class WorkshopRoomHandler {
     private readonly workshopHighlights?: WorkshopHighlightEditor,
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
-    private readonly prepareModel?: (id: string) => Promise<void> | undefined
+    private readonly prepareModel?: (id: string) => Promise<void> | undefined,
+    openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -406,7 +407,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch,
+        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },
@@ -941,7 +942,9 @@ export class WorkshopRoomHandler {
             principal: { kind: 'personaGuest', personaId },
             roomRevision: joinRoomRevision,
             liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
-            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref)
+            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref),
+            wasSavedDelivered: ref => guestCapability.wasSavedRefDelivered(ref),
+            saved: await this.sliceComposition.replySavedGoTo(result.content, ref => guestCapability.wasSavedRefDelivered(ref), controller.signal)
           },
           memory: replyMemory,
           memoryAutoSave: memoryAutoSave.hand,
@@ -1576,7 +1579,9 @@ export class WorkshopRoomHandler {
           principal: participantOwner,
           roomRevision: messageRoomRevision,
           liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
-          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref)
+          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref),
+          wasSavedDelivered: ref => participantCapability.wasSavedRefDelivered(ref),
+          saved: await this.sliceComposition.replySavedGoTo(result.content, ref => participantCapability.wasSavedRefDelivered(ref), controller.signal)
         } : undefined,
         memory: replyMemory,
         memoryAutoSave: memoryAutoSave.hand,

@@ -72,6 +72,8 @@ import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
 import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
+import { useWorkshopSavedSessionOpen } from '@hooks/domain/workshop/useWorkshopSavedSessionOpen';
+import { WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST } from '@utils/workshop/workshopSavedSessionOpenView';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -1244,6 +1246,39 @@ export const WorkshopApp: React.FC = () => {
     return false;
   }, [threadTurns, scrollToTurn, noteMovement, cancelEarlierJump, loadEarlierThrough]);
   revealTurnRef.current = (turnId: string, part?: number) => { jumpToTodoSource(turnId, undefined, part); };
+  // A persona's saved-session link (ADR 2026-12-04 D13): the chip's press and answer, and this tab's landing.
+  const savedSessionOpen = useWorkshopSavedSessionOpen({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  const savedSessionTitles = React.useMemo(
+    () => new Map(workshopSessions.savedSessionSummaries.map((summary) => [summary.sessionId, summary.title])),
+    [workshopSessions.savedSessionSummaries]
+  );
+  const savedSessionControls = React.useMemo(() => ({
+    titleOf: (sessionId: string) => savedSessionTitles.get(sessionId),
+    opening: savedSessionOpen.opening, results: savedSessionOpen.results, open: savedSessionOpen.open
+  }), [savedSessionTitles, savedSessionOpen.opening, savedSessionOpen.results, savedSessionOpen.open]);
+  // A link to this tab's own session moves the thread to its message, through the same jump (`this-room`).
+  const scrolledForPress = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    for (const [turnId, result] of savedSessionOpen.results) {
+      if (result.outcome !== 'this-room' || scrolledForPress.current.has(result.requestId)) { continue; }
+      scrolledForPress.current.add(result.requestId);
+      const target = threadTurns.find((turn) => turn.id === turnId)?.goToSavedSession?.turnId;
+      if (target) { jumpToTodoSource(target); }
+    }
+  }, [savedSessionOpen.results, threadTurns, jumpToTodoSource]);
+  // This tab is the destination: a turn walks the Earlier Turns jump and takes focus; a gone one opens at the end.
+  const { readyLanding, consumeLanding } = savedSessionOpen;
+  React.useEffect(() => {
+    if (!readyLanding) { return; }
+    consumeLanding();
+    if (readyLanding.kind === 'turn') {
+      jumpToTodoSource(readyLanding.turnId);
+      return;
+    }
+    const last = threadTurns[threadTurns.length - 1];
+    if (last) { scrollToTurn(last.id, undefined, false); }
+    showToast({ message: WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, icon: 'alert' });
+  }, [readyLanding, consumeLanding, jumpToTodoSource, scrollToTurn, threadTurns, showToast]);
   const savedScreenOpenAt = useWorkshopBookmarkOpenAt({
     roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
     sessionConfirm,
@@ -1660,6 +1695,7 @@ export const WorkshopApp: React.FC = () => {
 
           <WorkshopThread
             roomSearchNavigation={roomSearchNavigation}
+            savedSessionOpen={savedSessionControls}
             findRootRef={threadRef}
             findMatches={find.open ? { query: find.query, hits: find.hits, current: find.current } : undefined}
             hiddenTurns={workshop.hiddenTurns}

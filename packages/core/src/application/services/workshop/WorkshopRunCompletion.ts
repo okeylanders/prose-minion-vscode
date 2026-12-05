@@ -67,6 +67,7 @@ import {
 } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import { settleWorkshopReplyGoTo, type WorkshopReplyGoToContext } from './WorkshopReplyGoTo';
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
@@ -278,7 +279,10 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     ...locations.logs, ...passageSearch.logs, ...categorySearch.logs]) {
     input.log(`${line} (${label})`);
   }
-  const goTo = controls.goTo && settleWorkshopReplyGoTo(controls.goTo, input.goTo, session);
+  // A saved ref's read is used only for the reply it was read from (ADR 2026-12-04 D12).
+  const goToContext = input.goTo && { ...input.goTo, saved: input.goTo.saved?.reply === result.content ? input.goTo.saved : undefined };
+  const goTo = controls.goTo && settleWorkshopReplyGoTo(controls.goTo, goToContext, session);
+  const goToSaved = controls.goTo?.ref !== undefined && parseWorkshopSavedTurnRef(controls.goTo.ref) !== undefined;
   const reply = controls.rest;
   const actionableFindings = inspectWorkshopActionableFindings(reply);
   if (actionableFindings.outcome !== 'absent') {
@@ -341,7 +345,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // The bubble names only what landed (#71 H7): each kind from its own settlement, the counts the outcomes record
   // carries, never the frames found. Whether the host writes the line at all still reads the frames found above.
   const kinds = {
-    goTo: !!goTo?.target,
+    goTo: !!(goTo?.target || goTo?.savedTarget),
+    goToSaved: !!goTo?.savedTarget,
     highlights: keepsHighlights,
     memory: memory.proposals.length > 0,
     fileEdits: fileEdits.proposals.length > 0,
@@ -397,7 +402,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       fileEdits: { proposals: fileEdits.proposals, drops: fileEdits.drops },
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
-      goTo: goTo && { kept: goTo.target ? 1 : 0, drops: goTo.drops },
+      goTo: goTo && { kept: goTo.target || goTo.savedTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
@@ -409,7 +414,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     result.inferenceCalls,
     hostWritesDisplay ? undefined : parts.replyPartStarts,
     { request: categorySearch.card, delivery: input.categorySearchDelivery },
-    goTo?.target
+    goTo?.target,
+    goTo?.savedTarget
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {

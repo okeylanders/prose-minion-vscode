@@ -1,3 +1,4 @@
+import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
 import { readWorkshopScansionPath, type WorkshopScansionFiles } from './WorkshopScansionPath';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
@@ -336,6 +337,15 @@ export class WorkshopPersonaCapability implements AgentCapability<
     return this.recallCapability.wasCurrentSearchRefDelivered(ref) || this.session.readRoomLedger().some(({ capability }) =>
       capability?.operation === 'transcript.search' && capability.requestedByPersonaId === this.turn.personaId
       && sameParticipantPrincipal(capability.invokedBy, this.turn.owner) && deliveredLiveSearchRefs(capability).includes(ref));
+  }
+
+  /** A saved session's ref delivered to this same participant by a recall result (ADR 2026-12-04 D12, O4). */
+  wasSavedRefDelivered(ref: string): boolean {
+    if (this.turn.signal.aborted || this.session.readRoomRevision() !== this.roomRevision) { return false; }
+    return this.recallCapability.wasSavedRefDelivered(ref) || this.session.readRoomLedger().some(({ capability }) =>
+      capability !== undefined && capability.requestedByPersonaId === this.turn.personaId
+      && sameParticipantPrincipal(capability.invokedBy, this.turn.owner)
+      && workshopSavedRefDelivered(ref, workshopDeliveredSavedRefs(capability.operation, capability)));
   }
 
   async appendContract(userMessage: string): Promise<string> {

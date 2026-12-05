@@ -174,6 +174,8 @@ export interface WorkshopTrailerKinds {
   readonly categorySearch?: boolean;
   readonly highlights?: boolean;
   readonly goTo?: boolean;
+  /** The go-to link that landed names a saved session (ADR 2026-12-04 D12). */
+  readonly goToSaved?: boolean;
 }
 
 /** The same, for a reply that was only a context-paths proposal (ADR 2026-11-19 D27). */
@@ -190,8 +192,9 @@ const REACTION_OBJECT = "the writer's message";
  */
 export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): string {
   if (kinds.goTo) {
-    const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false });
-    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? 'Pointed to a message.' : `${others.slice(0, -1)}, and pointed to a message.`;
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false, goToSaved: false });
+    const pointed = kinds.goToSaved ? 'pointed to a saved session' : 'pointed to a message';
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? `P${pointed.slice(1)}.` : `${others.slice(0, -1)}, and ${pointed}.`;
   }
   if (kinds.highlights) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, highlights: false });

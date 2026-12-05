@@ -33,7 +33,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'room-changed': 'it pointed into a different conversation',
   'turn-not-found': 'the message is no longer here',
   'not-visible': "it pointed to a message that persona can't see",
-  'not-delivered': "it used a link that didn't come from a search result",
+  'not-delivered': "it used a link that didn't come from a search or recall result",
   malformed: MALFORMED,
   misplaced: MISPLACED,
   duplicate: 'it repeated another in the same reply',
@@ -54,6 +54,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'session-not-found': "it named a saved session that isn't there",
   'session-unreadable': "the session it named couldn't be read, or must be opened first",
   'sessions-unavailable': "saved sessions couldn't be reached just then",
+  'ambiguous-session': 'more than one saved session file has the id it named',
   'todo-not-found': "it named a to-do that isn't in that session",
   'todo-not-open': "the to-do it named isn't open",
   'nothing-kept': 'none of its patterns was safe and found a file',
@@ -107,6 +108,9 @@ const KIND_WORDS: Readonly<Record<WorkshopTrailerWarningKind, KindWords>> = Obje
   'go-to': { one: 'link to a message', many: 'links to messages', failed: "couldn't be shown" },
   highlights: { one: 'highlights', many: 'highlights', failed: "couldn't be placed" }
 });
+
+/** A go-to link that named a saved session (ADR 2026-12-04 D12; #70's design). */
+const SAVED_SESSION_LINK_WORDS: KindWords = { one: 'link to a saved session', many: 'links to saved sessions', failed: "couldn't be shown" };
 
 /** A memory side whose every drop is a change's reason reads as a change to a note (the design). */
 const MEMORY_CHANGE_WORDS: KindWords = { one: 'change to a memory note', many: 'changes to memory notes', failed: "couldn't be shown" };
@@ -194,6 +198,9 @@ function reasonsOf(row: WorkshopTrailerWarningRow): string {
 function kindWords(row: WorkshopTrailerWarningRow): KindWords {
   if (row.kind === 'memory' && row.reasons.every(({ reason }) => MEMORY_CHANGE_REASONS.has(reason))) {
     return MEMORY_CHANGE_WORDS;
+  }
+  if (row.kind === 'go-to' && row.saved) {
+    return SAVED_SESSION_LINK_WORDS;
   }
   return KIND_WORDS[row.kind];
 }

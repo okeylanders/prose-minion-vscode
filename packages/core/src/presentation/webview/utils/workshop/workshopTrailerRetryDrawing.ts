@@ -78,7 +78,10 @@ export function workshopTrailerRetryDisplayTurn(root: WorkshopTurn, merged: read
     ...rest,
     ...(usage ? { usage } : {}),
     ...(calls.length > 0 ? { inferenceCalls: calls } : {}),
-    ...(root.goToTurn || !latest.goToTurn ? {} : { goToTurn: latest.goToTurn }),
+    // One link a reply: the root's own, else the latest answer's (a saved session's too, ADR 2026-12-04 D13).
+    ...(root.goToTurn || root.goToSavedSession ? {}
+      : latest.goToTurn ? { goToTurn: latest.goToTurn }
+        : latest.goToSavedSession ? { goToSavedSession: latest.goToSavedSession } : {}),
     ...(latest.trailerWarning ? { trailerWarning: { ...latest.trailerWarning, again: true } } : {})
   };
 }
