@@ -217,17 +217,6 @@ export const WORKSHOP_WIDGET_CATALOG: readonly WorkshopWidgetGroupDescriptor[] =
     description: 'Durable records — they outlive the session and every one-shot around them.',
     items: [
       {
-        id: 'decisions',
-        label: 'Decisions',
-        rail: 'resource',
-        railLabel: 'resource',
-        group: 'Resources',
-        tag: 'concept',
-        lifecycleNote: RESOURCE_LIFECYCLE,
-        blurb: 'Append-only decision record; a deterministic scan assembles the running list.',
-        live: false
-      },
-      {
         id: 'scratch-pad',
         label: 'Project Scratch Pad',
         rail: 'resource',

@@ -40,6 +40,7 @@ import type { WorkshopReadInRecordLookup } from '@handlers/domain/workshop/Works
 import type { WorkshopProjectMemoryWritePort } from '@handlers/domain/workshop/WorkshopProjectMemoryHandler';
 import type { WorkshopProjectMemoryManagerPort } from '@handlers/domain/workshop/WorkshopProjectMemoryManagerHandler';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
+import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
 import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
 import type { WorkshopSessionDraftHelper } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
@@ -165,6 +166,8 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopBookmarkHandler'
   | 'WorkshopReactionHandler'
   | 'WorkshopBookmarkBrowserHandler'
+  | 'WorkshopTodoBrowserHandler'
+  | 'WorkshopReactionBrowserHandler'
   | 'WorkshopProjectMemoryHandler'
   | 'WorkshopSavedTurnMemoryHandler'
   | 'WorkshopProjectMemoryManagerHandler'
@@ -240,6 +243,8 @@ export interface WorkshopSliceCompositionDependencies {
   selectedText: WorkshopSelectedTextSnapshotsPort;
   /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in extension.ts. */
   savedSessionTodos?: WorkshopSavedSessionTodos;
+  /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms, built in extension.ts. */
+  savedScreens?: WorkshopSavedScreenPorts;
   /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings, built in extension.ts. */
   locationsProposals?: WorkshopLocationsProposalPorts;
   /** A persona's passage search (ADR 2026-11-20 D20): the one engine, the listing and the report file, built in extension.ts. */

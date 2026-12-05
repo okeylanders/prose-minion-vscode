@@ -40,23 +40,23 @@ describe('WorkshopTodoList', () => {
       />
     );
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Mark task complete' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mark to-do complete' })[0]);
     expect(onAction).toHaveBeenCalledWith({ action: 'complete', todoId: 'todo-1' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit task' })[0]);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit task text' }), {
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit to-do' })[0]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit to-do text' }), {
       target: { value: 'Clarify the cup continuity.' }
     });
-    expect(screen.getByRole('button', { name: 'Save task' })).toBeTruthy();
-    fireEvent.submit(screen.getByRole('textbox', { name: 'Edit task text' }).closest('form')!);
+    expect(screen.getByRole('button', { name: 'Save to-do' })).toBeTruthy();
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Edit to-do text' }).closest('form')!);
     expect(onAction).toHaveBeenCalledWith({
       action: 'edit',
       todoId: 'todo-1',
       text: 'Clarify the cup continuity.'
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss task' })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Move task down' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dismiss to-do' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move to-do down' })[0]);
     fireEvent.click(screen.getAllByText(/Continuity · excerpt v1/)[0]);
     expect(onAction).toHaveBeenCalledWith({ action: 'dismiss', todoId: 'todo-1' });
     expect(onAction).toHaveBeenCalledWith({
@@ -74,7 +74,7 @@ describe('WorkshopTodoList', () => {
       />
     );
     expect(screen.getByText(/stale/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reopen task' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reopen to-do' })).toBeTruthy();
   });
 
   it('keeps host provenance and declared priority visible', () => {

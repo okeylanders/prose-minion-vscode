@@ -39,6 +39,23 @@ export interface SavedItemRowControls {
   keepButton: (element: HTMLButtonElement | null) => void;
 }
 
+/** A read-only row's controls: nothing renames or deletes (the To-dos and Reactions tabs). */
+export const SAVED_ITEM_ROW_READ_ONLY_CONTROLS: SavedItemRowControls = Object.freeze({
+  editing: false,
+  renameDraft: '',
+  confirmingDelete: false,
+  beginRename: () => undefined,
+  changeRenameDraft: () => undefined,
+  commitRename: () => true,
+  cancelRename: () => undefined,
+  beginDelete: () => undefined,
+  acceptDelete: () => undefined,
+  cancelDelete: () => undefined,
+  renameButton: () => undefined,
+  deleteButton: () => undefined,
+  keepButton: () => undefined
+});
+
 export interface SavedItemRowProps {
   title: string;
   /** The Workshop's autosaved room: highlighted, no rename or delete, and the tab's own primary action. */
