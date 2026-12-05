@@ -1,7 +1,7 @@
 # Tech debt: Passage Search reads fail without a retry, and the skipped files aren't named
 
 **Date:** 2026-12-01
-**Status:** Open. Astra builds it in its own thread from [kickoff-prompt.md](kickoff-prompt.md) (Okey, 2026-12-01): one sprint, `sprint/passage-search-reliability`, with its PR into `release/v2.18.0` through the release reviewer loop.
+**Status:** Resolved by [PR #347](https://github.com/okeylanders/prose-minion-vscode/pull/347) on merge into `release/v2.18.0`. The [kickoff](kickoff-prompt.md) records the scope and release gate.
 **Priority:** Medium
 **Found in:** the thread "Files dropping on read timeout" (2026-12-01). A search's card read "ended complete, 13 failed" out of 22 reads. That thread wrote the build prompt, kept here as [kickoff-prompt.md](kickoff-prompt.md), with a new header for the release branch.
 
@@ -31,10 +31,10 @@ Amend ADR 2026-11-20 first. Retries change what `calls.dispatched` means, so say
 
 ## Completion criteria
 
-- [ ] A run with throttled calls retries them and finishes with none failed, in a test with a mocked transport.
-- [ ] Every file that wasn't fully searched is named, with its reason, in the sidebar report, the card and the directive. Logs carry counts only.
-- [ ] "Retry failed reads" re-runs only the missing chunks, after showing their price.
-- [ ] The help and AGENTS.md's Passage Search sections are updated.
+- [x] A run with throttled calls retries them and finishes with none failed, in a test with a mocked transport.
+- [x] Every file that wasn't fully searched is named, with its reason, in the sidebar report, the card and the directive. Logs carry counts only.
+- [x] "Retry failed reads" re-runs only the missing chunks, after showing their price.
+- [x] The help and AGENTS.md's Passage Search sections are updated.
 
 ## Related files
 

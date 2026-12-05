@@ -51,6 +51,8 @@ elsewhere.
 | Priority | Item | Status |
 |---|---|---|
 | Medium | [Settings integration tests](2025-11-06-settings-integration-tests.md) | Deferred |
+| Low | [Cadence sidebar focus and blocked-start status (G-1–G-4)](2026-12-02-cadence-sidebar-focus-and-status.md) | Deferred |
+| Low | [Cadence Listen: straight single quotes in report sections fail closed](2026-12-03-cadence-report-straight-single-quotes.md) | Open |
 | Low | [Large-file responsibility review](2025-11-19-large-file-review-needed.md) | Deferred |
 | Low | [AIResourceOrchestrator loop duplication](2025-11-25-ai-resource-orchestrator-loop-duplication.md) | Identified |
 | Medium | [Streaming lifecycle duplication](2025-12-05-streaming-hook-duplication.md) | Identified |
@@ -127,6 +129,7 @@ elsewhere.
 | Low | [Bound the session catalog's summary lines when the room's window is unknown](2026-12-04-recall-catalog-summary-without-window.md) (PR #406 P3-6) | Identified |
 | Low | [A branch's Changes performed counts the source's records](2026-12-04-session-changes-after-branch.md) (PR #406 P3-7) | Identified |
 | Low | [A number that looks like a year drops the whole session draft](2026-12-04-session-draft-year-rule-drops-topics.md) (PR #414 P3-1) | Identified |
+| Low | [The repair skeleton's refill matches dropped placeholders to new names by count, not by field](2026-12-05-repair-skeleton-refill-binds-names-by-count.md) (PR #417, Astra re-review P3) | Identified |
 | Low | [The To-dos screen calls two refusals "busy" that are not](2026-12-04-todo-screen-unavailable-reads-as-busy.md) (PR #405 F4) | Identified |
 | Low | [The to-do search can decode legacy session files past its 500-file listing](2026-12-04-workshop-todo-legacy-overflow-identities.md) (release review R9-1) | Deferred to 2.19 (lane D2's assessment, 2026-12-05) |
 | Low | [The Metrics chapter table doesn't escape `|` in a chapter's label](2026-12-04-metrics-chapter-label-pipes.md) (release review of #410, P3-1) | Identified |

@@ -1,7 +1,7 @@
 # Feature #57: A "Searched" Well Beside "Read In"
 
 **Date Identified:** 2026-12-01
-**Status:** Idea, decided (Okey, 2026-12-01: Ada's leans on S1–S4). Small to medium.
+**Status:** Done: in `release/v2.18.0` (release PR #397, merge 6c58e35), lane C of the 2.18 bundle. Built in the [epic](../../epics/epic-workshop-searched-well-2026-12-04/README.md) (slice 1). Decided by Okey, 2026-12-01 (S1–S4).
 **Epic:** [epic-workshop-searched-well-2026-12-04](../../epics/epic-workshop-searched-well-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Merged:** into `release/v2.18.0` on 2026-12-04, PR #397 (merge `6c58e35`), APPROVED at `5a2962f`. Measures stay a later step (S1).
 **Priority:** Low
@@ -36,12 +36,12 @@
 
 ## Completion criteria
 
-- [ ] A Searched well under Read in lists each Passage Search, Category Search and session search a persona ran, in time order, with kind, a one-line ask, when, by whom and counts (tests).
-- [ ] A card left un-run doesn't appear; file and catalog searches never do (tests).
-- [ ] Pressing a row reaches its card or turn (test).
-- [ ] It's read from the ledger, with no new session field. An older session shows its searches (test with a pre-feature fixture).
+- [x] A Searched well under Read in lists each Passage Search, Category Search and session search a persona ran, in time order, with kind, a one-line ask, when, by whom and counts (tests).
+- [x] A card left un-run doesn't appear; file and catalog searches never do (tests).
+- [x] Pressing a row reaches its card or turn (test).
+- [x] It's read from the ledger, with no new session field. An older session shows its searches (test with a pre-feature fixture).
 - [ ] Measures join it only as a second step, once the well has proved useful.
-- [ ] The help section describes the well.
+- [x] The help section describes the well.
 
 ## Related files
 

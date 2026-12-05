@@ -1,7 +1,7 @@
 # Feature #71: A Dropped Trailer Shows in the Thread, and the Helper Repairs Failed Requests
 
 **Date Identified:** 2026-12-04
-**Status:** Decided; building in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`). H7 merged into `release/v2.18.0` through PR #383 (2026-12-04, merge `4145778`). Medium. H1a, H1b, the trailer warning's shape and H2–H10 decided by Okey on 2026-12-04; H3 leaves room for a confidence-scored auto-send later, and slice 3 (H5) is deferred until after the live pass. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
+**Status:** Built in the 2.18 bundle's lane B (`epic/workshop-trailer-repair`, slices 1–3: PRs #401, #408, #413; ADR 2026-12-04 D1–D10); in `release/v2.18.0` through release PR #417 (merge 4cf5e96); slice 3 (H5) deferred to a [follow-up](../feature-helper-persona-asks-repair/README.md). H7 merged into `release/v2.18.0` through PR #383 (2026-12-04, merge `4145778`). Medium. H1a, H1b, the trailer warning's shape and H2–H10 decided by Okey on 2026-12-04; H3 leaves room for a confidence-scored auto-send later, and slice 3 (H5) is deferred until after the live pass. One more helper policy (ADR 2026-11-05), one engine seam, and a third directed-run kind beside edit offers and results delivery.
 **Epic:** [epic-workshop-trailer-repair-2026-12-04](../../epics/epic-workshop-trailer-repair-2026-12-04/README.md) (2.18 bundle, 2026-12-04).
 **Leans decided (Okey, 2026-12-04):** "yes on all": H2–H10 as written below. **H3 keeps the door open:** "leave the door open for future auto bc we may give a confidence score back from helper agent then auto based on that". So the host doesn't run a suggestion in 2.18, but the design mustn't rule it out: the helper's reply format and the directed run should leave room for a later confidence score that could let the host send a high-confidence fix on its own. **Slice 3 (the persona asks, H5)** becomes a follow-up after the live pass, the orchestrator's lean, taken in the same yes.
 **Priority:** Medium. Okey has seen this in use with Passage Search: the persona says "I'm running the passage search now…" and nothing happens.
@@ -88,14 +88,15 @@
 
 ## Completion criteria
 
-- [ ] A reply of only dropped trailers reads "Replied without a message.", never a line claiming the request (tests).
-- [ ] A dropped trailer draws the warning with Try again and Dismiss, in host words; reactions don't warn (tests).
-- [ ] Try again asks the persona with the dropped frame, the reason, host names and a checked suggestion; an undecodable suggestion is never shown (tests).
-- [ ] A trailer-only retry lands in the original bubble and the asks don't draw; a retry with prose draws new bubbles; a second drop warns again (tests).
-- [ ] Misspelled trailer tags warn (tests).
-- [ ] A rejected call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form (tests).
-- [ ] The host never runs a suggestion (test). Logs carry kinds, reasons and counts only (test).
-- [ ] Help and `AGENTS.md`.
+- [x] A reply of only dropped trailers reads "Replied without a message.", never a line claiming the request (H7, PR #383: `WorkshopTrailersOnlyHostLine.test.ts`).
+- [x] A dropped trailer draws the warning with Try again and Dismiss, in host words; reactions don't warn (slices 1–2: `WorkshopTrailerWarningView.test.ts`, `WorkshopTrailerWarning.test.tsx`, `WorkshopTrailerWarningHandler.test.ts`).
+- [x] Try again asks the persona with the dropped frame, the reason, host names and a checked suggestion; an undecodable suggestion is never shown (slice 2: `WorkshopRoutes.trailerRetry.test.ts`, `WorkshopTrailerFrameHelperService.test.ts`, `WorkshopTrailerNearNames.test.ts`, `WorkshopRepairSkeleton.test.ts`).
+- [x] A trailer-only retry lands in the original bubble and the asks don't draw; a retry with prose draws new bubbles; a second drop warns again (slice 2: `workshopTrailerRetryDrawing.test.ts`).
+- [x] Misspelled trailer tags warn (slice 1: `workshopReplyTrailerFold.test.ts`).
+- [x] A rejected call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form (slice 3: `WorkshopCapabilityCorrection.test.ts`, `workshopTrailerForms.test.ts`).
+- [x] The host never runs a suggestion (slice 2's H3 test, slice 3's `AgentRunEngine.test.ts`). Logs carry kinds, reasons and counts only (`WorkshopTrailerFrameHelperService.test.ts`, `WorkshopCapabilityCorrection.test.ts`).
+- [x] Help ("When a persona's request doesn't go through", "Try again on a request") and `AGENTS.md` (**Workshop Trailer Outcomes**, **Workshop Native Tool Calls**, **Helper Agent**).
+- Slice 3 (H5, the persona asks) is deferred: [follow-up note](../feature-helper-persona-asks-repair/README.md).
 
 ## Related files
 
