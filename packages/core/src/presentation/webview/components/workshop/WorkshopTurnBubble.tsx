@@ -43,6 +43,7 @@ import { WorkshopTodoReceipt, type WorkshopTodoReceiptControls } from './todos/W
 import { WorkshopLocationsProposalCard, type WorkshopLocationsProposalControls } from './locations/WorkshopLocationsProposalCard';
 import { WorkshopPaidSearchCard, WorkshopPassageSearchResultsLine, type WorkshopPassageSearchControls } from './passageSearch/WorkshopPassageSearchCard';
 import { WorkshopTurnFoot } from './editOffers/WorkshopTurnFoot';
+import type { WorkshopSavedSessionOpenControls } from './editOffers/WorkshopSavedSessionChip';
 import type { WorkshopEditOfferControls } from './editOffers/WorkshopEditOfferChip';
 import { WorkshopEditOfferAnswerLine, WorkshopEditOfferRequestLine } from './editOffers/WorkshopEditOfferLines';
 import type { WorkshopFileEditControls } from './fileEdits/WorkshopFileEditCard';
@@ -132,6 +133,8 @@ interface WorkshopTurnBubbleProps {
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
   onHighlightAction?: WorkshopHighlightAction;
   roomSearchNavigation?: WorkshopRoomSearchNavigation;
+  /** A persona's saved-session link (ADR 2026-12-04 D13). */
+  savedSessionOpen?: WorkshopSavedSessionOpenControls;
   /** The reaction corner: its cluster and the "Add reaction" palette (ADR 2026-11-07 D8). */
   reactions?: WorkshopReactionControls;
   /** The footer's edit-offer chips, and the press's and answer's lines (ADR 2026-11-10 U1–U4). */
@@ -404,6 +407,7 @@ export const workshopPrivateThreadLabel = (instrument: string): string => `Priva
 export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(({
   turn,
   roomSearchNavigation,
+  savedSessionOpen,
   writerName,
   quickActionToolId,
   quickActionsDisabled = false,
@@ -854,6 +858,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       </div>
       <WorkshopTurnFoot
         roomSearchNavigation={roomSearchNavigation}
+        savedSessionOpen={savedSessionOpen}
         onHighlightAction={onHighlightAction}
         turn={turn}
         offers={editOffers}

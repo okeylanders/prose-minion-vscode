@@ -124,3 +124,69 @@
 [data-pm-surface="workshop"] .pm-ws-file-edit-intent {
   margin-left: 0;
 }
+
+/* A persona's saved-session link (ADR 2026-12-04 D13; #70's design): the
+   footer's own chip, in Go to message's place. Its title is the one part
+   cut short in a narrow column. Tokens only, nothing above Chromium 114. */
+[data-pm-surface="workshop"] .pm-ws-open-session {
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session > svg {
+  flex: none;
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-open-session:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-title {
+  flex: 0 1 auto;
+  min-width: 5ch;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pm-text);
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-at {
+  flex: none;
+  color: var(--pm-muted);
+}
+/* Opening: the chip keeps its place and focus (the asked look of an offer). */
+[data-pm-surface="workshop"] .pm-ws-open-session.pm-ws-offer-asked > svg {
+  display: none;
+}
+/* Opened: the chip is now the way back to that tab. */
+[data-pm-surface="workshop"] .pm-ws-open-session-opened {
+  border-color: var(--pm-border);
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-opened > svg {
+  color: var(--pm-green);
+}
+/* Gone: still focusable, and its line says why. */
+[data-pm-surface="workshop"] .pm-ws-open-session[aria-disabled="true"]:not(.pm-ws-offer-asked) {
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session[aria-disabled="true"]:not(.pm-ws-offer-asked) > svg {
+  color: var(--pm-dim);
+}
+/* What the press came to: one quiet line under the footer row. */
+[data-pm-surface="workshop"] .pm-ws-open-session-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--pm-muted);
+  font: 11.5px/1.45 var(--pm-sans);
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-open-session-note-warn {
+  color: var(--pm-amber);
+}

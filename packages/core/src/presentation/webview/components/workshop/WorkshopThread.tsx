@@ -1,5 +1,6 @@
 /** Render completed Workshop history with sidecar-correlated affordances. */
 
+import type { WorkshopSavedSessionOpenControls } from './editOffers/WorkshopSavedSessionChip';
 import type { WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { workshopFindVisibleRanges, type WorkshopFindMatches } from '@utils/workshopFindHighlights';
 import type { WorkshopTurnMemoryControls } from './memory/WorkshopTurnMemory';
@@ -39,6 +40,8 @@ interface WorkshopThreadProps {
   findRootRef?: React.RefObject<HTMLElement>;
   findMatches?: WorkshopFindMatches;
   roomSearchNavigation?: WorkshopRoomSearchNavigation;
+  /** A persona's saved-session link (ADR 2026-12-04 D13). */
+  savedSessionOpen?: WorkshopSavedSessionOpenControls;
   turns: readonly WorkshopTurn[];
   /** Current display name for all writer turns, including the earlier pages. */
   writerName?: string;
@@ -126,6 +129,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   findRootRef,
   findMatches,
   roomSearchNavigation,
+  savedSessionOpen,
   turns,
   writerName,
   hiddenTurns = 0,
@@ -274,6 +278,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
             <WorkshopTurnBubble
               turn={turn}
               roomSearchNavigation={roomSearchNavigation}
+              savedSessionOpen={savedSessionOpen}
               writerName={turn.role === 'user' ? writerName : undefined}
               quickActionToolId={quickActionToolId}
               quickActionsDisabled={quickActionsDisabled || !ownsLiveSidecar}

@@ -25,6 +25,7 @@ import type { LogSink } from '@/platform';
 import {
   MessageType,
   WORKSHOP_SAVED_SESSION_OPEN_REFUSALS,
+  type WorkshopTurn,
   type WorkshopOpenSavedSessionMessage,
   type WorkshopOpenSavedSessionResultPayload,
   type WorkshopSavedSessionOpenOutcome,
@@ -41,7 +42,7 @@ export interface WorkshopSavedSessionOpenRoom {
 }
 
 export interface WorkshopSavedSessionOpenPorts {
-  readonly session: Pick<WorkshopSessionService, 'readRoomRevision' | 'readRoomTurn'>;
+  readonly session: Pick<WorkshopSessionService, 'readRoomRevision' | 'readRoomTurn' | 'readRoomLedger'>;
   readonly room: WorkshopSavedSessionOpenRoom;
   readonly read: Pick<WorkshopBookmarkBrowserPort, 'savedSession'>;
   /** Absent outside the Workshop panel: every press then answers `failed`. */
@@ -95,7 +96,7 @@ export class WorkshopSavedSessionOpenHandler {
     if (session.readRoomRevision() !== roomRevision) {
       return 'room-changed';
     }
-    const link = session.readRoomTurn(turnId)?.goToSavedSession;
+    const link = workshopSavedSessionLinkOf(session, turnId);
     if (!link) {
       return 'no-link';
     }
@@ -124,6 +125,39 @@ export class WorkshopSavedSessionOpenHandler {
       type: MessageType.WORKSHOP_OPEN_SAVED_SESSION_RESULT, source: 'extension.workshop', timestamp: Date.now(), payload
     })).then(() => undefined);
   }
+}
+
+/**
+ * The link a reply's chip opens: the reply's own, else that of the latest
+ * trailer-only retry answer drawn into its bubble (D6), found along the
+ * chain of `trailerRetryAnswer.sourceTurnId` back to this reply.
+ */
+export function workshopSavedSessionLinkOf(
+  session: Pick<WorkshopSessionService, 'readRoomTurn' | 'readRoomLedger'>,
+  turnId: string
+): NonNullable<WorkshopTurn['goToSavedSession']> | undefined {
+  const own = session.readRoomTurn(turnId);
+  if (!own || own.goToSavedSession) {
+    return own?.goToSavedSession;
+  }
+  const ledger = session.readRoomLedger();
+  const byId = new Map(ledger.map((turn) => [turn.id, turn]));
+  const rootOf = (turn: WorkshopTurn): string => {
+    let current = turn;
+    for (let steps = 0; current.trailerRetryAnswer?.trailersOnly && steps < ledger.length; steps++) {
+      const source = byId.get(current.trailerRetryAnswer.sourceTurnId);
+      if (!source) { break; }
+      current = source;
+    }
+    return current.id;
+  };
+  for (let index = ledger.length - 1; index >= 0; index--) {
+    const turn = ledger[index];
+    if (turn.goToSavedSession && turn.trailerRetryAnswer?.trailersOnly && rootOf(turn) === turnId) {
+      return turn.goToSavedSession;
+    }
+  }
+  return undefined;
 }
 
 /** A read's answer: open, or why no tab opens (the design's frame 7). */
