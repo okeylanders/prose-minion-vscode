@@ -82,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 33 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -110,6 +110,7 @@ packages/core/src/
 │               ├── WorkshopPassageSearchDelivery.ts # The results this window holds for its cards, and their delivery as a directed run (ADR 2026-11-20 D19a, D21)
 │               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 32nd; ADR 2026-12-04 D2)
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
+│               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -182,6 +183,7 @@ packages/core/src/
                 ├── findInChat.ts        # Find in Chat requests, matching turn IDs and counts
                 ├── editOffers.ts
                 ├── trailerWarning.ts    # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
+                ├── savedSessionOpen.ts  # A persona's saved-session link: the press, what it came to, a destination tab's landing (ADR 2026-12-04 D13)
                 ├── pinnedContext.ts
                 ├── widgets.ts
                 ├── standingDirectives.ts
@@ -971,7 +973,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 33 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):

@@ -284,6 +284,8 @@ export interface WorkshopSliceCompositionDependencies {
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string) => boolean;
+  /** A persona's saved-session link opened in a tab (ADR 2026-12-04 D13): the Workshop panel's port. */
+  openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'];
   outputChannel: LogSink;
 }
 

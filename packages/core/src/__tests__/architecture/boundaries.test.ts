@@ -111,6 +111,8 @@ const WORKSHOP_TRAILER_WARNING_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerWarningHandler.ts';
 const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
+const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -389,6 +391,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_TRAILER_RETRY']
   },
+  // A persona's saved-session link opened in a tab: a read, never behind the gate (ADR 2026-12-04 D13).
+  {
+    owner: WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_OPEN_SAVED_SESSION']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -588,6 +596,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopProjectMemoryManagerHandler',
   'WorkshopReactionBrowserHandler',
   'WorkshopReactionHandler',
+  'WorkshopSavedSessionOpenHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
   'WorkshopSessionDraftHandler',
@@ -2637,11 +2646,12 @@ describe('architectural boundaries', () => {
     // Session Name Draft and Summary adds the helper's session draft, its request and cancel (direct).
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
-    expect(expectedOwnerPairs).toHaveLength(130);
+    // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
+    expect(expectedOwnerPairs).toHaveLength(131);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(65);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(65);
+      .toHaveLength(66);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3370,6 +3380,7 @@ describe('architectural boundaries', () => {
       'projectMemoryManager.ts',
       'reactionBrowser.ts',
       'reactions.ts',
+      'savedSessionOpen.ts',
       'searched.ts',
       'seedDelivery.ts',
       'selectedText.ts',

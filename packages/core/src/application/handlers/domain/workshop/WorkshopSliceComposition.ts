@@ -26,6 +26,7 @@ import { resolveWorkshopReplyCategorySearch } from '@/application/services/works
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
+import { WorkshopSavedSessionOpenHandler } from '@handlers/domain/workshop/WorkshopSavedSessionOpenHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
@@ -99,6 +100,7 @@ export class WorkshopSliceComposition {
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
+  private readonly savedSessionOpenHandler: WorkshopSavedSessionOpenHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
@@ -341,6 +343,11 @@ export class WorkshopSliceComposition {
     );
     // A long room's earlier turns (ADR 2026-11-17 D4): a read beside the preview, never behind the gate.
     this.findInChatHandler = new WorkshopFindInChatHandler(session, sessionPersistence, postMessage, outputChannel);
+    // A persona's saved-session link (ADR 2026-12-04 D13): a read of this room's ledger, then the panel's tab port.
+    this.savedSessionOpenHandler = new WorkshopSavedSessionOpenHandler({
+      session, room: sessionPersistence, read: bookmarkBrowser,
+      ...(dependencies.openSavedWorkshopSession ? { openTab: dependencies.openSavedWorkshopSession } : {})
+    }, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
       session, outputChannel, postMessage, sessionPersistence, host.editOfferRoomView
     );
@@ -562,6 +569,7 @@ export class WorkshopSliceComposition {
     );
     this.earlierTurnsHandler.registerRoutes(router);
     this.findInChatHandler.registerRoutes(router);
+    this.savedSessionOpenHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionBrowserHandler.registerRoutes(router);
