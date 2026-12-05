@@ -1,6 +1,6 @@
 # Epic: Dropped Trailers Show, the Helper Repairs Requests, and a Persona Opens a Saved Session
 
-**Status:** Started 2026-12-04 by the 2.18 bundle orchestrator. Lane B of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Slices 0–4 merged into the epic (2026-12-05); slice 5 deferred to a [follow-up](../../features/feature-helper-persona-asks-repair/README.md). In release review. Started 2026-12-04 by the 2.18 bundle orchestrator. Lane B of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/workshop-trailer-repair`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 
@@ -19,7 +19,7 @@
 | 1 | #71 slice 1a: the centered warning under a reply with dropped trailers, Dismiss, misspelled tags as drops | `sprint/trailer-repair-01-warning` | slice 0; H7 (PR #383) merged into `release/v2.18.0`; the card-button tokens (lane D1, PR #389). The [design](../../features/feature-helper-repairs-tool-calls/design.md) is approved. | Merged: PR #401 (`ef58259`; D1–D3; D4 moved to slice 2) |
 | 2 | #71 slice 1b: Try again as a directed run, with the helper's checked suggestion and host "Did you mean…" names; a trailer-only retry draws into the original bubble | `sprint/trailer-repair-02-try-again` | slice 1 (H2–H10 decided) | Merged: PR #408 (`83cb72e`; D4–D8; the helper's check covers Passage and Category Search) |
 | 3 | #71 slice 2: a rejected capability call's correction carries a checked corrected call; a trailer written as a call gets that trailer's form | `sprint/trailer-repair-03-call-repair` | slice 2 | Merged: PR #413 (`b1d6589`; D9, D10) |
-| 4 | #70: a saved ref on the go-to trailer draws Open in a new tab (at the message) | `sprint/trailer-repair-04-open-saved-session` | slice 3 (O2–O5 decided; the [design](../../features/feature-workshop-persona-opens-saved-session/design.md) is approved) | In review (D12, D13) |
+| 4 | #70: a saved ref on the go-to trailer draws Open in a new tab (at the message) | `sprint/trailer-repair-04-open-saved-session` | slice 3 (O2–O5 decided; the [design](../../features/feature-workshop-persona-opens-saved-session/design.md) is approved) | Merged: PR #416 (`8940270`; D12, D13) |
 | 5 | #71 slice 3: the persona asks the helper (H5) | — | — | Deferred (Okey, 2026-12-04) to a follow-up after the live pass: [follow-up note](../../features/feature-helper-persona-asks-repair/README.md) |
 
 ## Defaults taken
