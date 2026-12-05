@@ -1,6 +1,6 @@
 # Epic: Workshop Saved-Item Screens (To-dos and Reactions)
 
-**Status:** Started 2026-12-04 by the 2.18 bundle orchestrator. Lane A1 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
+**Status:** Complete 2026-12-05: in `release/v2.18.0` through release PRs #405 (slices 0–2, merge 611706a) and #415 (slice 3, merge d14bbcb). Started 2026-12-04 by the 2.18 bundle orchestrator. Lane A1 of the [2.18 bundle](../../releases/v2.18.0-bundle-orchestrator-kickoff.md).
 **Branch:** `epic/workshop-saved-screens`, cut from `release/v2.18.0`. Release PR into `release/v2.18.0` through the release reviewer.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md). **Live pass:** [live-pass.md](live-pass.md).
 
