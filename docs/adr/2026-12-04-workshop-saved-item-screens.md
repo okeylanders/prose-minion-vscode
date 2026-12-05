@@ -108,14 +108,21 @@ Three facts from the runway shape the decisions:
 - **D7 stands:** the shared transcript projection still leaves reactions out, and recall's other operations never show one.
 - **`transcript.reactions` is the one door** through which a persona reads reactions later. Shaped like `transcript.bookmarks`: `<scope>` `current`, `saved` or `all`; optional `<reaction>` ids and `<by>` (`writer`, `persona`); each row the turn's ref, its reactions by id and author, a short snippet. The persona reads the whole message with `transcript.read`.
 - **Rows carry ids and counts, never a glyph a model wrote.** The renderer writes reaction ids from the registry.
-- **The open room** is read through a types-only port in `recall/` (`WorkshopLiveRoomReactions`), implemented outside recall and built in `extension.ts`. It returns only turns the reader could see (`isWorkshopTurnVisibleToParticipant`). A result holding an open-room row the room could not see is stamped `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`, as bookmarks' are.
+- **The open room** is read through a types-only port in `recall/` (`WorkshopLiveRoomReactions`), implemented outside recall and built in `extension.ts`. It returns only turns the reader could see (`isWorkshopTurnVisibleToParticipant`). A result is stamped `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD` when any matching message, shown or not, is an open-room turn the room could not see: its total and positions count every match (PR #411 review P2-1).
 - **The screen ships before the persona operation** (R4).
+- **As built (slice 3):**
+  - **Rows** are `recall/WorkshopRecallReactions` (`workshopRecallReactedMessages`, pure): one per reacted message or part, reactors by kind and persona id (the host as the room's host persona), the turn as `projectWorkshopTranscriptTurn` shows it. Saved documents carry them (`WorkshopRecallDocument.reactions`); the open room's come from `WorkshopLiveRoomReactionReader`.
+  - **The grammar** is `recall/WorkshopTranscriptReactionsXmlCodec`: `<scope>`; `<reaction>` repeats, registry id or name, never a glyph, distinct (`unknown-reaction`, `duplicate-reaction`, `too-many-reactions`); `<by>` (`invalid-reactor`); `<start>`, the position of the first message to show, read by the shared paging parser (`invalid-start`). The recall codec only routes to it.
+  - **What a call shows** is `WorkshopRecallReactionQuery`: the open room first, then the newest saved sessions, each in thread order; both filters on one reaction; at most `reactionRows` from `<start>`. `WorkshopRecallReactionList` renders whole rows, ending with the next call exactly when a message follows the last one shown; that call starts at the first message left out, so a list the window cuts short skips and repeats nothing (PR #411 review P2-2; a fixed page would have stranded the cut rows). A list that would show no message, because its first does not fit, writes no next call and is refused as `recall-context-window` (PR #411 re-review). `WorkshopRecallReactionsOperation` fits it to half the room left.
+  - **Publishable** like bookmark lists, unless withheld (`open-room-private-turn`, with the turn ids). The guest charter and the recall grammar say so.
+  - **A new stored card kind,** `transcript_reactions`, forward-only, as `transcript_bookmarks` was. No other session-file change.
+  - **Logs** carry scope, registry ids, positions and counts, never a message's text or a title.
 
 ### D12. Bounds
 
 - The page bounds are `WORKSHOP_BOOKMARK_BROWSER_LIMITS`, shared, not prompt budgets.
 - The change ledger holds the newest 64 changes per handler.
-- `transcript.reactions`' bounds join `PROMPT_BUDGETS.workshopTranscriptRecall` in slice 3.
+- `transcript.reactions`' bounds are `PROMPT_BUDGETS.workshopTranscriptRecall`: `reactionSessions` (50), `reactionRows` (25 a call), `reactionFilters` (5), `reactionCharacters` (16,000, clamped to half the room left) and `reactionSnippetCharacters` (280). `transcriptRecallPromptSync.test.ts` pins each to the grammar.
 
 ## Consequences
 

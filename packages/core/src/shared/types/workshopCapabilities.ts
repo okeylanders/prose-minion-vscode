@@ -9,6 +9,7 @@ import type {
   WorkshopToolId
 } from '@messages';
 import type { ContextPathGroup } from './context';
+import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { ProjectMemoryKind } from './projectMemory';
 import type { WorkshopCadenceView } from './workshopCadence';
 export { workshopCadenceSentenceSelectionFault, type WorkshopCadenceView } from './workshopCadence';
@@ -37,6 +38,8 @@ export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'transcript.read',
   'transcript.todos',
   'transcript.bookmarks',
+  // ADR 2026-12-04 D11: reacted messages, the one door to reactions.
+  'transcript.reactions',
   'memory.catalog',
   'memory.search',
   'memory.read',
@@ -90,6 +93,7 @@ export function workshopCapabilityFamily(
     case 'transcript.read':
     case 'transcript.todos':
     case 'transcript.bookmarks':
+    case 'transcript.reactions':
       return 'transcript';
     case 'memory.catalog':
     case 'memory.search':
@@ -449,6 +453,30 @@ export type WorkshopTranscriptBookmarksRequest =
       | { sessionIds: string[]; recent?: undefined }
     ));
 
+/** `<by>` on `transcript.reactions`: who reacted, the writer or any persona. */
+export const WORKSHOP_RECALL_REACTORS = ['writer', 'persona'] as const;
+export type WorkshopRecallReactorFilter = (typeof WORKSHOP_RECALL_REACTORS)[number];
+
+/**
+ * `transcript.reactions` (ADR 2026-12-04 D11): reacted messages from the open
+ * room, saved sessions, or both. `<reaction>` ids pick several (a message
+ * with any of them); `<by>` and `<reaction>` act on one reaction together.
+ * `<page>` pages the rows by the shared rule.
+ */
+export interface WorkshopTranscriptReactionsRequest {
+  capability: 'transcript.reactions';
+  scope?: WorkshopRecallBookmarkScope;
+  /** Registry ids, distinct, 1 to `reactionFilters`. */
+  reactions?: WorkshopReactionId[];
+  by?: WorkshopRecallReactorFilter;
+  /**
+   * The 1-based position of the first message to show (1 when absent). The
+   * list's continuation names the message after the last one it showed, so a
+   * list cut for space never skips a message (PR #411 review P2-2).
+   */
+  start?: number;
+}
+
 /**
  * Session recall's requests (ADR 2026-10-05 §1, D6, D8–D10), as the codec
  * validated them: every id has a safe shape, every persona is an id, and
@@ -477,7 +505,8 @@ export type WorkshopTranscriptRecallRequest =
       detail?: WorkshopRecallReadDetail;
     }
   | WorkshopTranscriptTodosRequest
-  | WorkshopTranscriptBookmarksRequest;
+  | WorkshopTranscriptBookmarksRequest
+  | WorkshopTranscriptReactionsRequest;
 
 export type WorkshopCapabilityStatus =
   | 'success'

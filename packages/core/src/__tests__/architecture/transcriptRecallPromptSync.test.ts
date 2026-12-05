@@ -73,7 +73,12 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/`<from>` is the character to start from, at most ([\d,]+);/, [budgets.bookmarkFromMax]],
     [/Each read shows at most ([\d,]+) characters and ends with a continuation/, [budgets.bookmarkMessageCharacters]],
     // Past the last offset `<from>` takes, a window says what is left instead of continuing (PR #215 F-01).
-    [/when what is left starts past ([\d,]+), the read says how much is left/, [budgets.bookmarkFromMax]]
+    [/when what is left starts past ([\d,]+), the read says how much is left/, [budgets.bookmarkFromMax]],
+    // transcript.reactions (ADR 2026-12-04 D11, D12).
+    [/Saved sessions are read newest first, at most ([\d,]+)\./, [budgets.reactionSessions]],
+    [/may be repeated, at most ([\d,]+) times, to keep messages with any of them/, [budgets.reactionFilters]],
+    [/One call shows at most ([\d,]+) messages in at most ([\d,]+) characters/, [budgets.reactionRows, budgets.reactionCharacters]],
+    [/its opening, at most ([\d,]+) characters/, [budgets.reactionSnippetCharacters]]
   ];
 
   it.each(pinned)('quotes %s from PROMPT_BUDGETS', (pattern, expected) => {
@@ -134,6 +139,7 @@ describe('session-recall prompt examples, through the real codec', () => {
         from: 4000
       }
     },
+    { kind: 'request', request: { capability: 'transcript.reactions', scope: 'all', reactions: ['heart', 'fire'], by: 'writer' } },
     { kind: 'invalid', reason: 'duplicate-session', field: 'session', operation: 'transcript.read' },
     {
       kind: 'request',

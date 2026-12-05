@@ -24,6 +24,7 @@ import { runWorkshopRecallSearch } from '@/application/services/workshop/recall/
 import { WorkshopRecallReadOperation } from '@/application/services/workshop/recall/WorkshopRecallReadOperation';
 import { runWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodosOperation';
 import { runWorkshopRecallBookmarks } from '@/application/services/workshop/recall/WorkshopRecallBookmarksOperation';
+import { runWorkshopRecallReactions } from '@/application/services/workshop/recall/WorkshopRecallReactionsOperation';
 import {
   assertNeverRecallValue,
   throwIfRecallTurnAborted,
@@ -34,8 +35,8 @@ import {
 
 export type { WorkshopTranscriptRecallTurnContext } from '@/application/services/workshop/recall/WorkshopRecallOperationResults';
 
-/** The service's five questions; satisfied by WorkshopTranscriptRecallService. */
-export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService, 'catalog' | 'search' | 'read' | 'todos' | 'bookmarks'>;
+/** The service's six questions; satisfied by WorkshopTranscriptRecallService. */
+export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService, 'catalog' | 'search' | 'read' | 'todos' | 'bookmarks' | 'reactions'>;
 
 export class WorkshopTranscriptRecallCapability {
   private readonly liveSearchRefs = new Set<string>();
@@ -90,6 +91,8 @@ export class WorkshopTranscriptRecallCapability {
         return this.recorded(await runWorkshopRecallTodos(this.recall, this.context, request));
       case 'transcript.bookmarks':
         return this.recorded(await runWorkshopRecallBookmarks(this.recall, this.context, request, window));
+      case 'transcript.reactions':
+        return this.recorded(await runWorkshopRecallReactions(this.recall, this.context, request, window));
       default:
         return assertNeverRecallValue(request);
     }

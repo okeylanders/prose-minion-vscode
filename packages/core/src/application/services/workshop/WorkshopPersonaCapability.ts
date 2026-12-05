@@ -544,6 +544,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return [...this.recallCapability.deliveredSources(result)];
       case 'memory.catalog':
       case 'memory.search':
@@ -599,6 +600,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return workshopTranscriptRecallStatusMessage(request, persona);
       case 'memory.catalog':
       case 'memory.search':
@@ -646,6 +648,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return workshopTranscriptRecallStatusTicker(request);
       case 'memory.catalog':
       case 'memory.search':
@@ -694,6 +697,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return workshopTranscriptRecallRequestLogSummary(request);
       case 'memory.catalog':
       case 'memory.search':
@@ -928,6 +932,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return this.recallCapability.fulfill(request, window, stageReadDelivery);
       case 'memory.catalog':
       case 'memory.search':
@@ -1212,6 +1217,7 @@ export class WorkshopPersonaCapability implements AgentCapability<
       case 'transcript.read':
       case 'transcript.todos':
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return workshopTranscriptRecallRequestSummary(request);
       case 'memory.catalog':
       case 'memory.search':

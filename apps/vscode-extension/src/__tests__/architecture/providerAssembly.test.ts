@@ -670,9 +670,14 @@ describe('app-shell provider assembly', () => {
     // The open room's bookmarks reach recall only through its read-only port, built here over the
     // session's ledger and the room's own timezone (ADR 2026-11-05 D1).
     expect(recallArgs).toMatch(
-      /liveRoom: new WorkshopLiveRoomBookmarkReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
+      /liveRoom: new WorkshopLiveRoomBookmarkReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\),/
     );
     expect(source.match(/new WorkshopLiveRoomBookmarkReader\(/g)).toHaveLength(1);
+    // And its reactions the same way, last (ADR 2026-12-04 D11).
+    expect(recallArgs).toMatch(
+      /liveReactions: new WorkshopLiveRoomReactionReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
+    );
+    expect(source.match(/new WorkshopLiveRoomReactionReader\(/g)).toHaveLength(1);
     expect(recallArgs).toMatch(/liveSearch: new WorkshopLiveRoomSearchReader\(\s*workshopSessionService,\s*\(\) => workshopSessionPersistenceCoordinator\.openRoomIdentity\(\)\.sessionId\s*\)/);
     expect(source.match(/new WorkshopLiveRoomSearchReader\(/g)).toHaveLength(1);
     expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY

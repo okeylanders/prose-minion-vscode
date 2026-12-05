@@ -67,6 +67,7 @@ import {
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
+  WorkshopLiveRoomReactionReader,
   WorkshopLiveRoomSearchReader,
   WorkshopSavedSessionTodoStore,
   ProjectMemoryStore,
@@ -713,6 +714,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           workshopSessionService, () => workshopSessionPersistenceCoordinator.openRoomIdentity().sessionId
         ),
         liveRoom: new WorkshopLiveRoomBookmarkReader(
+          workshopSessionService,
+          () => workshopSessionTimeService.exportState().timezone
+        ),
+        // `transcript.reactions` reads the open room's reactions the same way (ADR 2026-12-04 D11).
+        liveReactions: new WorkshopLiveRoomReactionReader(
           workshopSessionService,
           () => workshopSessionTimeService.exportState().timezone
         )
