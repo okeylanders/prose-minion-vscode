@@ -22,6 +22,11 @@
  * (ADR 2026-11-17 D13) is host-only the same way: it is for the persona's
  * next message, never the webview.
  *
+ * A reply whose trailers were dropped carries the host's derived
+ * `trailerWarning` (ADR 2026-12-04 D1), worked out from `trailerOutcomes`
+ * and the full ledger; the writer's Dismiss (`trailerWarningDismissed`) is
+ * read here and never leaves the host.
+ *
  * A passage-search card (ADR 2026-11-20 D19) carries the host's derived
  * `view` of its state, worked out the same way: from the full ledger and
  * from what this window is doing for it. The delivery's receipt
@@ -41,6 +46,7 @@ import {
   workshopPassageSearchRequestForWebview,
   type WorkshopPassageSearchWindowCard
 } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
+import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
 
 /** The room facts an offer's view is derived from; read when a turn is posted. */
 export interface WorkshopEditOfferRoomView {
@@ -74,14 +80,17 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     };
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
-    && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery) {
+    && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
+    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
     passageSearchRequest: _card, passageSearchDelivery: _receipt,
-    categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt, ...rest
+    categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
+    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, ...rest
   } = turn;
+  const trailerWarning = workshopTrailerWarningView(turn, room);
   const searchRoom = room && {
     ledger: room.ledger,
     window: (turnId: string) => room.passageSearch?.(turnId),
@@ -93,6 +102,7 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
   return {
     ...rest,
     ...(highlights ? { highlightSummary: { title: highlights.set.title, count: highlights.set.places.length } } : {}),
+    ...(trailerWarning ? { trailerWarning } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(workshopFileEditProposalForWebview) } : {}),

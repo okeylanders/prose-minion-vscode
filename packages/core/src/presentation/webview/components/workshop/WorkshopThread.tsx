@@ -1,5 +1,6 @@
 /** Render completed Workshop history with sidecar-correlated affordances. */
 
+import type { WorkshopSavedSessionOpenControls } from './editOffers/WorkshopSavedSessionChip';
 import type { WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { workshopFindVisibleRanges, type WorkshopFindMatches } from '@utils/workshopFindHighlights';
 import type { WorkshopTurnMemoryControls } from './memory/WorkshopTurnMemory';
@@ -9,6 +10,8 @@ import type { WorkshopLocationsProposalControls } from './locations/WorkshopLoca
 import type { WorkshopPassageSearchControls } from './passageSearch/WorkshopPassageSearchCard';
 import type { WorkshopReactionControls } from './reactions/WorkshopTurnReactions';
 import type { WorkshopEditOfferControls } from './editOffers/WorkshopEditOfferChip';
+import type { WorkshopTrailerWarningControls } from './trailerWarning/WorkshopTrailerWarning';
+import { workshopTrailerRetryDisplayTurn, workshopTrailerRetryDrawing } from '@utils/workshop/workshopTrailerRetryDrawing';
 import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
@@ -37,6 +40,8 @@ interface WorkshopThreadProps {
   findRootRef?: React.RefObject<HTMLElement>;
   findMatches?: WorkshopFindMatches;
   roomSearchNavigation?: WorkshopRoomSearchNavigation;
+  /** A persona's saved-session link (ADR 2026-12-04 D13). */
+  savedSessionOpen?: WorkshopSavedSessionOpenControls;
   turns: readonly WorkshopTurn[];
   /** Current display name for all writer turns, including the earlier pages. */
   writerName?: string;
@@ -102,6 +107,10 @@ interface WorkshopThreadProps {
   reactions?: WorkshopReactionControls;
   /** A reply's edit-offer chips and their lines (ADR 2026-11-10 U1–U4). */
   editOffers?: WorkshopEditOfferControls;
+  /** The warning under a reply whose trailers were dropped (ADR 2026-12-04 D1, D2). */
+  trailerWarning?: WorkshopTrailerWarningControls;
+  /** A reply is streaming prose: a Try again's ask then draws (ADR 2026-12-04 D6). */
+  streamingProse?: boolean;
 }
 
 const NO_BOOKMARKS: ReadonlySet<string> = new Set();
@@ -120,6 +129,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   findRootRef,
   findMatches,
   roomSearchNavigation,
+  savedSessionOpen,
   turns,
   writerName,
   hiddenTurns = 0,
@@ -153,8 +163,12 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   locationsProposal,
   passageSearch, onOpenSentAttachment, onHighlightAction,
   reactions,
-  editOffers
+  editOffers,
+  trailerWarning,
+  streamingProse = false
 }) => {
+  // How a Try again draws (ADR 2026-12-04 D6): asks and trailer-only answers draw as no turn; answers merge into their root.
+  const retryDrawing = React.useMemo(() => workshopTrailerRetryDrawing(turns, { streamingProse }), [turns, streamingProse]);
   const rangesByTurn = React.useRef(new Map<string, Range[]>());
   const query = findMatches?.query;
   const hits = findMatches?.hits;
@@ -234,7 +248,14 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
           {hiddenTurns === 1 ? 'it' : 'them'}.
         </div>
       )}
-      {turns.map((turn) => {
+      {turns.map((stored) => {
+        if (retryDrawing.hidden.has(stored.id)) {
+          return null;
+        }
+        const merged = retryDrawing.merged.get(stored.id);
+        // A merged bubble's Rewind and Branch cut after its last merged answer, so it keeps what it shows (design Q3).
+        const anchor = merged?.at(-1) ?? stored;
+        const turn = workshopTrailerRetryDisplayTurn(stored, merged);
         const sidecar = turn.toolId
           ? toolSidecars.find((candidate) => candidate.toolId === turn.toolId)
           : undefined;
@@ -257,6 +278,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
             <WorkshopTurnBubble
               turn={turn}
               roomSearchNavigation={roomSearchNavigation}
+              savedSessionOpen={savedSessionOpen}
               writerName={turn.role === 'user' ? writerName : undefined}
               quickActionToolId={quickActionToolId}
               quickActionsDisabled={quickActionsDisabled || !ownsLiveSidecar}
@@ -278,12 +300,12 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
                   ?? earlier?.widgetConfigSummaries[turn.widgetCommit.widgetConfigId]
                 : undefined}
               onOpenWidgetRecommendation={onOpenWidgetRecommendation}
-              rewindability={turnRewindability[turn.id] ?? earlier?.turnRewindability[turn.id]}
+              rewindability={turnRewindability[anchor.id] ?? earlier?.turnRewindability[anchor.id]}
               rewindPausedReason={rewindPausedReason}
-              onRewind={onRewind}
-              branchability={turnBranchability[turn.id] ?? earlier?.turnRewindability[turn.id]}
+              onRewind={onRewind && (() => onRewind(anchor))}
+              branchability={turnBranchability[anchor.id] ?? earlier?.turnRewindability[anchor.id]}
               branchPausedReason={branchPausedReason}
-              onBranch={onBranch}
+              onBranch={onBranch && (() => onBranch(anchor))}
               bookmarked={bookmarkedTurnIds.has(turn.id)}
               bookmarkDisabled={bookmarkDisabled}
               onToggleBookmark={onToggleBookmark}
@@ -297,6 +319,8 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
               onHighlightAction={onHighlightAction}
               reactions={threadReactions}
               editOffers={editOffers}
+              trailerWarning={trailerWarning}
+              mergedRetries={merged}
             />
           </React.Fragment>
         );

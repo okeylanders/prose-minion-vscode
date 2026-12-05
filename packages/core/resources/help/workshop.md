@@ -128,15 +128,20 @@ To find something in the room you have open, ask a persona, for example, “Find
 
 Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
 
+
 Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. If a to-do lookup reaches its file-reading limit, it reports how many sessions it scanned. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 
-Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary requires 2.18.0 or later.
+Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, or with a persona's link to a saved session, requires 2.18.0 or later.
 
 Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to 2.16.0. Keep newer files separately and use 2.17.0 or later to resume those sessions or reopen a secondary Workshop room. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
 
 A saved session left mid-save, usually by a window that closed, reads **Recovery required** in Sessions, and saving or opening it says so. Close any other Prose Minion window on this workspace, then press **Recover…** on that notice or on the session's row and confirm. Recovery puts the saved session back and keeps any unsaved work as a session named "(local recovery)"; an older copy that a finished save already replaced is dropped. A session another window is writing reads busy until that window finishes.
+
+## Open a saved session a persona points to
+
+Ask a persona for earlier work and it can point you to a saved session it found, or to a message in one. Its reply then shows **Open "Session title" in a new tab**, with **· at this message** when it named a message. Nothing opens until you press it. The session opens in a new Workshop tab at that message; if another tab already has it open, that tab is shown there instead. A message outside the newest turns loads through the earlier pages, and one farther back opens in the read-only reader. If the message is no longer in the session, the session opens at its end and says so. A session that no longer exists, is being saved in another window, needs recovery, or shares its id with another file doesn't open, and the line under the reply says why. A persona can only point to sessions and messages its own searches and recall results showed it.
 
 ## All your to-dos
 
@@ -201,6 +206,26 @@ Ask your host or guest to look for a category such as emotion verbs, or for two-
 The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
 
 When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
+
+## When a persona's request doesn't go through
+
+A persona asks for things by writing a request at the end of its reply: a passage or category search, a suggested file edit, a memory note, a context-path suggestion, a to-do change, a link to a message, or highlights. When Prose Minion can't use one, the reply says only what did land, and a warning appears under it, centered, such as "**Jill's passage search couldn't run:** it named a group that isn't one of your context groups." A reply that dropped several requests lists each kind on its own line, and counts come first when some landed: "2 of Jill's 3 suggested edits couldn't be shown". A request whose tag is misspelled, such as one written without its `prose-minion` prefix, counts as one that couldn't be read. A dropped reaction never warns.
+
+The warning names no group, file or quoted text: only what kind of request it was and why it couldn't be used. The persona is told what happened with your next message, as before.
+
+Press **Dismiss** to remove the warning. Nothing is left behind, and the persona isn't told. Once you've sent another message, the warning says the persona was told with it. If the kind of request was turned off, it says where to turn it on. If the persona has left the conversation, it says that too.
+
+## Try again on a request
+
+While the reply is the conversation's latest, a warning about a dropped request offers **Try again**, which asks the persona to send that request again. The persona is told why it didn't go through and is shown the request it wrote. When it named a group or a file that isn't configured, the nearest configured names come with it ("Did you mean…"). The button reads "Asking Jill again…" while the persona answers; Stop in the composer stops it, and the warning stays as it was. Each press is one attempt.
+
+If the persona answers with only the request, its card appears under the original reply, and that reply's token count includes the second answer. If the persona also writes something, your request shows as a line in the conversation and the answer as its own reply. If the request is dropped again, the warning says so under the same reply. Rewind to before the retry and the warning comes back with Try again.
+
+For a passage or category search, Try again also asks the helper (`proseMinion.workshop.toolCallRepair`, on by default) to correct the request's form. The helper sees only the request's shape: its question, category, patterns and file names are replaced with numbered placeholders before anything is sent, and a group name shows only when it is one of your configured groups. Prose Minion checks a correction with the same code that refused the request, and the persona sees it only if that check passes, with a line saying what changed. Prose Minion never sends a correction itself: the persona decides what to send. Each correction is a small call on the helper's model. Turn the setting off to retry without it.
+
+Try again isn't offered for highlights, once you've sent another message, when the kind of request is turned off, or when the persona has left the conversation.
+
+The same setting covers a persona's capability requests, such as reading a project file or looking up a word. When Prose Minion can't read one, the persona is told why and asked again while it is still answering, and with the setting on, the helper's checked correction comes with the reason. You see only the reply taking a moment longer. A persona that writes a request meant for the end of a reply (a passage search, a suggested edit) as a capability request is shown that request's form instead, with no helper call.
 
 ## Highlight passages in the excerpt file
 

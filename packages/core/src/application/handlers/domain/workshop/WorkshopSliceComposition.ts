@@ -9,6 +9,7 @@
  * envelopes; room-owned steps enter as named host effects.
  */
 
+import { resolveWorkshopReplySavedGoTo } from '@/application/services/workshop/WorkshopReplyGoTo';
 import { MessageRouter } from '@handlers/MessageRouter';
 import { WorkshopContextHandler } from '@handlers/domain/workshop/WorkshopContextHandler';
 import { WorkshopExcerptScopeHandler } from '@handlers/domain/workshop/WorkshopExcerptScopeHandler';
@@ -25,8 +26,13 @@ import { resolveWorkshopReplyCategorySearch } from '@/application/services/works
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
+import { WorkshopSavedSessionOpenHandler } from '@handlers/domain/workshop/WorkshopSavedSessionOpenHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
+import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
+import { WorkshopTrailerRetryHandler } from '@handlers/domain/workshop/WorkshopTrailerRetryHandler';
+import { WorkshopTrailerRetryAidService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerRetryAid';
+import { WorkshopTrailerFrameHelperService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
 import { WorkshopBookmarkBrowserHandler } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
 import { WorkshopTodoBrowserHandler } from '@handlers/domain/workshop/WorkshopTodoBrowserHandler';
 import { WorkshopReactionBrowserHandler } from '@handlers/domain/workshop/WorkshopReactionBrowserHandler';
@@ -94,8 +100,11 @@ export class WorkshopSliceComposition {
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
+  private readonly savedSessionOpenHandler: WorkshopSavedSessionOpenHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
+  private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
+  private readonly trailerRetryHandler: WorkshopTrailerRetryHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
   private readonly reactionBrowserHandler: WorkshopReactionBrowserHandler;
@@ -334,6 +343,11 @@ export class WorkshopSliceComposition {
     );
     // A long room's earlier turns (ADR 2026-11-17 D4): a read beside the preview, never behind the gate.
     this.findInChatHandler = new WorkshopFindInChatHandler(session, sessionPersistence, postMessage, outputChannel);
+    // A persona's saved-session link (ADR 2026-12-04 D13): a read of this room's ledger, then the panel's tab port.
+    this.savedSessionOpenHandler = new WorkshopSavedSessionOpenHandler({
+      session, room: sessionPersistence, read: bookmarkBrowser,
+      ...(dependencies.openSavedWorkshopSession ? { openTab: dependencies.openSavedWorkshopSession } : {})
+    }, postMessage, outputChannel);
     this.earlierTurnsHandler = new WorkshopEarlierTurnsHandler(
       session, outputChannel, postMessage, sessionPersistence, host.editOfferRoomView
     );
@@ -342,6 +356,30 @@ export class WorkshopSliceComposition {
       isRoomBusy: () => host.isRoomRunActive() || this.contextHandler.isRunning(),
       reportError: (message, details) => host.reportRouteError('workshop.reaction', message, details, 'WorkshopReactionHandler')
     });
+    // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
+    this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
+      postSessionState: host.postSessionState, markDirty,
+      reportError: (message, details) => host.reportRouteError('workshop', message, details, 'WorkshopTrailerWarningHandler')
+    }, postMessage, outputChannel);
+    // Try again on it (ADR 2026-12-04 D5): a host-directed run on the room's own message path.
+    this.trailerRetryHandler = new WorkshopTrailerRetryHandler(session, {
+      activeRunLabel: host.activeRunLabel,
+      sessionOperationPending: () => sessionPersistence.isSessionOperationPending(),
+      onRoomReplaced: sessionPersistence.onRoomReplaced,
+      warningRoom: () => host.editOfferRoomView(),
+      runDirected: host.runDirected
+    }, new WorkshopTrailerRetryAidService(new WorkshopTrailerFrameHelperService({
+      helper: memoryDrafts.helper,
+      settings: memoryDrafts.settings,
+      listing: () => this.passageSearchHandler.listing(),
+      // The room's own resolution, as a reply's is: H2's check reads only, and commits nothing.
+      settlers: {
+        passageSearch: (reply, signal) => this.replyPassageSearch(reply, signal),
+        categorySearch: (reply, signal) => this.replyCategorySearch(reply, signal)
+      },
+      readPrompt: host.readPersonaPrompt,
+      log: (line) => outputChannel.appendLine(line)
+    }), (line) => outputChannel.appendLine(line)), postMessage, outputChannel);
     // The Bookmarks screen's reads beside them (ADR 2026-11-05 D8): through recall, never the gate.
     this.bookmarkBrowserHandler = new WorkshopBookmarkBrowserHandler(
       bookmarkBrowser,
@@ -533,10 +571,13 @@ export class WorkshopSliceComposition {
     );
     this.earlierTurnsHandler.registerRoutes(router);
     this.findInChatHandler.registerRoutes(router);
+    this.savedSessionOpenHandler.registerRoutes(router);
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
+    this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
+    this.trailerRetryHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerRetryHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
       this.createMutationRegistrar(router, 'WorkshopLightboxTileHandler')
@@ -582,6 +623,10 @@ export class WorkshopSliceComposition {
   replyPassageSearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyPassageSearch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   });
+
+  /** A reply's saved-session link, read through recall before completion (ADR 2026-12-04 D12); no read without the tag. */
+  replySavedGoTo = (reply: string, wasSavedDelivered: (ref: string) => boolean, signal: AbortSignal) =>
+    resolveWorkshopReplySavedGoTo(reply, { wasSavedDelivered, savedSession: (...read) => this.dependencies.bookmarkBrowser.savedSession(...read) }, signal);
 
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): read when a turn is sent to the webview. */
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
@@ -634,6 +679,7 @@ export class WorkshopSliceComposition {
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
     this.passageSearchHandler.dispose();
+    this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();
     this.host.disposeRoomSubscriptions();
     this.sessionMessageHandler.dispose();

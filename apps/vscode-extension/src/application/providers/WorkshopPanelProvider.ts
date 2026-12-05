@@ -145,6 +145,11 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     return true;
   }
 
+  /** The tab that holds a named session now, if any (ADR 2026-12-04 D13). */
+  public namedSessionTab(sessionId: string): WorkshopPanelTab | undefined {
+    return [...this.tabs.values()].find(tab => tab.ownsNamedSession(sessionId));
+  }
+
   /** Reveal the actual owner, including a restored editor whose webview has not attached yet. */
   public async openRecentSession(sessionId: string, currentWorkspace: () => boolean): Promise<string | undefined> {
     const navigation = ++this.navigation;
@@ -477,7 +482,7 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
 }
 
 /** A picker can stay open while the host changes folders. Compare only within this extension window. */
-function workspaceIdentity(): string {
+export function workspaceIdentity(): string {
   return JSON.stringify(vscode.workspace.workspaceFolders?.map(folder => folder.uri.toString()) ?? []);
 }
 

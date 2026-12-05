@@ -15,6 +15,7 @@ import type { WorkshopSearchedSummary } from './searched';
 import type { WorkshopHighlightPrompt } from './highlights';
 import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './reactions';
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
+import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopTrailerRetryRequest, WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
@@ -531,6 +532,28 @@ export interface WorkshopTurn {
    */
   trailerOutcomes?: WorkshopTrailerOutcomes;
   /**
+   * Webview only, never persisted: the warning under a reply whose trailers
+   * were dropped, derived from `trailerOutcomes` for each turn posted (ADR
+   * 2026-12-04 D1). Codes and counts, never a frame's text.
+   */
+  trailerWarning?: WorkshopTrailerWarningView;
+  /**
+   * The writer dismissed this reply's warning (ADR 2026-12-04 D2): optional
+   * and exact, on a host or guest reply that holds a warning. Never told to
+   * the persona, and never sent to the webview.
+   */
+  trailerWarningDismissed?: true;
+  /**
+   * The text of this reply's dropped frames, bounded, host-only (ADR
+   * 2026-12-04 D4): what a Try again shows the persona. Never sent to the
+   * webview, exported, recalled or logged.
+   */
+  droppedTrailerFrames?: WorkshopDroppedTrailerFrame[];
+  /** On the writer-role turn a Try again records (D5). Its content is the host's sentence. */
+  trailerRetryRequest?: WorkshopTrailerRetryRequest;
+  /** On the reply that answers a Try again (D5, D6). */
+  trailerRetryAnswer?: WorkshopTrailerRetryAnswer;
+  /**
    * The to-do status changes this persona reply made (ADR 2026-11-19 D8):
    * one receipt row per change, in reply order (optional, additive; never
    * an empty list). Host and guest replies only.
@@ -544,6 +567,13 @@ export interface WorkshopTurn {
   locationsProposal?: WorkshopLocationsProposalCard;
   /** Message link settled against the asking persona’s delivered search results. */
   goToTurn?: { ref: string };
+  /**
+   * A saved session's link (ADR 2026-12-04 D12), settled against a recall
+   * result delivered to that persona and read through recall's projection:
+   * the session, and its message when one was named. Host and guest replies
+   * only; ids, never a title. The writer opens it in a tab (D13).
+   */
+  goToSavedSession?: { sessionId: string; turnId?: string };
   /** Host-owned redraw data. The webview receives only highlightSummary. */
   highlights?: {
     source: { sourceUri: string; relativePath: string };

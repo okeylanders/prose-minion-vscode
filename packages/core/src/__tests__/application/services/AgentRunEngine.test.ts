@@ -1761,6 +1761,76 @@ describe('AgentRunEngine', () => {
     expect(result.content).toBe('Corrected continuation answer.');
   });
 
+  describe('an awaited correction (ADR 2026-12-04 D9)', () => {
+    const INVALID = '<prose-minion-tool-call name="secrets.read"></prose-minion-tool-call>';
+    const rejecting = () => {
+      const adapter = personaCapability();
+      adapter.inspectRequest.mockImplementation(candidate => candidate === INVALID
+        ? { kind: 'invalid', reason: 'unknown-capability' }
+        : candidate === PERSONA_REQUEST
+          ? { kind: 'request', request: { capability: 'dictionary.lookup', word: 'liminal', context: 'threshold', purpose: 'tone' } }
+          : { kind: 'none' });
+      return adapter;
+    };
+
+    it('waits for the words, then sends them as the correction', async () => {
+      const adapter = rejecting();
+      adapter.invalidRequestInstruction.mockImplementation(async () => 'Awaited words: send it again.');
+      client.createChatCompletion
+        .mockResolvedValueOnce({ content: INVALID })
+        .mockResolvedValueOnce({ content: 'Answered without it.' });
+      const result = await engine.runInitial({
+        toolName: 'host', systemMessage: 'System', userMessage: 'Look it up.',
+        policy: AGENT_RUN_POLICIES.workshopHost, capability: adapter
+      });
+      expect(result.content).toBe('Answered without it.');
+      expect(client.createChatCompletion.mock.calls[1][0].at(-1)).toEqual({ role: 'user', content: 'Awaited words: send it again.' });
+    });
+
+    it('never runs a request the words quote: only the persona\'s own next reply is read (H3)', async () => {
+      const adapter = rejecting();
+      adapter.invalidRequestInstruction.mockImplementation(async () => `A corrected request, checked by the host:\n${PERSONA_REQUEST}`);
+      client.createChatCompletion
+        .mockResolvedValueOnce({ content: INVALID })
+        .mockResolvedValueOnce({ content: 'I will answer without the dictionary.' });
+      const result = await engine.runInitial({
+        toolName: 'host', systemMessage: 'System', userMessage: 'Look it up.',
+        policy: AGENT_RUN_POLICIES.workshopHost, capability: adapter
+      });
+      expect(adapter.fulfill).not.toHaveBeenCalled();
+      expect(result.content).toBe('I will answer without the dictionary.');
+    });
+
+    it('ends a run stopped while the words were awaited, with no correction sent', async () => {
+      const adapter = rejecting();
+      const controller = new AbortController();
+      adapter.invalidRequestInstruction.mockImplementation(async () => {
+        controller.abort();
+        return 'Too late.';
+      });
+      client.createChatCompletion.mockResolvedValueOnce({ content: INVALID });
+      const result = await engine.runInitial({
+        toolName: 'host', systemMessage: 'System', userMessage: 'Look it up.',
+        policy: AGENT_RUN_POLICIES.workshopHost, capability: adapter, options: { signal: controller.signal }
+      });
+      expect(result.cancelled).toBe(true);
+      expect(client.createChatCompletion).toHaveBeenCalledTimes(1);
+    });
+
+    it('never asks for words once the correction budget is spent', async () => {
+      const adapter = rejecting();
+      adapter.invalidRequestInstruction.mockImplementation(async () => 'Try again.');
+      for (let call = 0; call <= AGENT_RUN_POLICIES.workshopHost.maxCorrectionTurns; call += 1) {
+        client.createChatCompletion.mockResolvedValueOnce({ content: INVALID });
+      }
+      await engine.runInitial({
+        toolName: 'host', systemMessage: 'System', userMessage: 'Look it up.',
+        policy: AGENT_RUN_POLICIES.workshopHost, capability: adapter
+      });
+      expect(adapter.invalidRequestInstruction).toHaveBeenCalledTimes(AGENT_RUN_POLICIES.workshopHost.maxCorrectionTurns);
+    });
+  });
+
   it('forces final prose after the turn\'s capability calls on retained continuation', async () => {
     const { callsPerTurn } = PROMPT_BUDGETS.workshopCapability;
     client.createChatCompletion.mockResolvedValueOnce({ content: 'Host hello' });

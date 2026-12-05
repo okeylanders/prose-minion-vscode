@@ -12,6 +12,8 @@
  *   the prompt says decodes to the read it promises; bookmark forms too
  *   (ADR 2026-11-05 D2), over a real bookmarked message.
  */
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
+import { workshopRecallMessageRefPart } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -176,11 +178,27 @@ describe('session-recall prompt examples, through the real codec', () => {
     }, 2));
   });
 
-  it('extracts the exact Go to message control shown in the prompt', () => {
-    const example = /`(<prose-minion-go-to-turn>[^<]+<\/prose-minion-go-to-turn>)`/.exec(PROMPT);
-    expect(example).toBeTruthy();
-    const controls = extractWorkshopReplyControls('Here it is.\n' + example![1], { memoryOpen: false });
-    expect(controls.goTo).toEqual({ ref: 'current@room-id/turn-12', rejections: [] });
+  it('extracts every Go to message control the prompt teaches, each kind of ref (ADR 2026-12-04 D12)', () => {
+    const examples = [...PROMPT.matchAll(/`(<prose-minion-go-to-turn>([^<]+)<\/prose-minion-go-to-turn>)`/g)];
+    expect(examples.map(([, , ref]) => ref)).toEqual([
+      'current@room-id/turn-12',
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
+    ]);
+    for (const [, control, ref] of examples) {
+      const controls = extractWorkshopReplyControls('Here it is.\n' + control, { memoryOpen: false });
+      expect(controls.goTo).toEqual({ ref, rejections: [] });
+    }
+    // The saved forms read as saved refs; the live one does not.
+    expect(parseWorkshopSavedTurnRef(examples[1][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', turnId: 'turn-7' });
+    expect(parseWorkshopSavedTurnRef(examples[2][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10' });
+    expect(parseWorkshopSavedTurnRef(examples[0][2])).toBeUndefined();
+  });
+
+  it('names the message ref as the renderer prints it on a saved hit', () => {
+    expect(PROMPT).toContain('`message {session id}/{turn id}`');
+    expect(workshopRecallMessageRefPart('6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', 'turn-7'))
+      .toBe(' · message 6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7');
   });
 
   it('names persona labels the codec accepts', () => {

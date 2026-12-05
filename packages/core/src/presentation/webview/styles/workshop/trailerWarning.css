@@ -1,0 +1,139 @@
+/*
+ * The warning under a reply whose trailers were dropped (ADR 2026-12-04 D1,
+ * D2; #71's design). A host line under its reply, centered in the reply's
+ * column between two rules, amber-tinted. Plain CSS on the frame's tokens;
+ * nothing above the Chromium 114 floor. Try again is the full tab's primary
+ * button, on the frame's button tokens.
+ */
+
+[data-pm-surface="workshop"] .pm-ws-trailer-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 860px;
+  /* It belongs to the reply above it, so it sits closer than the thread's gap. */
+  margin-top: -10px;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning::before,
+[data-pm-surface="workshop"] .pm-ws-trailer-warning::after {
+  content: '';
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: var(--pm-border-soft);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  max-width: 680px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 38%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  background: color-mix(in srgb, var(--pm-amber) 7%, var(--pm-inset));
+  color: var(--pm-text-2);
+  font: 12px/1.5 var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-text > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-text b {
+  color: var(--pm-text);
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-text ul {
+  margin: 3px 0 0;
+  padding-left: 16px;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-after {
+  display: block;
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-button);
+  background: var(--pm-surface-2);
+  color: var(--pm-text-2);
+  font: 600 11.5px var(--pm-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button:not([aria-disabled="true"]):hover {
+  color: var(--pm-text);
+  border-color: var(--pm-border-2);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* Try again: the full tab's primary button, on the frame's button tokens (lane D1). */
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-retry {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-primary);
+  color: var(--pm-primary-text);
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-retry:not([aria-disabled="true"]):hover {
+  background: var(--pm-primary-hover);
+  color: var(--pm-primary-text);
+}
+/* Asked: the button keeps its place and focus, and says what it waits for. */
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions .pm-ws-trailer-warning-asked {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-accent) 42%, transparent);
+  background: transparent;
+  color: var(--pm-muted);
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-actions button[aria-disabled="true"]:not(.pm-ws-trailer-warning-asked) {
+  opacity: 0.5;
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-trailer-warning-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pm-accent-hi);
+}
+/* A narrow column: no rules, and the buttons take their own line. */
+@media (max-width: 620px) {
+  [data-pm-surface="workshop"] .pm-ws-trailer-warning::before,
+  [data-pm-surface="workshop"] .pm-ws-trailer-warning::after {
+    display: none;
+  }
+  [data-pm-surface="workshop"] .pm-ws-trailer-warning-in {
+    justify-content: flex-start;
+  }
+}
+
+/* A trailer-only Try again's cards, drawn in the reply that asked for them (D6): focus lands on the group, never its Run. */
+[data-pm-surface="workshop"] .pm-ws-retry-answer:focus {
+  outline: none;
+}
+
+[data-pm-surface="workshop"] .pm-ws-retry-answer:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

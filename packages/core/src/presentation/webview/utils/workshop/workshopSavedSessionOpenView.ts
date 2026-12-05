@@ -1,0 +1,107 @@
+/**
+ * A persona's saved-session link as the reply's chip draws it (ADR
+ * 2026-12-04 D13; #70's design). Pure: the chip's words, its accessible
+ * name, its state, and the one line under the footer row after a press.
+ *
+ * - **The title is the saved list's,** as the webview already holds it; a
+ *   session the list doesn't hold reads "a saved session". CSS cuts a long
+ *   title with an ellipsis; the accessible name keeps it whole.
+ * - **"· at this message"** names no message (the design's Q1).
+ * - **Nothing is said beforehand about another tab** (Q2), and nothing here
+ *   is kept across a reload (Q3).
+ * - **No pronoun names anyone:** the persona is named by label.
+ */
+
+import type { WorkshopOpenSavedSessionResultPayload } from '@messages';
+
+/** What the chip shows: ready, opening (dashed, a dot), opened (a check), or gone (focusable, does nothing). */
+export type WorkshopSavedSessionChipState = 'ready' | 'opening' | 'opened' | 'gone';
+
+export interface WorkshopSavedSessionChipView {
+  readonly state: WorkshopSavedSessionChipState;
+  /** The title as the chip writes it, between quotation marks; the fallback is written plain. */
+  readonly title: string;
+  /** Whether the saved list held a title, so the chip quotes it. */
+  readonly titled: boolean;
+  readonly atMessage: boolean;
+  readonly label: string;
+  readonly note?: { readonly text: string; readonly warn: boolean };
+}
+
+const FALLBACK_TITLE = 'a saved session';
+
+/** The destination tab's toast when the message it was sent to is gone (the design's frame 6). */
+export const WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST =
+  'The message you were sent to is no longer in this session, so it opened at the end.';
+
+export function workshopSavedSessionChipView(input: {
+  readonly title: string | undefined;
+  readonly personaLabel: string;
+  readonly atMessage: boolean;
+  readonly opening: boolean;
+  readonly result?: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>;
+}): WorkshopSavedSessionChipView {
+  const known = input.title?.trim();
+  const title = known || FALLBACK_TITLE;
+  const named = known ? `the saved session “${known}”` : FALLBACK_TITLE;
+  const note = input.result ? noteFor(input.result, input.title?.trim(), input.atMessage) : undefined;
+  const state: WorkshopSavedSessionChipState = input.opening ? 'opening'
+    : input.result?.outcome === 'session-gone' || input.result?.outcome === 'ambiguous-session' ? 'gone'
+      : input.result && OPENED.has(input.result.outcome) ? 'opened' : 'ready';
+  const label = state === 'opening'
+    ? `Opening ${named}`
+    : `Open ${named} in a new Workshop tab${input.atMessage ? `, at the message ${input.personaLabel || 'the persona'} pointed to` : ''}`;
+  return { state, title, titled: !!known, atMessage: input.atMessage, label, ...(note ? { note } : {}) };
+}
+
+const OPENED: ReadonlySet<string> = new Set(['opened', 'revealed', 'turn-gone', 'this-room']);
+
+/** The line under the row: what the press came to, in the design's words. */
+function noteFor(
+  result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>,
+  title: string | undefined,
+  atMessage: boolean
+): { text: string; warn: boolean } {
+  const named = title ? `“${title}”` : 'The saved session';
+  const inNamed = title ? `“${title}”` : 'the saved session';
+  switch (result.outcome) {
+    case 'opened':
+      return { text: atMessage ? 'Opened in a new tab, at the message.' : 'Opened in a new tab.', warn: false };
+    case 'revealed':
+      return {
+        text: `${named} was already open in another tab. ${atMessage ? 'That tab is showing the message.' : 'That tab is showing it.'}`,
+        warn: false
+      };
+    case 'turn-gone':
+      return { text: `The message is no longer in ${inNamed}, so the session opened at its end.`, warn: true };
+    case 'this-room':
+      return { text: atMessage ? 'This is the session you’re in. The message is shown above.' : 'This is the session you’re in.', warn: false };
+    case 'session-gone':
+      return { text: 'This saved session no longer exists.', warn: true };
+    case 'session-busy':
+      return { text: `${named} is being saved in another window. Try again in a moment.`, warn: true };
+    case 'recovery-required':
+      return { text: `${named} was left mid-save and needs recovery before it can open. Recover it from Browse all sessions.`, warn: true };
+    case 'ambiguous-session':
+      // The Bookmarks screen's own line for a shared session id.
+      return {
+        text: 'Another saved session file uses this session’s id, so it can’t be opened from here. Keep one of the files in prose-minion/sessions.',
+        warn: true
+      };
+    case 'refused':
+      return {
+        text: result.reason === 'room-changed'
+          ? 'That reply belongs to a conversation that is no longer open.'
+          : 'That link couldn’t be opened from this reply.',
+        warn: true
+      };
+    case 'failed':
+      return { text: `${named} couldn’t be opened. Try again.`, warn: true };
+    default:
+      return assertNever(result.outcome);
+  }
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unhandled saved-session outcome: ${JSON.stringify(value)}`);
+}

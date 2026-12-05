@@ -422,10 +422,15 @@ describe('renderWorkshopRecallSearch', () => {
     expect(content).toContain('Searched 3 of 3 saved sessions; the current session is never searched.');
     expect(content).toContain('Every hit matches every term.');
     expect(content).toContain('“Chapter 6-7 branch” · id branch · saved ');
+    // Each message hit names its message ref, for a go-to link to copy (ADR 2026-12-04 D12).
     expect(content).toContain(
-      '- turn 1 · Writer: We landed on the lighthouse ending. (also in “Chapter 6-7” turn 1)'
+      '- turn 1 · message branch/turn-1-user-1 · Writer: We landed on the lighthouse ending. (also in “Chapter 6-7” turn 1)'
     );
-    expect(content).toContain('- turn 2 · Jill: The lighthouse goes dark at the end. (also in “Chapter 6-7” turn 2)');
+    expect(content).toContain(
+      '- turn 2 · message branch/turn-2-assistant-1 · Jill: The lighthouse goes dark at the end. (also in “Chapter 6-7” turn 2)'
+    );
+    // A session-label hit names no message.
+    expect(content).toContain('- session labels: context lighthouse.md');
     expect(content).toContain('“Chapter 6-7” · id source');
     expect(content).toContain('- session labels: context lighthouse.md');
     expect(content).toContain('Read around a hit with transcript.read, for example <session>branch</session> <turns>1-4</turns>.');

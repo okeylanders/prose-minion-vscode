@@ -108,13 +108,13 @@ describe('measured cadence in a committed Workshop room', () => {
     ]);
   });
 
-  it('explains a missing sentence selection in both the model correction and the private receipt', () => {
+  it('explains a missing sentence selection in both the model correction and the private receipt', async () => {
     const context = room();
     const { capability, session } = context;
     const rejection = capability.inspectRequest('<prose-minion-tool-call name="measure.cadence"><excerpt/><view>words</view></prose-minion-tool-call>');
     if (rejection.kind !== 'invalid') { throw new Error('The words view requires an explicit sentence selection'); }
     const correction = 'For the words view, include at least one sentence ID from the same sources.';
-    expect(capability.invalidRequestInstruction(rejection)).toContain(correction);
+    expect(await capability.invalidRequestInstruction(rejection)).toContain(correction);
     expect(capability.handleInvalidRequest(rejection)).toHaveLength(1);
     const card = session.readRoomLedger().at(-1)!;
     expect(card.capability?.status).toBe('rejected');

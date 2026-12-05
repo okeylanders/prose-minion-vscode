@@ -826,6 +826,19 @@
           "markdownDeprecationMessage": "Renamed to `#proseMinion.workshop.helperDrafts#`, which now covers session names and topics too. Your choice moves there when Prose Minion starts.",
           "markdownDescription": "Renamed to `#proseMinion.workshop.helperDrafts#`."
         },
+        "proseMinion.workshop.toolCallRepair": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "enumDescriptions": [
+            "The helper corrects a refused request's form: when you press Try again, and on its own, mid-reply, when a persona's capability request is refused. Prose Minion checks the correction before the persona sees it, and never sends it.",
+            "No helper call: Try again sends the persona the reason and any close names, and a refused capability request gets the reason alone."
+          ],
+          "default": "auto",
+          "markdownDescription": "When a Workshop persona's request doesn't go through, the helper can correct the request's form for the persona to resend: when you press **Try again** on a request at the end of a reply, and on its own, mid-reply, when a persona's capability request (reading a file, looking up a word) is refused. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs, and a refused request is still explained to the persona."
+        },
         "proseMinion.workshop.reactions.personas": {
           "type": "boolean",
           "default": true,

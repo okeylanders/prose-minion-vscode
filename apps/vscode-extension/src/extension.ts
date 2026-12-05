@@ -16,7 +16,8 @@ import * as path from 'node:path';
 import { ProseToolsViewProvider } from './application/providers/ProseToolsViewProvider';
 import { WorkshopRoomPresence } from './application/WorkshopRoomPresence';
 import { WorkshopRoomRegistry } from './application/WorkshopRoomRegistry';
-import { WorkshopPanelProvider } from './application/providers/WorkshopPanelProvider';
+import { WorkshopPanelProvider, workspaceIdentity } from './application/providers/WorkshopPanelProvider';
+import { openSavedWorkshopSession } from './application/providers/WorkshopSavedSessionOpening';
 import { WorkshopRecentSessions } from './application/providers/WorkshopRecentSessions';
 import { LightboxPanelProvider } from './application/providers/LightboxPanelProvider';
 // Core services + the Platform port type — imported via the public barrel only
@@ -758,6 +759,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       diffs: new WorkshopHistoryDiffCache()
     };
     // Each participant turn uses the same session, library and reference readers.
+    // A rejected call's checked correction (ADR 2026-12-04 D9): the helper, its switch and the shipped prompts.
+    const workshopCapabilityRepair = {
+      helper: helperAgentService,
+      settings: platform.settings,
+      readPrompt: (path: string) => resourceLoader.getPromptLoader().loadPrompts([path])
+    };
     const workshopPersonaCapabilityFactory = new WorkshopPersonaCapabilityFactory(
       dictionaryService,
       workshopAnalysisSidePass,
@@ -772,7 +779,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { scan: projectFolderScan, checker: contextPathChecker },
       { intake: fileAuthority, reader: workshopProblemsReader },
       windowServices.workshopMeasures,
-      projectScopeFiles
+      projectScopeFiles,
+      workshopCapabilityRepair
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -919,6 +927,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform,
     {
       revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.
+      openSavedWorkshopSession: (sessionId, turnId) => workshopPanelProvider
+        ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity)
+        : Promise.resolve('failed'),
       openAssistantSettings: () => {
         void vscode.commands.executeCommand('prose-minion.openSettingsOverlay');
       }

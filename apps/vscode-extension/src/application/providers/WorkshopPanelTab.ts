@@ -26,8 +26,10 @@ import {
   WorkshopSetExcerptMessage,
   workshopExcerptTitle,
   coerceWebviewErrorText,
+  type WorkshopLandOnTurnPayload,
 } from '@prose-minion/core';
 import { getWebviewHtml } from './webviewHtml';
+import { WorkshopTurnLandingHold } from './WorkshopTurnLandingHold';
 
 const MAX_RECEIVER = 80;
 
@@ -54,6 +56,8 @@ export class WorkshopPanelTab {
    * was granted to the old one is released (PR #150 F-08).
    */
   private seedReceiver?: string;
+  /** A persona's saved-session link lands here (ADR 2026-12-04 D13), once the webview listens. */
+  private readonly landings = new WorkshopTurnLandingHold(message => void this.panel.webview.postMessage(message));
   /**
    * Handed-over seeds, one delivery per kind (PR #150 F-03). Each seed
    * belongs to the panel that accepted it, is sent to that panel only when it
@@ -422,6 +426,7 @@ export class WorkshopPanelTab {
         Object.values(this.seedDeliveries).forEach((delivery) => delivery.resetReceiver(panel));
       }
       this.deliverSeeds(panel);
+      this.landings.listening();
       return;
     }
     const delivery = typeof shape?.kind === 'string' && Object.prototype.hasOwnProperty.call(this.seedDeliveries, shape.kind)
@@ -455,6 +460,10 @@ export class WorkshopPanelTab {
       && this.seedDeliveries[kind].isGranted(panel, shape.deliveryId, shape.receiver);
   }
 
+  /** A saved-session link's landing (D13): whether this room holds the turn, and the landing, once the webview listens. */
+  holdsTurn(turnId: string): boolean { return !this.closed && !!this.messageHandler && !!this.coreServices.workshopSessionService.readRoomTurn(turnId); }
+  landOnTurn(payload: WorkshopLandOnTurnPayload): void { if (!this.closed) { this.landings.land(payload, this.seedReceiver !== undefined); } }
+
   roomRevision(): number | undefined {
     return this.messageHandler ? this.coreServices.workshopSessionService.readRoomRevision() : undefined;
   }
@@ -470,6 +479,7 @@ export class WorkshopPanelTab {
     }
     this.closed = true;
     this.closeSeeds();
+    this.landings.clear();
     this.subscriptions.forEach(subscription => subscription?.dispose());
     this.messageHandler?.dispose();
     this.messageHandler = undefined;

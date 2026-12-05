@@ -107,6 +107,12 @@ const WORKSHOP_FILE_EDIT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopFileEditHandler.ts';
 const WORKSHOP_EDIT_OFFER_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEditOfferHandler.ts';
+const WORKSHOP_TRAILER_WARNING_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerWarningHandler.ts';
+const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
+const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -373,6 +379,24 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_EDIT_OFFER_ACTION']
   },
+  // Dismiss on a dropped trailer's warning, behind the gate (ADR 2026-12-04 D2).
+  {
+    owner: WORKSHOP_TRAILER_WARNING_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_DISMISS_TRAILER_WARNING']
+  },
+  // Try again on it, behind the gate: a host-directed run (ADR 2026-12-04 D5).
+  {
+    owner: WORKSHOP_TRAILER_RETRY_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TRAILER_RETRY']
+  },
+  // A persona's saved-session link opened in a tab: a read, never behind the gate (ADR 2026-12-04 D13).
+  {
+    owner: WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_OPEN_SAVED_SESSION']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -572,6 +596,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopProjectMemoryManagerHandler',
   'WorkshopReactionBrowserHandler',
   'WorkshopReactionHandler',
+  'WorkshopSavedSessionOpenHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
   'WorkshopSessionDraftHandler',
@@ -581,6 +606,8 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopStandingDirectiveHandler',
   'WorkshopTodoBrowserHandler',
   'WorkshopTodoHandler',
+  'WorkshopTrailerRetryHandler',
+  'WorkshopTrailerWarningHandler',
   'WorkshopWidgetHostHandler'
 ] as const;
 
@@ -1288,6 +1315,9 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallReactionsOperation.ts',
   'WorkshopTranscriptReactionsXmlCodec.ts',
   'WorkshopRecallSavedTurn.ts',
+  // A saved session's link (ADR 2026-12-04 D12): what a result delivered, and the exact read before the reply commits.
+  'WorkshopDeliveredSavedRefs.ts',
+  'WorkshopRecallSavedSession.ts',
   'WorkshopRecallScopeGate.ts',
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',
@@ -2623,11 +2653,14 @@ describe('architectural boundaries', () => {
     // The To-dos screen adds its pages and a reveal (direct), and Complete / Dismiss / Reopen and Undo (mutation).
     // The Reactions tab adds its pages, their cancel and the open room's reacted messages (direct).
     // Session Name Draft and Summary adds the helper's session draft, its request and cancel (direct).
-    expect(expectedOwnerPairs).toHaveLength(128);
+    // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
+    // Trailer Repair slice 2 adds Try again on it (mutation).
+    // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
+    expect(expectedOwnerPairs).toHaveLength(131);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(63);
-    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(65);
+    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
+      .toHaveLength(66);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -2983,6 +3016,8 @@ describe('architectural boundaries', () => {
     expect(/adaptNativeToolCalls\(/.test(engine)).toBe(true);
     expect(operations.test(engine)).toBe(false);
     expect(/\.translateNativeToolCalls\(|NativeToolCallTranslator|\.arguments\b/.test(engine)).toBe(false);
+    // A correction's words may be awaited, and the engine still names no feature (ADR 2026-12-04 D9).
+    expect(/trailer|repair|helper/i.test(engine)).toBe(false);
     const belowTheCapability = [...collectSourceFiles(path.join(api, 'orchestration')), ...collectSourceFiles(path.join(api, 'providers'))];
     expect(belowTheCapability.flatMap((file) => moduleImports(file, fs.readFileSync(file, 'utf8'))
       .filter(({ module }) => module.startsWith('@/application/services/workshop') || module.includes('NativeToolCallTranslator'))
@@ -3354,6 +3389,7 @@ describe('architectural boundaries', () => {
       'projectMemoryManager.ts',
       'reactionBrowser.ts',
       'reactions.ts',
+      'savedSessionOpen.ts',
       'searched.ts',
       'seedDelivery.ts',
       'selectedText.ts',
@@ -3366,6 +3402,7 @@ describe('architectural boundaries', () => {
       'standingDirectives.ts',
       'todoBrowser.ts',
       'todoStatus.ts',
+      'trailerWarning.ts',
       'widgets.ts'
     ]);
     expect(ownedTests.filter((file) => !fs.existsSync(path.join(testRoot, file)))).toEqual([]);

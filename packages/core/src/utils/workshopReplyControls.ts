@@ -91,7 +91,7 @@ import {
   type WorkshopReplyNoFileEditControl
 } from '@/utils/workshopNoFileEditProtocol';
 import {
-  findWorkshopReplyTrailerFrames,
+  findWorkshopReplyTrailerFramesFolded,
   removeWorkshopReplyTrailerFrames,
   workshopReplyTrailerFramesAtTail,
   workshopReplyTrailerStructureRejection,
@@ -174,6 +174,8 @@ export interface WorkshopTrailerKinds {
   readonly categorySearch?: boolean;
   readonly highlights?: boolean;
   readonly goTo?: boolean;
+  /** The go-to link that landed names a saved session (ADR 2026-12-04 D12). */
+  readonly goToSaved?: boolean;
 }
 
 /** The same, for a reply that was only a context-paths proposal (ADR 2026-11-19 D27). */
@@ -190,8 +192,9 @@ const REACTION_OBJECT = "the writer's message";
  */
 export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): string {
   if (kinds.goTo) {
-    const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false });
-    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? 'Pointed to a message.' : `${others.slice(0, -1)}, and pointed to a message.`;
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false, goToSaved: false });
+    const pointed = kinds.goToSaved ? 'pointed to a saved session' : 'pointed to a message';
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? `P${pointed.slice(1)}.` : `${others.slice(0, -1)}, and ${pointed}.`;
   }
   if (kinds.highlights) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, highlights: false });
@@ -277,6 +280,8 @@ export interface WorkshopReplyControls {
   readonly highlights?: WorkshopReplyHighlightsControl;
   /** The trailer kinds it held, for the host's line (R1). */
   readonly trailers: WorkshopTrailerKinds;
+  /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
+  readonly trailerFrames?: ReadonlyArray<{ readonly frame: WorkshopReplyTrailerFrame; readonly atTail: boolean }>;
 }
 
 export interface WorkshopReplyControlsOptions {
@@ -328,7 +333,8 @@ export function extractWorkshopReplyControls(
   reply: string,
   options: WorkshopReplyControlsOptions
 ): WorkshopReplyControls {
-  const frames = findWorkshopReplyTrailerFrames(reply, TRAILER_TAGS);
+  // A misspelled tag at the tail is its kind's, dropped as malformed (ADR 2026-12-04 D3).
+  const frames = findWorkshopReplyTrailerFramesFolded(reply, TRAILER_TAGS);
   if (frames.length === 0) {
     return { rest: reply, redacted: reply, memory: { kind: 'none' }, trailers: NO_TRAILERS };
   }
@@ -383,6 +389,7 @@ export function extractWorkshopReplyControls(
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
+    trailerFrames: placed,
     trailers: {
       memory: memoryFrames.length > 0,
       fileEdits: fileEditFrames.length > 0,

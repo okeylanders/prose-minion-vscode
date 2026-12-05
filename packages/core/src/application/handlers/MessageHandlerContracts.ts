@@ -27,6 +27,7 @@ import type {
   UnsavedWorkshopSessionsRequest,
   UnsavedWorkshopSessionsResultPayload,
   WorkshopComposerDraftRestoredMessage,
+  WorkshopSavedSessionTabOutcome,
   WorkshopWidgetConfigRestoredMessage,
   WorkshopSessionStateMessage
 } from '@messages';
@@ -124,6 +125,12 @@ export interface WorkshopUiActions {
   /** Capture the destination synchronously, before the source cut enters its operation queue. */
   reserveWorkshopBranch?: () => WorkshopBranchDestination;
   revealWorkshopRoom?: (roomId: string) => boolean;
+  /**
+   * A persona's saved-session link (ADR 2026-12-04 D13; O3): show the tab
+   * that holds the session, or open it in a new one, then land on its turn
+   * there. The Workshop panel's alone.
+   */
+  openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined) => Promise<WorkshopSavedSessionTabOutcome>;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;
   /** Opens or reveals the Lightbox tab (ADR 2026-10-19 D1); the sidebar's OPEN_LIGHTBOX calls it. */

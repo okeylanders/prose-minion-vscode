@@ -10,6 +10,7 @@
  */
 
 import { acceptWorkshopReadDelivery, type StageWorkshopReadDelivery } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
+import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
 import { isWorkshopLiveSearchHit, WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD } from '@shared/types/workshopCapabilities';
 import type { LogSink } from '@/platform';
 import type { CapabilityContextWindow, CapabilityDeliveredSource } from '@orchestration/AgentRunContracts';
@@ -39,6 +40,8 @@ export type WorkshopTranscriptRecallPort = Pick<WorkshopTranscriptRecallService,
 
 export class WorkshopTranscriptRecallCapability {
   private readonly liveSearchRefs = new Set<string>();
+  /** Saved refs this turn's admitted recall results delivered (ADR 2026-12-04 D12). */
+  private readonly savedRefs: { messages: string[]; sessions: string[] } = { messages: [], sessions: [] };
   private readonly sources = new WeakMap<WorkshopCapabilityResult, readonly CapabilityDeliveredSource[]>();
   private readonly context: WorkshopRecallOperationContext;
   private readonly reads: WorkshopRecallReadOperation;
@@ -54,6 +57,20 @@ export class WorkshopTranscriptRecallCapability {
   }
 
   async fulfill(
+    request: WorkshopTranscriptRecallRequest, window?: CapabilityContextWindow, stageDelivery?: StageWorkshopReadDelivery
+  ): Promise<WorkshopCapabilityResult> {
+    const result = await this.run(request, window, stageDelivery);
+    const saved = workshopDeliveredSavedRefs(result.capability, result);
+    if (saved.messages.length || saved.sessions.length) {
+      (stageDelivery ?? acceptWorkshopReadDelivery)(() => {
+        this.savedRefs.messages.push(...saved.messages);
+        this.savedRefs.sessions.push(...saved.sessions);
+      });
+    }
+    return result;
+  }
+
+  private async run(
     request: WorkshopTranscriptRecallRequest, window?: CapabilityContextWindow, stageDelivery?: StageWorkshopReadDelivery
   ): Promise<WorkshopCapabilityResult> {
     throwIfRecallTurnAborted(this.turn.signal);
@@ -83,6 +100,10 @@ export class WorkshopTranscriptRecallCapability {
 
   wasCurrentSearchRefDelivered(ref: string): boolean {
     return this.liveSearchRefs.has(ref);
+  }
+
+  wasSavedRefDelivered(ref: string): boolean {
+    return workshopSavedRefDelivered(ref, this.savedRefs);
   }
 
   /** Manifest rows for what a result put in context: none for a catalog, a search, or a failure. */

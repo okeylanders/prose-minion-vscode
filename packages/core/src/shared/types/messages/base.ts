@@ -293,6 +293,17 @@ export enum MessageType {
   // Workshop Reply Edit Actions: a press on a reply's offer, and what it came to (epic Slice 2)
   WORKSHOP_EDIT_OFFER_ACTION = 'workshop_edit_offer_action',
   WORKSHOP_EDIT_OFFER_RESULT = 'workshop_edit_offer_result',
+  // A dropped trailer's warning: Dismiss, and what it came to (ADR 2026-12-04 D2)
+  WORKSHOP_DISMISS_TRAILER_WARNING = 'workshop_dismiss_trailer_warning',
+  WORKSHOP_TRAILER_WARNING_RESULT = 'workshop_trailer_warning_result',
+  // Try again on it, and what it came to (ADR 2026-12-04 D5)
+  WORKSHOP_TRAILER_RETRY = 'workshop_trailer_retry',
+  WORKSHOP_TRAILER_RETRY_RESULT = 'workshop_trailer_retry_result',
+  // A persona's saved-session link, opened in a tab, and what it came to (ADR 2026-12-04 D13)
+  WORKSHOP_OPEN_SAVED_SESSION = 'workshop_open_saved_session',
+  WORKSHOP_OPEN_SAVED_SESSION_RESULT = 'workshop_open_saved_session_result',
+  // Where a destination tab lands once its session is in place (D13)
+  WORKSHOP_LAND_ON_TURN = 'workshop_land_on_turn',
   WORKSHOP_SAVE_TURN_TO_MEMORY = 'workshop_save_turn_to_memory',
   WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY = 'workshop_save_saved_turn_to_memory',
   WORKSHOP_MEMORY_CREATE = 'workshop_memory_create',

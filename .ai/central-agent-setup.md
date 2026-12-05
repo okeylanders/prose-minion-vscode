@@ -46,7 +46,7 @@ packages/core/src/
 │   │   ├── workshop/reads/     # The shared read fit: WorkshopReadWindowFit (half the room left) and WorkshopReadShares (fair shares), for session recall and `resource.read` alike; imports nothing of recall (ADR 2026-11-14 D1)
 │   │   ├── workshop/lens/      # The personas' read-only `lens.*` family: codec, renderer, copy, the per-turn capability and the installed-lens port (ADR 2026-11-17 D16–D20)
 │   │   ├── workshop/help/      # The personas' read-only `help.*` family: `WorkshopHelpReference` (built in `extension.ts`, in `CoreServices`), codec, renderer, copy, the per-turn capability (ADR 2026-11-17 D21–D25)
-│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15)
+│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15); the writer's warning, the kept frames, and Try again's aid: names, the helper's skeleton, refill and check (ADR 2026-12-04 D1, D4, D7, D8)
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
@@ -82,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 31 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -108,6 +108,9 @@ packages/core/src/
 │               ├── WorkshopHighlightHandler.ts # Reply highlight Show, Clear and room-replacement cleanup
 │               ├── WorkshopPassageSearchHandler.ts # A persona's passage-search card: price, Run, Stop, Cancel, Send, Discard, Open report (the 26th; ADR 2026-11-20 D20)
 │               ├── WorkshopPassageSearchDelivery.ts # The results this window holds for its cards, and their delivery as a directed run (ADR 2026-11-20 D19a, D21)
+│               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 32nd; ADR 2026-12-04 D2)
+│               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
+│               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -179,6 +182,8 @@ packages/core/src/
                 ├── fileEdits.ts
                 ├── findInChat.ts        # Find in Chat requests, matching turn IDs and counts
                 ├── editOffers.ts
+                ├── trailerWarning.ts    # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
+                ├── savedSessionOpen.ts  # A persona's saved-session link: the press, what it came to, a destination tab's landing (ADR 2026-12-04 D13)
                 ├── pinnedContext.ts
                 ├── widgets.ts
                 ├── standingDirectives.ts
@@ -279,6 +284,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopTodoReceipt.ts   # A to-do receipt's Undo: ids only, the answer by request id; persists nothing (ADR 2026-11-19 D8)
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
+│           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -472,6 +478,7 @@ useMessageRouter({
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
+| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -968,7 +975,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 31 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1142,6 +1149,7 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - The Lightbox tray and its Open action follow the selected Workshop owner. Reconcile a lost acknowledgement only through the destination captured before the source reread and its original room generation or delivery receipt.
 - The window token counter and last completed request price are global. The reply’s own usage comes through its run completion callback.
 - On shutdown, stop every room's producers and await every outstanding flush. Closing or cancelling one room must leave the other rooms running.
+- A persona's saved-session link opens through the provider's reveal-or-open (`openRecentSession`), never a second path: the owner tab is shown, a retained room reopened, or a new tab opened. Its landing (`WORKSHOP_LAND_ON_TURN`) goes to the tab that holds the session, after its webview announces itself, and names the session so a tab that moved on drops it (ADR 2026-12-04 D13).
 
 ### Workshop Rewind and Branch
 
@@ -1279,6 +1287,10 @@ window, or how a bookmark reaches a turn there:
     nothing settled.
   - A to-do's source, a Read in card and "Show where it was read" still open
     the preview ([follow-up](.todo/features/feature-workshop-jump-to-earlier-turn-everywhere/README.md)).
+  - A saved-session link's landing in its destination tab takes the same
+    jump as the To-dos screen's reveal (`jumpToTodoSource`): a turn outside
+    the window walks the earlier pages; a gone turn scrolls to the end with
+    a toast (ADR 2026-12-04 D13).
 - **Logs** carry ids, outcomes and counts (turns, bytes), never a label or
   a turn's text.
 
@@ -1606,6 +1618,31 @@ sessions:
   fresh reply may scroll once if the writer has stayed in place since
   sending. Opening a saved room or receiving an earlier page cannot replay
   it. Both results and chips use the wrapped turn jump.
+- **A saved session's link** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D12, D13; #70). The same trailer takes `{sessionId}/{turnId}` or
+  `{sessionId}` (`parseWorkshopSavedTurnRef`), copied from a recall result.
+  - Recall prints `message {sessionId}/{turnId}` on saved hit rows and
+    saved bookmarks, whole and only when it reads back
+    (`workshopRecallMessageRefPart`); the prompt teaches both kinds and its
+    sync test decodes every taught form.
+  - Kept only when a recall result delivered it to that participant
+    (`recall/WorkshopDeliveredSavedRefs`: search `savedHits`, the catalog's
+    `sessionIds`, bookmark rows and reads, reaction rows' saved refs, read
+    and to-do sessions), in turn
+    and from the ledger. Only a delivered ref is read, through recall's exact
+    `savedSession` (busy and recovery-required told apart), before the reply
+    commits; settlement records `goToSavedSession` (ids only, optional and
+    exact) and the go-to side's `saved` mark, or one closed reason
+    (`ambiguous-session` is the new one).
+  - The writer opens it: `WORKSHOP_OPEN_SAVED_SESSION` (ids only) to
+    `WorkshopSavedSessionOpenHandler`, a direct read. In order: this room
+    (`this-room`, the wrapped jump); a tab that holds the session, with no
+    read first (O3); otherwise the read, so a gone, busy, mid-save or
+    shared-id session opens no tab; then the panel's
+    `openSavedWorkshopSession` port (the provider's reveal-or-open). The
+    destination tab holds its landing until its webview listens
+    (`WorkshopTurnLandingHold`); the webview acts only while the room on
+    screen is that session (`useWorkshopSavedSessionOpen`).
 - **Bookmarks and the open room** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md)).
   `transcript.bookmarks` reads open-room bookmarks through
   `WorkshopLiveRoomBookmarks`, a types-only port
@@ -1980,6 +2017,84 @@ is told of them:
   writes a line at all still reads the frames found. Retained history keeps
   the reply's intent (`retainedWithoutTrailers`), and the persona hears of
   the drop through `<workshop-trailer-outcomes>`.
+- **The writer sees a drop, as a warning under the reply** (feature #71
+  slice 1; [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D1–D3). Follow #71's design for what it shows.
+  - **A view, derived, never stored.** `workshopTurnForWebview` adds
+    `trailerWarning` from `trailerOutcomes` (`WorkshopTrailerWarningView.ts`):
+    kinds, reasons and counts only, so no frame's text can reach it. Every
+    side warns, every reason; highlights only for a rejected set the writer
+    didn't decline (`skipped`). Reactions and edit offers have no side and
+    stay silent.
+  - **The writer's words are their own table** (`workshopTrailerWarningWords.ts`):
+    the persona's phrases speak to the persona, so each reason has a second
+    phrase, a `Record` over the same reasons. No phrase names anyone by
+    pronoun or holds a model's name for anything (the design's Q1).
+  - **Try again's state is the view's** (`retry`): `author-left`,
+    `not-latest` (a message or tool run after the reply; dividers don't
+    count), `offered` when a row can be retried, else `turned-off` (every
+    row dropped as `off`) or `not-retryable` (highlights alone).
+  - **Dismiss is the writer's answer** (`WorkshopTrailerWarningHandler`,
+    `WORKSHOP_DISMISS_TRAILER_WARNING`, ids only, behind the gate, answered
+    by request id). It sets `trailerWarningDismissed` on the turn
+    (optional, exact, forward-only; fixture
+    `workshop-session-v2-before-trailer-repair.json`), which never leaves
+    the host and is never told to the persona.
+  - **A misspelled tag is its kind's `malformed`**
+    (`findWorkshopReplyTrailerFramesFolded`): a name that folds to a
+    trailer's (case, `-`, `_`, a leading `prose-minion`) counts only in a
+    closed frame at the tail, and is never decoded. One in the middle of
+    prose, or never closed, stays the writer's text, and the frames are
+    found again without it, so it never swallows a real trailer after it.
+    Inside a frame opened by an exact tag, a folded name is that frame's
+    text; only a misspelled closer of the frame's own kind closes it (PR
+    #417 P3-1).
+- **Try again is the third directed run** (feature #71 slice 2;
+  [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
+  - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'
+    text, bounded by `PROMPT_BUDGETS.workshopTrailerRepair`, written in the
+    reply's own commit (`WorkshopDroppedTrailerFrames`), host-only like
+    `trailerOutcomes`. A one-card kind keeps every frame but the one it
+    kept; a several-card kind only when none landed; highlights none.
+  - **The press carries ids only** (`WORKSHOP_TRAILER_RETRY`,
+    `WorkshopTrailerRetryHandler`, behind the gate, answered by request id).
+    The view's checks run before anything is awaited and again after the
+    host's aid; one attempt per press, no automatic retry.
+  - **The run** (`WorkshopTrailerRetryRun`) rides `runDirected` to the
+    reply's author: the writer turn holds the host's line and
+    `trailerRetryRequest`, the answer `trailerRetryAnswer` (with
+    `trailersOnly`), both optional and exact (fixture
+    `workshop-session-v2-before-trailer-repair.json`). It streams, settles
+    through `completeWorkshopRun`, and rolls back when not adopted, so a
+    stopped retry leaves no turns. Its `<workshop-trailer-retry>` frame
+    (`utils/workshopTrailerRetryFrame.ts`) is evidence; it carries no
+    outcomes line, reaction invite or edit-offer reminder.
+  - **The drawing is the webview's, the ledger stays true** (D6,
+    `utils/workshop/workshopTrailerRetryDrawing.ts`): a trailer-only answer
+    and its ask don't draw as turns; the answer's cards draw in the source
+    bubble, whose usage counts it and whose Rewind cuts after it. A chain
+    folds to its root. An answer with prose draws a request line and its own
+    bubble.
+  - **"Did you mean…" is host code's** (`WorkshopTrailerNearNames`, D7):
+    Passage and Category Search frames only, a bounded case-folded edit
+    distance against the context groups or the named group's listing.
+  - **The helper's correction is evidence, checked, never run** (D8,
+    `WorkshopTrailerFrameHelperService`; `proseMinion.workshop.toolCallRepair`,
+    `auto` | `off`). The helper sees the request's skeleton only
+    (`WorkshopRepairSkeleton`: values as `⟦n⟧` placeholders but for a
+    slot's value that passes that slot's check: a configured group, a closed
+    word, a count, the operation's own name, one of the host's names; never
+    by the slot's name alone, PR #417 Astra P2), and the request's own
+    section of its prompt file (`WorkshopRepairGrammar`, cut by its form;
+    P2-3). The answer is refilled, keeping every value the persona wrote
+    (a host name may stand in for a value that failed its check, P3-4),
+    then accepted only if the same extractor and the room's own settlement
+    give one card and no drop (`WorkshopTrailerSuggestionCheck`, Passage and
+    Category Search). The host never sends or stages it; the persona resends
+    it. A new kind joins `WORKSHOP_CHECKED_SUGGESTION_TAGS`,
+    `workshopTrailerRepairSlots` and the grammar file table together.
+  - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
+    a name, a correction or "What changed".
 
 ### Workshop help reference
 
@@ -2590,6 +2705,22 @@ native call may become:
   correction path (ask for the XML, within `maxCorrectionTurns`, then a
   host-worded outcome). So does every native call of a capability with no
   translator.
+- **A rejected call's correction may be awaited, and may carry a checked
+  call** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D9, D10). `AgentCapability.invalidRequestInstruction` returns
+  `string | Promise<string>`; the engine asks only after counting the
+  correction, checks the signal after the wait, and names no feature
+  (`boundaries.test.ts`).
+  - The Workshop's words live in `WorkshopCapabilityCorrection`: today's
+    words; a trailer written as a call gets its form from
+    `WORKSHOP_TRAILER_FORMS`, with no model and never the name as written;
+    and, with `proseMinion.workshop.toolCallRepair` on, the helper's
+    correction of the call's skeleton, kept only when the codec reads the
+    refilled call as the same operation. It is quoted as evidence; the
+    engine reads only the persona's next reply, so it never runs.
+  - Every rejection of a known operation names it (`inspect` stamps it);
+    an unknown name is kept on `unknown-capability`, bounded, and never
+    logged.
 - **Logs** carry the closed operation, counts and fault kinds
   (`WorkshopNativeToolCallFault`), never an argument or the name a model
   wrote.
@@ -3068,7 +3199,7 @@ extends this same card to a persona's Category Search request.
     no second search (D19). A revision or instance that moved with no word
     drops everything (`WorkshopPassageSearchResults.sync`).
 - **Delivery is a directed run that is not an edit offer**
-  (`WorkshopDirectedRun` is a union; `WorkshopResultsDeliveryRun`). It
+  (`WorkshopDirectedRun` is a union of three: an edit offer's press, `WorkshopResultsDeliveryRun` and Try again's `WorkshopTrailerRetryRun`). It
   streams, completes through `completeWorkshopRun`, carries no reaction
   invite or reminder, and its request turn is never a reaction target.
   - **Not adopted means rolled back, where the run is given up:**
@@ -4000,6 +4131,18 @@ small model job, or touching the memory sheet's automatic draft:
   `helperDrafts`. Its answer goes through the shared checker and waits for
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
+- **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D8, D9) runs on a Try again press and on a rejected capability call's
+  correction, under
+  `proseMinion.workshop.toolCallRepair`, not `helperDrafts`. It is given a
+  failed request's skeleton (every value a `⟦n⟧` placeholder but one its
+  slot's check admits: a configured group, a closed word, a count, the
+  operation's own name or a host name), the host's reason phrase, the
+  request's own section of its shipped grammar and the host's names, never
+  a value, file or conversation. Its `corrected` is
+  refilled and checked by production code in the Workshop before the
+  persona sees it, and nothing it returns is run. See **Workshop Trailer
+  Outcomes**.
 - **Logs** carry the task, model, outcome and counts, never the text.
 
 ### Dictionary History Search

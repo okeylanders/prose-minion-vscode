@@ -419,6 +419,23 @@ export interface PromptBudgets {
     /** An optional note's bound: one line. */
     noteCharacters: number;
   }>;
+  /**
+   * A dropped trailer's Try again (ADR 2026-12-04 D4, D7, D8): the frames a
+   * reply keeps for it, the host's "Did you mean…" names, and what of a
+   * failed request's values the helper may see.
+   */
+  readonly workshopTrailerRepair: Readonly<{
+    /** Dropped frames one reply keeps for a retry; the rest go unkept. */
+    framesPerReply: number;
+    /** A kept frame's text is cut here and marked `cut`. */
+    frameCharacters: number;
+    /** Names offered per frame, nearest first. */
+    suggestedNames: number;
+    /** The largest case-folded edit distance a name may be from the one written. */
+    nameDistance: number;
+    /** A value the skeleton shows (a group, a path, a closed word) is at most this long, else a placeholder. */
+    visibleValueCharacters: number;
+  }>;
   readonly guestJoinSnapshot: Readonly<{
     turns: number;
     characters: number;
@@ -838,6 +855,23 @@ export interface PromptBudgets {
       /** A reply longer than this is refused before it is read. */
       responseCharacters: number;
     }>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'tool-call-repair': Readonly<{
+      /** The request's data, as JSON, is held within this: the grammar's tail goes first, then names, then the attempt's tail. */
+      inputCharacters: number;
+      /** The failed request's skeleton is cut to this, never inside a placeholder. */
+      attemptCharacters: number;
+      /** The persona prompt's section for the request is cut to this. */
+      grammarCharacters: number;
+      /** The host's nearest configured names sent at most. */
+      names: number;
+      /** Output ceiling; a reply that reaches it is rejected, never salvaged. */
+      outputTokens: number;
+      /** A reply longer than this is refused before it is read; `corrected` is held to it too. */
+      responseCharacters: number;
+      /** `whatChanged`: one line, at most this long. */
+      whatChangedCharacters: number;
+    }>;
   }>;
   /**
    * Passage Search (ADR 2026-11-20 D5–D12a): a search that reads. One call
@@ -1129,6 +1163,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopReplySplit: WORKSHOP_REPLY_SPLIT_SHAPE,
   workshopSessionDescription: { topicsCharacters: 600 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
+  workshopTrailerRepair: { framesPerReply: 8, frameCharacters: 4_000, suggestedNames: 3, nameDistance: 4, visibleValueCharacters: 200 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },
   guestJoinSnapshot: {
@@ -1393,6 +1428,21 @@ export const PROMPT_BUDGETS: PromptBudgets = {
       inputCharacters: 16_000,
       outputTokens: 1_500,
       responseCharacters: 6_000
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'tool-call-repair': {
+      inputCharacters: 6_000,
+      attemptCharacters: 2_400,
+      grammarCharacters: 2_400,
+      names: 5,
+      // The reply is the corrected skeleton, about the attempt's size, plus
+      // one line. Skeleton XML runs near three characters a token, so a
+      // corrected attempt at its bound is about 900 tokens; the ceiling
+      // leaves room, as the memory draft's live pass taught. The reply's
+      // characters sit above `attemptCharacters` for JSON's escapes.
+      outputTokens: 1_200,
+      responseCharacters: 4_000,
+      whatChangedCharacters: 160
     }
   },
   passageSearch: {

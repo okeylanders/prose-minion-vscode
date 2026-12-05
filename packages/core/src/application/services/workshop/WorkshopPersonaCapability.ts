@@ -1,3 +1,4 @@
+import { workshopDeliveredSavedRefs, workshopSavedRefDelivered } from '@/application/services/workshop/recall/WorkshopDeliveredSavedRefs';
 import { readWorkshopScansionPath, type WorkshopScansionFiles } from './WorkshopScansionPath';
 import { sameParticipantPrincipal } from '@/application/services/workshop/WorkshopRoomAudience';
 import { inferenceCallsFromError, recordInferenceCallsOnError } from '@orchestration/AgentRunEngine';
@@ -83,6 +84,7 @@ import {
 import type { WorkshopMessageAttachment } from './WorkshopSessionRecords';
 import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
+import { WorkshopCapabilityCorrection, type WorkshopCapabilityRepairPorts } from '@/application/services/workshop/WorkshopCapabilityCorrection';
 import {
   WORKSHOP_CADENCE_SENTENCES_REQUIRED,
   WORKSHOP_MEASURE_EVIDENCE_FRAMING,
@@ -219,7 +221,9 @@ export class WorkshopPersonaCapabilityFactory {
     private readonly locations: WorkshopLocationsPorts,
     private readonly problems?: WorkshopProblemsPorts,
     private readonly measures?: WorkshopMeasurePort,
-    private readonly scansionFiles?: WorkshopScansionFiles
+    private readonly scansionFiles?: WorkshopScansionFiles,
+    /** Try again's helper for a rejected call's checked correction (ADR 2026-12-04 D9); absent, today's words alone. */
+    private readonly repair?: WorkshopCapabilityRepairPorts
   ) {}
 
   create(turn: WorkshopPersonaCapabilityTurn): WorkshopPersonaCapability {
@@ -238,7 +242,8 @@ export class WorkshopPersonaCapabilityFactory {
       this.locations,
       this.problems,
       this.measures,
-      this.scansionFiles
+      this.scansionFiles,
+      this.repair
     );
   }
 
@@ -262,6 +267,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
   private analysisCalls = 0;
   /** The last native call translated, and how many more its reply held that were not run. */
   private nativeTranslation?: { readonly envelope: string; readonly unrun: number };
+  /** The last reply rejected as a request, held privately for its correction's skeleton (ADR 2026-12-04 D9). */
+  private lastRejected?: string;
+  private readonly correction: WorkshopCapabilityCorrection;
   private readonly resourceCapability: WorkshopResourceCapability;
   private readonly roomRevision: number;
   private readonly recallCapability: WorkshopTranscriptRecallCapability;
@@ -288,8 +296,10 @@ export class WorkshopPersonaCapability implements AgentCapability<
     locations: WorkshopLocationsPorts,
     problems?: WorkshopProblemsPorts,
     measures?: WorkshopMeasurePort,
-    private readonly scansionFiles?: WorkshopScansionFiles
+    private readonly scansionFiles?: WorkshopScansionFiles,
+    repair?: WorkshopCapabilityRepairPorts
   ) {
+    this.correction = new WorkshopCapabilityCorrection(repair, this.codec, turn.signal, (line) => outputChannel.appendLine(line));
     this.roomRevision = session.readRoomRevision();
     const selections = turn.selectedTexts ?? [];
     const clip = turn.excerpt?.truncation;
@@ -329,6 +339,15 @@ export class WorkshopPersonaCapability implements AgentCapability<
       && sameParticipantPrincipal(capability.invokedBy, this.turn.owner) && deliveredLiveSearchRefs(capability).includes(ref));
   }
 
+  /** A saved session's ref delivered to this same participant by a recall result (ADR 2026-12-04 D12, O4). */
+  wasSavedRefDelivered(ref: string): boolean {
+    if (this.turn.signal.aborted || this.session.readRoomRevision() !== this.roomRevision) { return false; }
+    return this.recallCapability.wasSavedRefDelivered(ref) || this.session.readRoomLedger().some(({ capability }) =>
+      capability !== undefined && capability.requestedByPersonaId === this.turn.personaId
+      && sameParticipantPrincipal(capability.invokedBy, this.turn.owner)
+      && workshopSavedRefDelivered(ref, workshopDeliveredSavedRefs(capability.operation, capability)));
+  }
+
   async appendContract(userMessage: string): Promise<string> {
     let resourceGroups: WorkshopResourceGroupAvailability[] = [];
     try {
@@ -358,7 +377,9 @@ export class WorkshopPersonaCapability implements AgentCapability<
     if (this.nativeTranslation && !candidate.endsWith(this.nativeTranslation.envelope)) {
       this.nativeTranslation = undefined;
     }
-    return this.codec.inspect(candidate);
+    const inspection = this.codec.inspect(candidate);
+    this.lastRejected = inspection.kind === 'invalid' ? candidate : undefined;
+    return inspection;
   }
 
   /**
@@ -869,22 +890,11 @@ export class WorkshopPersonaCapability implements AgentCapability<
     }
   }
 
+  /** The correction's words (ADR 2026-12-04 D9, D10): today's, a trailer's form, or a checked corrected call beside them. */
   invalidRequestInstruction(
     rejection: Extract<WorkshopCapabilityInspection, { kind: 'invalid' }>
-  ): string {
-    const measure = isWorkshopCapabilityOperation(rejection.operation) && workshopCapabilityFamily(rejection.operation) === 'measure';
-    const field = !measure && rejection.field ? ` Field: ${rejection.field}.` : '';
-    const multipleCalls = rejection.callMarkerCount !== undefined
-      ? `Your response contained ${rejection.callMarkerCount} tool-call opening tags. ` +
-        'None of those requests ran. Send exactly one bare XML tool call with no other calls or prose, ' +
-        'then wait for its result before requesting another.'
-      : undefined;
-    return [
-      `Your Workshop capability request was rejected (${rejection.reason}).${field}`,
-      ...(rejection.reason === 'missing-cadence-sentences' ? [WORKSHOP_CADENCE_SENTENCES_REQUIRED] : []),
-      ...(multipleCalls ? [multipleCalls] : []),
-      'Do not claim that the capability ran. Either send one corrected bare XML call using the documented closed schema, or answer honestly without it.'
-    ].join(' ');
+  ): Promise<string> {
+    return this.correction.instruction(rejection, this.lastRejected);
   }
 
   limitInstruction(): string {

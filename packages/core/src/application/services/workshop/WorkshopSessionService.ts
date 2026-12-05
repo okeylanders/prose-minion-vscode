@@ -13,6 +13,7 @@
  * cross the extension/webview boundary.
  */
 
+import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
 import { workshopSearchedRows } from '@/application/services/workshop/session/WorkshopSearchedRows';
 import {
   ContextSourceEntry,
@@ -40,6 +41,8 @@ import {
   WorkshopTodoClosedBy,
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
+  type WorkshopDroppedTrailerFrame,
+  type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
   WorkshopTurnArtifact,
   WorkshopTurnWidgetCommit,
@@ -1936,7 +1939,8 @@ export class WorkshopSessionService {
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
     replyPartStarts?: readonly number[],
     categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
-    goToTurn?: WorkshopTurn['goToTurn']
+    goToTurn?: WorkshopTurn['goToTurn'],
+    goToSavedSession?: WorkshopTurn['goToSavedSession']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2067,6 +2071,10 @@ export class WorkshopSessionService {
     if ((isHost || isGuest) && goToTurn) {
       turn.goToTurn = { ref: goToTurn.ref };
     }
+    // A saved session's link (ADR 2026-12-04 D12): ids only, never a title.
+    if ((isHost || isGuest) && goToSavedSession) {
+      turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
+    }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
@@ -2114,6 +2122,53 @@ export class WorkshopSessionService {
       };
     }
     return cloneTurn(turn);
+  }
+
+  /**
+   * The writer dismissed a reply's dropped-trailer warning (ADR 2026-12-04
+   * D2): kept on the turn, in the room it was shown in. Never told to the
+   * persona; nothing else changes.
+   */
+  dismissTrailerWarning(roomRevision: number, turnId: string): 'dismissed' | 'room-changed' | 'no-turn' | 'no-warning' {
+    if (roomRevision !== this.roomRevision) {
+      return 'room-changed';
+    }
+    const turn = this.turnLedger.find(turnId);
+    if (!turn) {
+      return 'no-turn';
+    }
+    if (!workshopTrailerWarningView(turn)) {
+      return 'no-warning';
+    }
+    this.turnLedger.update(turnId, (stored) => {
+      stored.trailerWarningDismissed = true;
+    });
+    return 'dismissed';
+  }
+
+  /** The reply's dropped frames, host-only, in its own commit (ADR 2026-12-04 D4); a host or guest reply only. */
+  recordDroppedTrailerFrames(turnId: string, frames: readonly WorkshopDroppedTrailerFrame[]): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest') && turn.trailerOutcomes) {
+        turn.droppedTrailerFrames = frames.map((frame) => ({ ...frame }));
+      }
+    });
+  }
+
+  /** A Try again's writer-role turn names the reply pressed (D5). */
+  markTrailerRetryRequestTurn(turnId: string, sourceTurnId: string): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      turn.trailerRetryRequest = { sourceTurnId };
+    });
+  }
+
+  /** The reply that answers a Try again names the reply pressed, and whether it held no prose (D5, D6). */
+  recordTrailerRetryAnswer(turnId: string, answer: WorkshopTrailerRetryAnswer): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest')) {
+        turn.trailerRetryAnswer = { ...answer };
+      }
+    });
   }
 
   /** Placement reads the live editor after adoption. Store its counts before the reply is announced or saved. */

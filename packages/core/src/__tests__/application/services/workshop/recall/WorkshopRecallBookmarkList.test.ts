@@ -269,3 +269,19 @@ describe('renderWorkshopRecallBookmarkMessage', () => {
       .toContain('or it stands on a turn you could not see');
   });
 });
+
+describe('a saved bookmark\'s message ref (ADR 2026-12-04 D12)', () => {
+  it('prints message {sessionId}/{turnId} on a saved bookmark only, beside its bookmark ref, in a list and in a read', () => {
+    const list = renderWorkshopRecallBookmarks(listed([
+      { source: CURRENT, bookmarks: [row(1, 'The keeper climbs.', 'current')] },
+      { source: SAVED, bookmarks: [row(2, 'The Rabbit checks the watch.')] }
+    ]), { now: NOW }).content;
+    expect(list).toContain(`turn id turn-2 · ref ${document.header.sessionId}/bookmark-2-5000 · message ${document.header.sessionId}/turn-2`);
+    expect(list).toContain('turn id turn-1 · ref current@room-7/bookmark-1-5000\n');
+    expect(list).not.toContain('message current@');
+    const read = renderWorkshopRecallBookmarkMessage({
+      available: true, outcome: 'bookmark', source: SAVED, bookmark: row(3, 'Alice waits.'), from: 0
+    }, { now: NOW }).content;
+    expect(read).toContain(`· message ${document.header.sessionId}/turn-3`);
+  });
+});
