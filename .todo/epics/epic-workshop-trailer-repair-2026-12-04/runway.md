@@ -401,6 +401,29 @@ test.
   **Workshop Earlier Turns** (one more jump source).
 - **Screenshots:** full tab, 760px and 1240px, dark and light.
 
+### As built (slice 4)
+
+- **Host:** `shared/utils/workshopSavedTurnRef.ts`; `utils/workshopReplyGoTo.ts`
+  (both forms); `WorkshopReplyGoTo.ts` (the saved verdict, the pre-commit
+  read `resolveWorkshopReplySavedGoTo`); `WorkshopRunCompletion.ts`,
+  `WorkshopSessionService.completeRun` and `WorkshopSessionStateV1Shape.ts`
+  (`goToSavedSession`); the go-to side's `saved` mark and reasons.
+- **Recall:** `recall/WorkshopDeliveredSavedRefs.ts`,
+  `recall/WorkshopRecallSavedSession.ts` and the service's `savedSession`;
+  `savedHits`, `sessionIds` and a bookmark read's `sessionId` in metadata;
+  the message ref on saved hit rows and bookmarks; the prompt and its sync
+  test.
+- **Route:** `WorkshopSavedSessionOpenHandler.ts` (the 34th owner, direct),
+  `shared/types/messages/workshop/savedSessionOpen.ts`, the
+  `openSavedWorkshopSession` UI action through `MessageHandler`, the room
+  handler and the slice composition.
+- **App:** `WorkshopSavedSessionOpening.ts` (over `openRecentSession`),
+  `WorkshopTurnLandingHold.ts`, `WorkshopPanelTab` (`holdsTurn`,
+  `landOnTurn`), `WorkshopPanelProvider.namedSessionTab`, `extension.ts`.
+- **Webview:** `WorkshopSavedSessionChip.tsx` in `WorkshopTurnFoot`,
+  `useWorkshopSavedSessionOpen.ts`, `workshopSavedSessionOpenView.ts`, the
+  landing in `WorkshopApp.tsx`, `editOffers.css`, the `external` icon.
+
 ## Slice 5: #71 slice 3, the persona asks (ADR D11): deferred
 
 Deferred by Okey (2026-12-04) to a follow-up after the live pass. The

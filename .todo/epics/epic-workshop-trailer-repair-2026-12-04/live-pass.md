@@ -19,3 +19,10 @@ What Okey checks by hand in the Extension Development Host. Each slice adds its 
 - [ ] (slice 3) A persona whose capability call names a misspelled field (a `resource.read` with `<pth>`) is corrected in the same turn: the Output channel shows `tool-call-repair suggested (operation=resource.read, …)` with counts only, and the reply arrives with no extra bubble.
 - [ ] (slice 3) A persona that writes `<prose-minion-tool-call name="passage.search">` is told it is a trailer and shown the form; the reply then ends with a passage-search card, or answers without one.
 - [ ] (slice 3) With `proseMinion.workshop.toolCallRepair` off, a rejected call's correction is today's words alone, and the Output channel shows `tool-call-repair off`.
+- [ ] (slice 4) Ask a persona for earlier work ("Didn't we decide which way the watch runs?"): its search result's saved rows show `message {session id}/{turn id}`, and its reply can end with **Open "Session title" in a new tab · at this message**; nothing opens until you press it.
+- [ ] (slice 4) Pressing it opens the saved session in a new tab, on that message (focused), and the chip gets a check with "Opened in a new tab, at the message." under the row; pressing again shows that tab.
+- [ ] (slice 4) With the session already open in another tab, the press shows that tab at the message, and the line says it was already open.
+- [ ] (slice 4) A message more than three pages back opens in the read-only reader; one rewound away opens the session at its end with the toast, and the line under the source reply says so in amber.
+- [ ] (slice 4) A link to a session deleted since says "This saved session no longer exists." and opens nothing; the chip stays focusable.
+- [ ] (slice 4) A persona that names a session or message it never received gets no chip, and the warning reads "Jill's link to a saved session couldn't be shown:".
+- [ ] (slice 4) A link naming the open room's own session scrolls this thread to the message instead of opening a tab.

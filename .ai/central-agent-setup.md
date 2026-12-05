@@ -284,6 +284,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopTodoReceipt.ts   # A to-do receipt's Undo: ids only, the answer by request id; persists nothing (ADR 2026-11-19 D8)
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
+│           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -477,6 +478,7 @@ useMessageRouter({
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
+| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -1147,6 +1149,7 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - The Lightbox tray and its Open action follow the selected Workshop owner. Reconcile a lost acknowledgement only through the destination captured before the source reread and its original room generation or delivery receipt.
 - The window token counter and last completed request price are global. The reply’s own usage comes through its run completion callback.
 - On shutdown, stop every room's producers and await every outstanding flush. Closing or cancelling one room must leave the other rooms running.
+- A persona's saved-session link opens through the provider's reveal-or-open (`openRecentSession`), never a second path: the owner tab is shown, a retained room reopened, or a new tab opened. Its landing (`WORKSHOP_LAND_ON_TURN`) goes to the tab that holds the session, after its webview announces itself, and names the session so a tab that moved on drops it (ADR 2026-12-04 D13).
 
 ### Workshop Rewind and Branch
 
@@ -1284,6 +1287,10 @@ window, or how a bookmark reaches a turn there:
     nothing settled.
   - A to-do's source, a Read in card and "Show where it was read" still open
     the preview ([follow-up](.todo/features/feature-workshop-jump-to-earlier-turn-everywhere/README.md)).
+  - A saved-session link's landing in its destination tab takes the same
+    jump as the To-dos screen's reveal (`jumpToTodoSource`): a turn outside
+    the window walks the earlier pages; a gone turn scrolls to the end with
+    a toast (ADR 2026-12-04 D13).
 - **Logs** carry ids, outcomes and counts (turns, bytes), never a label or
   a turn's text.
 
@@ -1611,6 +1618,30 @@ sessions:
   fresh reply may scroll once if the writer has stayed in place since
   sending. Opening a saved room or receiving an earlier page cannot replay
   it. Both results and chips use the wrapped turn jump.
+- **A saved session's link** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D12, D13; #70). The same trailer takes `{sessionId}/{turnId}` or
+  `{sessionId}` (`parseWorkshopSavedTurnRef`), copied from a recall result.
+  - Recall prints `message {sessionId}/{turnId}` on saved hit rows and
+    saved bookmarks, whole and only when it reads back
+    (`workshopRecallMessageRefPart`); the prompt teaches both kinds and its
+    sync test decodes every taught form.
+  - Kept only when a recall result delivered it to that participant
+    (`recall/WorkshopDeliveredSavedRefs`: search `savedHits`, the catalog's
+    `sessionIds`, bookmark rows and reads, read and to-do sessions), in turn
+    and from the ledger. Only a delivered ref is read, through recall's exact
+    `savedSession` (busy and recovery-required told apart), before the reply
+    commits; settlement records `goToSavedSession` (ids only, optional and
+    exact) and the go-to side's `saved` mark, or one closed reason
+    (`ambiguous-session` is the new one).
+  - The writer opens it: `WORKSHOP_OPEN_SAVED_SESSION` (ids only) to
+    `WorkshopSavedSessionOpenHandler`, a direct read. In order: this room
+    (`this-room`, the wrapped jump); a tab that holds the session, with no
+    read first (O3); otherwise the read, so a gone, busy, mid-save or
+    shared-id session opens no tab; then the panel's
+    `openSavedWorkshopSession` port (the provider's reveal-or-open). The
+    destination tab holds its landing until its webview listens
+    (`WorkshopTurnLandingHold`); the webview acts only while the room on
+    screen is that session (`useWorkshopSavedSessionOpen`).
 - **Bookmarks and the open room** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md)).
   `transcript.bookmarks` reads open-room bookmarks through
   `WorkshopLiveRoomBookmarks`, a types-only port

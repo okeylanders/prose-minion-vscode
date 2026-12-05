@@ -709,6 +709,41 @@ this is how it works.
   `turn-gone`, `session-gone`, `session-busy`, `recovery-required`,
   `ambiguous-session`, `failed`); never a title.
 
+
+**As built (slice 4).** D12 and D13 as written, with these settled in the
+build:
+
+- **`savedHits` holds a session-label hit too,** as `{ sessionId }` with no
+  turn, so a search that named a session by its labels delivers that
+  session alone. Read refs are never message refs: a read prints positions.
+- **A session id must read back as a session alone** (`workshopDeliveredSavedRefs`):
+  one holding a slash is no session id, found by the tests.
+- **Recall's read is a sibling of `savedTurn`,** `savedSession(sessionId,
+  turnId?)` (`recall/WorkshopRecallSavedSession`), which tells a locked
+  file's `busy` from `recovery-required`; the loader reports both, and
+  `savedTurn` keeps reading them as `unreadable`.
+- **The owner check is the coordinator's** `otherNamedSessionOwner`, before
+  anything is awaited. Both the owner and a new tab then go through one
+  port, `openSavedWorkshopSession(sessionId, turnId)`, the provider's
+  existing reveal-or-open (`openRecentSession`: restored editors, retained
+  rooms, a new tab), so there is no second opening path.
+- **`turn-gone` is the destination's ledger's verdict** (`holdsTurn`), for an
+  owner tab and a new tab alike; the pre-open read still decides every
+  can't-open reason.
+- **The landing is `{ sessionId, landing }`.** The tab holds it until its
+  webview announces itself (`WorkshopTurnLandingHold`); the webview holds
+  it until the room on screen is that session, and drops it for another.
+  A turn lands through `jumpToTodoSource`, the To-dos screen's reveal (the
+  Earlier Turns walk, the reader past it); `this-room` uses the same jump.
+- **A trailer-only retry answer's link** draws in its source bubble (D6), so
+  the press names that bubble; the handler finds the link along the
+  `trailerRetryAnswer` chain, keeping the press ids-only.
+- **With no title in the saved list,** the chip reads "a saved session"
+  without quotation marks, and its name "Open a saved session in a new
+  Workshop tab".
+- **The help** has its own section, "Open a saved session a persona points
+  to", since the recall section reached the section bound.
+
 ---
 
 ## Bounds
