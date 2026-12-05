@@ -47,10 +47,15 @@
 
 ## Completion criteria
 
-- [ ] "Reactions…" opens the screen; rows filter by reaction and author, search, preview and jump (tests).
+- [x] "Reactions…" opens the screen; rows filter by reaction and author, search, preview and jump (tests). Slice 2 of `epic/workshop-saved-screens`.
 - [ ] `transcript.reactions` lists reacted messages by scope and filter; open-room rows follow the visibility rule and publication is withheld when they must be (tests).
 - [ ] Every taught form and continuation decodes through the codec (prompt sync test).
 - [ ] Help and `AGENTS.md`; the ADR 2026-11-07 D7 amendment.
+
+## Follow-up (after slice 2)
+
+- **The preview's parts.** The design's frame 7 labels each part of a split reply in the preview's body and marks the part reacted to. Slice 2 names the part under the preview's heading ("Part 2 of 3 is the part reacted to.") and shows the reply whole. Labelling the body needs the read-only text sheet to draw parts; low priority.
+- **Session in the meta line.** Grouped by session, the design moves the session's title from each row's meta line to the group's label. The shared browser does not tell a row its grouping, so the row keeps it. Low priority.
 
 ## Related files
 
