@@ -37,7 +37,8 @@ export function workshopDeliveredSavedRefs(
   const messages: string[] = [];
   const sessions: string[] = [];
   const add = (sessionId: unknown, turnId?: unknown): void => {
-    if (typeof sessionId !== 'string' || !parseWorkshopSavedTurnRef(sessionId)) {
+    // A session id must read back as a session alone: one holding a slash is no session id.
+    if (typeof sessionId !== 'string' || parseWorkshopSavedTurnRef(sessionId)?.turnId !== undefined || !parseWorkshopSavedTurnRef(sessionId)) {
       return;
     }
     sessions.push(sessionId);

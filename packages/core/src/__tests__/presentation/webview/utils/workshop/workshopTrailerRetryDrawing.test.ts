@@ -75,3 +75,32 @@ describe('the root bubble as drawn', () => {
     expect(workshopTrailerRetryDisplayTurn(root, undefined)).toBe(root);
   });
 });
+
+describe('a merged answer\'s link (ADR 2026-12-04 D13)', () => {
+  const SAVED = { sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', turnId: 'turn-7' };
+
+  it('gives the root bubble a trailer-only answer\'s saved-session link when the root has none', () => {
+    const shown = workshopTrailerRetryDisplayTurn(reply('t-1'), [answer('t-3', 't-1', true, { goToSavedSession: SAVED })]);
+    expect(shown.goToSavedSession).toEqual(SAVED);
+    expect(shown.goToTurn).toBeUndefined();
+  });
+
+  it('takes the latest answer\'s link in a chain', () => {
+    const shown = workshopTrailerRetryDisplayTurn(reply('t-1'), [
+      answer('t-3', 't-1', true, { goToTurn: { ref: 'current@room-id/turn-2' } }),
+      answer('t-5', 't-3', true, { goToSavedSession: { sessionId: SAVED.sessionId } })
+    ]);
+    expect(shown.goToSavedSession).toEqual({ sessionId: SAVED.sessionId });
+    expect(shown.goToTurn).toBeUndefined();
+  });
+
+  it('keeps the root\'s own link, either kind, over an answer\'s', () => {
+    const own = workshopTrailerRetryDisplayTurn(reply('t-1', { goToSavedSession: { sessionId: SAVED.sessionId } }),
+      [answer('t-3', 't-1', true, { goToSavedSession: SAVED })]);
+    expect(own.goToSavedSession).toEqual({ sessionId: SAVED.sessionId });
+    const live = workshopTrailerRetryDisplayTurn(reply('t-1', { goToTurn: { ref: 'current@room-id/turn-2' } }),
+      [answer('t-3', 't-1', true, { goToSavedSession: SAVED })]);
+    expect(live.goToTurn).toEqual({ ref: 'current@room-id/turn-2' });
+    expect(live.goToSavedSession).toBeUndefined();
+  });
+});

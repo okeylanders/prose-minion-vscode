@@ -19,8 +19,10 @@ export type WorkshopSavedSessionChipState = 'ready' | 'opening' | 'opened' | 'go
 
 export interface WorkshopSavedSessionChipView {
   readonly state: WorkshopSavedSessionChipState;
-  /** The title as the chip writes it, between quotation marks. */
+  /** The title as the chip writes it, between quotation marks; the fallback is written plain. */
   readonly title: string;
+  /** Whether the saved list held a title, so the chip quotes it. */
+  readonly titled: boolean;
   readonly atMessage: boolean;
   readonly label: string;
   readonly note?: { readonly text: string; readonly warn: boolean };
@@ -39,15 +41,17 @@ export function workshopSavedSessionChipView(input: {
   readonly opening: boolean;
   readonly result?: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>;
 }): WorkshopSavedSessionChipView {
-  const title = input.title?.trim() || FALLBACK_TITLE;
+  const known = input.title?.trim();
+  const title = known || FALLBACK_TITLE;
+  const named = known ? `the saved session “${known}”` : FALLBACK_TITLE;
   const note = input.result ? noteFor(input.result, input.title?.trim(), input.atMessage) : undefined;
   const state: WorkshopSavedSessionChipState = input.opening ? 'opening'
     : input.result?.outcome === 'session-gone' || input.result?.outcome === 'ambiguous-session' ? 'gone'
       : input.result && OPENED.has(input.result.outcome) ? 'opened' : 'ready';
   const label = state === 'opening'
-    ? `Opening the saved session “${title}”`
-    : `Open the saved session “${title}” in a new Workshop tab${input.atMessage ? `, at the message ${input.personaLabel || 'the persona'} pointed to` : ''}`;
-  return { state, title, atMessage: input.atMessage, label, ...(note ? { note } : {}) };
+    ? `Opening ${named}`
+    : `Open ${named} in a new Workshop tab${input.atMessage ? `, at the message ${input.personaLabel || 'the persona'} pointed to` : ''}`;
+  return { state, title, titled: !!known, atMessage: input.atMessage, label, ...(note ? { note } : {}) };
 }
 
 const OPENED: ReadonlySet<string> = new Set(['opened', 'revealed', 'turn-gone', 'this-room']);

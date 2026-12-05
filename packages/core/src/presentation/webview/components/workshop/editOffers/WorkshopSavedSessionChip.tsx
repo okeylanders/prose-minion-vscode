@@ -55,9 +55,9 @@ export function workshopSavedSessionChipParts(
     >
       {view.state === 'opening'
         ? <><span className="pm-ws-offer-dot" aria-hidden="true" /><span>Opening</span>
-          <span className="pm-ws-open-session-title">“{view.title}”</span><span>…</span></>
+          <span className="pm-ws-open-session-title">{quoted(view)}</span><span>…</span></>
         : <><Icon name={view.state === 'opened' ? 'check' : 'external'} size={12} /><span>Open</span>
-          <span className="pm-ws-open-session-title">“{view.title}”</span><span>in a new tab</span>
+          <span className="pm-ws-open-session-title">{quoted(view)}</span><span>in a new tab</span>
           {view.atMessage && <span className="pm-ws-open-session-at">· at this message</span>}</>}
     </button>
   );
@@ -68,4 +68,9 @@ export function workshopSavedSessionChipParts(
     </p>
   );
   return { chip, note };
+}
+
+/** A known title between quotation marks; the fallback ("a saved session") plain. */
+function quoted(view: { readonly title: string; readonly titled: boolean }): string {
+  return view.titled ? `“${view.title}”` : view.title;
 }
