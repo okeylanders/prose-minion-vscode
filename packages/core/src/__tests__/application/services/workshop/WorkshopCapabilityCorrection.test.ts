@@ -13,8 +13,10 @@
 
 import { WorkshopCapabilityCorrection, workshopCapabilityCorrectionWords, type WorkshopCapabilityRepairPorts } from '@/application/services/workshop/WorkshopCapabilityCorrection';
 import { WorkshopCapabilityXmlCodec, type WorkshopCapabilityInspection } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
-import type { ToolCallRepairInput, ToolCallRepairSuggestion } from '@services/helper/tasks/ToolCallRepairTask';
+import { toolCallRepairSent, type ToolCallRepairInput, type ToolCallRepairSuggestion } from '@services/helper/tasks/ToolCallRepairTask';
 import type { HelperRunResult } from '@services/helper/HelperAgentService';
+import * as fs from 'fs';
+import * as path from 'path';
 
 type Rejection = Extract<WorkshopCapabilityInspection, { kind: 'invalid' }>;
 const codec = new WorkshopCapabilityXmlCodec();
@@ -29,7 +31,9 @@ const rejectionOf = (candidate: string): Rejection => {
   return inspection;
 };
 
-function correction(answer: HelperRunResult<ToolCallRepairSuggestion> | Error, options: { mode?: string; signal?: AbortSignal; repair?: boolean } = {}) {
+const PROMPTS = path.join(__dirname, '../../../../../resources/system-prompts');
+
+function correction(answer: HelperRunResult<ToolCallRepairSuggestion> | Error, options: { mode?: string; signal?: AbortSignal; repair?: boolean; shipped?: boolean } = {}) {
   const inputs: ToolCallRepairInput[] = [];
   const logs: string[] = [];
   const helper = {
@@ -44,7 +48,7 @@ function correction(answer: HelperRunResult<ToolCallRepairSuggestion> | Error, o
   const ports: WorkshopCapabilityRepairPorts = {
     helper,
     settings: { get: <T>() => (options.mode ?? 'auto') as unknown as T },
-    readPrompt: async (path) => `The grammar from ${path}.`
+    readPrompt: async (file) => (options.shipped ? fs.readFileSync(path.join(PROMPTS, file), 'utf8') : `The grammar from ${file}.`)
   };
   const subject = new WorkshopCapabilityCorrection(options.repair === false ? undefined : ports, codec,
     options.signal ?? new AbortController().signal, (line) => logs.push(line));
@@ -135,6 +139,55 @@ describe('a checked corrected call (D8, D9)', () => {
       expect(await subject.instruction(rejectionOf(MISSPELLED), MISSPELLED)).toBe(workshopCapabilityCorrectionWords(rejectionOf(MISSPELLED)));
       expect(logs.join('\n')).toContain(`tool-call-repair ${outcome} (operation=dictionary.lookup`);
       expect(logs.join('\n')).not.toMatch(/liminal|Rabbit|Alice/);
+    }
+  });
+});
+
+describe('the operation\'s own section of its grammar (PR #417 review P2-3)', () => {
+  it.each([
+    'dictionary.full-entry', 'resource.read', 'analysis.run', 'transcript.reactions', 'memory.read', 'lens.read',
+    'help.read', 'history.diff', 'locations.check', 'problems.read', 'measure.cadence'
+  ])('%s: what is sent to the helper holds its own form', async (operation) => {
+    const candidate = `<prose-minion-tool-call name="${operation}"><zzunknown>x</zzunknown></prose-minion-tool-call>`;
+    const rejection = rejectionOf(candidate);
+    expect(rejection.operation).toBe(operation);
+    const { subject, inputs } = correction({ kind: 'rejected', fault: 'too-long' }, { shipped: true });
+    await subject.instruction(rejection, candidate);
+    expect(inputs).toHaveLength(1);
+    expect(toolCallRepairSent(inputs[0]).grammar).toContain(`<prose-minion-tool-call name="${operation}"`);
+  });
+});
+
+describe('what the helper sees of a rejected call (PR #417 Astra P2)', () => {
+  it('shows a value in a named slot only when it is checked: no path, id, closed word or group that is the writer\'s text', async () => {
+    const candidate = '<prose-minion-tool-call name="resource.read"><group>Alice\'s secret diary</group>'
+      + '<path group="Queen of Hearts">Drafts/Alice and the Queen.md</path><startLine>one</startLine><endLine>40</endLine>'
+      + '<zzunknown>The Rabbit is late</zzunknown></prose-minion-tool-call>';
+    const { subject, inputs } = correction({ kind: 'rejected', fault: 'too-long' });
+    await subject.instruction(rejectionOf(candidate), candidate);
+    expect(inputs[0].attempt).toBe('<prose-minion-tool-call name="resource.read"><group>⟦1⟧</group>'
+      + '<path group="⟦2⟧">⟦3⟧</path><startLine>⟦4⟧</startLine><endLine>40</endLine><zzunknown>⟦5⟧</zzunknown></prose-minion-tool-call>');
+    expect(JSON.stringify({ ...inputs[0], grammar: '' })).not.toMatch(/Alice|Queen|Rabbit|diary|one/);
+  });
+
+  it('shows a configured group, a count and the operation\'s own name; anything in another slot is a placeholder', async () => {
+    const candidate = '<prose-minion-tool-call name="transcript.read"><session>chapters</session><detail>full</detail><page>2</page>'
+      + '<zzunknown>chapters</zzunknown></prose-minion-tool-call>';
+    const { subject, inputs } = correction({ kind: 'rejected', fault: 'too-long' });
+    await subject.instruction(rejectionOf(candidate), candidate);
+    expect(inputs[0].attempt).toBe('<prose-minion-tool-call name="transcript.read"><session>⟦1⟧</session><detail>⟦2⟧</detail>'
+      + '<page>2</page><zzunknown>⟦3⟧</zzunknown></prose-minion-tool-call>');
+  });
+
+  it('refuses a correction that changes or drops a value: the refill keeps every one (P3-4)', async () => {
+    for (const corrected of [
+      // A dropped filter.
+      '<prose-minion-tool-call name="dictionary.lookup"><word>⟦1⟧</word><context>⟦2⟧</context></prose-minion-tool-call>',
+      // A configured group no one wrote.
+      '<prose-minion-tool-call name="dictionary.lookup"><word>⟦1⟧</word><context>⟦2⟧</context><purpose>⟦3⟧</purpose><group>chapters</group></prose-minion-tool-call>'
+    ]) {
+      const { subject } = correction(drafted(corrected));
+      expect(await subject.instruction(rejectionOf(MISSPELLED), MISSPELLED)).toBe(workshopCapabilityCorrectionWords(rejectionOf(MISSPELLED)));
     }
   });
 });

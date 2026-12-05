@@ -63,12 +63,14 @@ describe('the helper sees the shape, never a value', () => {
     expect(helper.inputs).toEqual([{
       form: 'trailer',
       name: 'prose-minion-passage-search',
-      attempt: '<passage-search>\n<question>⟦1⟧</question>\n<group>chaptrs</group>\n</passage-search>',
+      // The misspelled group is no configured group, so it is hidden too; the host's nearest name stands in (PR #417 Astra P2).
+      attempt: '<passage-search>\n<question>⟦1⟧</question>\n<group>⟦2⟧</group>\n</passage-search>',
       reason: 'a group it named is not a context group',
       grammar: 'The grammar from workshop-personas/passage-search-request.md.',
       names: ['chapters']
     }]);
     expect(JSON.stringify(helper.inputs)).not.toContain('White Rabbit');
+    expect(JSON.stringify(helper.inputs)).not.toContain('chaptrs');
   });
 });
 
@@ -83,7 +85,7 @@ describe('H2: only a checked correction reaches the persona', () => {
         whatChanged: 'Renamed the tag; kept your value and fixed the group.'
       }
     });
-    expect(logs.join('\n')).toBe('[WorkshopTrailerRepair] tool-call-repair suggested (kind=passage-search, placeholders=1)');
+    expect(logs.join('\n')).toBe('[WorkshopTrailerRepair] tool-call-repair suggested (kind=passage-search, placeholders=2)');
   });
 
   it('drops a correction the settlement refuses, one the refill refuses, and a helper fault', async () => {

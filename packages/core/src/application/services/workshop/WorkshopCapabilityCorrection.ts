@@ -10,12 +10,17 @@
  *   persona wrote is never echoed.
  * - **A checked corrected call** (D8, D9): with `proseMinion.workshop.toolCallRepair`
  *   at `auto` and a rejection naming a known operation, the helper is given
- *   the rejected call's skeleton (values as `⟦n⟧` placeholders but for a
- *   short closed list of visible slots), the host's reason, and the family's
- *   shipped grammar. Its answer is refilled with the persona's own values and
- *   kept only when `WorkshopCapabilityXmlCodec.inspect` reads it as a request
- *   of the same operation (H2). It is quoted as evidence; nothing here runs
- *   it, and the engine reads only the persona's next reply (H3).
+ *   the rejected call's skeleton (values as `⟦n⟧` placeholders but for the
+ *   operation's own name, configured group names and counts, each checked:
+ *   PR #417 Astra P2), the host's reason, and that operation's own section
+ *   of its family's grammar (P2-3): its prompt file's blocks that teach it,
+ *   or, for the dictionary and resource families, the capability contract
+ *   in code, built with every configured group so each resource form is in
+ *   it. Its answer is refilled with the persona's own values, every one
+ *   (P3-4), and kept only when `WorkshopCapabilityXmlCodec.inspect` reads it
+ *   as a request of the same operation (H2). It is quoted as evidence;
+ *   nothing here runs it, and the engine reads only the persona's next reply
+ *   (H3).
  * - **Never throws, never waits unbounded:** the helper's own timeout and the
  *   turn's signal bound the call; any failure keeps today's words.
  * - **Logs** carry the operation (a closed word), the outcome and counts:
@@ -31,6 +36,7 @@ import {
   type WorkshopCapabilityOperation
 } from '@shared/types/workshopCapabilities';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { CONTEXT_PATH_GROUPS } from '@shared/types/context';
 import { WORKSHOP_TRAILER_FORMS, workshopTrailerWrittenAsCall } from '@shared/constants/workshopTrailerForms';
 import {
   createWorkshopCapabilityInstruction,
@@ -41,8 +47,12 @@ import { WORKSHOP_CADENCE_SENTENCES_REQUIRED } from '@/application/services/work
 import {
   buildWorkshopRepairSkeleton,
   refillWorkshopRepairSkeleton,
+  workshopRepairCount,
+  workshopRepairGroupName,
+  workshopRepairGroupOrExcerpt,
   type WorkshopRepairVisibleSlots
 } from '@/application/services/workshop/trailerOutcomes/WorkshopRepairSkeleton';
+import { workshopRepairCallMarker, workshopRepairGrammarSection } from '@/application/services/workshop/trailerOutcomes/WorkshopRepairGrammar';
 import type { WorkshopToolCallRepairHelper } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
 import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
 
@@ -57,14 +67,33 @@ export interface WorkshopCapabilityRepairPorts {
 }
 
 /**
- * The call's slots that stay visible to the helper: closed words, ids,
- * configured groups and paths, line and page numbers. Anything else, a
- * query, a question, a word, a context or a purpose, is a placeholder.
+ * The call's slots that stay visible to the helper, each value checked
+ * before it is shown (PR #417 Astra P2): the operation's own name, a
+ * configured group (or `excerpt`) and a page, line or count. Anything else,
+ * a path, an id, a query, a question, a word, a context or a purpose, is a
+ * placeholder, whatever element the persona wrote it in.
  */
-export const WORKSHOP_CALL_REPAIR_VISIBLE_SLOTS: WorkshopRepairVisibleSlots = Object.freeze({
-  text: ['group', 'path', 'page', 'startline', 'endline', 'scope', 'detail', 'status', 'kind', 'recent', 'section', 'session', 'sessionid', 'id', 'commit', 'from', 'to', 'current', 'startchange', 'cursor'],
-  attributes: ['prose-minion-tool-call@name', 'path@group']
-});
+/* eslint-disable @typescript-eslint/naming-convention -- keyed by XML element and attribute names. */
+export function workshopCallRepairSlots(operation: WorkshopCapabilityOperation): WorkshopRepairVisibleSlots {
+  return {
+    text: {
+      group: workshopRepairGroupOrExcerpt,
+      page: workshopRepairCount,
+      startline: workshopRepairCount,
+      endline: workshopRepairCount,
+      recent: workshopRepairCount,
+      startchange: workshopRepairCount
+    },
+    attributes: {
+      'prose-minion-tool-call@name': (value) => value === operation,
+      'path@group': workshopRepairGroupName
+    }
+  };
+}
+/* eslint-enable @typescript-eslint/naming-convention */
+
+/** The contract in code with every configured group, so each resource form is in it: only the forms are sent. */
+const CONTRACT_GROUPS = CONTEXT_PATH_GROUPS.map((group) => ({ group, fileCount: 1 }));
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the closed family names. */
 /** Each family's grammar: its persona prompt file, or `undefined` where the grammar is the capability contract in code. */
@@ -167,13 +196,13 @@ export class WorkshopCapabilityCorrection {
     if (coerceWorkshopToolCallRepair(repair.settings.get<unknown>(WORKSHOP_TOOL_CALL_REPAIR_SETTING.section, WORKSHOP_TOOL_CALL_REPAIR_SETTING.key)) === 'off') {
       return this.done(operation, 'off');
     }
+    const slots = workshopCallRepairSlots(operation);
     const envelope = rejectedEnvelope(candidate);
-    const attempt = envelope === undefined ? undefined : buildWorkshopRepairSkeleton(envelope, WORKSHOP_CALL_REPAIR_VISIBLE_SLOTS);
+    const attempt = envelope === undefined ? undefined : buildWorkshopRepairSkeleton(envelope, slots);
     if (!attempt || attempt.skeleton.length > PROMPT_BUDGETS.helper['tool-call-repair'].attemptCharacters) {
       return this.done(operation, 'not-decodable');
     }
-    const file = GRAMMAR_FILES[workshopCapabilityFamily(operation)];
-    const grammar = file ? await repair.readPrompt(file) : createWorkshopCapabilityInstruction();
+    const grammar = await this.grammar(operation);
     const result = await repair.helper.run('tool-call-repair', {
       form: 'call',
       name: operation,
@@ -185,7 +214,7 @@ export class WorkshopCapabilityCorrection {
     if (result.kind !== 'drafted') {
       return this.done(operation, result.kind === 'rejected' ? 'not-checked' : 'failed');
     }
-    const refilled = refillWorkshopRepairSkeleton(result.value.corrected, attempt, WORKSHOP_CALL_REPAIR_VISIBLE_SLOTS)?.trim();
+    const refilled = refillWorkshopRepairSkeleton(result.value.corrected, attempt, slots)?.trim();
     const inspected = refilled === undefined ? undefined : this.codec.inspect(refilled);
     if (!refilled || inspected?.kind !== 'request' || inspected.request.capability !== operation) {
       return this.done(operation, 'not-checked');
@@ -197,6 +226,13 @@ export class WorkshopCapabilityCorrection {
       refilled,
       `What changed: ${neutralizeReservedPersonaPromptDelimiters(result.value.whatChanged.replace(/⟦[0-9]+⟧/g, 'your value'))}`
     ].join('\n');
+  }
+
+  /** The operation's own section of its family's grammar (P2-3). */
+  private async grammar(operation: WorkshopCapabilityOperation): Promise<string> {
+    const file = GRAMMAR_FILES[workshopCapabilityFamily(operation)];
+    const text = file ? await this.repair!.readPrompt(file) : createWorkshopCapabilityInstruction(CONTRACT_GROUPS);
+    return workshopRepairGrammarSection(text, workshopRepairCallMarker(operation), PROMPT_BUDGETS.helper['tool-call-repair'].grammarCharacters);
   }
 
   private done(operation: WorkshopCapabilityOperation, outcome: Outcome, placeholders?: number): undefined {

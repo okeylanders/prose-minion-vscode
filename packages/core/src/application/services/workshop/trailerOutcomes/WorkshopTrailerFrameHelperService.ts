@@ -39,8 +39,9 @@ import { workshopTrailerNearNames, type WorkshopTrailerNameListing } from '@/app
 import {
   buildWorkshopRepairSkeleton,
   refillWorkshopRepairSkeleton,
-  WORKSHOP_REPAIR_VISIBLE_SLOTS
+  workshopTrailerRepairSlots
 } from '@/application/services/workshop/trailerOutcomes/WorkshopRepairSkeleton';
+import { workshopRepairGrammarSection, workshopRepairTrailerMarker } from '@/application/services/workshop/trailerOutcomes/WorkshopRepairGrammar';
 import {
   checkWorkshopTrailerSuggestion,
   WORKSHOP_CHECKED_SUGGESTION_TAGS,
@@ -93,7 +94,8 @@ export class WorkshopTrailerFrameHelperService implements WorkshopTrailerFrameHe
     signal: AbortSignal
   ): Promise<WorkshopTrailerFrameHelp['correction']> {
     const tag = WORKSHOP_CHECKED_SUGGESTION_TAGS[part.kind];
-    const slots = WORKSHOP_REPAIR_VISIBLE_SLOTS[part.kind];
+    // Checked slots (PR #417 Astra P2): a group from the closed list, a closed word, or one of the host's nearest names.
+    const slots = workshopTrailerRepairSlots(part.kind, names);
     const grammarFile = GRAMMAR_FILES[part.kind];
     const fixable = reasons.filter((reason) => !NOT_FORM.has(reason));
     if (!tag || !slots || !grammarFile || fixable.length === 0 || signal.aborted) {
@@ -109,7 +111,9 @@ export class WorkshopTrailerFrameHelperService implements WorkshopTrailerFrameHe
     }
     let grammar: string;
     try {
-      grammar = await this.ports.readPrompt(grammarFile);
+      // The trailer's own section of its prompt file (P2-3), never the file's opening alone.
+      grammar = workshopRepairGrammarSection(await this.ports.readPrompt(grammarFile), workshopRepairTrailerMarker(tag),
+        PROMPT_BUDGETS.helper['tool-call-repair'].grammarCharacters);
     } catch {
       return this.done(part, 'failed');
     }
@@ -124,7 +128,7 @@ export class WorkshopTrailerFrameHelperService implements WorkshopTrailerFrameHe
     if (result.kind !== 'drafted') {
       return this.done(part, result.kind === 'rejected' ? 'not-checked' : 'failed');
     }
-    const refilled = refillWorkshopRepairSkeleton(result.value.corrected, attempt, slots);
+    const refilled = refillWorkshopRepairSkeleton(result.value.corrected, attempt, slots, names);
     if (refilled === undefined || !(await checkWorkshopTrailerSuggestion(part.kind, refilled, this.ports.settlers, signal))) {
       return this.done(part, 'not-checked');
     }

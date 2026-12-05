@@ -2078,13 +2078,18 @@ is told of them:
   - **The helper's correction is evidence, checked, never run** (D8,
     `WorkshopTrailerFrameHelperService`; `proseMinion.workshop.toolCallRepair`,
     `auto` | `off`). The helper sees the request's skeleton only
-    (`WorkshopRepairSkeleton`: values as `⟦n⟧` placeholders but for the
-    listed visible slots). The answer is refilled, then accepted only if the
-    same extractor and the room's own settlement give one card and no drop
-    (`WorkshopTrailerSuggestionCheck`, Passage and Category Search). The
-    host never sends or stages it; the persona resends it. A new kind joins
-    `WORKSHOP_CHECKED_SUGGESTION_TAGS`, `WORKSHOP_REPAIR_VISIBLE_SLOTS` and
-    the grammar file table together.
+    (`WorkshopRepairSkeleton`: values as `⟦n⟧` placeholders but for a
+    slot's value that passes that slot's check: a configured group, a closed
+    word, a count, the operation's own name, one of the host's names; never
+    by the slot's name alone, PR #417 Astra P2), and the request's own
+    section of its prompt file (`WorkshopRepairGrammar`, cut by its form;
+    P2-3). The answer is refilled, keeping every value the persona wrote
+    (a host name may stand in for a value that failed its check, P3-4),
+    then accepted only if the same extractor and the room's own settlement
+    give one card and no drop (`WorkshopTrailerSuggestionCheck`, Passage and
+    Category Search). The host never sends or stages it; the persona resends
+    it. A new kind joins `WORKSHOP_CHECKED_SUGGESTION_TAGS`,
+    `workshopTrailerRepairSlots` and the grammar file table together.
   - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
     a name, a correction or "What changed".
 
@@ -4127,9 +4132,11 @@ small model job, or touching the memory sheet's automatic draft:
   D8, D9) runs on a Try again press and on a rejected capability call's
   correction, under
   `proseMinion.workshop.toolCallRepair`, not `helperDrafts`. It is given a
-  failed request's skeleton (every value a `⟦n⟧` placeholder but a kind's
-  listed visible slots), the host's reason phrase, the shipped grammar and
-  the host's names, never a value, file or conversation. Its `corrected` is
+  failed request's skeleton (every value a `⟦n⟧` placeholder but one its
+  slot's check admits: a configured group, a closed word, a count, the
+  operation's own name or a host name), the host's reason phrase, the
+  request's own section of its shipped grammar and the host's names, never
+  a value, file or conversation. Its `corrected` is
   refilled and checked by production code in the Workshop before the
   persona sees it, and nothing it returns is run. See **Workshop Trailer
   Outcomes**.

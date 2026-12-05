@@ -450,10 +450,19 @@ example. The engine (`HelperAgentService`) gets no branch.
     frame kept cut, a frame with no skeleton, or a skeleton longer than the
     helper's `attemptCharacters` (sent cut, a correction could pass without
     the later fields).
-  - **Visible slots** live beside the kinds' codecs in one table
-    (`WORKSHOP_REPAIR_VISIBLE_SLOTS`): a group's and a path's text, a path's
-    `group` attribute, and Category Search's closed words. A question, a
-    category and a `match` pattern list are always placeholders.
+  - **Visible slots** live beside the kinds' codecs
+    (`workshopTrailerRepairSlots`), and each names the check its value must
+    pass (PR #417 review, Astra P2): a group or a path's `group` attribute
+    from the closed list of configured groups, Category Search's closed words
+    from their own lists, and a path only when it is one of the host's
+    nearest names (D7). A value that fails its check is a placeholder, so a
+    misspelled group, the persona's own path, a question, a category and a
+    `match` pattern list never reach the helper.
+  - **The refill holds every value** (P3-4): each placeholder goes back once;
+    a value in a slot must be one the attempt showed or one of the host's
+    names; a placeholder may be left out only where it stood in a checked
+    slot and a host name took its place (a misspelled group replaced by the
+    nearest configured one). A dropped filter or question refuses the answer.
   - **The check** reads the refilled text as a reply: exactly one frame, of
     the kind, spelled right, at the tail, standing alone; then the room's own
     resolution and the kind's settle function give a card and no drop.
@@ -463,9 +472,13 @@ example. The engine (`HelperAgentService`) gets no branch.
     markers, which are written plainly so the persona can copy it (the check
     passed it as exactly one frame whose values hold no `<`). "What changed"
     writes each placeholder as "your value".
-  - **The grammar** is the kind's shipped persona prompt file
-    (`passage-search-request.md`, `category-search-request.md`), read through
-    the persona prompt loader (`AssistantToolService.loadWorkshopPromptFile`).
+  - **The grammar** is the trailer's own section of its shipped persona
+    prompt file (`passage-search-request.md`, `category-search-request.md`),
+    read through the persona prompt loader
+    (`AssistantToolService.loadWorkshopPromptFile`) and cut by its form
+    (`WorkshopRepairGrammar`, PR #417 review P2-3): the opening heading, the
+    blocks that hold the trailer's form, the line leading into each and the
+    prose after it, whole, within `grammarCharacters`.
 
 ### D9. The engine seam: a correction's instruction may be awaited (H1a)
 
@@ -513,13 +526,21 @@ example. The engine (`HelperAgentService`) gets no branch.
     (`oversized-input`, `mixed-content`, `malformed-xml`), for a reply holding
     several calls, after a Stop, with `toolCallRepair` off, or when the call
     does not parse into a skeleton within `attemptCharacters`.
-  - **Visible slots for calls** (`WORKSHOP_CALL_REPAIR_VISIBLE_SLOTS`): the
-    root's `name`, a path's `group`, and closed words, ids, groups, paths, line
-    and page numbers. A query, a word, a context, a purpose or a question is
-    always a placeholder.
-  - **The grammar** is the family's shipped prompt file, or for the
-    dictionary and resource families the capability contract in code
-    (`createWorkshopCapabilityInstruction`).
+  - **Visible slots for calls** (`workshopCallRepairSlots`), each value
+    checked before it is shown (PR #417 review, Astra P2): the root's `name`
+    only when it is the operation's own, a group or a path's `group` from the
+    closed list (or `excerpt`), and a page, line or count only as digits. A
+    path, an id, a closed word, a query, a word, a context, a purpose or a
+    question is always a placeholder. Calls send no names, so the refill keeps
+    every value exactly (P3-4).
+  - **The grammar** is the operation's own section (PR #417 review P2-3), cut
+    by its form (`WorkshopRepairGrammar`) from the family's shipped prompt
+    file, or for the dictionary and resource families from the capability
+    contract in code (`createWorkshopCapabilityInstruction`), built with
+    every configured group so each resource form is in it. Recall's file is
+    near 19,000 characters, so its opening alone never reached most of its
+    operations; a test holds every operation's section to its own form and
+    no other's, within `grammarCharacters`.
   - **The check** is `WorkshopCapabilityXmlCodec.inspect` reading the refilled
     call as a request of the same operation. The call is quoted under "A
     corrected request, checked by the host (send it yourself if it is what
