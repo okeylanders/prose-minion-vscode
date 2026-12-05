@@ -48,9 +48,9 @@
 ## Completion criteria
 
 - [x] "Reactions…" opens the screen; rows filter by reaction and author, search, preview and jump (tests). Slice 2 of `epic/workshop-saved-screens`.
-- [ ] `transcript.reactions` lists reacted messages by scope and filter; open-room rows follow the visibility rule and publication is withheld when they must be (tests).
-- [ ] Every taught form and continuation decodes through the codec (prompt sync test).
-- [ ] Help and `AGENTS.md`; the ADR 2026-11-07 D7 amendment.
+- [x] `transcript.reactions` lists reacted messages by scope and filter; open-room rows follow the visibility rule and publication is withheld when they must be (tests). Slice 3.
+- [x] Every taught form and continuation decodes through the codec (prompt sync test).
+- [x] Help and `AGENTS.md`; the ADR 2026-11-07 D7 amendment (ADR 2026-12-04 D11).
 
 ## Follow-up (after slice 2)
 
