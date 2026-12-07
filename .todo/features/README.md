@@ -98,8 +98,7 @@ Several of these notes still carry their build-time status line (for example
 
 | What | Status |
 |---|---|
-| The 2.17.0 release (`release/v2.17.0`) | Merged to `main` (#334) and published on GitHub. The Marketplace publish failed with HTTP 401 on 2026-11-30 and waits for Okey's own publisher credentials (`.memory-bank/20261130-1758-release-v2.17.0-publication.md`, on the release branch only). |
-| **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. |
+| **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. 2.17.0 is released, Marketplace included (Okey, 2026-12-07). |
 | **The 2.18 bundle orchestrator** | Started 2026-12-04 (Okey): Opus 5.5 high, `session_01UrwcerfegzHTUfjFVh8pGJ`. Six lanes, each an epic cut from `release/v2.18.0`, reaching it through the release reviewer. **All six lanes are in the release** (lane B's #417 last, 2026-12-05, `4cf5e96`); D2's optional slice moved to 2.19. Next: Okey's live passes. Ground rules: [`v2.18.0-bundle-ground-rules.md`](../releases/v2.18.0-bundle-ground-rules.md). Designs for #69, #70 and #71: Fable, `design/v2.18-bundle`. |
 
 ## ⏳ Not started
