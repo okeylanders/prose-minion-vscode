@@ -80,7 +80,7 @@ Select text in the editor, open the Prose Minion submenu and choose **Send to Ne
 
 The **Context wizard** can read the file around your excerpt when the file is in an open workspace folder. For an excerpt from a file outside those folders, it uses the excerpt you supplied and can consult your configured project resources. To give it the surrounding text, open the file’s folder in this workspace.
 
-Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
+Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 20,000 words or 240,000 characters.
 
 Click a pill on a sent writer message, including one in **Show earlier turns**, to inspect the copy that went with that message. The sheet shows its source and any cut. **Open current file** opens the file as it is now when the project can identify it. A private instrument message has no attachment copy in the room.
 

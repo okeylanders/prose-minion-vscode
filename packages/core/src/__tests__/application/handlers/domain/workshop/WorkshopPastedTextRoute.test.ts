@@ -104,6 +104,19 @@ describe('the Workshop pasted-text attachment', () => {
     }
   });
 
+  it('stages and sends 20,000 words intact, including through saved state', async () => {
+    const h = room();
+    await h.pin();
+    const text = 'abcdefghij '.repeat(20_000).trimEnd();
+    const id = await h.stage(text);
+    expect(parseWorkshopSessionStateV1(h.session.exportCommittedState()).pendingMessageAttachments[0])
+      .toMatchObject({ id, content: text, words: 20_000, pastedText: { truncated: false } });
+    await h.send();
+    expect(h.service.startWorkshopPersonaConversation.mock.calls.at(-1)![0].message).toContain(text);
+    expect(parseWorkshopSessionStateV1(h.session.exportCommittedState()).threadArtifacts)
+      .toContainEqual(expect.objectContaining({ id, content: text }));
+  });
+
   it('bounds words and characters without splitting a surrogate and validates exact persisted metadata', async () => {
     const h = room();
     const bound = PROMPT_BUDGETS.workshopPastedText;
