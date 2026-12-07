@@ -33,22 +33,18 @@
 
 import { workshopCapabilityPage } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { WORKSHOP_PERSONA_CATALOG } from '@shared/constants/workshopPersonas';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
+import { WORKSHOP_PERSONA_CATALOG } from '@shared/constants/workshopPersonas';
 import {
   WORKSHOP_RECALL_BOOKMARK_SCOPES,
   WORKSHOP_RECALL_READ_DETAILS,
-  WORKSHOP_RECALL_TODO_STATUS_FILTERS,
   type WorkshopRecallBookmarkScope,
   type WorkshopRecallBookmarkSpeakerId,
   type WorkshopRecallReadDetail,
-  type WorkshopRecallTodoSourceId,
-  type WorkshopRecallTodoStatusFilter,
   type WorkshopRecallBookmarkRef as WorkshopTranscriptBookmarkRef,
   type WorkshopTranscriptBookmarksRequest,
   type WorkshopTranscriptReadSession,
   type WorkshopTranscriptRecallRequest,
-  type WorkshopTranscriptTodosRequest,
   type WorkshopTranscriptTurnRange
 } from '@shared/types/workshopCapabilities';
 import type { WorkshopPersonaId } from '@messages';
@@ -58,6 +54,7 @@ import type {
   WorkshopCapabilityXmlFieldPolicy
 } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import type { WorkshopCapabilityRejectionReason } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { decodeWorkshopTodoFields } from './recall/WorkshopTranscriptTodosXmlCodec';
 import { inspectWorkshopTranscriptReactionsCall } from '@/application/services/workshop/recall/WorkshopTranscriptReactionsXmlCodec';
 import {
   parseWorkshopRecallBookmarkRef,
@@ -223,24 +220,14 @@ class TranscriptRequestValidator {
   }
 
   todos(): WorkshopTranscriptRecallInspection {
-    return this.validated(['status', 'recent', 'session', 'match', 'source', 'persona'], [], () => {
-      const session = this.call.fields.get('session');
-      const recent = this.call.fields.get('recent');
-      if (session !== undefined && recent !== undefined) {
-        throw new Refusal('conflicting-session-selection', 'recent');
-      }
-      const filters = {
-        capability: 'transcript.todos' as const,
-        ...this.optional('status', (value) => ({ status: todoStatus(value) })),
-        ...this.optional('match', (value) => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) })),
-        ...this.optional('source', (value) => ({ source: todoSource(value) })),
-        ...this.optional('persona', (value) => ({ personaId: personaId(value) }))
-      };
-      const request: WorkshopTranscriptTodosRequest = session !== undefined
-        ? { ...filters, sessionId: this.sessionId(session) }
-        : { ...filters, ...(recent !== undefined ? { recent: this.recent(recent) } : {}) };
-      return request;
-    });
+    return this.validated(['status', 'recent', 'session', 'match', 'source', 'persona', 'page'], [], () =>
+      decodeWorkshopTodoFields(this.call.fields, {
+        personaId,
+        sessionId: (value) => this.sessionId(value),
+        recent: (value) => this.recent(value),
+        match: (value) => this.bounded(value, 'match', this.budgets.todoMatchCharacters),
+        refuse: (reason, field) => { throw new Refusal(reason, field); }
+      }));
   }
 
   /** A list, or one bookmark's message: `<bookmark>` takes only `<from>` beside it, since its ref names its source. */
@@ -398,27 +385,6 @@ function personaId(value: string): WorkshopPersonaId {
     throw new Refusal('unknown-persona', 'persona');
   }
   return persona.id;
-}
-
-/** A tool id, as the to-do list shows it, or a persona by id or label. */
-function todoSource(value: string): WorkshopRecallTodoSourceId {
-  const wanted = value.trim().toLowerCase();
-  if (isWorkshopToolId(wanted)) {
-    return wanted;
-  }
-  try {
-    return personaId(value);
-  } catch {
-    throw new Refusal('unknown-source', 'source');
-  }
-}
-
-function todoStatus(value: string): WorkshopRecallTodoStatusFilter {
-  const status = WORKSHOP_RECALL_TODO_STATUS_FILTERS.find((candidate) => candidate === value.toLowerCase());
-  if (!status) {
-    throw new Refusal('invalid-status', 'status');
-  }
-  return status;
 }
 
 function recallScope(value: string): WorkshopRecallBookmarkScope {

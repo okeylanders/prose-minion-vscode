@@ -24,6 +24,8 @@ import {
   renderWorkshopRecallSearch
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import type { WorkshopCapabilityInspection } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { renderWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
+import { saveTodoCorpus } from '@/__tests__/application/services/workshop/recall/workshopRecallTodoFixtures';
 import { workshopRoomSearchContinuation } from '@/application/services/workshop/recall/WorkshopRecallRoomSearch';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
@@ -59,10 +61,11 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
-    [/The catalog, search and to-do list each consider up to the newest ([\d,]+) eligible saved sessions\./,
+    [/The catalog and search each consider up to the newest ([\d,]+) eligible saved sessions\./,
       [budgets.sessionWindow]],
-    [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, the limit is ([\d,]+)\./,
+    [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. It bounds the whole list\. Without it, each page considers up to ([\d,]+) sessions\./,
       [1, budgets.sessionWindow, budgets.sessionWindow]],
+    [/One to-do page shows at most ([\d,]+) items/, [budgets.todoItems]],
     // transcript.bookmarks (ADR 2026-11-05 D3).
     [/`<recent>` reads the newest N saved sessions, at most ([\d,]+); without it, the newest ([\d,]+)\./,
       [budgets.bookmarkSessions, budgets.bookmarkSessions]],
@@ -91,9 +94,10 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     const help = fs.readFileSync(path.resolve(__dirname, '../../../resources/help/workshop.md'), 'utf8');
     const sessions = help.split('## Earlier turns and saved sessions\n')[1]?.split('\n## ')[0];
     expect(sessions).toContain(
-      `Session search, the session catalog and open to-do lookups each consider the newest ${budgets.sessionWindow} saved sessions`
+      `Session search and the session catalog each consider the newest ${budgets.sessionWindow} saved sessions`
     );
     expect(sessions).toContain(`the most recent 1–${budgets.sessionWindow} sessions`);
+    expect(sessions).toContain("to-do lookup continues across pages");
   });
 
   it('quotes no number it does not pin', () => {
@@ -176,6 +180,42 @@ describe('session-recall prompt examples, through the real codec', () => {
     expect(example?.xml.replace(/>\s+</g, '><')).toBe(workshopRoomSearchContinuation({
       capability: 'transcript.search', query: 'lighthouse', scope: 'all'
     }, 2));
+  });
+
+  it('copies each rendered to-do continuation exactly and refuses a changed cursor or filter', async () => {
+    expect(PROMPT).toContain('follow the next call exactly as written');
+    const { store, coordinator, log } = await saveTodoCorpus();
+    const replacement = jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, sessionWindow: 1 });
+    try {
+      const service = new WorkshopTranscriptRecallService(store, coordinator, log);
+      const filters = { status: 'all', personaId: 'jill' } as const;
+      let result = await service.todos(filters);
+      let followed = 0;
+      while (result.available && result.outcome === 'todos' && result.page.nextCall) {
+        const content = renderWorkshopRecallTodos(result, { now: 0 }).content;
+        const written = content.split('Next call (copy exactly):\n')[1];
+        const decoded = codec.inspect(written);
+        expect(decoded).toEqual({
+          kind: 'request', request: { capability: 'transcript.todos', ...filters, page: expect.any(String) }
+        });
+        for (const edited of [
+          written.replace(/<page>(.)/, (_, first) => `<page>${first === 'A' ? 'B' : 'A'}`),
+          written.replace('<status>all</status>', '<status>open</status>'),
+          written.replace(/<page>[^<]+/, '<page>2'),
+          written.replace(/<page>[^<]+/, `<page>${'a'.repeat(1025)}`)
+        ]) {
+          expect(codec.inspect(edited)).toMatchObject({ kind: 'invalid', reason: 'invalid-continuation', field: 'page' });
+        }
+        if (decoded.kind !== 'request' || decoded.request.capability !== 'transcript.todos') {
+          throw new Error('Expected a to-do continuation');
+        }
+        expect(++followed).toBeLessThan(4);
+        result = await service.todos(decoded.request);
+      }
+      expect(followed).toBeGreaterThan(0);
+    } finally {
+      replacement.restore();
+    }
   });
 
   it('extracts every Go to message control the prompt teaches, each kind of ref (ADR 2026-12-04 D12)', () => {

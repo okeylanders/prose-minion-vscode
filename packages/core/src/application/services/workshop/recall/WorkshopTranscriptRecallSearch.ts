@@ -187,7 +187,8 @@ export interface WorkshopRecallSessionMatch<T> {
  */
 export function matchWorkshopRecallSessions<T extends WorkshopRecallMatchLabels>(
   sessions: readonly T[],
-  query: WorkshopRecallQuery
+  query: WorkshopRecallQuery,
+  modeFromFirstPage?: WorkshopRecallMatchMode
 ): WorkshopRecallSessionMatch<T> {
   if (query.terms.length === 0) {
     return { sessions: [] };
@@ -201,11 +202,11 @@ export function matchWorkshopRecallSessions<T extends WorkshopRecallMatchLabels>
   if (best === 0) {
     return { sessions: [] };
   }
-  const mode: WorkshopRecallMatchMode = best === query.terms.length ? 'all-terms' : 'any-term';
+  const mode = modeFromFirstPage ?? (best === query.terms.length ? 'all-terms' : 'any-term');
   return {
     mode,
     sessions: ranked
-      .filter((entry) => (mode === 'all-terms' ? entry.matchedTerms === best : entry.matchedTerms > 0))
+      .filter((entry) => (mode === 'all-terms' ? entry.matchedTerms === query.terms.length : entry.matchedTerms > 0))
       .map((entry) => entry.session)
   };
 }

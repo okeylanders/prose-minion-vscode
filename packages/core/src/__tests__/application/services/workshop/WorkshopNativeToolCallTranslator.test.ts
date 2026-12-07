@@ -8,6 +8,7 @@ import {
   WORKSHOP_CAPABILITY_FIELD_POLICY,
   WorkshopCapabilityXmlCodec
 } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { workshopTodoContinuation } from '@/application/services/workshop/recall/WorkshopRecallTodoCursor';
 import { parseWorkshopCapabilityXmlDocument } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
@@ -276,6 +277,17 @@ describe('the Workshop\'s native tool-call translator', () => {
     });
     // The codec, not the translator, then refuses the selection.
     expect(codec.inspect(translation.envelope)).toMatchObject({ kind: 'invalid', reason: 'invalid-turn-selection' });
+  });
+
+  it('passes through the host-issued to-do page cursor and its filters', () => {
+    const continuation = workshopTodoContinuation({ status: 'open', match: 'tide & coast' }, {
+      start: 10, anchor: { at: 5, id: SESSION }
+    });
+    const page = /<page>([^<]+)<\/page>/.exec(continuation)![1];
+    expect(decode('transcript.todos', { status: 'open', match: 'tide & coast', page })).toEqual({
+      kind: 'request', request: { capability: 'transcript.todos', status: 'open', match: 'tide & coast', page }
+    });
+    expect(decode('transcript.todos', { page: 2 })).toMatchObject({ kind: 'invalid', reason: 'invalid-continuation' });
   });
 
   it('leaves validation to the codec: a mapped call with a bad value translates and is then rejected', () => {

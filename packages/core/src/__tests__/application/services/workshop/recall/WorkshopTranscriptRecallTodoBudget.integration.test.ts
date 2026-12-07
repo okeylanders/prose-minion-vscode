@@ -20,7 +20,8 @@ it('charges an unindexed session once across discovery and the persona to-do res
   // Force the oldest on-disk format's discovery path while a rolling room is present.
   await fs.delete(path.join(directory, workshopSessionSearchIndexFileName(newest.fileName)));
   fs.files.delete(path.join(directory, workshopSessionSearchIndexFileName('current.json')));
-  const budget = fs.files.get(legacyPath)!.byteLength;
+  const legacyBytes = fs.files.get(legacyPath)!.byteLength;
+  const budget = Math.max(...sessions.map(session => fs.files.get(path.join(directory, session.fileName))!.byteLength));
   jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', {
     ...PROMPT_BUDGETS.workshopTranscriptRecall, readSourceBytes: budget
   });
@@ -36,9 +37,9 @@ it('charges an unindexed session once across discovery and the persona to-do res
   expect(fs.readFileCalls.filter(file => bodyPaths.has(file))).toEqual([legacyPath]);
   expect(result).toMatchObject({
     status: 'success',
-    metadata: { outcome: 'todos', sessionCount: 1, parsedBytes: budget, truncated: true }
+    metadata: { outcome: 'todos', sessionCount: 1, parsedBytes: legacyBytes, truncated: true }
   });
   expect(result.content).toContain('List three quiet endings you admire.');
-  expect(result.content).toContain('Scanned 1 of 3 saved sessions');
-  expect(result.content).toContain("2 past this call's reading budget");
+  expect(result.content).toContain('Sessions 1–1 of 3, newest first; stopped at the reading budget.');
+  expect(result.content).toContain('<recent>200</recent><page>');
 });

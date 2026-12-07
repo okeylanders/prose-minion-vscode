@@ -129,7 +129,7 @@ To find something in the room you have open, ask a persona, for example, “Find
 Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
 
 
-Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. If a to-do lookup reaches its file-reading limit, it reports how many sessions it scanned. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
+Session search and the session catalog each consider the newest 200 saved sessions that match the session filters. A persona’s to-do lookup continues across pages when it reaches a reading or listing limit, and each page reports the sessions it covered. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 

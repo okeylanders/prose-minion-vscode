@@ -1568,7 +1568,7 @@ sessions:
   its own idea of what a persona may see, and never reads `preview`, context
   bodies, attachment text, widget payloads, or conversation archives.
 - **Read-only ports.** `recall/` reaches session files only through the
-  service's ports (`availability()`, `list()` without a query, `readNamed()`)
+  service's read-only ports, including `openTodoCorpus()` for to-do paging,
   and the coordinator's `recallScope()`. It imports the store and coordinator
   as types only, never the room-frame renderers, and never writes or flushes.
 - **Exhaustive families.** A new operation joins
@@ -1578,10 +1578,13 @@ sessions:
 - **One saved-session window.** Search, open to-dos and the catalog admit
   the newest matching sessions through `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`
   (200). The to-do call's optional `recent` runs from 1 to that limit.
-  `bookmarkSessions` keeps its own bound. To-do reads stay within
-  `readSourceBytes` and report the actual number of sessions scanned if
-  they stop short. The catalog fits complete newest-first rows to half the
-  available input tokens, including the omission notice in the estimate.
+  `bookmarkSessions` keeps its own bound. Each to-do page respects
+  `sessionWindow`, `readSourceBytes`, and the item and text limits. The
+  host-issued `<page>` cursor uses last-save time and session id, with an
+  item offset for a partial session. `recent` bounds the whole walk. The
+  result reports coverage and saves made since the walk began. The catalog
+  fits complete newest-first rows to half the available input tokens,
+  including the omission notice in the estimate.
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
   truncated source listing separately.

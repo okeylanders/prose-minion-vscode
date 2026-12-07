@@ -105,6 +105,7 @@ export type WorkshopCapabilityRejectionReason =
   | 'unknown-persona'
   | 'unknown-source'
   | 'invalid-status'
+  | 'invalid-continuation'
   | 'invalid-recent'
   | 'conflicting-session-selection'
   // Bookmark recall (ADR 2026-11-05 D2).

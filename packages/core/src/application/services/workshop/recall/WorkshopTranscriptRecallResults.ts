@@ -212,6 +212,7 @@ export type WorkshopRecallReadResult =
     };
 
 interface WorkshopRecallTodoFilters {
+  readonly page?: string;
   /** Defaults to `open`. */
   readonly status?: WorkshopRecallTodoStatusFilter;
   /** Sessions whose title or excerpt label match (D8). */
@@ -223,8 +224,8 @@ interface WorkshopRecallTodoFilters {
 
 /**
  * `transcript.todos` (D6). `<recent>` (the newest N sessions, at most
- * `sessionWindow`) and `<session>` are exclusive; with neither, the newest
- * `sessionWindow` sessions are scanned.
+ * `sessionWindow`) and `<session>` are exclusive. Without either, consecutive
+ * pages each scan up to `sessionWindow` saved sessions.
  */
 export type WorkshopRecallTodosRequest = WorkshopRecallTodoFilters & (
   | { readonly recent?: number; readonly sessionId?: undefined }
@@ -257,13 +258,13 @@ export interface WorkshopRecallTodosBounds extends WorkshopRecallScanBounds {
   readonly unidentifiedUnreadable?: number;
   /** Recallable sessions the session filters admitted: persona, match, or the one named. */
   readonly corpusSessions: number;
-  /** The most sessions this call scans: `recent`, else `sessionWindow`. */
+  /** The walk limit from `recent`, otherwise the per-page session limit. */
   readonly sessionLimit: number;
   readonly sessionsScanned: number;
   /** Older admitted sessions past `sessionLimit`. */
   readonly notScannedBySessionLimit: number;
   readonly notScannedByByteBudget: number;
-  /** To-dos the filters admitted past `todoItems`, newest session first. */
+  /** Matching to-dos deferred from the boundary session by the item limit. */
   readonly omittedByItemLimit: number;
   /** To-dos in scanned sessions the status filter left out, by their status. */
   readonly notShownByStatus: WorkshopRecallTodoCounts;
@@ -277,12 +278,25 @@ export interface WorkshopRecallTodosBounds extends WorkshopRecallScanBounds {
   readonly sessionsWithoutMatchingTodos: number;
 }
 
+export interface WorkshopRecallTodoPage {
+  readonly from: number;
+  readonly to: number;
+  readonly total: number;
+  readonly resumedPosition?: number;
+  readonly stop?: 'reading-budget' | 'session-window' | 'item-limit' | 'text-limit';
+  readonly savedSinceStart: number;
+  readonly restartedSession: boolean;
+  readonly deferredForSpace: number;
+  readonly nextCall?: string;
+}
+
 export type WorkshopRecallTodosResult =
   | WorkshopRecallUnavailable
   | WorkshopRecallUnknownSession
   | {
       readonly available: true;
       readonly outcome: 'todos';
+      readonly page: WorkshopRecallTodoPage;
       readonly status: WorkshopRecallTodoStatusFilter;
       readonly recent?: number;
       readonly sessionId?: string;

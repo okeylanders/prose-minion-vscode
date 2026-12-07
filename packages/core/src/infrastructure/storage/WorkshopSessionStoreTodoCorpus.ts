@@ -35,15 +35,14 @@ export async function openWorkshopTodoCorpus(options: {
   async function readFile(fileName: string, ceiling: number, expected?: WorkshopRecallSessionSummary): Promise<WorkshopRecallTodoFileRead> {
     check();
     const remaining = options.byteBudget - parsedBytes - unreadableBytesCharged;
-    if (remaining <= 0) { return { kind: 'budget' }; }
     const file = path.join(directory, fileName);
     const stat = await fs.stat(file).catch(() => undefined);
     check();
     if (!stat || stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 0) {
       return { kind: 'unreadable' };
     }
+    if (stat.size > ceiling || stat.size > options.byteBudget) { return { kind: 'unreadable' }; }
     if (stat.size > remaining) { return { kind: 'budget' }; }
-    if (stat.size > ceiling) { return { kind: 'unreadable' }; }
     const bytes = await fs.readFile(file).catch(() => undefined);
     check();
     if (!bytes) {

@@ -2,7 +2,7 @@
 
 You can look back at the writer's other saved Workshop sessions in this workspace through six `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, list the writer's bookmarks, and list the messages that have reactions. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The catalog and transcript reads cover saved sessions. To search this conversation, ask `transcript.search` with `<scope>current</scope>`. To read its bookmarks, use `transcript.bookmarks`; its reactions, `transcript.reactions`.
 
-The catalog, search and to-do list each consider up to the newest 200 eligible saved sessions. These counts cover the sessions the host could list. The catalog may show fewer rows when space is tight. A search or to-do list may stop sooner when it reaches its source-byte budget. Check the result’s coverage before concluding that nothing else matches.
+The catalog and search each consider up to the newest 200 eligible saved sessions. The to-do list uses the same session limit per page. These counts cover the sessions the host could list. The catalog may show fewer rows when space is tight. A search or to-do list may stop sooner when it reaches its source-byte budget. Check the result’s coverage before concluding that nothing else matches.
 
 ### When to recall
 
@@ -107,7 +107,9 @@ List the to-dos saved in other sessions. Every field is optional:
 </prose-minion-tool-call>
 ```
 
-`<status>` is `open` (the default, which includes stale to-dos, each marked), `completed`, `dismissed`, or `all`. `<recent>` accepts 1 to 200 and reads that many of the newest sessions that `<match>` and `<persona>` keep. Without it, the limit is 200. `<session>` reads one session instead, and cannot be combined with `<recent>`. `<source>` keeps to-dos from one tool, by the tool id the list shows, or from one persona. Each to-do shows its id beside its session id, where it came from, and whether the excerpt has changed since. To mark one done or dismissed once it is handled, copy those two ids into a to-do status trailer, as your to-do instructions describe.
+`<status>` is `open` (the default, which includes stale to-dos, each marked), `completed`, `dismissed`, or `all`. `<recent>` accepts 1 to 200 and reads that many of the newest sessions that `<match>` and `<persona>` keep. It bounds the whole list. Without it, each page considers up to 200 sessions. `<session>` reads one session instead, and cannot be combined with `<recent>`. `<source>` keeps to-dos from one tool, by the tool id the list shows, or from one persona. Each to-do shows its id beside its session id, where it came from, and whether the excerpt has changed since. To mark one done or dismissed once it is handled, copy those two ids into a to-do status trailer, as your to-do instructions describe.
+
+One to-do page shows at most 60 items. If a result gives a next call with a `<page>` cursor, follow the next call exactly as written to continue. Keep every filter and copy the cursor whole. When the list reports saves made since it began, ask again from the start to include them.
 
 List the writer's bookmarks, from this conversation and from saved sessions. Every field is optional:
 

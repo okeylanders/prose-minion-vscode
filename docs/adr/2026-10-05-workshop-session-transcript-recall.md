@@ -1334,3 +1334,40 @@ exists; any cross-workspace memory.
    the default for multi-session reads. D11 sets 150K per turn, not 2 × 150K,
    plus the window clamp. Slice 4 amended the per-turn total to 2 × 150K
    once the clamp had landed.
+
+## Amendment 2026-12-07 — to-dos page
+
+`transcript.todos` reads a fresh named-session listing for each page. It
+orders sessions by last save, breaking ties by id. A page walks that order
+within `readSourceBytes` (including legacy discovery), `sessionWindow`,
+`todoItems` and the listing text cap. Cached projections cost no source
+bytes. A file too large for a fresh page is counted as unreadable and
+passed. If legacy discovery leaves too little room to read the first
+indexed candidate, count it as unreadable for that page and advance.
+Unidentified files and truncated listings retain their separate notices.
+
+The host prints a complete XML continuation with every filter repeated.
+`<page>` holds a base64url JSON payload and a base64url HMAC-SHA256 tag,
+separated by a dot. The payload is `{start, anchor, floor?, matchMode?,
+offset?, version?}`. Timestamps are epoch milliseconds and a session key
+is `{at, id}`, using a digest for an older id outside the recall id
+grammar. `start` is the newest last-save timestamp seen at the
+start of the walk. `floor` is the oldest admitted key when `<recent>`
+bounds the whole walk. `matchMode` preserves the first page's match mode. The tag binds the payload to the normalized request
+fields and the running host. Edited or expired continuations are refused
+as `invalid-continuation`. After a host restart, begin a new list.
+
+A complete session is an exclusive anchor. A partial session is inclusive
+and carries the position among matching to-dos and, if different from the
+anchor, the snapshot timestamp for that position. A page keeps whole
+matching sessions while they fit. When the first matching session cannot
+fit on its own, including an explicitly named session, the page emits a
+prefix and continues in that session. If it was saved meanwhile, its
+matching to-dos restart from the first item. The remainder of the walk
+stays anchored to the session's prior position.
+
+The next page resumes at the first uncovered session or item. Each page
+reports positions from the fresh listing and its stopping bound. Later
+saves are counted and disclosed so the persona can begin a new list to
+include them. The open room is excluded throughout. Logs include counts
+and closed outcomes.

@@ -176,7 +176,7 @@ describe('WorkshopTranscriptRecallService.todos filters', () => {
 
     const lines = corpus.log.appendLine.mock.calls.map(([line]) => String(line))
       .filter((line) => line.startsWith('[WorkshopTranscriptRecall]')).join('\n');
-    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 notScanned=0\+0 /);
+    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 stop=end /);
     expect(lines).not.toMatch(/chapter|laughter|cadence|Cliché pass/i);
   });
 });
@@ -277,7 +277,7 @@ describe('to-do bounds and failures', () => {
 
     const open = listed(await recallOver(busy).todos({}));
     expect(shown(open).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 60]]);
-    expect(open.bounds).toMatchObject({ sessionsScanned: 4, omittedByItemLimit: 5, sessionsWithoutMatchingTodos: 0 });
+    expect(open.bounds).toMatchObject({ sessionsScanned: 1, omittedByItemLimit: 1, sessionsWithoutMatchingTodos: 0 });
 
     const completed = listed(await recallOver(busy).todos({ status: 'completed' }));
     expect(shown(completed).map(([title]) => title)).toEqual(['Chapter 6-7 stock signature']);
@@ -293,7 +293,7 @@ describe('to-do bounds and failures', () => {
     const reads = jest.spyOn(corpus.fs, 'readFile');
     const result = listed(await service.todos({}));
     expect(result.bounds.cacheHits).toBe(1);
-    expect(result.bounds.notScannedByByteBudget).toBeGreaterThan(0);
+    expect(result.bounds.unreadableSessions).toBeGreaterThan(0);
     expect(result.bounds.parsedBytes).toBeLessThan(newestBytes);
     expect(reads).not.toHaveBeenCalledWith(namedFile(newest));
     expect(reads).not.toHaveBeenCalledWith(namedFile(older));
@@ -314,9 +314,11 @@ describe('to-do bounds and failures', () => {
   });
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
-    const malformed = new TextEncoder().encode('{"schemaVersion": 99}');
+    const allowance = Math.max(...corpus.sessionIds.map((id) => corpus.fs.files.get(namedFile(id))!.byteLength));
+    const malformed = new Uint8Array(allowance).fill(32);
+    malformed.set(new TextEncoder().encode('{"schemaVersion": 99}'));
     corpus.fs.files.set(namedFile(corpus.sessionIds[2]), malformed);
-    replaceBudgets({ readSourceBytes: malformed.byteLength });
+    replaceBudgets({ readSourceBytes: allowance });
     const result = listed(await recallOver(corpus).todos({}));
     expect(result).toMatchObject({
       sessions: [],

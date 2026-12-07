@@ -28,9 +28,10 @@ export async function runWorkshopRecallTodos(
   request: WorkshopRecallRequestOf<'transcript.todos'>
 ): Promise<WorkshopRecallOperationOutcome> {
   const { capability: _capability, ...filters } = request;
-  const result = await recall.todos(filters, context.turn.signal);
+  const now = context.now();
+  const result = await recall.todos(filters, context.turn.signal, now);
   throwIfRecallTurnAborted(context.turn.signal);
-  const rendered = renderWorkshopRecallTodos(result, { now: context.now() });
+  const rendered = renderWorkshopRecallTodos(result, { now });
   if (!result.available || result.outcome === 'unknown-session') {
     return {
       result: recallFailedResult(request, rendered.content, result.available
@@ -52,16 +53,23 @@ export async function runWorkshopRecallTodos(
       outcome: 'todos',
       status: result.status,
       sessionCount: bounds.sessionsScanned,
+      coveredFrom: result.page.from,
+      coveredTo: result.page.to,
+      coveredTotal: result.page.total,
+      ...(result.page.resumedPosition && { resumedPosition: result.page.resumedPosition }),
+      ...(result.page.stop && { stopReason: result.page.stop }),
+      savedSinceStart: result.page.savedSinceStart,
+      hasMore: Boolean(result.page.nextCall),
       sessionsShown: titles.length,
       shown,
-      notShownForSpace: rendered.notShownForSpace,
+      notShownForSpace: result.page.deferredForSpace + rendered.notShownForSpace,
       omittedByItemLimit: bounds.omittedByItemLimit,
       ...recallScanCosts(bounds),
       notScannedBySessionLimit: bounds.notScannedBySessionLimit,
       notScannedByByteBudget: bounds.notScannedByByteBudget,
       ...(bounds.unidentifiedByBudget && { unidentifiedByBudget: bounds.unidentifiedByBudget }),
       ...(bounds.unidentifiedUnreadable && { unidentifiedUnreadable: bounds.unidentifiedUnreadable }),
-      truncated: rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
+      truncated: Boolean(result.page.nextCall) || rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
         bounds.notScannedBySessionLimit > 0 || bounds.notScannedByByteBudget > 0 || bounds.listingTruncated ||
         bounds.unreadableSessions > 0 || Boolean(bounds.unidentifiedByBudget || bounds.unidentifiedUnreadable),
       characters: rendered.content.length

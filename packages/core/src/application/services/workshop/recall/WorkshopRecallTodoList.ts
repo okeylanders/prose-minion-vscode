@@ -42,6 +42,7 @@ import {
   recallUnknownSession
 } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import type {
+  WorkshopRecallTodoPage,
   WorkshopRecallTodosResult
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 import type { WorkshopRecallTodoStatusFilter } from '@shared/types/workshopCapabilities';
@@ -67,6 +68,23 @@ const ITEM_FRAME_CHARACTERS = 64;
 export const WORKSHOP_RECALL_MINIMUM_TODO_CHARACTERS =
   TODO_HEADER_CHARACTERS + TODO_FOOTER_CHARACTERS + TODO_SESSION_CHARACTERS + TODO_ITEM_CHARACTERS +
   2 * WORKSHOP_RECALL_BLOCK_SEPARATOR.length + 1;
+
+/** Reserve the header, coverage notes and complete XML continuation before packing rows. */
+export function workshopTodoPageTextRoom(continuationCharacters: number): number {
+  return PROMPT_BUDGETS.workshopTranscriptRecall.todoCharacters - TODO_HEADER_CHARACTERS -
+    TODO_FOOTER_CHARACTERS - 2 * WORKSHOP_RECALL_BLOCK_SEPARATOR.length - nextCallLine('').length - continuationCharacters;
+}
+
+export function workshopTodoSessionTextCosts(header: WorkshopRecallHeader, todos: readonly WorkshopRecallTodo[], now: number) {
+  let used = 0;
+  return {
+    header: WORKSHOP_RECALL_BLOCK_SEPARATOR.length + sessionLine(header, now).length,
+    items: todos.map((todo) => {
+      used += 1 + itemBlock(todo, header).length;
+      return used;
+    })
+  };
+}
 
 export interface WorkshopRecallTodoListOptions {
   /** Epoch ms, for relative dates. */
@@ -101,7 +119,8 @@ export function renderWorkshopRecallTodos(
   }
   const header = recallBlock(recallBody(headerLines(result)), TODO_HEADER_CHARACTERS, '[filters shortened]');
   // header + (separator + session block)… + separator + footer, the footer reserved at its cap.
-  let room = cap - header.length - WORKSHOP_RECALL_BLOCK_SEPARATOR.length - TODO_FOOTER_CHARACTERS;
+  let room = cap - header.length - WORKSHOP_RECALL_BLOCK_SEPARATOR.length - TODO_FOOTER_CHARACTERS -
+    (result.page.nextCall ? WORKSHOP_RECALL_BLOCK_SEPARATOR.length + nextCallLine(result.page.nextCall).length : 0);
   const blocks: string[] = [];
   const shown: Array<{ sessionId: string; todoId: string }> = [];
   const total = result.sessions.reduce((sum, session) => sum + session.todos.length, 0);
@@ -134,7 +153,7 @@ export function renderWorkshopRecallTodos(
     '[footer shortened]'
   );
   return {
-    content: [header, ...blocks, footer].join(WORKSHOP_RECALL_BLOCK_SEPARATOR),
+    content: [header, ...blocks, footer, ...(result.page.nextCall ? [nextCallLine(result.page.nextCall)] : [])].join(WORKSHOP_RECALL_BLOCK_SEPARATOR),
     shown,
     notShownForSpace
   };
@@ -224,25 +243,34 @@ function createdOn(clock: WorkshopRecallClock, at: number): string {
   return Number.isFinite(new Date(at).getTime()) ? clock.date(at) : 'an unknown date';
 }
 
+const STOP_WORDS = new Map<NonNullable<WorkshopRecallTodoPage['stop']>, string>([
+  ['reading-budget', 'the reading budget'],
+  ['session-window', 'the session window'],
+  ['item-limit', 'the to-do item limit'],
+  ['text-limit', 'the listing text limit']
+]);
+
+function nextCallLine(call: string): string {
+  return `Next call (copy exactly):
+${call}`;
+}
+
 function footerLines(result: Listed, notShownForSpace: number, firstCut: string | undefined): string[] {
-  const { bounds } = result;
-  const notScanned = [
-    ...(bounds.notScannedBySessionLimit > 0
-      ? [`${bounds.notScannedBySessionLimit} older past ${result.recent !== undefined
-        ? `<recent>${result.recent}</recent>`
-        : `the ${bounds.sessionLimit}-session limit`}`]
-      : []),
-    ...(bounds.notScannedByByteBudget > 0 ? [`${bounds.notScannedByByteBudget} past this call's reading budget`] : [])
-  ];
+  const { bounds, page } = result;
   const byStatus = (['open', 'completed', 'dismissed'] as const)
     .filter((status) => bounds.notShownByStatus[status] > 0)
     .map((status) => `${bounds.notShownByStatus[status]} ${status}`);
-  const narrow = notShownForSpace > 0 || bounds.omittedByItemLimit > 0 || notScanned.length > 0;
+  const narrow = notShownForSpace > 0;
   return [
-    `Scanned ${bounds.sessionsScanned} of ${recallCount(bounds.corpusSessions, 'saved session')}` +
-      `${result.match || result.personaId || result.sessionId !== undefined ? ' the filters admitted' : ''}; ` +
-      'the current session is never listed.',
-    ...(notScanned.length > 0 ? [`Not scanned: ${notScanned.join('; ')}.`] : []),
+    (page.from ? `Sessions ${page.from}–${page.to} of ${page.total}, newest first`
+      : `No sessions covered on this page (${page.total} matching saved sessions)`) +
+      (page.stop ? `; stopped at ${STOP_WORDS.get(page.stop)}.` : '.'),
+    ...(page.resumedPosition ? [`Also continued the session at position ${page.resumedPosition}.`] : []),
+    ...(page.savedSinceStart ? [
+      `${recallCount(page.savedSinceStart, 'session')} ${page.savedSinceStart === 1 ? 'was' : 'were'} saved after this list began; ask again from the start to include the latest saves.`
+    ] : []),
+    ...(page.restartedSession ? ['The continued session was saved meanwhile. Its to-dos restart from the first matching item.'] : []),
+    ...(page.deferredForSpace ? [`${recallCount(page.deferredForSpace, 'more to-do')} deferred because of the listing text limit.`] : []),
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]
       : []),

@@ -415,6 +415,8 @@ export interface WorkshopTranscriptReadSession {
  */
 export type WorkshopTranscriptTodosRequest = {
   capability: 'transcript.todos';
+  /** Host-issued continuation copied from the previous result. */
+  page?: string;
   status?: WorkshopRecallTodoStatusFilter;
   match?: string;
   source?: WorkshopRecallTodoSourceId;
