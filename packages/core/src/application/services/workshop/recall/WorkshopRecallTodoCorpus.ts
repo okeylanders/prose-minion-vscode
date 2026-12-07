@@ -23,44 +23,25 @@ export interface WorkshopRecallTodoCorpus {
   read(summary: WorkshopRecallSessionSummary): Promise<WorkshopRecallTodoFileRead>;
 }
 
-export async function loadWorkshopTodoDocuments(
+export async function loadWorkshopTodoDocument(
   corpus: WorkshopRecallTodoCorpus,
-  summaries: readonly WorkshopRecallSessionSummary[],
+  summary: WorkshopRecallSessionSummary,
   cache: WorkshopRecallDocumentCache,
   scope: WorkshopRecallReadScope,
   check: () => void
-) {
-  const documents: WorkshopRecallDocument[] = [];
-  let cacheHits = 0;
-  let unreadableSessions = 0;
-  let notReadByByteBudget = 0;
-  for (const summary of summaries) {
-    check();
-    const source = corpus.sourceOf(summary.sessionId);
-    if (source === undefined) {
-      cache.forgetSession(summary.sessionId);
-      unreadableSessions++;
-      continue;
-    }
-    // A legacy listing already holds the authoritative snapshot. Prefer that read even if
-    // the file was manually edited without changing its embedded update stamp.
-    const cached = source.decodedForListing ? undefined : cache.get(summary.sessionId, summary.updatedAt, source.fileName);
-    if (cached) {
-      documents.push(cached);
-      cacheHits++;
-      continue;
-    }
-    const read = await corpus.read(summary);
-    check();
-    if (read.kind === 'budget') {
-      notReadByByteBudget++;
-    } else if (read.kind === 'loaded') {
-      const document = buildWorkshopRecallDocument(read.session);
-      cache.remember(document, scope.generation, source.fileName);
-      documents.push(document);
-    } else {
-      unreadableSessions++;
-    }
+): Promise<{ kind: 'loaded'; document: WorkshopRecallDocument; cacheHit: boolean } | { kind: 'unreadable' | 'budget' }> {
+  check();
+  const source = corpus.sourceOf(summary.sessionId);
+  if (!source) {
+    cache.forgetSession(summary.sessionId);
+    return { kind: 'unreadable' };
   }
-  return { documents, cacheHits, unreadableSessions, notReadByByteBudget };
+  const cached = !source.decodedForListing && cache.get(summary.sessionId, summary.updatedAt, source.fileName);
+  if (cached) { return { kind: 'loaded', document: cached, cacheHit: true }; }
+  const read = await corpus.read(summary);
+  check();
+  if (read.kind !== 'loaded') { return read; }
+  const document = buildWorkshopRecallDocument(read.session);
+  cache.remember(document, scope.generation, source.fileName);
+  return { kind: 'loaded', document, cacheHit: false };
 }

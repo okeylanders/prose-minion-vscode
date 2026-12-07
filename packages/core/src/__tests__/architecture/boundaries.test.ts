@@ -1323,6 +1323,9 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallText.ts',
   'WorkshopRecallTime.ts',
   'WorkshopRecallTodoCorpus.ts',
+  'WorkshopRecallTodoPage.ts',
+  'WorkshopRecallTodoCursor.ts',
+  'WorkshopTranscriptTodosXmlCodec.ts',
   'WorkshopRecallTodoList.ts',
   'WorkshopRecallTodosOperation.ts',
   'WorkshopTranscriptRecallCapability.ts',
@@ -1478,6 +1481,7 @@ const WORKSHOP_CAPABILITY_BOUNDARY = [
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopCapabilityPaging.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopCapabilityResultLog.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTranscriptRecallXmlCodec.ts'),
+  path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTranscriptRecallFields.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopPersonaCapability.ts'),
   // Everyday Conveniences D8: the resource family's codec, read and instruction, split out.
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopResourceXmlCodec.ts'),

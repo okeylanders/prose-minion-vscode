@@ -31,7 +31,8 @@ import type { LogSink } from '@/platform';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopRecallDocumentCache, WorkshopRecallDocumentCacheLimits } from '@/application/services/workshop/recall/WorkshopRecallDocumentCache';
-import { loadWorkshopTodoDocuments, type WorkshopRecallTodoCorpus } from '@/application/services/workshop/recall/WorkshopRecallTodoCorpus';
+import { readWorkshopTodoPage } from './WorkshopRecallTodoPage';
+import { type WorkshopRecallTodoCorpus } from '@/application/services/workshop/recall/WorkshopRecallTodoCorpus';
 import { throwIfRecallAborted, WorkshopRecallDocumentLoader } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
 import { WorkshopRecallOpenScope, WorkshopRecallScopeGate } from '@/application/services/workshop/recall/WorkshopRecallScopeGate';
 import { WorkshopRecallBookmarkPager } from '@/application/services/workshop/recall/WorkshopRecallBookmarkPager';
@@ -51,8 +52,6 @@ import {
   plannedReads,
   readOfDocument,
   recallableSessions,
-  selectWorkshopRecallTodos,
-  todoCandidates,
   withParticipant
 } from '@/application/services/workshop/recall/WorkshopRecallCorpusSelection';
 import type { WorkshopLiveRoomBookmarkRead, WorkshopLiveRoomBookmarks } from '@/application/services/workshop/recall/WorkshopLiveRoomBookmarks';
@@ -69,7 +68,6 @@ import type {
   WorkshopRecallSearchBounds,
   WorkshopRecallSessionRead,
   WorkshopRecallSearchResult,
-  WorkshopRecallTodosBounds,
   WorkshopRecallTodosRequest,
   WorkshopRecallPositions,
   WorkshopRecallTodosResult,
@@ -328,59 +326,16 @@ export class WorkshopTranscriptRecallService {
   /**
    * The writer's to-do lists (D6), newest session first. `<session>`,
    * `<persona>`, and `<match>` choose sessions from the listing, which reads
-   * indexed metadata or a byte-bounded legacy snapshot; `<recent>` (else `sessionWindow`) caps how many are read. Status
-   * and source then filter each list, and `todoItems` caps the whole.
+   * indexed metadata or a byte-bounded legacy snapshot. Each page resumes
+   * at a session key or within one session’s matching items.
    */
   todos(request: WorkshopRecallTodosRequest, signal?: AbortSignal): Promise<WorkshopRecallTodosResult> {
     const started = this.now();
     const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
     const check = (scope: WorkshopRecallOpenScope) => { throwIfRecallAborted(signal); scope.assertHolds(); };
     return this.gate.open(signal, (_, scope) => this.corpus.openTodoCorpus(budgets.readSourceBytes, () => check(scope)),
-      async (scope, corpus): Promise<WorkshopRecallTodosResult> => {
-        const chosen = todoCandidates(recallableSessions(corpus.sessions, scope.liveSessionId), request, scope.liveSessionId, budgets.sessionWindow);
-        if ('unknown' in chosen) {
-          const incomplete = corpus.truncated || corpus.unidentifiedByBudget > 0 || corpus.unidentifiedUnreadable > 0;
-          return incomplete && !chosen.unknown.liveSession ? { ...chosen.unknown, incompleteListing: true } : chosen.unknown;
-        }
-        const { candidates, scanned } = chosen;
-        const loaded = await loadWorkshopTodoDocuments(corpus, scanned, this.cache, scope, () => check(scope));
-        const status = request.status ?? 'open';
-        const selected = selectWorkshopRecallTodos(loaded.documents, { status, source: request.source }, budgets.todoItems);
-        const bounds: WorkshopRecallTodosBounds = {
-          corpusSessions: candidates.length,
-          sessionLimit: chosen.sessionLimit,
-          sessionsScanned: loaded.documents.length,
-          notScannedBySessionLimit: candidates.length - scanned.length,
-          notScannedByByteBudget: loaded.notReadByByteBudget,
-          listingTruncated: corpus.truncated,
-          ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
-          ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
-          ...selected.omitted,
-          parsedBytes: corpus.parsedBytes,
-          unreadableBytesCharged: corpus.unreadableBytesCharged,
-          unreadableSessions: loaded.unreadableSessions,
-          cacheHits: loaded.cacheHits
-        };
-        this.log(
-          `todos status=${status} sessions=${bounds.sessionsScanned}/${bounds.corpusSessions} ` +
-          `notScanned=${bounds.notScannedBySessionLimit}+${bounds.notScannedByByteBudget} ` +
-          `unreadable=${bounds.unreadableSessions} parsedBytes=${bounds.parsedBytes} cacheHits=${bounds.cacheHits} ` +
-          `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} failedBytes=${bounds.unreadableBytesCharged} ` +
-          `shown=${selected.kept} omitted=${bounds.omittedByItemLimit} durationMs=${this.now() - started}`
-        );
-        return {
-          available: true,
-          outcome: 'todos',
-          status,
-          ...(request.recent !== undefined ? { recent: request.recent } : {}),
-          ...(request.sessionId !== undefined ? { sessionId: request.sessionId } : {}),
-          ...(chosen.match ? { match: chosen.match } : {}),
-          ...(request.source ? { source: request.source } : {}),
-          ...(request.personaId ? { personaId: request.personaId } : {}),
-          sessions: selected.sessions,
-          bounds
-        };
-      });
+      (scope, corpus) => readWorkshopTodoPage(request, corpus, this.cache, scope, () => check(scope),
+        (line) => this.log(line + ` durationMs=${this.now() - started}`)));
   }
 
   /**

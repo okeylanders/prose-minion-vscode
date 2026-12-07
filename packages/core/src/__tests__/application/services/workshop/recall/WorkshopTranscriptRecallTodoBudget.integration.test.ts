@@ -1,3 +1,4 @@
+import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import * as path from 'path';
 import { WorkshopTranscriptRecallCapability } from '@/application/services/workshop/recall/WorkshopTranscriptRecallCapability';
 import { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
@@ -39,6 +40,12 @@ it('charges an unindexed session once across discovery and the persona to-do res
     metadata: { outcome: 'todos', sessionCount: 1, parsedBytes: budget, truncated: true }
   });
   expect(result.content).toContain('List three quiet endings you admire.');
-  expect(result.content).toContain('Scanned 1 of 3 saved sessions');
-  expect(result.content).toContain("2 past this call's reading budget");
+  expect(result.content).toContain('Sessions 1–1 of 3, newest first.');
+  expect(result.content).toContain('Stopped at the reading budget.');
+  const next = result.content!.match(/<prose-minion-tool-call .*<\/prose-minion-tool-call>/)![0];
+  const decoded = new WorkshopCapabilityXmlCodec().inspect(next);
+  if (decoded.kind !== 'request' || decoded.request.capability !== 'transcript.todos') { throw new Error('Expected a continuation'); }
+  const last = await capability.fulfill(decoded.request);
+  expect(last.content).toContain('Identifying session files left too little reading budget to continue.');
+  expect(last.content).not.toContain('<cursor>');
 });

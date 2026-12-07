@@ -1580,7 +1580,11 @@ sessions:
   (200). The to-do call's optional `recent` runs from 1 to that limit.
   `bookmarkSessions` keeps its own bound. To-do reads stay within
   `readSourceBytes` and report the actual number of sessions scanned if
-  they stop short. The catalog fits complete newest-first rows to half the
+  they stop short. To-do pages resume after the last covered save time and
+  session id. Keep the original walk start and recent boundary. An unfinished
+  session resumes at its matching-item offset, or restarts with a disclosure
+  if re-saved. Repeat the filters in the host-written continuation and fit it
+  whole. The catalog fits complete newest-first rows to half the
   available input tokens, including the omission notice in the estimate.
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
