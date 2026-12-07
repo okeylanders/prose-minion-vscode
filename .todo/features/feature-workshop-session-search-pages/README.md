@@ -13,6 +13,14 @@
 - **`transcript.catalog`** lists the newest `catalogSessions` (50) sessions, with the same gap.
 - **None of the three recall reads can continue** past its limit.
 
+## Widened on 2026-12-07: the byte budget stops a read before the window does
+
+> Okey, with a persona's reply that said "The scan reached the 57 newest of your 147 saved sessions before it hit its reading budget": "I guess we'd need paging. That'd be the real fix for now."
+
+- **`transcript.todos` opens each session whole** within `readSourceBytes` (64 MiB). Okey's sessions average about 1.1 MB, so it stops at about 57 sessions, well inside the 200-session window.
+- **So a page that starts at the next window would skip sessions.** With 147 sessions, page 2 starting at session 201 would be empty, and sessions 58–147 would never be read.
+- **Paging needs no re-save and no index change.** It reaches every existing file as it is, which [#73](../feature-workshop-persona-todos-reach-every-session/README.md)'s index alone cannot until old sessions are saved again or backfilled.
+
 ## What exists
 
 - **"Session search"** is the personas' `transcript.search`: it searches saved Workshop sessions (ADR 2026-10-05).
@@ -45,11 +53,13 @@
 | SP2 | Does the writer's own session browser search need paging too? | Separate. It lists through the store's `listPage` already; check its search on its own. |
 | SP3 | Do to-dos get the same limit and paging as search? | **Yes** (Okey, 2026-12-03). |
 | SP4 | Does the catalog get them too? | Yes (Ada's lean, the same rule): it has the same 50-session limit. |
+| SP5 | Where does the next page start? | **Lean (2026-12-07), for Okey:** at the first session the read didn't open, whichever bound stopped it: the session window or the byte budget. A page is the next run of sessions up to either bound, and its result says which sessions it covered ("sessions 1–57 of 147, newest first; stopped at the reading budget"). The continuation names the cursor (the next session's position in a listing it checks again, never a stale offset), so no session is read twice or skipped when one is saved meanwhile. |
 
 ## Completion criteria
 
 - [ ] A search over more sessions than one window continues with `<page>`, with no session searched twice or skipped (tests).
 - [ ] `transcript.todos` reads the same window as search, and continues past it and past `todoItems`, with no to-do repeated or skipped (tests).
+- [ ] A read stopped by the byte budget continues from the first session it didn't open, not from the next window: 147 sessions of 1.1 MB each are covered in three pages (test).
 - [ ] `transcript.catalog` reads the same window, and continues past it (test).
 - [ ] One shared session limit in `PROMPT_BUDGETS` serves all three reads (test).
 - [ ] Every continuation decodes as written, held by the sync test.
