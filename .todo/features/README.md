@@ -136,7 +136,8 @@ Several of these notes still carry their build-time status line (for example
 | 65 | A pasted excerpt finds its file in Chapters and Manuscript (one match applied with ×; several offer a chooser) | Medium | **Round three, slice 15**, after the context bot's fix (slice 13) ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small to medium; FS1–FS5 decided (Okey, 2026-12-03: Ada's leans): Okey's item 3 with item 5's chooser, searched by the host at paste. | [excerpt finds its file](feature-assistant-excerpt-finds-its-file/README.md) |
 | 66 | Choose a whole file as the Assistant's excerpt | Medium | **Round three, slice 16** ([addendum](../epics/epic-everyday-conveniences-round-three-2026-12-03/addendum-13-16.md)). Small; C1–C3 decided (Okey, 2026-12-03: Ada's leans). | [choose file](feature-assistant-excerpt-choose-file/README.md) |
 | 67 | The Learner widgets: Learner: English and Learner: The Storytelling Craft, one shared shell (Learn, Inspect, Practice, Bring) | Medium | **Proposed as a Claude-side epic** (Okey, 2026-12-03: Fable and Opus, in parallel). Large. Designs pulled from Claude Design into `docs/design/` (Spreads 05 and 06); L1–L5 open. | [learner widgets](feature-learner-widgets/README.md) |
-| 72 | A Workshop tab reloads when its session file changes on disk (a git sync), instead of forking a "(local recovery)" copy on its next save | Medium | Medium; short ADR (a watcher port, a host-started reload). W1–W9 leans for Okey: a file watcher plus a check at send time, no poll; a clean tab reloads on its own; a dirty one asks. | [tab reloads changed session](feature-workshop-tab-reloads-changed-session/README.md) |
+| 72 | A Workshop tab reloads when its session file changes on disk (a git sync), instead of forking a "(local recovery)" copy on its next save | Medium | Medium; short ADR (a watcher port, a host-started reload). **Decided, for the next round** (Okey, 2026-12-07, W1–W9 as leaned): a file watcher plus a check at send time, no poll; a clean tab reloads on its own; a dirty one asks. |
+| 73 | A persona's to-do read reaches every saved session: each session's search index carries its to-dos, so the read stops opening whole session files under a 64 MiB budget (Okey's read covered 57 of 147 sessions) | Medium | Medium. T1–T5 leans for Okey; next round, with the legacy-identities backfill. The To-dos screen already shows everything. | [persona to-dos reach every session](feature-workshop-persona-todos-reach-every-session/README.md) | [tab reloads changed session](feature-workshop-tab-reloads-changed-session/README.md) |
 
 ### Follow-ups split from shipped work (Low)
 
@@ -177,6 +178,7 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
    - **Running now** in the 2.18 bundle orchestrator (see In flight): #68 and #69, #3 and #18, #57, #70 and #71, and the tech-debt sweep.
 3. **Then:** #61 read aloud (designed and approved; V1, the provider check,
    still open), #45 drawings in replies, #55's paging.
+4. **Next round, decided or leaning:** #72 the tab reloads on a sync (decided), and #73 a persona's to-dos from the session indexes with the legacy-identities backfill (leans).
 
 **Larger, when the time is right:** a context and memory epic (19, 17),
 other providers (5), Lightbox tabs (9's other half), the Markdown editor

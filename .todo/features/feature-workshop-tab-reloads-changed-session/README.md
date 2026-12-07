@@ -1,7 +1,7 @@
 # Feature #72: A Workshop Tab Reloads When Its Session File Changes on Disk
 
 **Date Identified:** 2026-12-04
-**Status:** Idea; leans W1–W9 for Okey. Medium. Needs a short ADR (a new platform port, a room replacement started by the host, new routes).
+**Status:** Decided (Okey, 2026-12-07: "go with your leans"): W1–W9 as written below, for the next round, not 2.18. Not started. Medium. Needs a short ADR (a new platform port, a room replacement started by the host, new routes).
 **Priority:** Medium (Okey hits it on every git sync today)
 **Origin:** Okey, 2026-12-04: "if the file underlying a workshop tab changes (this happens when git syncs) the workshop tab should reload the file... Not sure if there will be an event. I don't want to use a poll, maybe a quick check if the user goes into the compose box. But that might slow down the click (could be in another thread). Not sure. But what I'm doing now is closing tabs before I git sync just so an issue doesn't arise."
 
@@ -26,6 +26,8 @@
 6. **A send checks too** (W2's backstop). Watchers can miss events (excluded folders, network drives, Linux watch limits). Before a send stages anything, the host compares the file's revision once. If it changed, the send is refused, the draft goes back to the composer (`postComposerDraftRestored`), and the tab reloads or asks as above. The send already waits on the host, so this adds no visible delay.
 
 ## Decisions
+
+All nine leans were taken as written (Okey, 2026-12-07).
 
 | # | Question | Lean |
 |---|---|---|
