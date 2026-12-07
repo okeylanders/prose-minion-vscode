@@ -1,7 +1,7 @@
 # Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **Paging (`<page>` for search, to-dos and the catalog, and to-dos past 60 items) is not started.** Decisions below stand as recorded.
+**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **Paging is not started.** **To-dos paging goes into 2.18** (Okey, 2026-12-07): [kickoff written](kickoff-todos-paging.md), not yet started. Search and catalog paging stay for the next round. Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 
@@ -53,7 +53,7 @@
 | SP2 | Does the writer's own session browser search need paging too? | Separate. It lists through the store's `listPage` already; check its search on its own. |
 | SP3 | Do to-dos get the same limit and paging as search? | **Yes** (Okey, 2026-12-03). |
 | SP4 | Does the catalog get them too? | Yes (Ada's lean, the same rule): it has the same 50-session limit. |
-| SP5 | Where does the next page start? | **Lean (2026-12-07), for Okey:** at the first session the read didn't open, whichever bound stopped it: the session window or the byte budget. A page is the next run of sessions up to either bound, and its result says which sessions it covered ("sessions 1–57 of 147, newest first; stopped at the reading budget"). The continuation names the cursor (the next session's position in a listing it checks again, never a stale offset), so no session is read twice or skipped when one is saved meanwhile. |
+| SP5 | Where does the next page start? | **Taken with the to-dos kickoff (Okey, 2026-12-07).** At the first session the read didn't open, whichever bound stopped it: the session window or the byte budget. A page is the next run of sessions up to either bound, and its result says which sessions it covered ("sessions 1–57 of 147, newest first; stopped at the reading budget"). The continuation names the cursor (the next session's position in a listing it checks again, never a stale offset), so no session is read twice or skipped when one is saved meanwhile. **Refined in the kickoff:** sessions are ordered by last save (`updatedAt`), so a save reorders them; the cursor is keyset, the last covered session's `updatedAt` and id, and a session saved since the walk began is disclosed, never silently skipped. |
 
 ## Completion criteria
 
