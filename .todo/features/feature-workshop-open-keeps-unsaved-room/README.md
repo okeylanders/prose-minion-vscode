@@ -1,7 +1,7 @@
 # Feature #74: Opening a Saved Session Never Loses an Unsaved Room
 
 **Date Identified:** 2026-12-07
-**Status:** Bug, **decided for 2.18** (Okey, 2026-12-08: "yes on 74", U1–U4 as written). [Kickoff written](kickoff.md), not yet started; branch `fix/74-open-keeps-unsaved-room`, listed in the release review queue. Small to medium; an addendum to ADR 2026-11-25, no new ADR.
+**Status:** Bug, **decided for 2.18** (Okey, 2026-12-08: "yes on 74", U1–U4 as written). [Kickoff written](kickoff.md); **in `release/v2.18.0`:** [PR #420](https://github.com/okeylanders/prose-minion-vscode/pull/420), built in an Opus 5.5 cloud session, approved by the release reviewer at `c095522` and merged 2026-12-08 (`06d6c5f`). ADR 2026-11-25 D6 (addendum) records it. Three review P3s are in [a tech-debt note](../../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md); the toast words (P3-1) come first. Small to medium; an addendum to ADR 2026-11-25, no new ADR.
 **Priority:** High (it loses the writer's work, and 2.18 adds two more doors to it: the To-dos and Reactions tabs)
 **Origin:** Okey, 2026-12-07: "If I'm in an unsaved session and I click on Todos in the dropdown and then click open message it drops the current session and loads the new session in its tab. The unsaved session just goes away without a recovery option - it's not even listed in the unsaved sessions."
 
@@ -28,12 +28,14 @@
 
 ## Completion criteria
 
-- [ ] Open at message from Bookmarks, To-dos and Reactions, in an unsaved room with a conversation, opens the session in another tab and lands on the message. The unsaved room stays as it was (tests).
-- [ ] The session browser's Open in a room with work opens a new tab; in an empty or fully saved room it opens in place (tests).
-- [ ] A room holding only an excerpt and context files counts as work (test).
-- [ ] Any replacement that displaces an unsaved room leaves it under **Unsaved Sessions**, and **Open** there brings it back whole (test).
-- [ ] The help section on the sessions menu and the saved-item screens says where an Open lands.
-- [ ] Logs carry ids, counts and outcomes only.
+- [x] Open at message from Bookmarks, To-dos and Reactions, in an unsaved room with a conversation, opens the session in another tab and lands on the message. The unsaved room stays as it was (tests).
+- [x] The session browser's Open in a room with work opens a new tab; in an empty or fully saved room it opens in place (tests).
+- [x] A room holding only an excerpt and context files counts as work (test).
+- [x] Any replacement that displaces an unsaved room leaves it under **Unsaved Sessions**, and **Open** there brings it back whole (test).
+- [x] The help section on the sessions menu and the saved-item screens says where an Open lands.
+- [x] Logs carry ids, counts and outcomes only.
+
+**As built:** a "Session started" divider alone isn't work (New's own confirmation still counts it, unchanged). Opening this room's own named session again stays in place, and the coordinator keeps any differing local work as before. A named room's unsaved edits are kept under their own id, apart from its saved file. A room its autosave already wrote has nothing to keep.
 
 ## Related files
 
