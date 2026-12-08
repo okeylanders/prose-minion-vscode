@@ -1,7 +1,7 @@
 # Feature #75: Recommended Next Prompt
 
 **Date Identified:** 2026-12-08
-**Status:** **Decided for 2.19** (Okey, 2026-12-08: ghost text that Tab accepts, one suggestion, 2.19). Not started. Small to medium; an addendum to [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) (the trailer family), no new ADR. Leans R1–R7 were revised for ghost text and are not yet confirmed: the builder states the leans it takes in the ADR addendum or PR, or asks Okey.
+**Status:** **Decided for 2.19** (Okey, 2026-12-08: ghost text that Tab accepts, one suggestion, 2.19). Not started. Small to medium; an addendum to [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) (the trailer family), no new ADR. Leans R1–R7, revised for ghost text, are **confirmed as written** (Okey, 2026-12-08: "keep the leans as written, confirmed").
 **Priority:** Medium
 **Origin:** Okey, 2026-12-08: "Recommended Next Prompt: if the model wants to pre-populate the suggested text in the compose box it can choose to."
 
@@ -30,7 +30,7 @@ When a persona can see an obvious next step, it can end its reply with a suggest
 - **A reply made only of trailers gets a host line** (`workshopTrailersOnlyReplyLine`, e.g. "Updated to-dos.").
 - **The composer's keys already have rules** (Everyday Conveniences round two, item G): while an `@` option is active, Enter and Tab pick it, and nothing acts during an IME composition. Tab otherwise moves focus, as the browser does.
 
-## Leans (Ada's, revised for ghost text; not yet confirmed)
+## Leans R1–R7 (Ada's, revised for ghost text; confirmed by Okey, 2026-12-08)
 
 | # | Question | Lean |
 |---|---|---|
