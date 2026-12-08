@@ -1,7 +1,7 @@
 # Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **Paging is not started.** **To-dos paging is in `release/v2.18.0`**, ships with 2.18.0: [PR #418](https://github.com/okeylanders/prose-minion-vscode/pull/418), built by Astra from the [kickoff](kickoff-todos-paging.md), merged 2026-12-08 (`7c591ba`). Four review P3s are in [a tech-debt note](../../tech-debt/2026-12-08-todo-paging-review-p3s.md). Search and catalog paging stay for the next round. Decisions below stand as recorded.
+**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04): to-dos and the catalog read the same 200-session window as search. **To-dos paging is in `release/v2.18.0` too:** [PR #418](https://github.com/okeylanders/prose-minion-vscode/pull/418), built by Astra from the [kickoff](kickoff-todos-paging.md), merged 2026-12-08 (`7c591ba`). It continues at the first uncovered session or matching item. Four review P3s are in [a tech-debt note](../../tech-debt/2026-12-08-todo-paging-review-p3s.md). Search and catalog paging stay for the next round. Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 
@@ -58,13 +58,13 @@
 ## Completion criteria
 
 - [ ] A search over more sessions than one window continues with `<page>`, with no session searched twice or skipped (tests).
-- [ ] `transcript.todos` reads the same window as search, and continues past it and past `todoItems`, with no to-do repeated or skipped (tests).
-- [ ] A read stopped by the byte budget continues from the first session it didn't open, not from the next window: 147 sessions of 1.1 MB each are covered in three pages (test).
+- [x] `transcript.todos` reads the same window as search, and continues past it and past `todoItems`, with no to-do repeated or skipped (tests).
+- [x] A read stopped by the byte budget continues from the first session it didn't open, not from the next window: 147 sessions of 1.1 MB each are covered in three pages (test).
 - [ ] `transcript.catalog` reads the same window, and continues past it (test).
-- [ ] One shared session limit in `PROMPT_BUDGETS` serves all three reads (test).
-- [ ] Every continuation decodes as written, held by the sync test.
-- [ ] The help section on recall mentions paging.
-- [ ] Logs carry counts only.
+- [x] One shared session limit in `PROMPT_BUDGETS` serves all three reads (test).
+- [ ] Every continuation decodes as written, held by the sync test (to-dos covered, saved search and catalog pending).
+- [x] The help section on recall mentions paging.
+- [x] Logs carry counts only.
 
 ## Related files
 
