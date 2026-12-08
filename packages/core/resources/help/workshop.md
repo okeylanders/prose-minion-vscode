@@ -256,7 +256,7 @@ The read uses the diagnostics published for that file. When the file is open, th
 
 ## Suggested file edits
 
-Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change. Apply changes the file in the editor; save the file to keep the change. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
+Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change in the editor; save the file to keep the change. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
 
 When a persona proposes a memory note, file edit, context-path change or paid search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For Passage Search and Category Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
 
