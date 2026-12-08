@@ -22,10 +22,15 @@ The release reviewer approved [PR #420](https://github.com/okeylanders/prose-min
 
 `presentation/webview/utils/workshop/workshopRoomWork.ts` (~55–60) lets an in-tab Open load over a room with work when `room.named && (room.saveStatus ?? 'saved') === 'saved'`. It doesn't check that the status belongs to this room's session, and it treats an absent status as saved. The reviewer found no realistic sequence where an unnamed room with work is taken for a saved named session, so this is unconfirmed. If one exists, the Open would load in place, and U3's safety net in the coordinator would still keep the displaced room under Unsaved Sessions. A writer would lose nothing, but the room would leave the tab.
 
+### Follow-up from PR #421's review: ADR 2026-11-25 D6a's toast clause
+
+`docs/adr/2026-11-25-workshop-tabs.md` D6a (~line 64) says the webview states every other outcome "in a toast using D13's words". Since [PR #421](https://github.com/okeylanders/prose-minion-vscode/pull/421) fixed P3-1, a refusal's toast words are the toast's own, so the clause is slightly loose. [Review comment](https://github.com/okeylanders/prose-minion-vscode/pull/421#issuecomment-7525006216).
+
 ## Recommendation
 
 - **P3-1:** split the refusal words by where the Open came from. #70's reply chip keeps its words. The screens and U2 get their own, for example "This tab's conversation changed before the session opened. Try again." for `room-changed`, and "That session couldn't be opened from here." for the rest. Add a case for each origin to the view's test.
 - **P3-2:** add a held-promise case to `WorkshopTodoBrowserRoutes.test.ts`: the room revision moves while recall's `savedSession` read is pending, and the route opens nothing and answers `room-changed`.
+- **D6a's clause:** change it to "…in a toast using D13's words, except a refusal's, which name no reply (PR #421)". It's a doc-only edit, best made with the next change that touches the ADR.
 - **P3-3:** have `workshopOpenReplacesRoom` take the status's `sessionId` and require it to equal the room's named session id. Read an absent status as not saved, so the Open goes to another tab (the safe side). Add tests for a mismatched id and a missing status.
 
 ## Related Files
@@ -42,4 +47,5 @@ The release reviewer approved [PR #420](https://github.com/okeylanders/prose-min
 
 - [ ] The screens' and U2's refusal toasts name no reply; #70's chip keeps its words (tests per origin).
 - [ ] The screens' reveal route has a held-promise test for a room change during the read.
+- [ ] ADR 2026-11-25 D6a's toast clause names the refusal exception.
 - [ ] `workshopOpenReplacesRoom` checks the status's session id and reads a missing status as not saved (tests).
