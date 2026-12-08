@@ -1,7 +1,7 @@
 # Feature #76: "Applied" Asks the Writer to Save, Instead of Saying "Not Saved Yet"
 
 **Date Identified:** 2026-12-08
-**Status:** **Words decided** (Okey, 2026-12-08: "I agree with your proposed words"): S1–S3 as written. The release is open (lean: 2.18, like #421). Not started. Small (three strings and the tests that quote them); no ADR.
+**Status:** **Words decided** (Okey, 2026-12-08: "I agree with your proposed words"): S1–S3 as written. **Into 2.18** (Okey, 2026-12-08: "go ahead and do the save wording now"), built by an Opus agent on `fix/76-file-edit-save-wording`, listed in the release review queue. Small (three strings and the tests that quote them); no ADR.
 **Priority:** Low to Medium (Okey sees it in daily use)
 **Origin:** Okey, 2026-12-08, with a screenshot of an applied card on `Drafts/chapter-5.9.md`: "The message here says '... not saved yet' even after I save the file. It doesn't have to detect, we could just change the message: be sure to save the open file. That'd be simple. Unless detection is really easy."
 
@@ -39,7 +39,7 @@ That's a small feature with its own edge cases, for one sentence. The wording ch
 
 ## Open questions
 
-1. **2.18 or 2.19?** It's three strings, like #421's toast fix, and could go into 2.18 the same way (an agent, a PR into the release branch, the release reviewer). **Lean: 2.18,** since Okey meets it in daily use, unless release prep has started.
+1. ~~**2.18 or 2.19?**~~ **2.18** (Okey, 2026-12-08), the way #421 went in.
 
 ## Completion criteria
 
