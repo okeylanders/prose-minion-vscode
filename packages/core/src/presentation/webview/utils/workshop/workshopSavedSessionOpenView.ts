@@ -10,6 +10,9 @@
  * - **Nothing is said beforehand about another tab** (Q2), and nothing here
  *   is kept across a reload (Q3).
  * - **No pronoun names anyone:** the persona is named by label.
+ * - **The toast after an Open from this tab (#74) shares these words,**
+ *   except a refusal's: that path has no reply, so its words name none
+ *   (PR #420 P3-1).
  */
 
 import type { WorkshopOpenSavedSessionResultPayload } from '@messages';
@@ -44,7 +47,7 @@ export function workshopSavedSessionChipView(input: {
   const known = input.title?.trim();
   const title = known || FALLBACK_TITLE;
   const named = known ? `the saved session “${known}”` : FALLBACK_TITLE;
-  const note = input.result ? noteFor(input.result, input.title?.trim(), input.atMessage) : undefined;
+  const note = input.result ? noteFor(input.result, input.title?.trim(), input.atMessage, 'link') : undefined;
   const state: WorkshopSavedSessionChipState = input.opening ? 'opening'
     : input.result?.outcome === 'session-gone' || input.result?.outcome === 'ambiguous-session' ? 'gone'
       : input.result && OPENED.has(input.result.outcome) ? 'opened' : 'ready';
@@ -57,22 +60,40 @@ export function workshopSavedSessionChipView(input: {
 const OPENED: ReadonlySet<string> = new Set(['opened', 'revealed', 'turn-gone', 'this-room']);
 
 /**
- * What an open came to, in the design's words: the line under a persona
- * link's row, and the toast after a saved-item screen's Open at message or an
- * in-tab Open that used another tab (#74). `title` is the saved list's.
+ * What an open came to, as the toast says it after a saved-item screen's
+ * Open at message or an in-tab Open that used another tab (#74). Every
+ * outcome reads as a persona link's line does, except a refusal: neither
+ * path has a reply, so its words name none (PR #420 P3-1). `title` is the
+ * saved list's.
  */
 export function workshopSavedSessionOpenNote(
   result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>,
   title: string | undefined,
   atMessage: boolean
 ): { text: string; warn: boolean } {
-  return noteFor(result, title?.trim() || undefined, atMessage);
+  return noteFor(result, title?.trim() || undefined, atMessage, 'toast');
 }
+
+/** Where an open's words are shown: the line under a persona link's row, or the toast after an Open from this tab. */
+type WorkshopSavedSessionNoteSurface = 'link' | 'toast';
+
+/** A refusal's words on each surface; only a persona link's line has a reply to name. */
+const REFUSAL_WORDS: Readonly<Record<WorkshopSavedSessionNoteSurface, { readonly roomChanged: string; readonly other: string }>> = {
+  link: {
+    roomChanged: 'That reply belongs to a conversation that is no longer open.',
+    other: 'That link couldn’t be opened from this reply.'
+  },
+  toast: {
+    roomChanged: 'This tab’s conversation changed before the session opened. Try again.',
+    other: 'That session couldn’t be opened from here.'
+  }
+};
 
 function noteFor(
   result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>,
   title: string | undefined,
-  atMessage: boolean
+  atMessage: boolean,
+  surface: WorkshopSavedSessionNoteSurface
 ): { text: string; warn: boolean } {
   const named = title ? `“${title}”` : 'The saved session';
   const inNamed = title ? `“${title}”` : 'the saved session';
@@ -100,13 +121,10 @@ function noteFor(
         text: 'Another saved session file uses this session’s id, so it can’t be opened from here. Keep one of the files in prose-minion/sessions.',
         warn: true
       };
-    case 'refused':
-      return {
-        text: result.reason === 'room-changed'
-          ? 'That reply belongs to a conversation that is no longer open.'
-          : 'That link couldn’t be opened from this reply.',
-        warn: true
-      };
+    case 'refused': {
+      const words = REFUSAL_WORDS[surface];
+      return { text: result.reason === 'room-changed' ? words.roomChanged : words.other, warn: true };
+    }
     case 'failed':
       return { text: `${named} couldn’t be opened. Try again.`, warn: true };
     default:
