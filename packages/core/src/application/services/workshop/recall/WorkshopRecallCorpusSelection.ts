@@ -253,7 +253,7 @@ export function todoCandidates(
   return {
     candidates, scanned, moved, remaining: remaining.length, start, end, match, sessionLimit: recent ?? sessionWindow,
     outsideRecent: end ? ordered.filter(row => compareTodoKeys(row.key, end) > 0).length : 0,
-    savedSince: sessions.filter(row => (!request.sessionId || row.sessionId === request.sessionId) && Date.parse(row.updatedAt) > start).length,
+    savedSince: ordered.filter(({ key }) => key.time > start).length,
     restarted: Boolean(pending && pending.key.time !== cursor?.partial?.version)
   };
 }

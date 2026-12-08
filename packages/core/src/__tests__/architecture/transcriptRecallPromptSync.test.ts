@@ -507,6 +507,22 @@ describe('to-do continuations as delivered to the persona', () => {
     expect(pages[1].page.savedSince).toBe(1);
   });
 
+  it.each<WorkshopRecallTodosRequest>([{ match: 'Endings Cliché' }, { personaId: 'margot' }])(
+    'omits the restart notice when a re-saved room falls outside %j', async filters => {
+      const corpus = await saveTodoCorpus();
+      const [unrelated, withMargot] = corpus.sessionIds;
+      // Two rooms include Margot so her filtered walk also needs a continuation.
+      const source = (await corpus.store.readNamed(withMargot))!;
+      await corpus.store.duplicateNamed(withMargot, { ...source, sessionId: 'follow-up', title: 'Follow-up' });
+      const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+      jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, todoItems: 1 });
+      const pages = await walk(service, filters, () => corpus.store.renameNamed(unrelated, 'Other room'));
+      expect(pages.map(page => page.shown.length)).toEqual([1, 1]);
+      expect(pages[1].page.savedSince).toBe(0);
+      expect(pages[1].content).not.toContain('saved after this list began');
+    }
+  );
+
   it('keeps any-term matches when a save introduces an all-terms match', async () => {
     const corpus = await saveTodoCorpus();
     const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
