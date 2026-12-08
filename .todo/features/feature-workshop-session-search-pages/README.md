@@ -1,7 +1,7 @@
 # Feature #55: Session Recall Continues Past Its Limits (Search, To-dos, Catalog)
 
 **Date Identified:** 2026-12-01
-**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **To-do paging is implemented for 2.18.** It continues at the first uncovered session or matching item ([kickoff](kickoff-todos-paging.md)). Saved search and catalog paging remain for the next round. Decisions below stand as recorded.
+**Status:** **Partly done in `release/v2.18.0`**, ships with 2.18.0: Everyday Conveniences round three, slice 9 ([#370](https://github.com/okeylanders/prose-minion-vscode/pull/370), merged into the release through [PR #379](https://github.com/okeylanders/prose-minion-vscode/pull/379) on 2026-12-04). **Part only:** to-dos and the catalog now read the same 200-session window as search. **To-do paging is implemented in [PR #418](https://github.com/okeylanders/prose-minion-vscode/pull/418) for 2.18.** It continues at the first uncovered session or matching item ([kickoff](kickoff-todos-paging.md)). Okey authorized Ada to merge it with a merge commit once the release reviewer approves its current head. Saved search and catalog paging remain for the next round. Decisions below stand as recorded.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-01: "I increased the session search limits, but we should also do a pass that allows for session search results to support pagination."
 
