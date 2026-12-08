@@ -59,10 +59,11 @@ export interface WorkshopOpenSavedSessionResultMessage extends MessageEnvelope<W
 
 /**
  * Where a destination tab lands: on a turn (walked to through the Earlier
- * Turns jump when it is outside the window), or at the end with the
- * design's toast when the message is gone.
+ * Turns jump when it is outside the window), on one part of a split reply
+ * when the Reactions tab named one (#74), or at the end with the design's
+ * toast when the message is gone.
  */
-export type WorkshopTurnLanding = { kind: 'turn'; turnId: string } | { kind: 'turn-gone' };
+export type WorkshopTurnLanding = { kind: 'turn'; turnId: string; part?: number } | { kind: 'turn-gone' };
 
 /** Host to the destination tab, once its session is in place. `sessionId` lets a tab that moved on drop it. */
 export interface WorkshopLandOnTurnPayload {

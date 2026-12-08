@@ -7,12 +7,12 @@
  * - **Preview** opens the turn-preview sheet over the screen from the message
  *   the row already holds, saved or this conversation's, with who reacted and
  *   which part under the heading.
- * - **Open session** closes the screen and goes through the existing Open,
- *   its confirmation included.
- * - **Open at message** asks the tab that has the session open to show the
- *   message, or the part reacted to; when no tab has it, the screen closes
- *   and the session opens here, then lands on the message (or part) through
- *   the Open-at controller.
+ * - **Open session** closes the screen and goes through the in-tab Open,
+ *   which uses another tab when this room has work (#74 U2).
+ * - **Open at message** closes the screen and opens the session where a
+ *   persona's saved-session link would (#74 U1): the tab that has it open,
+ *   else a new tab, landing on the message, or the part reacted to. It never
+ *   replaces this room.
  * - **Show in thread** (this conversation) closes the screen and jumps through
  *   the thread's wrapped jump to the part, loading earlier turns back to an
  *   undrawn turn first (which lands on the turn: the stated limit).
@@ -28,7 +28,6 @@ import {
   reactionPartWords,
   type WorkshopReactionBrowserItem
 } from '@hooks/domain/workshop/reactionBrowser/workshopReactionBrowserView';
-import type { WorkshopBookmarkOpenTarget } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
 import type { WorkshopTurnPreviewReacted } from '@hooks/domain/workshop/controllers/useWorkshopContextSheet';
 import type { WorkshopSavedScreenRevealTarget } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import { useWorkshopTurnJump } from '@hooks/domain/workshop/controllers/useWorkshopTurnJump';
@@ -41,8 +40,8 @@ interface WorkshopReactionBrowserMountProps {
   tabs?: React.ReactNode;
   openStoredSession: (session: { sessionId: string; title: string }) => void;
   /** Open a saved session here and land on a turn (or part) once it is on screen. */
-  openAtMessage: (target: WorkshopBookmarkOpenTarget) => void;
-  revealAt: (target: WorkshopSavedScreenRevealTarget, otherwise: () => void) => void;
+  /** Open a saved session in the tab that has it, or a new one, landing on the part; never over this room. */
+  openAtMessage: (target: WorkshopSavedScreenRevealTarget) => void;
   openGivenTurnPreviewSheet: (turnId: string, turn: WorkshopTurnPreview, label: string, reacted?: WorkshopTurnPreviewReacted) => void;
   /** Loads the earlier turns back through a turn the thread has not drawn, then shows it. */
   loadEarlierThrough?: (turnId: string, label?: string) => void;
@@ -67,7 +66,6 @@ export const WorkshopReactionBrowserMount: React.FC<WorkshopReactionBrowserMount
   tabs,
   openStoredSession,
   openAtMessage,
-  revealAt,
   openGivenTurnPreviewSheet,
   loadEarlierThrough,
   cancelEarlierJump
@@ -105,15 +103,8 @@ export const WorkshopReactionBrowserMount: React.FC<WorkshopReactionBrowserMount
       return;
     }
     const part = row.part !== undefined ? { part: row.part } : {};
-    const openHere = () => {
-      closeBrowser();
-      openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: row.turnId, label: reactionOpening(reactedRowText(row)), ...part });
-    };
-    if (source.openInTab) {
-      revealAt({ sessionId: source.sessionId, turnId: row.turnId, ...part }, openHere);
-    } else {
-      openHere();
-    }
+    closeBrowser();
+    openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: row.turnId, label: reactionOpening(reactedRowText(row)), ...part });
   };
 
   return (

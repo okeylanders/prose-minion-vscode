@@ -45,6 +45,12 @@ describe('openSavedWorkshopSession', () => {
     expect(destination.landOnTurn).toHaveBeenCalledWith({ sessionId: SESSION, landing: { kind: 'turn', turnId: 'turn-7' } });
   });
 
+  it('lands on a split reply’s part when the Reactions tab names one (#74)', async () => {
+    const destination = tab();
+    await expect(openSavedWorkshopSession(opener({ after: destination }), SESSION, 'turn-7', workspace, 2)).resolves.toBe('opened');
+    expect(destination.landOnTurn).toHaveBeenCalledWith({ sessionId: SESSION, landing: { kind: 'turn', turnId: 'turn-7', part: 2 } });
+  });
+
   it('reveals a tab that held the session before the press, and lands there', async () => {
     const owner = tab();
     await expect(openSavedWorkshopSession(opener({ before: owner, after: owner }), SESSION, 'turn-7', workspace)).resolves.toBe('revealed');

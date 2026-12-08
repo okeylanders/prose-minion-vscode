@@ -11,16 +11,18 @@
  *   and the Show filter.
  * - Complete leaves the row in place with Undo, focus on Undo; Undo puts it
  *   back, focus on Complete. A saved session's change goes through the write port.
- * - Open at message opens the session and lands on the source turn; Show in
- *   thread lands on this conversation's; a turn another tab asks this tab to
- *   show, outside the thread, loads the earlier turns back to it.
+ * - Open at message, in an unsaved room, opens the session in another tab at
+ *   the source turn and leaves this room as it was (#74), with no
+ *   confirmation; this room's own session jumps in place. Show in thread
+ *   lands on this conversation's; a turn another tab asks this tab to show,
+ *   outside the thread, loads the earlier turns back to it.
  * *Alice*, made-up ids.
  */
 
 import './support/jsdomTextEncoding';
 import * as React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR, MessageType } from '@messages';
+import { MessageType } from '@messages';
 import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBubble';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopStoredTodoItemV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
@@ -104,7 +106,7 @@ describe('WorkshopApp To-dos screen against the real host (ADR 2026-12-04)', () 
     jest.clearAllMocks();
   });
 
-  const bridged = async () => {
+  const bridged = async (ports: { savedSession?: jest.Mock; openSavedWorkshopSession?: jest.Mock } = {}) => {
     const { session, todos } = roomWithTodos(2);
     const saved = savedSession();
     const savedTodos = new FakeSavedSessionTodos();
@@ -125,7 +127,9 @@ describe('WorkshopApp To-dos screen against the real host (ADR 2026-12-04)', () 
           openRoomIdentity: () => harness.persistence.openRoomIdentity(),
           isNamedSessionOwnedElsewhere: () => false
         }, { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() })
-      }
+      },
+      ...(ports.savedSession ? { bookmarkBrowser: () => ({ savedSession: ports.savedSession }) as never } : {}),
+      ...(ports.openSavedWorkshopSession ? { openSavedWorkshopSession: ports.openSavedWorkshopSession } : {})
     });
     let delivered = 0;
     const pump = async () => {
@@ -148,6 +152,21 @@ describe('WorkshopApp To-dos screen against the real host (ADR 2026-12-04)', () 
     render(<WorkshopApp />);
     await pump();
     return { harness, todos, saved, savedTodos, pump };
+  };
+
+  // One request to the host and its answer back, with no timers run, so a toast is still on screen.
+  const deliverReveal = async (harness: ReturnType<typeof createWorkshopRouteTestHarness>) => {
+    let reply: { payload: { outcome: string } } | undefined;
+    await act(async () => {
+      const sent = vscode.postMessage.mock.calls.map(([entry]: [{ type: MessageType }]) => entry);
+      vscode.postMessage.mockClear();
+      for (const entry of sent.filter((candidate) => candidate.type === MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT)) {
+        await harness.router.route(entry as never);
+      }
+      reply = harness.postMessage.mock.calls.map(([entry]) => entry).filter((entry) => entry.type === MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).at(-1);
+      window.dispatchEvent(new MessageEvent('message', { data: reply }));
+    });
+    return reply;
   };
 
   const dialog = () => screen.getByRole('dialog', { name: 'To-dos' });
@@ -207,18 +226,38 @@ describe('WorkshopApp To-dos screen against the real host (ADR 2026-12-04)', () 
     expect(within(dialog()).getByText('Dismissed.', { selector: '.pm-ws-todo-browser-note' })).toBeTruthy();
   });
 
-  it('opens a saved session at the to-do’s source message', async () => {
-    const { harness, saved, pump } = await bridged();
-    harness.persistence.openNamed.mockImplementation(async () => {
-      harness.session.hydrateCommittedState(saved.workshop, { host: 'host-conversation' }, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
-      return { restored: true, degradedConversationKeys: [] };
-    });
+  it('opens a saved session at the to-do’s source message in another tab, leaving this unsaved room as it was (#74)', async () => {
+    const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'alice-1', turn: 'held' }));
+    const openSavedWorkshopSession = jest.fn(async () => 'opened');
+    const { harness, todos, pump } = await bridged({ savedSession, openSavedWorkshopSession });
+    const revisionBefore = harness.session.readRoomRevision();
     await openFromMenu(pump);
     fireEvent.click(within(dialog()).getByRole('button', { name: `Open Croquet ground at the message for: ${SAVED_TODO}` }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Open “Croquet ground”?' })).getByRole('button', { name: 'Open session' }));
+    // No confirmation: nothing here can replace this room.
+    expect(screen.queryByRole('dialog', { name: /^Open “/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'To-dos' })).toBeNull();
+    expect((await deliverReveal(harness))?.payload.outcome).toBe('opened');
+    expect(screen.getByText('Opened in a new tab, at the message.')).toBeTruthy();
     await pump();
-    expect(harness.persistence.openNamed).toHaveBeenCalledWith('alice-1', expect.any(Function));
-    expect(document.activeElement?.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE)).toBe(bookmarkedRoom().replyId);
+    expect(savedSession).toHaveBeenCalledWith('alice-1', bookmarkedRoom().replyId);
+    expect(openSavedWorkshopSession).toHaveBeenCalledWith('alice-1', bookmarkedRoom().replyId);
+    expect(harness.persistence.openNamed).not.toHaveBeenCalled();
+    expect(harness.session.readRoomRevision()).toBe(revisionBefore);
+    expect(harness.session.getSnapshot().todos.map((todo) => todo.id)).toEqual(todos.map((todo) => todo.id));
+  });
+
+  it('jumps in place when the host says this room is that session', async () => {
+    const savedSession = jest.fn();
+    const { harness, pump } = await bridged({ savedSession, openSavedWorkshopSession: jest.fn() });
+    await openFromMenu(pump);
+    // The room became that session after the screen listed it.
+    harness.persistence.openRoomIdentity.mockReturnValue({ sessionId: 'live-a', title: 'Croquet ground', namedSessionId: 'alice-1' });
+    fireEvent.click(within(dialog()).getByRole('button', { name: `Open Croquet ground at the message for: ${SAVED_TODO}` }));
+    expect((await deliverReveal(harness))?.payload.outcome).toBe('this-room');
+    expect(savedSession).not.toHaveBeenCalled();
+    // Not drawn in this thread: the in-place jump walks the earlier turns back to it.
+    const asked = vscode.postMessage.mock.calls.map(([entry]) => entry).filter((entry) => entry.type === MessageType.WORKSHOP_REQUEST_EARLIER_TURNS);
+    expect(asked.at(-1)?.payload).toMatchObject({ targetTurnId: bookmarkedRoom().replyId });
   });
 
   it('shows this conversation’s source message in the thread, closing the screen', async () => {

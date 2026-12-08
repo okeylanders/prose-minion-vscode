@@ -30,12 +30,14 @@ const options = (
   sessionMutationsDisabled: false,
   hasReplaceableSessionState: false,
   hasWorkingSet: false,
+  roomReplaceable: true,
   roomRevision: 1,
   sessionSearchQuery: '',
   requestSessions: jest.fn(),
   setSessionSearchQuery: jest.fn(),
   resetSession: jest.fn(),
   openSession: jest.fn(),
+  openSessionElsewhere: jest.fn(),
   rewindTo: jest.fn(),
   branchFrom: jest.fn(),
   consumeSessionActionResult: jest.fn(),
@@ -70,7 +72,7 @@ describe('useWorkshopSessionSurfaces', () => {
     expect(props.requestSessions).toHaveBeenCalledTimes(2);
   });
 
-  it('owns replacement confirmations and returns only the shelf resume command', () => {
+  it('owns New’s and the shelf’s confirmations and returns only the shelf resume command', () => {
     const props = options({ hasReplaceableSessionState: true, hasWorkingSet: true });
     const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
 
@@ -79,16 +81,39 @@ describe('useWorkshopSessionSurfaces', () => {
     act(() => result.current.acceptSessionConfirm());
     expect(props.resetSession).toHaveBeenCalledWith('carry');
 
-    act(() => result.current.openStoredSession(savedSession));
-    expect(result.current.sessionConfirm).toMatchObject({ kind: 'open', sessionId: 'saved-1' });
-    act(() => result.current.acceptSessionConfirm());
-    expect(props.openSession).toHaveBeenCalledWith('saved-1');
-
     act(() => result.current.requestShelfReplacement('paste'));
     let resumption: { resume: 'paste' | 'choose' } | undefined;
     act(() => { resumption = result.current.acceptSessionConfirm(); });
     expect(resumption).toEqual({ resume: 'paste' });
     expect(result.current.sessionConfirm).toBeNull();
+  });
+
+  it('opens a session in place, unasked, only when this room has nothing to lose (#74 U2)', () => {
+    const props = options({ roomReplaceable: true });
+    const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
+    act(() => result.current.openStoredSession(savedSession));
+    expect(result.current.sessionConfirm).toBeNull();
+    expect(props.openSession).toHaveBeenCalledWith('saved-1');
+    expect(props.openSessionElsewhere).not.toHaveBeenCalled();
+  });
+
+  it('opens a session in another tab when this room has work, with no confirmation, closing the browser (#74 U2)', () => {
+    const props = options({ hasReplaceableSessionState: true, hasWorkingSet: true, roomReplaceable: false });
+    const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
+    act(() => result.current.openSessionBrowser());
+    act(() => result.current.openStoredSession(savedSession));
+    expect(result.current.sessionConfirm).toBeNull();
+    expect(result.current.sessionBrowserOpen).toBe(false);
+    expect(props.openSession).not.toHaveBeenCalled();
+    expect(props.openSessionElsewhere).toHaveBeenCalledWith(savedSession);
+  });
+
+  it('opens this room’s own named session in place even with unsaved work (the host keeps the differing local copy)', () => {
+    const props = options({ hasReplaceableSessionState: true, roomReplaceable: false, activeNamedSessionId: 'saved-1' });
+    const { result } = renderHook(() => useWorkshopSessionSurfaces(props));
+    act(() => result.current.openStoredSession(savedSession));
+    expect(props.openSession).toHaveBeenCalledWith('saved-1');
+    expect(props.openSessionElsewhere).not.toHaveBeenCalled();
   });
 
   it.each([

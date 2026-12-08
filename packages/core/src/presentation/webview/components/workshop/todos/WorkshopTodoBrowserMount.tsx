@@ -6,11 +6,12 @@
  *
  * - **Preview** opens the turn-preview sheet over the screen: a saved turn by
  *   its own route, this conversation's by the room's preview.
- * - **Open session** closes the screen and goes through the existing Open,
- *   its confirmation included (a session another tab has open reveals it).
- * - **Open at message** asks the tab that has the session open to show the
- *   source turn; when no tab has it, the screen closes and the session opens
- *   here, then lands on the turn through the Earlier Turns jump.
+ * - **Open session** closes the screen and goes through the in-tab Open,
+ *   which uses another tab when this room has work (#74 U2).
+ * - **Open at message** closes the screen and opens the session where a
+ *   persona's saved-session link would (#74 U1): the tab that has it open,
+ *   else a new tab, landing on the source turn there. It never replaces
+ *   this room.
  * - **Show in thread** (this conversation) closes the screen and jumps through
  *   the thread's wrapped jump, loading earlier turns back to an undrawn turn.
  */
@@ -18,7 +19,7 @@
 import * as React from 'react';
 import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
 import type { WorkshopTodoBrowserItem } from '@hooks/domain/workshop/todoBrowser/workshopTodoBrowserView';
-import type { WorkshopBookmarkOpenTarget } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
+import type { WorkshopSavedScreenRevealTarget } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import { useWorkshopTurnJump } from '@hooks/domain/workshop/controllers/useWorkshopTurnJump';
 import { WorkshopTodoBrowserModal } from './WorkshopTodoBrowserModal';
 
@@ -28,10 +29,8 @@ interface WorkshopTodoBrowserMountProps {
   tabs?: React.ReactNode;
   openDisabled: boolean;
   openStoredSession: (session: { sessionId: string; title: string }) => void;
-  /** Open a saved session here and land on a turn once it is on screen. */
-  openAtMessage: (target: WorkshopBookmarkOpenTarget) => void;
-  /** Ask the tab that has a saved session open to show a turn; `otherwise` runs when no tab does. */
-  revealAt: (target: { sessionId: string; turnId: string; part?: number }, otherwise: () => void) => void;
+  /** Open a saved session in the tab that has it, or a new one, landing on a turn; never over this room. */
+  openAtMessage: (target: WorkshopSavedScreenRevealTarget) => void;
   openTurnPreviewSheet: (turnId: string, label?: string) => void;
   openSavedTurnPreviewSheet: (sessionId: string, turnId: string, label: string, sessionTitle: string) => void;
   /** Loads the earlier turns back through a turn the thread has not drawn, then shows it. */
@@ -46,7 +45,6 @@ export const WorkshopTodoBrowserMount: React.FC<WorkshopTodoBrowserMountProps> =
   openDisabled,
   openStoredSession,
   openAtMessage,
-  revealAt,
   openTurnPreviewSheet,
   openSavedTurnPreviewSheet,
   loadEarlierThrough,
@@ -82,15 +80,8 @@ export const WorkshopTodoBrowserMount: React.FC<WorkshopTodoBrowserMountProps> =
     if (source.kind !== 'saved') {
       return;
     }
-    const openHere = () => {
-      closeBrowser();
-      openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: item.todo.source.turnId, label: item.todo.text });
-    };
-    if (source.openInTab) {
-      revealAt({ sessionId: source.sessionId, turnId: item.todo.source.turnId }, openHere);
-    } else {
-      openHere();
-    }
+    closeBrowser();
+    openAtMessage({ sessionId: source.sessionId, title: source.sessionTitle, turnId: item.todo.source.turnId, label: item.todo.text });
   };
 
   return (

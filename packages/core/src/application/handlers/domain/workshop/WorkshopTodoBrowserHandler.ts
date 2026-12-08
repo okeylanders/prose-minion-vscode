@@ -9,9 +9,13 @@
  *   Dismiss, Reopen and Undo, through `WorkshopTodoScreenChanges`. Registered
  *   behind the room's mutation gate: a change to this room waits out nothing
  *   and lands at once, and a refused one says so.
- * - `WORKSHOP_SAVED_SCREEN_REVEAL_AT`: show a saved session's turn, or a part of
- *   a split reply, in the tab (for the To-dos and Reactions tabs alike)
- *   that has it open (D6).
+ * - `WORKSHOP_SAVED_SCREEN_REVEAL_AT`: open a saved session without replacing
+ *   this room (D6; #74). The tab that has it open shows the turn, or a part of
+ *   a split reply, through the window's directory; otherwise
+ *   `openWorkshopSavedSessionElsewhere` (a persona link's own steps) reads it
+ *   and opens it in a new tab, landing there. The Bookmarks, To-dos and
+ *   Reactions tabs' Open at message use it, and so does an in-tab Open of a
+ *   room with work, naming no turn. A read: it never replaces this room.
  *
  * It is also this room's actor in the window's open-room directory (D5): another
  * tab's screen changes this room's to-dos, or reveals a turn here, through it.
@@ -38,7 +42,9 @@ import {
   type WorkshopTodoScreenResultMessage,
   type WorkshopTodoScreenTarget,
   type WorkshopTodoScreenUndoMessage,
-  type WorkshopTodoStatus
+  type WorkshopTodoStatus,
+  type WorkshopSavedSessionOpenOutcome,
+  type WorkshopSavedSessionOpenRefusal
 } from '@messages';
 import { WORKSHOP_TODO_SCREEN_WORDS } from '@shared/constants/workshopTodoBrowserWords';
 import type { WorkshopSavedScreenUnavailableReason } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
@@ -52,6 +58,10 @@ import type {
 import { WorkshopTodoScreenChanges } from '@/application/services/workshop/savedScreens/WorkshopTodoScreenChanges';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
+import {
+  openWorkshopSavedSessionElsewhere,
+  type WorkshopSavedSessionDestinationPorts
+} from '@handlers/domain/workshop/WorkshopSavedSessionDestination';
 
 /** The room facts this handler reads. */
 export interface WorkshopTodoBrowserRoomState {
@@ -61,6 +71,9 @@ export interface WorkshopTodoBrowserRoomState {
   otherNamedSessionOwner(sessionId: string): string | undefined;
 }
 
+/** What the reveal route's fallback opens with (#74): a saved session's read and the panel's tab port. */
+export type WorkshopTodoBrowserDestination = Pick<WorkshopSavedSessionDestinationPorts, 'read' | 'openTab'>;
+
 export interface WorkshopTodoBrowserEffects {
   markDirty(reason: string): void;
   postSessionState(): void;
@@ -69,6 +82,10 @@ export interface WorkshopTodoBrowserEffects {
 }
 
 const REQUEST_ID_CHARACTERS = 128;
+/** Without the panel's ports nothing opens elsewhere (the destination answers `failed` before any read). */
+const UNREAD: WorkshopTodoBrowserDestination['read'] = {
+  savedSession: () => Promise.resolve({ available: false, reason: 'not-ready' } as const)
+};
 const CURSOR_CHARACTERS = 512;
 const ID_CHARACTERS = 256;
 const STATUSES: readonly WorkshopTodoStatus[] = ['open', 'completed', 'dismissed'];
@@ -98,7 +115,8 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
     private readonly ports?: WorkshopSavedScreenPorts,
-    saved?: WorkshopSavedSessionTodos
+    saved?: WorkshopSavedSessionTodos,
+    private readonly destination?: WorkshopTodoBrowserDestination
   ) {
     this.changes = new WorkshopTodoScreenChanges({
       ownRoom: this,
@@ -302,20 +320,58 @@ export class WorkshopTodoBrowserHandler implements WorkshopOpenRoomTodoActor {
       return;
     }
     const sessionId = boundedText(payload?.sessionId, ID_CHARACTERS);
-    const turnId = boundedText(payload?.turnId, ID_CHARACTERS);
+    const turnId = payload?.turnId === undefined ? undefined : boundedText(payload.turnId, ID_CHARACTERS);
     const part = payload?.part;
-    const partOk = part === undefined || (typeof part === 'number' && Number.isSafeInteger(part) && part >= 0 && part < 16);
-    const owner = sessionId !== undefined && turnId !== undefined && partOk ? this.room.otherNamedSessionOwner(sessionId) : undefined;
-    const revealed = owner !== undefined
-      && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId!, turnId!, part as number | undefined) === true;
-    this.log(`reveal ${revealed ? 'shown' : 'not-open'} (requestId=${requestId})`);
+    const roomRevision = payload?.roomRevision;
+    const valid = sessionId !== undefined
+      && (payload?.turnId === undefined || turnId !== undefined)
+      && (part === undefined || (turnId !== undefined && typeof part === 'number' && Number.isSafeInteger(part) && part >= 0 && part < 16))
+      && typeof roomRevision === 'number' && Number.isSafeInteger(roomRevision) && roomRevision >= 0;
+    let result: { outcome: WorkshopSavedSessionOpenOutcome; reason?: WorkshopSavedSessionOpenRefusal };
+    if (!valid) {
+      result = { outcome: 'refused', reason: 'invalid-request' };
+    } else {
+      try {
+        result = await this.revealOrOpen(sessionId, turnId, part as number | undefined, roomRevision);
+      } catch (error) {
+        this.log(`reveal failed (requestId=${requestId}): ${error instanceof Error ? error.name : 'error'}`);
+        result = { outcome: 'failed' };
+      }
+    }
+    this.log(`reveal ${result.outcome}${result.reason ? ` (${result.reason})` : ''} (requestId=${requestId}, turn=${turnId !== undefined ? 'yes' : 'no'})`);
     const reply: WorkshopSavedScreenRevealResultMessage = {
       type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT,
       source: 'extension.workshop',
-      payload: { requestId, revealed },
+      payload: { requestId, outcome: result.outcome, ...(result.reason ? { reason: result.reason } : {}) },
       timestamp: Date.now()
     };
     void this.postMessage(reply);
+  }
+
+  /** The tab that has it open shows the turn (D6); otherwise a persona link's own steps open it elsewhere (#74). */
+  private async revealOrOpen(
+    sessionId: string,
+    turnId: string | undefined,
+    part: number | undefined,
+    roomRevision: number
+  ): Promise<{ outcome: WorkshopSavedSessionOpenOutcome; reason?: WorkshopSavedSessionOpenRefusal }> {
+    while (this.room.isSessionOperationPending()) {
+      await this.room.waitForSessionOperations();
+    }
+    if (this.session.readRoomRevision() !== roomRevision) {
+      return { outcome: 'refused', reason: 'room-changed' };
+    }
+    const owner = turnId !== undefined ? this.room.otherNamedSessionOwner(sessionId) : undefined;
+    if (owner !== undefined && this.ports?.openRooms.actorFor(owner)?.revealTurn(sessionId, turnId!, part) === true) {
+      return { outcome: 'revealed' };
+    }
+    const outcome = await openWorkshopSavedSessionElsewhere({
+      session: this.session,
+      room: this.room,
+      read: this.destination?.read ?? UNREAD,
+      ...(this.destination?.openTab ? { openTab: this.destination.openTab } : {})
+    }, { sessionId, ...(turnId !== undefined ? { turnId } : {}), ...(part !== undefined ? { part } : {}) }, roomRevision);
+    return outcome === 'room-changed' ? { outcome: 'refused', reason: 'room-changed' } : { outcome };
   }
 
   private answerBlocked(payload: { requestId?: unknown } | undefined): void {

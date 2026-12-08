@@ -7,7 +7,9 @@
  *   Undo; a saved session through the write port; a session another tab has
  *   open through that tab's room, never the file;
  * - the saved-item screen's reveal shows a message (or part) in the tab that has
- *   the session open, or says none does.
+ *   the session open; otherwise it opens the session elsewhere by a persona
+ *   link's own steps (#74): read first, then a new tab at the message, never
+ *   over this room; a gone, busy, mid-save or shared-id session opens nothing.
  * Logs carry ids and outcomes, never a to-do's text. *Alice*, made-up ids.
  */
 
@@ -25,7 +27,10 @@ function pagerStub() {
   return { pager, pending };
 }
 
-function screenRoom(options: { roomId?: string; openRooms?: WorkshopOpenRoomTodos; saved?: FakeSavedSessionTodos; revealWorkshopRoom?: (roomId: string) => boolean } = {}) {
+function screenRoom(options: {
+  roomId?: string; openRooms?: WorkshopOpenRoomTodos; saved?: FakeSavedSessionTodos; revealWorkshopRoom?: (roomId: string) => boolean;
+  savedSession?: jest.Mock; openSavedWorkshopSession?: jest.Mock;
+} = {}) {
   const { session, todos } = roomWithTodos(2);
   const { pager, pending } = pagerStub();
   const openRooms = options.openRooms ?? new WorkshopOpenRoomTodos();
@@ -33,7 +38,9 @@ function screenRoom(options: { roomId?: string; openRooms?: WorkshopOpenRoomTodo
     session,
     savedScreens: { roomId: options.roomId ?? 'room-a', pager, openRooms },
     ...(options.saved ? { savedSessionTodos: options.saved } : {}),
-    ...(options.revealWorkshopRoom ? { revealWorkshopRoom: options.revealWorkshopRoom } : {})
+    ...(options.revealWorkshopRoom ? { revealWorkshopRoom: options.revealWorkshopRoom } : {}),
+    ...(options.savedSession ? { bookmarkBrowser: () => ({ savedSession: options.savedSession }) as never } : {}),
+    ...(options.openSavedWorkshopSession ? { openSavedWorkshopSession: options.openSavedWorkshopSession } : {})
   });
   harness.postMessage.mockClear();
   return { ...harness, todos, pending, openRooms };
@@ -168,23 +175,95 @@ describe('the To-dos screen’s changes', () => {
     const revealWorkshopRoom = jest.fn(() => true);
     const owner = screenRoom({ roomId: 'room-b', openRooms, revealWorkshopRoom });
     owner.persistence.openRoomIdentity.mockReturnValue({ sessionId: 'live-b', title: 'Alice', namedSessionId: 'alice-1' });
-    const asker = screenRoom({ roomId: 'room-a', openRooms });
+    const openSavedWorkshopSession = jest.fn();
+    const asker = screenRoom({ roomId: 'room-a', openRooms, openSavedWorkshopSession });
     (asker.persistence.otherNamedSessionOwner as jest.Mock).mockReturnValue('room-b');
+    const roomRevision = asker.session.readRoomRevision();
 
-    await asker.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', sessionId: 'alice-1', turnId: 'turn-1', part: 1 }) as never);
+    await asker.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision, sessionId: 'alice-1', turnId: 'turn-1', part: 1 }) as never);
     expect(owner.posted(MessageType.WORKSHOP_REVEAL_TURN).map((entry) => entry.payload)).toEqual([{ turnId: 'turn-1', part: 1 }]);
     expect(revealWorkshopRoom).toHaveBeenCalledWith('room-b');
-    expect(asker.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([{ requestId: 'r-1', revealed: true }]);
+    expect(openSavedWorkshopSession).not.toHaveBeenCalled();
+    expect(asker.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([{ requestId: 'r-1', outcome: 'revealed' }]);
   });
 
-  it('says no tab has a session open when none does, and refuses a malformed part', async () => {
-    const room = screenRoom();
-    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', sessionId: 'alice-1', turnId: 'turn-1' }) as never);
-    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-2', sessionId: 'alice-1', turnId: 'turn-1', part: -1 }) as never);
+  it('opens a session no tab holds in a new tab at the message, or its part, after reading it; never over this room (#74)', async () => {
+    const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'alice-1', turn: 'held' }));
+    const openSavedWorkshopSession = jest.fn(async () => 'opened');
+    const room = screenRoom({ savedSession, openSavedWorkshopSession });
+    const roomRevision = room.session.readRoomRevision();
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision, sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-2', roomRevision, sessionId: 'alice-1', turnId: 'turn-1', part: 2 }) as never);
+    // The session browser's Open of a room with work names no turn.
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-3', roomRevision, sessionId: 'alice-1' }) as never);
+    expect(savedSession.mock.calls).toEqual([['alice-1', 'turn-1'], ['alice-1', 'turn-1'], ['alice-1', undefined]]);
+    expect(openSavedWorkshopSession.mock.calls).toEqual([['alice-1', 'turn-1'], ['alice-1', 'turn-1', 2], ['alice-1', undefined]]);
     expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([
-      { requestId: 'r-1', revealed: false },
-      { requestId: 'r-2', revealed: false }
+      { requestId: 'r-1', outcome: 'opened' }, { requestId: 'r-2', outcome: 'opened' }, { requestId: 'r-3', outcome: 'opened' }
+    ]);
+    // Nothing here replaced this room.
+    expect(room.persistence.openNamed).not.toHaveBeenCalled();
+    expect(room.session.readRoomRevision()).toBe(roomRevision);
+  });
+
+  it('shows the tab that holds the session with no read first, and says this room when it is that session', async () => {
+    const savedSession = jest.fn();
+    const openSavedWorkshopSession = jest.fn(async () => 'revealed');
+    const room = screenRoom({ savedSession, openSavedWorkshopSession });
+    const roomRevision = room.session.readRoomRevision();
+    // A tab holds it, but no actor answered the in-window reveal (no turn, or the tab is busy): the port shows it.
+    (room.persistence.otherNamedSessionOwner as jest.Mock).mockReturnValue('room-b');
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision, sessionId: 'alice-1' }) as never);
+    (room.persistence.otherNamedSessionOwner as jest.Mock).mockReturnValue(undefined);
+    room.persistence.openRoomIdentity.mockReturnValue({ sessionId: 'live-a', title: 'Alice', namedSessionId: 'alice-1' });
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-2', roomRevision, sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    expect(savedSession).not.toHaveBeenCalled();
+    expect(openSavedWorkshopSession.mock.calls).toEqual([['alice-1', undefined]]);
+    expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([
+      { requestId: 'r-1', outcome: 'revealed' }, { requestId: 'r-2', outcome: 'this-room' }
+    ]);
+  });
+
+  it('opens no tab for a session that is gone, busy, mid-save or shared by two files', async () => {
+    const reads = [{ kind: 'unknown-session' }, { kind: 'busy' }, { kind: 'recovery-required' }, { kind: 'ambiguous-session' }];
+    const savedSession = jest.fn(async () => reads.shift());
+    const openSavedWorkshopSession = jest.fn();
+    const room = screenRoom({ savedSession, openSavedWorkshopSession });
+    const roomRevision = room.session.readRoomRevision();
+    for (const requestId of ['r-1', 'r-2', 'r-3', 'r-4']) {
+      await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId, roomRevision, sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    }
+    expect(openSavedWorkshopSession).not.toHaveBeenCalled();
+    expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload.outcome))
+      .toEqual(['session-gone', 'session-busy', 'recovery-required', 'ambiguous-session']);
+  });
+
+  it('opens nothing for a room replaced since the press, and refuses a malformed request', async () => {
+    const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'alice-1', turn: 'held' }));
+    const openSavedWorkshopSession = jest.fn();
+    const room = screenRoom({ savedSession, openSavedWorkshopSession });
+    const roomRevision = room.session.readRoomRevision();
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision: roomRevision + 1, sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-2', roomRevision, sessionId: 'alice-1', turnId: 'turn-1', part: -1 }) as never);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-3', roomRevision, sessionId: 'alice-1', part: 1 }) as never);
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-4', sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    expect(savedSession).not.toHaveBeenCalled();
+    expect(openSavedWorkshopSession).not.toHaveBeenCalled();
+    expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([
+      { requestId: 'r-1', outcome: 'refused', reason: 'room-changed' },
+      { requestId: 'r-2', outcome: 'refused', reason: 'invalid-request' },
+      { requestId: 'r-3', outcome: 'refused', reason: 'invalid-request' },
+      { requestId: 'r-4', outcome: 'refused', reason: 'invalid-request' }
     ]);
     expect(room.posted(MessageType.WORKSHOP_REVEAL_TURN)).toEqual([]);
+  });
+
+  it('logs ids and outcomes, never a title or the session id', async () => {
+    const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'alice-1', turn: 'held' }));
+    const room = screenRoom({ savedSession, openSavedWorkshopSession: jest.fn(async () => 'opened') });
+    await room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision: room.session.readRoomRevision(), sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+    const lines = (room.log.appendLine as jest.Mock).mock.calls.map(([line]) => String(line)).filter((line) => line.includes('reveal'));
+    expect(lines).toEqual([expect.stringContaining('reveal opened (requestId=r-1, turn=yes)')]);
+    expect(lines.join('\n')).not.toContain('alice-1');
   });
 });

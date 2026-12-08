@@ -28,6 +28,20 @@ export function hasWorkshopRoomWork(session: WorkshopPersistedSessionV2): boolea
     room.writerSources.guests.some(guest => guest.sources.length) || session.conversations.length);
 }
 
+/**
+ * Work an Open must never destroy (#74 U4), New's rule on the host: a
+ * conversation, to-dos, a live guest, an excerpt, a shelved excerpt, or
+ * context files. The webview reads the same rule as
+ * `hasReplaceableSessionState || hasWorkingSet`. Narrower than
+ * `hasWorkshopRoomWork`, so anything it keeps lists under Unsaved Sessions.
+ */
+export function workshopRoomHoldsWork(session: WorkshopPersistedSessionV2): boolean {
+  const room = session.workshop;
+  return Boolean(room.turns.some(turn => !isStartupTurn(turn)) || session.conversations.length || room.participants.host.conversationKey ||
+    room.todos.length || room.participants.personaGuests.some(guest => guest.liveness === 'live') ||
+    room.excerpt || room.shelvedExcerpt || room.contextAttachments.length);
+}
+
 type PreviewSource = Pick<WorkshopSessionStateV1, 'turns'> & {
   excerpt?: { text: string };
   shelvedExcerpt?: { text: string };

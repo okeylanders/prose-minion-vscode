@@ -18,7 +18,6 @@ export type WorkshopSessionConfirm =
   | { kind: 'new-full' }
   /** New session: full reset, empty context (ADR 2026-11-04 D2). */
   | { kind: 'new-empty' }
-  | { kind: 'open'; sessionId: string; title: string }
   | { kind: 'replace-shelf'; resume: 'paste' | 'choose' }
   /**
    * Rewind to one bubble (ADR 2026-09-30, D4: Rewind confirms). `edit` marks a
@@ -35,6 +34,14 @@ export interface UseWorkshopSessionSurfacesOptions {
   sessionMutationsDisabled: boolean;
   hasReplaceableSessionState: boolean;
   hasWorkingSet: boolean;
+  /**
+   * Nothing to lose (#74 U2): an empty room, or a named session with nothing
+   * unsaved. Only then does an Open replace this room; otherwise it goes to
+   * `openSessionElsewhere`.
+   */
+  roomReplaceable: boolean;
+  /** This room's own named session: opening it again stays here (the host keeps differing local work). */
+  activeNamedSessionId?: string;
   roomRevision: number;
   sessionSearchQuery: string;
   sessionActionResult?: WorkshopSessionActionResultMessage['payload'];
@@ -42,6 +49,8 @@ export interface UseWorkshopSessionSurfacesOptions {
   setSessionSearchQuery: (query: string) => void;
   resetSession: (start: WorkshopSessionStart) => void;
   openSession: (sessionId: string) => void;
+  /** The tab that has the session, or a new one (#74 U2); this room stays as it is. */
+  openSessionElsewhere: (session: Pick<WorkshopSessionSummary, 'sessionId' | 'title'>) => void;
   rewindTo: (turnId: string) => void;
   branchFrom: (turnId: string, roomRevision: number) => void;
   consumeSessionActionResult: () => void;
@@ -67,7 +76,11 @@ export interface WorkshopSessionSurfacesActions {
   startNewSession: () => void;
   startFullReset: () => void;
   startEmptyReset: () => void;
-  /** Only the id and title are read, so the Bookmarks screen can open a session it knows by those. */
+  /**
+   * Only the id and title are read, so the saved-item screens can open a
+   * session they know by those. It never asks first: a room with work keeps
+   * its tab, and the session opens in another (#74 U2).
+   */
   openStoredSession: (session: Pick<WorkshopSessionSummary, 'sessionId' | 'title'>) => void;
   requestShelfReplacement: (resume: 'paste' | 'choose') => void;
   requestRewind: (turnId: string, removedCount: number, edit?: WorkshopRewindEdit) => void;
@@ -91,6 +104,8 @@ export function useWorkshopSessionSurfaces({
   sessionMutationsDisabled,
   hasReplaceableSessionState,
   hasWorkingSet,
+  roomReplaceable,
+  activeNamedSessionId,
   roomRevision,
   sessionSearchQuery,
   sessionActionResult,
@@ -98,6 +113,7 @@ export function useWorkshopSessionSurfaces({
   setSessionSearchQuery,
   resetSession,
   openSession,
+  openSessionElsewhere,
   rewindTo,
   branchFrom,
   consumeSessionActionResult,
@@ -234,16 +250,14 @@ export function useWorkshopSessionSurfaces({
   }, [hasReplaceableSessionState, hasWorkingSet, resetSession]);
 
   const openStoredSession = React.useCallback((session: Pick<WorkshopSessionSummary, 'sessionId' | 'title'>) => {
-    if (hasReplaceableSessionState) {
-      setSessionConfirm({
-        kind: 'open',
-        sessionId: session.sessionId,
-        title: session.title
-      });
+    if (roomReplaceable || session.sessionId === activeNamedSessionId) {
+      openSession(session.sessionId);
       return;
     }
-    openSession(session.sessionId);
-  }, [hasReplaceableSessionState, openSession]);
+    setSessionsMenuOpen(false);
+    setSessionBrowserOpen(false);
+    openSessionElsewhere(session);
+  }, [activeNamedSessionId, openSession, openSessionElsewhere, roomReplaceable]);
 
   const requestShelfReplacement = React.useCallback((resume: 'paste' | 'choose') => {
     setSessionConfirm({ kind: 'replace-shelf', resume });
@@ -272,15 +286,13 @@ export function useWorkshopSessionSurfaces({
       resetSession('full-reset');
     } else if (sessionConfirm.kind === 'new-empty') {
       resetSession('empty');
-    } else if (sessionConfirm.kind === 'open') {
-      openSession(sessionConfirm.sessionId);
     } else if (sessionConfirm.kind === 'rewind') {
       rewindTo(sessionConfirm.turnId);
     } else {
       return { resume: sessionConfirm.resume };
     }
     return undefined;
-  }, [openSession, resetSession, rewindTo, sessionConfirm]);
+  }, [resetSession, rewindTo, sessionConfirm]);
 
   const cancelSessionConfirm = React.useCallback(() => setSessionConfirm(null), []);
 

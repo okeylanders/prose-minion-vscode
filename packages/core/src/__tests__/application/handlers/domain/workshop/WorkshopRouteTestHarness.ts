@@ -172,6 +172,8 @@ export interface WorkshopRouteTestHarnessOptions {
   savedScreens?: import('@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts').WorkshopSavedScreenPorts;
   /** Brings a room's Workshop tab forward (ADR 2026-12-04 D6); absent by default, so no tab can be revealed. */
   revealWorkshopRoom?: (roomId: string) => boolean;
+  /** The panel's saved-session tab port (ADR 2026-12-04 D13; #74); absent by default, so nothing opens elsewhere. */
+  openSavedWorkshopSession?: import('@handlers/MessageHandlerContracts').WorkshopUiActions['openSavedWorkshopSession'];
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -435,7 +437,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.workshopHighlights,
     options.readSettingModel,
     options.readModelPreferences,
-    options.prepareModel
+    options.prepareModel,
+    options.openSavedWorkshopSession
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);

@@ -78,7 +78,7 @@ import {
 } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { countWords } from '@/utils/textUtils';
-import { hasWorkshopRoomWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
+import { hasWorkshopRoomWork, workshopRoomHoldsWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import {
   workshopCheckpointHoldsApplying,
@@ -275,6 +275,14 @@ function describeWorkshopCut(
 }
 
 /** A room cannot be saved or opened under a workspace it did not accept. */
+/** #74 U3: the room an Open would load over could not be kept, so the Open stopped and the room stays. */
+export class WorkshopDisplacedRoomNotKeptError extends Error {
+  constructor() {
+    super('Your current room couldn’t be kept under Unsaved Sessions, so the session didn’t open here. Your room is unchanged. Try again, or save this room first.');
+    this.name = 'WorkshopDisplacedRoomNotKeptError';
+  }
+}
+
 export class WorkshopWorkspaceChangedError extends Error {
   constructor() {
     super('The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.');
@@ -1089,10 +1097,14 @@ export class WorkshopSessionPersistenceCoordinator {
     persisted: WorkshopPersistedSessionCheckpointDecodeResult
   ): Promise<WorkshopSessionHydrateResult> {
     const hydration = await this.replaceLiveRoom(async () => {
-      if (this.identity.sessionId === persisted.session.sessionId && this.localWorkPending) {
-        await this.preserveDisplacedLocalSession(
-          await this.capture(this.identity), persisted.session, this.acceptedNamedCheckpoint
-        );
+      if (this.identity.sessionId === persisted.session.sessionId) {
+        if (this.localWorkPending) {
+          await this.preserveDisplacedLocalSession(
+            await this.capture(this.identity), persisted.session, this.acceptedNamedCheckpoint
+          );
+        }
+      } else {
+        await this.keepDisplacedRoom(persisted.session);
       }
       const promoted = await this.hydrate(persisted.session, false, persisted);
       this.activeNamedSessionId = persisted.session.sessionId;
@@ -1123,6 +1135,40 @@ export class WorkshopSessionPersistenceCoordinator {
       throw new WorkshopNamedSessionChangedError();
     }
     return this.acceptedNamedCheckpoint;
+  }
+
+  /**
+   * The safety net under every in-tab Open (#74 U3): a room with another
+   * identity and work in it (`workshopRoomHoldsWork`, New's rule) is kept as
+   * a closed room before anything loads over it, in a fresh rolling slot no
+   * tab owns, so it lists under Unsaved Sessions and reopens whole: turns,
+   * provider histories, excerpt, context and to-dos. A room whose content is
+   * already a saved named session's, or already held by a recovery copy, has
+   * nothing to keep. A failed write aborts the Open, and the room stays.
+   */
+  private async keepDisplacedRoom(incoming: WorkshopPersistedSessionV2): Promise<void> {
+    const local = await this.capture(this.identity);
+    if (!workshopRoomHoldsWork(local) || hasSameWorkshopRecoveryContent(local, incoming) || this.recoveryCopy.holds(local)) {
+      return;
+    }
+    if (await this.store.classifyRoomContents(local) === 'saved') {
+      return;
+    }
+    // A named room's unsaved edits stay apart from its saved file: the kept room gets its own identity.
+    const kept = this.activeNamedSessionId ? { ...local, sessionId: this.idFactory() } : local;
+    let roomId: string;
+    try {
+      roomId = await this.store.keepClosedRoom(kept);
+    } catch (error) {
+      this.outputChannel.appendLine(
+        `[WorkshopSessionPersistence] Open stopped: the displaced room could not be kept (${error instanceof Error ? error.name : 'error'})`
+      );
+      throw new WorkshopDisplacedRoomNotKeptError();
+    }
+    this.outputChannel.appendLine(
+      `[WorkshopSessionPersistence] Displaced room kept under Unsaved Sessions ` +
+      `(room=${roomId}, turns=${local.workshop.turns.length}, conversations=${local.conversations.length})`
+    );
   }
 
   private async preserveDisplacedLocalSession(

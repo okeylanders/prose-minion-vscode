@@ -402,7 +402,9 @@ export class WorkshopSliceComposition {
       postMessage,
       outputChannel,
       savedScreens,
-      savedSessionTodos
+      savedSessionTodos,
+      // #74: Open at message falls back to a persona link's own steps, so it never replaces this room.
+      { read: bookmarkBrowser, ...(dependencies.openSavedWorkshopSession ? { openTab: dependencies.openSavedWorkshopSession } : {}) }
     );
     // The Reactions tab's reads (ADR 2026-12-04 D10): pages and the open room's full ledger, never the gate.
     this.reactionBrowserHandler = new WorkshopReactionBrowserHandler(

@@ -8,10 +8,6 @@ describe('workshopSessionConfirmCopy', () => {
     expect(workshopSessionConfirmCopy({ kind: 'new' }, {}).confirmLabel).toBe('New session');
     expect(workshopSessionConfirmCopy({ kind: 'new-full' }, {}).confirmLabel).toBe('Clear everything');
     expect(workshopSessionConfirmCopy(
-      { kind: 'open', sessionId: 's-1', title: 'Chapter Two' },
-      {}
-    ).title).toBe('Open “Chapter Two”?');
-    expect(workshopSessionConfirmCopy(
       { kind: 'replace-shelf', resume: 'paste' },
       { shelvedExcerptTitle: 'Cold sill' }
     ).body).toContain('“Cold sill” was typed or pasted');

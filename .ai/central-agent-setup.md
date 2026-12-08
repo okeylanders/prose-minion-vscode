@@ -111,6 +111,7 @@ packages/core/src/
 │               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 32nd; ADR 2026-12-04 D2)
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
+│               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -474,7 +475,7 @@ useMessageRouter({
 | useWorkshopTodoReceipt | WorkshopTodoHandler (+ `WorkshopSavedSessionTodos`) | A persona's to-do receipt and its Undo |
 | useWorkshopTodoBrowser | WorkshopTodoBrowserHandler (+ `WorkshopSavedScreenPager`, `WorkshopTodoScreenChanges`, `WorkshopOpenRoomTodos`) | The To-dos screen: every to-do across the open room and saved sessions |
 | useWorkshopReactionBrowser | WorkshopReactionBrowserHandler (+ `WorkshopSavedScreenPager`, `workshopReactedMessages`) | The Reactions tab: every reacted message across the open room and saved sessions |
-| useWorkshopSavedScreenReveal | WorkshopTodoBrowserHandler (`WORKSHOP_SAVED_SCREEN_REVEAL_AT`; + `WorkshopOpenRoomTodos`) | A saved session's message, or part, shown in the tab that has it open |
+| useWorkshopSavedScreenReveal | WorkshopTodoBrowserHandler (`WORKSHOP_SAVED_SCREEN_REVEAL_AT`; + `WorkshopOpenRoomTodos`, `openWorkshopSavedSessionElsewhere`) | A saved session opened from this tab without replacing its room: its message, or part, in the tab that has it, else a new tab (#74) |
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
@@ -1146,6 +1147,7 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - Capture the initiating room revision for a mutation that awaits a file picker, catalog read or network operation. A session replacement within the same tab can displace an earlier result.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.
+- An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). Work is New's rule: a conversation, to-dos, a live guest, an excerpt, a shelved excerpt or context files (`workshopRoomWork` in the webview, `workshopRoomHoldsWork` on the host). The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and work in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.
 - The Lightbox tray and its Open action follow the selected Workshop owner. Reconcile a lost acknowledgement only through the destination captured before the source reread and its original room generation or delivery receipt.
 - The window token counter and last completed request price are global. The reply’s own usage comes through its run completion callback.
 - On shutdown, stop every room's producers and await every outstanding flush. Closing or cancelling one room must leave the other rooms running.
@@ -2900,12 +2902,17 @@ sessions' to-dos, or how its Complete, Dismiss, Reopen and Undo write:
 - **A changed row stays in place** under its filter, with Undo, until the
   filter changes or the screen closes (design Q2). Refusals say so on the row,
   in `workshopTodoBrowserWords`; `changed-elsewhere` and `room-busy` offer Try again.
-- **Open at message** uses the Bookmarks Open-at controller with a jump that
-  loads earlier turns for a turn outside the thread. For a session another tab
-  has open, the screen asks `WORKSHOP_SAVED_SCREEN_REVEAL_AT` (through
-  `useWorkshopSavedScreenReveal`, shared with the Reactions tab); the host
-  reveals that tab and posts it `WORKSHOP_REVEAL_TURN`; when no tab answers,
-  the screen opens the session here.
+- **Open at message never replaces the room on screen** (#74; ADR 2026-11-25
+  D6). The screen closes and asks `WORKSHOP_SAVED_SCREEN_REVEAL_AT` (through
+  `useWorkshopSavedScreenReveal`, shared with the Bookmarks and Reactions
+  tabs) with the room revision, session, turn and optional part. The host
+  reveals a tab that has it open and posts it `WORKSHOP_REVEAL_TURN`;
+  otherwise it opens the session elsewhere through
+  `openWorkshopSavedSessionElsewhere`, a persona link's own steps (read
+  first, then the panel's reveal-or-open, landing on the turn). It answers
+  with D13's closed outcomes: `this-room` jumps in place, and any other
+  outcome is shown in a toast in D13's words. There is no confirmation and
+  no in-tab Open.
 - **Only the Show filter persists** (`todoBrowserShow`, per window).
 - **Logs** carry request, session and to-do ids, counts, statuses and
   outcomes; never a to-do's text, a finding or a title.
@@ -2923,8 +2930,9 @@ anything the three tabs share:
   controller's record and the menu, never a fourth screen of its own.
 - **Shared parts.** Filter chips are `pm-ws-marks-filter`
   (`styles/workshop/savedScreens.css`); read-only rows take
-  `SAVED_ITEM_ROW_READ_ONLY_CONTROLS`; the reveal in another tab is
-  `useWorkshopSavedScreenReveal` with a `part`.
+  `SAVED_ITEM_ROW_READ_ONLY_CONTROLS`; Open at message, on all three tabs, is
+  `useWorkshopSavedScreenReveal` with a `part`: another tab or a new one, never
+  this room (#74).
 - **Rows are host-built** (`workshopReactedMessages`, pure): one per reacted
   message, or per part of a split reply; a part-less reaction on a split reply
   is "Whole reply". Personas' reactions count, named by

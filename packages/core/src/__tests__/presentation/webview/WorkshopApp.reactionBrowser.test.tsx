@@ -94,7 +94,7 @@ describe('WorkshopApp Reactions tab against the real host (ADR 2026-12-04 D10)',
     jest.clearAllMocks();
   });
 
-  const bridged = async () => {
+  const bridged = async (ports: { savedSession?: jest.Mock; openSavedWorkshopSession?: jest.Mock } = {}) => {
     const { session } = roomWithTodos(1);
     const liveReply = session.readRoomLedger().find((turn) => turn.participant === 'host')!;
     session.setWriterReaction(liveReply.id, 'heart', true);
@@ -114,7 +114,9 @@ describe('WorkshopApp Reactions tab against the real host (ADR 2026-12-04 D10)',
           openRoomIdentity: () => harness.persistence.openRoomIdentity(),
           isNamedSessionOwnedElsewhere: () => false
         }, { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() })
-      }
+      },
+      ...(ports.savedSession ? { bookmarkBrowser: () => ({ savedSession: ports.savedSession }) as never } : {}),
+      ...(ports.openSavedWorkshopSession ? { openSavedWorkshopSession: ports.openSavedWorkshopSession } : {})
     });
     let delivered = 0;
     const pump = async () => {
@@ -183,17 +185,33 @@ describe('WorkshopApp Reactions tab against the real host (ADR 2026-12-04 D10)',
     expect(screen.getByRole('dialog', { name: 'Bookmarks' })).toBeTruthy();
   });
 
-  it('opens a saved session at the part reacted to', async () => {
-    const { harness, saved, replyId, pump } = await bridged();
-    harness.persistence.openNamed.mockImplementation(async () => {
-      harness.session.hydrateCommittedState(saved.workshop, { host: 'host-conversation' }, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
-      return { restored: true, degradedConversationKeys: [] };
-    });
+  it('opens a saved session at the part reacted to in another tab, leaving this room as it was (#74)', async () => {
+    const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'cat-1', turn: 'held' }));
+    const openSavedWorkshopSession = jest.fn(async () => 'opened');
+    const { harness, replyId, pump } = await bridged({ savedSession, openSavedWorkshopSession });
+    const revisionBefore = harness.session.readRoomRevision();
     await openFromMenu(pump);
     fireEvent.click(within(dialog()).getByRole('button', { name: `Open The Cheshire Cat at Jill’s reply: ${SECOND}` }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Open “The Cheshire Cat”?' })).getByRole('button', { name: 'Open session' }));
+    expect(screen.queryByRole('dialog', { name: /^Open “/ })).toBeNull();
     await pump();
-    expect(harness.persistence.openNamed).toHaveBeenCalledWith('cat-1', expect.any(Function));
+    expect(openSavedWorkshopSession).toHaveBeenCalledWith('cat-1', replyId, 1);
+    expect(harness.persistence.openNamed).not.toHaveBeenCalled();
+    expect(harness.session.readRoomRevision()).toBe(revisionBefore);
+  });
+
+  it('lands on the part when this tab is the destination', async () => {
+    const { harness, saved, replyId, pump } = await bridged();
+    harness.session.hydrateCommittedState(saved.workshop, { host: 'host-conversation' }, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
+    vscode.postMessage({ type: MessageType.WORKSHOP_REQUEST_SESSION, source: 'test', payload: {}, timestamp: 1 });
+    await pump();
+    const state = harness.postMessage.mock.calls.map(([entry]) => entry).filter((entry) => entry.type === MessageType.WORKSHOP_SESSION_STATE).at(-1);
+    const sessionId = state?.payload.session.liveSessionId as string;
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        data: { type: MessageType.WORKSHOP_LAND_ON_TURN, source: 'extension.workshop', payload: { sessionId, landing: { kind: 'turn', turnId: replyId, part: 1 } }, timestamp: 1 }
+      }));
+    });
+    await pump();
     const focused = document.activeElement as HTMLElement;
     expect(focused.getAttribute('data-pm-reply-part')).toBe('1');
     expect(focused.closest('[data-turn-id]')?.getAttribute('data-turn-id')).toBe(replyId);

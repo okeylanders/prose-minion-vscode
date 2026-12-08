@@ -56,7 +56,19 @@ export function workshopSavedSessionChipView(input: {
 
 const OPENED: ReadonlySet<string> = new Set(['opened', 'revealed', 'turn-gone', 'this-room']);
 
-/** The line under the row: what the press came to, in the design's words. */
+/**
+ * What an open came to, in the design's words: the line under a persona
+ * link's row, and the toast after a saved-item screen's Open at message or an
+ * in-tab Open that used another tab (#74). `title` is the saved list's.
+ */
+export function workshopSavedSessionOpenNote(
+  result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>,
+  title: string | undefined,
+  atMessage: boolean
+): { text: string; warn: boolean } {
+  return noteFor(result, title?.trim() || undefined, atMessage);
+}
+
 function noteFor(
   result: Pick<WorkshopOpenSavedSessionResultPayload, 'outcome' | 'reason'>,
   title: string | undefined,
