@@ -6,8 +6,9 @@
  * reacted messages and the first page; only the pending answers are taken;
  * a session state while open reads the room again, and a changed room starts
  * the pages over; closing cancels; the reaction chips toggle and All clears
- * them; both filters persist, and unknown picks are dropped. The reveal runs
- * its fallback only when no tab answered; opening one tab closes the others.
+ * them; both filters persist, and unknown picks are dropped. An open from a
+ * screen asks the host to open the session elsewhere and settles each answer
+ * once (#74); opening one tab closes the others.
  */
 
 import { act, renderHook } from '@testing-library/react';
@@ -161,49 +162,36 @@ describe('useWorkshopReactionBrowser', () => {
 });
 
 describe('the saved-item screen’s reveal and tabs', () => {
-  it('runs the fallback only when no tab showed the message', () => {
+  it('asks the host to open the session elsewhere, with the room and the turn or part, and settles each answer once (#74)', () => {
     const vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
-    const hook = renderHook(() => useWorkshopSavedScreenReveal());
-    const shown = jest.fn();
-    const notShown = jest.fn();
-    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-1', part: 2 }, shown));
-    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-2' }, notShown));
+    const onSettled = jest.fn();
+    const hook = renderHook(() => useWorkshopSavedScreenReveal({ roomRevision: 4, onSettled }));
+    const atPart = { sessionId: 'tea-1', title: 'Alice at tea', turnId: 't-1', part: 2, label: 'The hatter' };
+    const whole = { sessionId: 'tea-1', title: 'Alice at tea' };
+    act(() => hook.result.current.revealAt(atPart));
+    act(() => hook.result.current.revealAt(whole));
     const [first, second] = vscode.postMessage.mock.calls.map(([entry]) => entry);
-    expect(first).toMatchObject({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, payload: { sessionId: 'tea-1', turnId: 't-1', part: 2 } });
-    expect(second.payload).not.toHaveProperty('part');
-    const answer = (requestId: string, revealed: boolean): WorkshopSavedScreenRevealResultMessage =>
-      ({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT, source: 'extension.workshop', payload: { requestId, revealed }, timestamp: 1 });
-    act(() => hook.result.current.handleRevealResult(answer(first.payload.requestId, true)));
-    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId, false)));
-    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId, false)));
-    expect(shown).not.toHaveBeenCalled();
-    expect(notShown).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, payload: { roomRevision: 4, sessionId: 'tea-1', turnId: 't-1', part: 2 } });
+    expect(second.payload).toEqual({ requestId: second.payload.requestId, roomRevision: 4, sessionId: 'tea-1' });
+    const answer = (requestId: string, outcome: 'opened' | 'revealed'): WorkshopSavedScreenRevealResultMessage =>
+      ({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT, source: 'extension.workshop', payload: { requestId, outcome }, timestamp: 1 });
+    act(() => hook.result.current.handleRevealResult(answer(first.payload.requestId, 'opened')));
+    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId, 'revealed')));
+    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId, 'revealed')));
+    act(() => hook.result.current.handleRevealResult(answer('someone-else', 'opened')));
+    expect(onSettled.mock.calls).toEqual([
+      [atPart, { requestId: first.payload.requestId, outcome: 'opened' }],
+      [whole, { requestId: second.payload.requestId, outcome: 'revealed' }]
+    ]);
   });
 
-  it('drops a waiting reveal when the screen closes or changes tab, so a late answer opens nothing (PR #405 F6)', () => {
+  it('asks nothing while the room is not ready', () => {
     const vscode = createMockVSCode();
     (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
-    const hook = renderHook(({ screen }: { screen?: string }) => useWorkshopSavedScreenReveal(screen), { initialProps: { screen: 'todos' } as { screen?: string } });
-    const answer = (requestId: string): WorkshopSavedScreenRevealResultMessage =>
-      ({ type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT, source: 'extension.workshop', payload: { requestId, revealed: false }, timestamp: 1 });
-    const closed = jest.fn();
-    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-1' }, closed));
-    const first = vscode.postMessage.mock.calls[0][0];
-    hook.rerender({ screen: undefined });
-    act(() => hook.result.current.handleRevealResult(answer(first.payload.requestId)));
-    expect(closed).not.toHaveBeenCalled();
-    hook.rerender({ screen: 'reactions' });
-    const switched = jest.fn();
-    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-2' }, switched));
-    const second = vscode.postMessage.mock.calls[1][0];
-    hook.rerender({ screen: 'todos' });
-    act(() => hook.result.current.handleRevealResult(answer(second.payload.requestId)));
-    expect(switched).not.toHaveBeenCalled();
-    const kept = jest.fn();
-    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', turnId: 't-3' }, kept));
-    act(() => hook.result.current.handleRevealResult(answer(vscode.postMessage.mock.calls[2][0].payload.requestId)));
-    expect(kept).toHaveBeenCalledTimes(1);
+    const hook = renderHook(() => useWorkshopSavedScreenReveal({ roomRevision: undefined, onSettled: jest.fn() }));
+    act(() => hook.result.current.revealAt({ sessionId: 'tea-1', title: 'Alice at tea', turnId: 't-1' }));
+    expect(vscode.postMessage).not.toHaveBeenCalled();
   });
 
   it('opens one tab at a time, noting a tab chosen from the row', () => {

@@ -733,6 +733,12 @@ this is how it works.
 - **Logs:** ids and outcomes (`opened`, `revealed`, `this-room`,
   `turn-gone`, `session-gone`, `session-busy`, `recovery-required`,
   `ambiguous-session`, `failed`); never a title.
+- **The saved-item screens use the same open** (#74, ADR 2026-11-25 D6).
+  The steps after the link is read live in `openWorkshopSavedSessionElsewhere`
+  (`WorkshopSavedSessionDestination.ts`), which this handler and the
+  screens' reveal route both call. The screens name the session by their
+  host-built row's id, never a path, and a split reply's part rides the
+  landing. The persona press's contract is unchanged.
 
 
 **As built (slice 4).** D12 and D13 as written, with these settled in the

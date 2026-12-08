@@ -928,8 +928,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     {
       revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
       // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.
-      openSavedWorkshopSession: (sessionId, turnId) => workshopPanelProvider
-        ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity)
+      openSavedWorkshopSession: (sessionId, turnId, part) => workshopPanelProvider
+        ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity, part)
         : Promise.resolve('failed'),
       openAssistantSettings: () => {
         void vscode.commands.executeCommand('prose-minion.openSettingsOverlay');

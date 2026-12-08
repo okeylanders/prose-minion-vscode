@@ -8,14 +8,15 @@ export interface WorkshopSavedSessionOpener {
 
 export interface WorkshopSavedSessionTab {
   holdsTurn(turnId: string): boolean;
-  landOnTurn(payload: { sessionId: string; landing: { kind: 'turn'; turnId: string } | { kind: 'turn-gone' } }): void;
+  landOnTurn(payload: { sessionId: string; landing: { kind: 'turn'; turnId: string; part?: number } | { kind: 'turn-gone' } }): void;
 }
 
 /**
  * A persona's saved-session link, opened (ADR 2026-12-04 D13; O3): the
  * provider's reveal-or-open (the tab that owns the session, a restored
  * editor, a retained room, or a new tab), then the landing for the tab that
- * holds it. A turn the room no longer holds lands at the end, and says so.
+ * holds it, on a split reply's part when one is named (#74). A turn the
+ * room no longer holds lands at the end, and says so.
  * The workspace is the one at the press; a change, or another navigation,
  * supersedes it (`openRecentSession`'s rule).
  */
@@ -23,7 +24,8 @@ export async function openSavedWorkshopSession(
   opener: WorkshopSavedSessionOpener,
   sessionId: string,
   turnId: string | undefined,
-  workspace: () => string
+  workspace: () => string,
+  part?: number
 ): Promise<WorkshopSavedSessionTabOutcome> {
   const atPress = workspace();
   const before = opener.namedSessionTab(sessionId);
@@ -39,7 +41,7 @@ export async function openSavedWorkshopSession(
   }
   const gone = turnId !== undefined && !tab.holdsTurn(turnId);
   if (turnId !== undefined) {
-    tab.landOnTurn({ sessionId, landing: gone ? { kind: 'turn-gone' } : { kind: 'turn', turnId } });
+    tab.landOnTurn({ sessionId, landing: gone ? { kind: 'turn-gone' } : { kind: 'turn', turnId, ...(part !== undefined ? { part } : {}) } });
   }
   return gone ? 'turn-gone' : before ? 'revealed' : 'opened';
 }

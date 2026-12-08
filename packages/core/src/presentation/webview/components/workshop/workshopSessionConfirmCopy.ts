@@ -28,12 +28,6 @@ export function workshopSessionConfirmCopy(
   }
 ): WorkshopSessionConfirmCopy {
   switch (confirm?.kind) {
-    case 'open':
-      return {
-        title: `Open “${confirm.title}”?`,
-        body: 'Your current Workshop room will be replaced.',
-        confirmLabel: 'Open session'
-      };
     case 'new-full':
       return (context.pinnedFileCount ?? 0) > 0
         ? {

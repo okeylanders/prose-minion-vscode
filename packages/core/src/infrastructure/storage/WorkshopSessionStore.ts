@@ -413,6 +413,18 @@ export class WorkshopSessionStore {
     });
   }
 
+  /**
+   * Keep a room an Open is about to load over as a closed room (#74 U3): its
+   * checkpoint goes to a fresh rolling slot that no tab owns, through the
+   * same claimed rolling write every slot uses, so it lists under Unsaved
+   * Sessions and reopens whole. Returns the new slot's room id.
+   */
+  async keepClosedRoom(session: WorkshopPersistedSessionV2): Promise<string> {
+    const roomId = randomUUID();
+    await this.forRoom(roomId).writeCurrent(withoutRollingProvenance(session));
+    return roomId;
+  }
+
   /** The writer chose to recover this expired claim into a new independent room. The source is read-only. */
   async recoverRollingRoom(roomId: string, recoveryToken: string, stillClosed: () => boolean = () => true): Promise<string> {
     const source = this.forRoom(roomId);

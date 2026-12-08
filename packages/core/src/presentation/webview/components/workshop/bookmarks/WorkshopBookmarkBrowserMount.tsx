@@ -8,11 +8,12 @@
  *   by its own route, a turn of this conversation from the message its row
  *   already holds (so a turn outside the window previews too). Closing the
  *   sheet returns focus to the row that opened it.
- * - **Open session** closes the screen and goes through the existing Open,
- *   its confirmation included.
- * - **Open at bookmark** does the same, then jumps once the opened room is on
- *   screen (`useWorkshopBookmarkOpenAt`, held by WorkshopApp so a declined
- *   confirmation can drop it).
+ * - **Open session** closes the screen and goes through the in-tab Open,
+ *   which uses another tab when this room has work (#74 U2).
+ * - **Open at bookmark** closes the screen and opens the session where a
+ *   persona's saved-session link would (#74 U1): the tab that has it open,
+ *   else a new tab, landing on the bookmarked turn. It never replaces this
+ *   room.
  * - **Show in thread** (this conversation) closes the screen and jumps
  *   through the thread's one jump path. A turn the thread has not drawn
  *   closes the screen and loads the earlier turns back to it
@@ -34,7 +35,7 @@ import type { WorkshopTurnPreview } from '@messages';
 import { WorkshopBookmarkBrowserModal } from './WorkshopBookmarkBrowserModal';
 import type { UseWorkshopBookmarkBrowserReturn } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
 import type { WorkshopBookmarkBrowserItem } from '@hooks/domain/workshop/bookmarks/workshopBookmarkBrowserView';
-import type { WorkshopBookmarkOpenTarget } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
+import type { WorkshopSavedScreenRevealTarget } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import type { WorkshopMemoryRoomBookmark, WorkshopMemorySavedBookmark } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import { useWorkshopTurnJump } from '@hooks/domain/workshop/controllers/useWorkshopTurnJump';
 
@@ -45,7 +46,8 @@ interface WorkshopBookmarkBrowserMountProps {
   /** Room-changing actions are off. */
   openDisabled: boolean;
   openStoredSession: (session: { sessionId: string; title: string }) => void;
-  openAtBookmark: (target: WorkshopBookmarkOpenTarget) => void;
+  /** Open a saved session in the tab that has it, or a new one, landing on the turn; never over this room. */
+  openAtBookmark: (target: WorkshopSavedScreenRevealTarget) => void;
   openSavedTurnPreviewSheet: (sessionId: string, turnId: string, label: string, sessionTitle: string) => void;
   openGivenTurnPreviewSheet: (turnId: string, turn: WorkshopTurnPreview, label: string) => void;
   /** Loads the earlier turns back through a turn the thread has not drawn, then shows it. */

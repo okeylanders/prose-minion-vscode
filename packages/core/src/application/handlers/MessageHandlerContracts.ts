@@ -128,9 +128,10 @@ export interface WorkshopUiActions {
   /**
    * A persona's saved-session link (ADR 2026-12-04 D13; O3): show the tab
    * that holds the session, or open it in a new one, then land on its turn
-   * there. The Workshop panel's alone.
+   * there (on a split reply's part, when named). The Workshop panel's alone.
+   * The saved-item screens and an in-tab Open of a room with work use it too (#74).
    */
-  openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined) => Promise<WorkshopSavedSessionTabOutcome>;
+  openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined, part?: number) => Promise<WorkshopSavedSessionTabOutcome>;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;
   /** Opens or reveals the Lightbox tab (ADR 2026-10-19 D1); the sidebar's OPEN_LIGHTBOX calls it. */

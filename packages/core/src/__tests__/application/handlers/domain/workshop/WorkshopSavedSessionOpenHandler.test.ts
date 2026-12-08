@@ -7,8 +7,8 @@
  */
 
 import { MessageType, type WorkshopOpenSavedSessionMessage, type WorkshopTurn } from '@messages';
+import { savedSessionOpenVerdict } from '@handlers/domain/workshop/WorkshopSavedSessionDestination';
 import {
-  savedSessionOpenVerdict,
   WorkshopSavedSessionOpenHandler,
   type WorkshopSavedSessionOpenPorts
 } from '@handlers/domain/workshop/WorkshopSavedSessionOpenHandler';

@@ -18,6 +18,7 @@
  */
 
 import { MessageEnvelope, MessageType } from '../base';
+import type { WorkshopSavedSessionOpenOutcome, WorkshopSavedSessionOpenRefusal } from './savedSessionOpen';
 import type { WorkshopTodoItem, WorkshopTodoStatus } from './session';
 
 /** A saved session's to-dos, as one page carries them. */
@@ -117,11 +118,20 @@ export interface WorkshopTodoScreenUndoMessage extends MessageEnvelope<WorkshopT
   type: MessageType.WORKSHOP_TODO_SCREEN_UNDO;
 }
 
-/** Show a saved session's turn, or one part of a split reply, in the Workshop tab that has it open (D6). */
+/**
+ * Open a saved session from inside a tab without replacing this tab's room
+ * (D6; ADR 2026-11-25, addendum of 2026-12-08, #74): the tab that has it
+ * open shows it, else a new tab opens it, landing on the message (and on a
+ * split reply's part) when one is named. The saved-item screens' Open at
+ * message names a turn; the in-tab Open of a room with work names none.
+ */
 export interface WorkshopSavedScreenRevealAtPayload {
   requestId: string;
+  /** The room the press was made in: a replacement meanwhile opens nothing. */
+  roomRevision: number;
   sessionId: string;
-  turnId: string;
+  turnId?: string;
+  /** Only beside `turnId`. */
   part?: number;
 }
 
@@ -129,8 +139,14 @@ export interface WorkshopSavedScreenRevealAtMessage extends MessageEnvelope<Work
   type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT;
 }
 
-/** Whether a tab had the session open and showed the turn; when not, the screen opens it here. */
-export interface WorkshopSavedScreenRevealResultMessage extends MessageEnvelope<{ requestId: string; revealed: boolean }> {
+/** Where the open landed, in a persona link's closed outcomes and words (ADR 2026-12-04 D13). */
+export interface WorkshopSavedScreenRevealResultPayload {
+  requestId: string;
+  outcome: WorkshopSavedSessionOpenOutcome;
+  reason?: WorkshopSavedSessionOpenRefusal;
+}
+
+export interface WorkshopSavedScreenRevealResultMessage extends MessageEnvelope<WorkshopSavedScreenRevealResultPayload> {
   type: MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT;
 }
 
