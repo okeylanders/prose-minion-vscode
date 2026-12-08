@@ -133,6 +133,7 @@ elsewhere.
 | Low | [The To-dos screen calls two refusals "busy" that are not](2026-12-04-todo-screen-unavailable-reads-as-busy.md) (PR #405 F4) | Identified |
 | Low | [The to-do search can decode legacy session files past its 500-file listing](2026-12-04-workshop-todo-legacy-overflow-identities.md) (release review R9-1) | Deferred to 2.19 (lane D2's assessment, 2026-12-05) |
 | Low | [The Metrics chapter table doesn't escape `|` in a chapter's label](2026-12-04-metrics-chapter-label-pipes.md) (release review of #410, P3-1) | Identified |
+| Low | [To-do paging: four edges the release review left open](2026-12-08-todo-paging-review-p3s.md) (PR #418 P3-1–P3-4) | Identified |
 
 ## Review Guidance
 
