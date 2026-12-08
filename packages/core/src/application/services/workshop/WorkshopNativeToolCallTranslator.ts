@@ -92,7 +92,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     turns: TEXT,
     detail: TEXT
   },
-  'transcript.todos': { status: TEXT, recent: TEXT, session: TEXT, match: TEXT, source: TEXT, persona: TEXT },
+  'transcript.todos': { cursor: TEXT, status: TEXT, recent: TEXT, session: TEXT, match: TEXT, source: TEXT, persona: TEXT },
   'transcript.bookmarks': {
     bookmark: TEXT,
     from: TEXT,

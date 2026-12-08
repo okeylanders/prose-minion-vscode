@@ -42,6 +42,7 @@ export async function openWorkshopTodoCorpus(options: {
     if (!stat || stat.type !== FileType.File || !Number.isSafeInteger(stat.size) || stat.size < 0) {
       return { kind: 'unreadable' };
     }
+    if (expected && (stat.size > options.byteBudget || stat.size > ceiling)) { return { kind: 'unreadable' }; }
     if (stat.size > remaining) { return { kind: 'budget' }; }
     if (stat.size > ceiling) { return { kind: 'unreadable' }; }
     const bytes = await fs.readFile(file).catch(() => undefined);
@@ -53,7 +54,7 @@ export async function openWorkshopTodoCorpus(options: {
     // workspace.fs only offers whole-file reads. Never parse or cache bytes that grew past admission.
     if (bytes.byteLength > remaining) {
       unreadableBytesCharged += remaining;
-      return { kind: 'budget' };
+      return { kind: expected && bytes.byteLength > options.byteBudget ? 'unreadable' : 'budget' };
     }
     if (bytes.byteLength === stat.size) {
       try {

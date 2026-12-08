@@ -1,3 +1,5 @@
+import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import type { WorkshopRecallTodosRequest } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 import { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import { renderWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
 import { WORKSHOP_SESSION_STORE_LIMITS, WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
@@ -44,12 +46,12 @@ it('accounts for every one of 201 saved sessions with cached, unreadable, cold, 
 
   const result = await list();
   expect(result.bounds).toMatchObject({
-    corpusSessions: 201, sessionLimit: 200, sessionsScanned: 2, unreadableSessions: 1,
-    notScannedBySessionLimit: 1, notScannedByByteBudget: 197, cacheHits: 1,
+    corpusSessions: 201, sessionLimit: 200, sessionsScanned: 1, unreadableSessions: 1,
+    notScannedBySessionLimit: 1, notScannedByByteBudget: 198, cacheHits: 0,
     parsedBytes: rows[1].size, unreadableBytesCharged: 1
   });
   expect(fs.readFileCalls.filter(file => !file.endsWith('.summary.json'))).toEqual([rows[0].file, rows[1].file]);
-  expect(renderWorkshopRecallTodos(result, { now: 0 }).content).toContain('Scanned 2 of 201 saved sessions');
+  expect(renderWorkshopRecallTodos(result, { now: 0 }).content).toContain('Sessions 1–2 of 201, newest first. Stopped at the reading budget.');
 });
 
 it('discards growth after stat, charges the remaining allowance, and does not cache the result', async () => {
@@ -63,7 +65,7 @@ it('discards growth after stat, charges the remaining allowance, and does not ca
     return file === one.file ? new Uint8Array([...bytes, 32]) : bytes;
   });
   expect((await list()).bounds).toMatchObject({
-    sessionsScanned: 0, notScannedByByteBudget: 2, cacheHits: 0, parsedBytes: 0, unreadableBytesCharged: one.size
+    sessionsScanned: 0, unreadableSessions: 1, notScannedByByteBudget: 1, cacheHits: 0, parsedBytes: 0, unreadableBytesCharged: one.size
   });
   racing.mockRestore();
   expect((await list('a')).bounds).toMatchObject({ sessionsScanned: 1, cacheHits: 0, parsedBytes: one.size });
@@ -132,4 +134,49 @@ it.each([true, false])('refuses an id also claimed beyond the listing limit (old
   });
   expect(fs.readFileCalls).not.toContain(visible.file);
   if (indexed) { expect(fs.readFileCalls).not.toContain(older.file); }
+});
+
+it.each([
+  { count: 147, bytes: 1_170_000, ranges: [[1, 57], [58, 114], [115, 147]], stop: 'bytes' },
+  { count: 205, bytes: 0, ranges: [[1, 200], [201, 205]], stop: 'window' }
+])('walks $count indexed files in order under the $stop bound', async ({ count, bytes, ranges, stop }) => {
+  const { fs, save, recall } = folder();
+  const paths = Array.from({ length: count }, (_, i) => {
+    const { file } = save(`s${String(i).padStart(3, '0')}`);
+    if (bytes) {
+      const padded = new Uint8Array(bytes).fill(32);
+      padded.set(fs.files.get(file)!);
+      fs.files.set(file, padded);
+    }
+    return file;
+  });
+  const live = save('live');
+  const codec = new WorkshopCapabilityXmlCodec();
+  let request: WorkshopRecallTodosRequest = {};
+  for (const [from, through] of ranges) {
+    const result = await recall.todos(request);
+    if (!result.available || result.outcome !== 'todos') { throw new Error('Expected a page'); }
+    expect(result.page).toMatchObject({ from, through, stop: through === count ? 'end' : stop });
+    expect(result.bounds).toMatchObject({ sessionsScanned: through - from + 1, corpusSessions: count, unreadableSessions: 0 });
+    const content = renderWorkshopRecallTodos(result, { now: 0 }).content;
+    const next = content.match(/<prose-minion-tool-call .*<\/prose-minion-tool-call>/)?.[0];
+    if (through === count) { expect(next).toBeUndefined(); break; }
+    const read = codec.inspect(next!);
+    if (read.kind !== 'request' || read.request.capability !== 'transcript.todos') { throw new Error('Invalid next call'); }
+    request = read.request;
+  }
+  expect(fs.readFileCalls.filter(file => !file.endsWith('.summary.json'))).toEqual(paths);
+  expect(fs.readFileCalls).not.toContain(live.file);
+});
+
+it('passes an individually oversized session and reaches the next readable session', async () => {
+  const { fs, save, list } = folder();
+  const first = save('a');
+  const next = save('b');
+  fs.files.set(first.file, new Uint8Array(next.size + 1));
+  budget(next.size);
+  const result = await list();
+  expect(result.bounds).toMatchObject({ unreadableSessions: 1, sessionsScanned: 1 });
+  expect(result.page).toMatchObject({ through: 2, stop: 'end' });
+  expect(fs.readFileCalls).not.toContain(first.file);
 });

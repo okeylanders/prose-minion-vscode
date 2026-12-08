@@ -52,6 +52,8 @@ export async function runWorkshopRecallTodos(
       outcome: 'todos',
       status: result.status,
       sessionCount: bounds.sessionsScanned,
+      coveredFrom: result.page.from, coveredThrough: result.page.through, stopReason: result.page.stop,
+      savedSince: result.page.savedSince,
       sessionsShown: titles.length,
       shown,
       notShownForSpace: rendered.notShownForSpace,
@@ -61,7 +63,7 @@ export async function runWorkshopRecallTodos(
       notScannedByByteBudget: bounds.notScannedByByteBudget,
       ...(bounds.unidentifiedByBudget && { unidentifiedByBudget: bounds.unidentifiedByBudget }),
       ...(bounds.unidentifiedUnreadable && { unidentifiedUnreadable: bounds.unidentifiedUnreadable }),
-      truncated: rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
+      truncated: Boolean(result.page.next) || rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
         bounds.notScannedBySessionLimit > 0 || bounds.notScannedByByteBudget > 0 || bounds.listingTruncated ||
         bounds.unreadableSessions > 0 || Boolean(bounds.unidentifiedByBudget || bounds.unidentifiedUnreadable),
       characters: rendered.content.length

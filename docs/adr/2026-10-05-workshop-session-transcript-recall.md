@@ -1219,6 +1219,14 @@ A persona can end a reply with one `<prose-minion-go-to-turn>` control containin
 
 The reply has a **Go to message** chip. When that reply first lands for the writer's send, the view may also jump once if the writer has stayed at the same place in the thread. Reopening a session or rendering an earlier page does not replay the jump. The chip remains available. Diagnostics carry counts, IDs and fixed reasons, never a query, a snippet or a message body.
 
+## Amendment 2026-12-07 — to-dos page
+
+A persona follows the complete next `transcript.todos` call. Each page opens a fresh listing, excludes the live room and applies the session filters. The page ends at the first source-byte, session-count, item-count or rendered-text bound. A cache hit costs no source bytes. An unreadable or individually oversized file counts as skipped. If legacy discovery prevents even the first cold read, the page explains that limit and ends the walk.
+
+The host writes `<cursor>start/time/id/endTime/endId/version/offset/matchMode/checksum</cursor>`. Times are epoch milliseconds. The boundary is the last covered session in descending update-time and ascending id order. For historic ids outside the bounded recall grammar, the ordering key is a tilde followed by the SHA-256 digest of the id. Empty fields retain their separators. Match mode keeps the first listing’s all-terms or any-term rule even if a later save changes the best title match. The optional end key freezes the oldest of the original `recent` matches. The checksum (first 16 hex digits of SHA-256 over the JSON pair of body and ordered filter entries) detects copy and filter changes. The codec bounds and validates the whole token.
+
+A whole session stays on one page when possible. When its filtered items exceed a fresh page, version and offset resume at its first undisplayed match. If it moves, restart its items with a disclosure, then continue older sessions from its original key. A page counts sessions in the fresh listing that pass the request’s session, persona and match filters and were saved after the initial listing’s newest time and tells the persona to start again for those changes. Displayed positions come from the fresh listing. Only counts and closed outcomes enter the scan log.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**

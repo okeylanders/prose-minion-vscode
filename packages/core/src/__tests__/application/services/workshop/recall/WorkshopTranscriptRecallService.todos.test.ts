@@ -176,7 +176,7 @@ describe('WorkshopTranscriptRecallService.todos filters', () => {
 
     const lines = corpus.log.appendLine.mock.calls.map(([line]) => String(line))
       .filter((line) => line.startsWith('[WorkshopTranscriptRecall]')).join('\n');
-    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 notScanned=0\+0 /);
+    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 stop=end /);
     expect(lines).not.toMatch(/chapter|laughter|cadence|Cliché pass/i);
   });
 });
@@ -268,7 +268,8 @@ describe('to-do bounds and failures', () => {
     const result = listed(await recallOver(corpus).todos({}));
 
     expect(shown(result).map(([title, ids]) => [title, ids.length])).toEqual([['Endings chat', 1], ['Cliché pass', 1]]);
-    expect(result.bounds.omittedByItemLimit).toBe(3);
+    expect(result.page).toMatchObject({ through: 2, stop: 'items' });
+    expect(shown(await recallOver(corpus).todos({ cursor: result.page.next }))[0][1]).toHaveLength(2);
   });
 
   it('counts a session without a matching to-do before the item cap, so one the cap emptied is not one (PR 127 F-02)', async () => {
@@ -277,7 +278,7 @@ describe('to-do bounds and failures', () => {
 
     const open = listed(await recallOver(busy).todos({}));
     expect(shown(open).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 60]]);
-    expect(open.bounds).toMatchObject({ sessionsScanned: 4, omittedByItemLimit: 5, sessionsWithoutMatchingTodos: 0 });
+    expect(open.bounds).toMatchObject({ sessionsScanned: 1, omittedByItemLimit: 0, sessionsWithoutMatchingTodos: 0 });
 
     const completed = listed(await recallOver(busy).todos({ status: 'completed' }));
     expect(shown(completed).map(([title]) => title)).toEqual(['Chapter 6-7 stock signature']);
@@ -293,7 +294,7 @@ describe('to-do bounds and failures', () => {
     const reads = jest.spyOn(corpus.fs, 'readFile');
     const result = listed(await service.todos({}));
     expect(result.bounds.cacheHits).toBe(1);
-    expect(result.bounds.notScannedByByteBudget).toBeGreaterThan(0);
+    expect(result.bounds.unreadableSessions).toBeGreaterThan(0);
     expect(result.bounds.parsedBytes).toBeLessThan(newestBytes);
     expect(reads).not.toHaveBeenCalledWith(namedFile(newest));
     expect(reads).not.toHaveBeenCalledWith(namedFile(older));

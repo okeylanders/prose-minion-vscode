@@ -409,11 +409,28 @@ export interface WorkshopTranscriptReadSession {
   turns?: WorkshopTranscriptTurnRange[];
 }
 
+export interface WorkshopTodoSessionKey {
+  readonly time: number;
+  readonly id: string;
+}
+
+export interface WorkshopTodoCursor {
+  /** Preserve the title matching rule selected by the first listing. */
+  readonly matchMode?: 'all-terms' | 'any-term';
+  readonly start: number;
+  readonly after: WorkshopTodoSessionKey;
+  /** Oldest session admitted by the original recent filter. */
+  readonly end?: WorkshopTodoSessionKey;
+  /** Version and matching-item offset when the boundary session is unfinished. */
+  readonly partial?: { readonly version: number; readonly offset: number };
+}
+
 /**
  * `transcript.todos` (D6). `<recent>` and `<session>` are exclusive, so the
  * type cannot hold both.
  */
 export type WorkshopTranscriptTodosRequest = {
+  cursor?: WorkshopTodoCursor;
   capability: 'transcript.todos';
   status?: WorkshopRecallTodoStatusFilter;
   match?: string;

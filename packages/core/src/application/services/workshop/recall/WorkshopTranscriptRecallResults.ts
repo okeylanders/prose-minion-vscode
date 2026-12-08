@@ -9,6 +9,7 @@ import type {
   WorkshopSessionScope
 } from '@messages';
 import type {
+  WorkshopTodoCursor,
   WorkshopLiveSearchHit,
   WorkshopRecallReadDetail,
   WorkshopRecallTodoSourceId,
@@ -212,6 +213,7 @@ export type WorkshopRecallReadResult =
     };
 
 interface WorkshopRecallTodoFilters {
+  readonly cursor?: WorkshopTodoCursor;
   /** Defaults to `open`. */
   readonly status?: WorkshopRecallTodoStatusFilter;
   /** Sessions whose title or excerpt label match (D8). */
@@ -283,6 +285,15 @@ export type WorkshopRecallTodosResult =
   | {
       readonly available: true;
       readonly outcome: 'todos';
+      readonly page: {
+        readonly from: number;
+        readonly through: number;
+        readonly stop: 'end' | 'bytes' | 'window' | 'items' | 'space' | 'discovery' | 'resaved';
+        readonly omittedForSpace: number;
+        readonly savedSince: number;
+        readonly restarted: boolean;
+        readonly next?: WorkshopTodoCursor;
+      };
       readonly status: WorkshopRecallTodoStatusFilter;
       readonly recent?: number;
       readonly sessionId?: string;

@@ -71,7 +71,7 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
         `detail=${request.detail ?? 'default'}`;
     case 'transcript.todos':
       return `status=${request.status ?? 'open'}; recent=${request.recent ?? 'default'}; ` +
-        `session=${request.sessionId ?? 'any'}; source=${request.source ?? 'any'}; ` +
+        `namedSessions=${request.sessionId ? 1 : 0}; source=${request.source ?? 'any'}; ` +
         `persona=${request.personaId ?? 'any'}; matchChars=${request.match?.length ?? 0}`;
     case 'transcript.bookmarks':
       // A ref is ids only; a query is counted, never quoted: it may echo the writer's words.
