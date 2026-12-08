@@ -27,6 +27,8 @@ import { renderWorkshopTranscriptHtml } from '@/application/services/workshop/ex
 import { buildWorkshopRecallDocument } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import { workshopTurnPreview } from '@/application/services/workshop/transcript/WorkshopTurnPreview';
 import { resolveWorkshopReplyFileEdits } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
+import { workshopTurnForWebview } from '@/application/services/workshop/fileEdits/WorkshopFileEditWebviewView';
+import { workshopFileEditCardView } from '@hooks/domain/workshop/fileEdits/workshopFileEditCardView';
 import {
   DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR,
   WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON,
@@ -169,6 +171,19 @@ describe('file-edit cards in the saved session', () => {
     expect(proposals[1].state).toBe('pending');
     // What it saves next holds the settled state, never `applying`.
     expect(JSON.stringify(session.exportCommittedState())).not.toContain('"applying"');
+  });
+
+  it('a card saved as applied reads today\'s line when reopened: the line is derived at render, never stored (feature #76)', async () => {
+    const text = await checkpointWith((turns) => { Object.assign(first(turns), { state: 'applied', outcomes: ['landed', 'landed'], landed: LANDED }); });
+    // The file holds the state and its outcomes, never a sentence for the card: a session saved under the old words
+    // ("Applied. The file is not saved yet.") holds exactly this.
+    expect(text).not.toMatch(/Applied\.|Applied in the editor|not saved|Save the file/);
+    const reopened = decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
+    const session = new WorkshopSessionService(() => 9_000);
+    session.hydrateCommittedState(reopened.session.workshop, { host: 'host-conversation' }, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
+    const posted = workshopTurnForWebview(session.readRoomLedger().find((turn) => turn.fileEditProposals)!);
+    const view = workshopFileEditCardView(posted.fileEditProposals![0]);
+    expect(view.words).toBe('Applied in the editor. Save the file to keep the change.');
   });
 
   describe('refused when malformed', () => {

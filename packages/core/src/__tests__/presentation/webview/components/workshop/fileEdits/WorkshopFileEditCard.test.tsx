@@ -108,6 +108,8 @@ describe('WorkshopFileEditCard', () => {
   it('an applied card shows what landed; a partial one, by operation', () => {
     const { unmount } = draw(card({ state: 'applied', outcomes: ['landed'] }));
     expect(screen.getByText('Applied', { selector: '.pm-ws-file-edit-outcome' })).toBeTruthy();
+    // It asks for a save, which stays true after the writer saves (feature #76).
+    expect(screen.getByRole('status').textContent).toBe('Applied in the editor. Save the file to keep the change.');
     unmount();
 
     draw(card({
@@ -137,6 +139,7 @@ describe('WorkshopFileEditCard', () => {
     expect([...document.querySelectorAll('.pm-ws-file-edit-outcome')].map((each) => each.textContent)).toEqual(['Applied', 'Not known']);
     expect(screen.getByText('1 of 2 changes applied; 1 not known.')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe(WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS);
+    expect(screen.getByRole('status').textContent).toMatch(/save it to keep what landed\.$/);
     expect(screen.getByRole('group').textContent).not.toMatch(/the rest were not/);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
