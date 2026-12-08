@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-12-08. `release/v2.18.0` holds everything planned for 2.18: Persona Measures, Cadence (with Listen and the Scansion Report), all sixteen slices of Everyday Conveniences round three (PR #379), the six lanes of the 2.18 bundle, #55's to-dos paging (#418) and #74's fix (#420). Nothing is building. Next: Okey's live passes, then release prep. 2.17.0 is released, Marketplace included (Okey, 2026-12-07).
+**As of:** 2026-12-08. `release/v2.18.0` holds everything planned for 2.18: Persona Measures, Cadence (with Listen and the Scansion Report), all sixteen slices of Everyday Conveniences round three (PR #379), the six lanes of the 2.18 bundle, #55's to-dos paging (#418), #74's fix (#420) and its toast words (#421). Nothing is building. Next: Okey's live passes, then release prep. 2.17.0 is released, Marketplace included (Okey, 2026-12-07).
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -127,7 +127,7 @@ Several of these notes still carry their build-time status line (for example
 | 75 | Recommended Next Prompt: a persona may end a reply with a suggested next message, shown as ghost text in the empty composer; Tab makes it the draft | Medium | Small to medium; an addendum to ADR 2026-12-04 (the trailer family). **Decided for 2.19** (Okey, 2026-12-08): ghost text that Tab accepts, one suggestion per reply. Leans R1–R7 revised to match: one bounded trailer; the ghost shows while the composer is empty after that persona's reply; Escape dismisses; an on/off setting. | [recommended next prompt](feature-workshop-recommended-next-prompt/README.md) |
 | 55 (rest) | Session recall (search, to-dos, catalog) continues past its limits | **High** | Small to medium; SP1–SP5 decided. The one 200-session window shipped in round three (slice 9). **To-dos paging is in 2.18** ([#418](https://github.com/okeylanders/prose-minion-vscode/pull/418), merged 2026-12-08). What's left: search and catalog paging, for the next round, on the same rule (each page starts at the first session the last one didn't open, with a cursor by last save). | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 73 | A persona's to-do read reaches every saved session: each session's search index carries its to-dos, so the read stops opening whole session files under a 64 MiB budget (Okey's read covered 57 of 147 sessions) | Low | Small to medium. **Paging (#55, SP5) is the fix for now** (Okey, 2026-12-07); this index is the later speed-up, with the legacy-identities backfill. T1–T5 leans. The To-dos screen already shows everything. | [persona to-dos reach every session](feature-workshop-persona-todos-reach-every-session/README.md) |
-| — | Tech debt deferred to 2.19: the to-do search's legacy overflow (lane D2's optional slice 2: an ADR slice and a background index writer), and the release-review P3s from #418 (to-dos paging) and #420 (#74: P3-1, the toast words, first) | Low | Small each. | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) · [#418 P3s](../tech-debt/2026-12-08-todo-paging-review-p3s.md) · [#420 P3s](../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) |
+| — | Tech debt deferred to 2.19: the to-do search's legacy overflow (lane D2's optional slice 2: an ADR slice and a background index writer), and the release-review P3s left from #418 (to-dos paging) and #420 (#74; P3-1 is fixed by #421) | Low | Small each. | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) · [#418 P3s](../tech-debt/2026-12-08-todo-paging-review-p3s.md) · [#420 P3s](../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) |
 
 ### Proposed bundles, waiting on Okey's go-ahead
 
@@ -192,8 +192,8 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 ## Suggested next rounds
 
 1. **Finish 2.18:** Okey's live passes, then release prep and the publish.
-   Worth folding into release prep if there's room: #420's P3-1 (a refused
-   Open's toast still says "that reply").
+   #420's P3-1, a refused Open's toast naming a reply, is fixed
+   ([#421](https://github.com/okeylanders/prose-minion-vscode/pull/421)).
 2. **A 2.17.x patch: the High follow-up.** Turning About you off during an
    import can keep sending the writer bio (tabs review, item 0).
 3. **2.19, the next round:** #72 the tab reloads on a sync (decided), #75
