@@ -151,6 +151,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| 76 | An applied file edit's card says "Save the file to keep the change" instead of "The file is not saved yet", which stays on screen after the writer saves | Low to Medium | Small: three strings in the shared words table, and the tests that quote them. Okey, 2026-12-08. **Filed with leans S1–S3:** reword, don't detect (core hears no save, and detection has its own edge cases). Open: 2.18 (lean, like #421) or 2.19. | [save reminder](feature-workshop-file-edit-save-reminder/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
