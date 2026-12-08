@@ -1147,6 +1147,10 @@ export class WorkshopSessionPersistenceCoordinator {
    * nothing to keep. A failed write aborts the Open, and the room stays.
    */
   private async keepDisplacedRoom(incoming: WorkshopPersistedSessionV2): Promise<void> {
+    // A named session whose every edit is written has nothing to keep: its file holds the room.
+    if (this.activeNamedSessionId && !this.localWorkPending) {
+      return;
+    }
     const local = await this.capture(this.identity);
     if (!workshopRoomHoldsWork(local) || hasSameWorkshopRecoveryContent(local, incoming) || this.recoveryCopy.holds(local)) {
       return;

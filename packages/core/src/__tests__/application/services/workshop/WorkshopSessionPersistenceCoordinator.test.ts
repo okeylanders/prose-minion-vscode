@@ -188,7 +188,9 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
       renameNamed: jest.fn(),
       duplicateNamed: jest.fn(),
       deleteNamed: jest.fn(),
-      resolveRevealPath: jest.fn()
+      resolveRevealPath: jest.fn(),
+      classifyRoomContents: jest.fn(async () => 'unsaved'),
+      keepClosedRoom: jest.fn(async () => 'kept-room')
     } as unknown as jest.Mocked<WorkshopSessionStore>;
     log = {
       appendLine: jest.fn(),
