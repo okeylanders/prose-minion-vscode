@@ -1,7 +1,7 @@
 # Feature #74: Opening a Saved Session Never Loses an Unsaved Room
 
 **Date Identified:** 2026-12-07
-**Status:** Bug, not started. U1–U4 below are Ada's leans, waiting on Okey. Small to medium; no ADR needed if U1 reuses #70's route.
+**Status:** Bug, **decided for 2.18** (Okey, 2026-12-08: "yes on 74", U1–U4 as written). [Kickoff written](kickoff.md), not yet started; branch `fix/74-open-keeps-unsaved-room`, listed in the release review queue. Small to medium; an addendum to ADR 2026-11-25, no new ADR.
 **Priority:** High (it loses the writer's work, and 2.18 adds two more doors to it: the To-dos and Reactions tabs)
 **Origin:** Okey, 2026-12-07: "If I'm in an unsaved session and I click on Todos in the dropdown and then click open message it drops the current session and loads the new session in its tab. The unsaved session just goes away without a recovery option - it's not even listed in the unsaved sessions."
 
@@ -15,7 +15,7 @@
 - **The sidebar's Recent Saved Sessions** reveals the tab that holds the session or opens a new one (`WorkshopPanelProvider.openRecentSession`). It never replaces a room.
 - **A persona's saved-session link** (#70, in 2.18) is `WORKSHOP_OPEN_SAVED_SESSION`, handled by `WorkshopSavedSessionOpenHandler`. It uses this room only if this room *is* that session, otherwise the tab that holds it, otherwise a new tab, and it lands on the message there (`WORKSHOP_LAND_ON_TURN`).
 
-## Idea (Ada's leans)
+## Decisions (Okey, 2026-12-08: Ada's leans, taken)
 
 | # | Question | Lean |
 |---|---|---|
