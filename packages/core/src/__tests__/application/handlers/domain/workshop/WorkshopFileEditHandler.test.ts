@@ -45,7 +45,7 @@ const landedAll = (staged: StagedFileEdit): FileEditApplyOutcome => ({
   })),
   revealed: true,
   document: { uri: `file:///ws/${URI_SENTINEL}/characters/alice.md`, version: 2 },
-  message: 'Applied. The file is not saved yet.'
+  message: 'Applied in the editor. Save the file to keep the change.'
 });
 
 async function roomWithCards(frames: string[] = [fileEditFrame()]) {
@@ -118,7 +118,7 @@ describe('Apply: the claim, the checkpoint and the outcome', () => {
     expect(options.review).toBe('direct');
     expect(fixture.card()).toMatchObject({ state: 'applied', outcomes: ['landed'], landed: [{ operation: 0, versionAfter: 2 }] });
     expect(fixture.results()).toEqual([expect.objectContaining({
-      requestId: 'r1', roomRevision: generation, answer: 'settled', state: 'applied', message: 'Applied. The file is not saved yet.'
+      requestId: 'r1', roomRevision: generation, answer: 'settled', state: 'applied', message: 'Applied in the editor. Save the file to keep the change.'
     })]);
     expect(fixture.effects.markDirty).toHaveBeenCalled();
   });

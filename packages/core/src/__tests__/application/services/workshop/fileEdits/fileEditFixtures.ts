@@ -145,7 +145,7 @@ export function fakeFileEditApply(answer?: (staged: StagedFileEdit, options: Fil
         operations: staged.operations.map((_, index) => ({ index, outcome: 'landed' as const })),
         landed: staged.operations.map((_, index) => ({ operation: index, beforeSha256: 'b'.repeat(64), afterSha256: 'c'.repeat(64) })),
         revealed: false,
-        message: 'Applied. The file is not saved yet.'
+        message: 'Applied in the editor. Save the file to keep the change.'
       };
     },
     async preview(staged) {
