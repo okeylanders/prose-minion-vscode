@@ -1,7 +1,7 @@
 # Feature #76: "Applied" Asks the Writer to Save, Instead of Saying "Not Saved Yet"
 
 **Date Identified:** 2026-12-08
-**Status:** Idea, filed with leans (S1–S3). Not decided, not scheduled. Small (three strings and the tests that quote them); no ADR.
+**Status:** **Words decided** (Okey, 2026-12-08: "I agree with your proposed words"): S1–S3 as written. The release is open (lean: 2.18, like #421). Not started. Small (three strings and the tests that quote them); no ADR.
 **Priority:** Low to Medium (Okey sees it in daily use)
 **Origin:** Okey, 2026-12-08, with a screenshot of an applied card on `Drafts/chapter-5.9.md`: "The message here says '... not saved yet' even after I save the file. It doesn't have to detect, we could just change the message: be sure to save the open file. That'd be simple. Unless detection is really easy."
 
@@ -29,7 +29,7 @@ Telling the card the file was saved would need:
 
 That's a small feature with its own edge cases, for one sentence. The wording change gives the writer the same help without any of it.
 
-## Leans (Ada's, for Okey to decide)
+## Leans S1–S3 (Ada's; decided by Okey, 2026-12-08)
 
 | # | Question | Lean |
 |---|---|---|
