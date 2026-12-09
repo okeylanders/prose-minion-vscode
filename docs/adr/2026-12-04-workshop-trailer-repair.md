@@ -988,6 +988,8 @@ stamped), never from the frame.
 
 ### N3. The setting (R5)
 
+*Amended by [N13](#n13-amendment-2026-12-09-the-setting-is-an-optional-instruction-set): the setting is now the optional-instruction table's `nextPrompt` entry, `proseMinion.workshop.instructions.nextPrompt`.*
+
 `proseMinion.workshop.nextPrompt.suggestions`, a boolean, **on by
 default**. Only an explicit `false` is off, read live, as
 `workshop.reactions.personas` is.
@@ -1114,6 +1116,17 @@ transcript's catch-up and the persona's frames carry nothing of it.
 The reply's turn id, the side's counts and closed reasons
 (`Workshop next prompt: {"kept":1,"dropped":[]}`), never the suggestion's
 text. The webview logs nothing of it.
+
+### N13. Amendment 2026-12-09: the setting is an optional instruction set
+
+[ADR 2026-12-09 D9](2026-12-09-workshop-drawings.md#d9-amendment-okey-2026-12-09-next-prompt-is-the-tables-second-entry) (Okey; the D9 epic) amends N3. The behavior is unchanged; its home moves into `WORKSHOP_OPTIONAL_INSTRUCTIONS` as the `nextPrompt` entry:
+
+- **The setting** is `proseMinion.workshop.instructions.nextPrompt`, a boolean, on by default; the old key leaves the manifest with no migration (no released build has it).
+- **The prompt section** is the entry's `onPaths`, added by the assembly's walk of the table; the system-message rebuild comes from the table's one read per entry.
+- **Off adds one line** (`next-prompt-off.md`): suggestions exist, and the writer can turn them on under Conversation settings → Advanced → Next prompt suggestions. A persona still writes no suggestion while off.
+- **Off still drops a stray frame** as `off`, counted, and **still hides the ghost** (N6), both from the table's state.
+- **The row** is the Advanced tab's, drawn by the table's row component.
+- The ghost, Tab and Escape (N7–N9) are untouched.
 
 ### Slices
 
