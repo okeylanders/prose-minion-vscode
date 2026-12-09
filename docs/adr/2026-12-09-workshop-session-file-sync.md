@@ -1,6 +1,6 @@
 # ADR 2026-12-09 — A Workshop tab follows its session file on disk
 
-**Status** Accepted for the 2.19 Workshop tabs and session files epic (lane B, slice 2). Okey decided W1–W9 on 2026-12-07 ("go with your leans"); this ADR says how they are built. W9 (the excerpt's chapter file) is a later slice. [#72 note](../../.todo/features/feature-workshop-tab-reloads-changed-session/README.md) · [Epic](../../.todo/epics/epic-workshop-tab-sync-2026-12-09/README.md)
+**Status** Accepted for the 2.19 Workshop tabs and session files epic (lane B, slice 2), revised after [Astra's design review](../pr-reviews/2026-12-09-pr-430-astra-58cc818e.md) (the clean test, removal as a transition, Save again under the lock). Okey decided W1–W9 on 2026-12-07 ("go with your leans"); this ADR says how they are built. W9 (the excerpt's chapter file) is a later slice. [#72 note](../../.todo/features/feature-workshop-tab-reloads-changed-session/README.md) · [Epic](../../.todo/epics/epic-workshop-tab-sync-2026-12-09/README.md)
 
 **Scope** A tab's session file is its named session's file, or its rolling slot (`current.json`, `current-<roomId>.json`) when the room is unnamed (W1, W6). A git pull, another window or another app can rewrite it while the tab is open. Today the tab finds out only when it saves: the save's compare-and-swap refuses, and the work lands in "<title> (local recovery)" while the tab goes on showing the old room. This ADR adds a watcher, a check at send and at load, and a host-started reload through the room-replacement transaction. It amends [ADR 2026-11-25](2026-11-25-workshop-tabs.md) (D7 points here) and leans on [ADR 2026-11-19](2026-11-19-workshop-persona-tools.md) D6a–D6e for the named-session lock.
 
@@ -40,11 +40,18 @@ export interface FileWatcher {
 - **Rolling:** the slot's bytes against the store's expected revision (`rollingRevisions`), the value the rolling write's claim checks.
 - **Named:** the file's bytes against a named revision the store records beside it. That is the SHA-256 of the bytes it last read or wrote for the tab's session, set in the steps that set the accepted checkpoint. Equal means unchanged. Different bytes are then decoded and compared with the accepted checkpoint by `hasSameWorkshopCheckpoint`, the save's own equality. Equal content (another window wrote what this tab holds) adopts the new revision and is unchanged.
 - **The check runs on the session-operation queue, after the autosave queue drains.** A write in flight finishes and records its revision first, so the tab's own write never reads as a change. An autosave scheduled after the check waits for it.
-- **"Missing" is decided under the lock** (W7). For a named session that is the store's `decideMissing`, after the debounce and never from a `deleted` event. For a rolling slot, it means the slot's file is absent and its claim reads `none`. A held lock or claim reads `busy` and is checked again on the next change, at send or at load. Busy never reads as changed or missing.
+- **Removed is a transition: a file the tab read or wrote, now gone** (W7).
+  - A named session the tab has accepted is removed only when the store's `decideMissing` says missing under the lock, after the debounce and never from a `deleted` event.
+  - A rolling slot is removed only when its expected revision names bytes (the tab read or wrote the file) and the file is now absent with its claim reading `none`.
+  - **Expected absence is unchanged.** A fresh Branch's slot, or a first room's before its first write, expects absence; finding none is no change. Its first load and send go through.
+  - A held lock or claim reads `busy` and is checked again on the next change, at send or at load. Busy never reads as changed or removed.
 
 ### D4. A clean tab reloads on its own (W3)
 
-- **Clean** means no local work and no write pending once the autosave queue has drained (`!localWorkPending && !hasPendingWrite()`).
+- **Clean** means everything the room holds is in the file it follows, once the autosave queue has drained. That is, every committed revision was written there (`writtenRevision >= dirtyRevision`), with no unwritten Branch (`unwrittenBranch()`) and no protected checkpoint (`currentCheckpointError`).
+  - It is not `localWorkPending`. That flag means "work not in a named file", so it stays set on a fully autosaved unnamed room. Read as dirty, such a room would ask where it should follow disk.
+  - A named room's pending rolling mirror doesn't make it dirty: the mirror is the slot, not the file the room follows.
+  - A refused or failed write leaves its revision unwritten, so the room is dirty and asks (D5).
 - **The reload is a room replacement** through the coordinator's transaction, as Open is. A named session goes through `promoteNamedSession`. A rolling slot follows activation's restore rule (`initializeOnce`): the slot locates the session, and its named checkpoint, when there is one, owns the truth. Each opens a fresh room instance, as reopening a named session does (held results dropped, Earlier Turns reset).
 - **The writer sees one quiet line:** "Reloaded: this session changed on disk."
 - **The composer and a widget draft are untouched.** A reload is a session-state post; nothing clears or seeds the composer. The webview notes the top visible turn before it applies a reload and lands on it through the wrapped turn jump when the new room holds it. Otherwise it stays at the end.
@@ -69,7 +76,10 @@ export interface FileWatcher {
 
 The banner reads "This session's file was removed on disk." Two choices:
 
-- **Save again** writes the room back as the same session. A named session is created again with its own id through the store's non-overwriting create. A rolling slot is written expecting absence.
+- **Save again** writes the room back as the same session, at the one place that session's file was. Two windows can choose it at once, so nothing else may become that file.
+  - **A named session** is published at its own recorded file name (the store's immutable path for the id) under `WorkshopNamedSessionLock` on that name. Absence is checked again under the lock (`decideMissing`), and the publish is a rename that never overwrites. There is no collision fallback to another name: `saveNamed`'s slug-and-retry would let two windows create two files for one id, which lookup then refuses as ambiguous.
+  - **A rolling slot** is written expecting absence, under the slot's claim (D3c's write).
+  - **The window that loses either race** finds the file present and reads it as D4 or D5, never as a second copy.
 - **Close** closes the tab through a close port the panel provider hands the room's handler (new, as `openSavedWorkshopSession` is handed in). A named room's rolling slot already holds its mirror. An unnamed room is first kept as an Unsaved Session (`keepClosedRoom`). The room is never lost.
 
 Nothing recreates the file or closes the tab on its own. A delete followed by a recreate within the debounce reads as D4 or D5, never as removed.
@@ -115,5 +125,8 @@ Logs carry the room's session id, the file's kind (`named`, `rolling`), the chan
 - A run in progress is never interrupted. The banner follows its commit.
 - With no event at all, a send after an outside change is refused with the draft returned, and then the tab reloads or asks.
 - A deleted file asks and is never recreated. A delete-then-recreate within the debounce reloads.
+- A fully autosaved unnamed tab (edit, a successful autosave, then an outside change) reloads; it does not ask.
+- A fresh Branch's first load and first send find no slot file and go through; a formerly written slot that disappears asks.
+- Two windows choosing Save again for the same missing named session leave one file for the id; the second reads it as changed or unchanged.
 - The backfill's index write and its lock reload nothing.
 - Logs name no title or path.
