@@ -125,6 +125,13 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
     ]);
   });
 
+  it('refuses an invalid generation preference before spending a call', async () => {
+    const { handler, generateMenu, posted } = build();
+    await handler.handleGenerate(generateMessage({ mode: 'full', writeDictionaryFirst: 'false' as never }));
+    expect(generateMenu).not.toHaveBeenCalled();
+    expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)[0].payload.ok).toBe(false);
+  });
+
   it('returns the menu under the request token', async () => {
     const { handler, posted, generateMenu } = build();
     await handler.handleGenerate(generateMessage());
@@ -139,6 +146,7 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
     }));
     expect(generateMenu).toHaveBeenCalledWith(expect.objectContaining({
       writerInstructions: 'Keep it private.',
+      writeDictionaryFirst: true,
       sourceMaterials: [],
       onToken: expect.any(Function),
       signal: expect.any(AbortSignal)
@@ -192,6 +200,37 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
       completionTokens: 1_750,
       outputTokenLimit: PROMPT_BUDGETS.workshopWidgets.gestureOutputTokens
     }));
+  });
+
+  it.each([true, false])('announces all stages for a short response (write dictionary first = %s)', async writeDictionaryFirst => {
+    const generateMenu = jest.fn(async (request: { onToken: (chunk: string) => void }) => {
+      request.onToken('===GESTURE_DICT');
+      request.onToken('IONARY_V1===scan===GESTURE_MENU_V1===');
+      return { dictionaryMarkdown: writeDictionaryFirst ? 'scan' : '', menu };
+    });
+    const { handler, posted } = build({ generateMenu });
+    await handler.handleGenerate(generateMessage({ mode: 'full', writeDictionaryFirst }));
+    const progress = posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_GENERATION_PROGRESS).map(message => message.payload);
+    expect(progress.map(event => event.stage)).toEqual(writeDictionaryFirst
+      ? ['requesting', 'dictionary', 'menu', 'validating']
+      : ['requesting', 'menu', 'checking-alternatives']);
+    expect(new Set(progress.map(event => event.outputTokenLimit))).toEqual(new Set([writeDictionaryFirst
+      ? PROMPT_BUDGETS.workshopWidgets.gestureOutputTokens : PROMPT_BUDGETS.workshopWidgets.gestureMenuOnlyOutputTokens]));
+    expect(generateMenu).toHaveBeenCalledWith(expect.objectContaining({ writeDictionaryFirst }));
+    expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)[0].payload).toMatchObject({
+      ok: true, dictionaryMarkdown: writeDictionaryFirst ? 'scan' : '', menu
+    });
+  });
+
+  it.each([true, false])('reports a failed call without private logs (write dictionary first = %s)', async writeDictionaryFirst => {
+    const privateText = 'unpublished text from a model failure in /private/recovery/file.json';
+    const { handler, posted, appendLine } = build({ generateMenu: jest.fn().mockRejectedValue(new Error(privateText)) });
+    await handler.handleGenerate(generateMessage({ mode: 'full', writeDictionaryFirst, token: 'untrusted/token/path' }));
+    const result = posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)[0].payload;
+    expect(result.ok).toBe(false);
+    expect(result).not.toHaveProperty('dictionaryMarkdown');
+    expect(result).not.toHaveProperty('menu');
+    expect(JSON.stringify(appendLine.mock.calls)).not.toMatch(/unpublished|private\/recovery|untrusted/);
   });
 
   it('resolves selected excerpt and context ids to current host-owned source bodies', async () => {
@@ -303,10 +342,10 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
   });
 
   it('returns a recovered dictionary without selectable menu state when menu parsing fails', async () => {
-    const { handler, posted } = build({
+    const { handler, posted, appendLine } = build({
       generateMenu: jest.fn().mockResolvedValue({
         dictionaryMarkdown: '# Gesture Dictionary\n\nThe scan survived.',
-        menuError: 'The alternatives menu was malformed.',
+        menuError: 'The alternatives menu was malformed. Recovery file: /private/failure.json',
         truncated: true
       })
     });
@@ -322,6 +361,7 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
       })
     );
     expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)[0].payload.menu).toBeUndefined();
+    expect(JSON.stringify(appendLine.mock.calls)).not.toMatch(/survived|private|malformed/);
   });
 
   it('reports generation failures as a typed result, not a crash', async () => {
@@ -366,7 +406,7 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
     expect(results).toHaveLength(1);
     expect(results[0].payload.token).toBe('tok-new');
     expect(appendLine).toHaveBeenCalledWith(expect.stringContaining(
-      'token tok-old, reason=superseded'
+      'Gesture generation cancelled (reason=superseded)'
     ));
     expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_GENERATION_PROGRESS)
       .map((message) => message.payload))
@@ -415,7 +455,7 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
     expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)).toHaveLength(0);
   });
 
-  it('merges fresh stateless additions without disturbing the existing options', async () => {
+  it.each([undefined, '', draft().dictionaryMarkdown])('merges fresh additions with the on-screen dictionary %j', async dictionaryMarkdown => {
     const additions = menu.map((group, index) => ({
       heading: group.heading,
       options: [
@@ -432,19 +472,22 @@ describe('WorkshopGesturePlaygroundHandler — generate', () => {
 
     await handler.handleGenerate(generateMessage({
       mode: 'more',
-      dictionaryMarkdown: draft().dictionaryMarkdown,
+      dictionaryMarkdown,
       menu
     }));
 
+    expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_GENERATION_PROGRESS).map(message => message.payload.stage))
+      .toEqual(['requesting', 'menu', 'checking-alternatives']);
     expect(generateMenu).not.toHaveBeenCalled();
     expect(generateMore).toHaveBeenCalledWith(expect.objectContaining({
-      dictionaryMarkdown: draft().dictionaryMarkdown,
+      dictionaryMarkdown,
       menu
     }));
     expect(posted(MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT)[0].payload)
       .toEqual(expect.objectContaining({
         ok: true,
         mode: 'more',
+        dictionaryMarkdown: dictionaryMarkdown ?? '',
         menu: menu.map((group, index) => ({
           heading: group.heading,
           options: [

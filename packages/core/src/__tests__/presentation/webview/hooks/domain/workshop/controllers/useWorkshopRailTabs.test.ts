@@ -256,6 +256,31 @@ describe('useWorkshopRailTabs', () => {
     });
   });
 
+  describe('Searched rows on the Material badge (ADR 2026-11-03 D11)', () => {
+    it('badges a search that lands while Material is hidden, and clears on selecting it', () => {
+      const { result, rerender } = renderTabs({ initialTab: 'notes', searchedTurnIds: ['t1'] });
+      expect(result.current.unseenMaterialCount).toBe(0);
+      rerender({ todos: [], roomKey: 'room:1', searchedTurnIds: ['t1', 't2'] });
+      expect(result.current.unseenMaterialCount).toBe(1);
+      act(() => result.current.selectTab('material'));
+      expect(result.current.unseenMaterialCount).toBe(0);
+    });
+
+    it('badges a search that lands while the rail is collapsed', () => {
+      const { result, rerender } = renderTabs({ railHidden: true, searchedTurnIds: [] });
+      rerender({ todos: [], roomKey: 'room:1', railHidden: true, searchedTurnIds: ['t1'] });
+      expect(result.current.unseenMaterialCount).toBe(1);
+    });
+
+    it('never badges the searches a replaced room brings in, nor a chat-target change', () => {
+      const { result, rerender } = renderTabs({ initialTab: 'notes', roomKey: 'pending', searchedTurnIds: [] });
+      rerender({ todos: [], roomKey: 'room:4', searchedTurnIds: ['t1', 't2'] });
+      expect(result.current.unseenMaterialCount).toBe(0);
+      rerender({ todos: [], roomKey: 'room:4', readInKey: 'margot', searchedTurnIds: ['t1', 't2'] });
+      expect(result.current.unseenMaterialCount).toBe(0);
+    });
+  });
+
   describe('bookmarks on the Notes badge (Slice 5)', () => {
     it('badges a bookmark set while Notes is hidden, beside the to-dos, and clears on selecting Notes', () => {
       const { result, rerender } = renderTabs({ todos: [todo('a')], bookmarks: [bookmark('bookmark-1-1')] });

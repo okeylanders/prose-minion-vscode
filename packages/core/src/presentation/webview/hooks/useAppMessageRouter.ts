@@ -17,6 +17,8 @@ import { useMessageRouter, MessageHandlerMap } from './useMessageRouter';
 
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from './domain/useWorkshopSessions';
 import { UseAnalysisReturn } from './domain/useAnalysis';
+import type { UseCadenceReturn } from './domain/useCadence';
+import type { UseScansionReportReturn } from './domain/useScansionReport';
 import { UseMetricsReturn } from './domain/useMetrics';
 import { UseDictionaryReturn } from './domain/useDictionary';
 import { UseDictionaryHistoryReturn } from './domain/useDictionaryHistory';
@@ -43,6 +45,9 @@ export interface AppMessageRouterDeps {
   recentSessions: RecentWorkshopSessions;
   unsavedSessions: UnsavedWorkshopSessions;
   metrics: UseMetricsReturn;
+  cadence: UseCadenceReturn;
+  /** The Cadence tab's Scansion Report; absent in surfaces without it. */
+  scansion?: Pick<UseScansionReportReturn, 'handleStarted'>;
   dictionary: UseDictionaryReturn;
   dictionaryHistory: UseDictionaryHistoryReturn;
   context: UseContextReturn;
@@ -71,7 +76,7 @@ export interface AppMessageRouterDeps {
  */
 export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandlerMap => {
   const {
-    analysis, metrics, dictionary, dictionaryHistory, context, search, passageSearch, settings, selection,
+    analysis, metrics, cadence, scansion, dictionary, dictionaryHistory, context, search, passageSearch, settings, selection,
     publishingSettings, wordSearchSettings, wordFrequencySettings, tokensSettings,
     themeSettings, tokenTracking, contextPathsSettings, contextPathsSuggestion, modelsSettings, accountBalance,
     setActiveTab, setError,
@@ -80,12 +85,21 @@ export const buildAppMessageRoutes = (deps: AppMessageRouterDeps): MessageHandle
   return {
     [MessageType.RECENT_WORKSHOP_SESSIONS_RESULT]: deps.recentSessions.receive,
     [MessageType.UNSAVED_WORKSHOP_SESSIONS_RESULT]: deps.unsavedSessions.receive,
+    [MessageType.ASSISTANT_EXCERPT_FILE_REPLY]: msg => selection.filePicker.handleReply(msg),
+    [MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT]: msg => selection.handleFoundSource(msg),
     [MessageType.SELECTION_UPDATED]: (msg) => selection.handleSelectionUpdated(msg, setActiveTab),
     [MessageType.SELECTION_DATA]: (msg) => selection.handleSelectionData(msg, setActiveTab, context.setContextText),
     [MessageType.ANALYSIS_RESULT]: (msg) => {
       analysis.handleAnalysisResult(msg);
       setError(''); // Clear error on success
     },
+    [MessageType.CADENCE_SCANSION_STARTED]: (msg) => scansion?.handleStarted(msg),
+    [MessageType.CADENCE_SOURCE]: cadence.handleSource,
+    [MessageType.CADENCE_MEASURE_RESULT]: cadence.handleMeasureResult,
+    [MessageType.CADENCE_ACTION_RESULT]: cadence.handleActionResult,
+    [MessageType.CADENCE_LISTEN_ESTIMATE]: cadence.handleListenEstimate,
+    [MessageType.CADENCE_LISTEN_PROGRESS]: cadence.handleListenProgress,
+    [MessageType.CADENCE_LISTEN_RESULT]: cadence.handleListenResult,
     [MessageType.METRICS_RESULT]: (msg) => {
       metrics.handleMetricsResult(msg);
       setError(''); // Clear error on success

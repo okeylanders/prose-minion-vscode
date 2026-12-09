@@ -42,6 +42,13 @@ import {
   sourceFile
 } from '@/__tests__/infrastructure/api/services/search/passage/passageSearchFixtures';
 
+afterEach(() => { jest.useRealTimers(); });
+
+async function afterBackoff<T>(running: Promise<T>): Promise<T> {
+  await jest.runAllTimersAsync();
+  return running;
+}
+
 const USAGE = { promptTokens: 100, completionTokens: 20, totalTokens: 120, costUsd: 0.001 };
 const bounds = PROMPT_BUDGETS.passageSearch;
 
@@ -230,7 +237,7 @@ describe('PassageSearchService.run', () => {
     expect((await planOf(service, { organize: true })).planKey).not.toBe(original.planKey);
     await service.run(original);
     expect(runInitial).toHaveBeenCalledTimes(3);
-    for (const [request] of runInitial.mock.calls) expect(request.options).toMatchObject(initial);
+    for (const [request] of runInitial.mock.calls) {expect(request.options).toMatchObject(initial);}
     expect(organizer.organize).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       completion: initial
     }));
@@ -285,10 +292,12 @@ describe('PassageSearchService.run', () => {
   });
 
   it('counts a failed call and goes on: a provider error, an unreadable reply', async () => {
-    const { service, runInitial } = createService([new Error('503 from /secret/path'), { content: 'I could not find any.' }, GLANCED]);
-    const result = await service.run(await planOf(service));
-    expect(runInitial).toHaveBeenCalledTimes(3);
-    expect(result.calls).toEqual({ planned: 3, answered: 1, failed: 2, cut: 0, cancelled: 0, unsent: 0, tooLarge: 0, dispatched: 3 });
+    jest.useFakeTimers();
+    const unreadable = { content: 'I could not find any.' };
+    const { service, runInitial } = createService([new Error('503 from /secret/path'), unreadable, unreadable, GLANCED]);
+    const result = await afterBackoff(service.run(await planOf(service)));
+    expect(runInitial).toHaveBeenCalledTimes(4);
+    expect(result.calls).toEqual({ planned: 3, answered: 1, failed: 2, cut: 0, cancelled: 0, unsent: 0, tooLarge: 0, dispatched: 4 });
     // A file whose only call failed was not searched, whatever it holds.
     expect(result.files.planned.map((file) => file.searched)).toEqual(['none', 'none', 'full']);
     expect(result.ended).toBe('complete');
@@ -396,14 +405,15 @@ describe('PassageSearchService.run', () => {
     });
 
     it('counts only the provider\'s failures: an unreadable reply neither adds to the streak nor ends it', async () => {
+      jest.useFakeTimers();
       const unreadable = { content: 'I found nothing.' };
-      const all = createService([unreadable, unreadable, unreadable, unreadable, unreadable, unreadable, unreadable, unreadable, unreadable]);
-      expect((await all.service.run(await planOf(all.service, { files: MANY }))).ended).toBe('complete');
-      const mixed = createService([refused(), refused(), refused(), refused(), unreadable, refused(), NONE, NONE, NONE]);
-      const result = await mixed.service.run(await planOf(mixed.service, { files: MANY }));
-      expect(mixed.runInitial).toHaveBeenCalledTimes(6);
+      const all = createService(Array.from({ length: MANY.length * 2 }, () => unreadable));
+      expect((await afterBackoff(all.service.run(await planOf(all.service, { files: MANY })))).ended).toBe('complete');
+      const mixed = createService([refused(), refused(), refused(), refused(), unreadable, unreadable, refused(), NONE, NONE, NONE]);
+      const result = await afterBackoff(mixed.service.run(await planOf(mixed.service, { files: MANY })));
+      expect(mixed.runInitial).toHaveBeenCalledTimes(7);
       expect(result.ended).toBe('provider-failed');
-      expect(result.calls).toEqual({ planned: 9, answered: 0, failed: 6, cut: 0, cancelled: 0, unsent: 3, tooLarge: 0, dispatched: 6 });
+      expect(result.calls).toEqual({ planned: 9, answered: 0, failed: 6, cut: 0, cancelled: 0, unsent: 3, tooLarge: 0, dispatched: 7 });
     });
   });
 
@@ -507,13 +517,15 @@ describe('PassageSearchService.run', () => {
 
   describe('logs (D22)', () => {
     it('carry counts and fault kinds only: never the question, a quote, a note, a label or a path', async () => {
+      jest.useFakeTimers();
       const { service, log } = createService([
         reply({ quote: 'took a watch out of its waistcoat-pocket', note: 'A secret note.', label: 'secret label' }, { quote: 'nowhere in the text' }),
         new Error('ENOENT /book/chapters/2.md'),
+        { content: 'not json', finishReason: 'stop' },
         { content: 'not json', finishReason: 'stop' }
       ], { facts: new Error('offline at /book/chapters/1.md') });
       const plan = await planOf(service);
-      await service.run(plan);
+      await afterBackoff(service.run(plan));
       const lines = log.appendLine.mock.calls.map(([line]) => String(line));
       expect(lines.length).toBeGreaterThanOrEqual(2);
       expect(lines.some((line) => line.startsWith('[PassageSearch] Plan:'))).toBe(true);
@@ -526,4 +538,123 @@ describe('PassageSearchService.run', () => {
       expect(logged).toContain('unparseable 1');
     });
   });
+});
+
+describe('automatic read retries', () => {
+  const ONE = FILES.slice(0, 1);
+  beforeEach(() => { jest.useFakeTimers(); });
+
+  it('waits the full Retry-After at the ceiling, then counts the unknown 429 and the metered answer', async () => {
+    const seconds = bounds.retryMaxWaitMs / 1000;
+    const host = createService([new AgentRunUnavailableError('rate-limited', undefined, seconds), TOOK]);
+    const running = host.service.run(await planOf(host.service, { files: ONE }));
+    await jest.advanceTimersByTimeAsync(bounds.retryMaxWaitMs - 1);
+    expect(host.runInitial).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    const result = await running;
+    expect(result).toMatchObject({ ended: 'complete', requests: 2, calls: { planned: 1, answered: 1, dispatched: 2 },
+      reads: [{ outcome: 'answered', admitted: true, cut: false }], usage: { totalTokens: 120, requestCount: 2 } });
+    expect(result.usage).not.toHaveProperty('costUsd');
+    expect(host.log.appendLine.mock.calls.flat().join('\n')).toContain('1 retries, waits rate-limited 1');
+  });
+
+  it('leaves queued work unsent when the provider will admit nothing within the ceiling', async () => {
+    const host = createService([new AgentRunUnavailableError('rate-limited', undefined, bounds.retryMaxWaitMs / 1000 + 1)]);
+    const result = await host.service.run(await planOf(host.service));
+    expect(host.runInitial).toHaveBeenCalledTimes(1);
+    expect(result.calls).toMatchObject({ planned: 3, failed: 1, unsent: 2, dispatched: 1 });
+    expect(result.files.planned.map(f => f.reasons)).toEqual(Array(3).fill({ 'rate-limited': 1 }));
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('backs off exponentially, counts attempts once each and fails only the exhausted chunk', async () => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      const failure = new AgentRunUnavailableError('provider-unavailable');
+      const host = createService([failure, failure, failure, NONE]);
+      const running = host.service.run(await planOf(host.service, { files: FILES.slice(0, 2) }));
+      await jest.advanceTimersByTimeAsync(bounds.retryBaseMs - 1);
+      expect(host.runInitial).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(bounds.retryBaseMs * 2);
+      expect(host.runInitial).toHaveBeenCalledTimes(2);
+      await jest.advanceTimersByTimeAsync(1);
+      const result = await running;
+      expect(result.calls).toEqual({ planned: 2, answered: 1, failed: 1, cancelled: 0, unsent: 0, tooLarge: 0, cut: 0, dispatched: 4 });
+      expect(result.files.planned[0]).toMatchObject({ searched: 'none', chunks: { admitted: 1 }, reasons: { 'provider-unavailable': 1 } });
+      expect(result.usage).toMatchObject({ requestCount: 4, totalTokens: 120 });
+      expect(result.requests).toBe(4);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it.each(['no json', '{"other":true}'])('retries the unreadable reply %s once at zero temperature', async content => {
+    const host = createService([{ content }, NONE]);
+    const result = await afterBackoff(host.service.run(await planOf(host.service, { files: ONE })));
+    expect(host.runInitial.mock.calls.map(([request]) => request.options.temperature)).toEqual([0, 0]);
+    expect(result.calls).toMatchObject({ answered: 1, failed: 0, dispatched: 2 });
+    expect(result.usage).toMatchObject({ requestCount: 2, totalTokens: 240, costUsd: 0.002 });
+  });
+
+  it.each([
+    ['too-long', { content: ' '.repeat(bounds.responseCharacters + 1) }, 'unreadable-reply'],
+    ['credits', new AgentRunUnavailableError('insufficient-credits'), 'provider-error'],
+    ['authentication', new AgentRunUnavailableError('authentication'), 'provider-error'],
+    ['token budget', new AgentRunUnavailableError('token-budget-exceeded'), 'provider-error']
+  ] as const)('ends the read on %s without a retry', async (_kind, response, reason) => {
+    const host = createService([response, NONE]);
+    const result = await host.service.run(await planOf(host.service, { files: ONE }));
+    expect(result).toMatchObject({ requests: 1, calls: { planned: 1, failed: 1, dispatched: 1 }, reads: [{ outcome: 'failed', reason }] });
+    expect(host.runInitial).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops during backoff as unsent, while preserving the already dispatched attempt', async () => {
+    const host = createService([new AgentRunUnavailableError('provider-unavailable'), TOOK]);
+    const stop = new AbortController();
+    const running = host.service.run(await planOf(host.service, { files: ONE }), { signal: stop.signal });
+    await jest.advanceTimersByTimeAsync(1);
+    expect(host.runInitial).toHaveBeenCalledTimes(1);
+    stop.abort();
+    const result = await running;
+    expect(result).toMatchObject({ ended: 'stopped', requests: 1, calls: { unsent: 1, cancelled: 0, failed: 0, dispatched: 1 },
+      reads: [{ outcome: 'unsent', reason: 'stopped', admitted: true }] });
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('retiring the captured key wakes backoff even when a new transport is available immediately', async () => {
+    const host = createService([new AgentRunUnavailableError('rate-limited', undefined, 10), TOOK]);
+    const old = new AbortController();
+    let transport = old;
+    Object.defineProperty(host.engine, 'providerDetached', { get: () => transport.signal });
+    const running = host.service.run(await planOf(host.service, { files: ONE }));
+    await jest.advanceTimersByTimeAsync(1);
+    transport = new AbortController();
+    old.abort();
+    const result = await running;
+    expect(host.runInitial).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ended: 'key-changed', calls: { unsent: 1 }, reads: [{ reason: 'not-sent' }] });
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+it('counts exhausted transient chunks toward the streak once each and recovered chunks as answers', async () => {
+  jest.useFakeTimers();
+  const files = Array.from({ length: bounds.failureStreak + 1 }, (_unused, i) => sourceFile(`chapters/${i}.md`, RABBIT_CHAPTER));
+  const error = new AgentRunUnavailableError('provider-unavailable');
+  const recovered = createService(files.flatMap(() => [error, NONE]));
+  const complete = await afterBackoff(recovered.service.run(await planOf(recovered.service, { files })));
+  expect(complete).toMatchObject({ ended: 'complete', calls: { planned: files.length, failed: 0, answered: files.length, dispatched: files.length * 2 } });
+
+  const attempts = (bounds.retryAttempts + 1) * bounds.failureStreak;
+  const exhausted = createService(Array(attempts).fill(error));
+  const failed = await afterBackoff(exhausted.service.run(await planOf(exhausted.service, { files })));
+  expect(failed).toMatchObject({ ended: 'provider-failed', requests: attempts, calls: { planned: files.length, answered: 0, failed: bounds.failureStreak, unsent: 1, dispatched: attempts } });
+});
+
+it('honors an excessive Retry-After for the priced inline organizing pass as well', async () => {
+  const organizer = organizerOf();
+  const host = createService([TOOK, new AgentRunUnavailableError('rate-limited', undefined, bounds.retryMaxWaitMs / 1000 + 1)], { organizer });
+  const result = await host.service.run(await planOf(host.service, { organize: true }));
+  expect(result).toMatchObject({ requests: 2, calls: { answered: 1, failed: 1, unsent: 1 }, analysisMissing: 'failed' });
+  expect(organizer.organize).not.toHaveBeenCalled();
 });

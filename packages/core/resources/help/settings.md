@@ -48,6 +48,12 @@
 | --- | --- | --- | --- |
 | proseMinion.craftModel | string | "" | AI model for Craft Flags (the editor's right-click **Prose Minion: Craft Flags** command), which reads a whole chapter and flags line notes such as clichés and shifts of register. Leave empty to use the same model as the Workshop (`#proseMinion.assistantModel#`), following it when it changes. Choosing a model here gives Craft Flags its own, and never changes the Workshop's. Enter any OpenRouter model ID. |
 
+## Setting cadence model
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.cadenceModel | string | "" | **Cadence model (Listen)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen. |
+
 ## Setting helper model
 
 | Key | Type | Default | Description |
@@ -89,6 +95,12 @@
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | proseMinion.proofread.wordList | array | [] | Names and invented words **Prose Minion: Proofread** accepts as spelled: never flagged as a spelling or wrong word, in any case or with a possessive (*Dinah's*), and never flagged as a variant of another name or as a word spelled two ways. An entry of several words counts word by word. Set it in your workspace settings to keep a list per project. |
+
+## Setting cadence pronunciations
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.cadence.pronunciations | object | {} | In Workspace Settings (JSON), give a word either CMU ARPABET sounds, as in `{"Dinah":"D AY1 N AH0"}`, or one space-separated stress digit per syllable, as in `{"Quillaby":"1 0 0"}`. Use 1 for primary stress, 2 for lighter stress and 0 for weak syllables. In ARPABET, add the digit to each vowel. A stress-only entry gives the rhythm and leaves consonant sounds unknown. All folders in the workspace share the list of up to 128 words. |
 
 ## Setting proofread reasoning
 
@@ -222,11 +234,23 @@
 | --- | --- | --- | --- |
 | proseMinion.workshop.memory.listSize | string | "standard" | How much of this project's notes Workshop personas are shown at the start of each conversation: the newest notes by title and summary, then every other note by its title alone, as many as fit. One choice for every project. Notes set to load in full are separate, and keep their own 5,000 tokens at every size. A change applies from the next conversation; an open conversation keeps the list it started with. It applies while Workshop Project Memory (`#proseMinion.workshop.projectMemory#`) is on. |
 
+## Setting workshop helper drafts
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.helperDrafts | boolean | true | Let the helper draft in Workshop sheets as they open: a project memory's title, summary and kind when you save a message to memory, and a session's name and topics when you save or export an unnamed session. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheets yourself; **Draft again** and **Suggest a draft** still ask the helper when you press them. |
+
 ## Setting workshop memory helper drafts
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.workshop.memory.helperDrafts | boolean | true | When you save a Workshop message to project memory, the helper drafts its title, summary and kind while the sheet is open. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheet yourself. |
+| proseMinion.workshop.memory.helperDrafts | boolean | true | Renamed to `#proseMinion.workshop.helperDrafts#`. |
+
+## Setting workshop tool call repair
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.toolCallRepair | string | "auto" | When a Workshop persona's request doesn't go through, the helper can correct the request's form for the persona to resend: when you press **Try again** on a request at the end of a reply, and on its own, mid-reply, when a persona's capability request (reading a file, looking up a word) is refused. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs, and a refused request is still explained to the persona. |
 
 ## Setting workshop reactions personas
 

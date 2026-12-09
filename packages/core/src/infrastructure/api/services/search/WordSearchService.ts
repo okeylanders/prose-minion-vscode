@@ -31,10 +31,14 @@ export interface FrozenWordSearchFile {
 
 interface WordSearchOptions {
   wordsOrPhrases: string[];
-  contextWords: number;
-  clusterWindow: number;
-  minClusterSize: number;
+  contextWords?: number;
+  clusterWindow?: number;
+  minClusterSize?: number;
   caseSensitive?: boolean;
+}
+
+function boundedOption(value: number | undefined, minimum: number, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) ? Math.max(minimum, Math.floor(value)) : fallback;
 }
 
 /**
@@ -81,6 +85,11 @@ export class WordSearchService {
     }
   }
 
+  /** A caller promising a result for each target can check the search's own tokenizer before doing any reads. */
+  static canSearchEveryTarget(targets: readonly string[]): boolean {
+    return targets.length > 0 && WordSearchService.prepareTargets(targets, false).length === targets.length;
+  }
+
   async readSearchFiles(paths: readonly string[]): Promise<FrozenWordSearchFile[]> {
     const files: FrozenWordSearchFile[] = [];
     for (const relative of paths) {
@@ -94,9 +103,9 @@ export class WordSearchService {
   searchFrozenWords(files: readonly FrozenWordSearchFile[], options?: WordSearchOptions): MetricsResult {
     const defaults = this.toolOptions.getWordSearchOptions();
     const caseSensitive = options?.caseSensitive ?? defaults.caseSensitive;
-    const contextWords = Number.isFinite(options?.contextWords) ? Math.max(0, Math.floor(options!.contextWords)) : defaults.contextWords;
-    const clusterWindow = Number.isFinite(options?.clusterWindow) ? Math.max(1, Math.floor(options!.clusterWindow)) : defaults.clusterWindow;
-    const minClusterSize = Number.isFinite(options?.minClusterSize) ? Math.max(2, Math.floor(options!.minClusterSize)) : defaults.minClusterSize;
+    const contextWords = boundedOption(options?.contextWords, 0, defaults.contextWords);
+    const clusterWindow = boundedOption(options?.clusterWindow, 1, defaults.clusterWindow);
+    const minClusterSize = boundedOption(options?.minClusterSize, 2, defaults.minClusterSize);
     const normalizedTargets = WordSearchService.prepareTargets(options?.wordsOrPhrases ?? [], caseSensitive);
     const report: any = {
       scannedFiles: files.map(file => ({ absolute: file.absolute ?? file.relative, relative: file.relative })),
@@ -192,7 +201,7 @@ export class WordSearchService {
    * @param caseSensitive - Whether to preserve case
    * @returns Prepared targets with normalized tokens
    */
-  private static prepareTargets(values: string[], caseSensitive: boolean) {
+  private static prepareTargets(values: readonly string[], caseSensitive: boolean) {
     const prepared: Array<{ label: string; normalizedTokens: string[]; tokenLength: number }> = [];
     for (const raw of values) {
       const trimmed = String(raw ?? '').trim();

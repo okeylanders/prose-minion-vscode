@@ -56,7 +56,12 @@ describe('capability family names', () => {
     ['lens.catalog', undefined, 'Lens Library'],
     ['lens.read', undefined, 'Lens Library'],
     ['help.search', undefined, 'Prose Minion Help'],
-    ['help.read', undefined, 'Prose Minion Help']
+    ['help.read', undefined, 'Prose Minion Help'],
+    ['measure.stats', undefined, 'Prose Measures'],
+    ['measure.flags', undefined, 'Prose Measures'],
+    ['measure.frequency', undefined, 'Prose Measures'],
+    ['measure.search', undefined, 'Prose Measures'],
+    ['measure.cadence', undefined, 'Prose Measures']
   ] as const)('names a %s artifact (tool %s) as %s', (operation, toolId, family) => {
     const turn = recordArtifact(operation, toolId);
 

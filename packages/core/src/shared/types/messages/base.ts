@@ -8,10 +8,18 @@ export enum MessageType {
   ANALYZE_DIALOGUE = 'analyze_dialogue',
   ANALYZE_PROSE = 'analyze_prose',
   ANALYZE_WRITING_TOOLS = 'analyze_writing_tools',
+  CADENCE_SCANSION_REPORT = 'cadence_scansion_report',
+  CADENCE_SCANSION_STARTED = 'cadence_scansion_started',
   LOOKUP_DICTIONARY = 'lookup_dictionary',
   GENERATE_CONTEXT = 'generate_context',
   COPY_RESULT = 'copy_result',
   SAVE_RESULT = 'save_result',
+  ASSISTANT_EXCERPT_FILE_REQUEST = 'assistant_excerpt_file_request',
+  ASSISTANT_EXCERPT_FILE_REPLY = 'assistant_excerpt_file_reply',
+  CANCEL_ASSISTANT_EXCERPT_SEARCH = 'cancel_assistant_excerpt_search',
+  FIND_ASSISTANT_EXCERPT_SOURCE = 'find_assistant_excerpt_source',
+  ASSISTANT_EXCERPT_SOURCE_RESULT = 'assistant_excerpt_source_result',
+  ASSISTANT_EXCERPT_SOURCE_ADOPTED = 'assistant_excerpt_source_adopted',
   REQUEST_SELECTION = 'request_selection',
 
   // Metrics tab messages
@@ -51,6 +59,21 @@ export enum MessageType {
   // Results messages
   ANALYSIS_RESULT = 'analysis_result',
   METRICS_RESULT = 'metrics_result',
+
+  CADENCE_SOURCE_REQUEST = 'cadence_source_request',
+  CADENCE_SOURCE = 'cadence_source',
+  CADENCE_MEASURE = 'cadence_measure',
+  CADENCE_MEASURE_RESULT = 'cadence_measure_result',
+  CADENCE_COPY = 'cadence_copy',
+  CADENCE_SHOW_SENTENCE = 'cadence_show_sentence',
+  CADENCE_EDIT_PRONUNCIATION = 'cadence_edit_pronunciation',
+  CADENCE_ACTION_RESULT = 'cadence_action_result',
+  CADENCE_LISTEN_PLAN = 'cadence_listen_plan',
+  CADENCE_LISTEN_RUN = 'cadence_listen_run',
+  CADENCE_LISTEN_STOP = 'cadence_listen_stop',
+  CADENCE_LISTEN_ESTIMATE = 'cadence_listen_estimate',
+  CADENCE_LISTEN_PROGRESS = 'cadence_listen_progress',
+  CADENCE_LISTEN_RESULT = 'cadence_listen_result',
   SEARCH_RESULT = 'search_result',
   DICTIONARY_RESULT = 'dictionary_result',
   CONTEXT_RESULT = 'context_result',
@@ -170,6 +193,8 @@ export enum MessageType {
   WORKSHOP_ADD_CONTEXT_TEXT = 'workshop_add_context_text',
   WORKSHOP_ADD_CONTEXT_FILE = 'workshop_add_context_file',
   WORKSHOP_REFRESH_CONTEXT_FILES = 'workshop_refresh_context_files',
+  WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS = 'workshop_remove_all_context_attachments',
+  WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT = 'workshop_remove_all_context_attachments_result',
   WORKSHOP_REMOVE_CONTEXT_ATTACHMENT = 'workshop_remove_context_attachment',
   WORKSHOP_UPDATE_CONTEXT_TEXT = 'workshop_update_context_text',
   WORKSHOP_REQUEST_CONTEXT_ATTACHMENT = 'workshop_request_context_attachment',
@@ -231,6 +256,10 @@ export enum MessageType {
   WORKSHOP_REQUEST_EARLIER_TURNS = 'workshop_request_earlier_turns',
   // eslint-disable-next-line @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours.
   WORKSHOP_EARLIER_TURNS = 'workshop_earlier_turns',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT = 'workshop_find_in_chat',
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- message enum members are uppercase.
+  WORKSHOP_FIND_IN_CHAT_RESULT = 'workshop_find_in_chat_result',
   /* eslint-disable @typescript-eslint/naming-convention -- members match their UPPER_CASE neighbours; the rule's camelCase default predates the enum. */
   WORKSHOP_REQUEST_BOOKMARK_PAGE = 'workshop_request_bookmark_page',
   WORKSHOP_CANCEL_BOOKMARK_PAGE = 'workshop_cancel_bookmark_page',
@@ -239,6 +268,22 @@ export enum MessageType {
   WORKSHOP_LIVE_BOOKMARKS = 'workshop_live_bookmarks',
   WORKSHOP_REQUEST_SAVED_TURN_PREVIEW = 'workshop_request_saved_turn_preview',
   WORKSHOP_SAVED_TURN_PREVIEW = 'workshop_saved_turn_preview',
+  // The To-dos screen (ADR 2026-12-04 D3–D6)
+  WORKSHOP_REQUEST_TODO_PAGE = 'workshop_request_todo_page',
+  WORKSHOP_CANCEL_TODO_PAGE = 'workshop_cancel_todo_page',
+  WORKSHOP_TODO_PAGE = 'workshop_todo_page',
+  WORKSHOP_TODO_SCREEN_CHANGE = 'workshop_todo_screen_change',
+  WORKSHOP_TODO_SCREEN_UNDO = 'workshop_todo_screen_undo',
+  WORKSHOP_TODO_SCREEN_RESULT = 'workshop_todo_screen_result',
+  WORKSHOP_SAVED_SCREEN_REVEAL_AT = 'workshop_saved_screen_reveal_at',
+  WORKSHOP_SAVED_SCREEN_REVEAL_RESULT = 'workshop_saved_screen_reveal_result',
+  WORKSHOP_REVEAL_TURN = 'workshop_reveal_turn',
+  // The Reactions tab (ADR 2026-12-04 D10)
+  WORKSHOP_REQUEST_REACTION_PAGE = 'workshop_request_reaction_page',
+  WORKSHOP_CANCEL_REACTION_PAGE = 'workshop_cancel_reaction_page',
+  WORKSHOP_REACTION_PAGE = 'workshop_reaction_page',
+  WORKSHOP_REQUEST_LIVE_REACTIONS = 'workshop_request_live_reactions',
+  WORKSHOP_LIVE_REACTIONS = 'workshop_live_reactions',
   WORKSHOP_MEMORY_PROPOSAL_ACTION = 'workshop_memory_proposal_action',
   // Workshop Persona File Edits: Apply, Review in editor…, Decline and Preview (epic Slice 4a)
   WORKSHOP_FILE_EDIT_ACTION = 'workshop_file_edit_action',
@@ -248,6 +293,17 @@ export enum MessageType {
   // Workshop Reply Edit Actions: a press on a reply's offer, and what it came to (epic Slice 2)
   WORKSHOP_EDIT_OFFER_ACTION = 'workshop_edit_offer_action',
   WORKSHOP_EDIT_OFFER_RESULT = 'workshop_edit_offer_result',
+  // A dropped trailer's warning: Dismiss, and what it came to (ADR 2026-12-04 D2)
+  WORKSHOP_DISMISS_TRAILER_WARNING = 'workshop_dismiss_trailer_warning',
+  WORKSHOP_TRAILER_WARNING_RESULT = 'workshop_trailer_warning_result',
+  // Try again on it, and what it came to (ADR 2026-12-04 D5)
+  WORKSHOP_TRAILER_RETRY = 'workshop_trailer_retry',
+  WORKSHOP_TRAILER_RETRY_RESULT = 'workshop_trailer_retry_result',
+  // A persona's saved-session link, opened in a tab, and what it came to (ADR 2026-12-04 D13)
+  WORKSHOP_OPEN_SAVED_SESSION = 'workshop_open_saved_session',
+  WORKSHOP_OPEN_SAVED_SESSION_RESULT = 'workshop_open_saved_session_result',
+  // Where a destination tab lands once its session is in place (D13)
+  WORKSHOP_LAND_ON_TURN = 'workshop_land_on_turn',
   WORKSHOP_SAVE_TURN_TO_MEMORY = 'workshop_save_turn_to_memory',
   WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY = 'workshop_save_saved_turn_to_memory',
   WORKSHOP_MEMORY_CREATE = 'workshop_memory_create',
@@ -262,8 +318,11 @@ export enum MessageType {
   WORKSHOP_MEMORY_DRAFT_REQUEST = 'workshop_memory_draft_request',
   WORKSHOP_MEMORY_DRAFT_RESULT = 'workshop_memory_draft_result',
   WORKSHOP_MEMORY_DRAFT_CANCEL = 'workshop_memory_draft_cancel',
-  WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING = 'workshop_request_memory_drafts_setting',
-  WORKSHOP_MEMORY_DRAFTS_SETTING = 'workshop_memory_drafts_setting',
+  WORKSHOP_SESSION_DRAFT_REQUEST = 'workshop_session_draft_request',
+  WORKSHOP_SESSION_DRAFT_RESULT = 'workshop_session_draft_result',
+  WORKSHOP_SESSION_DRAFT_CANCEL = 'workshop_session_draft_cancel',
+  WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING = 'workshop_request_helper_drafts_setting',
+  WORKSHOP_HELPER_DRAFTS_SETTING = 'workshop_helper_drafts_setting',
   // Workshop Project Memory: the manager (epic Slice 4b)
   WORKSHOP_MEMORY_LIST = 'workshop_memory_list',
   WORKSHOP_MEMORY_LISTING = 'workshop_memory_listing',
@@ -296,6 +355,7 @@ export enum MessageType {
   WORKSHOP_OPEN_SESSION = 'workshop_open_session',
   WORKSHOP_SET_MODEL_PIN = 'workshop_set_model_pin',
   WORKSHOP_RENAME_SESSION = 'workshop_rename_session',
+  WORKSHOP_SET_SESSION_DESCRIPTION = 'workshop_set_session_description',
   WORKSHOP_DUPLICATE_SESSION = 'workshop_duplicate_session',
   WORKSHOP_REVEAL_SESSION = 'workshop_reveal_session',
   WORKSHOP_DELETE_SESSION = 'workshop_delete_session',

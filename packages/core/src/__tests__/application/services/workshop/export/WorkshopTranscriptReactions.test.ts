@@ -94,13 +94,18 @@ describe('export-only Workshop reactions and writer labels', () => {
     }
   });
 
-  it('produces identical saved-session recall entries with and without the reaction ledger', () => {
+  it('produces identical saved-session recall entries with and without the reaction ledger; reactions reach recall only as rows', () => {
     const { room } = reactedRoom();
     const saved = scriptedCheckpoint('reacted-room', room);
     const recalled = buildWorkshopRecallDocument(saved);
     expect(saved.workshop.reactions).toHaveLength(2);
+    // ADR 2026-12-04 D11: the shared projection still leaves reactions out; `transcript.reactions` reads the rows.
+    expect(recalled.reactions.length).toBeGreaterThan(0);
     delete saved.workshop.reactions;
-    expect(buildWorkshopRecallDocument(saved)).toEqual(recalled);
+    const without = buildWorkshopRecallDocument(saved);
+    expect(without.reactions).toEqual([]);
+    expect(without.entries).toEqual(recalled.entries);
+    expect({ ...without, reactions: undefined, characters: undefined }).toEqual({ ...recalled, reactions: undefined, characters: undefined });
     expect(JSON.stringify(recalled)).not.toMatch(/❤️|😂|<prose-minion-reaction>|"reactionDelivery"/);
   });
 });

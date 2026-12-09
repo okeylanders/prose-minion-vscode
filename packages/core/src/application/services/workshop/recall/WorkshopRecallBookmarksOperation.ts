@@ -189,6 +189,8 @@ function messageOutcome(
       source: result.source.kind,
       bookmarkId: result.bookmark.id,
       turnId: result.bookmark.turnId,
+      // A saved bookmark's session, so its message ref may be cited (ADR 2026-12-04 D12).
+      ...(result.source.kind === 'saved' ? { sessionId: result.source.header.sessionId } : {}),
       ...(window ? { from: window.from, to: window.to, messageCharacters: window.total } : {}),
       truncated: window !== undefined && window.to < window.total,
       ...withheldMetadata(result.withheld),

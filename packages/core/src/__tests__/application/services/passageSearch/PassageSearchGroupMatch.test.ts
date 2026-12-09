@@ -19,8 +19,9 @@ import { ContextResourceResolver } from '@/infrastructure/context/ContextResourc
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import type { PassageSearchPlan } from '@services/search/passage/PassageSearchContracts';
 import { ProjectPassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
-import { passageSearchRequestRefusal, type PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { passageSearchRequestRefusal } from '@/application/services/passageSearch/PassageSearchRequest';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { aliceProject, type AliceProjectOptions } from '../contextPaths/aliceProject';
 
 const BOOK = [
@@ -40,7 +41,8 @@ function engineOver(files: readonly string[] = BOOK, options: Partial<AliceProje
   const resolver = new ContextResourceResolver(alice.settings, alice.fileSystem, alice.workspace, alice.log);
   const matchPatterns = jest.spyOn(resolver, 'matchPatterns');
   const readFile = jest.fn(async (filePath: string) => new TextEncoder().encode(`The Rabbit looked at his watch in ${filePath.split('/').pop()}.`));
-  const scopeFiles = new PassageSearchScopeFiles({
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: resolver,
     fileSystem: { readFile, stat: alice.fileSystem.stat },
     workspace: alice.workspace,
@@ -55,9 +57,9 @@ function engineOver(files: readonly string[] = BOOK, options: Partial<AliceProje
   return { searchEngine: new ProjectPassageSearchEngine(scopeFiles, service, log as never), scopeFiles, matchPatterns, readFile, alice, log, runInitial: engine.runInitial };
 }
 
-const narrowed = (...match: string[]): PassageSearchScope => ({ kind: 'group', group: 'chapters', match });
+const narrowed = (...match: string[]): ProjectScope => ({ kind: 'group', group: 'chapters', match });
 
-async function planOf(setup: ReturnType<typeof engineOver>, scopes: PassageSearchScope[]): Promise<PassageSearchPlan> {
+async function planOf(setup: ReturnType<typeof engineOver>, scopes: ProjectScope[]): Promise<PassageSearchPlan> {
   const outcome = await setup.searchEngine.plan({ question: QUESTION, scopes, organize: false });
   if (outcome.kind !== 'planned') {
     throw new Error(`expected a plan, got ${outcome.refusal.reason}`);
@@ -65,7 +67,7 @@ async function planOf(setup: ReturnType<typeof engineOver>, scopes: PassageSearc
   return outcome.plan;
 }
 
-async function refusalOf(setup: ReturnType<typeof engineOver>, scopes: PassageSearchScope[]): Promise<string | undefined> {
+async function refusalOf(setup: ReturnType<typeof engineOver>, scopes: ProjectScope[]): Promise<string | undefined> {
   const outcome = await setup.searchEngine.plan({ question: QUESTION, scopes, organize: false });
   return outcome.kind === 'refused' ? outcome.refusal.reason : undefined;
 }
@@ -95,6 +97,24 @@ describe('a narrowed group, planned by the engine', () => {
     const setup = engineOver();
     expect(await refusalOf(setup, [narrowed('Drafts/chapter-4.*.md', 'Notes/*.md')])).toBe('match-found-nothing');
     expect(setup.readFile).not.toHaveBeenCalled();
+  });
+
+  it('recovers the remaining authorized file when another original pattern now finds none', async () => {
+    const before = engineOver();
+    const scopes = [narrowed('Drafts/chapter-1.md', 'Drafts/chapter-4.1.md')];
+    before.runInitial.mockRejectedValue(new Error('provider error'));
+    const held = await before.searchEngine.run(await planOf(before, scopes));
+    const request = { question: QUESTION, scopes, organize: false };
+    const now = engineOver(BOOK.filter(path => path !== 'Drafts/chapter-1.md'));
+    const retry = await now.searchEngine.planRetry(held, request);
+    expect(retry).toMatchObject({ kind: 'planned', plan: { estimate: { calls: 1, changedFiles: ['Drafts/chapter-1.md'] } } });
+    expect(now.readFile.mock.calls).toEqual([['/alice/Drafts/chapter-4.1.md']]);
+
+    const incomplete = engineOver(BOOK, { failingGlobs: ['Drafts/chapter-1.md'] });
+    expect(await incomplete.searchEngine.planRetry(held, request)).toMatchObject({
+      kind: 'refused', refusal: { reason: 'catalog-unreadable' }
+    });
+    expect(incomplete.readFile).not.toHaveBeenCalled();
   });
 
   it('refuses an incomplete walk as catalog-unreadable, never fewer files', async () => {
@@ -132,7 +152,7 @@ describe('a narrowed group, planned by the engine', () => {
 });
 
 describe('the engine refuses an unsafe narrowing itself, whoever sends it', () => {
-  const request = (scope: PassageSearchScope) => ({ question: QUESTION, scopes: [scope], organize: false });
+  const request = (scope: ProjectScope) => ({ question: QUESTION, scopes: [scope], organize: false });
 
   it.each<[string, string[]]>([
     ['a parent segment', ['../secrets/*.md']],

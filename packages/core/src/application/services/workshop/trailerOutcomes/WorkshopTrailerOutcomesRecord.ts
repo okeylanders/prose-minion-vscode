@@ -20,6 +20,8 @@
 
 import type { WorkshopFileEditProposal } from '@messages';
 import {
+  WORKSHOP_GO_TO_DROP_REASONS,
+  type WorkshopGoToDropReason,
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
   WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
@@ -64,6 +66,7 @@ export interface WorkshopTrailerOutcomesInput {
     readonly patterns: { readonly kept: number; readonly unmatched: number; readonly incomplete: number; readonly refused: number };
   };
   /** Paid-search request frames, counted separately by kind. */
+  readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[]; readonly saved?: boolean };
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
@@ -102,10 +105,16 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     dropped: tally((input.categorySearch?.drops ?? []).map(code => code === 'malformed' ? code : workshopTrailerDropReason(code)), WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS)
   };
   const hasCategorySearch = categorySearch.cards > 0 || categorySearch.dropped.length > 0;
-  if (!hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
+  const goTo = input.goTo && {
+    kept: input.goTo.kept,
+    dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
+    ...(input.goTo.saved ? { saved: true as const } : {})
+  };
+  if (!goTo && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
     return undefined;
   }
   return {
+    ...(goTo ? { goTo } : {}),
     ...(hasMemory ? { memory } : {}),
     ...(hasFileEdits ? { fileEdits } : {}),
     ...(hasTodos ? { todos } : {}),

@@ -41,6 +41,7 @@ export type {
   MessageTransport,
   ResultCache,
   SecretsPort,
+  WorkshopBranchDestination,
   WorkshopBranchDraftMessage,
   WorkshopUiActions
 } from '@/application/handlers/MessageHandlerContracts';
@@ -76,6 +77,7 @@ export type {
   WorkshopSessionTimeRuntimeState,
   WorkshopTimeNoticeReason
 } from '@/application/services/workshop/WorkshopSessionTimeService';
+export { isWorkshopBranchTitle } from '@/application/services/workshop/WorkshopSessionTitles';
 export { PRIMARY_WORKSHOP_ROOM_ID, isWorkshopRoomId } from '@/application/services/workshop/WorkshopRoomSlot';
 export { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 export {
@@ -114,8 +116,12 @@ export {
 export {
   WorkshopTranscriptRecallService
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
+export { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 export { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
+export { WorkshopLiveRoomReactionReader } from '@/application/services/workshop/WorkshopLiveRoomReactionReader';
 export { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
+export { WorkshopSavedScreenPager } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPager';
+export { WorkshopOpenRoomTodos } from '@/application/services/workshop/savedScreens/WorkshopOpenRoomTodos';
 export { ProjectMemoryLibrary } from '@/application/services/workshop/memory/ProjectMemoryLibrary';
 export { ProjectMemoryStore } from '@/infrastructure/storage/ProjectMemoryStore';
 export { WorkshopPinnedContextStore } from '@/infrastructure/storage/WorkshopPinnedContextStore';
@@ -209,6 +215,12 @@ export { OpenRouterModels } from '@providers/OpenRouterModels';
 export { AIResourceRefresh } from '@orchestration/AIResourceRefresh';
 
 // --- Infrastructure: services (measurement / analysis / dictionary / search / resources / shared) ---
+export { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
+export { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+export { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
+export { CadenceService } from '@services/measurement/CadenceService';
+export { ScansionReports } from '@services/analysis/scansion/ScansionReports';
+export { ProjectWorkshopMeasures } from '@services/measurement/ProjectWorkshopMeasures';
 export { ProseStatsService } from '@services/measurement/ProseStatsService';
 export { StyleFlagsService } from '@services/measurement/StyleFlagsService';
 export { WordFrequencyService } from '@services/measurement/WordFrequencyService';
@@ -224,6 +236,7 @@ export type {
 export { StandardsService } from '@services/resources/StandardsService';
 export { ToolOptionsProvider } from '@services/shared/ToolOptionsProvider';
 export { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
+export { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 export { ContextResourceResolver } from '@/infrastructure/context/ContextResourceResolver';
 export { LightboxService, type LightboxSourceTicket } from '@/infrastructure/lightbox/LightboxService';
 export { LightboxReadingRunner } from '@/infrastructure/lightbox/LightboxReadingRunner';
@@ -244,7 +257,8 @@ export { HelperAgentService } from '@services/helper/HelperAgentService';
 export { PassageSearchService } from '@services/search/passage/PassageSearchService';
 export { PassageSearchModelOrganizer } from '@services/search/passage/PassageSearchModelOrganizer';
 export { liveCatalogFacts } from '@services/search/passage/PassageSearchPrices';
-export { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+export { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+export { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 export { ProjectPassageSearchEngine, type PassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 export { ProjectWorkshopCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
 export { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';

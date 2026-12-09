@@ -230,7 +230,7 @@ describe('a room longer than the window', () => {
     const outcome = await coordinator.branchFrom(session.rewindCutForBubble(target.id)!);
 
     expect(outcome.branch.sessionId).not.toBe('long-room');
-    expect((await store.readNamed(outcome.branch.sessionId))?.workshop.turns.at(-1)?.id).toBe(target.id);
+    expect(outcome.branch.workshop.turns.at(-1)?.id).toBe(target.id);
     expect(ids(session.readRoomLedger())).toEqual(sourceTurnIds);
     expect(new TextDecoder().decode(await fs.readFile(sourcePath))).toBe(sourceBefore);
   });

@@ -11,10 +11,18 @@ import {
   WORKSHOP_INTERACTION_MODE_LABELS,
   WORKSHOP_RELATIONAL_DEPTH_LABELS,
   WorkshopConversationBehavior,
-  WorkshopSessionSummary
+  WorkshopSessionSummary,
+  type WorkshopSessionDescriptionView,
+  type WorkshopSessionDraftTrigger
 } from '@messages';
 import { Icon } from '@components/shared/Icon';
 import { WorkshopModalShell } from './WorkshopModalShell';
+import { WorkshopSessionNameLine } from './sessionSummary/WorkshopSessionNameLine';
+import { WorkshopSessionSummarySection } from './sessionSummary/WorkshopSessionSummarySection';
+import type { WorkshopSessionDraftAnswer } from '@hooks/domain/workshop/useWorkshopSessionDraft';
+import { useWorkshopSessionSheetDraft } from '@hooks/domain/workshop/controllers/useWorkshopSessionSheetDraft';
+import { workshopNameKeyTouches } from '@utils/workshop/workshopSessionDraftSheet';
+import { workshopTopicsCount, workshopTopicsOverSaveReason } from '@utils/workshop/workshopSessionSummaryView';
 
 export interface WorkshopSaveSessionManifest {
   excerptVersion?: number;
@@ -35,8 +43,17 @@ interface WorkshopSaveSessionModalProps {
   activeNamedSession?: WorkshopSessionSummary;
   manifest: WorkshopSaveSessionManifest;
   saving: boolean;
+  /** The open room's topics and changes, as the host derived them (ADR 2026-12-04 D3). */
+  description?: WorkshopSessionDescriptionView;
+  /** The room's turns now, for a machine's "N turns since". */
+  roomTurns: number;
+  /** Ask the helper on opening: an unnamed room with an exchange, drafts not off (ADR 2026-12-04 D7). */
+  askDraftOnOpen: boolean;
+  draftAnswer?: WorkshopSessionDraftAnswer;
+  onAskDraft: (trigger: WorkshopSessionDraftTrigger) => string;
+  onStopDraft: () => void;
   onClose: () => void;
-  onSave: (title: string, sessionId?: string) => void;
+  onSave: (title: string, sessionId: string | undefined, topics: string) => void;
 }
 
 const plural = (count: number, singular: string): string =>
@@ -68,23 +85,48 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
   activeNamedSession,
   manifest,
   saving,
+  description,
+  roomTurns,
+  askDraftOnOpen,
+  draftAnswer,
+  onAskDraft,
+  onStopDraft,
   onClose,
   onSave
 }) => {
-  const [title, setTitle] = React.useState(suggestedTitle);
+  const draft = useWorkshopSessionSheetDraft({
+    open,
+    fallbackName: suggestedTitle,
+    heldTopics: description?.topics,
+    askOnOpen: askDraftOnOpen,
+    answer: draftAnswer,
+    ask: onAskDraft,
+    stop: onStopDraft
+  });
+  const title = draft.name.value;
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const nameLineId = React.useId();
+  const overReasonId = React.useId();
+  const topicsOver = workshopTopicsCount(draft.topics.text).over;
 
   React.useEffect(() => {
     if (!open) {
       return undefined;
     }
-    setTitle(suggestedTitle);
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
       inputRef.current?.select();
     }, 0);
     return () => window.clearTimeout(focusTimer);
-  }, [open, suggestedTitle]);
+  }, [open]);
+
+  // A draft that lands in an untouched field keeps the whole name selected (design table row 2).
+  React.useEffect(() => {
+    const input = inputRef.current;
+    if (draft.name.landed && !draft.name.touched && input && document.activeElement === input) {
+      input.select();
+    }
+  }, [draft.name.landed, draft.name.touched, draft.name.value]);
 
   const closeIfIdle = React.useCallback(() => {
     if (!saving) {
@@ -92,16 +134,14 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
     }
   }, [onClose, saving]);
 
+  const blocked = !available || saving || !title.trim() || topicsOver > 0;
   const submit = React.useCallback((sessionId?: string) => {
-    const normalized = title.trim();
-    if (available && !saving && normalized) {
-      if (sessionId) {
-        onSave(normalized, sessionId);
-      } else {
-        onSave(normalized);
-      }
+    if (!blocked) {
+      // Save what is on screen; a draft still out is dropped (design Q4).
+      draft.stopDraft();
+      onSave(title.trim(), sessionId, draft.topics.text.trim());
     }
-  }, [available, onSave, saving, title]);
+  }, [blocked, draft, onSave, title]);
   const updating = activeNamedSession !== undefined;
 
   const participantDetail = manifest.guestCount > 0
@@ -149,16 +189,22 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
             ref={inputRef}
             value={title}
             disabled={!available || saving}
-            aria-describedby="workshop-save-session-description workshop-save-session-path-note"
-            onChange={(event) => setTitle(event.target.value)}
+            aria-describedby={`workshop-save-session-description workshop-save-session-path-note ${nameLineId}`}
+            onChange={(event) => draft.typeName(event.target.value)}
+            onPaste={draft.touchName}
+            onCut={draft.touchName}
+            onPointerDown={draft.touchName}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
                 submit(activeNamedSession?.sessionId);
+              } else if (workshopNameKeyTouches(event.key)) {
+                draft.touchName();
               }
             }}
           />
         </label>
+        <WorkshopSessionNameLine id={nameLineId} state={draft.name} onUndo={draft.undoName} onUse={draft.useName} />
         <div className="pm-ws-save-session-path" id="workshop-save-session-path-note">
           <Icon name="doc" size={12} />
           <span>
@@ -173,6 +219,18 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
             ? 'Updates this exact saved-session identity; another session with the same title is never selected by name.'
             : 'The timestamped filename is permanent. Renaming later changes the session title, not its storage identity.'}
         </p>
+
+        <WorkshopSessionSummarySection
+          state={draft.topics}
+          roomTurns={roomTurns}
+          changes={description?.changes}
+          disabled={!available || saving}
+          live={!draft.name.drafting && draft.name.suggestion === undefined}
+          onType={draft.typeTopics}
+          onDraft={draft.draftTopics}
+          onUseOffer={draft.useOffer}
+          onKeepOffer={draft.keepOffer}
+        />
 
         <section className="pm-ws-save-session-manifest" aria-label="Included in this snapshot">
           <div className="pm-ws-save-session-manifest-title">Included in this snapshot</div>
@@ -189,7 +247,10 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
       </div>
 
       <footer className="pm-ws-session-sheet-foot">
-        {available && (
+        {available && topicsOver > 0 && (
+          <span id={overReasonId}>{workshopTopicsOverSaveReason(topicsOver)}</span>
+        )}
+        {available && topicsOver === 0 && (
           <span>
             {updating
               ? 'This room autosaves to this tab’s checkpoint and its named session.'
@@ -209,6 +270,8 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
             className="pm-ws-session-secondary"
             type="button"
             disabled={!available || saving || !title.trim()}
+            aria-disabled={topicsOver > 0 ? true : undefined}
+            aria-describedby={topicsOver > 0 ? overReasonId : undefined}
             onClick={() => submit()}
           >
             Save as new
@@ -218,6 +281,8 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
           className="pm-ws-session-primary pm-ws-session-primary-large"
           type="button"
           disabled={!available || saving || !title.trim()}
+          aria-disabled={topicsOver > 0 ? true : undefined}
+          aria-describedby={topicsOver > 0 ? overReasonId : undefined}
           onClick={() => submit(activeNamedSession?.sessionId)}
         >
           <Icon name="save" size={14} />

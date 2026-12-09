@@ -112,6 +112,24 @@ describe('the result view', () => {
     ]);
   });
 
+  it('projects only display labels, chunk coverage and terminal reasons for incomplete files', () => {
+    const result = aliceResult();
+    const first = result.files.planned[0];
+    const view = passageSearchResultView({
+      ...result, files: { ...result.files, planned: [
+        first,
+        { ...first, key: 'outside', displayPath: '/private/tea.md', absolutePath: '/private/tea.md', searched: 'none',
+          chunks: { answered: 0, admitted: 2, planned: 2 }, reasons: { 'provider-error': 1, 'rate-limited': 1 } },
+        { ...first, key: 'inside', displayPath: 'chapters/alice.md', searched: 'partial',
+          chunks: { answered: 1, admitted: 1, planned: 3 }, reasons: { stopped: 2 } }
+      ] }
+    }, 'r', false);
+    expect(view.files.unsearched).toEqual([
+      { label: 'tea.md', searched: 'none', chunks: { answered: 0, planned: 2 }, reasons: { 'provider-error': 1, 'rate-limited': 1 } },
+      { label: 'chapters/alice.md', searched: 'partial', chunks: { answered: 1, planned: 3 }, reasons: { stopped: 2 } }
+    ]);
+  });
+
   it('carries the analysis, why one is missing, and the ending in host words', () => {
     const analysis = {
       headline: 'The Rabbit keeps checking the time',

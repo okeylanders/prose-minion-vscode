@@ -244,6 +244,7 @@ describe('RejectedModelResponseRecoveryStore', () => {
     expect(appendLine).toHaveBeenCalledWith(expect.stringContaining(
       'Project recovery failed; trying extension storage'
     ));
+    expect(JSON.stringify(appendLine.mock.calls)).not.toMatch(/\/workspace|\/extension|\.response\.txt/);
   });
 
   it('keeps the response when only its metadata sidecar fails', async () => {

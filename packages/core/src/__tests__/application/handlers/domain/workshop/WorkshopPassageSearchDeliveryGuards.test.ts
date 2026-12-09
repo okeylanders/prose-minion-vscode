@@ -27,7 +27,7 @@ import {
 import { workshopPassageSearchView } from '@handlers/domain/workshop/WorkshopPassageSearchResultView';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS } from '@shared/constants/workshopPassageSearchWords';
-import { aliceResult, callsOf } from './passageSearchRouteFixtures';
+import { aliceResult, aliceWithMissingRead, callsOf } from './passageSearchRouteFixtures';
 import { passageSearchRouteDriver, type PassageSearchRouteDriver } from './passageSearchRouteDriver';
 
 describe('a passage search\'s delivery, refused before anything is sent', () => {
@@ -78,6 +78,26 @@ describe('a passage search\'s delivery, refused before anything is sent', () => 
     expect(again.outcome).toBe('done');
     expect(search.run).toHaveBeenCalledTimes(1);
     expect(await driver.view()).toEqual(expect.objectContaining({ status: 'delivered' }));
+  });
+
+  it('retries in its held place even when every place holds undelivered results', async () => {
+    const { search } = driver;
+    search.result = aliceWithMissingRead();
+    for (let index = 0; index < PROMPT_BUDGETS.workshopPassageSearch.heldResults; index++) {
+      if (index > 0) {
+        driver.card = await driver.askAgain();
+      }
+      await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'key-1' });
+      expect(await driver.view()).toMatchObject({ status: 'ready' });
+    }
+    const retry = { retryFailed: true };
+    const [priced] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, retry);
+    expect(priced.outcome).toBe('done');
+    search.result = aliceResult();
+    const ran = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { ...retry, planKey: priced.estimate.planKey });
+    expect(ran.at(-1).outcome).toBe('finished');
+    expect(await driver.view()).toMatchObject({ status: 'delivered' });
+    expect(search.planRetry).toHaveBeenCalledTimes(2);
   });
 
   it('five stopped searches in a row: the fifth is refused before anything is planned, until Send or Discard frees a place', async () => {

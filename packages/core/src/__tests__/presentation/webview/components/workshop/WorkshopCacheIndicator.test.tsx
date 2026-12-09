@@ -12,7 +12,7 @@ const Footer = ({ recipientLabel, cacheRequestModelId = 'openai/gpt-5.6', estima
 }) => (
   <WorkshopComposerFooter recipientLabel={recipientLabel} openrouter={null}
     usage={{ promptTokens: 0, completionTokens: 0, totalTokens: 0 }}
-    hintId="hint" coldDescriptionId="cold-description"
+    coldDescriptionId="cold-description"
     cacheEstimate={estimatedExpiresAt === undefined ? undefined : {
       cacheRequestModelId, estimatedCacheExpiresAt: estimatedExpiresAt, coldRead
     }}
@@ -66,6 +66,17 @@ describe('Workshop cache estimate', () => {
     act(() => { jest.advanceTimersByTime(300_000); });
     expect(screen.getByRole('button', { name: 'The cache has likely expired; this turn reads the room at full price.' })).toBeTruthy();
     expect(disclaimer.textContent).toBe('Meta does not guarantee the cache window.');
+  });
+
+  it('explains the GLM 5.4 estimate and announces when the estimate elapses', () => {
+    render(<Footer recipientLabel="Jill" cacheRequestModelId="~z-ai/glm-5.4:nitro" estimatedExpiresAt={300_000} />);
+    const clock = screen.getByRole('button', { name: 'Est. Cache Time Remaining: 5 min' });
+    expect(screen.getByText('GLM 5.4 cache retention is unpublished.')).toBeTruthy();
+    expect(descriptionOf(clock)).toContain('first observed cache read');
+    expect(descriptionOf(clock)).toContain('Later reads do not extend it');
+    act(() => { jest.advanceTimersByTime(300_000); });
+    expect(screen.getByRole('button', { name: 'Cache estimate elapsed. The next turn may read the room at full price.' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('The cache estimate has elapsed.');
   });
 
   it('describes the first-read Google clock and announces expiry once while prices refresh', () => {

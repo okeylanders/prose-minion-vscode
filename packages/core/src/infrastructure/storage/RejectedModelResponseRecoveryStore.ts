@@ -96,9 +96,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
       const recoveryRoot = path.join(folders[0].path, PROJECT_RECOVERY_DIRECTORY);
       try {
         await this.ensureProjectRecoveryIgnored(recoveryRoot);
-      } catch (error) {
+      } catch {
         this.log?.appendLine(
-          `[RejectedModelResponseRecovery] Could not create the project recovery .gitignore${this.trace(response)}: ${this.errorMessage(error)}`
+          `[RejectedModelResponseRecovery] Could not create the project recovery .gitignore${this.trace(response)}.`
         );
       }
       try {
@@ -107,9 +107,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
           path.join(recoveryRoot, RESPONSE_DIRECTORY),
           'project'
         );
-      } catch (error) {
+      } catch {
         this.log?.appendLine(
-          `[RejectedModelResponseRecovery] Project recovery failed; trying extension storage${this.trace(response)}: ${this.errorMessage(error)}`
+          `[RejectedModelResponseRecovery] Project recovery failed; trying extension storage${this.trace(response)}.`
         );
       }
     } else if (folders.length > 1) {
@@ -124,9 +124,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
         path.join(this.fallbackStorageDirectory, RESPONSE_DIRECTORY),
         'extension'
       );
-    } catch (error) {
+    } catch {
       this.log?.appendLine(
-        `[RejectedModelResponseRecovery] Failed to save ${response.toolName} response${this.trace(response)}: ${this.errorMessage(error)}`
+        `[RejectedModelResponseRecovery] Failed to save ${response.toolName} response${this.trace(response)}.`
       );
       return undefined;
     }
@@ -168,14 +168,14 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
         response
       );
       savedMetadataPath = metadataPath;
-    } catch (error) {
+    } catch {
       this.log?.appendLine(
-        `[RejectedModelResponseRecovery] Response survived, but its metadata sidecar did not${this.trace(response)}: ${this.errorMessage(error)}`
+        `[RejectedModelResponseRecovery] Response survived, but its metadata sidecar did not${this.trace(response)}.`
       );
     }
     await this.pruneExpiredResponses(storageDirectory, path.basename(filePath), response);
     this.log?.appendLine(
-      `[RejectedModelResponseRecovery] Saved complete ${response.toolName} response${this.trace(response)} to ${filePath}`
+      `[RejectedModelResponseRecovery] Saved complete ${response.toolName} response${this.trace(response)} (${storageScope} storage)`
     );
     return { filePath, metadataPath: savedMetadataPath, toolName: response.toolName, storageScope };
   }
@@ -188,9 +188,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
     let entries: Array<[string, unknown]>;
     try {
       entries = await this.fileSystem.readDirectory(storageDirectory);
-    } catch (error) {
+    } catch {
       this.log?.appendLine(
-        `[RejectedModelResponseRecovery] Could not inspect recovery retention${this.trace(response)}: ${this.errorMessage(error)}`
+        `[RejectedModelResponseRecovery] Could not inspect recovery retention${this.trace(response)}.`
       );
       return;
     }
@@ -217,9 +217,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
       for (const name of relatedFiles) {
         try {
           await this.fileSystem.delete(path.join(storageDirectory, name));
-        } catch (error) {
+        } catch {
           this.log?.appendLine(
-            `[RejectedModelResponseRecovery] Could not prune recovery file ${name}${this.trace(response)}: ${this.errorMessage(error)}`
+            `[RejectedModelResponseRecovery] Could not prune a recovery file${this.trace(response)}.`
           );
         }
       }
@@ -244,9 +244,9 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
     } catch (error) {
       try {
         await this.fileSystem.delete(temporaryPath);
-      } catch (cleanupError) {
+      } catch {
         this.log?.appendLine(
-          `[RejectedModelResponseRecovery] Could not clean temporary recovery file${this.trace(response)}: ${this.errorMessage(cleanupError)}`
+          `[RejectedModelResponseRecovery] Could not clean temporary recovery file${this.trace(response)}.`
         );
       }
       throw error;
@@ -280,10 +280,6 @@ export class RejectedModelResponseRecoveryStore implements RejectedModelResponse
       .replace(/^-|-$/g, '');
     return normalized || 'model-response';
   }
-
-  private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }
 
 export class RejectedModelResponseRecoveryShellPresenter implements RejectedModelResponseRecoveryPresenter {
@@ -294,9 +290,9 @@ export class RejectedModelResponseRecoveryShellPresenter implements RejectedMode
     try {
       await this.shell.openFileInEditor(receipt.filePath, { beside: true });
       opened = true;
-    } catch (error) {
+    } catch {
       this.log?.appendLine(
-        `[RejectedModelResponseRecovery] Saved recovery could not be opened automatically: ${this.errorMessage(error)}`
+        `[RejectedModelResponseRecovery] Saved recovery could not be opened automatically.`
       );
     }
 
@@ -311,15 +307,11 @@ export class RejectedModelResponseRecoveryShellPresenter implements RejectedMode
       } else if (choice === REVEAL_ACTION) {
         await this.shell.revealFileInOS(receipt.filePath);
       }
-    } catch (error) {
+    } catch {
       this.log?.appendLine(
-        `[RejectedModelResponseRecovery] Recovery notification action failed: ${this.errorMessage(error)}`
+        `[RejectedModelResponseRecovery] Recovery notification action failed.`
       );
     }
-  }
-
-  private errorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 }
 

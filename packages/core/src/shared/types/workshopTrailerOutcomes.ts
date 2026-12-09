@@ -119,7 +119,18 @@ export const WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS = [
 ] as const;
 export type WorkshopPassageSearchTrailerDropReason = typeof WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS[number];
 
+/**
+ * A go-to link's drops. The saved-session reasons (ADR 2026-12-04 D12) are
+ * to-do status's, plus `ambiguous-session`: two saved files claim the id.
+ */
+export const WORKSHOP_GO_TO_DROP_REASONS = [
+  'malformed', 'misplaced', 'duplicate', 'room-changed', 'turn-not-found', 'not-visible', 'not-delivered',
+  'session-not-found', 'session-unreadable', 'sessions-unavailable', 'ambiguous-session'
+] as const;
+export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
+
 export type WorkshopTrailerDropReason =
+  | WorkshopGoToDropReason
   | WorkshopMemoryTrailerDropReason
   | WorkshopFileEditTrailerDropReason
   | WorkshopTodoTrailerDropReason
@@ -186,7 +197,10 @@ export interface WorkshopPassageSearchTrailerOutcomes {
   dropped: WorkshopTrailerDrop<WorkshopPassageSearchTrailerDropReason>[];
 }
 
-export const WORKSHOP_HIGHLIGHT_FRAME_REASONS = ['malformed', 'misplaced', 'extra', 'unavailable', 'skipped'] as const;
+export const WORKSHOP_HIGHLIGHT_FRAME_REASONS = [
+  'malformed', 'misplaced', 'extra', 'unavailable', 'skipped',
+  'no-target', 'file-not-found', 'file-ambiguous', 'file-unverified'
+] as const;
 export const WORKSHOP_HIGHLIGHT_PLACE_REASONS = ['unanchored', 'ambiguous', 'unordered', 'protected', 'display-failed'] as const;
 export type WorkshopHighlightFrameReason = typeof WORKSHOP_HIGHLIGHT_FRAME_REASONS[number];
 
@@ -200,6 +214,8 @@ export interface WorkshopHighlightTrailerOutcomes {
 
 /** A side is present only when the reply carried that kind of trailer; a reply with none has no record. */
 export interface WorkshopTrailerOutcomes {
+  /** `saved`: the frame named a saved session (ADR 2026-12-04 D12), so the warning says so. */
+  goTo?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopGoToDropReason>[]; saved?: true };
   highlights?: WorkshopHighlightTrailerOutcomes;
   memory?: WorkshopMemoryTrailerOutcomes;
   fileEdits?: WorkshopFileEditTrailerOutcomes;

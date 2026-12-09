@@ -62,6 +62,7 @@ async function setup() {
       flushDeferredConversationSettings: async () => undefined,
       reportError: jest.fn(),
       activeRunLabel: () => undefined,
+      readRoomRevision: () => harness.session.readRoomRevision(),
       rewindCutForBubble: (turnId) => harness.session.rewindCutForBubble(turnId)
     }
   ).registerRoutes(router, register, jest.fn());

@@ -11,12 +11,15 @@ import type { InferenceCallEvidence, InferenceServiceTiers, LabeledContextBudget
 import type { ModelRunPreferences, ModelServiceTier, ModelReasoningEffort } from '../modelRunPreferences';
 import type { ModelScope } from '../configuration';
 import type { WorkshopBookmarkSummary } from './bookmarks';
+import type { WorkshopSearchedSummary } from './searched';
 import type { WorkshopHighlightPrompt } from './highlights';
 import type { WorkshopReactionDelivery, WorkshopTurnReactionSummary } from './reactions';
 import type { WorkshopTrailerOutcomes } from '../../workshopTrailerOutcomes';
+import type { WorkshopDroppedTrailerFrame, WorkshopTrailerRetryAnswer, WorkshopTrailerRetryRequest, WorkshopTrailerWarningView } from './trailerWarning';
 import type { WorkshopTodoClosedBy, WorkshopTodoStatusChange } from './todoStatus';
 import type { WorkshopLocationsProposalCard } from './locationsProposal';
 import type { WorkshopCategorySearchDelivery, WorkshopCategorySearchRequest } from './categorySearch';
+import type { WorkshopSessionChanges, WorkshopSessionDescription, WorkshopSessionDescriptionView } from './sessionDescription';
 import type { WorkshopPassageSearchDelivery, WorkshopPassageSearchRequest, WorkshopPassageSearchResultsRequest } from './passageSearch';
 import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
@@ -172,6 +175,8 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'transcript_todos',
   // ADR 2026-11-05 D6: forward-only, as Wayfinding D9 was.
   'transcript_bookmarks',
+  // ADR 2026-12-04 D11: forward-only, as `transcript_bookmarks` was.
+  'transcript_reactions',
   'memory_catalog',
   'memory_search',
   'memory_read',
@@ -188,6 +193,11 @@ export const WORKSHOP_TURN_ARTIFACTS = [
   'locations_folders',
   'locations_check',
   'problems_read',
+  'measure_stats',
+  'measure_flags',
+  'measure_frequency',
+  'measure_search',
+  'measure_cadence',
   'excerpt_revision',
   'context_change',
   'standing_directive_change',
@@ -522,6 +532,28 @@ export interface WorkshopTurn {
    */
   trailerOutcomes?: WorkshopTrailerOutcomes;
   /**
+   * Webview only, never persisted: the warning under a reply whose trailers
+   * were dropped, derived from `trailerOutcomes` for each turn posted (ADR
+   * 2026-12-04 D1). Codes and counts, never a frame's text.
+   */
+  trailerWarning?: WorkshopTrailerWarningView;
+  /**
+   * The writer dismissed this reply's warning (ADR 2026-12-04 D2): optional
+   * and exact, on a host or guest reply that holds a warning. Never told to
+   * the persona, and never sent to the webview.
+   */
+  trailerWarningDismissed?: true;
+  /**
+   * The text of this reply's dropped frames, bounded, host-only (ADR
+   * 2026-12-04 D4): what a Try again shows the persona. Never sent to the
+   * webview, exported, recalled or logged.
+   */
+  droppedTrailerFrames?: WorkshopDroppedTrailerFrame[];
+  /** On the writer-role turn a Try again records (D5). Its content is the host's sentence. */
+  trailerRetryRequest?: WorkshopTrailerRetryRequest;
+  /** On the reply that answers a Try again (D5, D6). */
+  trailerRetryAnswer?: WorkshopTrailerRetryAnswer;
+  /**
    * The to-do status changes this persona reply made (ADR 2026-11-19 D8):
    * one receipt row per change, in reply order (optional, additive; never
    * an empty list). Host and guest replies only.
@@ -533,6 +565,15 @@ export interface WorkshopTurn {
    * replies only. Apply is the writer's.
    */
   locationsProposal?: WorkshopLocationsProposalCard;
+  /** Message link settled against the asking persona’s delivered search results. */
+  goToTurn?: { ref: string };
+  /**
+   * A saved session's link (ADR 2026-12-04 D12), settled against a recall
+   * result delivered to that persona and read through recall's projection:
+   * the session, and its message when one was named. Host and guest replies
+   * only; ids, never a title. The writer opens it in a tab (D13).
+   */
+  goToSavedSession?: { sessionId: string; turnId?: string };
   /** Host-owned redraw data. The webview receives only highlightSummary. */
   highlights?: {
     source: { sourceUri: string; relativePath: string };
@@ -640,6 +681,11 @@ export interface WorkshopPinnedModel extends ModelRunPreferences {
   modelId: string;
 }
 
+export interface WorkshopModelPick {
+  modelId: string;
+  preferences?: ModelRunPreferences;
+}
+
 export type WorkshopUnpinMode = 'confirmed' | 'unavailable';
 
 export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPreferences & {
@@ -650,6 +696,8 @@ export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPref
   /** The model on the chip and the setting shown when the writer acted. */
   modelId: string;
   settingModelId: string;
+  /** A pinned picker action. A row edit names exactly one preference of the displayed pin. */
+  pick?: WorkshopModelPick;
   /** Model-changing Unpin requires fresh confirmation or a still-unavailable pin. */
   unpinMode?: WorkshopUnpinMode;
 }> {
@@ -657,6 +705,8 @@ export interface WorkshopSetModelPinMessage extends MessageEnvelope<ModelRunPref
 }
 
 export interface WorkshopSessionSnapshot {
+  /** The durable identity used by current-room refs, supplied by the host to the webview. */
+  liveSessionId?: string;
   pinnedModel?: WorkshopPinnedModel;
   excerpt?: WorkshopExcerptSnapshot;
   /**
@@ -713,6 +763,11 @@ export interface WorkshopSessionSnapshot {
    */
   bookmarks: WorkshopBookmarkSummary[];
   /**
+   * The searches personas ran, from the whole ledger (ADR 2026-11-03 D11).
+   * Derived for the webview, never stored.
+   */
+  searched?: WorkshopSearchedSummary;
+  /**
    * Reactions on the turns in `turns` (ADR 2026-11-07 D8), per turn the
    * writer's first. Display-safe; the stored entries never leave the host.
    */
@@ -732,6 +787,8 @@ export interface WorkshopSessionSnapshot {
   turnRewindability: Record<string, WorkshopTurnRewindability>;
   /** Total turns held host-side (>= turns.length). */
   totalTurns: number;
+  /** Covers the whole room ledger, including messages outside the turn window. */
+  hasMessages?: boolean;
   /** Older turns omitted from this snapshot's window. */
   truncatedTurns: number;
   /**
@@ -893,17 +950,13 @@ export interface WorkshopRewindSessionMessage extends MessageEnvelope<{
 }
 
 /**
- * Branch from one thread bubble (ADR 2026-09-30 §7): the host maps the bubble
- * to its cut exactly as Rewind does, saves the cut room as a new named
- * session, and opens it. The source session is never modified. Only a saved
- * room can branch: the webview asks an unnamed room to save first, and the
- * host refuses one anyway. `title` overrides the default
- * `"<source title> — branch"`. A writer-message branch is an edit in the
- * branch, restored through the same messages as a writer-message rewind.
+ * Open the cut at this bubble in a fresh unsaved tab (ADR 2026-09-30 §7).
+ * The host binds the destination, derives the cut and title from the live
+ * source, and sends any composer or widget restore only to the new tab.
  */
 export interface WorkshopBranchSessionMessage extends MessageEnvelope<{
   turnId: string;
-  title?: string;
+  roomRevision: number;
 }> {
   type: MessageType.WORKSHOP_BRANCH_SESSION;
 }
@@ -926,6 +979,11 @@ export interface WorkshopDismissErrorMessage extends MessageEnvelope<Record<stri
 export interface WorkshopSaveSessionMessage extends MessageEnvelope<{
   title: string;
   sessionId?: string;
+  /**
+   * The sheet's Topics discussed (ADR 2026-12-04 D2), text only: the host
+   * decides who wrote it. Empty clears; absent leaves the room's as it is.
+   */
+  topics?: string;
 }> {
   type: MessageType.WORKSHOP_SAVE_SESSION;
 }
@@ -949,6 +1007,14 @@ export interface WorkshopRenameSessionMessage extends MessageEnvelope<{
   title: string;
 }> {
   type: MessageType.WORKSHOP_RENAME_SESSION;
+}
+
+/** A saved session's topics, from its browser row (ADR 2026-12-04 D5): text only, empty clears. */
+export interface WorkshopSetSessionDescriptionMessage extends MessageEnvelope<{
+  sessionId: string;
+  topics: string;
+}> {
+  type: MessageType.WORKSHOP_SET_SESSION_DESCRIPTION;
 }
 
 export interface WorkshopDuplicateSessionMessage extends MessageEnvelope<{
@@ -1006,6 +1072,8 @@ export interface WorkshopExportSessionMessage extends MessageEnvelope<{
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface WorkshopTurnPayload {
+  /** Only a newly completed reply to this webview's composer send carries its origin. */
+  writerSubmission?: { submissionId: string; roomRevision: number };
   turn: WorkshopTurn;
 }
 
@@ -1098,8 +1166,27 @@ export interface WorkshopEffectiveModel extends ModelRunPreferences {
   available?: boolean;
 }
 
+/** When the open room started, in the zone it recorded (#3's N2): the default session name ends with this day. */
+export interface WorkshopRoomStart {
+  /** Epoch milliseconds. */
+  startedAt: number;
+  /** IANA zone the session recorded at its start. */
+  timezone: string;
+}
+
 export interface WorkshopSessionStatePayload {
   effectiveModel?: WorkshopEffectiveModel;
+  /**
+   * The open room's start (#3's N2), outside the snapshot like the settings
+   * beside it. The host always sends it; absent, the default name uses now.
+   */
+  roomStart?: WorkshopRoomStart;
+  /**
+   * The open room's summary (ADR 2026-12-04 D3; #18): its topics as the host
+   * holds them, and the changes derived from the full ledger. The Save sheet
+   * reads it; it is identity metadata, never part of the snapshot.
+   */
+  description?: WorkshopSessionDescriptionView;
   /** Pane-local question replayed on readiness. Never part of the saved room snapshot. */
   highlightPrompt?: WorkshopHighlightPrompt;
   session: WorkshopSessionSnapshot;
@@ -1177,6 +1264,12 @@ export interface WorkshopSessionSummary {
   scope?: WorkshopSessionScope;
   /** A lock beside the saved file (ADR 2026-11-19 D6e): busy, or left mid-save and needing Recover…. */
   lock?: 'busy' | 'recovery-required';
+  /** Its topics with their provenance (ADR 2026-12-04 D5); absent when it has none, or its index predates them. */
+  description?: WorkshopSessionDescription;
+  /** Changes performed, counted by the host (D3); absent on a row from an index written before them. */
+  changes?: WorkshopSessionChanges;
+  /** This search found the row by its topics, not its title or labels: "Matched in summary". */
+  matchedIn?: 'summary';
 }
 
 export interface WorkshopSessionsDataMessage extends MessageEnvelope<{
@@ -1201,6 +1294,7 @@ export type WorkshopSessionAction =
   | 'save'
   | 'open'
   | 'rename'
+  | 'describe'
   | 'duplicate'
   | 'reveal'
   | 'delete'
@@ -1224,10 +1318,10 @@ export interface WorkshopSessionContextScanMessage extends MessageEnvelope<{
   type: MessageType.WORKSHOP_SESSION_CONTEXT_SCAN;
 }
 
-/** Actual rolling/named persistence state emitted by the ordered write queue. */
+/** A fresh branch is unsaved until its first rolling or named checkpoint write. */
 export interface WorkshopSessionSaveStatusMessage extends MessageEnvelope<{
   sessionId: string;
-  status: 'saving' | 'saved' | 'error';
+  status: 'unsaved' | 'saving' | 'saved' | 'error';
   error?: string;
 }> {
   type: MessageType.WORKSHOP_SESSION_SAVE_STATUS;

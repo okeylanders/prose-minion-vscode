@@ -351,6 +351,17 @@ describe('PassageProseStats - Business Logic', () => {
   });
 
   describe('Readability Score', () => {
+    it('preserves the pre-cadence readability figures for a sentence pair', () => {
+      // A3's heuristic counts 21 syllables. The CMU base pronunciations count 19.
+      const result = stats.analyze({ text: 'Every different family gathered. Every family listened.' });
+      expect(result).toMatchObject({
+        wordCount: 7,
+        sentenceCount: 2,
+        readabilityScore: 93,
+        readabilityGrade: 21.2,
+      });
+    });
+
     it('should calculate readability score', () => {
       const result = stats.analyze({ text: 'This is a simple sentence.' });
 

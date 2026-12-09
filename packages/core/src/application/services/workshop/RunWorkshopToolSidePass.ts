@@ -156,6 +156,16 @@ export class RunWorkshopToolSidePass {
         events.error('OpenRouter API key not configured.', result.content);
         return;
       }
+      if (result.hostRefusal) {
+        // The host declined before any model call: say why in its own words, not as a retention failure.
+        this.session.abandonRun(toolRequestId);
+        events.streamCompleted(toolRequestId, '', true);
+        // The refusal is markdown for a report pane; the room's error line is plain text.
+        const plain = result.content.replace(/\*\*/g, '');
+        const lead = `${toolLabel} didn't run. `;
+        events.error(`${toolLabel} didn’t run.`, plain.startsWith(lead) ? plain.slice(lead.length) : plain);
+        return;
+      }
       if (!result.conversationId) {
         this.session.abandonRun(toolRequestId);
         events.streamCompleted(toolRequestId, '', true);

@@ -234,6 +234,16 @@ successful inference in Prose Minion.
 - **Links:**
   - OpenRouter: https://openrouter.ai/minimax/minimax-m3.1-flash
 
+### MiniMax M4 — Long-Context Multimodal Reasoning
+
+- **Try it for** long-document analysis and complex Category Search. OpenRouter lists a 1M-token context window, text/image/video input, tools, and mandatory reasoning. [MiniMax M4 endpoints](https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints)
+- **Prompt caching** is automatic. On December 3, 2026, the MiniMax route listed $0.05 per million cached input tokens and $0.80 per million fresh input tokens. MiniMax documents cache reads but gives no retention duration for M4. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/minimax/minimax-m4/endpoints) · [MiniMax prompt caching](https://platform.minimax.io/docs/api-reference/text-prompt-caching)
+
+### Amazon Ergo — Long-Context Text Reasoning
+
+- **Try it for** multi-step editorial analysis and complex Category Search. OpenRouter lists a 1M-token context window and mandatory reasoning. Tool and structured-output support depend on the route. [Amazon Ergo endpoints](https://openrouter.ai/api/v1/models/amazon/ergo-1.0/endpoints)
+- **Prompt caching** is automatic on the advertised OpenRouter routes. On December 3, 2026, cache reads ranged from $0.027 to $0.10 per million tokens. Bedrock documents a 30-minute lifetime for explicit cache checkpoints. OpenRouter routes the model across several hosts with no common published lifetime. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/amazon/ergo-1.0/endpoints) · [Bedrock prompt caching](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html)
+
 ### DeepSeek V4 Flash 0731 — Fast Long-Context Value
 
 - **Best For:** Responsive manuscript analysis, structured rewrites, and economical utility passes
@@ -341,6 +351,12 @@ successful inference in Prose Minion.
 - **Description:** OpenRouter lists a high-speed 1M-context variant of GLM 5.3 Flash with image and video input
 - **Links:**
   - OpenRouter: https://openrouter.ai/z-ai/glm-5.3-flashx
+
+### GLM 5.4 — Long-Context Multimodal Reasoning
+
+- **Try it for** manuscript-scale analysis, editorial planning, and complex Category Search.
+- OpenRouter lists a 1,048,576-token context window with text, image, and video input and text output. Serving routes advertise reasoning and tools, and most list structured output. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints) · [Z.AI model documentation](https://docs.z.ai/guides/llm/glm-5.4)
+- Workshop shows a five-minute cache estimate after a reported cache read. On December 3, 2026, all active routes advertised implicit caching and $0.10–$0.26 per million cached input tokens. Z.AI documents automatic caching with an unpublished retention period. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/z-ai/glm-5.4/endpoints) · [Z.AI context caching](https://docs.z.ai/guides/capabilities/cache)
 
 ### Moonshot Kimi K2 — Plot Logic
 

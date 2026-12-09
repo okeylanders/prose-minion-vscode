@@ -2,39 +2,19 @@
  * Owns a persona's paid search cards (Passage and Category, ADR 2026-11-20 D19–D21): the 26th
  * composed route owner.
  *
- * - **Ids in, an answer by `requestId` out.** Every route names the room
- *   revision and the reply that holds the card; a Run adds the `planKey`
- *   the writer saw. The host finds the card on its own ledger, and builds
- *   the engine's request from it: groups, files by catalog key, and the
- *   excerpt by value. Nothing from the webview becomes a scope.
- * - **The price is never skipped.** `ESTIMATE` plans and answers the price
- *   and its key. `RUN` plans again and runs only when the key is the one
- *   sent; otherwise it answers the new estimate (`price-changed`) and sends
- *   nothing.
- * - **One search at a time** in this window's Workshop; a second Run is
- *   refused in the room's busy words. The search runs on the engine's own
- *   model: the persona's model never reads the files.
- * - **A search belongs to the room it began in** (`WorkshopPassageSearchRunSlot`,
- *   PR #296 F3 and re-review). A replacement, a Rewind's too, aborts it and
- *   frees the slot as it lands, so the new room's cards can be priced, run
- *   and cancelled at once; what it found goes nowhere, and an old Run's late
- *   exit releases only its own operation.
- * - **Closing the panel ends everything this window was doing.** Whatever
- *   an await brings back afterwards is held nowhere, sent to no one and
- *   posted nowhere. A Stop with the panel open still keeps what was found.
- * - **Held results are this window's** (`WorkshopPassageSearchResults`): at
- *   most `heldResults`, so a Run is refused before anything is planned while
- *   every place holds a result not yet delivered (`results-full`).
- * - **Delivery** (D19a, D21) is a results-delivery directed run to the
- *   card's author. The host starts it only for a search that read
- *   everything it planned (`isWorkshopPassageSearchFullyRead`) and was
- *   not stopped, with the room idle and no session save or replacement
- *   pending; any other waits for the writer's Send. Every send checks
- *   first, with nothing awaited before the dispatch: no session operation
- *   pending, this room, the card still here and undelivered, its author
- *   still in the room, no run going, and a frame that fits.
- * - **Logs** carry turn ids, counts, closed outcomes and reason kinds:
- *   never the question, a quote, a note, a label or a path (D22).
+ * Estimate and Run share a planner. A retry additionally names the live result on
+ * an undelivered Passage card. All runs take the room's slot before planning and
+ * check the displayed price before dispatch. Delivery and replacement use the
+ * same guards for the first search and every retry.
+ *
+ * WorkshopPassageSearchRunSlot binds work to a room instance and revision.
+ * Replacement or panel close aborts it and an old completion cannot release a
+ * newer operation. WorkshopPassageSearchResults keeps the bounded held results.
+ * A first Run needs a free place, while a retry updates its existing place.
+ *
+ * Ready partial results require Send. After a fully read result, the host can
+ * deliver to the requesting persona in an idle room unless Stop was acknowledged.
+ * Logs contain turn ids, counts and closed outcomes.
  */
 
 import type { MessageRouter } from '@handlers/MessageRouter';
@@ -42,6 +22,7 @@ import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { LogSink } from '@/platform';
 import {
   MessageType,
+  type PassageSearchUnsearchedReasons,
   type WorkshopExcerpt,
   type WorkshopPassageSearchAction,
   type WorkshopPassageSearchActionPayload,
@@ -62,7 +43,7 @@ import {
 } from '@shared/constants/workshopPassageSearchWords';
 import type { PassageSearchEngine } from '@/application/services/passageSearch/PassageSearchEngine';
 import type { WorkshopCategorySearchPort } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
-import { planWorkshopPaidSearch, type WorkshopPaidSearchHeld, type WorkshopPaidSearchPlan } from '@handlers/domain/workshop/WorkshopPaidSearchPlan';
+import { planWorkshopPaidSearch, type PassageHeldResult, type WorkshopPaidSearchHeld, type WorkshopPaidSearchPlan } from '@handlers/domain/workshop/WorkshopPaidSearchPlan';
 import { workshopCategorySearchCountsWords } from '@shared/constants/workshopCategorySearchWords';
 import type { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';
 import { workshopPaidSearchRequest, workshopPassageSearchStatus, type WorkshopPaidSearchRequest, type WorkshopPassageSearchWindowCard } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
@@ -80,7 +61,7 @@ import {
 /** The one engine, the authoritative listing a request is settled against, and the shared report export: built in `extension.ts`. */
 export interface WorkshopPassageSearchPorts {
   readonly category?: WorkshopCategorySearchPort;
-  readonly engine: Pick<PassageSearchEngine, 'plan' | 'run'>;
+  readonly engine: Pick<PassageSearchEngine, 'plan' | 'planRetry' | 'run'>;
   readonly listing: WorkshopPassageSearchListing;
   readonly reports: Pick<PassageSearchReportExport, 'save'>;
 }
@@ -94,7 +75,7 @@ export interface WorkshopPassageSearchSession {
   cancelCategorySearch?(turnId: string): WorkshopTurn | undefined;
   markCategorySearchResultsTurn?(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
   cancelPassageSearch(turnId: string): WorkshopTurn | undefined;
-  markPassageSearchResultsTurn(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
+  markPassageSearchResultsTurn(turnId: string, cardTurnId: string, reasons?: PassageSearchUnsearchedReasons): WorkshopTurn | undefined;
 }
 
 export interface WorkshopPassageSearchEffects {
@@ -102,7 +83,7 @@ export interface WorkshopPassageSearchEffects {
   markDirty(reason: string): void;
 }
 
-type Card = { readonly turn: WorkshopTurn; readonly card: WorkshopPaidSearchRequest };
+type Card = { readonly turn: WorkshopTurn; readonly card: WorkshopPaidSearchRequest; readonly previous?: PassageHeldResult };
 
 const LOG = '[WorkshopPassageSearchHandler]';
 const ID_CHARACTERS = 256;
@@ -172,13 +153,17 @@ export class WorkshopPassageSearchHandler {
 
   async handleEstimate(payload: WorkshopPassageSearchActionPayload): Promise<void> {
     // A price is a read: another card's search does not hold it up.
-    const found = this.pendingCard(payload, true);
+    const found = this.searchCard(payload, true, payload.retryFailed);
     if ('reason' in found) {
       return this.refuse('estimate', payload, found);
     }
     const planned = await this.plan(found);
     if (payload.roomRevision !== this.session.readRoomRevision()) {
       return this.refuse('estimate', payload, { reason: 'room-changed' });
+    }
+    if (found.previous && (this.results.resultOf(payload.turnId) !== found.previous
+        || this.statusOf(payload) !== 'ready' || this.results.isSending(payload.turnId))) {
+      return this.refuse('estimate', payload, { reason: 'not-ready' });
     }
     if ('reason' in planned) {
       return this.refuse('estimate', payload, planned);
@@ -191,14 +176,14 @@ export class WorkshopPassageSearchHandler {
     if (typeof planKey !== 'string' || planKey.length === 0 || planKey.length > ID_CHARACTERS) {
       return this.refuse('run', payload, { reason: 'invalid-request' });
     }
-    const found = this.pendingCard(payload);
+    const found = this.searchCard(payload, false, payload.retryFailed);
     if ('reason' in found) {
       return this.refuse('run', payload, found);
     }
     if (!workshopEditOfferAuthorTarget(this.session, found.turn)) {
       return this.refuse('run', payload, { reason: 'author-left' });
     }
-    if (this.results.full()) {
+    if (!found.previous && this.results.full()) {
       // A new result would have nowhere to go: nothing is planned or sent until Send or Discard frees a place (D21; PR #296 F5).
       return this.refuse('run', payload, { reason: 'results-full' });
     }
@@ -224,6 +209,10 @@ export class WorkshopPassageSearchHandler {
         this.slot.release(search);
         this.log(`run price-changed turn=${payload.turnId}`);
         return this.answer('run', payload, 'price-changed', { estimate: planned.estimate });
+      }
+      if (found.previous && !workshopEditOfferAuthorTarget(this.session, found.turn)) {
+        this.slot.release(search);
+        return this.refuse('run', payload, { reason: 'author-left' });
       }
       if (search.controller.signal.aborted) {
         this.slot.release(search);
@@ -281,7 +270,7 @@ export class WorkshopPassageSearchHandler {
   }
 
   handleCancel(payload: WorkshopPassageSearchActionPayload): void {
-    const found = this.pendingCard(payload);
+    const found = this.searchCard(payload);
     if ('reason' in found) {
       return this.refuse('cancel', payload, found);
     }
@@ -299,6 +288,9 @@ export class WorkshopPassageSearchHandler {
   async handleSend(payload: WorkshopPassageSearchActionPayload): Promise<void> {
     if (payload.roomRevision !== this.session.readRoomRevision()) {
       return this.refuse('send', payload, { reason: 'room-changed' });
+    }
+    if (this.runningOn(payload.turnId) && this.results.resultOf(payload.turnId)?.kind === 'passage') {
+      return this.refuse('send', payload, { reason: 'search-running' });
     }
     const sent = await this.results.deliver(payload.turnId);
     this.postState();
@@ -336,8 +328,8 @@ export class WorkshopPassageSearchHandler {
     this.answer('open-report', payload, 'done');
   }
 
-  /** A card that may still be priced, run or cancelled: in this room, with no answer, no search and no result. */
-  private pendingCard(payload: WorkshopPassageSearchActionPayload, besideASearch = false): Card | Refused {
+  /** A new search requires a pending card. A retry requires its undelivered Passage result. */
+  private searchCard(payload: WorkshopPassageSearchActionPayload, besideASearch = false, retryFailed = false): Card | Refused {
     if (!this.ports) {
       return { reason: 'unavailable' };
     }
@@ -357,6 +349,12 @@ export class WorkshopPassageSearchHandler {
     if (running && !(besideASearch && running.turnId !== payload.turnId)) {
       return { reason: 'search-running' };
     }
+    if (retryFailed) {
+      const previous = this.results.resultOf(payload.turnId);
+      return !('category' in card) && previous?.kind === 'passage' && previous.unsearched?.length
+        && this.statusOf(payload) === 'ready' && !this.results.isSending(payload.turnId)
+        ? { turn, card, previous } : { reason: 'not-ready' };
+    }
     return this.statusOf(payload) === 'pending' ? { turn, card } : { reason: 'not-pending' };
   }
 
@@ -371,9 +369,9 @@ export class WorkshopPassageSearchHandler {
     });
   }
 
-  private async plan({ turn, card }: Card): Promise<WorkshopPaidSearchPlan | Refused> {
+  private async plan({ turn, card, previous }: Card): Promise<WorkshopPaidSearchPlan | Refused> {
     try {
-      return await planWorkshopPaidSearch(this.ports!, card, turn.id, this.session.getExcerpt()?.text);
+      return await planWorkshopPaidSearch(this.ports!, card, turn.id, this.session.getExcerpt()?.text, previous);
     } catch {
       return { reason: 'search-failed' };
     }
@@ -483,12 +481,14 @@ function payloadOf(value: unknown): WorkshopPassageSearchActionPayload | undefin
     return undefined;
   }
   const payload = value as Partial<WorkshopPassageSearchRunPayload>;
-  if (!idAt(payload.requestId) || !idAt(payload.turnId) || !Number.isSafeInteger(payload.roomRevision)) {
+  if (!idAt(payload.requestId) || !idAt(payload.turnId) || !Number.isSafeInteger(payload.roomRevision)
+      || (payload.retryFailed !== undefined && payload.retryFailed !== true)) {
     return undefined;
   }
   return {
     requestId: payload.requestId,
     roomRevision: payload.roomRevision as number,
+    ...(payload.retryFailed === true && { retryFailed: true }),
     turnId: payload.turnId,
     ...(typeof payload.planKey === 'string' ? { planKey: payload.planKey } : {})
   };

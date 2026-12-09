@@ -4,17 +4,23 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
+
 ## Pin a model to a session
 
 Choose **Pin** beside the model name in the Workshop header to keep the displayed model, speed tier and reasoning level for this session. The chip shows Economy or Fast when selected. Focus the chip for its full choice. The host and invited personas use it, including when the host discusses a tool report. The tool itself uses its own model setting. Other rooms can follow the Workshop setting or have a pin of their own.
 
-Open the model chip to browse or change the Workshop setting. A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip as **Workshop setting:**. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, a confirmation names what the next reply will use. Choose **Unpin** to accept or **Keep pinned** to stay. Finish the current reply before changing the pin.
+Open the model chip to choose a model. In an unpinned room, your choice changes the Workshop setting. In a pinned room, choosing a model re-pins this session to it and starts a new cache. The new pin takes that model’s saved Workshop speed and reasoning, or Standard and the model’s default reasoning if you have no saved choices. Use **Speed & price** or **Reasoning** in this picker to adjust just this room. Other rooms and your saved Workshop preferences keep their choices.
+
+A pinned room keeps its model across saves, reopen, Rewind and Branch. When the setting changes, the differences appear under the pinned chip as **Workshop setting:**. Choose **Pinned** to follow the setting again. When that would change the model, tier or reasoning, a confirmation names what the next reply will use. Choose **Unpin** to accept or **Keep pinned** to stay. Finish the current reply before changing the pin.
 
 If OpenRouter no longer offers the pinned model, **Not available** appears under the chip and nothing is sent while the pin stands. Choose **Unpin and use** followed by the setting’s model in the notice to continue on the Workshop setting. Your draft stays in the composer so you can send it when ready.
 
 ## Multiple Workshop tabs
 
 Click **Workshop** in the sidebar or run **Open Workshop** to open your primary room or bring its tab to the front. **+** and **New Workshop Tab** also open the primary room if no Workshop tabs are open. Once any Workshop tab is open, **+** opens a fresh room so you can discuss two chapters side by side. Each tab has its own excerpt, conversation history and reply in progress. You can send a message or stop a reply in one room while the other keeps working. A message stays with the room you sent it from. If that room is replaced before the send is accepted, for example by opening another session in the same tab, the message is not sent and its text returns to the composer, ahead of anything you typed since.
+
+**Branch from here** opens an unsaved copy at the chosen turn in a new tab in the same editor group. The title names the source and ends in “— branch, unsaved”. Like other rooms, a branch has its own checkpoint.
 
 Before using **Add Selection to Workshop Message**, **Send to New Workshop Excerpt**, or a Lightbox action that sends material to Workshop, focus the tab you want to receive it. You can then return to the editor or Lightbox to send. If you have no Workshop tab open, the command opens one.
 
@@ -54,7 +60,7 @@ Jill works across developmental and line craft. Sister Agnes reads theme and sym
 
 ## Writing tools and private follow-ups
 
-Use **Tools** to select an analysis. **Primary** includes Dialogue & Beats, Prose and Gestures. In **Craft & Voice**, choose Cliché for stock phrasing, Repetition for echoes, Decision Points for stakes, Show & Tell for narrative distance, Choreography for movement, Stock & Signature for distinctive habits, Craft Steering for sound and rhythm, or Placeholders for unfinished seams. **Technical** includes Style, Editor, Continuity and Fresh for a first-time reader's response.
+Use **Tools** to select an analysis. **Primary** includes Dialogue & Beats, Prose and Gestures. In **Craft & Voice**, choose Cliché for stock phrasing, Repetition for echoes, Decision Points for stakes, Show & Tell for narrative distance, Choreography for movement, Stock & Signature for distinctive habits, Craft Steering for sound and rhythm, Placeholders for unfinished seams, or Scansion for a read-aloud report built on measured syllables and stress. **Technical** includes Style, Editor, Continuity and Fresh for a first-time reader's response.
 
 A tool run posts its report to the room. To ask about that report privately, select the tool under **Instruments**. The direct follow-up thread is between you and that tool. It cannot read your other conversations, and persona voice and writer profile settings do not apply there. Select your host or guest under **Talking to** to return to the room. Hosts and guests can look up Prose Minion help. A tool's private thread has its own analysis instructions.
 
@@ -72,7 +78,9 @@ Your preferred address labels your own messages and exports, including earlier t
 
 Select text in the editor, open the Prose Minion submenu and choose **Send to New Workshop Excerpt** to make it the room's excerpt. **Add Selection to Workshop Message** stages a Selected Text pill for just your next message. In the composer, **Include selected text** lets you stage a selection directly. Review the pills before sending. When continuing with a chapter carried into another room, **Continue** re-reads it from file. Use **Re-read from file** to pick up subsequent edits.
 
-Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 5,000 words or 40,000 characters.
+The **Context wizard** can read the file around your excerpt when the file is in an open workspace folder. For an excerpt from a file outside those folders, it uses the excerpt you supplied and can consult your configured project resources. To give it the surrounding text, open the file’s folder in this workspace.
+
+Pasting 500 or more characters into the composer creates a **Pasted text** pill and keeps your draft in place. Click the pill's label to inspect or edit it. Press the clipboard button on the pill, **Insert into message**, to move its text to the cursor, or send the pill on its own. Like every pill above the composer, it rides the next message only; each pill's tooltip says so. The pill shows how much was kept if the paste exceeds 20,000 words or 240,000 characters.
 
 Click a pill on a sent writer message, including one in **Show earlier turns**, to inspect the copy that went with that message. The sheet shows its source and any cut. **Open current file** opens the file as it is now when the project can identify it. A private instrument message has no attachment copy in the room.
 
@@ -84,6 +92,8 @@ To pin a file, open **Conversation settings → Pinned context** in the Workshop
 
 Each new conversation copies these files once, in order, subject to its context limits. The project list holds up to 50 files in prose-minion/pinned-context.json. To bring newly pinned files into the current room, choose **Attach missing to this conversation** after the current reply finishes. Removing a room attachment leaves the pin in place. Unpinning leaves existing conversations as they were. **New session: full reset, empty context** skips the template.
 
+Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place. After the first message, use the remove button on each context file you want to drop.
+
 ## What a participant's context holds
 
 The context gauge in the Workshop shows how much of the selected participant's context window its conversation fills, measured by the provider after its last reply. Open it to see **By part**: a bar and a table that split the total into persona and behavior, tool-use instructions, project memory, to-dos, room notes, the excerpt and context, what the persona requested, and the conversation itself. Select a part to see its sections, such as the interaction mode or the memory start block. Prose Minion estimates each part as it writes it. Conversation is the rest of the measured total, so the parts add up. In conversations started before 2.15.0, some parts can appear as unmeasured. Each host and guest shows its own conversation. A writing tool's private thread shows the total only.
@@ -92,21 +102,81 @@ The context gauge in the Workshop shows how much of the selected participant's c
 
 Use **Side pane** in the Workshop header to fold or reveal the rail. The **Material** tab holds the excerpt, standing context and **Read in** entries for the selected participant. The **Notes** tab holds to-dos and bookmarks. A badge can tell you about additions while a tab is hidden. Attach standing context in the Context panel for the whole conversation, up to its 100,000-word budget. Ask a persona to look up configured project files on demand. One file-read card can cover up to ten files. Large reads may continue across multiple calls as the conversation window allows. If a result a persona asked for does not fit the room left in its conversation, the result is left out, its card says it did not fit, and the persona can ask for a narrower read.
 
-Bookmark a message to find it again. **Sessions → Bookmarks…** includes saved sessions as well as this room. Preview a bookmark, open its session, or use **Remember this** to create a project note. To-dos track actions from the discussion. A persona can read bookmarks visible to it. Open a bookmark on an older message and the thread loads the earlier turns back to it, then scrolls there; while it loads, press Escape on the bookmark to stop. A bookmark more than three pages of earlier turns back opens in a read-only preview instead.
+Under **Read in**, the **Searched** well lists the searches personas ran in this conversation, oldest first: each Passage Search and Category Search whose results were sent to the persona, and each session search. A row shows the kind of search, what it asked on one line, what it found, when it ran and which persona asked. A session search says whether it looked in this conversation, in saved sessions or in both. Press a row to scroll to its card in the thread, which holds the full question; a card from earlier in a long conversation loads the earlier messages first, and Escape on the row stops that. A search that arrives while the Material tab is hidden badges the tab. A search card you cancelled or never ran isn't listed, nor are file reads and project file searches, which show under **Read in** or only in the thread. The well is read from the conversation itself, so a session saved before it existed lists its searches too.
+
+Bookmark a message to find it again. **Sessions → Bookmarks…** includes saved sessions as well as this room. Preview a bookmark, open its session, or use **Remember this** to create a project note. **Open at bookmark** opens the session where it is already open, or in a new tab, at the bookmarked message; it never replaces the room you're in. To-dos track actions from the discussion; **Sessions → To-dos…** lists them across sessions (see “All your to-dos”). A persona can read bookmarks visible to it. Open a bookmark on an older message and the thread loads the earlier turns back to it, then scrolls there; while it loads, press Escape on the bookmark to stop. A bookmark more than three pages of earlier turns back opens in a read-only preview instead.
 
 ## Earlier turns and saved sessions
 
+With the Workshop tab focused, press **Ctrl+F** (**⌘F** on macOS) to find a message anywhere in the open conversation. Type part of a word or phrase. Find ignores case and accents and searches your messages and persona replies, including replies in several parts. The count shows your position. Use the arrow buttons or **Enter** and **Shift+Enter** to move between matches. The current match has its own highlight.
+
+An older match loads into the thread when it is within three earlier pages. A match farther back opens in the read-only reader. If more than 200 turns match, narrow the query to reach the rest. Press **Escape** to close Find and return focus. The query belongs only to this view.
+
 At the top of a long conversation, press **Show earlier turns** to load the preceding page. The count tells you how many turns remain hidden. Repeat to reach the start of the thread. Earlier turns stay in the saved conversation and are available to export and recall while off screen.
 
-**Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/. To explore another direction, save your session and choose **Branch from here** under a turn. Workshop opens a new tab with a saved copy through that point. Branching from a writer message puts that message in the new composer for editing, or reopens its widget there. Your original tab keeps its conversation and draft. To remove later turns from the current session, choose **Rewind to here**. Rewind asks for confirmation before removing later turns. You can edit a previous writer message and send again. Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
+**Sessions** lets you save, reopen or start a room. Use **Export…** for Markdown, JSON or styled HTML in prose-minion/exports/. See “Opening a saved session keeps your room” for where an Open lands.
+
+**Save session** opens with a name already filled in: the excerpt's file name, the host persona and the day the room started, such as `alice-ch3.md - Jill - Nov 4, 2026`. The date is the room's start in the time zone it started in, not the day you save. An open conversation, or a pasted excerpt, leaves out the file name: `Jill - Nov 4, 2026`. Type over it to name the session yourself. **Export…** starts from the same name.
+
+To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
+
+Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.
+
+Ask a persona about earlier work to let it search saved transcripts and cite the session and turns. Session Recall shows a card for the lookup.
+
+To find something in the room you have open, ask a persona, for example, “Find my message about the lighthouse in this conversation.” It can search your messages and the replies it could see, even if they are off screen. You can also ask it to search this conversation and your saved sessions together. The open conversation comes first. Its results stay between you and the persona you asked.
+
+Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
+
+
+Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. A persona’s to-do list continues across pages. Each page shows the range it covered and gives the persona the next call when more sessions or to-dos remain. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 
-Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later.
+Prose Minion 2.18.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, a persona's measurement or reaction list, a persona's link to a message or a saved session, or a dismissed or retried request warning requires 2.18.0 or later.
 
-Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to 2.16.0. Keep newer files separately and use 2.17.0 or later to resume those sessions or reopen a secondary Workshop room. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
+Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to an earlier version. Keep newer files separately and use 2.18.0 or later to resume them. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
 
 A saved session left mid-save, usually by a window that closed, reads **Recovery required** in Sessions, and saving or opening it says so. Close any other Prose Minion window on this workspace, then press **Recover…** on that notice or on the session's row and confirm. Recovery puts the saved session back and keeps any unsaved work as a session named "(local recovery)"; an older copy that a finished save already replaced is dropped. A session another window is writing reads busy until that window finishes.
+
+## Opening a saved session keeps your room
+Opening a saved session from **Sessions**, **Browse all sessions** or a saved-item screen never loses the room you're in. An empty room, or a saved session with nothing unsaved, is replaced by the session you open, and nothing is asked. A room with anything in it stays as it is, and the session opens in another Workshop tab: a conversation, to-dos, a guest, an excerpt, a set-aside passage or context files all count. If another tab already has the session open, that tab is shown. If a room ever has to give way to an Open, it is kept under **Unsaved Sessions** first, and **Open** there brings it back whole. If it can't be kept, the session doesn't open, and your room stays.
+
+## Open a saved session a persona points to
+
+Ask a persona for earlier work and it can point you to a saved session it found, or to a message in one. Its reply then shows **Open "Session title" in a new tab**, with **· at this message** when it named a message. Nothing opens until you press it. The session opens in a new Workshop tab at that message; if another tab already has it open, that tab is shown there instead. A message outside the newest turns loads through the earlier pages, and one farther back opens in the read-only reader. If the message is no longer in the session, the session opens at its end and says so. A session that no longer exists, is being saved in another window, needs recovery, or shares its id with another file doesn't open, and the line under the reply says why. A persona can only point to sessions and messages its own searches and recall results showed it.
+
+## All your to-dos
+
+Choose **Sessions → To-dos…**, under **Bookmarks…**, to see every to-do you kept, in this conversation and in your saved sessions. This conversation's to-dos come first, in their list's order, then each saved session's, newest first. Saved sessions are read a page at a time; **Load more** reads the next page, and the line under the filter says how many have been read. **Show** chooses Open (the default, remembered per window), Completed, Dismissed or All, each with its count so far. Search covers a to-do's text, the finding it came from, who it came from and the session's title. Group by **Session** or **Date**.
+
+Each row has **Complete** and **Dismiss**, or **Reopen** once it is closed. The row stays where it is with **Undo** until you change the filter or close the screen. Undo reverses only that change, and only while the to-do still has the status it set. A to-do in a session open in another Workshop tab changes through that tab. If a saved session changed on disk while the screen was open, or another window is saving it, nothing is changed and the row says so; **Try again** reads it afresh. **Details** shows the finding the to-do came from, its original wording if you edited it, **Preview the message** and **Open session**. **Open at message** opens the session at the reply the to-do came from: in the tab that already has it open, or in a new tab, never over the room you're in. Earlier turns load back to the reply if needed. **Show in thread** does the same in this conversation. To add, reword or reorder to-dos, use the room's own list in the **Notes** tab.
+
+## Your reactions
+
+Choose **Sessions → Reactions…**, under **To-dos…**, to see every message with a reaction, yours or a persona's, in this conversation and in your saved sessions. **Bookmarks…**, **To-dos…** and **Reactions…** open one screen; the tabs under its description move between them, with the arrow keys too. This conversation's reacted messages come first, in thread order, then each saved session's, read a page at a time with **Load more**. A split reply's part is its own row, marked "Part 2 of 3"; a reaction made before the reply was split is marked "Whole reply". Each row shows the message's opening, who said it, and each reaction with who made it.
+
+**Reaction** has a chip for each reaction that occurs, with how many messages have it. Press several to see messages with any of them; **All** clears them. **By** chooses Anyone, You or A persona. The two work together on one reaction, so a heart and You shows the messages you hearted. Both are remembered per window. Search covers the message, who said it and the session's title. Group by **Date** or **Session**.
+
+**Preview** shows the whole message, with who reacted and the part reacted to under its heading. **Open session** opens the session, and **Open at message** opens it at the message, landing on the part reacted to. Either way, a session open in another Workshop tab is shown there, and otherwise it opens in a new tab rather than over the room you're in. **Show in thread** does the same in this conversation, loading earlier turns back to the message if needed. To add or remove a reaction, use the thread.
+
+A host or guest can list reacted messages too, from this conversation and from your saved sessions, when you ask what you loved or which notes landed. It sees reactions by name and who made them, only on messages it could see, and reads a saved message whole when it needs to. A list that holds a message from another persona's private work stays with the persona that asked.
+
+## Suggested session names
+
+When Save session or Export… opens on a room you have not named yet, and you and a persona have each said something, the helper suggests a name while you look: "Suggesting a name…" shows under the field. Its name keeps the file name and the date and puts a few words about the session between them, such as `alice-ch3.md - The Rabbit's watch runs backward - Nov 4, 2026`. If you have not touched the field, the suggestion replaces the default, still selected, so typing replaces it; **Undo** puts the default back. If you already typed, your name stays and the suggestion waits beside it with **Use it**. Save is available throughout: saving before the suggestion arrives keeps what is on screen. A named room suggests nothing on opening. The helper's model is **Helper model** in Settings, and **Helper drafts** on the Memory tab of Conversation settings turns these automatic suggestions off.
+
+## Session summaries
+
+Each saved session can carry a summary: **Topics discussed**, what the session was about, and **Changes performed**, what it changed. Prose Minion lists the changes from the session's own records: file edits applied, to-dos added, completed or dismissed, project notes saved or updated, and passage or category searches run. No model writes them, and they are counted again at every save.
+
+**Open prior session…** shows each session's topics and changes under its name, and who wrote the topics. Search reads summaries too; a session found by its summary says **Matched in summary**, with the matching words marked. A session saved before summaries keeps its preview line until it is saved again.
+
+**Save session** has a **Summary** section under the name. In an unnamed room with a conversation, the helper drafts **Topics discussed** from a few of the session's messages while the sheet is open; **Changes performed** is listed from the session's records at once. **Draft again** asks for a new draft, **Suggest a draft** asks for one beside your own words, and **Try again** follows a draft that failed. These buttons work even with Helper drafts off. A named room's topics say how many turns have passed since they were drafted, and **Draft again** refreshes them.
+
+To write or change a session's topics, press **Edit the summary** on its row, type at most 600 characters, and press **Save summary**. **Draft again** (or **Suggest a draft**) asks the helper to draft from the saved session. Leaving the box does not save; **Cancel** or **Escape** leaves the summary as it was. Your own words are never replaced by a draft: a draft beside them is shown as **The helper's draft**, with **Use this draft** and **Keep mine**.
+
+Personas see a session's topics when they look through past sessions: the session catalog shows them, and session search matches them. A room's own personas are not shown its summary.
 
 ## To-dos a persona closes
 
@@ -126,6 +196,8 @@ Press **Run** to start it, or **Cancel** to turn it down. If the files or the pr
 
 When the search has read every file it planned, in full, and the room is free, the results go to the persona, who replies as on any turn. If a reply was in progress, or a session is being saved or opened, the card waits with **Send to** the persona. A search that did not read everything is never sent for you: one you stopped, one cut short by a changed API key or a provider that refused its calls, or one where a read failed, a reply was cut off, or a read did not fit the model's window and was not sent. The card shows what was found and what was not searched, with **Send partial results to** the persona, **Open report** and **Discard**. If sending fails, the results stay on the card and you can send them again without searching again.
 
+On a partial Passage Search card, you can see which files the persona missed and why. **Retry failed reads** shows the estimated cost of another pass over the missing reads. Approve it to add any new findings to the held result. Changed files are skipped. If every read finishes and the room is free, the card sends the combined result to the persona. You can also choose **Send partial results** to share what the search already found.
+
 **Open report** saves a Markdown report in prose-minion/reports/ and opens it: what was read, the labels with their counts, and every instance with its file, line and quote. When there are more instances than fit in the persona's message, it is sent an even spread of them and told so; the report has them all. If not even a summary of the results fits in what is left of the persona's conversation, nothing is sent and the card says so; open the report instead.
 
 Each Workshop room can hold up to four results that have not been sent. With four waiting, **Run** on another card says so and searches nothing: send or discard one first. The results stay with their room while its tab is open, even when you switch tabs. A rewind that keeps the card unchanged keeps its results, so they can be sent again; opening a session, even the same one again, or starting a new room drops them. A branch opens its own tab. Unsent results stay in the original tab. After a reload the card can be run again, and a delivered card says the report is no longer held.
@@ -138,15 +210,43 @@ The card shows the category, places, number of planned calls and an approximate 
 
 When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
+## When a persona's request doesn't go through
+
+A persona asks for things by writing a request at the end of its reply: a passage or category search, a suggested file edit, a memory note, a context-path suggestion, a to-do change, a link to a message, or highlights. When Prose Minion can't use one, the reply says only what did land, and a warning appears under it, centered, such as "**Jill's passage search couldn't run:** it named a group that isn't one of your context groups." A reply that dropped several requests lists each kind on its own line, and counts come first when some landed: "2 of Jill's 3 suggested edits couldn't be shown". A request whose tag is misspelled, such as one written without its `prose-minion` prefix, counts as one that couldn't be read. A dropped reaction never warns.
+
+The warning names no group, file or quoted text: only what kind of request it was and why it couldn't be used. The persona is told what happened with your next message, as before.
+
+Press **Dismiss** to remove the warning. Nothing is left behind, and the persona isn't told. Once you've sent another message, the warning says the persona was told with it. If the kind of request was turned off, it says where to turn it on. If the persona has left the conversation, it says that too.
+
+## Try again on a request
+
+While the reply is the conversation's latest, a warning about a dropped request offers **Try again**, which asks the persona to send that request again. The persona is told why it didn't go through and is shown the request it wrote. When it named a group or a file that isn't configured, the nearest configured names come with it ("Did you mean…"). The button reads "Asking Jill again…" while the persona answers; Stop in the composer stops it, and the warning stays as it was. Each press is one attempt.
+
+If the persona answers with only the request, its card appears under the original reply, and that reply's token count includes the second answer. If the persona also writes something, your request shows as a line in the conversation and the answer as its own reply. If the request is dropped again, the warning says so under the same reply. Rewind to before the retry and the warning comes back with Try again.
+
+For a passage or category search, Try again also asks the helper (`proseMinion.workshop.toolCallRepair`, on by default) to correct the request's form. The helper sees only the request's shape: its question, category, patterns and file names are replaced with numbered placeholders before anything is sent, and a group name shows only when it is one of your configured groups. Prose Minion checks a correction with the same code that refused the request, and the persona sees it only if that check passes, with a line saying what changed. Prose Minion never sends a correction itself: the persona decides what to send. Each correction is a small call on the helper's model. Turn the setting off to retry without it.
+
+Try again isn't offered for highlights, once you've sent another message, when the kind of request is turned off, or when the persona has left the conversation.
+
+The same setting covers a persona's capability requests, such as reading a project file or looking up a word. When Prose Minion can't read one, the persona is told why and asked again while it is still answering, and with the setting on, the helper's checked correction comes with the reason. You see only the reply taking a moment longer. A persona that writes a request meant for the end of a reply (a passage search, a suggested edit) as a capability request is shown that request's form instead, with no helper call.
+
 ## Highlight passages in the excerpt file
 
-Pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set.
+To highlight the current excerpt, pin a file as your Workshop excerpt, or select text from a file and choose **Send to New Workshop Excerpt**. Ask your host or guest to “Highlight the lines Fresh called predictable and leave a note on each” or “Highlight where Mara puts on the blue sweater.” A persona can also propose a set when specific passages would help with the writing task you are discussing. It can use the conversation, an attached report or a Lightbox reading to find places in the excerpt's file. A reply can propose up to 24 places. If the persona finds more, it tells you and waits for you to ask for another set. To mark a different file, name it and its configured project group in your request.
 
 Workshop asks before it keeps a set. The question names the set, the number of highlights and the file. Choose **Apply highlights** to save it with the reply or **Skip** to discard it. If the excerpt's file is already open, applying the set draws its read-only marks in the editor. Hover a mark to read its note, or use the **Problems** panel and **F8** to visit the marks. Workshop checks each quote against the live file. When a quote appears more than once, the persona can give the words around it, and Workshop uses them to find the right place. A quote it cannot find, one that is still ambiguous, or one inside protected markup such as code or a link target is left out.
 
 Sets from different replies can appear together. A reply with a kept set shows the set’s title and highlight count in its footer, with **Show** and **Clear**. Use **Clear** to remove that set’s current marks, or run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear all Workshop marks in the window. **Show** on a reply opens the source file if needed and directly redraws that set against the live text.
 
 When you reopen a saved conversation, Workshop may offer to restore its kept sets for the excerpt. If the release notice is open, close it to see the question. Choose **Restore highlights** to redraw the offered sets, **Not now** to skip this opening, or **Don’t ask again for these highlights** to skip future prompts for the offered sets. New sets you keep can still appear in a future restore prompt. **Show** remains available on each saved reply.
+
+## Highlight passages in a configured file
+
+Ask your host or guest, “In chapter two, highlight each place Mara changes her mind and leave a note explaining what tipped you off.” Name a file in one of your configured project groups. The persona can propose highlights there even when the file is closed or the room has no excerpt. Each reply can mark one file. Ask for a second file in a follow-up.
+
+Without a named target, the marks go in the pinned excerpt’s source file. If your excerpt was pasted or the room has no excerpt, name a configured file in your request. A **Selected Text** pill can show the persona *what* to look for. The file named in the proposal, or the pinned excerpt’s source when none is named, determines *where* the marks go.
+
+Check the filename when Workshop asks **Apply highlights**. Workshop checks that the target is still the same file before keeping the set. On the reply, **Show** opens the file if needed and places the marks against its current text. **Clear** removes that set’s marks and leaves the set on the reply so you can show it again.
 
 ## Read file Problems
 
@@ -156,13 +256,17 @@ The read uses the diagnostics published for that file. When the file is open, th
 
 ## Suggested file edits
 
-Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change. Saving the document remains your choice. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
+Under **Conversation settings → Behavior**, **Suggested file edits** controls whether a persona may propose changes to project files. Each card shows changes against a specific file. Inspect the card and choose **Apply**, **Review in editor…**, or **Decline**. Apply makes an undoable change in the editor; save the file to keep the change. When a reply describes small fixes or offers a rewrite, select its footer chip to ask that author to turn the offer into edit cards.
 
 When a persona proposes a memory note, file edit, context-path change or paid search, the Workshop tells that persona on its next relevant turn how many proposals reached you and why any were dropped. For to-do changes it can also report how many were made, are still being saved, or could not be written. For Passage Search and Category Search, the first feedback tells the persona whether you received the request card. The search findings arrive in a later turn.
 
 ## Conversation widgets
 
 Choose a widget in the Workshop to explore an idea before committing it to the conversation. **Gesture Playground** explores a gesture's associations and alternatives. **Creative Variations Explorer** compares different versions of a passage while preserving the constraints you specify. **Show vs. Tell Playground** moves a beat between stating and inhabiting it. Select the choices that fit and commit the result to the thread. These actions leave the manuscript for you to edit. The widget model setting controls model-powered widget generation.
+
+In **Gesture Playground**, **Write the Gesture Dictionary first** starts on. Leave it on for a craft scan followed by alternatives, or turn it off to generate alternatives directly. Workshop remembers this preference in the window. Changing it keeps the result on screen. **Regenerate all** uses the new choice. **More gestures** adds alternatives using the dictionary already on screen, if there is one.
+
+Select a direction to commit it to the conversation. When the result includes a dictionary, you can also choose **Include the full Gesture Dictionary for the room**. An alternatives-only result can be committed on its own. Reopen a committed chip to see the choices it held.
 
 ## Lexical Gravity
 
@@ -176,4 +280,47 @@ If the project is a git repository, a host or guest can read the history of the 
 
 ## Clear Workshop highlights
 
-Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. Use **Show** on a reply to bring its set back.
+Run **Prose Minion: Clear All Workshop Highlights** from the Command Palette to clear Workshop highlights in every file in the current window. For marks in just one set, use **Clear** on its reply. Use **Show** there to reopen the source file if needed and bring its set back.
+
+## Measuring prose
+
+Ask a Workshop host or guest “How often do I use *just* in this excerpt and the chapters folder?” or “Where do my sentences get long in the Selected Text?” Each measurement uses one of the persona's tool calls for the turn. It runs locally without a separate model call. Its result adds billable input to the persona's next model request. Name the pinned excerpt, attach Selected Text to the message, or identify a configured group or file. You can combine sources, including more than one Selected Text attachment, and narrow a group to matching files. Overlapping group and file choices count the same file once. The pinned excerpt and each Selected Text are independent sources. If they overlap one another or a file you also include, the shared words count again. The report tells you how many sources it measured and how many it could not read.
+
+Prose statistics, style flags, frequency and word search accept up to 100 sources and 1 MiB per source. Narrow a group by asking for a folder or filename pattern. The persona uses the group’s `match` attribute. For a file above the size limit, select a smaller passage.
+
+When the pinned excerpt or a Selected Text attachment was clipped, the report says how many words were kept out of the original. Those counts cover the retained portion. To measure the whole configured file, ask the persona to use its catalog path in place of the excerpt.
+
+- **Prose statistics** gives the totals and readability measures. It uses the publishing standard in Settings when a genre comparison is available. Ask for the sentence table to see each line's source and sentence ID, excerpt, word count and pause lengths in words. A comma, semicolon, en dash, em dash, double hyphen, ellipsis or sentence-ending mark can end a pause unit. A hyphenated word stays together. The sentence table keeps decimal numbers together. The summary follows Metrics and counts a decimal point as a sentence boundary, so its sentence count can be higher.
+- **Style flags** gives the types detected with their counts and examples. **Word frequency** gives ranked counts and the lists enabled in your frequency settings, such as parts of speech and repeated word pairs.
+- **Word search** finds occurrences in context and groups nearby matches. It follows your Word Search settings for case sensitivity, surrounding words and clusters. Phrases and clusters stay within their source.
+- **Cadence** measures syllables and stress. Ask “Do these sentences end on the same beat?” or “Where do the consonants bunch up?” The persona can run `measure.cadence` on the same sources as the sentence table. Each sentence keeps its source-local ID, so you can match the counts to the passage across pages.
+
+For a chapter, ask for the **summary** first. It gives totals for sentences, syllables, twins, sags and pileups in each source, counts by terminal stress, and the median and longest breath in syllables. It lists each sentence with a twin, a sag or a pileup of 5 or more consonants. Source totals count all pileups and give the heavier count separately. Cadence accepts up to 64 KiB total across all source texts (UTF-8). A catalog file above 64 KiB is refused before reading. If the request is too large, ask for one chapter or a shorter passage.
+
+Use **sentences**, the default view, for the compact stress map, syllable count, ending, twin and counts of sags, breaths and all pileups per sentence. Ask for **words** to see the individual word pronunciations, sag positions, breath lengths and consonant pileups for specific lines. Use the same sources in the same order and name 1 to 8 sentence IDs from the scan. After an edit or a change of source order, ask for a fresh scan before following up on a sentence ID.
+
+Read a cadence row from left to right. The syllable total includes estimated syllables in unfamiliar words. In the stress map, **0** is weak, **1** is primary stress, **2** is secondary stress, and **?** marks an estimated syllable with unknown stress. A **twin** names the preceding sentence in that source when both stress maps are fully known and have the same syllable count and stressed positions. Primary and secondary stress both count as stressed here. A **sag** gives the start and length of a run of at least three known weak syllables. **Terminal stress** tells whether the last beat is stressed, weak, unknown or absent. **Breaths** count syllables between pauses. A **pileup** gives the number of consonant sounds where two adjacent words meet in the same breath, at least one from each word and at least three in total.
+
+A whole-word entry in `proseMinion.cadence.pronunciations` takes precedence, followed by the dictionary. An unlisted singular possessive takes its known base’s stress. Straight and curly apostrophes both work. A sibilant ending adds a weak syllable, as in *Jones’s*. Other endings add one consonant, as in *Dinah’s*. A plural possessive is read as its plural, so an unlisted plural name stays unknown. For an unlisted hyphenated compound like *tea-cup*, each part keeps its dictionary stress. If any part is unknown, the whole compound has unknown stress.
+
+The part-of-speech tagger can soften function words or choose a noun or verb reading of *record*. Unfamiliar words get a fallback count with unknown stress and at least one beat each. **1984** contributes one **?**, and **3.5** contributes two, one for each group of digits. Reading a number aloud can take more syllables. Dictionary entries describe words spoken in isolation. Dialect and emphasis can change a reading. See **Project pronunciations** for the Workspace Settings example.
+
+The persona can continue through a long table in the same turn. A page holds up to 200 complete rows and may be shorter to fit the available conversation window. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.
+
+## Project pronunciations
+
+Workshop and the [Cadence sidebar](sidebar-tools.md#cadence) share the same pronunciation list across every folder in a workspace. To set a word’s stress in **Metrics → Cadence**, choose the word from its sentence details, set its syllables and beats, then choose **Save for this project**. The sidebar remeasures the passage. Use **Pronunciations in this project** to edit or remove an entry. You can also open **Preferences: Open Workspace Settings (JSON)** and add this property to the workspace settings object.
+
+```json
+{
+  "proseMinion.cadence.pronunciations": {
+    "Dinah": "D AY1 N AH0"
+  }
+}
+```
+
+Use either CMU ARPABET sounds for a whole word or one space-separated stress digit per syllable. **0** means weak, **1** primary stress and **2** secondary stress. In ARPABET, mark each vowel with its stress digit. *Dinah* has two syllables, stressed on the first, and explicit consonant sounds for measuring pileups. To add *Quillaby* with three syllables and stress on the first, add `"Quillaby": "1 0 0"` to the same list. It supplies no consonant sounds, so Cadence skips pileups at its edges.
+
+Cadence considers the first 128 entries, with up to 64 characters per name and 32 phonemes per pronunciation. A stress-only entry can contain up to 32 stress digits. Measured shows how many project entries Cadence skipped. Check Workspace Settings for invalid names or pronunciations, duplicate names, or entries beyond the first 128. When the list is full, you can edit existing entries or remove one to make room. Names can include an internal hyphen or apostrophe. Case and straight or curly apostrophes match, and the first valid spelling of a normalized name wins.
+
+Cadence checks the whole word in the project list first, then the dictionary. A listed name also supplies the base for an unlisted singular possessive, so the example covers *Dinah’s* as well. For an unlisted hyphenated compound, cadence looks up each part. If lookup fails, a fallback estimates the syllable count and marks its stress unknown. Dictionary stress describes a word spoken in isolation. A speaker's dialect, the surrounding words and the way a line is delivered can change what you hear.

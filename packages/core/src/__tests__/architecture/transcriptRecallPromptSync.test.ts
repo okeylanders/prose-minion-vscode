@@ -12,6 +12,8 @@
  *   the prompt says decodes to the read it promises; bookmark forms too
  *   (ADR 2026-11-05 D2), over a real bookmarked message.
  */
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
+import { workshopRecallMessageRefPart } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -22,6 +24,11 @@ import {
   renderWorkshopRecallSearch
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import type { WorkshopCapabilityInspection } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
+import { workshopRoomSearchContinuation } from '@/application/services/workshop/recall/WorkshopRecallRoomSearch';
+import { renderWorkshopRecallTodos, WORKSHOP_RECALL_MINIMUM_TODO_CHARACTERS } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
+import type { WorkshopRecallTodosRequest } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
+import { saveBusyRoom, saveTodoCorpus } from '@/__tests__/application/services/workshop/recall/workshopRecallTodoFixtures';
+import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { WORKSHOP_RECALL_READ_DETAILS, type WorkshopRecallReadDetail } from '@shared/types/workshopCapabilities';
 import { RECALL_ROOT, saveRecallRoom } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
@@ -55,8 +62,10 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
-    [/`<recent>` reads the newest N sessions that `<match>` and `<persona>` keep, at most ([\d,]+); without it, the newest ([\d,]+)\./,
-      [budgets.todoSessions, budgets.todoSessions]],
+    [/The catalog, search and to-do list each consider up to the newest ([\d,]+) eligible saved sessions\./,
+      [budgets.sessionWindow]],
+    [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, each page can cover up to ([\d,]+) sessions\./,
+      [1, budgets.sessionWindow, budgets.sessionWindow]],
     // transcript.bookmarks (ADR 2026-11-05 D3).
     [/`<recent>` reads the newest N saved sessions, at most ([\d,]+); without it, the newest ([\d,]+)\./,
       [budgets.bookmarkSessions, budgets.bookmarkSessions]],
@@ -67,13 +76,27 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/`<from>` is the character to start from, at most ([\d,]+);/, [budgets.bookmarkFromMax]],
     [/Each read shows at most ([\d,]+) characters and ends with a continuation/, [budgets.bookmarkMessageCharacters]],
     // Past the last offset `<from>` takes, a window says what is left instead of continuing (PR #215 F-01).
-    [/when what is left starts past ([\d,]+), the read says how much is left/, [budgets.bookmarkFromMax]]
+    [/when what is left starts past ([\d,]+), the read says how much is left/, [budgets.bookmarkFromMax]],
+    // transcript.reactions (ADR 2026-12-04 D11, D12).
+    [/Saved sessions are read newest first, at most ([\d,]+)\./, [budgets.reactionSessions]],
+    [/may be repeated, at most ([\d,]+) times, to keep messages with any of them/, [budgets.reactionFilters]],
+    [/One call shows at most ([\d,]+) messages in at most ([\d,]+) characters/, [budgets.reactionRows, budgets.reactionCharacters]],
+    [/its opening, at most ([\d,]+) characters/, [budgets.reactionSnippetCharacters]]
   ];
 
   it.each(pinned)('quotes %s from PROMPT_BUDGETS', (pattern, expected) => {
     const match = pattern.exec(prose);
     expect(match).not.toBeNull();
     expect(match!.slice(1).map(number)).toEqual(expected);
+  });
+
+  it('teaches the shared saved-session window and the allowed recent range in Workshop help', () => {
+    const help = fs.readFileSync(path.resolve(__dirname, '../../../resources/help/workshop.md'), 'utf8');
+    const sessions = help.split('## Earlier turns and saved sessions\n')[1]?.split('\n## ')[0];
+    expect(sessions).toContain(
+      `Session search, the session catalog and open to-do lookups each consider the newest ${budgets.sessionWindow} saved sessions`
+    );
+    expect(sessions).toContain(`the most recent 1–${budgets.sessionWindow} sessions`);
   });
 
   it('quotes no number it does not pin', () => {
@@ -96,6 +119,8 @@ describe('session-recall prompt examples, through the real codec', () => {
   const expected: WorkshopCapabilityInspection[] = [
     { kind: 'request', request: { capability: 'transcript.catalog', match: '6.7', personaId: 'cliff' } },
     { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse mother', personaId: 'margot' } },
+    { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse', scope: 'current' } },
+    { kind: 'request', request: { capability: 'transcript.search', query: 'lighthouse', scope: 'all', page: 2 } },
     {
       kind: 'request',
       request: { capability: 'transcript.read', sessions: [{ sessionId: A, turns: [{ from: 38, to: 46 }, { from: 52, to: 52 }] }] }
@@ -117,6 +142,7 @@ describe('session-recall prompt examples, through the real codec', () => {
         from: 4000
       }
     },
+    { kind: 'request', request: { capability: 'transcript.reactions', scope: 'all', reactions: ['heart', 'fire'], by: 'writer' } },
     { kind: 'invalid', reason: 'duplicate-session', field: 'session', operation: 'transcript.read' },
     {
       kind: 'request',
@@ -140,6 +166,43 @@ describe('session-recall prompt examples, through the real codec', () => {
       expect(named).toBe(inspection.kind === 'invalid' ? inspection.reason : undefined);
     }
   );
+
+  it('follows the current and mixed-room continuation exactly, including escaped search text', () => {
+    const query = 'café & <tide>';
+    const current = { capability: 'transcript.search', scope: 'current', query } as const;
+    const all = { ...current, scope: 'all', personaId: 'jill', match: 'port & coast', sessionId: A } as const;
+    for (const original of [current, all]) {
+      const next = workshopRoomSearchContinuation(original, 2);
+      expect(codec.inspect(next)).toEqual({ kind: 'request', request: { ...original, page: 2 } });
+    }
+    const example = blocks.find(({ xml }) => xml.includes('<scope>all</scope>') && xml.includes('<page>2</page>'));
+    expect(example?.xml.replace(/>\s+</g, '><')).toBe(workshopRoomSearchContinuation({
+      capability: 'transcript.search', query: 'lighthouse', scope: 'all'
+    }, 2));
+  });
+
+  it('extracts every Go to message control the prompt teaches, each kind of ref (ADR 2026-12-04 D12)', () => {
+    const examples = [...PROMPT.matchAll(/`(<prose-minion-go-to-turn>([^<]+)<\/prose-minion-go-to-turn>)`/g)];
+    expect(examples.map(([, , ref]) => ref)).toEqual([
+      'current@room-id/turn-12',
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7',
+      '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10'
+    ]);
+    for (const [, control, ref] of examples) {
+      const controls = extractWorkshopReplyControls('Here it is.\n' + control, { memoryOpen: false });
+      expect(controls.goTo).toEqual({ ref, rejections: [] });
+    }
+    // The saved forms read as saved refs; the live one does not.
+    expect(parseWorkshopSavedTurnRef(examples[1][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', turnId: 'turn-7' });
+    expect(parseWorkshopSavedTurnRef(examples[2][2])).toEqual({ sessionId: '6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10' });
+    expect(parseWorkshopSavedTurnRef(examples[0][2])).toBeUndefined();
+  });
+
+  it('names the message ref as the renderer prints it on a saved hit', () => {
+    expect(PROMPT).toContain('`message {session id}/{turn id}`');
+    expect(workshopRecallMessageRefPart('6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10', 'turn-7'))
+      .toBe(' · message 6b0f3c9e-5d2a-4c71-9f3e-2a8d1b7c4e10/turn-7');
+  });
 
   it('names persona labels the codec accepts', () => {
     for (const persona of ['agnes', 'Sister Agnes']) {
@@ -367,5 +430,118 @@ describe('session-recall prompt bookmark forms, against the bookmark renderer (A
     expect(bookmarks(emitted.map(fragment).join(' '))).toEqual({
       kind: 'invalid', reason: 'duplicate-field', field: 'bookmark', operation: 'transcript.bookmarks'
     });
+  });
+});
+
+describe('to-do continuations as delivered to the persona', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  async function walk(
+    service: WorkshopTranscriptRecallService, initial: WorkshopRecallTodosRequest,
+    afterFirst?: () => Promise<unknown>
+  ) {
+    let request = initial;
+    const calls = new Set<string>();
+    const pages = [];
+    for (;;) {
+      const result = await service.todos(request);
+      if (!result.available || result.outcome !== 'todos') { throw new Error('Expected a to-do page'); }
+      const rendered = renderWorkshopRecallTodos(result, { now: 0 });
+      const next = rendered.content.match(/<prose-minion-tool-call name="transcript.todos">.*<\/prose-minion-tool-call>$/)?.[0];
+      expect(Boolean(next)).toBe(Boolean(result.page.next));
+      pages.push({ ...rendered, page: result.page });
+      if (!next) { return pages; }
+      expect(calls.has(next)).toBe(false);
+      expect(calls.size).toBeLessThan(100);
+      calls.add(next);
+      const decoded = codec.inspect(next);
+      if (decoded.kind !== 'request' || decoded.request.capability !== 'transcript.todos') { throw new Error('Invalid continuation'); }
+      expect(decoded.request).toMatchObject(initial);
+      expect(codec.inspect(next.replace('<cursor>', '<cursor>0'))).toMatchObject({ kind: 'invalid', reason: 'invalid-continuation' });
+      if (!request.cursor) { await afterFirst?.(); }
+      request = decoded.request;
+    }
+  }
+
+  it('shows every item across the item limit, preserving XML-sensitive filters and the recent boundary', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 23);
+    await busy.store.renameNamed(busy.savedSessionId, 'Busy & bright');
+    const service = new WorkshopTranscriptRecallService(busy.store, busy.coordinator, busy.log);
+    const filters = { recent: 1, source: 'jill', status: 'all', personaId: 'jill', match: 'Busy & bright' } as const;
+    const pages = await walk(service, filters);
+    expect(PROMPT).toContain('follow the next call exactly as written');
+    expect(pages.map(page => page.shown.length)).toEqual([60, 9]);
+    const expected = (await busy.store.readNamed(busy.savedSessionId))!.workshop.todos.map(todo => todo.id);
+    expect(pages.flatMap(page => page.shown.map(pair => pair.todoId))).toEqual(expected);
+    const first = pages[0].content.slice(pages[0].content.lastIndexOf('<prose-minion-tool-call'));
+    expect(codec.inspect(first.replace('<recent>1', '<recent>2'))).toMatchObject({ kind: 'invalid', reason: 'invalid-continuation' });
+  });
+
+  it('restarts a named partial session after a save and resumes the remaining matches', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 23);
+    const service = new WorkshopTranscriptRecallService(busy.store, busy.coordinator, busy.log);
+    const pages = await walk(service, { sessionId: busy.savedSessionId }, () => busy.store.renameNamed(busy.savedSessionId, 'Re-saved'));
+    expect(pages.map(page => page.shown.length)).toEqual([60, 60, 9]);
+    expect(pages[0].shown).toEqual(pages[1].shown);
+    expect(pages[1].content).toContain('Its to-dos restart from the first match.');
+    expect(pages[2].page.restarted).toBe(false);
+  });
+
+  it('leaves a whole session for the next page, and discloses sessions saved ahead of the boundary', async () => {
+    const corpus = await saveTodoCorpus();
+    const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, todoItems: 4 });
+    const stable = await walk(service, {});
+    expect(stable.map(page => page.shown.length)).toEqual([2, 3]);
+    const pages = await walk(service, {}, () => corpus.store.renameNamed(corpus.sessionIds[0], 'Moved since page one'));
+    expect(pages.map(page => page.shown.length)).toEqual([2, 0]);
+    expect(pages[1].content).toContain('1 session was saved after this list began.');
+  });
+
+  it('keeps the original recent range when an older session moves into it', async () => {
+    const corpus = await saveTodoCorpus();
+    const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, todoItems: 1 });
+    const pages = await walk(service, { recent: 2 }, () => corpus.store.renameNamed(corpus.sessionIds[0], 'Newly saved'));
+    expect(pages.flatMap(page => page.shown.map(pair => pair.sessionId))).toEqual(corpus.sessionIds.slice(1).reverse());
+    expect(pages[1].page.savedSince).toBe(1);
+  });
+
+  it.each<WorkshopRecallTodosRequest>([{ match: 'Endings Cliché' }, { personaId: 'margot' }])(
+    'omits the restart notice when a re-saved room falls outside %j', async filters => {
+      const corpus = await saveTodoCorpus();
+      const [unrelated, withMargot] = corpus.sessionIds;
+      // Two rooms include Margot so her filtered walk also needs a continuation.
+      const source = (await corpus.store.readNamed(withMargot))!;
+      await corpus.store.duplicateNamed(withMargot, { ...source, sessionId: 'follow-up', title: 'Follow-up' });
+      const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+      jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, todoItems: 1 });
+      const pages = await walk(service, filters, () => corpus.store.renameNamed(unrelated, 'Other room'));
+      expect(pages.map(page => page.shown.length)).toEqual([1, 1]);
+      expect(pages[1].page.savedSince).toBe(0);
+      expect(pages[1].content).not.toContain('saved after this list began');
+    }
+  );
+
+  it('keeps any-term matches when a save introduces an all-terms match', async () => {
+    const corpus = await saveTodoCorpus();
+    const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, todoItems: 1 });
+    const pages = await walk(service, { match: 'Endings Cliché' }, () => corpus.store.renameNamed(corpus.sessionIds[0], 'Endings Cliché'));
+    expect(pages.flatMap(page => page.shown.map(pair => pair.sessionId))).toEqual(corpus.sessionIds.slice(1).reverse());
+    expect(pages[1].page.savedSince).toBe(1);
+  });
+
+  it('continues from the first matching item that did not fit the rendered text', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 10);
+    const service = new WorkshopTranscriptRecallService(busy.store, busy.coordinator, busy.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', {
+      ...budgets, todoCharacters: WORKSHOP_RECALL_MINIMUM_TODO_CHARACTERS
+    });
+    const pages = await walk(service, {});
+    expect(pages[0].page.stop).toBe('space');
+    const shown = pages.flatMap(page => page.shown.map(pair => JSON.stringify(pair)));
+    expect(new Set(shown).size).toBe(35);
+    expect(shown).toHaveLength(35);
   });
 });

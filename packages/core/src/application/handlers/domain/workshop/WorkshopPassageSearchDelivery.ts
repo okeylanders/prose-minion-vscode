@@ -38,6 +38,7 @@
  */
 
 import type {
+  PassageSearchUnsearchedReasons,
   WorkshopChatTarget,
   WorkshopPassageSearchRefusal,
   WorkshopPersonaId,
@@ -56,7 +57,7 @@ export interface WorkshopPassageSearchDeliverySession {
   getSelectedPersonaId(): WorkshopPersonaId;
   isLivePersonaGuest(personaId: WorkshopPersonaId): boolean;
   markCategorySearchResultsTurn?(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
-  markPassageSearchResultsTurn(turnId: string, cardTurnId: string): WorkshopTurn | undefined;
+  markPassageSearchResultsTurn(turnId: string, cardTurnId: string, reasons?: PassageSearchUnsearchedReasons): WorkshopTurn | undefined;
 }
 
 /** The room facts a send reads, which open room this is and each replacement as it lands, and the one message path a delivery runs on. */
@@ -159,7 +160,10 @@ export class WorkshopPassageSearchResults {
     if (!result) {
       return undefined;
     }
-    return { counts: result.counts, partial: result.partial };
+    return {
+      counts: result.counts, partial: result.partial,
+      ...(result.kind === 'passage' && result.unsearched && { unsearched: result.unsearched })
+    };
   }
 
   /** Every place holds a result not yet delivered: a new search would have nowhere to go. */
@@ -236,7 +240,7 @@ export class WorkshopPassageSearchResults {
             return directive?.frame;
           },
           markRequestTurn: (requestTurnId) => result.kind === 'passage'
-            ? this.session.markPassageSearchResultsTurn(requestTurnId, turnId)
+            ? this.session.markPassageSearchResultsTurn(requestTurnId, turnId, result.counts.unsearchedReasons)
             : this.session.markCategorySearchResultsTurn?.(requestTurnId, turnId),
           // The receipt rides the adopted reply's own commit; any other outcome rolls the request turn back (D19a).
           completion: () => ({

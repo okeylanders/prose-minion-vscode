@@ -6,6 +6,7 @@
  * after a read and are never here.
  */
 
+import { workshopReaction } from '@shared/constants/workshopReactions';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
   formatWorkshopRecallBookmarkRef,
@@ -20,7 +21,8 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
     case 'transcript.catalog':
       return `${speaker} is listing saved Workshop sessions…`;
     case 'transcript.search':
-      return `${speaker} is searching saved Workshop sessions for ${recallQuoted(request.query)}…`;
+      return `${speaker} is searching ${request.scope === 'all' ? 'this conversation and saved Workshop sessions' :
+        request.scope === 'current' ? 'this conversation' : 'saved Workshop sessions'} for ${recallQuoted(request.query)}…`;
     case 'transcript.read':
       return `${speaker} is reading ${request.sessions.length === 1 ? 'a saved session' : recallCount(request.sessions.length, 'saved session')}…`;
     case 'transcript.todos':
@@ -29,6 +31,8 @@ export function workshopTranscriptRecallStatusMessage(request: WorkshopTranscrip
       return request.bookmark
         ? `${speaker} is reading a bookmarked message…`
         : `${speaker} is checking the writer's bookmarks…`;
+    case 'transcript.reactions':
+      return `${speaker} is checking reactions…`;
     default:
       return assertNever(request);
   }
@@ -46,18 +50,20 @@ export function workshopTranscriptRecallStatusTicker(request: WorkshopTranscript
       return `Recall · ${request.status ?? 'open'} to-dos`;
     case 'transcript.bookmarks':
       return request.bookmark ? 'Recall · one bookmark' : `Recall · bookmarks (${request.scope ?? 'all'})`;
+    case 'transcript.reactions':
+      return `Recall · reactions (${request.scope ?? 'all'})`;
     default:
       return assertNever(request);
   }
 }
 
-/** Counts and ids only; ids and a query are bounded by the codec, and a query is quoted as JSON. */
+/** Diagnostics count search input. The query and snippets can contain the writer’s words. */
 export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTranscriptRecallRequest): string {
   switch (request.capability) {
     case 'transcript.catalog':
       return `persona=${request.personaId ?? 'any'}; matchChars=${request.match?.length ?? 0}`;
     case 'transcript.search':
-      return `query=${JSON.stringify(request.query)}; session=${request.sessionId ?? 'any'}; persona=${request.personaId ?? 'any'}`;
+      return `scope=${request.scope ?? 'saved'}; page=${request.page ?? 1}; queryChars=${request.query.length}; matchChars=${request.match?.length ?? 0}; session=${request.sessionId ?? 'any'}; persona=${request.personaId ?? 'any'}`;
     case 'transcript.read':
       // Ids as the persona wrote them, so a live pass can tell a garbled id from a shortened one (U2).
       return `sessions=${request.sessions.length}; ids=${request.sessions.map(({ sessionId }) => sessionId).join(',')}; ` +
@@ -65,7 +71,7 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
         `detail=${request.detail ?? 'default'}`;
     case 'transcript.todos':
       return `status=${request.status ?? 'open'}; recent=${request.recent ?? 'default'}; ` +
-        `session=${request.sessionId ?? 'any'}; source=${request.source ?? 'any'}; ` +
+        `namedSessions=${request.sessionId ? 1 : 0}; source=${request.source ?? 'any'}; ` +
         `persona=${request.personaId ?? 'any'}; matchChars=${request.match?.length ?? 0}`;
     case 'transcript.bookmarks':
       // A ref is ids only; a query is counted, never quoted: it may echo the writer's words.
@@ -75,6 +81,10 @@ export function workshopTranscriptRecallRequestLogSummary(request: WorkshopTrans
           `sessions=${request.sessionIds?.length ?? 0}; persona=${request.personaId ?? 'any'}; ` +
           `matchChars=${request.match?.length ?? 0}; queryChars=${request.query?.length ?? 0}; ` +
           `speaker=${request.speaker ?? 'any'}; since=${request.since ?? 'any'}; until=${request.until ?? 'any'}`;
+    case 'transcript.reactions':
+      // Registry ids only: a model's words never reach the log.
+      return `scope=${request.scope ?? 'all'}; reactions=${request.reactions?.join(',') ?? 'any'}; ` +
+        `by=${request.by ?? 'anyone'}; start=${request.start ?? 1}`;
     default:
       return assertNever(request);
   }
@@ -92,6 +102,9 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         ...(request.personaId ? [`with ${workshopPersonaLabel(request.personaId)}`] : [])
       ].join(' ');
     case 'transcript.search':
+      if (request.scope === 'current' || request.scope === 'all') {
+        return `${recallQuoted(request.query)} in ${request.scope === 'current' ? 'this conversation' : 'this conversation and saved sessions'}`;
+      }
       return `${recallQuoted(request.query)}${request.sessionId ? ' in one session' : ''}`;
     case 'transcript.read': {
       const [first] = request.sessions;
@@ -117,6 +130,13 @@ export function workshopTranscriptRecallRequestSummary(request: WorkshopTranscri
         ...(request.match ? [`in sessions matching ${recallQuoted(request.match)}`] : []),
         ...(request.recent !== undefined ? [`from the ${recallCount(request.recent, 'latest session')}`] : []),
         ...(request.sessionIds ? [`from ${recallCount(request.sessionIds.length, 'named session')}`] : [])
+      ].join(' ');
+    case 'transcript.reactions':
+      return [
+        request.scope === 'current' ? 'reactions in this conversation' : request.scope === 'saved' ? 'reactions in saved sessions' : 'reactions',
+        ...(request.reactions ? [`(${request.reactions.map((id) => workshopReaction(id).label).join(', ')})`] : []),
+        ...(request.by === 'writer' ? ['by the writer'] : request.by === 'persona' ? ['by personas'] : []),
+        ...(request.start !== undefined && request.start > 1 ? [`· from message ${request.start}`] : [])
       ].join(' ');
     default:
       return assertNever(request);

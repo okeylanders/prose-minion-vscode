@@ -7,7 +7,7 @@
 import * as path from 'node:path';
 import type { LogSink, SettingsStore } from '@/platform';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
-import { createFakeWorkspace } from '@/__tests__/mocks/platform';
+import { createFakeSettings, createFakeWorkspace } from '@/__tests__/mocks/platform';
 import { ProjectMemoryStore } from '@/infrastructure/storage/ProjectMemoryStore';
 import { encodeProjectMemory } from '@/infrastructure/storage/ProjectMemoryCodec';
 import { projectMemoryBody, type ProjectMemory } from '@shared/types/projectMemory';
@@ -72,6 +72,7 @@ export function libraryHost(options: LibraryHostOptions = {}) {
   const workspace = createFakeWorkspace({ workspaceFolders: () => state.folders });
   const store = new ProjectMemoryStore(fileSystem, workspace, log, { now: () => new Date('2026-11-04T09:30:00Z') });
   const settings: SettingsStore = {
+    ...createFakeSettings(),
     get: ((section: string, key: string) =>
       section !== 'proseMinion' ? undefined
         : key === 'workshop.projectMemory' ? state.mode

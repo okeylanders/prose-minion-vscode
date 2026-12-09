@@ -134,7 +134,7 @@ describe('Workshop routes on a turn outside the snapshot window (D6)', () => {
   it('Branch maps the earlier bubble to its cut and asks the coordinator', async () => {
     harness.persistence.branchFrom.mockRejectedValue(new Error('stop here'));
 
-    await route(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: plainReply.id });
+    await route(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: plainReply.id, roomRevision: revision() });
 
     expect(harness.persistence.branchFrom.mock.calls.at(-1)?.[0]).toEqual({ kind: 'afterTurn', turnId: plainReply.id });
   });

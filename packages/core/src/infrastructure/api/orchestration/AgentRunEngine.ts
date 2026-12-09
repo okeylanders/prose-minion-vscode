@@ -277,6 +277,13 @@ class ToolCallStreamVisibilityGuard {
  * and atomic history commits. Capability adapters own protocol and I/O.
  */
 export class AgentRunEngine {
+  private providerLifetime = new AbortController();
+
+  /** Wakes queued work as soon as this transport retires. In-flight work keeps its own signal. */
+  get providerDetached(): AbortSignal {
+    return this.providerLifetime.signal;
+  }
+
   private readonly conversationCleanupInterval: NodeJS.Timeout;
   private openRouterClient?: OpenRouterClient;
   private model: string;
@@ -326,6 +333,8 @@ export class AgentRunEngine {
   /** Attach or replace transport without replacing conversations or run identity. */
   attachProvider(openRouterClient: OpenRouterClient, model: string): void {
     openRouterClient.setModel(model);
+    this.providerLifetime.abort();
+    this.providerLifetime = new AbortController();
     this.openRouterClient = openRouterClient;
     this.model = model;
   }
@@ -333,6 +342,7 @@ export class AgentRunEngine {
   /** Enter offline mode. Existing conversations remain fully available locally. */
   detachProvider(): void {
     this.openRouterClient = undefined;
+    this.providerLifetime.abort();
   }
 
   isProviderAvailable(): boolean {
@@ -649,11 +659,12 @@ export class AgentRunEngine {
       this.outputChannel?.appendLine(
         `[AgentRunEngine] ${policy.id} correction turn ${correctionTurns}/${policy.maxCorrectionTurns} after a rejected capability request.`
       );
-      const recovered = await runInstructedTurn(
-        last,
-        capability.invalidRequestInstruction(rejection),
-        'correction'
-      );
+      // The words may be awaited (ADR 2026-12-04 D9): asked only after the correction is counted, and a Stop meanwhile ends the run stopped.
+      const instruction = await capability.invalidRequestInstruction(rejection);
+      if (this.isAborted(runOptions.signal)) {
+        return { ...last, cancelled: true, invalidRequest: undefined };
+      }
+      const recovered = await runInstructedTurn(last, instruction, 'correction');
       return recovered.invalidRequest ? recoverInvalidRequest(recovered) : recovered;
     };
 
@@ -1169,6 +1180,9 @@ export class AgentRunEngine {
         claudeCacheTtl: coerceClaudeCacheTtl(this.settings?.get<unknown>('proseMinion', 'claudeCacheTtl'))
       } : {})
     };
+    if (options.admitProviderRequest && !options.admitProviderRequest(options.serviceTier)) {
+      throw new AgentRunUnavailableError('provider-unavailable', 'The request no longer has approval to run.');
+    }
     if (!options.onToken) {
       try {
         const response = await provider.createChatCompletion(messages, completionOptions);

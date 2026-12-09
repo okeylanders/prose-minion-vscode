@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MODEL_SERVICE_TIERS, usesModelReasoningPreference, type ModelScope, type ModelServiceTier } from '@messages';
+import { MODEL_SERVICE_TIERS, usesModelReasoningPreference, type ModelRunPreferences, type ModelScope, type ModelServiceTier } from '@messages';
 import { useModelRunPreferences } from '@hooks/domain/useModelRunPreferences';
 import { MODEL_RUN_SCOPE_LABEL, MODEL_SERVICE_TIER_LABEL, modelReasoningLabel } from './modelRunCopy';
 
@@ -87,7 +87,15 @@ function tierSegment(value: ModelServiceTier, offered: boolean, percent: number 
   };
 }
 
+/** A caller with its own run settings supplies both the checked values and their writer. */
+export interface ModelBrowserRunControls {
+  label: string;
+  preferences: ModelRunPreferences;
+  onChange: (preferences: ModelRunPreferences) => void;
+}
+
 interface ModelBrowserOptionsProps {
+  runControls?: ModelBrowserRunControls;
   scope: ModelScope;
   modelId: string;
   modelLabel: string;
@@ -97,21 +105,28 @@ interface ModelBrowserOptionsProps {
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React component.
 export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
-  scope, modelId, modelLabel, changedTier, onTierChanged
+  scope, modelId, modelLabel, changedTier, onTierChanged, runControls
 }) => {
-  const { result, effective, change, retry, choose } = useModelRunPreferences(scope, modelId);
-  const scopeName = MODEL_RUN_SCOPE_LABEL[scope];
+  const saved = useModelRunPreferences(scope, modelId);
+  const { result, retry } = saved;
+  const effective = runControls?.preferences ?? saved.effective;
+  const choose = runControls?.onChange ?? saved.choose;
+  const scopeName = runControls?.label ?? MODEL_RUN_SCOPE_LABEL[scope];
+  const change = saved.change;
   const controlsReasoning = usesModelReasoningPreference(scope);
+  const controlledTier = runControls?.preferences.serviceTier;
+  const previousTier = React.useRef(controlledTier);
   const tierChange = change?.serviceTier;
   React.useEffect(() => {
-    if (tierChange) {
+    if (tierChange || (controlledTier && controlledTier !== previousTier.current)) {
       onTierChanged();
     }
-  }, [onTierChanged, tierChange]);
+    previousTier.current = controlledTier;
+  }, [onTierChanged, tierChange, controlledTier]);
   const cacheChangeNote = scope === 'assistant' && result?.hasWorkshopConversation && changedTier;
 
   const capabilities = result?.status === 'ready' ? result.capabilities : undefined;
-  const savedTier = result?.preferences.serviceTier;
+  const savedTier = runControls ? undefined : result?.preferences.serviceTier;
   const changed = [
     change?.serviceTier && `Speed and price: ${MODEL_SERVICE_TIER_LABEL[change.serviceTier]}, for ${scopeName}.`,
     change?.reasoningEffort && `Reasoning: ${modelReasoningLabel(change.reasoningEffort)}, for ${scopeName}.`
@@ -120,7 +135,7 @@ export const ModelBrowserOptions: React.FC<ModelBrowserOptionsProps> = ({
   return (
     <div className="mb-choice" role="group" aria-label={`Options for ${modelLabel}`} aria-busy={!result || undefined}>
       <div className="mb-choice-head">
-        <span className="mb-choice-model">{modelLabel}</span>
+        <h2 className="pm-eyebrow mb-choice-model">Settings for {modelLabel}</h2>
         <span className="mb-choice-scope">For {scopeName}</span>
       </div>
       {!result ? <p className="mb-choice-quiet">Checking what this model offers…</p>

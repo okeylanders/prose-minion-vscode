@@ -3,15 +3,25 @@ import { OpenRouterModels, parseOpenRouterTokenPrice, withoutOpenRouterRoutingSu
 
 interface Endpoint {
   service_tier?: unknown;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter endpoint metadata.
+  max_completion_tokens?: unknown;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter endpoint metadata.
+  context_length?: unknown;
   tag?: string;
   quantization?: string;
   pricing?: { prompt?: unknown; completion?: unknown };
+}
+
+interface TokenLimits {
+  readonly context?: number;
+  readonly output?: number;
 }
 
 interface EndpointReading {
   capabilities: ModelRunCapabilities;
   inputPrices: Partial<Record<ModelServiceTier, number>>;
   outputPrices: Partial<Record<ModelServiceTier, number>>;
+  tokenLimits: Partial<Record<ModelServiceTier, TokenLimits>>;
 }
 
 const readings = new Map<string, EndpointReading>();
@@ -92,6 +102,36 @@ export function getModelRunPricing(modelId: string, tier: ModelServiceTier | und
   return source && getCachedTierPricing(modelId, source);
 }
 
+function smallestLimit(values: readonly unknown[]): number | undefined {
+  let smallest: number | undefined;
+  for (const n of values) {
+    if (typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && (smallest === undefined || n < smallest)) {
+      smallest = n;
+    }
+  }
+  return smallest;
+}
+
+/** Both the full request window and output alone must fit every known limit on this route. */
+export function getModelRunTokenLimits(modelId: string, tier: ModelServiceTier | undefined): TokenLimits {
+  generation();
+  const top = OpenRouterModels.getCachedTopProviderLimits(modelId);
+  const caps = readings.get(baseId(modelId))?.tokenLimits;
+  const selected = caps?.[tier ?? 'standard'];
+  // Automatic keeps Standard eligible. The routing suffix admits one additional pool,
+  // even when (as with reduced-precision Flex) the picker omits an explicit tier.
+  let alternate: TokenLimits | undefined;
+  if (tier === undefined) {
+    const id = modelId.trim().toLowerCase();
+    if (id.endsWith(':floor')) { alternate = caps?.economy; }
+    if (id.endsWith(':nitro')) { alternate = caps?.fast; }
+  }
+  return {
+    context: smallestLimit([OpenRouterModels.getCachedContextLength(modelId), top?.context_length, selected?.context, alternate?.context]),
+    output: smallestLimit([top?.max_completion_tokens, selected?.output, alternate?.output])
+  };
+}
+
 function tierOf(row: Endpoint): ModelServiceTier | undefined {
   if (row.service_tier === 'flex') return 'economy';
   if (row.service_tier === 'priority') return 'fast';
@@ -121,8 +161,14 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
   const percentChange: Partial<Record<ModelServiceTier, number>> = {};
   const inputPrices: Partial<Record<ModelServiceTier, number>> = {};
   const outputPrices: Partial<Record<ModelServiceTier, number>> = {};
-  for (const tier of tiers) {
+  const tokenLimits: Partial<Record<ModelServiceTier, TokenLimits>> = {};
+  for (const tier of MODEL_SERVICE_TIERS) {
     const selected = rows.filter(row => tierOf(row) === tier);
+    tokenLimits[tier] = {
+      context: smallestLimit(selected.map(row => row.context_length)),
+      output: smallestLimit(selected.map(row => row.max_completion_tokens))
+    };
+    if (!tiers.includes(tier)) { continue; }
     const input = commonPrice(selected, 'prompt');
     const output = commonPrice(selected, 'completion');
     if (input !== undefined) inputPrices[tier] = input;
@@ -137,7 +183,7 @@ function readEndpoints(rows: Endpoint[], model: OpenRouterModel): EndpointReadin
   const reasoningEfforts = MODEL_REASONING_EFFORTS.filter(effort => Array.isArray(efforts) &&
     efforts.includes(effort) && !(effort === 'none' && mandatoryReasoning));
   const supportsReasoning = reasoningEfforts.length || mandatoryReasoning ? true : OpenRouterModels.getCachedSupportsReasoning(model.id);
-  return { capabilities: { tiers, percentChange, reducedPrecisionEconomy, reasoningEfforts, mandatoryReasoning, supportsReasoning }, inputPrices, outputPrices };
+  return { capabilities: { tiers, percentChange, reducedPrecisionEconomy, reasoningEfforts, mandatoryReasoning, supportsReasoning }, inputPrices, outputPrices, tokenLimits };
 }
 
 /** Public metadata, one in-flight request per selected model in this window. A failed read can be retried. */

@@ -23,6 +23,7 @@ describe('workshopCapabilityFamily', () => {
       ['transcript.read', 'transcript'],
       ['transcript.todos', 'transcript'],
       ['transcript.bookmarks', 'transcript'],
+      ['transcript.reactions', 'transcript'],
       ['memory.catalog', 'memory'],
       ['memory.search', 'memory'],
       ['memory.read', 'memory'],
@@ -35,7 +36,12 @@ describe('workshopCapabilityFamily', () => {
       ['locations.current', 'locations'],
       ['locations.folders', 'locations'],
       ['locations.check', 'locations'],
-      ['problems.read', 'problems']
+      ['problems.read', 'problems'],
+      ['measure.stats', 'measure'],
+      ['measure.flags', 'measure'],
+      ['measure.frequency', 'measure'],
+      ['measure.search', 'measure'],
+      ['measure.cadence', 'measure']
     ]);
   });
 
@@ -60,6 +66,8 @@ describe('workshopCapabilityFamily', () => {
     expect(isWorkshopCapabilityOperation('help.catalog')).toBe(false);
     expect(isWorkshopCapabilityOperation('transcript')).toBe(false);
     expect(isWorkshopCapabilityOperation(undefined)).toBe(false);
+    expect(isWorkshopCapabilityOperation('measure.cadence')).toBe(true);
+    expect(isWorkshopCapabilityOperation('measure.bogus')).toBe(false);
   });
 
   it('names analysis artifacts after their tool and other families after themselves', () => {
@@ -73,5 +81,6 @@ describe('workshopCapabilityFamily', () => {
     expect(workshopCapabilityFamilyLabel('lens.catalog')).toBe('Lens Library');
     expect(workshopCapabilityFamilyLabel('history.diff')).toBe('File History');
     expect(workshopCapabilityFamilyLabel('problems.read')).toBe('File Problems');
+    expect(workshopCapabilityFamilyLabel('measure.stats')).toBe('Prose Measures');
   });
 });

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { WorkshopEffectiveModel, WorkshopUnpinMode } from '@messages';
+import type { WorkshopEffectiveModel, WorkshopSetModelPinMessage, WorkshopUnpinMode } from '@messages';
 import { FullTabModelChip, type FullTabModelChipProps } from '@components/fulltab/FullTabHeaderStatus';
 import { Icon } from '@components/shared/Icon';
 import { MODEL_SERVICE_TIER_LABEL, modelReasoningLabel } from '@components/shared/modelRunCopy';
@@ -12,7 +12,7 @@ interface WorkshopModelPinProps {
   disabledReason?: string;
   announcement: string;
   pinRef: React.Ref<HTMLButtonElement>;
-  onSetPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
+  onSetPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode, pick?: WorkshopSetModelPinMessage['payload']['pick']) => void;
 }
 
 function unpinChoice(model: WorkshopEffectiveModel) {
@@ -105,8 +105,8 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
   return (
     <div className={`pm-ws-model-pin-group${model?.pinned ? ' pm-ws-model-pinned' : ''}${unavailable ? ' pm-ws-model-gone' : ''}`}>
       <div className="pm-ws-model-pin-row">
-        <FullTabModelChip models={models} selectorOverrides={model && {
-          value: model.settingModelId,
+        <FullTabModelChip key={`${roomRevision}:${model?.pinned === true}`} models={models} selectorOverrides={model && {
+          value: model.modelId,
           trigger: {
             modelLabel: model.label,
             detail: chipDetail,
@@ -115,9 +115,16 @@ export const WorkshopModelPin: React.FC<WorkshopModelPinProps> = ({
               <span aria-hidden="true" className={`pm-ws-model-tier pm-ws-model-tier-${choice.tier}`}>{choice.tierLabel}</span>
             ) : undefined
           },
-          browserNotice: model.pinned
-            ? `This session is pinned to ${model.label}. A choice here changes the Workshop model setting; this session keeps its pin.`
-            : undefined
+          ...(model.pinned && {
+            browserNotice: `This session is pinned. A choice here changes this session's model; the Workshop setting stays ${model.settingLabel}. A new model starts a new cache. In an open room, the next turn reads at full price once.`,
+            disabled: !!disabledReason,
+            onChange: (_scope, modelId) => onSetPinned(true, undefined, { modelId }),
+            runControls: {
+              label: 'this session',
+              preferences: { serviceTier: model.serviceTier ?? 'standard', reasoningEffort: model.reasoningEffort },
+              onChange: preferences => onSetPinned(true, undefined, { modelId: model.modelId, preferences })
+            }
+          })
         }} />
         <button
           ref={pinRef}

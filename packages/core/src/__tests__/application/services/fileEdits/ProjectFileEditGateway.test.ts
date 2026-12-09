@@ -304,7 +304,7 @@ describe('ProjectFileEditGateway: the read-back', () => {
 
   it('leaves every change unsaved, and logs no text, quote, path or URI', async () => {
     const { gateway, documents, fakes } = fixture();
-    expect(await gateway.apply(note(replace('curious', 'brave')), DIRECT)).toMatchObject({ message: 'Applied. The file is not saved yet.' });
+    expect(await gateway.apply(note(replace('curious', 'brave')), DIRECT)).toMatchObject({ message: 'Applied in the editor. Save the file to keep the change.' });
     expect(documents.version).toBe(2);
     await gateway.apply(note(replace('Mabel', 'x')), DIRECT);
     await gateway.apply(note({ op: 'rewrite', text: 'Secret garden.' }), DIRECT);

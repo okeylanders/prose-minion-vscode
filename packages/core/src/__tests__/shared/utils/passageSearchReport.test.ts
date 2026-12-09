@@ -4,7 +4,8 @@
  * one full report as a snapshot. *Alice*-style text throughout.
  */
 
-import type { PassageSearchResultView } from '@messages';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import type { PassageSearchResultView, PassageSearchUnsearchedFileView } from '@messages';
 import { ESTIMATE, RESULT } from '@/__tests__/shared/utils/passageSearchViewFixtures';
 import { formatPassageSearchReport } from '@shared/utils/passageSearchReport';
 import {
@@ -16,7 +17,8 @@ import {
   passageSearchOrganizeSample,
   passageSearchProgressLine,
   passageSearchReadLine,
-  passageSearchSummary
+  passageSearchSummary,
+  passageSearchUnsearchedLines
 } from '@shared/utils/passageSearchWords';
 
 describe('the estimate line', () => {
@@ -40,12 +42,21 @@ describe('the estimate line', () => {
   });
 
   it('says the allowance for organizing, and the files left out', () => {
-    expect(passageSearchEstimateDetails(ESTIMATE)).toEqual(['22 files to read. The price is an estimate, not a limit.']);
+    expect(passageSearchEstimateDetails(ESTIMATE)).toEqual(['22 files to read. The price is an estimate, not a limit.', 'Failed reads may be retried and add to the cost.']);
     expect(passageSearchEstimateDetails({ ...ESTIMATE, organizeAllowance: true, leftOutMessage: '1 file left out: it has no place to split.' })).toEqual([
       '22 files to read. The price is an estimate, not a limit.',
+      'Failed reads may be retried and add to the cost.',
       'It includes an allowance for organizing the results.',
       '1 file left out: it has no place to split.'
     ]);
+  });
+
+  it('caps changed-file notices on retry estimates at the same display bound as the result', () => {
+    const limit = PROMPT_BUDGETS.passageSearch.unsearchedFilesShown;
+    const changedFiles = Array.from({ length: limit + 2 }, (_, index) => `changed-${index}.md`);
+    const words = passageSearchEstimateDetails({ ...ESTIMATE, changedFiles }).join(' ');
+    expect(words).toContain(`changed-${limit - 1}.md and 2 more`);
+    expect(words).not.toContain(`changed-${limit}.md`);
   });
 
   it('says when an organizing pass would not read every instance', () => {
@@ -66,6 +77,31 @@ describe('a result in words', () => {
   it('says what the reads covered', () => {
     expect(passageSearchReadLine(RESULT)).toBe('7 of 23 calls answered, over 7 of 22 files.');
     expect(passageSearchReadLine({ ...RESULT, calls: { planned: 23, answered: 23, failed: 0, cut: 0, cancelled: 0, unsent: 0, tooLarge: 0, dispatched: 23 } })).toBe('Read 22 files in 23 calls.');
+  });
+
+  it('counts sent attempts in the read line and describes a stop between attempts', () => {
+    const retried = { ...RESULT, calls: { ...RESULT.calls, planned: 1, answered: 1, dispatched: 3, failed: 0, cancelled: 0, unsent: 0 } };
+    expect(passageSearchReadLine(retried)).toBe('Read 22 files in 3 calls.');
+    const stopped = { ...retried, calls: { ...retried.calls, answered: 0, unsent: 1 } };
+    expect(passageSearchReadLine(stopped)).toContain('0 of 1 planned read answered');
+    expect(passageSearchMissingLines(stopped)).toContain('1 read ended before the next attempt could be sent.');
+  });
+
+  it('names incomplete files and reasons under one shared cap in the card words and report', () => {
+    const limit = PROMPT_BUDGETS.passageSearch.unsearchedFilesShown;
+    const files = Array.from({ length: limit + 2 }, (_, i): PassageSearchUnsearchedFileView => i === 0
+      ? { label: 'tea.md', searched: 'none', chunks: { answered: 0, planned: 3 }, reasons: { 'rate-limited': 2, 'provider-error': 1 } }
+      : { label: `chapter-${i}.md`, searched: 'partial', chunks: { answered: 2, planned: 3 }, reasons: { 'unreadable-reply': 1 } });
+    const lines = passageSearchUnsearchedLines(files);
+    expect(lines).toHaveLength(limit + 1);
+    expect(lines[0]).toBe('Not searched: tea.md (2 rate limited, provider error).');
+    expect(lines[1]).toBe('Searched in part: chapter-1.md, 2 of 3 reads (unreadable reply).');
+    expect(lines.at(-1)).toBe('… and 2 more.');
+    const report = formatPassageSearchReport({ ...RESULT, files: { ...RESULT.files, unsearched: files } });
+    for (const line of lines) {
+      expect(report).toContain(line);
+    }
+    expect(report).not.toContain(`chapter-${limit}.md`);
   });
 
   it('lists what is missing and why, and nothing when nothing is', () => {

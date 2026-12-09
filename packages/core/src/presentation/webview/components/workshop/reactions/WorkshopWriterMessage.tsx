@@ -41,7 +41,7 @@ export const WorkshopWriterMessage: React.FC<WorkshopWriterMessageProps> = ({ tu
           {name && <bdi className="pm-ws-eyebrow pm-ws-turn-writer-name" title={name}>{name}</bdi>}
           <WorkshopTurnTime timestamp={turn.timestamp} separated={Boolean(name)} />
         </div>
-        {turn.content}
+        <span data-pm-find-writer="">{turn.content}</span>
       </div>
       {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} />}
     </div>

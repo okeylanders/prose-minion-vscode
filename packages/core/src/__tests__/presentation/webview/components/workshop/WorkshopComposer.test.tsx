@@ -42,11 +42,11 @@ describe('WorkshopComposer', () => {
     return props;
   };
 
-  it('sends a multiline pasted draft on Enter and clears it afterward', () => {
+  it.each([{}, { ctrlKey: true }, { metaKey: true }])('sends a multiline draft on Enter with %j and clears it', (modifiers) => {
     const { onSend } = renderComposer();
     const composer = screen.getByRole('textbox', { name: 'Message Choreography' });
     fireEvent.change(composer, { target: { value: 'First point\nSecond point' } });
-    fireEvent.keyDown(composer, { key: 'Enter' });
+    fireEvent.keyDown(composer, { key: 'Enter', ...modifiers });
 
     expect(onSend).toHaveBeenCalledWith('First point\nSecond point');
     expect((composer as HTMLTextAreaElement).value).toBe('');
@@ -97,7 +97,7 @@ describe('WorkshopComposer', () => {
     const descriptions = input.getAttribute('aria-describedby')!.split(' ')
       .map(id => document.getElementById(id)?.textContent);
     expect(descriptions).toEqual([
-      'Enter to send · Shift+Enter for a new line',
+      'Enter to send · Shift+Enter or Alt+Enter for a new line',
       'The cache has likely expired; this turn reads the room at full price, ≈ $0.45.'
     ]);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -121,22 +121,24 @@ describe('WorkshopComposer', () => {
     expect((composer as HTMLTextAreaElement).value).toBe('First point\n');
   });
 
-  it('shows the multiline keyboard hint below the text entry with Shift+Enter accented', () => {
-    renderComposer();
-
-    const hint = document.querySelector('.pm-ws-composer-hint');
-    expect(hint?.textContent).toBe('Enter to send · Shift+Enter for a new line');
-    const input = screen.getByRole('textbox');
-    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(hint?.id);
-    // The accent span is the point: the one binding writers must learn.
-    expect(hint?.querySelector('.pm-ws-hint-key')?.textContent).toBe('Shift+Enter');
-    // Placement contract (composer-messaging v2): the hint is learn-once
-    // chrome in the quiet zone — it FOLLOWS the text entry in document order.
-    const form = document.querySelector('form.pm-ws-composer');
-    expect(form && hint
-      ? form.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING
-      : 0).toBeTruthy();
-  });
+  it.each([['MacIntel', '⌥+Enter'], ['Linux x86_64', 'Alt+Enter'], ['Win32', 'Alt+Enter']])(
+    'describes the textarea with the %s newline keys above the controls', (platform, alternate) => {
+      const platformGetter = jest.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+      try {
+        renderComposer();
+        const input = screen.getByRole('textbox');
+        const hintId = input.getAttribute('aria-describedby')!.split(' ')[0];
+        const hint = document.getElementById(hintId)!;
+        expect(hint.textContent).toBe(`Enter to send · Shift+Enter or ${alternate} for a new line`);
+        expect(Array.from(hint.querySelectorAll('.pm-ws-hint-key'), key => key.textContent))
+          .toEqual(['Shift+Enter', alternate]);
+        expect(input.nextElementSibling).toBe(hint);
+        expect(hint.nextElementSibling?.contains(screen.getByRole('button', { name: /Send message to/ }))).toBe(true);
+      } finally {
+        platformGetter.mockRestore();
+      }
+    }
+  );
 
   it('shows the committed room behavior beside Tools and opens its modal', () => {
     const { onOpenConversationSettings } = renderComposer({

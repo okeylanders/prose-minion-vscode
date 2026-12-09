@@ -213,8 +213,11 @@ export class WorkshopContextIntakeService {
     readonly configuredGroupFiles: ConfiguredResourceGroupFiles
   ) {}
 
-  async openCatalog(): Promise<WorkshopContextIntakeCatalog> {
-    const provider = await this.providerFactory.createProvider([...DEFAULT_CONTEXT_GROUPS]);
+  async openCatalog(diagnostics?: 'counts'): Promise<WorkshopContextIntakeCatalog> {
+    const groups = [...DEFAULT_CONTEXT_GROUPS];
+    const provider = diagnostics
+      ? await this.providerFactory.createProvider(groups, diagnostics)
+      : await this.providerFactory.createProvider(groups);
     return new WorkshopContextIntakeCatalog(provider);
   }
 

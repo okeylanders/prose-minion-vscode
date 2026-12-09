@@ -869,7 +869,11 @@
   flex-shrink: 0;
   color: var(--pm-muted);
 }
-[data-pm-surface="workshop"] .pm-ws-file-refresh:not(:disabled):hover {
+[data-pm-surface="workshop"] .pm-ws-file-refresh[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+[data-pm-surface="workshop"] .pm-ws-file-refresh:not(:disabled):not([aria-disabled="true"]):hover {
   border-color: var(--pm-accent-lo);
   background: color-mix(in srgb, var(--pm-accent-hi) 6%, transparent);
   color: var(--pm-accent-hi);
@@ -1234,6 +1238,63 @@
   background: var(--pm-surface-2);
   overflow: hidden;
 }
+[data-pm-surface="workshop"] .pm-ws-room-search-rows {
+  display: grid;
+  gap: 5px;
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  background: var(--pm-surface);
+  color: var(--pm-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-byline .pm-ws-turn-time {
+  max-width: 100%;
+  white-space: normal;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-snippet {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button > svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:hover:not(:disabled),
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:focus-visible {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-go-to-message:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-room-search-rows button:disabled,
+[data-pm-surface="workshop"] .pm-ws-go-to-message:disabled {
+  cursor: default;
+  color: var(--pm-muted);
+}
 [data-pm-surface="workshop"] .pm-ws-capability-artifact summary {
   display: flex;
   align-items: center;
@@ -1531,7 +1592,13 @@
   border-color: var(--pm-border-2);
 }
 
-/* ---------- Composer (present but disabled until Sprint 3) ---------- */
+/* ---------- Composer ---------- */
+@media (max-width: 520px) {
+  /* Let the composer fit the grid column beside the collapsed rail. */
+  [data-pm-surface="workshop"] .pm-ws-main {
+    min-width: 0;
+  }
+}
 /* The thread/composer divider lives on the ALWAYS-MOUNTED status ticker
    (border-bottom), not here — so the participant rail sits below the line,
    visually grouped with the input it routes messages into. */
@@ -1605,7 +1672,7 @@
 /* Status follows the width left by the rail, independent of the tab width. */
 [data-pm-surface="workshop"] .pm-ws-composer-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
   margin: 8px 2px 0;
@@ -1670,17 +1737,6 @@
 [data-pm-surface="workshop"] .pm-ws-foot-stat-cold svg {
   flex: none;
   margin-top: 2px;
-}
-[data-pm-surface="workshop"] .pm-ws-composer-foot.has-cold-line {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-[data-pm-surface="workshop"] .has-cold-line .pm-ws-composer-hint {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 [data-pm-surface="workshop"] .pm-ws-foot-note {
   color: var(--pm-dim);
@@ -1786,18 +1842,6 @@
   [data-pm-surface="workshop"] .has-cold-line .pm-ws-foot-right {
     justify-content: flex-end;
   }
-  [data-pm-surface="workshop"] .pm-ws-composer-foot {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  /* The hint remains available as the textarea's description. */
-  [data-pm-surface="workshop"] .pm-ws-composer-hint {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 @container pm-ws-composer (width < 480px) {
   [data-pm-surface="workshop"] .pm-ws-composer-foot {
@@ -1882,6 +1926,91 @@
 }
 /* Older turns remain in the saved ledger but fall outside the bounded webview
    projection; the notice leads the thread, where they would be. */
+[data-pm-surface="workshop"] .pm-ws-chat-find {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  background: var(--pm-surface);
+  border-bottom: 1px solid var(--pm-border);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-field {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  background: var(--pm-bg);
+  border: 1px solid var(--pm-border);
+  border-radius: 6px;
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--pm-text);
+  font: inherit;
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-field:focus-within,
+[data-pm-surface="workshop"] .pm-ws-chat-find-actions button:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-count {
+  color: var(--pm-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-actions button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  color: var(--pm-text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-actions button:hover:not(:disabled) {
+  background: var(--pm-surface-2);
+  border-color: var(--pm-border);
+}
+[data-pm-surface="workshop"] .pm-ws-chat-find-actions button:disabled {
+  color: var(--pm-dim);
+  cursor: default;
+}
+[data-pm-surface="workshop"] ::highlight(workshop-find-match) {
+  background-color: #f2d598;
+  color: #31250f;
+}
+[data-pm-surface="workshop"] ::highlight(workshop-find-current) {
+  background-color: #a8dcff;
+  color: #102d45;
+  text-decoration: underline;
+}
+@media (max-width: 380px) {
+  [data-pm-surface="workshop"] .pm-ws-chat-find-field {
+    flex-basis: 100%;
+  }
+}
 [data-pm-surface="workshop"] .pm-ws-thread-hidden {
   align-self: center;
   font-size: 11.5px;
@@ -3027,11 +3156,14 @@
 [data-pm-surface="workshop"] .pm-ws-settings-tabs {
   display: flex;
   flex: none;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
   gap: 4px;
   padding: 0 20px;
   border-bottom: 1px solid var(--pm-border-soft);
 }
 [data-pm-surface="workshop"] .pm-ws-settings-tabs button {
+  flex: none;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -3041,6 +3173,9 @@
   font-weight: 600;
   padding: 10px 12px 9px;
   cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-settings-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 [data-pm-surface="workshop"] .pm-ws-settings-tabs button[aria-selected="true"] {
   color: var(--pm-text);

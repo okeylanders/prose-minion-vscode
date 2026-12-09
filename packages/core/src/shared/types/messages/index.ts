@@ -22,6 +22,8 @@ export * from './dictionary';
 export * from './dictionaryHistory';
 export * from './context';
 export * from './metrics';
+export * from './cadence';
+export * from './cadenceListen';
 export * from './search';
 export * from './passageSearch';
 export * from './configuration';
@@ -45,6 +47,8 @@ import {
   AnalyzeDialogueMessage,
   AnalyzeProseMessage,
   AnalyzeWritingToolsMessage,
+  CadenceScansionReportMessage,
+  CadenceScansionStartedMessage,
   AnalysisResultMessage
 } from './analysis';
 import {
@@ -122,6 +126,8 @@ import {
   OpenGuideFileMessage,
   OpenDocsFileMessage,
   OpenResourceMessage,
+  AssistantExcerptFileRequestMessage, AssistantExcerptFileReplyMessage,
+  CancelAssistantExcerptSearchMessage, FindAssistantExcerptSourceMessage, AssistantExcerptSourceResultMessage, AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
   SelectionUpdatedMessage,
@@ -176,6 +182,8 @@ import {
   WorkshopAddContextTextMessage,
   WorkshopAddContextFileMessage,
   WorkshopRefreshContextFilesMessage,
+  WorkshopRemoveAllContextAttachmentsMessage,
+  WorkshopRemoveAllContextAttachmentsResultMessage,
   WorkshopRemoveContextAttachmentMessage,
   WorkshopUpdateContextTextMessage,
   WorkshopRequestContextAttachmentMessage,
@@ -216,6 +224,10 @@ import {
   WorkshopFileEditExtensionMessage,
   WorkshopEditOfferWebviewMessage,
   WorkshopEditOfferExtensionMessage,
+  WorkshopTrailerWarningWebviewMessage,
+  WorkshopTrailerWarningExtensionMessage,
+  WorkshopSavedSessionOpenWebviewMessage,
+  WorkshopSavedSessionOpenExtensionMessage,
   WorkshopSaveTurnToMemoryMessage,
   WorkshopSaveSavedTurnToMemoryMessage,
   WorkshopMemoryCreateMessage,
@@ -228,6 +240,8 @@ import {
   WorkshopMemoryEstimateResultMessage,
   WorkshopMemoryDraftWebviewMessage,
   WorkshopMemoryDraftHostMessage,
+  WorkshopSessionDraftWebviewMessage,
+  WorkshopSessionDraftHostMessage,
   WorkshopMemoryListMessage,
   WorkshopMemoryListingMessage,
   WorkshopMemoryListSizeSettingMessage,
@@ -246,6 +260,8 @@ import {
   WorkshopRenameBookmarkResultMessage,
   WorkshopRequestTurnPreviewMessage,
   WorkshopTurnPreviewMessage,
+  WorkshopFindInChatMessage,
+  WorkshopFindInChatResultMessage,
   WorkshopRequestEarlierTurnsMessage,
   WorkshopEarlierTurnsMessage,
   WorkshopRequestBookmarkPageMessage,
@@ -255,6 +271,20 @@ import {
   WorkshopLiveBookmarksMessage,
   WorkshopRequestSavedTurnPreviewMessage,
   WorkshopSavedTurnPreviewMessage,
+  WorkshopRequestTodoPageMessage,
+  WorkshopCancelTodoPageMessage,
+  WorkshopTodoPageMessage,
+  WorkshopTodoScreenChangeMessage,
+  WorkshopTodoScreenUndoMessage,
+  WorkshopSavedScreenRevealAtMessage,
+  WorkshopSavedScreenRevealResultMessage,
+  WorkshopRequestReactionPageMessage,
+  WorkshopCancelReactionPageMessage,
+  WorkshopReactionPageMessage,
+  WorkshopRequestLiveReactionsMessage,
+  WorkshopLiveReactionsMessage,
+  WorkshopTodoScreenResultMessage,
+  WorkshopRevealTurnMessage,
   WorkshopPickExcerptFileMessage,
   WorkshopRereadExcerptMessage,
   WorkshopSetSessionScopeMessage,
@@ -269,6 +299,7 @@ import {
   WorkshopOpenSessionMessage,
   WorkshopSetModelPinMessage,
   WorkshopRenameSessionMessage,
+  WorkshopSetSessionDescriptionMessage,
   WorkshopDuplicateSessionMessage,
   WorkshopRevealSessionMessage,
   WorkshopDeleteSessionMessage,
@@ -328,17 +359,24 @@ import {
   WorkshopWidgetActionResultMessage
 } from './workshop';
 import { LightboxExtensionToWebviewMessage, LightboxWebviewToExtensionMessage } from './lightboxBarrel';
+import type { CadenceListenExtensionToWebviewMessage, CadenceListenWebviewToExtensionMessage } from './cadenceListen';
+import type { CadenceExtensionToWebviewMessage, CadenceWebviewToExtensionMessage } from './cadence';
 import { PassageSearchExtensionToWebviewMessage, PassageSearchWebviewToExtensionMessage } from './passageSearch';
 
 export type WebviewToExtensionMessage =
   | AnalyzeDialogueMessage
   | AnalyzeProseMessage
   | AnalyzeWritingToolsMessage
+  | CadenceScansionReportMessage
   | LookupDictionaryMessage
   | CopyResultMessage
   | SaveResultMessage
   | UpdateSettingMessage
   | RequestSettingsDataMessage
+  | AssistantExcerptFileRequestMessage
+  | CancelAssistantExcerptSearchMessage
+  | FindAssistantExcerptSourceMessage
+  | AssistantExcerptSourceAdoptedMessage
   | RequestSelectionMessage
   | RequestStartupNoticeMessage
   | DismissStartupNoticeMessage
@@ -400,6 +438,7 @@ export type WebviewToExtensionMessage =
   | WorkshopAddContextTextMessage
   | WorkshopAddContextFileMessage
   | WorkshopRefreshContextFilesMessage
+  | WorkshopRemoveAllContextAttachmentsMessage
   | WorkshopRemoveContextAttachmentMessage
   | WorkshopUpdateContextTextMessage
   | WorkshopRequestContextAttachmentMessage
@@ -431,6 +470,8 @@ export type WebviewToExtensionMessage =
   | WorkshopMemoryProposalActionMessage
   | WorkshopFileEditWebviewMessage
   | WorkshopEditOfferWebviewMessage
+  | WorkshopTrailerWarningWebviewMessage
+  | WorkshopSavedSessionOpenWebviewMessage
   | WorkshopSaveTurnToMemoryMessage
   | WorkshopSaveSavedTurnToMemoryMessage
   | WorkshopMemoryCreateMessage
@@ -439,6 +480,7 @@ export type WebviewToExtensionMessage =
   | WorkshopMemoryRequestEditMessage
   | WorkshopMemoryEstimateMessage
   | WorkshopMemoryDraftWebviewMessage
+  | WorkshopSessionDraftWebviewMessage
   | WorkshopMemoryListMessage
   | WorkshopMemoryManagerActionMessage
   | WorkshopRequestPinnedContextMessage
@@ -451,11 +493,20 @@ export type WebviewToExtensionMessage =
   | WorkshopOpenPinnedContextFileMessage
   | WorkshopRenameBookmarkMessage
   | WorkshopRequestTurnPreviewMessage
+  | WorkshopFindInChatMessage
   | WorkshopRequestEarlierTurnsMessage
   | WorkshopRequestBookmarkPageMessage
   | WorkshopCancelBookmarkPageMessage
   | WorkshopRequestLiveBookmarksMessage
   | WorkshopRequestSavedTurnPreviewMessage
+  | WorkshopRequestTodoPageMessage
+  | WorkshopCancelTodoPageMessage
+  | WorkshopTodoScreenChangeMessage
+  | WorkshopTodoScreenUndoMessage
+  | WorkshopSavedScreenRevealAtMessage
+  | WorkshopRequestReactionPageMessage
+  | WorkshopCancelReactionPageMessage
+  | WorkshopRequestLiveReactionsMessage
   | WorkshopPickExcerptFileMessage
   | WorkshopRereadExcerptMessage
   | WorkshopSetSessionScopeMessage
@@ -470,6 +521,7 @@ export type WebviewToExtensionMessage =
   | WorkshopOpenSessionMessage
   | WorkshopSetModelPinMessage
   | WorkshopRenameSessionMessage
+  | WorkshopSetSessionDescriptionMessage
   | WorkshopDuplicateSessionMessage
   | WorkshopRevealSessionMessage
   | WorkshopDeleteSessionMessage
@@ -499,9 +551,12 @@ export type WebviewToExtensionMessage =
   | WorkshopApplyStandingWidgetMessage
   | WorkshopRemoveStandingWidgetMessage
   | LightboxWebviewToExtensionMessage
-  | PassageSearchWebviewToExtensionMessage;
+  | PassageSearchWebviewToExtensionMessage
+  | CadenceWebviewToExtensionMessage
+  | CadenceListenWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
+  | CadenceScansionStartedMessage
   | AnalysisResultMessage
   | MetricsResultMessage
   | SearchResultMessage
@@ -516,6 +571,8 @@ export type ExtensionToWebviewMessage =
   | ContextPathsAppliedMessage
   | ContextPathsStatusMessage
   | OpenSettingsToggleMessage
+  | AssistantExcerptFileReplyMessage
+  | AssistantExcerptSourceResultMessage
   | SelectionDataMessage
   | RecentWorkshopSessionsResultMessage
   | UnsavedWorkshopSessionsResultMessage
@@ -552,18 +609,28 @@ export type ExtensionToWebviewMessage =
   | WorkshopSessionRecoveryNoticeMessage
   | WorkshopContextCatalogMessage
   | WorkshopContextSearchResultsMessage
+  | WorkshopRemoveAllContextAttachmentsResultMessage
   | WorkshopContextAttachmentContentMessage
   | WorkshopMessageAttachmentContentMessage
   | WorkshopReadInResourceContentMessage
   | WorkshopTurnPreviewMessage
+  | WorkshopFindInChatResultMessage
   | WorkshopEarlierTurnsMessage
   | WorkshopBookmarkPageMessage
   | WorkshopLiveBookmarksMessage
   | WorkshopSavedTurnPreviewMessage
+  | WorkshopTodoPageMessage
+  | WorkshopTodoScreenResultMessage
+  | WorkshopRevealTurnMessage
+  | WorkshopSavedScreenRevealResultMessage
+  | WorkshopReactionPageMessage
+  | WorkshopLiveReactionsMessage
   | WorkshopRenameBookmarkResultMessage
   | WorkshopMemoryWriteResultMessage
   | WorkshopFileEditExtensionMessage
   | WorkshopEditOfferExtensionMessage
+  | WorkshopTrailerWarningExtensionMessage
+  | WorkshopSavedSessionOpenExtensionMessage
   | WorkshopTodoStatusUndoResultMessage
   | WorkshopLocationsProposalResultMessage
   | WorkshopPassageSearchExtensionMessage
@@ -571,6 +638,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopMemoryEditDataMessage
   | WorkshopMemoryEstimateResultMessage
   | WorkshopMemoryDraftHostMessage
+  | WorkshopSessionDraftHostMessage
   | WorkshopMemoryListingMessage
   | WorkshopMemoryListSizeSettingMessage
   | WorkshopMemoryManagerResultMessage
@@ -597,4 +665,6 @@ export type ExtensionToWebviewMessage =
   | WorkshopWidgetConfigRestoredMessage
   | WorkshopWidgetActionResultMessage
   | LightboxExtensionToWebviewMessage
-  | PassageSearchExtensionToWebviewMessage;
+  | PassageSearchExtensionToWebviewMessage
+  | CadenceExtensionToWebviewMessage
+  | CadenceListenExtensionToWebviewMessage;

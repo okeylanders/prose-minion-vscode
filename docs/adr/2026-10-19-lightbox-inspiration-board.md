@@ -1149,7 +1149,8 @@ of them. The format is fixed so that 5B needs no change to it.
     neither file nor claim was there; a read classifies every `missing`,
     and a board claimed again before it is read is `busy`. The one race left needs a writer stalled past the lease and
     another window's put-back and delete inside its final rename; a file
-    system with only rename and delete offers no stronger lock.
+    system with only rename and delete offers no stronger lock. *(Closed,
+    and found wider, by the addendum of 2026-12-04 below.)*
   - *Complete listings (PR #163 F-04).* A source's folder is read whole:
     every board of the source is listed, newest first, and the same-text
     check reads them all. The rail shows the newest twenty and says how
@@ -1268,6 +1269,31 @@ of them. The format is fixed so that 5B needs no change to it.
   pointer for a later session (Slice 5A.1; PR #164 F-02).
   This amends the consequence below: in a single-folder workspace readings
   come back after a reload; session-only mode keeps the old behaviour.
+
+**Addendum to D12 (2026-12-04): a stalled rewrite cannot land after
+recovery** (the stored-file rewrite fence;
+[epic](../../.todo/epics/epic-stored-file-rewrite-fence-2026-12-04/README.md)).
+The race D12 left open is wider than its final rename. A rewrite paused
+anywhere between its claim check and its publish kept its staged board
+beside the file. After another window recovered the claim and deleted the
+board, the paused rewrite brought it back and reported `replaced`. Resumed
+inside the other window's own claim, it took the saved name, and the other
+window's rename went to a second file.
+
+The shared rewrite now stages inside its claim's staging directory
+(`.<file>.staging-<claim id>/`), and every recovery clears that directory
+before it moves the claim. A paused rewrite whose claim was recovered has
+nothing left to publish.
+
+- **The board store** answers `busy` when another window deleted or
+  rewrote the board meanwhile.
+- **It answers `failed`** when a recovery alone put the board back, as
+  this ADR's control has always said.
+
+The decision, its interleavings and its witnesses are
+[ADR 2026-11-04's addendum of 2026-12-04](2026-11-04-workshop-project-memory.md#addendum-2026-12-04-the-rewrite-stages-inside-its-claim),
+which owns the shared rewrite. Claims, their names and every other rule
+above are unchanged.
 
 ### D13. Boundaries
 

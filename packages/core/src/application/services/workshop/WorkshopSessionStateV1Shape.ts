@@ -6,6 +6,7 @@ import { isWorkshopReplyPartStarts, parseWorkshopReplyParts } from '@/utils/work
  * Cross-reference and counter invariants live in the sibling integrity module.
  */
 
+import { assertWorkshopDroppedTrailerFramesShape, assertWorkshopTrailerRetryAnswerShape, assertWorkshopTrailerRetryRequestShape } from '@/application/services/workshop/session/WorkshopTrailerRetryRecords';
 import { MODEL_SERVICE_TIERS } from '@shared/types/messages/modelRunPreferences';
 import {
   CONTEXT_SOURCE_KINDS,
@@ -71,10 +72,12 @@ import {
 import { assertWorkshopProjectMemoryDeliveryShape } from '@/application/services/workshop/session/WorkshopProjectMemoryDeliveryRecords';
 import { assertWorkshopReactionDeliveryShape } from '@/application/services/workshop/session/WorkshopReactionDeliveryRecords';
 import { assertWorkshopLocationsProposalShape } from '@/application/services/workshop/locations/WorkshopLocationsProposalRecords';
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
 import { assertWorkshopHighlightRecord } from './highlights/WorkshopHighlightRecord';
 import { assertWorkshopCategorySearchShapes } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPassageSearchShapes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchRecords';
-import { assertWorkshopTrailerOutcomesShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
+import { assertWorkshopTrailerOutcomesShape, assertWorkshopTrailerWarningDismissedShape } from '@/application/services/workshop/session/WorkshopTrailerOutcomeRecords';
 import { assertWorkshopTodoClosedByShape, assertWorkshopTodoStatusChangesShape } from '@/application/services/workshop/session/WorkshopTodoStatusRecords';
 import type {
   WorkshopSessionStateV1
@@ -649,11 +652,17 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'reactionDelivery',
       // What became of a reply's trailers (ADR 2026-11-17 D13; additive, host-only).
       'trailerOutcomes',
+      // The writer dismissed its warning (ADR 2026-12-04 D2; additive).
+      'trailerWarningDismissed',
+      // A retry's kept frames, its ask and its answer (ADR 2026-12-04 D4, D5; additive).
+      'droppedTrailerFrames', 'trailerRetryRequest', 'trailerRetryAnswer',
       // A persona's to-do receipt (ADR 2026-11-19 D8; additive).
       'todoStatusChanges',
       // A persona's context-paths card (ADR 2026-11-19 D27; additive).
       'locationsProposal',
-      'highlights',
+      'highlights', 'goToTurn',
+      // A saved session's link (ADR 2026-12-04 D12; additive).
+      'goToSavedSession',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
@@ -767,8 +776,39 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
   if (turn.trailerOutcomes !== undefined) {
     assertWorkshopTrailerOutcomesShape(turn.trailerOutcomes, `${path}.trailerOutcomes`, turn);
   }
+  if (turn.trailerWarningDismissed !== undefined) {
+    assertWorkshopTrailerWarningDismissedShape(turn.trailerWarningDismissed, `${path}.trailerWarningDismissed`, turn);
+  }
+  if (turn.droppedTrailerFrames !== undefined) {
+    assertWorkshopDroppedTrailerFramesShape(turn.droppedTrailerFrames, `${path}.droppedTrailerFrames`, turn);
+  }
+  if (turn.trailerRetryRequest !== undefined) {
+    assertWorkshopTrailerRetryRequestShape(turn.trailerRetryRequest, `${path}.trailerRetryRequest`, turn);
+  }
+  if (turn.trailerRetryAnswer !== undefined) {
+    assertWorkshopTrailerRetryAnswerShape(turn.trailerRetryAnswer, `${path}.trailerRetryAnswer`, turn);
+  }
   if (turn.locationsProposal !== undefined) {
     assertWorkshopLocationsProposalShape(turn.locationsProposal, `${path}.locationsProposal`, turn);
+  }
+  if (turn.goToTurn !== undefined) {
+    const at = `${path}.goToTurn`;
+    const target = exactObject(turn.goToTurn, at, ['ref']);
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+      || typeof target.ref !== 'string' || !parseWorkshopCurrentTurnRef(target.ref)) {
+      shapeError(at, 'a canonical current-room search ref on a persona reply');
+    }
+  }
+  if (turn.goToSavedSession !== undefined) {
+    const at = `${path}.goToSavedSession`;
+    const target = exactObject(turn.goToSavedSession, at, ['sessionId'], ['turnId']);
+    const ref = typeof target.sessionId === 'string' && (target.turnId === undefined || typeof target.turnId === 'string')
+      ? parseWorkshopSavedTurnRef(target.turnId === undefined ? target.sessionId : `${target.sessionId}/${target.turnId}`)
+      : undefined;
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
+      || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
+      shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
+    }
   }
   if (turn.highlights !== undefined) {
     assertWorkshopHighlightRecord(turn, path);

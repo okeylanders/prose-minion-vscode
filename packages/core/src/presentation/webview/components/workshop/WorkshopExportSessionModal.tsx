@@ -11,8 +11,13 @@ import * as React from 'react';
 import {
   WORKSHOP_TRANSCRIPT_EXPORT_FORMATS,
   WORKSHOP_TRANSCRIPT_EXPORT_TITLE_MAX_LENGTH,
-  WorkshopTranscriptExportFormat
+  WorkshopTranscriptExportFormat,
+  type WorkshopSessionDraftTrigger
 } from '@messages';
+import type { WorkshopSessionDraftAnswer } from '@hooks/domain/workshop/useWorkshopSessionDraft';
+import { useWorkshopSessionSheetDraft } from '@hooks/domain/workshop/controllers/useWorkshopSessionSheetDraft';
+import { workshopNameKeyTouches } from '@utils/workshop/workshopSessionDraftSheet';
+import { WorkshopSessionNameLine } from './sessionSummary/WorkshopSessionNameLine';
 import { Icon, IconName } from '@components/shared/Icon';
 import {
   WORKSHOP_TRANSCRIPT_EXPORT_DIRECTORY,
@@ -26,6 +31,15 @@ interface WorkshopExportSessionModalProps {
   available: boolean;
   suggestedTitle: string;
   exporting: boolean;
+  /**
+   * Ask the helper on opening: an unnamed room with an exchange, drafts not
+   * off. One draft serves the room as it stands: after Save, the host answers
+   * from it (ADR 2026-12-04 D7).
+   */
+  askDraftOnOpen: boolean;
+  draftAnswer?: WorkshopSessionDraftAnswer;
+  onAskDraft: (trigger: WorkshopSessionDraftTrigger) => string;
+  onStopDraft: () => void;
   onClose: () => void;
   onExport: (format: WorkshopTranscriptExportFormat, title: string) => void;
 }
@@ -63,10 +77,24 @@ export const WorkshopExportSessionModal: React.FC<WorkshopExportSessionModalProp
   available,
   suggestedTitle,
   exporting,
+  askDraftOnOpen,
+  draftAnswer,
+  onAskDraft,
+  onStopDraft,
   onClose,
   onExport
 }) => {
-  const [title, setTitle] = React.useState(suggestedTitle);
+  // The name line only: Export shows no Summary (design "The Export sheet").
+  const draft = useWorkshopSessionSheetDraft({
+    open,
+    fallbackName: suggestedTitle,
+    askOnOpen: askDraftOnOpen,
+    answer: draftAnswer,
+    ask: onAskDraft,
+    stop: onStopDraft
+  });
+  const title = draft.name.value.slice(0, WORKSHOP_TRANSCRIPT_EXPORT_TITLE_MAX_LENGTH);
+  const nameLineId = React.useId();
   // The format outlives a single opening: whoever exports for agents tends
   // to keep exporting for agents.
   const [format, setFormat] = React.useState<WorkshopTranscriptExportFormat>('markdown');
@@ -76,13 +104,20 @@ export const WorkshopExportSessionModal: React.FC<WorkshopExportSessionModalProp
     if (!open) {
       return undefined;
     }
-    setTitle(suggestedTitle);
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
       inputRef.current?.select();
     }, 0);
     return () => window.clearTimeout(focusTimer);
-  }, [open, suggestedTitle]);
+  }, [open]);
+
+  // A draft that lands in an untouched field keeps the whole name selected.
+  React.useEffect(() => {
+    const input = inputRef.current;
+    if (draft.name.landed && !draft.name.touched && input && document.activeElement === input) {
+      input.select();
+    }
+  }, [draft.name.landed, draft.name.touched, draft.name.value]);
 
   const closeIfIdle = React.useCallback(() => {
     if (!exporting) {
@@ -94,9 +129,10 @@ export const WorkshopExportSessionModal: React.FC<WorkshopExportSessionModalProp
   const canExport = available && !exporting && normalizedTitle.length > 0;
   const submit = React.useCallback(() => {
     if (canExport) {
+      draft.stopDraft();
       onExport(format, normalizedTitle);
     }
-  }, [canExport, format, normalizedTitle, onExport]);
+  }, [canExport, draft, format, normalizedTitle, onExport]);
 
   return (
     <WorkshopModalShell
@@ -158,16 +194,22 @@ export const WorkshopExportSessionModal: React.FC<WorkshopExportSessionModalProp
             value={title}
             maxLength={WORKSHOP_TRANSCRIPT_EXPORT_TITLE_MAX_LENGTH}
             disabled={!available || exporting}
-            aria-describedby="workshop-export-session-description workshop-export-session-path-note"
-            onChange={(event) => setTitle(event.target.value)}
+            aria-describedby={`workshop-export-session-description workshop-export-session-path-note ${nameLineId}`}
+            onChange={(event) => draft.typeName(event.target.value)}
+            onPaste={draft.touchName}
+            onCut={draft.touchName}
+            onPointerDown={draft.touchName}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
                 submit();
+              } else if (workshopNameKeyTouches(event.key)) {
+                draft.touchName();
               }
             }}
           />
         </label>
+        <WorkshopSessionNameLine id={nameLineId} state={draft.name} onUndo={draft.undoName} onUse={draft.useName} />
         <div className="pm-ws-save-session-path" id="workshop-export-session-path-note">
           <Icon name="doc" size={12} />
           <span>

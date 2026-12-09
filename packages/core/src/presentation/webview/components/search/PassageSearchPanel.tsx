@@ -32,7 +32,8 @@ import {
   passageSearchEstimateLine,
   passageSearchOrganizeEstimateLine,
   passageSearchOrganizeSample,
-  passageSearchProgressLine
+  passageSearchProgressLine,
+  passageSearchRetryLabel
 } from '@shared/utils/passageSearchWords';
 import {
   passageSearchAnnouncement,
@@ -50,7 +51,7 @@ interface PassageSearchPanelProps {
 }
 
 export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, passageSearch, modelsSettings }) => {
-  const { question, scope, organize, plan, run, result, runRefusal, organizeOffer, openRefusal, reportOutcome } = passageSearch;
+  const { question, scope, organize, plan, run, result, runRefusal, retryOffer, organizeOffer, openRefusal, reportOutcome } = passageSearch;
   const running = run.status === 'running';
   const estimateBlocked = passageSearchEstimateBlocked(passageSearch);
   const runBlocked = passageSearchRunBlocked(passageSearch);
@@ -223,6 +224,28 @@ export const PassageSearchPanel: React.FC<PassageSearchPanelProps> = ({ vscode, 
 
           {reportOutcome && (
             <p className={reportOutcome.status === 'refused' ? 'pm-ps-refusal' : 'pm-ps-meta'} role="status">{passageSearchReportNotice(reportOutcome)}</p>
+          )}
+
+          {!!result.files.unsearched?.length && (
+            <div className="pm-ps-organize">
+              {retryOffer.status === 'planned' ? (
+                <>
+                  <p className="pm-ps-estimate-line">{passageSearchEstimateLine(retryOffer.estimate)}</p>
+                  {passageSearchEstimateDetails(retryOffer.estimate).map(line => <p key={line} className="pm-ps-meta">{line}</p>)}
+                  <button type="button" className="btn btn-primary" onClick={passageSearch.runRetry}
+                    aria-label={passageSearchRetryLabel(result.calls.planned - result.calls.answered, retryOffer.estimate)}>
+                    Retry failed reads
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-secondary" disabled={retryOffer.status === 'estimating'}
+                  onClick={passageSearch.requestRetryEstimate}
+                  aria-label={passageSearchRetryLabel(result.calls.planned - result.calls.answered)}>
+                  {retryOffer.status === 'estimating' ? 'Estimating…' : 'Retry failed reads'}
+                </button>
+              )}
+              {retryOffer.status === 'refused' && <p className="pm-ps-refusal" role="status">{retryOffer.message}</p>}
+            </div>
           )}
 
           {result.canOrganize && organize && (

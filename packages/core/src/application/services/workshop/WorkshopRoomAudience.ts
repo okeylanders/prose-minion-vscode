@@ -12,6 +12,7 @@ import {
 } from '@messages';
 import {
   WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD,
+  WORKSHOP_MEASURE_OPERATIONS,
   WorkshopCapabilityArtifactDetails,
   WorkshopCapabilityOperation,
   WorkshopCapabilityPrincipal
@@ -37,12 +38,16 @@ const PUBLISHABLE_CAPABILITY_OPERATIONS: ReadonlySet<WorkshopCapabilityOperation
   // A bookmark list is room evidence too, unless the host withheld it for
   // holding an open-room row the room could not see (ADR 2026-11-05 D7).
   'transcript.bookmarks',
+  // So is a reaction list, withheld the same way (ADR 2026-12-04 D11).
+  'transcript.reactions',
   // A memory read is published with the reply that used it (ADR 2026-11-04,
   // question 5); the catalog and search stay private discovery.
   'memory.read',
   // A diff is published with the reply that used it, as a file read is
   // (ADR 2026-11-19 D15); the log stays private discovery.
-  'history.diff'
+  'history.diff',
+  // Every measurement, including a word search, is evidence for the room (M1).
+  ...WORKSHOP_MEASURE_OPERATIONS
 ]);
 
 /**

@@ -227,6 +227,8 @@ function createTestAssembly(): TestAssembly {
       isCurrentCheckpointProtected: jest.fn().mockReturnValue(false),
       getCurrentCheckpointError: jest.fn().mockReturnValue(undefined),
       isSessionOperationPending: jest.fn().mockReturnValue(false),
+      openRoomIdentity: jest.fn(() => ({ sessionId: 'assembly-room', title: 'Assembly room' })),
+      roomDescription: jest.fn(() => undefined),
       openRoomInstance: jest.fn(() => 1),
       onRoomReplaced: jest.fn(() => () => undefined),
       addSessionSaveStatusListener: jest.fn().mockReturnValue(() => undefined),
@@ -391,6 +393,7 @@ describe('MessageHandler assembly', () => {
         source: 'extension.workshop',
         payload: expect.objectContaining({
           session: expect.objectContaining({
+            liveSessionId: 'assembly-room',
             excerpt: expect.objectContaining({ text: 'A line of prose worth keeping.' })
           })
         })
@@ -415,6 +418,7 @@ describe('MessageHandler assembly', () => {
         type: MessageType.WORKSHOP_SESSION_STATE,
         payload: expect.objectContaining({
           session: expect.objectContaining({
+            liveSessionId: 'assembly-room',
             excerpt: expect.objectContaining({ text: 'A line of prose worth keeping.' })
           })
         })
@@ -665,7 +669,8 @@ describe('MessageHandler assembly', () => {
     // Lightbox Slice 4L: the Lightbox's own model, watched like the other five.
     'proseMinion.lightboxModel',
     // Draft Edit Slice 1: Proofread's own model (ADR 2026-10-21 D6).
-    'proseMinion.proofreadModel'
+    'proseMinion.proofreadModel',
+    'proseMinion.cadenceModel'
   ])('hot-swaps %s without rebuilding services or retained conversations', async (modelKey) => {
     const assembly = createTestAssembly();
     const handler = createHandler(assembly, jest.fn().mockResolvedValue(undefined));
@@ -686,20 +691,20 @@ describe('MessageHandler assembly', () => {
     );
   });
 
-  it('sends MODEL_DATA when the Lightbox model changes in VS Code settings, and not for its own write (Slice 4L)', async () => {
+  it.each(['lightboxModel', 'cadenceModel'])('broadcasts external %s changes and suppresses the originating webview echo', async key => {
     const assembly = createTestAssembly();
     const handler = createHandler(assembly, jest.fn().mockResolvedValue(undefined));
     const sendModelData = jest.spyOn(ConfigurationHandler.prototype, 'sendModelData').mockResolvedValue(undefined);
-    const lightboxKey = (section: string) => section === 'proseMinion.lightboxModel';
+    const affectsKey = (section: string) => section === `proseMinion.${key}`;
 
     // A Settings UI edit: no webview wrote it, so this webview hears the new model.
-    handler.handleConfigurationChange(lightboxKey);
+    handler.handleConfigurationChange(affectsKey);
     await new Promise(resolve => setTimeout(resolve, 80));
     expect(sendModelData).toHaveBeenCalledTimes(1);
 
     // This webview's own pick: its handler answers it, so the watcher stays quiet.
     jest.spyOn(ConfigurationHandler.prototype, 'shouldBroadcastConfigChange').mockReturnValue(false);
-    handler.handleConfigurationChange(lightboxKey);
+    handler.handleConfigurationChange(affectsKey);
     await new Promise(resolve => setTimeout(resolve, 80));
     expect(sendModelData).toHaveBeenCalledTimes(1);
     expect(assembly.services.aiResourceManager.refreshModelSelections).toHaveBeenCalledTimes(2);

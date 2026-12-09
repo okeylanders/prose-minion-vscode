@@ -85,6 +85,38 @@ export class VsCodeFileSystem implements FileSystem {
     return Promise.resolve(vscode.workspace.fs.readFile(vscode.Uri.file(filePath)));
   }
 
+  /** The workspace.fs provider has no range API. For a local file-backed workspace, limit what
+   * this host reads from the opened file even if it grows after the caller inspected its size. */
+  readFileBounded(filePath: string, maximumBytes: number): Promise<Uint8Array | 'too-large'> | undefined {
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(filePath));
+    if (vscode.env?.remoteName || folder?.uri.scheme !== 'file' || folder.uri.authority) { return undefined; }
+    return this.readLocalFileBounded(filePath, maximumBytes);
+  }
+
+  private async readLocalFileBounded(filePath: string, maximumBytes: number): Promise<Uint8Array | 'too-large'> {
+    if (!Number.isSafeInteger(maximumBytes) || maximumBytes < 0) { throw new RangeError('Invalid file byte limit.'); }
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+    const file = await fs.promises.open(filePath, flags);
+    try {
+      const stat = await file.stat();
+      if (!stat.isFile()) { throw new Error('The source is not a regular file.'); }
+      if (stat.size > maximumBytes) { return 'too-large'; }
+      const chunks: Buffer[] = [];
+      let total = 0;
+      // Read one extra byte to distinguish a file exactly at the limit from a growing file.
+      for (;;) {
+        const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, maximumBytes - total + 1));
+        const { bytesRead } = await file.read(chunk, 0, chunk.length, null);
+        if (bytesRead === 0) { return Buffer.concat(chunks, total); }
+        total += bytesRead;
+        if (total > maximumBytes) { return 'too-large'; }
+        chunks.push(chunk.subarray(0, bytesRead));
+      }
+    } finally {
+      await file.close();
+    }
+  }
+
   async writeFile(filePath: string, data: Uint8Array): Promise<void> {
     await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(filePath)));
     await vscode.workspace.fs.writeFile(vscode.Uri.file(filePath), data);

@@ -369,23 +369,79 @@ describe('the Workshop session model pin', () => {
     expect(announcement()).toBe('Unpinned. This session follows the Workshop model setting, Model A.');
   });
 
-  it('describes a different setting while the model browser checks and edits that setting', () => {
+  const openPicker = () => {
+    fireEvent.click(screen.getByRole('button', { name: /Browse assistant model options/ }));
+    return within(screen.getByRole('dialog', { name: 'Assistant Model browser' }));
+  };
+  const scopeWrites = () => vscode.postMessage.mock.calls.map(([message]) => message)
+    .filter(message => [MessageType.SET_MODEL_SELECTION, MessageType.SET_MODEL_RUN_PREFERENCES].includes(message.type));
+
+  it('checks the pin and requests a room-bound model change without writing the setting', () => {
     sendState(pinnedAndDifferent);
     expect(screen.getByText('Workshop setting:')).toBeTruthy();
     expect(announcement()).toBe('');
     const chip = screen.getByRole('button', {
       name: 'Browse assistant model options. Current model: Model A, Standard, pinned to this session. Workshop setting: Model B'
     });
-    fireEvent.click(chip);
-    const browser = within(screen.getByRole('dialog', { name: 'Assistant Model browser' }));
-    expect(browser.getByText('This session is pinned to Model A. A choice here changes the Workshop model setting; this session keeps its pin.')).toBeTruthy();
-    expect(browser.getByRole('button', { name: /Model B/ }).classList.contains('selected')).toBe(true);
+    const browser = openPicker();
+    expect(browser.getByText("This session is pinned. A choice here changes this session's model; the Workshop setting stays Model B. A new model starts a new cache. In an open room, the next turn reads at full price once.")).toBeTruthy();
+    expect(browser.getByRole('button', { name: /Model A/ }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(browser.getByRole('button', { name: /Auto router/ }));
-    expect(vscode.postMessage).toHaveBeenCalledWith(expect.objectContaining({
-      type: MessageType.SET_MODEL_SELECTION, payload: { scope: 'assistant', modelId: AUTO }
-    }));
-    expect(requests()).toHaveLength(0);
+    expect(requests().at(-1)?.payload).toEqual({
+      roomRevision: 1, pinned: true, modelId: A, settingModelId: B, pick: { modelId: AUTO }
+    });
+    expect(scopeWrites()).toEqual([]);
     expect(screen.getByRole('button', { name: /pinned to this session/ })).toBe(chip);
+    expect(browser.getByRole('button', { name: /Model A/ }).getAttribute('aria-pressed')).toBe('true');
+    sendState({ ...pinnedAndDifferent, modelId: AUTO, label: 'Auto router' });
+    expect(browser.getByRole('button', { name: /Auto router/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('reads the pinned model capabilities and edits the room’s checked speed and reasoning', () => {
+    const model: WorkshopEffectiveModel = { ...pinnedAndDifferent, serviceTier: 'fast', reasoningEffort: 'high' };
+    sendState(model);
+    const browser = openPicker();
+    const read = vscode.postMessage.mock.calls.map(([message]) => message)
+      .filter(message => message.type === MessageType.REQUEST_MODEL_RUN_PREFERENCES).at(-1);
+    expect(read?.payload).toMatchObject({ scope: 'assistant', modelId: A });
+    deliver({ type: MessageType.MODEL_RUN_PREFERENCES, payload: {
+      ...read?.payload, status: 'ready',
+      capabilities: { tiers: ['standard', 'fast'], percentChange: {}, reasoningEfforts: ['low', 'high'],
+        supportsReasoning: true, mandatoryReasoning: false, reducedPrecisionEconomy: false },
+      preferences: { serviceTier: 'standard', reasoningEffort: 'low' },
+      effective: { serviceTier: 'standard', reasoningEffort: 'low' }
+    } });
+    expect(browser.getByText('For this session')).toBeTruthy();
+    expect(browser.getByRole<HTMLInputElement>('radio', { name: 'Fast' }).checked).toBe(true);
+    expect(browser.getByRole<HTMLInputElement>('radio', { name: 'High' }).checked).toBe(true);
+    fireEvent.click(browser.getByRole('radio', { name: 'Standard' }));
+    expect(requests().at(-1)?.payload).toMatchObject({ roomRevision: 1, modelId: A, pinned: true,
+      serviceTier: 'fast', reasoningEffort: 'high', pick: { modelId: A, preferences: { serviceTier: 'standard' } } });
+    sendState({ ...model, serviceTier: 'standard' });
+    expect(browser.getByRole<HTMLInputElement>('radio', { name: 'Standard' }).checked).toBe(true);
+    fireEvent.click(browser.getByRole('radio', { name: 'Low' }));
+    expect(requests().at(-1)?.payload).toMatchObject({ roomRevision: 1, modelId: A, pinned: true,
+      serviceTier: 'standard', reasoningEffort: 'high', pick: { modelId: A, preferences: { reasoningEffort: 'low' } } });
+    sendState({ ...model, serviceTier: 'standard', reasoningEffort: 'low' });
+    expect(browser.getByRole<HTMLInputElement>('radio', { name: 'Low' }).checked).toBe(true);
+    expect(scopeWrites()).toEqual([]);
+  });
+
+  it('closes the pin’s picker on room replacement and uses the setting when reopened unpinned', () => {
+    sendState(pinnedAndDifferent);
+    const oldCard = openPicker().getByRole('button', { name: /Auto router/ });
+    sendState(following, { roomRevision: 2 });
+    expect(screen.queryByRole('dialog', { name: 'Assistant Model browser' })).toBeNull();
+    fireEvent.click(oldCard);
+    expect(requests()).toHaveLength(0);
+    expect(scopeWrites()).toHaveLength(0);
+    const browser = openPicker();
+    expect(browser.queryByText(/This session is pinned/)).toBeNull();
+    fireEvent.click(browser.getByRole('button', { name: /Auto router/ }));
+    expect(scopeWrites()).toEqual([expect.objectContaining({
+      type: MessageType.SET_MODEL_SELECTION, payload: { scope: 'assistant', modelId: AUTO }
+    })]);
+    expect(requests()).toHaveLength(0);
   });
 
   it('confirms a model-changing unpin and returns focus on Escape and confirmation', async () => {

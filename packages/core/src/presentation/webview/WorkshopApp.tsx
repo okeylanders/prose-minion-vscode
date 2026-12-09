@@ -34,11 +34,13 @@ import {
   WorkshopToolId,
   WorkshopPersonaId,
   WorkshopBookmarkSummary,
+  WorkshopSearchedRow,
   WorkshopTurn,
   WorkshopWidgetId,
   isWorkshopWriterProfileActive,
   workshopExcerptSourcePath,
-  workshopExcerptTitle
+  workshopExcerptTitle,
+  type WorkshopSavedScreenRevealResultPayload
 } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
 import { WorkshopModelPin, WorkshopModelPinUnavailable } from '@components/workshop/WorkshopModelPin';
@@ -48,6 +50,7 @@ import { WorkshopRailStrip } from './components/workshop/WorkshopRailStrip';
 import { partitionContextSources } from '@utils/workshop/contextSources';
 import { useWorkshopSentAttachments } from '@hooks/domain/workshop/useWorkshopSentAttachments';
 import { useWorkshopReadIn } from '@hooks/domain/workshop/useWorkshopReadIn';
+import { useWorkshopSearched } from '@hooks/domain/workshop/useWorkshopSearched';
 import { useWorkshopBookmarks } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import { useWorkshopReactions } from '@hooks/domain/workshop/useWorkshopReactions';
 import { NO_TURN_REACTIONS, type WorkshopReactionControls } from '@components/workshop/reactions/WorkshopTurnReactions';
@@ -55,6 +58,7 @@ import { useWorkshopProjectMemory } from '@hooks/domain/workshop/useWorkshopProj
 import { useWorkshopMemoryManager } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import { useWorkshopFileEdits } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import { useWorkshopTodoReceiptControls } from '@components/workshop/todos/useWorkshopTodoReceiptControls';
+import { useWorkshopTrailerWarning } from '@hooks/domain/workshop/useWorkshopTrailerWarning';
 import { useWorkshopLocationsProposalControls } from '@components/workshop/locations/useWorkshopLocationsProposalControls';
 import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHighlightPrompt';
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
@@ -64,6 +68,14 @@ import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorks
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
 import { useWorkshopFileEditControls } from '@components/workshop/fileEdits/useWorkshopFileEditControls';
 import { useWorkshopEditOffers } from '@hooks/domain/workshop/useWorkshopEditOffers';
+import { WorkshopChatFindBar } from '@components/workshop/WorkshopChatFindBar';
+import { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
+import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
+import { useWorkshopSavedSessionOpen } from '@hooks/domain/workshop/useWorkshopSavedSessionOpen';
+import { WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, workshopSavedSessionOpenNote } from '@utils/workshop/workshopSavedSessionOpenView';
+import { isWorkshopSessionMarkerTurn, workshopOpenReplacesRoom, workshopRoomWork } from '@utils/workshop/workshopRoomWork';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
 import type { WorkshopEditOfferControls } from '@components/workshop/editOffers/WorkshopEditOfferChip';
 import { useWorkshopPinnedContext } from '@hooks/domain/workshop/useWorkshopPinnedContext';
@@ -77,7 +89,13 @@ import { WorkshopMemorySheet } from '@components/workshop/memory/WorkshopMemoryS
 import { WorkshopMemoryManagerMount } from '@components/workshop/memory/WorkshopMemoryManagerMount';
 import { WorkshopBookmarkBrowserMount } from '@components/workshop/bookmarks/WorkshopBookmarkBrowserMount';
 import { useWorkshopBookmarkBrowser } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
-import { useWorkshopBookmarkOpenAt } from '@hooks/domain/workshop/controllers/useWorkshopBookmarkOpenAt';
+import { WorkshopTodoBrowserMount } from '@components/workshop/todos/WorkshopTodoBrowserMount';
+import { useWorkshopTodoBrowser } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
+import { useWorkshopReactionBrowser } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import { useWorkshopSavedScreenReveal, type WorkshopSavedScreenRevealTarget } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
+import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWorkshopSavedScreen';
+import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
+import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
 import { WorkshopComposer } from './components/workshop/WorkshopComposer';
@@ -165,6 +183,9 @@ import {
 import { useWorkshopAppMessageRouter } from '@hooks/useWorkshopAppMessageRouter';
 import { useWorkshopRoom } from '@hooks/domain/workshop/useWorkshopRoom';
 import { useWorkshopSessions } from '@hooks/domain/workshop/useWorkshopSessions';
+import { useWorkshopSessionDraft } from '@hooks/domain/workshop/useWorkshopSessionDraft';
+import { useWorkshopSessionDraftProps } from '@hooks/domain/workshop/useWorkshopSessionDraftProps';
+import { workshopTurnsHoldExchange } from '@utils/workshop/workshopSessionDraftSheet';
 import { useWorkshopWidgetHost } from '@hooks/domain/workshop/useWorkshopWidgetHost';
 import {
   useGesturePlayground
@@ -212,12 +233,15 @@ import './styles/workshop/shell.css';
 import './styles/workshop/context.css';
 import './styles/workshop/contextBreakdown.css';
 import './styles/workshop/session.css';
+import './styles/workshop/todoBrowser.css';
+import './styles/workshop/savedScreens.css';
 import './styles/workshop/memory.css';
 import './styles/workshop/fileEdits.css';
 import './styles/workshop/todoReceipt.css';
 import './styles/workshop/pinnedContext.css';
 import './styles/workshop/reactions.css';
 import './styles/workshop/editOffers.css';
+import './styles/workshop/trailerWarning.css';
 import './components/workshop/widgets/gesturePlayground/gesturePlayground.css';
 import './components/workshop/widgets/lexicalGravity/lexicalGravity.css';
 import './components/workshop/widgets/creativeVariations/creativeVariations.css';
@@ -288,6 +312,9 @@ export const WorkshopApp: React.FC = () => {
     [contextSources]
   );
   const readIn = useWorkshopReadIn();
+  // The searches personas ran (ADR 2026-11-03 D11): the host's rows, whole.
+  const searched = useWorkshopSearched();
+  const searchedTurnIds = React.useMemo(() => searched.rows.map((row) => row.turnId), [searched.rows]);
   const highlightPrompts = useWorkshopHighlightPrompt();
   const pastedText = useWorkshopPastedText();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
@@ -295,14 +322,67 @@ export const WorkshopApp: React.FC = () => {
   const reactions = useWorkshopReactions({ onBeforeChange: workshop.clearError });
   // The Bookmarks screen (Bookmark Recall Slice 2, ADR 2026-11-05 D8).
   const bookmarkBrowser = useWorkshopBookmarkBrowser();
+  // The To-dos screen (ADR 2026-12-04); a turn another tab's screen asks this tab to show lands through the
+  // thread's jump, defined below, so the route reaches it through a ref.
+  const todoBrowser = useWorkshopTodoBrowser();
+  // The Reactions tab, and the one screen's three tabs (ADR 2026-12-04 D9, D10).
+  const reactionBrowser = useWorkshopReactionBrowser();
+  const savedScreen = useWorkshopSavedScreen({ bookmarks: bookmarkBrowser, todos: todoBrowser, reactions: reactionBrowser });
+  // Open at message, and an in-tab Open of a room with work (#74): another tab or a new one, never this room.
+  // What it came to is told through the thread's jump and the toast, defined below, so it reaches them by a ref.
+  const savedScreenSettledRef = React.useRef<(target: WorkshopSavedScreenRevealTarget, result: WorkshopSavedScreenRevealResultPayload) => void>();
+  const savedScreenReveal = useWorkshopSavedScreenReveal({
+    roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
+    onSettled: (target, result) => savedScreenSettledRef.current?.(target, result)
+  });
+  const savedScreenTabs = savedScreen.active ? (
+    <WorkshopSavedScreenTabs
+      active={savedScreen.active}
+      focusActive={savedScreen.fromTabRow}
+      onSelect={(tab) => savedScreen.openTab(tab, true)}
+    />
+  ) : null;
+  const revealTurnRef = React.useRef<(turnId: string, part?: number) => void>();
+  const revealTurn = React.useCallback((turnId: string, part?: number) => revealTurnRef.current?.(turnId, part), []);
   // The room's generation (first load, New, Open, Rewind, Branch): the rail's
   // badges and the memory receipts' feedback both start over with a new one.
   const roomKey = workshop.sessionReady ? `room:${workshop.roomRevision}` : 'pending';
   const projectMemory = useWorkshopProjectMemory({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   const fileEdits = useWorkshopFileEdits({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
   const editOffers = useWorkshopEditOffers({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss by request id; the session keeps the dismissal.
+  const trailerWarning = useWorkshopTrailerWarning({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  const trailerWarningControls = React.useMemo(() => ({
+    dismiss: trailerWarning.dismiss, dismissing: trailerWarning.dismissing,
+    retry: trailerWarning.retry, retrying: trailerWarning.retrying, feedback: trailerWarning.feedback
+  }), [trailerWarning.dismiss, trailerWarning.dismissing, trailerWarning.retry, trailerWarning.retrying, trailerWarning.feedback]);
+  // A trailer-only retry that landed moves focus to its cards in the source bubble, once (ADR 2026-12-04 D6).
+  React.useEffect(() => {
+    const target = trailerWarning.landedFocus;
+    if (!target) {
+      return;
+    }
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-pm-retry-answer]')]
+      .find((candidate) => candidate.getAttribute('data-pm-retry-answer') === target.turnId);
+    cards?.focus();
+  }, [trailerWarning.landedFocus]);
   // A long room's earlier turns (ADR 2026-11-17 D5): `threadTurns` is what the thread draws.
   const earlierTurns = useWorkshopEarlierTurns({ windowTurns: workshop.turns, hiddenTurns: workshop.hiddenTurns });
+  const pendingSearchMove = React.useRef<{ source: 'find' | 'room-search'; turnId: string; automatic: boolean }>();
+  const { cancelJump } = earlierTurns;
+  const cancelEarlierJump = React.useCallback(() => {
+    pendingSearchMove.current = undefined;
+    cancelJump();
+  }, [cancelJump]);
+  const cancelAutoPage = React.useCallback(() => {
+    if (pendingSearchMove.current?.automatic) { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const roomSearch = useWorkshopRoomSearchView(cancelAutoPage);
+  const { noteMovement, canJump, takeLanding } = roomSearch;
+  const cancelFindMove = React.useCallback(() => {
+    if (pendingSearchMove.current?.source === 'find') { cancelEarlierJump(); }
+  }, [cancelEarlierJump]);
+  const find = useWorkshopFind(workshop.sessionReady ? workshop.roomRevision : undefined, cancelFindMove);
   const memoryManager = useWorkshopMemoryManager();
   const memorySuggestions = useWorkshopMemorySuggestions();
   const pinnedContext = useWorkshopPinnedContext({ attachments: workshop.contextAttachments, running: workshop.isRunning || workshop.wizardRunning });
@@ -326,10 +406,12 @@ export const WorkshopApp: React.FC = () => {
     roomKey,
     readIn: readInSources,
     readInKey: chatTargetIdentity,
+    searchedTurnIds,
     bookmarks: bookmarks.bookmarks,
     initialTab: persistedRailTab?.workshopRailTab
   });
   const workshopSessions = useWorkshopSessions(workshop.replacementPort);
+  const sessionDraft = useWorkshopSessionDraft();
   const widgetHost = useWorkshopWidgetHost();
   const gesturePlayground = useGesturePlayground();
   // Seeds handed over from other tabs name this mount's receiver (PR #150 F-08).
@@ -347,7 +429,8 @@ export const WorkshopApp: React.FC = () => {
   const startupNotice = useStartupNotice('webview.workshop');
   const [toolsModalOpen, setToolsModalOpen] = React.useState(false);
   const [widgetsModalOpen, setWidgetsModalOpen] = React.useState(false);
-  const [behaviorModalOpen, setBehaviorModalOpen] = React.useState(false);
+  const [settingsEntry, setSettingsEntry] = React.useState<'default' | 'memory'>();
+  const behaviorModalOpen = settingsEntry !== undefined;
   const [personaModalOpen, setPersonaModalOpen] = React.useState(false);
   const [schematicPersonaId, setSchematicPersonaId] = React.useState<WorkshopPersonaId | null>(null);
   const [contextSelectorOpen, setContextSelectorOpen] = React.useState(false);
@@ -500,6 +583,7 @@ export const WorkshopApp: React.FC = () => {
   );
 
   useWorkshopAppMessageRouter({
+    sessionDraft,
     highlightPrompts,
     pastedText,
     sentAttachments,
@@ -507,6 +591,10 @@ export const WorkshopApp: React.FC = () => {
     bookmarks,
     reactions,
     bookmarkBrowser,
+    todoBrowser,
+    revealTurn,
+    reactionBrowser,
+    savedScreenReveal,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -514,6 +602,9 @@ export const WorkshopApp: React.FC = () => {
     fileEdits,
     editOffers,
     earlierTurns,
+    searched,
+    roomSearch,
+    find,
     workshopRoom: workshop,
     workshopSessions,
     widgetHost,
@@ -551,6 +642,8 @@ export const WorkshopApp: React.FC = () => {
     ...standingDirectives.persistedState,
     ...excerptVerify.persistedState,
     ...selectedText.persistedState,
+    ...todoBrowser.persistedState,
+    ...reactionBrowser.persistedState,
     ...chrome.persistedState,
     ...railTabs.persistedState,
     ...railCollapse.persistedState,
@@ -604,6 +697,7 @@ export const WorkshopApp: React.FC = () => {
   useWorkshopThreadAutoscroll({
     threadRef,
     latestTurnId,
+    holdScroll: roomSearch.holdScroll,
     streamingContent: visibleStreamingReply.content,
     isRunning: workshop.isRunning,
     errorMessage: workshop.errorMessage
@@ -617,6 +711,20 @@ export const WorkshopApp: React.FC = () => {
   const roomMutationLocked =
     sessionLoading || workshop.isRunning || workshop.wizardRunning ||
     workshopSessions.sessionActionPending !== undefined;
+  const [removeAllConfirmation, setRemoveAllConfirmation] = React.useState<{ room: number; context: number }>();
+  const canRemoveAll = workshop.freshContext && workshop.contextAttachments.length > 0;
+  const removeAllDisabledReason = workshop.removingAllContext ? 'Waiting for the room to remove its context files.'
+    : workshop.submissionPending || workshop.isRunning ? 'Wait for the reply to finish.'
+    : workshop.wizardRunning ? 'Wait for the context wizard to finish.'
+    : roomMutationLocked ? 'Wait for the session to be ready.'
+    : undefined;
+  const confirmRemoveAll = canRemoveAll && !removeAllDisabledReason &&
+    removeAllConfirmation?.room === workshop.roomRevision && removeAllConfirmation.context === workshop.contextRevision;
+  React.useEffect(() => {
+    if (removeAllConfirmation && !confirmRemoveAll) {
+      setRemoveAllConfirmation(undefined);
+    }
+  }, [confirmRemoveAll, removeAllConfirmation]);
   const modelPinDisabledReason = workshop.isRunning || workshop.wizardRunning || workshop.submissionPending
     ? 'Wait for the reply to finish.'
     : roomMutationLocked || !workshop.sessionReady || !workshop.effectiveModel
@@ -698,18 +806,29 @@ export const WorkshopApp: React.FC = () => {
     && workshop.personaGuests.filter((guest) => guest.liveness === 'live').length
       < WORKSHOP_GUEST_CAPACITY;
   const sessionMutationsDisabled = roomMutationLocked || !workshop.persistenceAvailable;
-  const hasReplaceableSessionState =
-    workshop.hasHostConversation ||
-    workshop.turns.length + workshop.hiddenTurns > 0 ||
-    workshop.todos.length > 0 ||
-    workshop.personaGuests.some((guest) => guest.liveness === 'live');
+  const { hasReplaceableSessionState, hasWorkingSet, holdsWork: roomHoldsWork } = workshopRoomWork({
+    hasHostConversation: workshop.hasHostConversation,
+    turnCount: workshop.turns.length + workshop.hiddenTurns,
+    sessionMarkerCount: workshop.turns.filter(isWorkshopSessionMarkerTurn).length,
+    todoCount: workshop.todos.length,
+    liveGuestCount: workshop.personaGuests.filter((guest) => guest.liveness === 'live').length,
+    hasExcerpt: !!workshop.excerpt,
+    hasShelvedExcerpt: !!workshop.shelvedExcerpt,
+    contextAttachmentCount: workshop.contextAttachments.length
+  });
   // Export reads the whole host ledger; turns outside the window count too.
   const hasExportableTurns =
     workshop.hiddenTurns > 0 || workshop.turns.some((turn) => turn.kind !== 'divider');
-  const hasWorkingSet =
-    !!workshop.excerpt ||
-    !!workshop.shelvedExcerpt ||
-    workshop.contextAttachments.length > 0;
+  // #74 U2: an Open replaces this room only when there is nothing to lose (an empty room, or a named
+  // session with nothing unsaved); otherwise the session opens in another tab and this room stays.
+  const roomReplaceable = workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
+    named: !!workshopSessions.activeNamedSessionSummary,
+    ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus.status } : {})
+  });
+  const openSessionElsewhere = React.useCallback(
+    (session: { sessionId: string; title: string }) => savedScreenReveal.revealAt({ sessionId: session.sessionId, title: session.title }),
+    [savedScreenReveal.revealAt]
+  );
   const handleSessionResult = React.useCallback((result: NonNullable<typeof workshopSessions.sessionActionResult>) => {
     showToast({ message: result.message, icon: result.ok ? (result.action === 'save' ? 'save' : 'check') : 'x', ...(result.ok ? {} : { tone: 'error' }) });
   }, [showToast]);
@@ -720,13 +839,16 @@ export const WorkshopApp: React.FC = () => {
     sessionMutationsDisabled,
     hasReplaceableSessionState,
     hasWorkingSet,
-    roomIsNamed: workshopSessions.activeNamedSessionSummary !== undefined,
+    roomReplaceable,
+    ...(workshopSessions.activeNamedSessionSummary ? { activeNamedSessionId: workshopSessions.activeNamedSessionSummary.sessionId } : {}),
+    roomRevision: workshop.roomRevision,
     sessionSearchQuery: workshopSessions.sessionSearchQuery,
     sessionActionResult: workshopSessions.sessionActionResult,
     requestSessions: workshopSessions.requestSessions,
     setSessionSearchQuery: workshopSessions.setSessionSearchQuery,
     resetSession: workshopSessions.resetSession,
     openSession: workshopSessions.openSession,
+    openSessionElsewhere,
     rewindTo: workshopSessions.rewindTo,
     branchFrom: workshopSessions.branchFrom,
     consumeSessionActionResult: workshopSessions.consumeSessionActionResult,
@@ -767,15 +889,15 @@ export const WorkshopApp: React.FC = () => {
     [startupNotice.dismissStartupNotice]
   );
   const { requestListing: requestMemoryListing, setSettingsVisible: setMemorySettingsVisible } = memoryManager;
-  const openBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(true);
+  const openBehaviorModal = React.useCallback((entry: 'default' | 'memory') => {
+    setSettingsEntry(entry);
     setMemorySettingsVisible(true);
     requestMemoryListing();
   }, [requestMemoryListing, setMemorySettingsVisible]);
   // Settings' Manage memories… and the sessions menu's Memory… open the manager unfocused.
   const openMemoryManager = React.useCallback(() => memoryManager.openManager(), [memoryManager.openManager]);
   const closeBehaviorModal = React.useCallback(() => {
-    setBehaviorModalOpen(false);
+    setSettingsEntry(undefined);
     setMemorySettingsVisible(false);
   }, [setMemorySettingsVisible]);
   const openContextSelector = React.useCallback((mode: 'attach' | 'excerpt' | 'message' = 'attach') => {
@@ -964,20 +1086,17 @@ export const WorkshopApp: React.FC = () => {
 
   // Rewind and Branch (ADR 2026-09-30 §4, §6, §7): the host verdict decides
   // each bubble; the room's own busy states pause every bubble at once, with
-  // one reason. Both write sessions, so both need persistence (D7).
+  // one reason. Only the in-place rewind needs persistence (D7).
   const roomPausedReason = showLiveTurn || workshop.isRunning || workshop.wizardRunning
     ? workshopRewindUnavailableReason('busy')
     : roomMutationLocked
       ? 'Wait for the current session change to finish'
       : undefined;
-  const storagePausedReason = (action: 'Rewind' | 'Branch'): string | undefined =>
-    workshop.persistenceAvailable
-      ? undefined
-      : workshop.persistenceUnavailableReason === 'multi-root'
-        ? `${action} needs a single-root workspace`
-        : `${action} needs an open workspace folder`;
-  const rewindPausedReason = roomPausedReason ?? storagePausedReason('Rewind');
-  const branchPausedReason = roomPausedReason ?? storagePausedReason('Branch');
+  const rewindPausedReason = roomPausedReason ?? (workshop.persistenceAvailable
+    ? undefined
+    : workshop.persistenceUnavailableReason === 'multi-root'
+      ? 'Rewind needs a single-root workspace'
+      : 'Rewind needs an open workspace folder');
   // The latest reply is already where the room stands: rewinding there would
   // change nothing, so it offers no Rewind. Branch keeps it: a branch from the
   // head is a new session that continues from here.
@@ -1084,15 +1203,38 @@ export const WorkshopApp: React.FC = () => {
   // jump still loading (PR #281 P2): its late page must not take focus back,
   // nor its refusal open a reader. The pages already shown stay. Only the
   // jump's own outcome scrolls through `scrollToTurn` directly.
-  const { cancelJump: cancelEarlierJump } = earlierTurns;
-  const jumpToTurn = React.useCallback((turnId: string, label?: string): boolean => {
+  const { loadThrough: loadEarlierThrough, threadTurns } = earlierTurns;
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, source?: 'find' | 'room-search', automatic = false): boolean => {
+    if (!automatic) { noteMovement(); }
     cancelEarlierJump();
-    return scrollToTurn(turnId, label);
-  }, [cancelEarlierJump, scrollToTurn]);
+    if (source && !threadTurns.some(turn => turn.id === turnId)) {
+      pendingSearchMove.current = { source, turnId, automatic };
+      loadEarlierThrough({ turnId, label, source });
+      return false;
+    }
+    return scrollToTurn(turnId, label, source !== 'find');
+  }, [noteMovement, cancelEarlierJump, scrollToTurn, loadEarlierThrough, threadTurns]);
+  const jumpRoomRef = React.useCallback((ref: string, automatic = false) => {
+    const target = parseWorkshopCurrentTurnRef(ref);
+    if (target && canJump(ref)) { jumpToTurn(target.turnId, undefined, 'room-search', automatic); }
+  }, [canJump, jumpToTurn]);
+  const roomSearchNavigation = React.useMemo(() => ({ canJump, jump: jumpRoomRef }), [canJump, jumpRoomRef]);
+  React.useEffect(() => {
+    const ref = takeLanding();
+    if (ref) { jumpRoomRef(ref, true); }
+  }, [workshop.turns, takeLanding, jumpRoomRef]);
+  const landedFind = React.useRef<typeof find.current>();
+  React.useEffect(() => {
+    if (find.current && landedFind.current !== find.current) {
+      jumpToTurn(find.current.turnId, undefined, 'find');
+    }
+    landedFind.current = find.current;
+  }, [find.current, jumpToTurn]);
   const jumpAfterClosing = React.useCallback((turnId: string) => {
+    noteMovement();
     cancelEarlierJump();
     scrollAfterClosing(turnId);
-  }, [cancelEarlierJump, scrollAfterClosing]);
+  }, [noteMovement, cancelEarlierJump, scrollAfterClosing]);
   // A reply's edit offers (ADR 2026-11-10 U1–U5): the chips ask through the hook; an answered chip and the
   // lines' links move focus on the thread's one scroll-and-focus path.
   const editOfferControls = React.useMemo<WorkshopEditOfferControls>(() => ({
@@ -1103,35 +1245,95 @@ export const WorkshopApp: React.FC = () => {
     onAsk: editOffers.ask,
     onGoToTurn: jumpToTurn
   }), [workshop.isRunning, roomMutationLocked, editOffers.askingOffers, editOffers.offerFeedback, editOffers.ask, jumpToTurn]);
-  const bookmarkOpenAt = useWorkshopBookmarkOpenAt({
-    roomRevision: workshop.sessionReady ? workshop.roomRevision : undefined,
-    sessionConfirm,
-    sessionActionPending: workshopSessions.sessionActionPending,
-    sessionActionResult: workshopSessions.sessionActionResult,
-    openStoredSession,
-    jumpToTurn
-  });
+  // A saved-item screen's message (ADR 2026-12-04 D6, D10): in the thread, landing on a split reply's part,
+  // or, outside it, through the Earlier Turns jump (which lands on the turn).
+  const jumpToTodoSource = React.useCallback((turnId: string, label?: string, part?: number): boolean => {
+    noteMovement();
+    cancelEarlierJump();
+    if (threadTurns.some(turn => turn.id === turnId)) {
+      return scrollToTurn(turnId, label, true, part);
+    }
+    pendingSearchMove.current = undefined;
+    loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) });
+    return false;
+  }, [threadTurns, scrollToTurn, noteMovement, cancelEarlierJump, loadEarlierThrough]);
+  revealTurnRef.current = (turnId: string, part?: number) => { jumpToTodoSource(turnId, undefined, part); };
+  // A persona's saved-session link (ADR 2026-12-04 D13): the chip's press and answer, and this tab's landing.
+  const savedSessionOpen = useWorkshopSavedSessionOpen({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}) });
+  const savedSessionTitles = React.useMemo(
+    () => new Map(workshopSessions.savedSessionSummaries.map((summary) => [summary.sessionId, summary.title])),
+    [workshopSessions.savedSessionSummaries]
+  );
+  const savedSessionControls = React.useMemo(() => ({
+    titleOf: (sessionId: string) => savedSessionTitles.get(sessionId),
+    opening: savedSessionOpen.opening, results: savedSessionOpen.results, open: savedSessionOpen.open
+  }), [savedSessionTitles, savedSessionOpen.opening, savedSessionOpen.results, savedSessionOpen.open]);
+  // A link to this tab's own session moves the thread to its message, through the same jump (`this-room`).
+  const scrolledForPress = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    for (const [turnId, result] of savedSessionOpen.results) {
+      if (result.outcome !== 'this-room' || scrolledForPress.current.has(result.requestId)) { continue; }
+      scrolledForPress.current.add(result.requestId);
+      const target = threadTurns.find((turn) => turn.id === turnId)?.goToSavedSession?.turnId;
+      if (target) { jumpToTodoSource(target); }
+    }
+  }, [savedSessionOpen.results, threadTurns, jumpToTodoSource]);
+  // This tab is the destination: a turn walks the Earlier Turns jump and takes focus; a gone one opens at the end.
+  const { readyLanding, consumeLanding } = savedSessionOpen;
+  React.useEffect(() => {
+    if (!readyLanding) { return; }
+    consumeLanding();
+    if (readyLanding.kind === 'turn') {
+      jumpToTodoSource(readyLanding.turnId, undefined, readyLanding.part);
+      return;
+    }
+    const last = threadTurns[threadTurns.length - 1];
+    if (last) { scrollToTurn(last.id, undefined, false); }
+    showToast({ message: WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, icon: 'alert' });
+  }, [readyLanding, consumeLanding, jumpToTodoSource, scrollToTurn, threadTurns, showToast]);
+  // An open from this tab (#74): this room's own session moves the thread; anything else is said in a toast.
+  savedScreenSettledRef.current = (target, result) => {
+    if (result.outcome === 'this-room' && target.turnId !== undefined) {
+      jumpToTodoSource(target.turnId, target.label, target.part);
+      return;
+    }
+    const note = workshopSavedSessionOpenNote(result, target.title, target.turnId !== undefined);
+    showToast({ message: note.text, icon: note.warn ? 'x' : 'check', ...(note.warn ? { tone: 'error' as const } : {}) });
+  };
   // A bookmark outside the window loads the earlier turns back to it, then
   // scrolls there (ADR 2026-11-17 D6, amended 2026-11-18). The host's
   // `inWindow` decides; the thread is never searched to re-derive it. A jump
   // the host refuses (gone, or past `jumpPages`) opens the reader instead.
-  const { loadThrough: loadEarlierThrough, jumpOutcome: earlierJumpOutcome } = earlierTurns;
+  const { jumpOutcome: earlierJumpOutcome } = earlierTurns;
   const showInThreadThroughEarlier = React.useCallback(
-    (turnId: string, label?: string) => loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}) }),
-    [loadEarlierThrough]
+    (turnId: string, label?: string, labels?: 'bookmark' | 'search') => {
+      noteMovement();
+      pendingSearchMove.current = undefined;
+      loadEarlierThrough({ turnId, ...(label !== undefined ? { label } : {}), ...(labels ? { labels } : {}) });
+    },
+    [loadEarlierThrough, noteMovement]
   );
-  const openBookmark = React.useCallback(
-    (bookmark: WorkshopBookmarkSummary) => {
-      if (bookmark.inWindow) {
-        jumpToTurn(bookmark.turnId, bookmark.label);
+  // A bookmark and a Searched row (ADR 2026-11-03 D11) open the same way.
+  const openHostTurn = React.useCallback(
+    (turnId: string, label: string, inWindow: boolean, labels?: 'bookmark' | 'search') => {
+      if (inWindow) {
+        jumpToTurn(turnId, label);
         return;
       }
-      if (earlierTurns.jumpingTo === bookmark.turnId) {
+      if (earlierTurns.jumpingTo === turnId) {
         return;
       }
-      showInThreadThroughEarlier(bookmark.turnId, bookmark.label);
+      showInThreadThroughEarlier(turnId, label, labels);
     },
     [earlierTurns.jumpingTo, jumpToTurn, showInThreadThroughEarlier]
+  );
+  const openBookmark = React.useCallback(
+    (bookmark: WorkshopBookmarkSummary) => openHostTurn(bookmark.turnId, bookmark.label, bookmark.inWindow),
+    [openHostTurn]
+  );
+  const openSearchedRow = React.useCallback(
+    (row: WorkshopSearchedRow) => openHostTurn(row.turnId, row.ask, row.inWindow, 'search'),
+    [openHostTurn]
   );
   const handledJumpSerial = React.useRef(0);
   const showEarlierJumpWhenSettled = React.useCallback(() => {
@@ -1139,27 +1341,38 @@ export const WorkshopApp: React.FC = () => {
       return;
     }
     handledJumpSerial.current = earlierJumpOutcome.serial;
+    if (earlierJumpOutcome.source) {
+      const pending = pendingSearchMove.current;
+      if (pending?.source !== earlierJumpOutcome.source || pending.turnId !== earlierJumpOutcome.turnId) { return; }
+      pendingSearchMove.current = undefined;
+    }
     if (earlierJumpOutcome.kind === 'landed') {
       // The pages are drawn by now: the one jump path scrolls and focuses.
-      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
+      scrollToTurn(earlierJumpOutcome.turnId, earlierJumpOutcome.label, earlierJumpOutcome.source !== 'find');
     } else {
       openTurnPreviewSheet(earlierJumpOutcome.turnId, earlierJumpOutcome.label);
     }
   }, [earlierJumpOutcome, scrollToTurn, openTurnPreviewSheet]);
   React.useEffect(showEarlierJumpWhenSettled, [showEarlierJumpWhenSettled]);
 
-  const excerptSessionLabel = (() => {
-    const sourcePath = workshop.excerpt
-      ? workshopExcerptSourcePath(workshop.excerpt.source)
-      : undefined;
-    return sourcePath?.split(/[\\/]/).filter(Boolean).at(-1) ?? 'Untitled session';
-  })();
   const activeNamedSession = workshopSessions.activeNamedSessionSummary;
   const activeSessionSaveStatus = workshopSessions.sessionSaveStatus?.status ?? 'saved';
-  const suggestedSessionTitle = activeNamedSession?.title ??
-    `${excerptSessionLabel} — ${activePersona.label} — ${
-      new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-    }`;
+  // #3's N1 and N2: `alice-ch3.md - Jill - Nov 4, 2026`, the room's own start day.
+  const suggestedSessionTitle = activeNamedSession?.title ?? workshopSessionName({
+    excerptName: workshopSessionExcerptName(workshop.scope, workshop.excerpt?.source),
+    middle: activePersona.label,
+    startedAt: workshop.roomStart?.startedAt ?? Date.now(),
+    timeZone: workshop.roomStart?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  });
+  // The helper drafts a name and topics as Save or Export opens on an unnamed room with an exchange (ADR 2026-12-04 D7).
+  const draftsOnOpen = !activeNamedSession && projectMemory.helperDraftsEnabled !== false && workshopTurnsHoldExchange(workshop.turns);
+  const sessionDraftProps = useWorkshopSessionDraftProps(sessionDraft, {
+    ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}),
+    askOnOpen: {
+      save: draftsOnOpen && workshop.persistenceAvailable,
+      export: draftsOnOpen && workshop.persistenceUnavailableReason !== 'no-workspace'
+    }
+  });
   const saveSessionManifest: WorkshopSaveSessionManifest = {
     excerptVersion: workshop.excerpt?.version,
     excerptWordCount,
@@ -1230,7 +1443,9 @@ export const WorkshopApp: React.FC = () => {
         exportDisabled={!workshop.sessionReady || sessionLoading || !hasExportableTurns}
         onExportSession={openExportSessionModal}
         onBrowseSessions={openSessionBrowser}
-        onBrowseBookmarks={bookmarkBrowser.openBrowser}
+        onBrowseBookmarks={() => savedScreen.openTab('bookmarks')}
+        onBrowseTodos={() => savedScreen.openTab('todos')}
+        onBrowseReactions={() => savedScreen.openTab('reactions')}
         onBrowseMemory={openMemoryManager}
         onOpenSession={openStoredSession}
       />
@@ -1335,6 +1550,11 @@ export const WorkshopApp: React.FC = () => {
         onRefreshFiles: workshop.refreshContextFiles,
         onOpenAttachment: openAttachmentSheet,
         onRemove: workshop.removeContextAttachment,
+        onAskRemoveAll: canRemoveAll ? () => setRemoveAllConfirmation({
+          room: workshop.roomRevision, context: workshop.contextRevision
+        }) : undefined,
+        removeAllDisabledReason,
+        removeAllNotice: workshop.removeAllContextNotice,
         wizardRunning: workshop.wizardRunning,
         onRunWizard: workshop.runContextWizard,
         onCancelWizard: workshop.cancelContextWizard,
@@ -1346,6 +1566,13 @@ export const WorkshopApp: React.FC = () => {
         participantLabel: chatTargetLabel,
         onOpenReader: openReadInChatTargetSheet,
         onJump: jumpToTurn
+      }}
+      searched={{
+        rows: searched.rows,
+        omitted: searched.omitted,
+        onOpen: openSearchedRow,
+        ...(earlierTurns.jumpingTo !== undefined ? { loadingTurnId: earlierTurns.jumpingTo } : {}),
+        onCancelLoad: cancelEarlierJump
       }}
       todos={{
         todos: workshop.todos,
@@ -1361,7 +1588,7 @@ export const WorkshopApp: React.FC = () => {
         onRename: bookmarks.renameBookmark,
         renameOutcome: bookmarks.renameOutcome,
         onRemove: (turnId) => bookmarks.setTurnBookmark(turnId, false),
-        onBrowseAll: bookmarkBrowser.openBrowser,
+        onBrowseAll: () => savedScreen.openTab('bookmarks'),
         // Remember this (Bookmark Recall D9): the host's `inWindow` decides whether the snapshot's turn is the source.
         onRemember: workshop.sessionReady ? (bookmark) => projectMemory.rememberRoomBookmark({
           turnId: bookmark.turnId,
@@ -1400,7 +1627,11 @@ export const WorkshopApp: React.FC = () => {
         }
         onError={handleBoundaryError}
       >
-        <div className="pm-ws-thread" ref={threadRef}>
+        <div className="pm-ws-thread" ref={threadRef} {...roomSearch.threadMovement}>
+          {find.open && <WorkshopChatFindBar
+            inputRef={find.inputRef} query={find.query} countLabel={find.countLabel} canNavigate={find.canNavigate}
+            onQueryChange={find.changeQuery} onPrevious={find.previous} onNext={find.next} onClose={find.close}
+          />}
           {/* §1: the center view keys off SCOPE. Unchosen → the path
               chooser; open → the honest open-chat block (with the scope
               strip above it, which stays visible once an excerpt lands);
@@ -1476,6 +1707,10 @@ export const WorkshopApp: React.FC = () => {
           )}
 
           <WorkshopThread
+            roomSearchNavigation={roomSearchNavigation}
+            savedSessionOpen={savedSessionControls}
+            findRootRef={threadRef}
+            findMatches={find.open ? { query: find.query, hits: find.hits, current: find.current } : undefined}
             hiddenTurns={workshop.hiddenTurns}
             earlier={earlierTurns.thread}
             turns={earlierTurns.threadTurns}
@@ -1500,7 +1735,7 @@ export const WorkshopApp: React.FC = () => {
             rewindPausedReason={rewindPausedReason}
             onRewind={requestRewind}
             turnBranchability={workshop.turnRewindability}
-            branchPausedReason={branchPausedReason}
+            branchPausedReason={roomPausedReason}
             onBranch={requestBranch}
             bookmarkedTurnIds={bookmarks.bookmarkedTurnIds}
             bookmarkDisabled={roomMutationLocked}
@@ -1514,11 +1749,14 @@ export const WorkshopApp: React.FC = () => {
             passageSearch={passageSearchControls}
             reactions={reactionControls}
             editOffers={editOfferControls}
+            trailerWarning={trailerWarningControls}
+            streamingProse={visibleStreamingReply.content.trim().length > 0}
             modelOptions={modelsSettings.modelOptions}
             modelsBeforeWindow={workshop.modelsBeforeWindow}
           />
 
-          {showLiveTurn && (
+          {/* A Try again draws nothing until prose streams (ADR 2026-12-04 D6): a trailer-only answer streams none. */}
+          {showLiveTurn && !(trailerWarning.retrying.size > 0 && visibleStreamingReply.content.trim().length === 0) && (
             workshop.streamingChunkCount === 0 ? (
               /* Warm-up placeholder: the SAME pulsing live line as the
                  gutter ticker (pm-ws-ticker-live), parked where the turn
@@ -1579,6 +1817,10 @@ export const WorkshopApp: React.FC = () => {
         {/* A persona's new reaction, said once (ADR 2026-11-07 D8). */}
         <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-reaction-announcer="">
           <span key={reactions.announcementSerial}>{reactions.announcement}</span>
+        </div>
+        {/* A trailer-only Try again that landed, said once (ADR 2026-12-04 D6). */}
+        <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-trailer-retry-announcer="">
+          <span key={trailerWarning.announcementSerial}>{trailerWarning.announcement}</span>
         </div>
         {/* What a pressed edit offer came to, said once (ADR 2026-11-10 U6). */}
         <div className="pm-ws-visually-hidden" role="status" aria-live="polite" data-pm-edit-offer-announcer="">
@@ -1657,12 +1899,13 @@ export const WorkshopApp: React.FC = () => {
           }}
           submissionPending={workshop.submissionPending}
           onSend={(text) => workshop.sendMessage(text, selectedText.sendSelection,
-            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined)}
+            !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined,
+            roomSearch.noteSubmission)}
           onCancel={workshop.cancelRun}
           onOpenContext={openContext}
           onAttachToMessage={openMessageAttachSelector}
           onRemoveMessageAttachment={workshop.removeMessageAttachment}
-          onOpenConversationSettings={openBehaviorModal}
+          onOpenConversationSettings={() => openBehaviorModal('default')}
           onOpenTools={openToolsModal}
           onOpenWidgets={openWidgetsModal}
         />
@@ -1699,16 +1942,38 @@ export const WorkshopApp: React.FC = () => {
     >
       {/* Before the text sheet, so a bookmark's preview stacks above the screen. */}
       <WorkshopBookmarkBrowserMount
+        tabs={savedScreenTabs}
         browser={bookmarkBrowser}
         openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
         openStoredSession={openStoredSession}
-        openAtBookmark={bookmarkOpenAt.openAtBookmark}
+        openAtBookmark={savedScreenReveal.revealAt}
         openSavedTurnPreviewSheet={openSavedTurnPreviewSheet}
         openGivenTurnPreviewSheet={openGivenTurnPreviewSheet}
         loadEarlierThrough={showInThreadThroughEarlier}
         cancelEarlierJump={cancelEarlierJump}
         rememberRoomBookmark={projectMemory.rememberRoomBookmark}
         rememberSavedBookmark={projectMemory.rememberSavedBookmark}
+      />
+      <WorkshopTodoBrowserMount
+        browser={todoBrowser}
+        tabs={savedScreenTabs}
+        openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
+        openStoredSession={openStoredSession}
+        openAtMessage={savedScreenReveal.revealAt}
+        openTurnPreviewSheet={openTurnPreviewSheet}
+        openSavedTurnPreviewSheet={openSavedTurnPreviewSheet}
+        loadEarlierThrough={showInThreadThroughEarlier}
+        cancelEarlierJump={cancelEarlierJump}
+      />
+      <WorkshopReactionBrowserMount
+        browser={reactionBrowser}
+        tabs={savedScreenTabs}
+        openDisabled={!workshop.sessionReady || sessionMutationsDisabled || !workshop.persistenceAvailable}
+        openStoredSession={openStoredSession}
+        openAtMessage={savedScreenReveal.revealAt}
+        openGivenTurnPreviewSheet={openGivenTurnPreviewSheet}
+        loadEarlierThrough={showInThreadThroughEarlier}
+        cancelEarlierJump={cancelEarlierJump}
       />
       {/* The ONE Edit/Preview sheet for excerpt paste, Add text, editing a
           text note, editing a wizard-generated brief, and reading a project file
@@ -1874,6 +2139,8 @@ export const WorkshopApp: React.FC = () => {
         <WorkshopGesturePlaygroundModal
           open
           opening={widgetOpening.gesturePlaygroundOpening}
+          writeDictionaryFirst={gesturePlayground.writeDictionaryFirst}
+          onWriteDictionaryFirstChange={gesturePlayground.setWriteDictionaryFirst}
           menuResult={gesturePlayground.widgetMenuResult}
           generationProgress={gesturePlayground.widgetGenerationProgress}
           actionResult={gesturePlayground.widgetActionResult}
@@ -1944,6 +2211,7 @@ export const WorkshopApp: React.FC = () => {
           for the host round-trip, so no optimistic state lives here either. */}
       <WorkshopConversationBehaviorModal
         open={behaviorModalOpen}
+        initialTab={settingsEntry === 'memory' ? settingsEntry : undefined}
         behavior={workshop.conversationBehavior}
         writerProfile={workshop.writerProfile}
         webResearch={workshop.webResearch}
@@ -1952,6 +2220,8 @@ export const WorkshopApp: React.FC = () => {
         memory={workshopMemoryTabInputOf(memoryManager.listing)}
         memorySuggestions={memorySuggestions.level}
         onSelectMemorySuggestions={memorySuggestions.setLevel}
+        helperDrafts={projectMemory.helperDraftsEnabled}
+        onSelectHelperDrafts={projectMemory.setHelperDrafts}
         onSelectMemoryListSize={memoryManager.setListSize}
         memoryFolder={memoryManager.folder}
         pinnedContext={workshopPinnedContextPanelProps(pinnedContext, workshop)}
@@ -1969,6 +2239,12 @@ export const WorkshopApp: React.FC = () => {
         mode={workshop.projectMemoryMode}
         onEdit={projectMemory.editMemory}
         onNewMemory={projectMemory.newMemory}
+        onOpenSettings={() => {
+          if (!behaviorModalOpen) {
+            openBehaviorModal('memory');
+          }
+          memoryManager.closeManager();
+        }}
       />
         <WorkshopContextSelectorModal
           open={contextSelectorOpen}
@@ -2028,6 +2304,9 @@ export const WorkshopApp: React.FC = () => {
         activeNamedSession={activeNamedSession}
         manifest={saveSessionManifest}
         saving={workshopSessions.sessionActionPending === 'save'}
+        description={workshop.roomDescription}
+        roomTurns={workshop.turns.length + workshop.hiddenTurns}
+        {...sessionDraftProps.save}
         onClose={closeSaveSessionModal}
         onSave={workshopSessions.saveSession}
       />
@@ -2036,6 +2315,7 @@ export const WorkshopApp: React.FC = () => {
         available={workshop.persistenceUnavailableReason !== 'no-workspace'}
         suggestedTitle={suggestedSessionTitle}
         exporting={workshopSessions.sessionActionPending === 'export'}
+        {...sessionDraftProps.export}
         onClose={closeExportSessionModal}
         onExport={workshopSessions.exportSession}
       />
@@ -2061,6 +2341,8 @@ export const WorkshopApp: React.FC = () => {
         onNewSession={startNewSession}
         onOpen={openStoredSession}
         onRename={workshopSessions.renameSession}
+        onDescribe={workshopSessions.describeSession}
+        summaryDraft={sessionDraftProps.browser}
         onDuplicate={workshopSessions.duplicateSession}
         onReveal={workshopSessions.revealSession}
         onDelete={workshopSessions.deleteSession}
@@ -2068,8 +2350,25 @@ export const WorkshopApp: React.FC = () => {
       />
       <WorkshopNamedSessionRecoveryMount recovery={sessionRecovery} />
       <WorkshopConfirmDialog
+        open={confirmRemoveAll}
+        title={`Remove all ${workshop.contextAttachments.length} file${workshop.contextAttachments.length === 1 ? '' : 's'} from this room?`}
+        body="Your pinned list isn't changed."
+        confirmLabel="Remove all"
+        onConfirm={() => {
+          if (confirmRemoveAll) {
+            workshop.removeAllContextAttachments();
+          }
+          setRemoveAllConfirmation(undefined);
+        }}
+        onCancel={() => setRemoveAllConfirmation(undefined)}
+      />
+      <WorkshopConfirmDialog
         open={sessionConfirm !== null}
         {...workshopSessionConfirmCopy(sessionConfirm, { shelvedExcerptTitle, pinnedFileCount: pinnedContext.pinnedFileCount })}
+        alternative={sessionConfirm?.kind === 'rewind' ? {
+          label: 'Branch in new tab instead',
+          onClick: () => sessionSurfaces.requestBranch(sessionConfirm.turnId)
+        } : undefined}
         onConfirm={acceptSessionConfirm}
         onCancel={cancelSessionConfirm}
       />

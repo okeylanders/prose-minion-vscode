@@ -135,6 +135,30 @@ describe('WorkshopMemorySettingsPanel', () => {
     expect((card('Readily') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('Helper drafts (ADR 2026-11-05 amendment D8): two choices after Suggest notes, the host\'s switch selected, saved at once', () => {
+    const onSelectHelperDrafts = jest.fn();
+    renderPanel({ helperDrafts: false, onSelectHelperDrafts });
+    const group = screen.getByRole('group', { name: 'Helper drafts' });
+    const choices = within(group).getAllByRole('button');
+    expect(choices.map((choice) => choice.querySelector('.pm-ws-behavior-card-name')?.textContent)).toEqual(['Draft as sheets open', 'Only when I ask']);
+    expect(choices.map((choice) => choice.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    const rules = [...document.querySelectorAll('.pm-ws-tools-modal-rule')].map((rule) => rule.textContent);
+    expect(rules.slice(0, 3)).toEqual(['Project memory', 'Suggest notes', 'Helper drafts']);
+    fireEvent.click(card('Draft as sheets open'));
+    expect(onSelectHelperDrafts).toHaveBeenCalledWith(true);
+    // The choice already held asks for nothing.
+    fireEvent.click(card('Only when I ask'));
+    expect(onSelectHelperDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  it('Helper drafts reads on before the host has answered, and is hidden without a setter', () => {
+    renderPanel({ onSelectHelperDrafts: jest.fn() });
+    expect(card('Draft as sheets open').getAttribute('aria-pressed')).toBe('true');
+    cleanup();
+    renderPanel();
+    expect(screen.queryByRole('group', { name: 'Helper drafts' })).toBeNull();
+  });
+
   it('an apply in flight locks the cards, not the buttons', () => {
     renderPanel({ disabled: true });
     expect((card('Off') as HTMLButtonElement).disabled).toBe(true);

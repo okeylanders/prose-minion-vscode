@@ -120,7 +120,9 @@ describe.each([...WORKSHOP_MEMORY_SUGGESTION_LEVELS])('the proposals prompt at %
 
     it('the first example is two trailers, which decode to the two proposals it shows', () => {
       const reply = `Good. It earns its place.\n\n${examples[0]}\n`;
-      expect(extractWorkshopReplyControls(reply, { memoryOpen: true })).toEqual({
+      // The frames' placement (Try again's kept frames, ADR 2026-12-04 D4) is the extractor's own bookkeeping, not the example's.
+      const { trailerFrames: _frames, ...controls } = extractWorkshopReplyControls(reply, { memoryOpen: true });
+      expect(controls).toEqual({
         rest: 'Good. It earns its place.',
         redacted: 'Good. It earns its place.\n\n[project memory proposal removed]\n\n[project memory proposal removed]',
         memory: {

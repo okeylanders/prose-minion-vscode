@@ -6,7 +6,6 @@
  */
 
 import {
-  WORKSHOP_TRANSCRIPT_RECALL_LIMITS,
   WorkshopTranscriptRecallService
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import type {
@@ -76,7 +75,7 @@ describe('WorkshopTranscriptRecallService.todos filters', () => {
     expect(result.sessions[2].header).toMatchObject({ excerptVersion: 2, openTodos: 3, completedTodos: 1 });
     expect(result.bounds).toEqual({
       corpusSessions: 3,
-      sessionLimit: 50,
+      sessionLimit: PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow,
       sessionsScanned: 3,
       notScannedBySessionLimit: 0,
       notScannedByByteBudget: 0,
@@ -177,7 +176,7 @@ describe('WorkshopTranscriptRecallService.todos filters', () => {
 
     const lines = corpus.log.appendLine.mock.calls.map(([line]) => String(line))
       .filter((line) => line.startsWith('[WorkshopTranscriptRecall]')).join('\n');
-    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 notScanned=0\+0 /);
+    expect(lines).toMatch(/\[WorkshopTranscriptRecall\] todos status=all sessions=2\/2 stop=end /);
     expect(lines).not.toMatch(/chapter|laughter|cadence|Cliché pass/i);
   });
 });
@@ -246,8 +245,8 @@ describe('to-do bounds and failures', () => {
       !file.endsWith('/current.json') && new TextDecoder().decode(corpus.fs.files.get(file)!).includes(`"sessionId": "${sessionId}"`))!;
   };
 
-  it('scans at most todoSessions, and refuses a <recent> beyond it', async () => {
-    replaceBudgets({ todoSessions: 2 });
+  it('scans at most sessionWindow, and refuses a <recent> beyond it', async () => {
+    replaceBudgets({ sessionWindow: 2 });
     const service = recallOver(corpus);
 
     expect(listed(await service.todos({})).bounds).toMatchObject({ sessionLimit: 2, sessionsScanned: 2, notScannedBySessionLimit: 1 });
@@ -269,7 +268,8 @@ describe('to-do bounds and failures', () => {
     const result = listed(await recallOver(corpus).todos({}));
 
     expect(shown(result).map(([title, ids]) => [title, ids.length])).toEqual([['Endings chat', 1], ['Cliché pass', 1]]);
-    expect(result.bounds.omittedByItemLimit).toBe(3);
+    expect(result.page).toMatchObject({ through: 2, stop: 'items' });
+    expect(shown(await recallOver(corpus).todos({ cursor: result.page.next }))[0][1]).toHaveLength(2);
   });
 
   it('counts a session without a matching to-do before the item cap, so one the cap emptied is not one (PR 127 F-02)', async () => {
@@ -278,84 +278,81 @@ describe('to-do bounds and failures', () => {
 
     const open = listed(await recallOver(busy).todos({}));
     expect(shown(open).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 60]]);
-    expect(open.bounds).toMatchObject({ sessionsScanned: 4, omittedByItemLimit: 5, sessionsWithoutMatchingTodos: 0 });
+    expect(open.bounds).toMatchObject({ sessionsScanned: 1, omittedByItemLimit: 0, sessionsWithoutMatchingTodos: 0 });
 
     const completed = listed(await recallOver(busy).todos({ status: 'completed' }));
     expect(shown(completed).map(([title]) => title)).toEqual(['Chapter 6-7 stock signature']);
     expect(completed.bounds).toMatchObject({ sessionsScanned: 4, omittedByItemLimit: 0, sessionsWithoutMatchingTodos: 3 });
   });
 
-  it('stops cold reads at the byte budget, newest first, and reads cached sessions free', async () => {
-    replaceBudgets({ searchSourceBytes: 1 });
+  it('requires a whole cold file to fit, and reads previously cached documents free', async () => {
     const service = recallOver(corpus);
+    const [older, , newest] = corpus.sessionIds;
+    await service.todos({ sessionId: older });
+    const newestBytes = corpus.fs.files.get(namedFile(newest))!.byteLength;
+    replaceBudgets({ readSourceBytes: newestBytes - 1 });
+    const reads = jest.spyOn(corpus.fs, 'readFile');
+    const result = listed(await service.todos({}));
+    expect(result.bounds.cacheHits).toBe(1);
+    expect(result.bounds.unreadableSessions).toBeGreaterThan(0);
+    expect(result.bounds.parsedBytes).toBeLessThan(newestBytes);
+    expect(reads).not.toHaveBeenCalledWith(namedFile(newest));
+    expect(reads).not.toHaveBeenCalledWith(namedFile(older));
 
-    const cold = listed(await service.todos({}));
-    expect(shown(cold).map(([title]) => title)).toEqual(['Endings chat']);
-    expect(cold.bounds).toMatchObject({ sessionsScanned: 1, notScannedByByteBudget: 2, cacheHits: 0 });
-
-    const warmer = listed(await service.todos({}));
-    expect(warmer.bounds).toMatchObject({ sessionsScanned: 2, notScannedByByteBudget: 1, cacheHits: 1 });
+    replaceBudgets({ readSourceBytes: newestBytes });
+    const exact = listed(await service.todos({ sessionId: newest }));
+    expect(exact.bounds).toMatchObject({ sessionsScanned: 1, parsedBytes: newestBytes, cacheHits: 0 });
   });
 
-  it('counts an unreadable file, charges it the most it can cost, and lists the rest', async () => {
-    corpus.fs.files.set(namedFile(corpus.sessionIds[1]), new TextEncoder().encode('{"schemaVersion": 2, "broken'));
+  it('counts an unreadable file, charges its actual bytes, and lists the rest', async () => {
+    const malformed = new TextEncoder().encode('{"schemaVersion": 2, "broken');
+    corpus.fs.files.set(namedFile(corpus.sessionIds[1]), malformed);
 
     const result = listed(await recallOver(corpus).todos({}));
 
     expect(shown(result).map(([title]) => title)).toEqual(['Endings chat', 'Chapter 6-7 stock signature']);
-    expect(result.bounds).toMatchObject({
-      sessionsScanned: 2,
-      unreadableSessions: 1,
-      unreadableBytesCharged: WORKSHOP_TRANSCRIPT_RECALL_LIMITS.unreadableSessionBytes
-    });
+    expect(result.bounds).toMatchObject({ sessionsScanned: 2, unreadableSessions: 1, unreadableBytesCharged: malformed.byteLength });
   });
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
-    corpus.fs.files.set(namedFile(corpus.sessionIds[2]), new TextEncoder().encode('{"schemaVersion": 99}'));
-    replaceBudgets({ searchSourceBytes: 1 });
-
+    const malformed = new TextEncoder().encode('{"schemaVersion": 99}');
+    corpus.fs.files.set(namedFile(corpus.sessionIds[2]), malformed);
+    replaceBudgets({ readSourceBytes: malformed.byteLength });
     const result = listed(await recallOver(corpus).todos({}));
-
     expect(result).toMatchObject({
       sessions: [],
-      bounds: { sessionsScanned: 0, unreadableSessions: 1, notScannedByByteBudget: 2, parsedBytes: 0 }
+      bounds: { sessionsScanned: 0, unreadableSessions: 1, notScannedByByteBudget: 2, parsedBytes: 0, unreadableBytesCharged: malformed.length }
     });
   });
 
-  it('refuses the whole call when the scope changes mid-call, and keeps nothing it read (PR 126 F-04)', async () => {
+  it('refuses the whole call when scope changes during a cold read, and keeps nothing read', async () => {
     const service = recallOver(corpus);
-    const scope = jest.spyOn(corpus.coordinator, 'recallScope');
-    const readNamed = corpus.store.readNamed.bind(corpus.store);
-    const reads = jest.spyOn(corpus.store, 'readNamed').mockImplementation(async (sessionId) => {
-      const session = await readNamed(sessionId);
-      scope.mockReturnValue({ available: false, reason: 'workspace-changed' });
-      return session;
+    const file = namedFile(corpus.sessionIds[2]);
+    const readFile = corpus.fs.readFile.bind(corpus.fs);
+    const reads = jest.spyOn(corpus.fs, 'readFile').mockImplementation(async filePath => {
+      const bytes = await readFile(filePath);
+      if (filePath === file) { jest.spyOn(corpus.coordinator, 'recallScope').mockReturnValue({ available: false, reason: 'workspace-changed' }); }
+      return bytes;
     });
-
     expect(await service.todos({})).toEqual({ available: false, reason: 'workspace-changed' });
-    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads.mock.calls.filter(([path]) => path === file)).toHaveLength(1);
 
-    reads.mockRestore();
-    scope.mockRestore();
+    jest.restoreAllMocks();
     expect(listed(await service.todos({})).bounds).toMatchObject({ sessionsScanned: 3, cacheHits: 0 });
   });
 
-  it('lets cancellation win, between files and over a failing read', async () => {
-    const between = new AbortController();
-    const readNamed = corpus.store.readNamed.bind(corpus.store);
-    jest.spyOn(corpus.store, 'readNamed').mockImplementation(async (sessionId) => {
-      between.abort();
-      return readNamed(sessionId);
+  it.each([true, false])('lets cancellation win during a cold read (failing=%s)', async failing => {
+    const controller = new AbortController();
+    const file = namedFile(corpus.sessionIds[0]);
+    const readFile = corpus.fs.readFile.bind(corpus.fs);
+    jest.spyOn(corpus.fs, 'readFile').mockImplementation(async filePath => {
+      if (filePath === file) {
+        controller.abort();
+        if (failing) { throw new Error('read interrupted'); }
+      }
+      return readFile(filePath);
     });
-    await expect(recallOver(corpus).todos({}, between.signal)).rejects.toMatchObject({ name: 'AbortError' });
-
-    jest.restoreAllMocks();
-    const failing = new AbortController();
-    jest.spyOn(corpus.store, 'readNamed').mockImplementation(async () => {
-      failing.abort();
-      throw new Error('EIO: read interrupted');
-    });
-    await expect(recallOver(corpus).todos({ sessionId: corpus.sessionIds[0] }, failing.signal))
+    await expect(recallOver(corpus).todos({ sessionId: corpus.sessionIds[0] }, controller.signal))
       .rejects.toMatchObject({ name: 'AbortError' });
   });
 
@@ -376,8 +373,8 @@ describe('to-do bounds and failures', () => {
   });
 
   it('discloses a truncated listing', async () => {
-    const list = corpus.store.list.bind(corpus.store);
-    jest.spyOn(corpus.store, 'list').mockImplementation(async (query, signal) => ({ ...(await list(query, signal)), truncated: true }));
+    const open = corpus.store.openTodoCorpus.bind(corpus.store);
+    jest.spyOn(corpus.store, 'openTodoCorpus').mockImplementation(async (...args) => ({ ...(await open(...args)), truncated: true }));
 
     expect(listed(await recallOver(corpus).todos({})).bounds.listingTruncated).toBe(true);
   });

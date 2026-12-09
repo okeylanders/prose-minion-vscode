@@ -181,11 +181,11 @@ describe('Rewind, Branch and the transform keep delivery honest (R3)', () => {
     await harness.coordinator.openNamed('delivered');
 
     const kept = await harness.coordinator.branchFrom(after(third.id));
-    const keptTurns = (await harness.store.readNamed(kept.branch.sessionId))!.workshop.turns;
+    const keptTurns = kept.branch.workshop.turns;
     expect(keptTurns.filter((turn) => turn.reactionDelivery)).toHaveLength(1);
 
     const cut = await harness.coordinator.branchFrom(after(second.id));
-    const branch = (await harness.store.readNamed(cut.branch.sessionId))!.workshop;
+    const branch = cut.branch.workshop;
     expect(branch.turns.some((turn) => turn.reactionDelivery)).toBe(false);
     expect(owedTo(branch.turns, branch.reactions ?? [])).toBe(1);
 

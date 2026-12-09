@@ -31,7 +31,7 @@ const PUBLISHING_FORMAT = {
 
 function realMeasurementServices() {
   return {
-    proseStats: new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    proseStats: new ProseStatsService(),
     // Board options are fixed, so the settings-backed provider is never read.
     wordFrequency: new WordFrequencyService({} as ToolOptionsProvider),
     styleFlags: new StyleFlagsService()

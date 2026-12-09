@@ -207,16 +207,18 @@ describe('LexicalGravityModelService', () => {
     const rejected = createService(previewResponse(undeclared));
     await expect(rejected.service.preview(musicDraft(), 'The room waited.'))
       .rejects.toThrow('selected widget model did not return a usable preview');
-    expect(rejected.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining('selectedDynamicId must be an id declared by the selected lens')
-    );
+    expect(rejected.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected preview response: format;'));
+    expect(rejected.capture).toHaveBeenCalledWith(expect.objectContaining({
+      rejection: expect.stringContaining('selectedDynamicId must be an id declared by the selected lens')
+    }));
 
     const wrapped = createService(`Here is the result:\n${previewResponse()}`);
     await expect(wrapped.service.preview(musicDraft(), 'The room waited.'))
       .rejects.toThrow('selected widget model did not return a usable preview');
-    expect(wrapped.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining('response sentinels must be the first and last lines')
-    );
+    expect(wrapped.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected preview response: frame;'));
+    expect(wrapped.capture).toHaveBeenCalledWith(expect.objectContaining({
+      rejection: 'response sentinels must be the first and last lines'
+    }));
   });
 
   it('logs and translates a provider response without the required protocol', async () => {
@@ -224,9 +226,8 @@ describe('LexicalGravityModelService', () => {
 
     await expect(malformed.service.preview(musicDraft(), 'A bell rang.'))
       .rejects.toThrow('selected widget model did not return a usable preview');
-    expect(malformed.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining('response sentinels must appear exactly once')
-    );
+    expect(malformed.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected preview response: frame;'));
+    expect(malformed.capture).toHaveBeenCalledWith(expect.objectContaining({ rejection: 'response sentinels must appear exactly once' }));
   });
 
   it('tells the writer when a rejected preview could not be saved', async () => {
@@ -248,9 +249,7 @@ describe('LexicalGravityModelService', () => {
 
     await expect(truncated.service.preview(musicDraft(), 'A bell rang.'))
       .rejects.toThrow('selected widget model did not return a usable preview');
-    expect(truncated.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining('response reached its output limit')
-    );
+    expect(truncated.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected preview response: output-limit;'));
   });
 
   it('fails closed on lens wrapper prose, no usable lens, and output truncation', async () => {
@@ -258,11 +257,10 @@ describe('LexicalGravityModelService', () => {
     const rejected = createService(wrapperProse);
     await expect(rejected.service.buildLenses('Light'))
       .rejects.toThrow('/workspace/prose-minion/recovery/model-responses/rejected.response.txt');
-    expect(rejected.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining('response sentinels must be the first and last lines')
-    );
+    expect(rejected.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected lens response: frame;'));
     expect(rejected.capture).toHaveBeenCalledWith(expect.objectContaining({
       toolName: 'lexical-gravity-build',
+      rejection: 'response sentinels must be the first and last lines',
       rawResponse: wrapperProse,
       finishReason: 'stop'
     }));
@@ -286,7 +284,52 @@ describe('LexicalGravityModelService', () => {
       content: buildResponse,
       finishReason: 'length'
     });
-    await expect(truncated.service.buildLenses('Light')).rejects.toThrow('output limit');
+    await expect(truncated.service.buildLenses('Light')).rejects.toThrow('(the reply reached its output limit)');
+  });
+
+  it('logs a rejected reply by its reason and length, never its text; the recovery file keeps it whole', async () => {
+    // A marker in each rejected reply: the writer's passage rewritten, a lens's text and the subject echoed.
+    const MARKER = 'Curiouser-and-curiouser-cried-Alice';
+    const loggedText = (appendLine: jest.Mock) => appendLine.mock.calls.map(([line]) => String(line)).join('\n');
+
+    const preview = previewResponse(previewBody(`${MARKER} The room waited.`, { selectedDynamicId: 'develop' }));
+    const rejectedPreview = createService(preview);
+    await expect(rejectedPreview.service.preview(musicDraft(), 'The room waited.')).rejects.toThrow(/usable preview/);
+    expect(loggedText(rejectedPreview.appendLine)).not.toContain(MARKER);
+    expect(rejectedPreview.appendLine).toHaveBeenCalledWith(expect.stringContaining(`; ${preview.length} characters`));
+    expect(rejectedPreview.capture).toHaveBeenCalledWith(expect.objectContaining({ rawResponse: preview }));
+
+    const lenses = `${MARKER}\n${buildResponse}`;
+    const rejectedLenses = createService(lenses);
+    await expect(rejectedLenses.service.buildLenses('Light')).rejects.toThrow('unusable interpretive lenses');
+    expect(loggedText(rejectedLenses.appendLine)).not.toContain(MARKER);
+    expect(rejectedLenses.appendLine).toHaveBeenCalledWith(expect.stringContaining(`; ${lenses.length} characters`));
+    expect(rejectedLenses.capture).toHaveBeenCalledWith(expect.objectContaining({ rawResponse: lenses }));
+  });
+
+  it('names a field the model invented in neither the log nor the error the handler logs', async () => {
+    // The codec's message names an unknown property ("contains unknown field …"), which the model chose.
+    const FIELD = 'madHatterSecretField';
+    const loggedText = (appendLine: jest.Mock) => appendLine.mock.calls.map(([line]) => String(line)).join('\n');
+
+    const preview = createService(previewResponse(previewBody('The room waited.', { [FIELD]: 1 })));
+    const previewError = await preview.service.preview(musicDraft(), 'The room waited.').catch((error: Error) => error);
+    expect(previewError).toBeInstanceOf(Error);
+    expect(`${loggedText(preview.appendLine)}\n${(previewError as Error).message}`).not.toContain(FIELD);
+    expect(preview.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected preview response: format;'));
+    expect(preview.capture).toHaveBeenCalledWith(expect.objectContaining({ rejection: expect.stringContaining(FIELD) }));
+
+    const lenses = [
+      '===LEXICAL_GRAVITY_LENSES_V2===',
+      JSON.stringify({ version: 2, candidates: [{ ...candidate('Tea'), [FIELD]: 1 }] }),
+      '===END_LEXICAL_GRAVITY_LENSES_V2==='
+    ].join('\n');
+    const build = createService(lenses);
+    const buildError = await build.service.buildLenses('Light').catch((error: Error) => error);
+    expect((buildError as Error).message).toContain('(the reply did not match the format)');
+    expect(`${loggedText(build.appendLine)}\n${(buildError as Error).message}`).not.toContain(FIELD);
+    expect(build.appendLine).toHaveBeenCalledWith(expect.stringContaining('Rejected lens response: format;'));
+    expect(build.capture).toHaveBeenCalledWith(expect.objectContaining({ rejection: expect.stringContaining(FIELD) }));
   });
 
   describe('reading model JSON through the shared repair', () => {
@@ -396,7 +439,8 @@ describe('LexicalGravityModelService', () => {
       }));
 
       const empty = createService(frame(body([])));
-      await expect(empty.service.buildLenses('Wonderland')).rejects.toThrow('expected exactly 3 candidates');
+      await expect(empty.service.buildLenses('Wonderland')).rejects.toThrow('(the reply did not match the format)');
+      expect(empty.capture).toHaveBeenCalledWith(expect.objectContaining({ rejection: 'expected exactly 3 candidates' }));
     });
 
     it('reads a fenced preview with a trailing comma, and logs each repair by kind', async () => {

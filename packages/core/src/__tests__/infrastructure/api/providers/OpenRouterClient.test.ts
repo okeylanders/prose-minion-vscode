@@ -505,10 +505,15 @@ describe('estimated cache window', () => {
       cacheRequestModelId: '~openai/gpt-5.6-terra:nitro', measuredAt: 1_060_000 });
   });
 
-  it.each([false, true])('keeps Neon implicit and estimates only observed reads (streaming=%s)', async streaming => {
+  it.each([
+    ['google/gemini-4-neon', 'google/gemini-4-neon', 180_000, false],
+    ['google/gemini-4-neon', 'google/gemini-4-neon', 180_000, true],
+    ['z-ai/glm-5.4', 'z-ai/glm-5.4', 300_000, false],
+    ['z-ai/glm-5.4', 'z-ai/glm-5.4-20261202', 300_000, true]
+  ])('keeps %s implicit for response model %s with a %d ms estimate (streaming=%s)', async (baseModel, servedModel, windowMs, streaming) => {
     let now = 1_000_000;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
-    const model = '~google/gemini-4-neon:nitro';
+    const model = `~${baseModel}:nitro`;
     const messages = [{ role: 'system' as const, content: 'Retained system' }, { role: 'user' as const, content: 'Read.' }];
     const options = { routingKey: 'room' };
     const client = new OpenRouterClient('key', model);
@@ -519,7 +524,7 @@ describe('estimated cache window', () => {
         prompt_tokens_details: { cached_tokens: kind === 'hit' || kind === 'compressed' || kind === 'missing-tier' ? 16_225 : 0,
           cache_write_tokens: kind === 'write' ? 16_225 : 0 }
       };
-      const facts = { service_tier: kind === 'missing-tier' ? undefined : 'default', model: 'google/gemini-4-neon', usage,
+      const facts = { service_tier: kind === 'missing-tier' ? undefined : 'default', model: servedModel, usage,
         openrouter_metadata: kind === 'compressed' ? { pipeline: [{ type: 'context_compression' }] } : undefined };
       global.fetch = jest.fn(async (_url, init) => {
         const body = JSON.parse(init!.body as string);
@@ -543,7 +548,7 @@ describe('estimated cache window', () => {
       }
       if (kind === 'hit') {
         expect(observation).toMatchObject({
-          estimatedCacheExpiresAt: dispatch + 180_000,
+          estimatedCacheExpiresAt: dispatch + windowMs,
           cacheRequestModelId: model,
           measuredAt: dispatch + 20_000
         });
@@ -1144,7 +1149,7 @@ describe('OpenRouterClient model hot-swap', () => {
     }
   });
 
-  it('drops malformed citation URLs with a diagnostic while retaining valid sources', async () => {
+  it('counts malformed citations without logging provider text and retains valid sources', async () => {
     const originalFetch = global.fetch;
     const output = { appendLine: jest.fn(), show: jest.fn(), clear: jest.fn() };
     global.fetch = jest.fn().mockResolvedValue({
@@ -1155,6 +1160,7 @@ describe('OpenRouterClient model hot-swap', () => {
           message: {
             role: 'assistant', content: 'Grounded answer.',
             annotations: [
+              { type: 'private manuscript phrase from provider annotation' },
               { type: 'url_citation', url_citation: { url: 'https://', title: 'Broken' } },
               { type: 'url_citation', url_citation: { url: 'file:///private/draft', title: 'Unsafe' } },
               { type: 'url_citation', url_citation: { url: 'https://www.anthropic.com/news/example', title: 'Primary source' } }
@@ -1172,8 +1178,9 @@ describe('OpenRouterClient model hot-swap', () => {
         { url: 'https://www.anthropic.com/news/example', title: 'Primary source', startIndex: undefined, endIndex: undefined }
       ]);
       expect(output.appendLine).toHaveBeenCalledWith(
-        expect.stringContaining('Dropped 2/3 unparseable citation annotation(s)')
+        '[OpenRouterClient] Dropped 3/4 unparseable citation annotation(s)'
       );
+      expect(output.appendLine.mock.calls.flat().join(' ')).not.toMatch(/private manuscript|private\/draft/);
     } finally {
       global.fetch = originalFetch;
     }

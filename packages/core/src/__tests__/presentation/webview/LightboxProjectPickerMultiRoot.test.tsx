@@ -144,7 +144,7 @@ function openTab() {
   const catalog = new WorkshopContextIntakeService(resolver, platform.fileSystem, platform.workspace, resolver);
   const projectFilePorts = { catalog, workspace: platform.workspace };
   const service = new LightboxService(
-    new ProseStatsService(platform.fileSystem, platform.workspace),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never

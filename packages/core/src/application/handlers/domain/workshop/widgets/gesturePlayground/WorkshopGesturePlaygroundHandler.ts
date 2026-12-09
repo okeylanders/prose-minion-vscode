@@ -102,13 +102,20 @@ export class WorkshopGesturePlaygroundHandler {
       });
       return;
     }
+    if (mode === 'full' && message.payload.writeDictionaryFirst !== undefined &&
+        typeof message.payload.writeDictionaryFirst !== 'boolean') {
+      this.postMenuResult({ widgetId, token, mode, ok: false, error: 'Choose whether to write the Gesture Dictionary first.' });
+      return;
+    }
     // A regenerate supersedes the in-flight call; the stale token's result is
     // dropped by the webview even if the abort loses the race.
     this.cancelActiveGeneration('superseded');
     const controller = new AbortController();
+    const writeDictionary = mode === 'full' && message.payload.writeDictionaryFirst !== false;
     const outputTokenLimit = mode === 'more'
       ? PROMPT_BUDGETS.workshopWidgets.gestureMoreOutputTokens
-      : PROMPT_BUDGETS.workshopWidgets.gestureOutputTokens;
+      : writeDictionary ? PROMPT_BUDGETS.workshopWidgets.gestureOutputTokens
+      : PROMPT_BUDGETS.workshopWidgets.gestureMenuOnlyOutputTokens;
     const progress: {
       controller: AbortController;
       token: string;
@@ -127,33 +134,44 @@ export class WorkshopGesturePlaygroundHandler {
       outputTokenLimit
     };
     this.activeGeneration = progress;
-    const onToken = (chunk: string): void => {
-      if (this.activeGeneration !== progress || controller.signal.aborted) {
+    // Report a stage change immediately, even when the provider splits a marker or returns a short menu.
+    const stream = (stage: GestureGenerationStage): void => {
+      if (progress.stage === stage &&
+          progress.outputCharacters - progress.lastReportedCharacters < GESTURE_PROGRESS_REPORT_INTERVAL_CHARACTERS) {
         return;
       }
-      progress.outputCharacters += chunk.length;
-      const markerCandidate = `${progress.markerBuffer}${chunk}`;
-      if (markerCandidate.includes('===GESTURE_MENU_V1===')) {
-        progress.stage = 'menu';
-      } else if (markerCandidate.includes('===GESTURE_DICTIONARY_V1===')) {
-        progress.stage = 'dictionary';
-      }
-      progress.markerBuffer = markerCandidate.slice(-128);
-      if (
-        progress.outputCharacters - progress.lastReportedCharacters
-          < GESTURE_PROGRESS_REPORT_INTERVAL_CHARACTERS
-      ) {
-        return;
-      }
+      progress.stage = stage;
       progress.lastReportedCharacters = progress.outputCharacters;
       this.postGenerationProgress({
-        widgetId,
-        token,
-        phase: 'streaming',
-        stage: progress.stage,
+        widgetId, token, phase: 'streaming', stage,
         outputCharacters: progress.outputCharacters,
         estimatedOutputTokens: this.estimateVisibleTokens(progress.outputCharacters),
         outputTokenLimit
+      });
+    };
+    const onToken = (chunk: string): void => {
+      if (this.activeGeneration !== progress || controller.signal.aborted || !chunk) { return; }
+      progress.outputCharacters += chunk.length;
+      if (!writeDictionary) {
+        stream('menu');
+        return;
+      }
+      const received = progress.markerBuffer + chunk;
+      progress.markerBuffer = received.slice(-128);
+      if (progress.stage === 'requesting' && received.includes('===GESTURE_DICTIONARY_V1===')) {
+        stream('dictionary');
+      }
+      stream(received.includes('===GESTURE_MENU_V1===') ? 'menu' : progress.stage);
+    };
+    const complete = (completionTokens?: number, hasMenu = true): void => {
+      // A non-streaming provider or a coalesced final chunk may deliver an entire artifact at once.
+      if (writeDictionary && progress.stage === 'requesting') { stream('dictionary'); }
+      if (hasMenu && progress.stage !== 'menu') { stream('menu'); }
+      this.postGenerationProgress({
+        widgetId, token, phase: 'completed', stage: writeDictionary ? 'validating' : 'checking-alternatives',
+        outputCharacters: progress.outputCharacters,
+        estimatedOutputTokens: this.estimateVisibleTokens(progress.outputCharacters),
+        completionTokens, outputTokenLimit
       });
     };
     try {
@@ -181,26 +199,17 @@ export class WorkshopGesturePlaygroundHandler {
           return;
         }
         const menu = this.mergeGestureMenus(message.payload.menu, result.additions);
-        this.postGenerationProgress({
-          widgetId,
-          token,
-          phase: 'completed',
-          stage: 'validating',
-          outputCharacters: progress.outputCharacters,
-          estimatedOutputTokens: this.estimateVisibleTokens(progress.outputCharacters),
-          completionTokens: result.usage?.completionTokens,
-          outputTokenLimit
-        });
+        complete(result.usage?.completionTokens);
         this.postMenuResult({
           widgetId,
           token,
           mode,
           ok: true,
-          dictionaryMarkdown: message.payload.dictionaryMarkdown,
+          dictionaryMarkdown: message.payload.dictionaryMarkdown ?? '',
           menu
         });
         this.outputChannel.appendLine(
-          `[WorkshopGesturePlaygroundHandler] Added gestures to ${menu.length} groups (token ${token})`
+          `[WorkshopGesturePlaygroundHandler] Added gestures to ${menu.length} groups`
         );
         return;
       }
@@ -212,22 +221,14 @@ export class WorkshopGesturePlaygroundHandler {
         contextText,
         characterNotes,
         sourceMaterials,
+        writeDictionaryFirst: writeDictionary,
         onToken,
         signal: controller.signal
       });
       if (result.cancelled || controller.signal.aborted) {
         return;
       }
-      this.postGenerationProgress({
-        widgetId,
-        token,
-        phase: 'completed',
-        stage: 'validating',
-        outputCharacters: progress.outputCharacters,
-        estimatedOutputTokens: this.estimateVisibleTokens(progress.outputCharacters),
-        completionTokens: result.usage?.completionTokens,
-        outputTokenLimit
-      });
+      complete(result.usage?.completionTokens, !!result.menu);
       if (result.menu) {
         this.postMenuResult({
           widgetId,
@@ -239,9 +240,14 @@ export class WorkshopGesturePlaygroundHandler {
           truncated: result.truncated
         });
         this.outputChannel.appendLine(
-          `[WorkshopGesturePlaygroundHandler] Gesture dictionary and menu generated (${result.menu.length} groups, token ${token})`
+          `[WorkshopGesturePlaygroundHandler] Gesture menu generated (${result.menu.length} groups)`
         );
       } else {
+        if (!writeDictionary) {
+          this.outputChannel.appendLine('[WorkshopGesturePlaygroundHandler] Alternatives menu unavailable');
+          this.postMenuResult({ widgetId, token, mode, ok: false, error: 'The alternatives menu was unusable. Try Generate again.', truncated: result.truncated });
+          return;
+        }
         const menuError = result.menuError
           ?? 'The Gesture Dictionary was generated, but its alternatives menu was unusable. Try Generate again.';
         this.postMenuResult({
@@ -254,7 +260,7 @@ export class WorkshopGesturePlaygroundHandler {
           truncated: result.truncated
         });
         this.outputChannel.appendLine(
-          `[WorkshopGesturePlaygroundHandler] Gesture dictionary recovered without a usable menu (token ${token}): ${menuError}`
+          `[WorkshopGesturePlaygroundHandler] Gesture dictionary recovered without a usable menu`
         );
       }
     } catch (error) {
@@ -264,7 +270,7 @@ export class WorkshopGesturePlaygroundHandler {
       const details = error instanceof Error ? error.message : String(error);
       this.postMenuResult({ widgetId, token, mode, ok: false, error: details });
       this.outputChannel.appendLine(
-        `[WorkshopGesturePlaygroundHandler] Gesture Dictionary generation failed (token ${token}): ${details}`
+        `[WorkshopGesturePlaygroundHandler] Gesture generation failed`
       );
     } finally {
       if (this.activeGeneration?.controller === controller) {
@@ -335,8 +341,7 @@ export class WorkshopGesturePlaygroundHandler {
     }
     active.controller.abort();
     this.outputChannel.appendLine(
-      `[WorkshopGesturePlaygroundHandler] Gesture generation cancelled ` +
-      `(token ${active.token}, reason=${reason})`
+      `[WorkshopGesturePlaygroundHandler] Gesture generation cancelled (reason=${reason})`
     );
     this.postGenerationProgress({
       widgetId: 'gesture-playground',

@@ -99,12 +99,19 @@ export function workshopFileEditReasonWords(reason: string | undefined): string 
   return reason !== undefined && isWorkshopFileEditReasonKind(reason) ? WORKSHOP_FILE_EDIT_REASON_WORDS[reason] : GENERIC;
 }
 
-/** One line per card state, for a card with no reason of its own. */
+/**
+ * One line per card state, for a card with no reason of its own.
+ *
+ * `applied` and `partial` ask the writer to save instead of saying the file
+ * is unsaved: Apply never saves, and nothing tells the card when the writer
+ * does, so a line about the file's save state would stay on screen after it
+ * stopped being true (feature #76).
+ */
 export const WORKSHOP_FILE_EDIT_STATE_WORDS: Readonly<Record<WorkshopFileEditState, string>> = Object.freeze({
   pending: 'Nothing changes until you apply it.',
   applying: 'Applying…',
-  applied: 'Applied. The file is not saved yet.',
-  partial: 'Some of the changes were applied; the rest were not. The file is not saved yet.',
+  applied: 'Applied in the editor. Save the file to keep the change.',
+  partial: 'Some of the changes were applied in the editor; the rest were not. Save the file to keep them.',
   declined: 'Declined; nothing changed.',
   stale: 'The file changed since this was suggested, so nothing was changed.',
   refused: GENERIC,
@@ -113,10 +120,11 @@ export const WORKSHOP_FILE_EDIT_STATE_WORDS: Readonly<Record<WorkshopFileEditSta
 
 /**
  * A partial card some of whose other operations are `unknown` (PR #233
- * note): "the rest were not" would be false, so it says it is not known.
+ * note): "the rest were not" would be false, so it says it is not known. It
+ * asks for a save as the state lines do.
  */
 export const WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS =
-  'Some of the changes were applied; for the others, it is not known whether they landed. Check the file before asking again. The file is not saved yet.';
+  'Some of the changes were applied in the editor; for the others, it is not known whether they landed. Check the file before asking again, and save it to keep what landed.';
 
 /**
  * A state's line, read against its operations' outcomes when it has them:

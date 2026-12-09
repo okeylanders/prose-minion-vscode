@@ -112,18 +112,29 @@ function unfoldRanges(text: string, folded: readonly TextRange[]): TextRange[] {
  * every occurrence, left to right, none overlapping, at most `limit` of them.
  */
 export function findFoldedMatches(text: string, foldedQuery: string, limit = Infinity): TextRange[] {
-  if (foldedQuery.length === 0 || limit <= 0) {
-    return [];
-  }
-  const foldedText = foldSearchText(text);
   const found: TextRange[] = [];
-  for (let from = 0; found.length < limit;) {
-    const start = foldedText.indexOf(foldedQuery, from);
-    if (start < 0) {
-      break;
-    }
-    found.push({ start, end: start + foldedQuery.length });
-    from = start + foldedQuery.length;
-  }
+  visitFoldedMatches(text, foldedQuery, limit, (start, end) => found.push({ start, end }));
   return found.length === 0 ? [] : unfoldRanges(text, found);
+}
+
+/** Count the same non-overlapping occurrences without allocating ranges for a whole-room search. */
+export function countFoldedMatches(text: string, foldedQuery: string, limit = Infinity): number {
+  return visitFoldedMatches(text, foldedQuery, limit);
+}
+
+function visitFoldedMatches(
+  text: string, foldedQuery: string, limit: number, visit?: (start: number, end: number) => void
+): number {
+  if (!foldedQuery || limit <= 0) { return 0; }
+  const foldedText = foldSearchText(text);
+  let count = 0;
+  let from = 0;
+  while (count < limit) {
+    const start = foldedText.indexOf(foldedQuery, from);
+    if (start < 0) { break; }
+    from = start + foldedQuery.length;
+    visit?.(start, from);
+    count++;
+  }
+  return count;
 }

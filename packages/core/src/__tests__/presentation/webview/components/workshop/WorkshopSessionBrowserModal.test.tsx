@@ -73,7 +73,7 @@ describe('WorkshopSessionBrowserModal', () => {
     expect(screen.getByText(/use Reopen Closed Workshop Room…/i)).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Open a prior session' })).not.toBeNull();
     expect(screen.getByRole('searchbox', {
-      name: 'Search session names and content'
+      name: 'Search session names, summaries and content'
     })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Open' })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'New session' })).not.toBeNull();
@@ -107,7 +107,7 @@ describe('WorkshopSessionBrowserModal', () => {
   it('routes search, open, file actions, and a confirmed delete', () => {
     const { props } = renderModal();
     fireEvent.change(screen.getByRole('searchbox', {
-      name: 'Search session names and content'
+      name: 'Search session names, summaries and content'
     }), { target: { value: 'blackout' } });
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     fireEvent.click(screen.getByRole('button', { name: /Duplicate Kayla/ }));

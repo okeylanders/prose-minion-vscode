@@ -97,7 +97,18 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "workshop-category-search-request": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-request.png",
         "workshop-category-search-partial": "https://webview.test/ext/assets/workshop-notices/workshop-category-search-partial.png",
         "pasted-text-pill": "https://webview.test/ext/assets/workshop-notices/pasted-text-pill.png",
-        "split-reply-reaction": "https://webview.test/ext/assets/workshop-notices/split-reply-reaction.png"
+        "split-reply-reaction": "https://webview.test/ext/assets/workshop-notices/split-reply-reaction.png",
+        "cadence-measured": "https://webview.test/ext/assets/workshop-notices/cadence-measured.png",
+        "cadence-reading": "https://webview.test/ext/assets/workshop-notices/cadence-reading.png",
+        "persona-measure-card": "https://webview.test/ext/assets/workshop-notices/persona-measure-card.png",
+        "session-save-summary": "https://webview.test/ext/assets/workshop-notices/session-save-summary.png",
+        "saved-screen-todos": "https://webview.test/ext/assets/workshop-notices/saved-screen-todos.png",
+        "saved-screen-reactions": "https://webview.test/ext/assets/workshop-notices/saved-screen-reactions.png",
+        "trailer-warning": "https://webview.test/ext/assets/workshop-notices/trailer-warning.png",
+        "saved-session-link": "https://webview.test/ext/assets/workshop-notices/saved-session-link.png",
+        "find-in-chat": "https://webview.test/ext/assets/workshop-notices/find-in-chat.png",
+        "searched-well": "https://webview.test/ext/assets/workshop-notices/searched-well.png",
+        "assistant-excerpt-source": "https://webview.test/ext/assets/workshop-notices/assistant-excerpt-source.png"
       }
     };
   </script>

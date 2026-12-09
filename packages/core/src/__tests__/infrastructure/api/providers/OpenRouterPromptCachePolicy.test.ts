@@ -1,6 +1,7 @@
 import type { OpenRouterMessage, OpenRouterWireMessage } from '@providers/OpenRouterChatContracts';
 import {
   prepareOpenRouterPromptCacheRequest,
+  getNonRenewingPromptCacheWindowMs,
   getOpenRouterPromptCacheTtlSeconds,
   shouldStartOpenRouterPromptCacheEstimate
 } from '@providers/OpenRouterPromptCachePolicy';
@@ -27,15 +28,19 @@ describe('selected cache duration', () => {
     'moonshotai/kimi-k3.1-pro', 'minimax/minimax-m3.1-flash',
     'deepseek/deepseek-v4.1-flash-1017', 'meta/muse-ember', 'google/gemini-4-carbon', 'tencent/hy4',
     'google/gemini-4-hydrogen', 'google/gemini-4-neon-unverified', 'tencent/hy4-flash', 'qwen/qwen4-max',
-    'inclusionai/ling-3.2-flash:free',
+    'inclusionai/ling-3.2-flash:free', 'minimax/minimax-m4', 'amazon/ergo-1.0',
     'openai/gpt-5.60invalid', 'openai/gpt-60invalid'])('keeps %s lifetime unknown', model => {
     expect(getOpenRouterPromptCacheTtlSeconds(model)).toBeUndefined();
   });
 
-  it.each(['google/gemini-4-neon', '~google/gemini-4-neon:nitro'])('uses observed-only implicit caching for %s', model => {
+  it.each([
+    ['google/gemini-4-neon', 180], ['~google/gemini-4-neon:nitro', 180],
+    ['z-ai/glm-5.4', 300], ['~z-ai/glm-5.4:nitro', 300]
+  ])('estimates from the first reported cache read for %s', (model, seconds) => {
     const usage = { promptTokens: 17_000, completionTokens: 10, totalTokens: 17_010 };
     const messages: OpenRouterMessage[] = [{ role: 'user', content: 'Hello' }];
-    expect(getOpenRouterPromptCacheTtlSeconds(model, '1h')).toBe(180);
+    expect(getOpenRouterPromptCacheTtlSeconds(model, '1h')).toBe(seconds);
+    expect(getNonRenewingPromptCacheWindowMs(model)).toBe(seconds * 1000);
     expect(shouldStartOpenRouterPromptCacheEstimate(model, { ...usage, cachedTokens: 16_225 })).toBe(true);
     expect(shouldStartOpenRouterPromptCacheEstimate(model, { ...usage, cacheWriteTokens: 16_225 })).toBe(false);
     expect(shouldStartOpenRouterPromptCacheEstimate(model, usage)).toBe(false);
@@ -144,6 +149,8 @@ describe('OpenRouter prompt cache request policies', () => {
     'deepseek/deepseek-v4.1-flash-1017',
     'moonshotai/kimi-k3.1-pro',
     'minimax/minimax-m3.1-flash',
+    'minimax/minimax-m4',
+    'amazon/ergo-1.0',
     'meta/muse-ember',
     'google/gemini-4-carbon',
     'google/gemini-4-neon',

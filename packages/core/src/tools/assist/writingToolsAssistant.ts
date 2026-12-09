@@ -74,6 +74,7 @@ export class WritingToolsAssistant {
       gestures: 'You are a writing assistant specializing in choreographic event generation—converting static states and descriptions into live events with physical consequences that change the scene, invite follow-up, and feel alive rather than described.',
       choreography: 'You are a writing assistant specializing in scene-wide choreography analysis—detecting repetitive movement patterns, staging monotony, and physical action flow across the entire passage while maintaining spatial continuity and suggesting novel variations by zone.',
       'stock-and-signature': 'You are a writing assistant specializing in cognitive economy analysis—identifying where convention serves as invisible infrastructure versus where the author\'s distinctive voice rises above it, ensuring stock elements stay functional, emotional peaks are built on signature beats, and flagging any suspiciously polished AI-assisted passages for originality verification.',
+      scansion: 'You are a writing assistant specializing in scansion for prose: how a passage sounds read aloud, and whether its rhythm serves the moment. The host has measured the passage; you interpret its measurements against the scene and never count syllables or stresses yourself.',
       placeholders: 'You are a writing assistant specializing in bidirectional precision analysis—identifying placeholder language that needs sharpening (somethings, noun fog, filler, intensifiers, weak gradient choices) AND over-precise language that should be softened in background moments to preserve cognitive budget for peaks.'
     };
     return roles[focus];
@@ -93,6 +94,7 @@ export class WritingToolsAssistant {
       gestures: 'Please analyze this input and convert static descriptions into live choreographic events. Detect the input mode: if a request/description of a desired action, generate 5-8 concrete prose options for the choreography; if a state (e.g. "she was nervous"), convert to 5-8 events with physical consequences; if a full passage, scan for every state-to-event opportunity and provide 3-5 event options per opportunity. Events must change the physical scene, invite follow-up, and feel alive.',
       choreography: 'Please analyze this passage for scene-wide choreography patterns: identify repetitive movements (everyone nodding, constant walking, similar transitions), map the physical staging into zones, check spatial continuity, and provide diverse alternative choreography for each zone. Generate 3-5 complete scene variations with novel movement vocabulary while maintaining physical logic.',
       'stock-and-signature': 'Please analyze this passage for cognitive economy: categorize each beat into the 4-tier spectrum (Functional Stock, Decorated Stock, Stock Doing Heavy Lifting, Signature Beats). Identify the structural template being used, assess the stock/signature ratio, verify peaks are built on signature not stock. Separately: (1) flag any passages with genuine external provenance risk, and (2) identify closure-complete passages that may compete with scene flow (craft observation, not accusation).',
+      scansion: 'Please write a Scansion Report for this passage using the report template. Read the Host Measurements below the passage first: every figure comes from them, and you point at rows by id instead of restating or recounting them. Say what the rhythm does to each moment before suggesting any change, and name where it already serves the scene. Put every revised passage in its own fenced markdown block so the host can measure it.',
       placeholders: 'Please analyze this passage in two directions: (1) SHARPEN — identify placeholder language (somethings, noun fog, filler words, intensifiers/hedges, weak semantic gradient choices) and provide 2-3 concrete replacements per flag; (2) SOFTEN — identify over-precise language in background/transitional moments where ambiguity or lighter touch would serve better, and suggest relaxed alternatives. Prioritize the flags by impact.'
     };
     return instructions[focus];
@@ -474,7 +476,11 @@ For each: quote exact text, explain why it's too loud for its position, suggest 
 Sharpen flags at peaks matter most. Soften flags in background matter most. Not every vague word is a problem — respect intentional ambiguity.
 
 ## Do NOT overlap with Decision Points
-Stay practical (what to change and to what). Do not use gradient commitment framework, Commitment Questions, or semantic airlock analysis.`
+Stay practical (what to change and to what). Do not use gradient commitment framework, Commitment Questions, or semantic airlock analysis.`,
+      scansion: `# Scansion Report
+Read the Host Measurements under the passage. Point at rows by id and never count syllables or stresses yourself.
+Say what the rhythm does to each moment, where it serves the scene and where it works against it, then suggest.
+Put every revised passage in its own fenced markdown block.`
     };
     return defaults[focus];
   }
@@ -484,5 +490,5 @@ Stay practical (what to change and to what). Do not use gradient commitment fram
  * Type guard to check if a focus is a WritingTools focus
  */
 export function isWritingToolsFocus(focus: AssistantFocus): focus is WritingToolsFocus {
-  return ['cliche', 'continuity', 'style', 'editor', 'fresh', 'repetition', 'decision-points', 'show-and-tell', 'gestures', 'choreography', 'stock-and-signature', 'craft-steering', 'placeholders'].includes(focus);
+  return ['cliche', 'continuity', 'style', 'editor', 'fresh', 'repetition', 'decision-points', 'show-and-tell', 'gestures', 'choreography', 'stock-and-signature', 'craft-steering', 'placeholders', 'scansion'].includes(focus);
 }

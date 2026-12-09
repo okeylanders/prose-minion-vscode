@@ -11,6 +11,7 @@ import { usePersistedState } from '../usePersistence';
 import { useStreaming } from '../useStreaming';
 import { MessageType } from '@shared/types';
 import {
+  type GenerateContextPayload,
   ContextResultMessage,
   StreamChunkMessage,
   StreamCompleteMessage,
@@ -42,7 +43,7 @@ export interface ContextActions {
   setContextText: (text: string) => void;
   setLoading: (loading: boolean) => void;
   setStatusMessage: (message: string) => void;
-  requestContext: (payload: { excerpt: string; existingContext: string; sourceFileUri?: string }) => void;
+  requestContext: (payload: GenerateContextPayload) => void;
   clearContext: () => void;
   handleClearTransientApiKeyWarning: (message: ClearTransientApiKeyWarningMessage) => void;
   // Streaming actions
@@ -124,7 +125,7 @@ export const useContext = (): UseContextReturn => {
   }, []);
 
   const requestContext = React.useCallback(
-    (payload: { excerpt: string; existingContext: string; sourceFileUri?: string }) => {
+    (payload: GenerateContextPayload) => {
       if (!payload.excerpt.trim()) {
         return;
       }
@@ -139,7 +140,7 @@ export const useContext = (): UseContextReturn => {
         payload: {
           excerpt: payload.excerpt,
           existingContext: payload.existingContext?.trim() || undefined,
-          sourceFileUri: payload.sourceFileUri,
+          excerptSource: payload.excerptSource,
         },
         timestamp: Date.now()
       });

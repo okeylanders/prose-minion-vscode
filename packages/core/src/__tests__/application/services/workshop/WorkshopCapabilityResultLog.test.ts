@@ -14,6 +14,13 @@ describe('a persona capability’s completion log metrics, by family', () => {
       .toBe('resourceMetrics=none');
   });
 
+  it('admits only numeric measurement counters, including on partial results', () => {
+    expect(workshopCapabilityResultLogSummary(result({
+      capability: 'measure.search', status: 'partial', requestSummary: 'needle', content: 'private prose',
+      metadata: { sources: 2, omitted: 1, rows: 7, shown: 'private path', target: 'needle', extra: 'private text' }
+    }))).toBe('measureMetrics=sources=2;omitted=1;rows=7;shown=n/a');
+  });
+
   it('names a resource result’s bounds, and none without metadata', () => {
     expect(workshopCapabilityResultLogSummary(result({
       capability: 'resource.search',

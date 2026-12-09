@@ -245,8 +245,10 @@ export function workshopEarlierJumpStep(
   return { kind: 'next', loaded, beforeTurnId: oldest };
 }
 
-/** "140 earlier turns shown. Showing bookmark: The barn." */
-export function workshopEarlierJumpAnnouncement(loaded: number, label?: string): string {
-  const showing = label ? `Showing bookmark: ${label}.` : 'Showing the bookmarked turn.';
+/** "140 earlier turns shown. Showing bookmark: The barn." A Searched row says "Showing search: …". */
+export function workshopEarlierJumpAnnouncement(loaded: number, label?: string, labels: 'bookmark' | 'search' = 'bookmark'): string {
+  const showing = labels === 'search'
+    ? (label ? `Showing search: ${label}.` : 'Showing the search.')
+    : (label ? `Showing bookmark: ${label}.` : 'Showing the bookmarked turn.');
   return loaded > 0 ? `${workshopEarlierTurnsShownAnnouncement(loaded)} ${showing}` : showing;
 }

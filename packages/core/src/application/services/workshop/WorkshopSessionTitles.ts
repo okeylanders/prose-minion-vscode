@@ -8,6 +8,11 @@ export const WORKSHOP_SESSION_TITLE_MAX_LENGTH = 160;
 const BRANCH_TITLE_SUFFIX = ' — branch';
 const BRANCH_TITLE_SUFFIX_PATTERN = / — branch(?: ([1-9]\d*))?$/;
 
+/** Recognize the generated suffix when displaying an unnamed branch in tab chrome. */
+export function isWorkshopBranchTitle(title: string): boolean {
+  return BRANCH_TITLE_SUFFIX_PATTERN.test(title);
+}
+
 /** A trimmed, non-blank title within the length limit. */
 export function requireWorkshopSessionTitle(title: string): string {
   const normalized = title.trim();

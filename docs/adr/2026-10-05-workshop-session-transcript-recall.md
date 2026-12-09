@@ -1201,6 +1201,32 @@ Phase A, commit by commit:
     one, so phase C needs the exact string.
   - A witness pins each field, and removing it fails the witness.
 
+## Amendment 2026-12-03 — one saved-session window
+
+Search, to-dos and the catalog use `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`, initially 200. A to-do request may choose fewer recent sessions with `<recent>`. Search retains its separate cold-parse allowance, and bookmark recall has its own session limit.
+
+A to-do request admits cold session data against its remaining `readSourceBytes` allowance. Cached documents cost no source bytes. The result reports how many sessions it actually scanned and discloses sessions it could not cover. A cold file too large for the remaining allowance cannot contribute a parsed document to that result. This tightens the earlier §5 budget rule for to-do reads.
+
+The catalog fits complete, newest-first entries to the caller's available input window using the recall window fitter. Its result discloses how many matching entries it left out, including entries beyond the shared session limit. A caller with a small room can distinguish an empty catalog from one that had entries too large to deliver.
+
+## Amendment 2026-12-03 — personas can search this conversation
+
+A persona can ask `transcript.search` for messages it can see in the open room. The `<scope>` field uses bookmark recall's vocabulary. Omitting it means `saved`, preserving existing requests. With `current`, only the open room is searched. With `all`, open-room hits come first and saved sessions follow. A current-only request refuses saved-session filters (`<session>`, `<persona>` and `<match>`). Current and all scopes use the shared paging convention, with up to 20 hit rows per page. In all scope, the bounded saved results follow the open-room hits. Saved-only calls retain their existing window. The continuation repeats the admitted query and scope and decodes through the same validator.
+
+The extension composition root supplies a types-only open-room search port. Its reader uses the full ledger, checks participant visibility before searching each message, and uses Find in chat's text projection and folded substring rules. Each shown hit carries who spoke, when, a short visible snippet and the ref `current@{liveSessionId}/{turnId}`. The open room has its own identity even before it has a named file. A result with any open-room hit carries the publication-withheld mark. Its card can jump to the message through the writer's wrapped Find in chat jump. A new room can never inherit the old ref.
+
+A persona can end a reply with one `<prose-minion-go-to-turn>` control containing a ref copied from its search result. The single-pass reply extractor admits the control, then the host settles it before committing the reply. The proof belongs to the asking participant and delivered evidence. A later reply can use a previously delivered search result belonging to that same participant and open room. The host checks the live session, existence of the turn and its visibility at settlement. Refusals have typed trailer outcome reasons. The kept target is an exact optional field on the reply turn. Sessions from before this decision still decode without a version change.
+
+The reply has a **Go to message** chip. When that reply first lands for the writer's send, the view may also jump once if the writer has stayed at the same place in the thread. Reopening a session or rendering an earlier page does not replay the jump. The chip remains available. Diagnostics carry counts, IDs and fixed reasons, never a query, a snippet or a message body.
+
+## Amendment 2026-12-07 — to-dos page
+
+A persona follows the complete next `transcript.todos` call. Each page opens a fresh listing, excludes the live room and applies the session filters. The page ends at the first source-byte, session-count, item-count or rendered-text bound. A cache hit costs no source bytes. An unreadable or individually oversized file counts as skipped. If legacy discovery prevents even the first cold read, the page explains that limit and ends the walk.
+
+The host writes `<cursor>start/time/id/endTime/endId/version/offset/matchMode/checksum</cursor>`. Times are epoch milliseconds. The boundary is the last covered session in descending update-time and ascending id order. For historic ids outside the bounded recall grammar, the ordering key is a tilde followed by the SHA-256 digest of the id. Empty fields retain their separators. Match mode keeps the first listing’s all-terms or any-term rule even if a later save changes the best title match. The optional end key freezes the oldest of the original `recent` matches. The checksum (first 16 hex digits of SHA-256 over the JSON pair of body and ordered filter entries) detects copy and filter changes. The codec bounds and validates the whole token.
+
+A whole session stays on one page when possible. When its filtered items exceed a fresh page, version and offset resume at its first undisplayed match. If it moves, restart its items with a disclosure, then continue older sessions from its original key. A page counts sessions in the fresh listing that pass the request’s session, persona and match filters and were saved after the initial listing’s newest time and tells the persona to start again for those changes. Displayed positions come from the fresh listing. Only counts and closed outcomes enter the scan log.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**

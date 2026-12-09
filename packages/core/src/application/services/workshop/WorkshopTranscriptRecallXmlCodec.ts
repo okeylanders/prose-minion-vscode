@@ -31,36 +31,30 @@
  * a visible artifact for it, as the resource family does.
  */
 
+import { inspectWorkshopTranscriptTodosCall } from './recall/WorkshopTranscriptTodosXmlCodec';
+import { personaId, Refusal, TranscriptFields } from './WorkshopTranscriptRecallFields';
+import { workshopCapabilityPage } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { WORKSHOP_PERSONA_CATALOG } from '@shared/constants/workshopPersonas';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
 import {
   WORKSHOP_RECALL_BOOKMARK_SCOPES,
   WORKSHOP_RECALL_READ_DETAILS,
-  WORKSHOP_RECALL_TODO_STATUS_FILTERS,
   type WorkshopRecallBookmarkScope,
   type WorkshopRecallBookmarkSpeakerId,
   type WorkshopRecallReadDetail,
-  type WorkshopRecallTodoSourceId,
-  type WorkshopRecallTodoStatusFilter,
   type WorkshopRecallBookmarkRef as WorkshopTranscriptBookmarkRef,
   type WorkshopTranscriptBookmarksRequest,
   type WorkshopTranscriptReadSession,
   type WorkshopTranscriptRecallRequest,
-  type WorkshopTranscriptTodosRequest,
   type WorkshopTranscriptTurnRange
 } from '@shared/types/workshopCapabilities';
-import type { WorkshopPersonaId } from '@messages';
 import type {
   WorkshopCapabilityXmlCall,
-  WorkshopCapabilityXmlField,
   WorkshopCapabilityXmlFieldPolicy
 } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import type { WorkshopCapabilityRejectionReason } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
-import {
-  parseWorkshopRecallBookmarkRef,
-  WORKSHOP_RECALL_SESSION_ID
-} from '@/application/services/workshop/recall/WorkshopRecallBookmarkRef';
+import { inspectWorkshopTranscriptReactionsCall } from '@/application/services/workshop/recall/WorkshopTranscriptReactionsXmlCodec';
+import { parseWorkshopRecallBookmarkRef } from '@/application/services/workshop/recall/WorkshopRecallBookmarkRef';
 
 type TranscriptOperation = WorkshopTranscriptRecallRequest['capability'];
 
@@ -75,11 +69,8 @@ export type WorkshopTranscriptRecallInspection =
   | { readonly kind: 'request'; readonly request: WorkshopTranscriptRecallRequest }
   | WorkshopTranscriptRecallRejection;
 
-/** Session ids are UUIDs today; this admits any id-like name and never a path. */
-const SESSION_ID = WORKSHOP_RECALL_SESSION_ID;
 /** One selection item: `N` or `N-M`, each a positive number of at most six digits. */
 const TURN_ITEM = /^([1-9]\d{0,5})(?:\s*-\s*([1-9]\d{0,5}))?$/;
-const RECENT = /^[1-9]\d{0,5}$/;
 /** A character offset: zero, or a positive number of at most six digits. */
 const OFFSET = /^(?:0|[1-9]\d{0,5})$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -97,7 +88,8 @@ export const WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY: WorkshopCapabilityXmlField
   repeatable: (operation, field) =>
     (operation === 'transcript.read' && READ_REPEATABLE_FIELDS.includes(field)) ||
     // A bookmark list may name several sessions (ADR 2026-11-05 D2).
-    (operation === 'transcript.bookmarks' && field === 'session'),
+    (operation === 'transcript.bookmarks' && field === 'session') ||
+    (operation === 'transcript.reactions' && field === 'reaction'),
   attributes: (operation, field) => (operation === 'transcript.read' && field === 'session' ? ['turns'] : [])
 };
 
@@ -106,7 +98,8 @@ export function isWorkshopTranscriptRecallOperation(operation: string | undefine
     operation === 'transcript.search' ||
     operation === 'transcript.read' ||
     operation === 'transcript.todos' ||
-    operation === 'transcript.bookmarks';
+    operation === 'transcript.bookmarks' ||
+    operation === 'transcript.reactions';
 }
 
 export function inspectWorkshopTranscriptRecallCall(
@@ -122,29 +115,17 @@ export function inspectWorkshopTranscriptRecallCall(
     case 'transcript.read':
       return validator.read();
     case 'transcript.todos':
-      return validator.todos();
+      return inspectWorkshopTranscriptTodosCall(validator);
     case 'transcript.bookmarks':
       return validator.bookmarks();
+    case 'transcript.reactions':
+      return inspectWorkshopTranscriptReactionsCall(call);
     default:
       return assertNever(operation);
   }
 }
 
-/** Thrown inside a validator to refuse the call; caught once, at the top. */
-class Refusal extends Error {
-  constructor(readonly reason: WorkshopCapabilityRejectionReason, readonly field?: string) {
-    super(reason);
-  }
-}
-
-class TranscriptRequestValidator {
-  private readonly budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
-
-  constructor(
-    private readonly operation: TranscriptOperation,
-    private readonly call: Pick<WorkshopCapabilityXmlCall, 'fields' | 'elements'>
-  ) {}
-
+class TranscriptRequestValidator extends TranscriptFields {
   catalog(): WorkshopTranscriptRecallInspection {
     return this.validated(['persona', 'match'], [], () => ({
       capability: 'transcript.catalog',
@@ -154,12 +135,26 @@ class TranscriptRequestValidator {
   }
 
   search(): WorkshopTranscriptRecallInspection {
-    return this.validated(['query', 'session', 'persona'], ['query'], () => ({
-      capability: 'transcript.search',
-      query: this.bounded(this.call.fields.get('query')!, 'query', this.budgets.queryCharacters),
-      ...this.optional('session', (value) => ({ sessionId: this.sessionId(value) })),
-      ...this.optional('persona', (value) => ({ personaId: personaId(value) }))
-    }));
+    return this.validated(['query', 'session', 'persona', 'match', 'scope', 'page'], ['query'], () => {
+      const scope = this.optional('scope', value => ({ scope: recallScope(value) }));
+      if (scope.scope === 'current') {
+        const chooser = this.call.elements.find(element => SAVED_SESSION_CHOOSERS.includes(element.name));
+        if (chooser) { throw new Refusal('conflicting-scope', chooser.name); }
+      }
+      const page = this.optional('page', value => {
+        if (scope.scope !== 'current' && scope.scope !== 'all') { throw new Refusal('conflicting-scope', 'page'); }
+        const parsed = workshopCapabilityPage(value);
+        if (parsed.kind === 'invalid') { throw new Refusal('invalid-page', 'page'); }
+        return { page: parsed.page };
+      });
+      return {
+        capability: 'transcript.search', ...scope, ...page,
+        query: this.bounded(this.call.fields.get('query')!, 'query', this.budgets.queryCharacters),
+        ...this.optional('session', value => ({ sessionId: this.sessionId(value) })),
+        ...this.optional('persona', value => ({ personaId: personaId(value) })),
+        ...this.optional('match', value => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) }))
+      };
+    });
   }
 
   read(): WorkshopTranscriptRecallInspection {
@@ -202,27 +197,6 @@ class TranscriptRequestValidator {
     });
   }
 
-  todos(): WorkshopTranscriptRecallInspection {
-    return this.validated(['status', 'recent', 'session', 'match', 'source', 'persona'], [], () => {
-      const session = this.call.fields.get('session');
-      const recent = this.call.fields.get('recent');
-      if (session !== undefined && recent !== undefined) {
-        throw new Refusal('conflicting-session-selection', 'recent');
-      }
-      const filters = {
-        capability: 'transcript.todos' as const,
-        ...this.optional('status', (value) => ({ status: todoStatus(value) })),
-        ...this.optional('match', (value) => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) })),
-        ...this.optional('source', (value) => ({ source: todoSource(value) })),
-        ...this.optional('persona', (value) => ({ personaId: personaId(value) }))
-      };
-      const request: WorkshopTranscriptTodosRequest = session !== undefined
-        ? { ...filters, sessionId: this.sessionId(session) }
-        : { ...filters, ...(recent !== undefined ? { recent: this.recent(recent) } : {}) };
-      return request;
-    });
-  }
-
   /** A list, or one bookmark's message: `<bookmark>` takes only `<from>` beside it, since its ref names its source. */
   bookmarks(): WorkshopTranscriptRecallInspection {
     if (this.call.elements.some((element) => element.name === 'bookmark')) {
@@ -233,7 +207,7 @@ class TranscriptRequestValidator {
       }));
     }
     return this.validated(['scope', 'recent', 'session', 'match', 'persona', 'query', 'speaker', 'since', 'until'], [], () => {
-      const scope = this.optional('scope', (value) => ({ scope: bookmarkScope(value) }));
+      const scope = this.optional('scope', (value) => ({ scope: recallScope(value) }));
       if ('scope' in scope && scope.scope === 'current') {
         const chooser = this.call.elements.find((element) => SAVED_SESSION_CHOOSERS.includes(element.name));
         if (chooser) {
@@ -274,63 +248,9 @@ class TranscriptRequestValidator {
     });
   }
 
-  /**
-   * Refuse unexpected, missing, or empty fields, then build the request;
-   * a Refusal thrown while building becomes the call's rejection.
-   */
-  private validated(
-    allowed: readonly string[],
-    required: readonly string[],
-    build: () => WorkshopTranscriptRecallRequest
-  ): WorkshopTranscriptRecallInspection {
-    const { elements } = this.call;
-    const unexpected = elements.find((element) => !allowed.includes(element.name));
-    if (unexpected) {
-      return this.rejection('unexpected-field', unexpected.name);
-    }
-    const missing = required.find((field) => !elements.some((element) => element.name === field));
-    if (missing) {
-      return this.rejection('missing-field', missing);
-    }
-    const empty = elements.find((element: WorkshopCapabilityXmlField) => element.value.length === 0);
-    if (empty) {
-      return this.rejection('empty-field', empty.name);
-    }
-    try {
-      return { kind: 'request', request: build() };
-    } catch (error) {
-      if (error instanceof Refusal) {
-        return this.rejection(error.reason, error.field);
-      }
-      throw error;
-    }
-  }
-
   /** Every value a field was given, in document order. */
   private values(field: string): string[] {
     return this.call.elements.filter((element) => element.name === field).map((element) => element.value);
-  }
-
-  private optional<T>(field: string, read: (value: string) => T): T | Record<string, never> {
-    const value = this.call.fields.get(field);
-    return value === undefined ? {} : read(value);
-  }
-
-  private bounded(value: string, field: string, ceiling: number): string {
-    if (value.length > ceiling) {
-      throw new Refusal('oversized-input', field);
-    }
-    return value;
-  }
-
-  private sessionId(value: string): string {
-    if (value.length > this.budgets.sessionIdCharacters) {
-      throw new Refusal('oversized-input', 'session');
-    }
-    if (!SESSION_ID.test(value)) {
-      throw new Refusal('invalid-session-id', 'session');
-    }
-    return value;
   }
 
   /** "38-46, 52": ascending order is the service's job; validity is this one's. */
@@ -356,52 +276,9 @@ class TranscriptRequestValidator {
     });
   }
 
-  private recent(value: string, ceiling = this.budgets.todoSessions): number {
-    const recent = RECENT.test(value) ? Number(value) : Number.NaN;
-    if (!(recent >= 1 && recent <= ceiling)) {
-      throw new Refusal('invalid-recent', 'recent');
-    }
-    return recent;
-  }
-
-  private rejection(reason: WorkshopCapabilityRejectionReason, field?: string): WorkshopTranscriptRecallRejection {
-    return { kind: 'invalid', reason, operation: this.operation, ...(field !== undefined ? { field } : {}) };
-  }
 }
 
-/** A persona named by id or display label, in any case and spacing. */
-function personaId(value: string): WorkshopPersonaId {
-  const wanted = value.replace(/\s+/g, ' ').trim().toLowerCase();
-  const persona = WORKSHOP_PERSONA_CATALOG.find((candidate) =>
-    candidate.id === wanted || candidate.label.toLowerCase() === wanted);
-  if (!persona) {
-    throw new Refusal('unknown-persona', 'persona');
-  }
-  return persona.id;
-}
-
-/** A tool id, as the to-do list shows it, or a persona by id or label. */
-function todoSource(value: string): WorkshopRecallTodoSourceId {
-  const wanted = value.trim().toLowerCase();
-  if (isWorkshopToolId(wanted)) {
-    return wanted;
-  }
-  try {
-    return personaId(value);
-  } catch {
-    throw new Refusal('unknown-source', 'source');
-  }
-}
-
-function todoStatus(value: string): WorkshopRecallTodoStatusFilter {
-  const status = WORKSHOP_RECALL_TODO_STATUS_FILTERS.find((candidate) => candidate === value.toLowerCase());
-  if (!status) {
-    throw new Refusal('invalid-status', 'status');
-  }
-  return status;
-}
-
-function bookmarkScope(value: string): WorkshopRecallBookmarkScope {
+function recallScope(value: string): WorkshopRecallBookmarkScope {
   const scope = WORKSHOP_RECALL_BOOKMARK_SCOPES.find((candidate) => candidate === value.trim().toLowerCase());
   if (!scope) {
     throw new Refusal('invalid-scope', 'scope');

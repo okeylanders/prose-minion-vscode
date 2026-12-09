@@ -39,7 +39,8 @@ const SourceLink: React.FC<SourceLinkProps> = ({ sourceTurnId, onGoToTurn }) => 
 
 export interface WorkshopEditOfferRequestLineProps {
   turn: WorkshopTurn;
-  request: NonNullable<WorkshopTurn['editOfferRequest']>;
+  /** A press's request, or a Try again's (ADR 2026-12-04 D6): only the reply it points back to is read. */
+  request: Pick<NonNullable<WorkshopTurn['editOfferRequest']>, 'sourceTurnId'>;
   identity: Record<string, string>;
   onGoToTurn?: (turnId: string) => void;
 }

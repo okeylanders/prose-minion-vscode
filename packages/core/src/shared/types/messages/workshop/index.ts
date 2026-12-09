@@ -17,13 +17,19 @@
 
 export * from './participants';
 export * from './bookmarks';
+export * from './searched';
+export * from './findInChat';
 export * from './bookmarkBrowser';
+export * from './todoBrowser';
+export * from './reactionBrowser';
 export * from './reactions';
 export * from './projectMemory';
 export * from './memoryDraft';
 export * from './projectMemoryManager';
 export * from './fileEdits';
 export * from './editOffers';
+export * from './trailerWarning';
+export * from './savedSessionOpen';
 export * from './pinnedContext';
 export * from './settings';
 export * from './context';
@@ -43,4 +49,6 @@ export * from './passageSearch';
 export * from './categorySearch';
 export * from './highlights';
 export * from './sessionRecovery';
+export * from './sessionDescription';
+export * from './sessionDraft';
 export * from './session';

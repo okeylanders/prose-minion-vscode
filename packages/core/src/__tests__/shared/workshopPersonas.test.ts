@@ -14,6 +14,7 @@ import {
   WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS,
   WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
   WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH,
+  WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
   WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
   WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
   WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
@@ -114,6 +115,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
+        WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
@@ -145,6 +147,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
+        WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
@@ -179,6 +182,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
         WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
+        WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
         WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
         WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
         WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
@@ -237,7 +241,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
       .not.toContain(WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH);
 
     const grammar = fs.readFileSync(path.resolve(PROMPTS_ROOT, WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH), 'utf8');
-    for (const operation of ['transcript.catalog', 'transcript.search', 'transcript.read', 'transcript.todos', 'transcript.bookmarks']) {
+    for (const operation of ['transcript.catalog', 'transcript.search', 'transcript.read', 'transcript.todos', 'transcript.bookmarks', 'transcript.reactions']) {
       expect(grammar).toContain(`<prose-minion-tool-call name="${operation}">`);
     }
     expect(grammar).toContain('you do not remember it');
@@ -259,8 +263,8 @@ describe('Workshop persona catalog and packaged prompts', () => {
     const sharedList = /When your reply commits, the evidence it drew on is shared with the room along with it: ([^.]+)\./
       .exec(guestBase)?.[1];
     expect(sharedList).toBeDefined();
-    expect(guestBase).toContain('Catalogs and searches stay private, and so does a bookmark list that ' +
-      'holds a bookmark on a turn the whole room could not see.');
+    expect(guestBase).toContain('Resource, saved-session and project-note catalogs and searches stay private, and so does a bookmark or reaction list that ' +
+      'holds a row from a turn the whole room could not see.');
     expect(guestBase).toContain('saved-session recall');
     expect(guestBase).toContain('the writer\'s lens library (`lens.*`)');
     expect(guestBase).toContain('What you read from the lens library and the Prose Minion reference stays private too, ' +
@@ -289,11 +293,20 @@ describe('Workshop persona catalog and packaged prompts', () => {
         // Published unless the host withheld it (ADR 2026-11-05 D7); the charter says when.
         case 'transcript.bookmarks':
           return 'bookmark lists';
+        // Published unless withheld, as bookmark lists are (ADR 2026-12-04 D11).
+        case 'transcript.reactions':
+          return 'reaction lists';
         case 'memory.read':
           return 'project-note reads';
         // A diff is published as a file read is; the log is private discovery (ADR 2026-11-19 D15).
         case 'history.diff':
           return 'file-history diffs';
+        case 'measure.stats':
+        case 'measure.flags':
+        case 'measure.frequency':
+        case 'measure.search':
+        case 'measure.cadence':
+          return 'measure results';
         case 'resource.catalog':
         case 'resource.search':
         case 'transcript.catalog':

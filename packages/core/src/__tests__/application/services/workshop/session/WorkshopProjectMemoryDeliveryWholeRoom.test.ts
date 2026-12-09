@@ -66,7 +66,7 @@ describe('the delivery record across whole-room operations (ADR 2026-11-04 D14)'
   it('Branch keeps the records up to the cut', async () => {
     const harness = await openDeliveredRoom();
     const outcome = await harness.coordinator.branchFrom(after(harness.replies[1].id));
-    const branch = (await harness.store.readNamed(outcome.branch.sessionId))!;
+    const branch = outcome.branch;
     expect(viewOf(branch.workshop.turns)).toEqual([['mem-7f3c2a', 'aaaaaaaaaaaa']]);
     const source = (await harness.store.readNamed('delivered'))!;
     expect(viewOf(source.workshop.turns)).toEqual([['mem-1a9e04', 'bbbbbbbbbbbb'], ['mem-7f3c2a', 'bbbbbbbbbbbb']]);
@@ -117,7 +117,7 @@ describe('the delivery record across whole-room operations (ADR 2026-11-04 D14)'
     await harness.coordinator.initialize();
     await harness.coordinator.openNamed('synthesized');
     const branched = await harness.coordinator.branchFrom(after(report.id));
-    expect(viewOf((await harness.store.readNamed(branched.branch.sessionId))!.workshop.turns)).toEqual([['mem-7f3c2a', 'aaaaaaaaaaaa']]);
+    expect(viewOf(branched.branch.workshop.turns)).toEqual([['mem-7f3c2a', 'aaaaaaaaaaaa']]);
     await harness.coordinator.rewindTo(after(report.id), { origin: 'writer' });
     expect(viewOf(harness.session.readRoomLedger())).toEqual([['mem-7f3c2a', 'aaaaaaaaaaaa']]);
   });

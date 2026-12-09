@@ -103,6 +103,50 @@ describe('each transcript.* operation, request to result', () => {
     expect(capability.deliveredSources(result)).toEqual([]);
   });
 
+  it('fits complete catalog rows to the caller’s window and counts omissions from both limits', async () => {
+    const catalog = await service.catalog({});
+    if (!catalog.available) { throw new Error('Missing fixture catalog'); }
+    const sessions = Array.from({ length: 200 }, (_, index) => ({
+      ...catalog.sessions[0], sessionId: `test-id-${index}`, title: `Chapter ${index}: Alice <&> the Rabbit`
+    }));
+    const listed = { ...catalog, sessions, matchingSessions: 201, listingTruncated: true };
+    const listing = jest.spyOn(service, 'catalog').mockResolvedValue(listed);
+    const adapter = capabilityOver();
+    const request = { capability: 'transcript.catalog' } as const;
+
+    const ample = await adapter.fulfill(request, windowOf(150_000));
+    expect(ample).toMatchObject({ status: 'success', metadata: {
+      sessionCount: 200, matchingSessions: 201, omittedSessions: 1, truncated: true, listingTruncated: true
+    } });
+    expect(ample.content).toContain('Showing 200 of 201 sessions. 1 omitted.');
+    expect(ample.content).toContain('The count covers the listed files only.');
+    expect((await adapter.fulfill(request)).content).toBe(ample.content);
+
+    const small = await adapter.fulfill(request, windowOf(1_500));
+    const shown = Number(small.metadata?.sessionCount);
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(200);
+    expect(small).toMatchObject({ status: 'success', metadata: { omittedSessions: 201 - shown, listingTruncated: true } });
+    expect(evidenceTokens(small)).toBeLessThanOrEqual(750);
+    expect(small.content).toContain(`Showing ${shown} of 201 sessions. ${201 - shown} omitted.`);
+    const ids = [...small.content!.matchAll(/ · id (test-id-\d+)$/gm)].map(match => match[1]);
+    expect(ids).toEqual(sessions.slice(0, shown).map(session => session.sessionId));
+    expect(small.content!.match(/ · last turn \d+/g)).toHaveLength(shown);
+    expect(adapter.deliveredSources(small)).toEqual([]);
+
+    const tiny = await adapter.fulfill(request, windowOf(1));
+    expect(tiny).toMatchObject({ status: 'rejected', metadata: {
+      rejectionReason: 'recall-context-window', sessionCount: 0, omittedSessions: 201, listingTruncated: true
+    } });
+    expect(tiny.error).toContain('201 matching sessions omitted.');
+
+    // The file listing's independent limit can hide files even when every known match fits.
+    listing.mockResolvedValue({ ...listed, matchingSessions: 200 });
+    const allKnown = await adapter.fulfill(request, windowOf(150_000));
+    expect(allKnown.metadata).toMatchObject({ sessionCount: 200, omittedSessions: 0, listingTruncated: true, truncated: true });
+    expect(allKnown.content).toContain('The count covers the listed files only.');
+  });
+
   it('searches, privately, and fails plainly on a session it cannot name', async () => {
     const capability = capabilityOver();
     const found = await capability.fulfill({ capability: 'transcript.search', query: 'simile' });
@@ -219,7 +263,8 @@ describe('each transcript.* operation, request to result', () => {
       search: async () => unavailable,
       read: async () => unavailable,
       todos: async () => unavailable,
-      bookmarks: async () => unavailable
+      bookmarks: async () => unavailable,
+      reactions: async () => unavailable
     };
     const capability = capabilityOver(recall);
 
@@ -531,6 +576,7 @@ describe('cancellation', () => {
       search: service.search.bind(service),
       todos: service.todos.bind(service),
       bookmarks: service.bookmarks.bind(service),
+      reactions: service.reactions.bind(service),
       read: async (request, signal) => {
         const result = await service.read(request, signal);
         during.abort();
@@ -548,6 +594,7 @@ describe('cancellation', () => {
       search: service.search.bind(service),
       read: service.read.bind(service),
       bookmarks: service.bookmarks.bind(service),
+      reactions: service.reactions.bind(service),
       todos: async (request, signal) => {
         controller.abort();
         return service.todos(request, signal);

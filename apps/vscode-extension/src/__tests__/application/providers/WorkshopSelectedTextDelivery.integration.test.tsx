@@ -56,6 +56,7 @@ jest.mock('@prose-minion/core', () => {
     SURFACE_WORKSHOP: 'workshop',
     WORKSHOP_SEED_TIMEOUT_MS: delivery.WORKSHOP_SEED_TIMEOUT_MS,
     ...jest.requireActual('@/application/services/workshop/WorkshopRoomSlot'),
+    isWorkshopBranchTitle: jest.requireActual('@/application/services/workshop/WorkshopSessionTitles').isWorkshopBranchTitle,
     WorkshopSeedDelivery: delivery.WorkshopSeedDelivery,
     // Selected Text's three routes reach the real handler. The send shim acknowledges its staging result.
     MessageHandler: jest.fn((_services: unknown, postMessage: (message: unknown) => Promise<void>) => {

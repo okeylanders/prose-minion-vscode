@@ -33,3 +33,32 @@ if (missing.length) {
 }
 
 console.log(`[verify-bundle] OK — ${required.length} sentinel Tailwind utilities present in webview.js`);
+
+const app = path.resolve(__dirname, '..');
+const cadence = path.join(app, 'resources/cadence');
+const table = fs.readFileSync(path.join(cadence, 'pronunciations.v2.tsv.gz'));
+const text = require('node:zlib').gunzipSync(table).toString('utf8');
+if (!text.startsWith('PM-CADENCE\t2\t126046\n') || !text.includes('\nrecord\t01:1:2:D\t10:1:1:D\t01:1:2:D\n')) {
+  throw new Error('[verify-bundle] Invalid compact table for the pinned CMUdict version');
+}
+
+const coreRequire = require('node:module').createRequire(path.resolve(app, '../../packages/core/package.json'));
+const notices = {
+  'cmudict.LICENSE': path.join(__dirname, 'licenses/cmudict.LICENSE'),
+  'cmu-pronouncing-dictionary.LICENSE': path.join(path.dirname(require.resolve('cmu-pronouncing-dictionary')), 'license'),
+  'syllable.LICENSE': path.join(path.dirname(coreRequire.resolve('syllable')), 'license'),
+};
+for (const [name, original] of Object.entries(notices)) {
+  if (!fs.readFileSync(path.join(cadence, name)).equals(fs.readFileSync(original))) {
+    throw new Error(`[verify-bundle] Incomplete cadence redistribution notice: ${name}`);
+  }
+}
+
+// These raw ARPABET sequences are present in the source dictionary and never in the compact table.
+const rawPronunciations = ['AE2 B R AH0 K AH0 D AE1 B R AH0', 'AO1 L B AO0 R G # place, danish'];
+for (const [name, code] of [['webview', js], ['extension', fs.readFileSync(path.join(app, 'dist/extension.js'), 'utf8')]]) {
+  if (rawPronunciations.some(pronunciation => code.includes(pronunciation))) {
+    throw new Error(`[verify-bundle] Source pronunciation dictionary found in ${name}.js`);
+  }
+}
+console.log(`[verify-bundle] OK — ${table.length} pronunciation bytes and three complete notices packaged separately`);

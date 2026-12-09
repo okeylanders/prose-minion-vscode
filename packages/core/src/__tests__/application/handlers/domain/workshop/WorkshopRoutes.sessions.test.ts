@@ -73,6 +73,7 @@ describe('Workshop composed routing — session owner', () => {
     const handler = new WorkshopSessionMessageHandler(Object.assign(persistence, { otherNamedSessionOwner: lookup }), postMessage, shell, log, {
       revealWorkshopRoom, refreshContextFiles: jest.fn(), postSessionState: jest.fn(),
       flushDeferredConversationSettings: jest.fn(), reportError: jest.fn(), activeRunLabel: () => 'response',
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     await handler.handleOpenSession(message(MessageType.WORKSHOP_OPEN_SESSION, { sessionId: 'session-b' }) as never);
@@ -96,6 +97,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     const pending = action === 'restore'
@@ -119,6 +121,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     if (action === 'restore') {
@@ -145,6 +148,7 @@ describe('Workshop composed routing — session owner', () => {
       refreshContextFiles: jest.fn(), postSessionState: state,
       flushDeferredConversationSettings: jest.fn(), reportError: error,
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     await handler.handleRequestSession(message(MessageType.WORKSHOP_REQUEST_SESSION, {}) as never);
@@ -163,12 +167,30 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     const request = { type: MessageType.WORKSHOP_REQUEST_SESSION, source: 'webview.workshop', timestamp: 0, payload: {} } as const;
     await handler.handleRequestSession(request);
     await handler.handleRequestSession(request);
     expect(order).toEqual(['named', 'context', 'state', 'named', 'context', 'state']);
+  });
+
+  it('keeps the context carried by a live branch through mount and focus until a manual refresh', async () => {
+    const scan = jest.spyOn(WorkshopContextHandler.prototype, 'refreshChangedContextFiles').mockResolvedValue();
+    try {
+      persistence.refreshNamedSession.mockImplementationOnce(async afterLoad => {
+        await afterLoad?.(false, true);
+        return false;
+      });
+      await router.route(message(MessageType.WORKSHOP_REQUEST_SESSION, {}) as never);
+      await router.route(message(MessageType.WORKSHOP_REQUEST_SESSION, {}) as never);
+      expect(scan).not.toHaveBeenCalled();
+      await router.route(message(MessageType.WORKSHOP_REFRESH_CONTEXT_FILES, {}) as never);
+      expect(scan).toHaveBeenCalledWith('manual');
+    } finally {
+      scan.mockRestore();
+    }
   });
 
   it('reports a named load failure and skips context mutations', async () => {
@@ -181,6 +203,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError,
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     await handler.handleRequestSession({ type: MessageType.WORKSHOP_REQUEST_SESSION, source: 'webview.workshop', timestamp: 0, payload: {} });
@@ -195,10 +218,28 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => 'response',
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     await handler.handleRequestSession({ type: MessageType.WORKSHOP_REQUEST_SESSION, source: 'webview.workshop', timestamp: 0, payload: {} });
     expect(persistence.refreshNamedSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses Branch with the shared busy reason before reserving a destination', async () => {
+    const reserveWorkshopBranch = jest.fn();
+    const handler = new WorkshopSessionMessageHandler(persistence, postMessage, shell, log, {
+      reserveWorkshopBranch, refreshContextFiles: jest.fn(), postSessionState: jest.fn(),
+      flushDeferredConversationSettings: jest.fn(), reportError: jest.fn(), activeRunLabel: () => 'response',
+      readRoomRevision: () => session.readRoomRevision(),
+      rewindCutForBubble: () => undefined
+    });
+    await handler.handleBranchSession(message(MessageType.WORKSHOP_BRANCH_SESSION, { turnId: 'turn-1', roomRevision: session.readRoomRevision() }) as never);
+
+    expect(reserveWorkshopBranch).not.toHaveBeenCalled();
+    expect(persistence.branchFrom).not.toHaveBeenCalled();
+    expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload).toEqual({
+      action: 'branch', ok: false, message: 'Wait for the current response to finish.'
+    });
   });
 
   it('does not rewind a room while a response is active', async () => {
@@ -209,6 +250,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => 'response',
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble
     });
     await handler.handleRewindSession({
@@ -236,6 +278,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError: jest.fn(),
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
     const request = { type: MessageType.WORKSHOP_REQUEST_SESSION, source: 'webview.workshop', timestamp: 0, payload: {} } as const;
@@ -313,6 +356,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError,
       activeRunLabel: () => activeRun,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
 
@@ -336,6 +380,7 @@ describe('Workshop composed routing — session owner', () => {
       flushDeferredConversationSettings: jest.fn().mockResolvedValue(undefined),
       reportError,
       activeRunLabel: () => undefined,
+      readRoomRevision: () => session.readRoomRevision(),
       rewindCutForBubble: () => undefined
     });
 
@@ -439,6 +484,33 @@ describe('Workshop composed routing — session owner', () => {
   });
 
   describe('session persistence routes', () => {
+    it('saves a row\'s summary and the sheet\'s topics as text, answering as describe and save (ADR 2026-12-04 D5)', async () => {
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: 'The watch.' }) as any);
+      expect(persistence.describeNamed).toHaveBeenCalledWith('saved-1', 'The watch.');
+      expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload).toEqual({ action: 'describe', ok: true, message: 'Summary saved.' });
+
+      persistence.describeNamed.mockRejectedValueOnce(new Error('Topics discussed holds at most 600 characters. This is 62 over.'));
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: 'x'.repeat(662) }) as any);
+      expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload)
+        .toMatchObject({ action: 'describe', ok: false, message: 'Topics discussed holds at most 600 characters. This is 62 over.' });
+      expect(JSON.stringify((log.appendLine as jest.Mock).mock.calls)).not.toContain('The watch.');
+
+      await router.route(message(MessageType.WORKSHOP_SAVE_SESSION, { title: 'Saved Room', topics: 'The croquet game.' }) as any);
+      expect(persistence.saveNamed).toHaveBeenLastCalledWith('Saved Room', undefined, 'The croquet game.');
+    });
+
+    it('refuses a malformed summary request rather than reading it as empty text, which would clear the summary (release review P3-1)', async () => {
+      for (const payload of [{ sessionId: 'saved-1', topics: 42 }, { sessionId: 'saved-1' }, { sessionId: '', topics: 'The watch.' }, { topics: 'The watch.' }]) {
+        await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, payload) as any);
+        expect(posted(MessageType.WORKSHOP_SESSION_ACTION_RESULT).at(-1).payload)
+          .toEqual({ action: 'describe', ok: false, message: 'The summary wasn’t saved: the request was malformed.' });
+      }
+      expect(persistence.describeNamed).not.toHaveBeenCalled();
+      // An empty string is the writer's clear, and still goes through.
+      await router.route(message(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId: 'saved-1', topics: '' }) as any);
+      expect(persistence.describeNamed).toHaveBeenCalledWith('saved-1', '');
+    });
+
     it('delegates browser actions and posts typed list/action responses', async () => {
       await router.route(message(
         MessageType.WORKSHOP_SAVE_SESSION,

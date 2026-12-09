@@ -19,6 +19,8 @@ export interface OpenRouterModel {
     completion: string;
   };
   context_length: number;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter catalog field names.
+  top_provider?: { max_completion_tokens?: number | null; context_length?: number | null } | null;
   // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire field.
   supported_parameters?: unknown;
   /**
@@ -371,6 +373,18 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context multimodal model with mandatory reasoning for category matching; prose quality in Prose Minion is unverified'
   },
   {
+    id: 'minimax/minimax-m4',
+    name: 'MiniMax M4',
+    family: 'MiniMax',
+    description: '1M-context multimodal flagship with mandatory reasoning for complex category matching'
+  },
+  {
+    id: 'amazon/ergo-1.0',
+    name: 'Amazon Ergo',
+    family: 'Amazon Ergo',
+    description: '1M-context text model with mandatory reasoning for complex category matching'
+  },
+  {
     id: 'tencent/hy4',
     name: 'Hy4',
     family: 'Tencent Hy',
@@ -531,6 +545,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     name: 'GLM 5.3 FlashX',
     family: 'GLM 5',
     description: 'High-speed 1M-context multimodal GLM variant for responsive category matching'
+  },
+  {
+    id: 'z-ai/glm-5.4',
+    name: 'GLM 5.4',
+    family: 'GLM 5',
+    description: '1M-context GLM flagship with structured output for complex category matching'
   },
   {
     id: 'x-ai/grok-4.7',
@@ -757,6 +777,18 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     description: 'Low-cost 1M-context multimodal model with mandatory reasoning, tools, and structured outputs. An opt-in choice for editorial analysis; prose quality in Prose Minion is unverified.'
   },
   {
+    id: 'minimax/minimax-m4',
+    name: 'MiniMax M4',
+    family: 'MiniMax',
+    description: '1M-context flagship with text, image, and video input, mandatory reasoning, and tools. Try it for long-document analysis.'
+  },
+  {
+    id: 'amazon/ergo-1.0',
+    name: 'Amazon Ergo',
+    family: 'Amazon Ergo',
+    description: '1M-context text model with mandatory reasoning and tool support on compatible routes. Try it for multi-step editorial analysis.'
+  },
+  {
     id: 'tencent/hy4',
     name: 'Hy4',
     family: 'Tencent Hy',
@@ -935,6 +967,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'GLM 5.3 FlashX',
     family: 'GLM 5',
     description: 'High-speed 1M-context multimodal GLM variant for responsive critique and utility work.'
+  },
+  {
+    id: 'z-ai/glm-5.4',
+    name: 'GLM 5.4',
+    family: 'GLM 5',
+    description: 'Z.AI\'s 1M-context multimodal flagship with text, image, and video input. An opt-in choice for manuscript-scale analysis and editorial planning.'
   },
   {
     id: 'openai/gpt-4.1',
@@ -1414,6 +1452,12 @@ export class OpenRouterModels {
     const live = this.findCachedModel(model);
     return live && !live.isFallback && Number.isSafeInteger(live.context_length) && live.context_length > 0
       ? live.context_length : undefined;
+  }
+
+  /** The top provider can advertise a smaller window than the model's overall context. */
+  static getCachedTopProviderLimits(model: string): OpenRouterModel['top_provider'] {
+    const live = this.findCachedModel(model);
+    return live?.isFallback ? undefined : live?.top_provider;
   }
 
   /**

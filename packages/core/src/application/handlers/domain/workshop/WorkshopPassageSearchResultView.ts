@@ -20,7 +20,8 @@
  *   says one may be offered.
  */
 
-import type { PassageSearchResultView, WorkshopPassageSearchCounts } from '@messages';
+import { PASSAGE_SEARCH_UNSEARCHED_REASONS } from '@shared/types/messages/passageSearch';
+import type { PassageSearchUnsearchedReasons, PassageSearchResultView, WorkshopPassageSearchCounts } from '@messages';
 import type { PassageSearchResult } from '@services/search/passage/PassageSearchContracts';
 import { passageSearchResultView } from '@handlers/domain/PassageSearchViews';
 
@@ -32,6 +33,15 @@ export function workshopPassageSearchView(result: PassageSearchResult, id: strin
 /** A result in counts: what a card shows and a receipt keeps. Nothing of what was found. `requests` is the result's own. */
 export function workshopPassageSearchCounts(view: PassageSearchResultView, requests: PassageSearchResult['requests']): WorkshopPassageSearchCounts {
   const { calls } = view;
+  const reasons: PassageSearchUnsearchedReasons = {};
+  for (const file of view.files.unsearched ?? []) {
+    for (const reason of PASSAGE_SEARCH_UNSEARCHED_REASONS) {
+      const count = file.reasons[reason];
+      if (count) {
+        reasons[reason] = (reasons[reason] ?? 0) + count;
+      }
+    }
+  }
   return {
     instances: view.instances.length,
     files: view.files.withInstances,
@@ -43,6 +53,7 @@ export function workshopPassageSearchCounts(view: PassageSearchResultView, reque
       planned: calls.planned, answered: calls.answered, failed: calls.failed, cut: calls.cut, unsent: calls.unsent,
       cancelled: calls.cancelled, tooLarge: calls.tooLarge, dispatched: calls.dispatched
     },
+    ...(Object.keys(reasons).length > 0 && { unsearchedReasons: reasons }),
     requests,
     ended: view.ended,
     organized: view.analysis !== undefined

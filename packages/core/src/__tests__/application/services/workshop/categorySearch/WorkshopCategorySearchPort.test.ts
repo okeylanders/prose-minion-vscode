@@ -1,10 +1,11 @@
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { PassageSearchReportExport } from '@handlers/domain/PassageSearchReportExport';
 import { formatCategorySearchAsMarkdown } from '@shared/utils/categorySearchReport';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
 import type { WorkshopCategorySearchRequest } from '@messages';
 import type { CategorySearchPlan, CategorySearchRunResult } from '@services/search/CategorySearchService';
 import { ProjectWorkshopCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
-import type { PassageSearchScopeFilesOutcome } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import type { ProjectScopeFilesOutcome } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 const card: WorkshopCategorySearchRequest = {
   category: 'weather', scopes: [{ kind: 'excerpt' }], wordLimit: 50, ngramMode: 'words', relevance: 'focused'
@@ -27,7 +28,7 @@ const report: CategorySearchRunResult = {
 
 function setup() {
   const file = { identity: 'excerpt', displayPath: 'Excerpt', text: 'Storm rain', lineOffset: 0, lines: 'text' as const };
-  const resolved: PassageSearchScopeFilesOutcome = { kind: 'files', files: [file], leftOut: [] };
+  const resolved: ProjectScopeFilesOutcome = { kind: 'files', files: [file], leftOut: [] };
   const files = { editorNow: jest.fn(() => ({ editor: undefined })), resolve: jest.fn(async () => resolved) };
   const service = { plan: jest.fn().mockResolvedValue({ kind: 'planned', plan }), run: jest.fn().mockResolvedValue(report) };
   const reports = { openCategory: jest.fn().mockResolvedValue(true) };
@@ -40,7 +41,7 @@ it('resolves only the scoped input and prices without dispatch, and binds omitte
   expect(await port.plan(card, undefined)).toMatchObject({ reason: 'plan-refused' });
   expect(files.resolve).not.toHaveBeenCalled();
   const first = await port.plan(card, 'Storm rain');
-  expect(files.resolve).toHaveBeenCalledWith([{ kind: 'text', label: 'Excerpt', text: 'Storm rain' }], { editor: undefined });
+  expect(files.resolve).toHaveBeenCalledWith([{ kind: 'text', label: 'Excerpt', text: 'Storm rain' }], { editor: undefined }, PROMPT_BUDGETS.passageSearch);
   expect(service.plan).toHaveBeenCalledWith(expect.objectContaining({
     files: [{ identity: 'excerpt', relative: 'Excerpt', text: 'Storm rain' }]
   }));

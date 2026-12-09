@@ -10,6 +10,18 @@ import { buildMetricsLegend, escapePipes } from './helpers';
  * @param metrics Prose statistics data
  * @returns Formatted markdown string
  */
+/**
+ * A chapter's name in the tab: its file name, then its workspace folder when
+ * the host named one (several roots open), so two roots' `ch01.md` read
+ * apart: "ch01.md · alice" (2.18 tech-debt sweep, slice 5).
+ */
+export function metricsChapterLabel(entry: { path?: string; root?: string }): string {
+  const path = entry.path || '';
+  const name = path.split(/\\|\//).pop() || path;
+  // A no-break space keeps the dot with the file name when the column wraps.
+  return entry.root ? `${name}\u00a0· ${entry.root}` : name;
+}
+
 export function formatProseStatsAsMarkdown(metrics: any): string {
   if (!metrics || metrics.wordCount === undefined) {
     return '';
@@ -87,8 +99,7 @@ export function formatProseStatsAsMarkdown(metrics: any): string {
     markdown += '| Chapter | Words |\n';
     markdown += '|:------- | -----:|\n';
     list.forEach((entry: any) => {
-      const path = entry.path || '';
-      const name = path.split(/\\|\//).pop() || path;
+      const name = metricsChapterLabel(entry);
       const s = entry.stats || {};
       const words = (s.wordCount ?? 0).toLocaleString();
       markdown += `| ${name} | ${words} |\n`;
@@ -103,8 +114,7 @@ export function formatProseStatsAsMarkdown(metrics: any): string {
     markdown += '| Chapter | Words | Sentences | Avg W/S | Dialogue % | Lexical % | Stopword % | FKGL |\n';
     markdown += '|:------- | -----:| ---------:| -------:| ----------:| ---------:| ----------:| ----:|\n';
     metrics.perChapterStats.forEach((entry: any) => {
-      const path = entry.path || '';
-      const name = path.split(/\\|\//).pop() || path;
+      const name = metricsChapterLabel(entry);
       const s = entry.stats || {};
       const row = [
         name,

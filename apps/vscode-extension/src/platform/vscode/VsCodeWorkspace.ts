@@ -20,6 +20,7 @@ export class VsCodeWorkspace implements Workspace {
     return (vscode.workspace.workspaceFolders ?? []).map((folder) => ({
       path: folder.uri.fsPath,
       name: folder.name,
+      ...(folder.uri.scheme && (folder.uri.scheme !== 'file' || folder.uri.authority) ? { nonLocal: true as const } : {}),
     }));
   }
 
@@ -30,9 +31,22 @@ export class VsCodeWorkspace implements Workspace {
     return vscode.workspace.asRelativePath(vscode.Uri.file(absolutePath), includeWorkspaceFolder);
   }
 
-  async findFiles(folderPath: string, includeGlob: string, excludeGlob?: string): Promise<string[]> {
+  async findFiles(folderPath: string, includeGlob: string, excludeGlob?: string, maximum?: number, signal?: AbortSignal): Promise<string[]> {
     const pattern = new vscode.RelativePattern(vscode.Uri.file(folderPath), includeGlob);
-    const uris = await vscode.workspace.findFiles(pattern, excludeGlob);
-    return uris.map((uri) => uri.fsPath);
+    if (!signal && maximum === undefined) {
+      const uris = await vscode.workspace.findFiles(pattern, excludeGlob);
+      return uris.map(uri => uri.fsPath);
+    }
+    if (signal?.aborted) { return []; }
+    const cancellation = new vscode.CancellationTokenSource();
+    const cancel = () => cancellation.cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    try {
+      const uris = await vscode.workspace.findFiles(pattern, excludeGlob, maximum, cancellation.token);
+      return uris.map(uri => uri.fsPath);
+    } finally {
+      signal?.removeEventListener('abort', cancel);
+      cancellation.dispose();
+    }
   }
 }

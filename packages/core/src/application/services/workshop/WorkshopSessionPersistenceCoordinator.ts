@@ -7,6 +7,14 @@
  */
 
 import type { WorkshopEffectiveModel } from '@messages';
+import type { WorkshopModelPickReader } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { workshopSessionName } from '@shared/utils/workshopSessionName';
+import type { WorkshopSessionDescription, WorkshopSessionTopics } from '@messages';
+import {
+  requireWorkshopSessionTopics,
+  workshopDescriptionAfterMachineDraft,
+  workshopDescriptionAfterWriterText
+} from '@/application/services/workshop/session/WorkshopSessionDescription';
 import { randomUUID, createHash } from 'crypto';
 import * as path from 'path';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
@@ -70,7 +78,7 @@ import {
 } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { countWords } from '@/utils/textUtils';
-import { hasWorkshopRoomWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
+import { hasWorkshopRoomWork, workshopRoomHoldsWork, workshopUnsavedRoomPreview, type WorkshopUnsavedRoomStatus } from './WorkshopUnsavedRoom';
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import {
   workshopCheckpointHoldsApplying,
@@ -91,11 +99,7 @@ import type {
 } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import type { WorkshopSessionStart, WorkshopTurn } from '@messages';
 import { WorkshopOpenRoomInstance, type WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
-import {
-  WorkshopBranchNotOpenedError,
-  WorkshopBranchRefusedError,
-  workshopBranchCheckpoint
-} from '@/application/services/workshop/WorkshopSessionBranch';
+import { workshopBranchCheckpoint } from '@/application/services/workshop/WorkshopSessionBranch';
 import {
   requireWorkshopSessionTitle,
   workshopBranchTitle
@@ -114,6 +118,8 @@ interface LiveSessionIdentity {
   sessionId: string;
   title: string;
   createdAt: string;
+  /** The session's summary, identity like its title (ADR 2026-12-04 D1): rolled back with it, kept by Rewind, dropped by New and Branch. */
+  description?: WorkshopSessionDescription;
 }
 
 interface LiveSessionRollback {
@@ -156,10 +162,6 @@ interface WorkshopRoomInstallation {
 // coordinator, never on the session collaborators behind it.
 export type { WorkshopRewindCut } from '@/application/services/workshop/session/WorkshopRewindPolicy';
 export { WorkshopRewindRefusedError } from '@/application/services/workshop/session/WorkshopSessionRewind';
-export {
-  WorkshopBranchNotOpenedError,
-  WorkshopBranchRefusedError
-} from '@/application/services/workshop/WorkshopSessionBranch';
 
 /**
  * Who asked for a rewind. A writer's bubble action re-seeds the composer; a
@@ -178,10 +180,10 @@ export interface WorkshopRewindOutcome {
 }
 
 export interface WorkshopBranchOutcome {
-  /** The named session the branch was cut from. Branch never writes its file. */
+  /** The live source room. */
   source: { sessionId: string; title: string };
-  /** The new named session, ready to open in its own room. */
-  branch: WorkshopStoredSessionSummary;
+  /** The unsaved cut, ready to install in its reserved room. */
+  branch: WorkshopPersistedSessionV2;
   summary: WorkshopRewindCutSummary;
   /** Present only when the writer branched from their own message. */
   composerRestore?: WorkshopRewindComposerRestore;
@@ -272,6 +274,21 @@ function describeWorkshopCut(
       : '');
 }
 
+/** A room cannot be saved or opened under a workspace it did not accept. */
+/** #74 U3: the room an Open would load over could not be kept, so the Open stopped and the room stays. */
+export class WorkshopDisplacedRoomNotKeptError extends Error {
+  constructor() {
+    super('Your current room couldn’t be kept under Unsaved Sessions, so the session didn’t open here. Your room is unchanged. Try again, or save this room first.');
+    this.name = 'WorkshopDisplacedRoomNotKeptError';
+  }
+}
+
+export class WorkshopWorkspaceChangedError extends Error {
+  constructor() {
+    super('The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.');
+  }
+}
+
 export class WorkshopSessionPersistenceCoordinator {
   private readonly now: () => Date;
   private readonly idFactory: () => string;
@@ -280,6 +297,8 @@ export class WorkshopSessionPersistenceCoordinator {
   private readonly namedOwners?: WorkshopNamedSessionOwners;
   private identity: LiveSessionIdentity;
   private activeNamedSessionId?: string;
+  /** Machine drafts a sheet or row offered, by session id (ADR 2026-12-04 D2). In memory only; a window's own. */
+  private readonly offeredTopics = new Map<string, WorkshopSessionTopics>();
   private acceptedNamedCheckpoint?: WorkshopPersistedSessionV2;
   private readonly sessionSaveStatusListeners = new Set<
     (event: WorkshopSessionSaveStatus) => void
@@ -297,6 +316,8 @@ export class WorkshopSessionPersistenceCoordinator {
   private localWorkPending = false;
   private dirtyRevision = 0;
   private writtenRevision = 0;
+  /** The Sessions browser reads the live cut here until its first edit or rolling write. */
+  private initialBranchCheckpoint?: WorkshopPersistedSessionV2;
   private degradedConversationKeys: WorkshopConversationLogicalKey[] = [];
   private degradedConversations: WorkshopConversationDegradation[] = [];
   private pendingRecoveryNotices: WorkshopSessionRecoveryNoticeMessage['payload'][] = [];
@@ -498,14 +519,19 @@ export class WorkshopSessionPersistenceCoordinator {
     if (this.initializePromise) {
       return this.initializePromise;
     }
+    const availability = this.acceptWorkspace();
+    this.initializePromise = this.withNamedOwnership(() => this.initializeOnce(availability));
+    return this.initializePromise;
+  }
+
+  private acceptWorkspace(): WorkshopSessionStoreAvailability {
     const availability = this.store.availability();
     if (availability.available) {
       this.acceptedWorkspaceRoot = availability.rootPath;
     } else {
       this.initialUnavailableReason = availability.reason;
     }
-    this.initializePromise = this.withNamedOwnership(() => this.initializeOnce(availability));
-    return this.initializePromise;
+    return availability;
   }
 
   private async initializeOnce(availability: WorkshopSessionStoreAvailability): Promise<WorkshopSessionHydrateResult> {
@@ -656,26 +682,50 @@ export class WorkshopSessionPersistenceCoordinator {
     request: WorkshopSetModelPinMessage['payload'],
     readEffectiveModel: () => WorkshopEffectiveModel,
     runActive: () => boolean,
-    prepareEffectiveModel?: () => Promise<void>
+    prepareEffectiveModel?: (pickedModelId?: string) => Promise<void>,
+    readPick?: WorkshopModelPickReader
   ): Promise<'updated' | 'unchanged' | 'room-changed' | 'run-active' | 'model-changed' | 'unpin-confirmation-required'> {
     if (runActive()) return Promise.resolve('run-active');
     return this.serializeSessionOperation(async () => {
       if (request?.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
-      await prepareEffectiveModel?.();
+      const pick = request.pick;
+      if (pick !== undefined && (!request.pinned || !this.session.getPinnedModel() ||
+        typeof pick?.modelId !== 'string' || !pick.modelId.trim() || pick.modelId !== pick.modelId.trim())) {
+        return 'model-changed';
+      }
+      await prepareEffectiveModel?.(pick?.modelId);
       if (request.roomRevision !== this.session.readRoomRevision()) return 'room-changed';
       if (runActive()) return 'run-active';
       // Read the authoritative tuple after metadata work and commit in the
       // same synchronous step. Another tab does not share this room's queue.
       const choice = readEffectiveModel();
+      // A picker row edits one field of this pin. An earlier queued edit may
+      // already have changed its speed or reasoning since the picker rendered.
+      const editsCurrentPin = choice.pinned && pick?.preferences !== undefined && pick.modelId === choice.modelId;
+      const pinPreferencesChanged = request.reasoningEffort !== choice.reasoningEffort ||
+        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard');
       if (typeof request.pinned !== 'boolean' || request.settingModelId !== choice.settingModelId ||
-        request.modelId !== choice.modelId || request.reasoningEffort !== choice.reasoningEffort ||
+        request.modelId !== choice.modelId || (!editsCurrentPin && pinPreferencesChanged) ||
         request.settingReasoningEffort !== choice.settingReasoningEffort ||
-        (request.serviceTier ?? 'standard') !== (choice.serviceTier ?? 'standard') ||
         (request.settingServiceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard')) {
         return 'model-changed';
       }
       if (request.pinned && (!choice.modelId.trim() || choice.modelId.trim() !== choice.modelId)) return 'model-changed';
+      if (pick) {
+        const current = this.session.getPinnedModel();
+        const next = current && readPick?.(pick, current);
+        if (!next) {
+          return 'model-changed';
+        }
+        if (current.modelId === next.modelId && current.serviceTier === next.serviceTier &&
+          current.reasoningEffort === next.reasoningEffort) {
+          return 'unchanged';
+        }
+        this.session.setPinnedModel(next);
+        this.markDirty('model-pin');
+        return 'updated';
+      }
       if (request.pinned === choice.pinned) return 'unchanged';
       const choiceChanges = choice.modelId !== choice.settingModelId ||
         (choice.serviceTier ?? 'standard') !== (choice.settingServiceTier ?? 'standard') ||
@@ -696,6 +746,7 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /** Mark one fully committed mutation for ordered rolling autosave. */
   markDirty(reason: string): void {
+    this.initialBranchCheckpoint = undefined;
     this.closeAlternative = undefined;
     this.localWorkPending = true;
     // New author work supersedes any older cache-only retry.
@@ -705,6 +756,10 @@ export class WorkshopSessionPersistenceCoordinator {
       this.assertAcceptedWorkspace();
     } catch (error) {
       this.protectCurrentCheckpoint(error, reason);
+      return;
+    }
+    if (this.initialUnavailableReason) {
+      this.emitSessionSaveStatus({ sessionId: this.identity.sessionId, status: 'unsaved' });
       return;
     }
     if (this.currentCheckpointError) {
@@ -916,20 +971,28 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
+  /**
+   * Save the room as a named session. `topics` is the Save sheet's Topics
+   * discussed, when it sends one (ADR 2026-12-04 D2): text equal to what the
+   * room holds keeps its provenance, other text is the writer's, empty clears.
+   */
   async saveNamed(
     title: string,
-    targetSessionId?: string
+    targetSessionId?: string,
+    topics?: string
   ): Promise<WorkshopStoredSessionSummary> {
     return this.serializeNamedOperation(async () => {
       const normalizedTitle = requireWorkshopSessionTitle(title);
       const now = normalizedIso(this.now());
+      const description = this.descriptionAfterTopics(topics, now);
       if (targetSessionId !== undefined) {
-        return this.updateActiveNamedSession(targetSessionId, normalizedTitle, now);
+        return this.updateActiveNamedSession(targetSessionId, normalizedTitle, now, { description });
       }
       const checkpointIdentity: LiveSessionIdentity = {
         sessionId: this.idFactory(),
         title: normalizedTitle,
-        createdAt: this.identity.createdAt
+        createdAt: this.identity.createdAt,
+        ...(description ? { description } : {})
       };
       const revision = this.dirtyRevision;
       const checkpoint = {
@@ -953,7 +1016,8 @@ export class WorkshopSessionPersistenceCoordinator {
 
   async list(query?: string, signal?: AbortSignal): Promise<WorkshopSessionListData> {
     await this.initialize();
-    await this.flush();
+    // Opening a webview or the Sessions menu reads the list. The new cut already has a summary.
+    if (!this.unwrittenBranch()) { await this.flush(); }
     this.assertAcceptedWorkspace();
     const availability = this.store.availability();
     if (!availability.available) {
@@ -964,7 +1028,7 @@ export class WorkshopSessionPersistenceCoordinator {
         searchTruncated: false
       };
     }
-    const listed = await this.store.list(query, signal);
+    const listed = await this.store.list(query, signal, this.unwrittenBranch());
     return {
       availability,
       current: listed.current
@@ -983,11 +1047,11 @@ export class WorkshopSessionPersistenceCoordinator {
 
   /** Recheck disk on webview load, even when the host initialized before Git sync. */
   async refreshNamedSession(
-    afterLoad?: (changed: boolean) => Promise<void>
+    afterLoad?: (changed: boolean, liveBranch?: boolean) => Promise<void>
   ): Promise<boolean> {
     return this.serializeNamedOperation(async () => {
       const changed = await this.refreshAssociatedNamedSession();
-      await afterLoad?.(changed);
+      await afterLoad?.(changed, !!this.unwrittenBranch());
       return changed;
     });
   }
@@ -1014,8 +1078,7 @@ export class WorkshopSessionPersistenceCoordinator {
 
   async openNamed(
     sessionId: string,
-    afterLoad?: () => Promise<void>,
-    purpose: 'reopen' | 'new-branch' = 'reopen'
+    afterLoad?: () => Promise<void>
   ): Promise<WorkshopSessionHydrateResult> {
     return this.serializeNamedOperation(async () => {
       this.requireWritableSession(sessionId);
@@ -1025,9 +1088,7 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       const result = await this.promoteNamedSession(persisted);
       await afterLoad?.();
-      // A newly created branch continues at its cut. A later saved-session Open or restore
-      // still offers its inherited sets, since the opening purpose is never persisted.
-      if (purpose === 'reopen') { this.recordHighlightRestoreOpening(); }
+      this.recordHighlightRestoreOpening();
       return result;
     });
   }
@@ -1036,10 +1097,14 @@ export class WorkshopSessionPersistenceCoordinator {
     persisted: WorkshopPersistedSessionCheckpointDecodeResult
   ): Promise<WorkshopSessionHydrateResult> {
     const hydration = await this.replaceLiveRoom(async () => {
-      if (this.identity.sessionId === persisted.session.sessionId && this.localWorkPending) {
-        await this.preserveDisplacedLocalSession(
-          await this.capture(this.identity), persisted.session, this.acceptedNamedCheckpoint
-        );
+      if (this.identity.sessionId === persisted.session.sessionId) {
+        if (this.localWorkPending) {
+          await this.preserveDisplacedLocalSession(
+            await this.capture(this.identity), persisted.session, this.acceptedNamedCheckpoint
+          );
+        }
+      } else {
+        await this.keepDisplacedRoom(persisted.session);
       }
       const promoted = await this.hydrate(persisted.session, false, persisted);
       this.activeNamedSessionId = persisted.session.sessionId;
@@ -1070,6 +1135,44 @@ export class WorkshopSessionPersistenceCoordinator {
       throw new WorkshopNamedSessionChangedError();
     }
     return this.acceptedNamedCheckpoint;
+  }
+
+  /**
+   * The safety net under every in-tab Open (#74 U3): a room with another
+   * identity and work in it (`workshopRoomHoldsWork`, New's rule) is kept as
+   * a closed room before anything loads over it, in a fresh rolling slot no
+   * tab owns, so it lists under Unsaved Sessions and reopens whole: turns,
+   * provider histories, excerpt, context and to-dos. A room whose content is
+   * already a saved named session's, or already held by a recovery copy, has
+   * nothing to keep. A failed write aborts the Open, and the room stays.
+   */
+  private async keepDisplacedRoom(incoming: WorkshopPersistedSessionV2): Promise<void> {
+    // A named session whose every edit is written has nothing to keep: its file holds the room.
+    if (this.activeNamedSessionId && !this.localWorkPending) {
+      return;
+    }
+    const local = await this.capture(this.identity);
+    if (!workshopRoomHoldsWork(local) || hasSameWorkshopRecoveryContent(local, incoming) || this.recoveryCopy.holds(local)) {
+      return;
+    }
+    if (await this.store.classifyRoomContents(local) === 'saved') {
+      return;
+    }
+    // A named room's unsaved edits stay apart from its saved file: the kept room gets its own identity.
+    const kept = this.activeNamedSessionId ? { ...local, sessionId: this.idFactory() } : local;
+    let roomId: string;
+    try {
+      roomId = await this.store.keepClosedRoom(kept);
+    } catch (error) {
+      this.outputChannel.appendLine(
+        `[WorkshopSessionPersistence] Open stopped: the displaced room could not be kept (${error instanceof Error ? error.name : 'error'})`
+      );
+      throw new WorkshopDisplacedRoomNotKeptError();
+    }
+    this.outputChannel.appendLine(
+      `[WorkshopSessionPersistence] Displaced room kept under Unsaved Sessions ` +
+      `(room=${roomId}, turns=${local.workshop.turns.length}, conversations=${local.conversations.length})`
+    );
   }
 
   private async preserveDisplacedLocalSession(
@@ -1312,81 +1415,42 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
-  /**
-   * Save the cut as an independent named checkpoint. The host opens it in a
-   * fresh Workshop room after the shared named-session operation completes.
-   */
-  async branchFrom(
-    cut: WorkshopRewindCut,
-    options: { title?: string } = {}
-  ): Promise<WorkshopBranchOutcome> {
-    // As for Rewind: a cut chosen against this room must not wait in line and
-    // then run against another one.
+  /** Capture the live room at the cut. The source remains installed in this slot. */
+  async branchFrom(cut: WorkshopRewindCut, sourceTitle?: string): Promise<WorkshopBranchOutcome> {
     if (this.isSessionOperationPending()) {
       throw new WorkshopRewindRefusedError('busy');
     }
-    return this.serializeNamedOperation(async () => {
-      const availability = this.store.availability();
-      if (!availability.available) {
-        throw new WorkshopSessionStoreUnavailableError(availability.reason);
-      }
-      // Branch requires a saved source so both sides remain available in Sessions.
-      const sourceSessionId = this.activeNamedSessionId;
-      if (!sourceSessionId) {
-        throw new WorkshopBranchRefusedError('unsaved-session');
-      }
-      // Only branch from changes already committed to the source.
-      if (this.localWorkPending || this.dirtyRevision > this.writtenRevision) {
-        throw new WorkshopBranchRefusedError('unsaved-changes');
-      }
-      const evaluation = this.session.evaluateRewindCut(cut);
-      if (!evaluation.ok) {
-        throw new WorkshopRewindRefusedError(evaluation.reason);
-      }
-      const accepted = this.acceptedNamedCheckpoint;
-      const requireIntactSource = () => this.requireIntactBranchSource(sourceSessionId, accepted);
-      await requireIntactSource();
-      const source = { sessionId: sourceSessionId, title: this.identity.title };
-      const live = await this.exportLiveRoom();
+    const revision = this.session.readRoomRevision();
+    return this.serializeSessionOperation(async () => {
+      // Provider setup may await. Validate the room and cut immediately before the coherent export.
+      const live = await this.exportLiveRoom(() => {
+        this.assertAcceptedWorkspace();
+        if (this.session.readRoomRevision() !== revision) {
+          throw new WorkshopRewindRefusedError('not-a-rest-point');
+        }
+        const evaluation = this.session.evaluateRewindCut(cut);
+        if (!evaluation.ok) {
+          throw new WorkshopRewindRefusedError(evaluation.reason);
+        }
+      });
+      const source = { sessionId: this.identity.sessionId, title: sourceTitle ?? this.identity.title };
       const branched = rewindWorkshopSession({ ...live, cut });
-      await requireIntactSource();
-      if (this.localWorkPending || this.dirtyRevision > this.writtenRevision) {
-        throw new WorkshopBranchRefusedError('unsaved-changes');
-      }
-      // The store writes atomically: a failed save leaves no branch file.
-      const saved = await this.store.saveNamed(workshopBranchCheckpoint({
+      const branch = workshopBranchCheckpoint({
         sessionId: this.idFactory(),
-        title: options.title === undefined
-          ? workshopBranchTitle(source.title)
-          : requireWorkshopSessionTitle(options.title),
+        title: workshopBranchTitle(source.title),
         now: normalizedIso(this.now()),
         timezone: this.time.exportState().timezone,
         summary: this.buildSummary(branched.workshop),
         workshop: branched.workshop,
         conversations: branched.conversations
-      }));
-      try {
-        await requireIntactSource();
-      } catch (error) {
-        this.outputChannel.appendLine(
-          `[WorkshopSessionPersistence] Branch saved but not opened ` +
-          `(source=${source.sessionId}, branch=${saved.sessionId}): ` +
-          this.errorMessage(error)
-        );
-        throw new WorkshopBranchNotOpenedError(
-          saved,
-          this.errorMessage(error),
-          error instanceof WorkshopBranchRefusedError ? error.reason : undefined
-        );
-      }
+      });
       this.outputChannel.appendLine(
-        `[WorkshopSessionPersistence] Room branched (source=${source.sessionId}, ` +
-        `branch=${saved.sessionId}, ` +
+        `[WorkshopSessionPersistence] Branch cut (source=${source.sessionId}, ` +
+        `branch=${branch.sessionId}, ` +
         `${describeWorkshopCut(cut, branched, live.conversations)})`
       );
       return {
-        source,
-        branch: saved,
+        source, branch,
         summary: branched.summary,
         composerRestore: branched.composerRestore,
         widgetRestore: branched.widgetRestore
@@ -1394,29 +1458,27 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
-  /**
-   * Branch's proof that its source file still holds this room. The named
-   * association and clean revisions describe the live room, not the disk:
-   * Git or another process may have deleted, corrupted or replaced the file
-   * since the room accepted it.
-   */
-  private async requireIntactBranchSource(
-    sessionId: string,
-    accepted: WorkshopPersistedSessionV2 | undefined
-  ): Promise<void> {
-    let latest: WorkshopPersistedSessionCheckpointDecodeResult | undefined;
-    try {
-      latest = await this.readNamedCheckpoint(sessionId);
-    } catch {
-      this.outputChannel.appendLine(`[WorkshopSessionPersistence] Branch source unreadable (id=${sessionId})`);
-      throw new WorkshopBranchRefusedError('source-changed');
+  /** Initialize a newly reserved slot from the cut, bypassing rolling restore and first-room seeding. */
+  installBranch(branch: WorkshopPersistedSessionV2): Promise<WorkshopSessionHydrateResult> {
+    if (this.initializePromise) {
+      return Promise.reject(new Error('A Workshop branch needs a fresh destination room.'));
     }
-    if (!latest || accepted?.sessionId !== sessionId || !hasSameWorkshopCheckpoint(latest.session, accepted)) {
-      this.outputChannel.appendLine(
-        `[WorkshopSessionPersistence] Branch source ${latest ? 'changed' : 'missing'} on disk (id=${sessionId})`
-      );
-      throw new WorkshopBranchRefusedError('source-changed');
-    }
+    const availability = this.acceptWorkspace();
+    this.initializePromise = this.hydrate(branch).then(result => {
+      this.initialized = true;
+      this.localWorkPending = true;
+      this.initialBranchCheckpoint = branch;
+      this.emitSessionSaveStatus({ sessionId: branch.sessionId, status: 'unsaved' });
+      // A normal edit or lifecycle flush will write this slot. Branch itself writes nothing.
+      if (availability.available) { this.dirtyRevision += 1; }
+      return result;
+    });
+    return this.initializePromise;
+  }
+
+  private unwrittenBranch(): WorkshopPersistedSessionV2 | undefined {
+    return this.initialBranchCheckpoint?.sessionId === this.identity.sessionId
+      ? this.initialBranchCheckpoint : undefined;
   }
 
   /**
@@ -1471,13 +1533,14 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /** Both halves of the live room, exactly as a checkpoint captures them. */
-  private async exportLiveRoom(): Promise<{
+  private async exportLiveRoom(beforeCapture?: () => void): Promise<{
     workshop: WorkshopSessionStateV1;
     conversations: WorkshopRetainedArchiveEntry[];
   }> {
     // Assistant generation setup may await. It must settle before either half
     // of the coherent snapshot is read.
     await this.ensureAssistantReady?.();
+    beforeCapture?.();
     const workshop = this.session.exportCommittedState();
     const targets = this.exportTargets(workshop);
     const conversations = targets.length > 0
@@ -1495,6 +1558,7 @@ export class WorkshopSessionPersistenceCoordinator {
       title: identity.title,
       createdAt: identity.createdAt,
       updatedAt: temporal.lastActivityAt,
+      ...(identity.description ? { description: identity.description } : {}),
       temporal,
       summary: this.buildSummary(workshop),
       workshop,
@@ -1568,7 +1632,8 @@ export class WorkshopSessionPersistenceCoordinator {
     this.identity = {
       sessionId: persisted.sessionId,
       title: persisted.title,
-      createdAt: persisted.createdAt
+      createdAt: persisted.createdAt,
+      ...(persisted.description ? { description: persisted.description } : {})
     };
     this.degradedConversationKeys = installed.degradedConversationKeys;
     this.degradedConversations = installed.degradedConversations;
@@ -1822,6 +1887,9 @@ export class WorkshopSessionPersistenceCoordinator {
       excerptLabel: persisted.excerptLabel,
       excerptIdentity: persisted.excerptIdentity,
       preview: persisted.preview, ...(persisted.lock ? { lock: persisted.lock } : {}),
+      ...(persisted.description ? { description: persisted.description } : {}),
+      ...(persisted.changes ? { changes: persisted.changes } : {}),
+      ...(persisted.matchedIn ? { matchedIn: persisted.matchedIn } : {}),
       degradedConversationKeys: isCurrent ? this.getDegradedConversationKeys() : undefined
     };
   }
@@ -1873,7 +1941,7 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /**
-   * The room-replacement transaction New, Open, Rewind and Branch share (ADR
+   * The room-replacement transaction New, Open and Rewind share (ADR
    * 2026-09-30, Sprint 03 kickoff decision 1). `replace` prepares, installs
    * and durably writes the new room. Any failure restores the prior room over
    * its still-live conversations; the conversations the new room superseded
@@ -1962,20 +2030,88 @@ export class WorkshopSessionPersistenceCoordinator {
     );
   }
 
+  /** An unsaved room's own title, in #3's form with no excerpt yet: `Jill - Nov 4, 2026`. */
   private defaultTitle(createdAt: string): string {
-    const date = new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric'
-    }).format(new Date(createdAt));
-    return `Untitled session — ${workshopPersonaLabel(this.session.getSelectedPersonaId())} — ${date}`;
+    return workshopSessionName({
+      middle: workshopPersonaLabel(this.session.getSelectedPersonaId()),
+      startedAt: Date.parse(createdAt),
+      timeZone: this.time.exportState().timezone
+    });
+  }
+
+  /** The room's description after the writer's topics (D2); the room's own when none were sent. Refuses text over the bound. */
+  private descriptionAfterTopics(topics: string | undefined, now: string): WorkshopSessionDescription | undefined {
+    if (topics === undefined) {
+      return this.identity.description;
+    }
+    requireWorkshopSessionTopics(topics);
+    return workshopDescriptionAfterWriterText(this.identity.description, topics, {
+      turnCount: this.session.exportCommittedState().turns.length,
+      now
+    }, this.offeredTopics.get(this.identity.sessionId));
+  }
+
+  /** The open room's summary, as its identity holds it (ADR 2026-12-04 D1). */
+  roomDescription(): WorkshopSessionDescription | undefined {
+    return this.identity.description;
+  }
+
+  /**
+   * A helper draft for the open room (ADR 2026-12-04 D2; design Q8). It
+   * lands in the room's identity only over an empty or machine-written
+   * summary, so the rolling checkpoint carries it; beside the writer's own
+   * words it is only offered, so a Save of it unchanged keeps the helper's
+   * provenance. Never called for a draft the sheet cancelled.
+   */
+  acceptMachineTopics(topics: WorkshopSessionTopics & { by: 'helper' | 'compaction' }): 'landed' | 'offered' {
+    this.offeredTopics.set(this.identity.sessionId, topics);
+    const next = workshopDescriptionAfterMachineDraft(this.identity.description, topics);
+    if (next === this.identity.description) {
+      return 'offered';
+    }
+    this.identity = { ...this.identity, ...(next ? { description: next } : {}) };
+    this.markDirty('session summary drafted');
+    return 'landed';
+  }
+
+  /** A helper draft for a saved session's row, offered: a Save summary of it unchanged keeps the helper's provenance. */
+  offerSavedTopics(sessionId: string, topics: WorkshopSessionTopics): void {
+    this.offeredTopics.set(sessionId, topics);
+  }
+
+  /** A saved session, read-only, for a row's draft. */
+  readNamedForDraft(sessionId: string): Promise<WorkshopPersistedSessionV2 | undefined> {
+    return this.store.readNamed(sessionId);
+  }
+
+  /**
+   * The writer's topics for a saved session, from its browser row (ADR
+   * 2026-12-04 D5). The open room's own named session updates its live
+   * identity and writes through the named update, so the next autosave keeps
+   * the edit; any other goes through the store under the named-session lock.
+   */
+  async describeNamed(sessionId: string, topics: string): Promise<WorkshopStoredSessionSummary> {
+    requireWorkshopSessionTopics(topics);
+    return this.serializeNamedOperation(async () => {
+      this.requireWritableSession(sessionId);
+      const now = normalizedIso(this.now());
+      if (this.activeNamedSessionId === sessionId) {
+        return this.updateActiveNamedSession(sessionId, this.identity.title, now, { description: this.descriptionAfterTopics(topics, now) });
+      }
+      return this.store.describeNamed(sessionId, (current) =>
+        workshopDescriptionAfterWriterText(current.description, topics, { turnCount: current.summary.turnCount, now }, this.offeredTopics.get(sessionId)));
+    });
   }
 
   /** Commit the authoritative named checkpoint before its rolling mirror. */
   private async updateActiveNamedSession(
     sessionId: string,
     title: string,
-    savedAt: string
+    savedAt: string,
+    /** The description to write; absent keeps the room's (a rename). `{ description: undefined }` clears it. */
+    next?: { readonly description: WorkshopSessionDescription | undefined }
   ): Promise<WorkshopStoredSessionSummary> {
+    const description = next ? next.description : this.identity.description;
     this.requireWritableSession(sessionId);
     if (
       sessionId !== this.identity.sessionId ||
@@ -1985,7 +2121,8 @@ export class WorkshopSessionPersistenceCoordinator {
         'The saved session changed before it could be updated. Refresh Sessions and try again.'
       );
     }
-    const nextIdentity: LiveSessionIdentity = { ...this.identity, title };
+    const { description: _held, ...held } = this.identity;
+    const nextIdentity: LiveSessionIdentity = { ...held, title, ...(description ? { description } : {}) };
     const revision = this.dirtyRevision;
     const checkpoint = {
       ...(await this.capture(nextIdentity)),
@@ -2070,13 +2207,15 @@ export class WorkshopSessionPersistenceCoordinator {
       this.localWorkPending = false;
     }
     this.identity = {
-      sessionId: checkpoint.sessionId, title: checkpoint.title, createdAt: checkpoint.createdAt
+      sessionId: checkpoint.sessionId, title: checkpoint.title, createdAt: checkpoint.createdAt,
+      ...(checkpoint.description ? { description: checkpoint.description } : {})
     };
     // Named durability is complete even if its rolling mirror needs a retry.
     await this.scheduleRollingMirror(checkpoint);
   }
 
   private emitSessionSaveStatus(event: WorkshopSessionSaveStatus): void {
+    if (event.status === 'saved') { this.initialBranchCheckpoint = undefined; }
     this.lastSessionSaveStatus = { ...event };
     this.sessionSaveStatusListeners.forEach((listener) => listener({ ...event }));
   }
@@ -2092,9 +2231,7 @@ export class WorkshopSessionPersistenceCoordinator {
    */
   private assertAcceptedWorkspace(): void {
     if (this.workspaceChangedSinceLoad()) {
-      throw new Error(
-        'The Workshop workspace changed after this session was loaded. Reload the extension host before saving or opening sessions.'
-      );
+      throw new WorkshopWorkspaceChangedError();
     }
   }
 

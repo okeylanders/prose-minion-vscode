@@ -2,7 +2,7 @@
  * How a following model scope is offered to the writer (Lightbox Slice 4L;
  * Craft Flags, Draft Edit Slice 3c).
  *
- * The Lightbox, Craft Flags, the helper and Passage Search have no model of their own until
+ * The Lightbox, Craft Flags, Listen, the helper and Passage Search have no model of their own until
  * the writer picks one; until then each runs on the model of the scope it
  * follows (`MODEL_SCOPE_FOLLOWS`: the Workshop's, Proofread's for the
  * helper, or Category Search's for Passage Search) and moves when that one does. Every picker that shows such a model (the
@@ -28,6 +28,10 @@ export const MODEL_FOLLOW_COPY: Readonly<Record<FollowingModelScope, ModelFollow
     label: 'Same as Workshop',
     description: 'Craft Flags reads with the Workshop’s model and follows it when it changes. ' +
       'Pick a model to give Craft Flags its own; the Workshop keeps its model either way.'
+  },
+  cadence: {
+    label: 'Same as Workshop',
+    description: 'Listen follows the Workshop’s model when it changes. Pick a model to use it for Listen.'
   },
   helper: {
     label: 'Same as Proofread',

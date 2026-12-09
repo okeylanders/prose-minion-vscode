@@ -258,6 +258,17 @@ describe('WorkshopWidgetHostHandler', () => {
     }));
   });
 
+  it('dispatches alternatives alone and stores the empty dictionary in the authoring config', async () => {
+    const { handler, commit } = createHandler();
+    const alternatives = { ...draft, dictionaryMarkdown: '', note: 'Keep the beat.' };
+    await handler.handleCommit(commitMessage({ draft: alternatives }));
+    const [prepared] = commit.mock.calls[0];
+    expect(prepared.widgetConfigInput.draft).toEqual(alternatives);
+    expect(prepared.artifact.content).toContain('Keep the beat.');
+    expect(prepared.artifact.content).toContain('one');
+    expect(prepared.artifact.content).not.toContain('Gesture Dictionary');
+  });
+
   it('dispatches the exact Creative arm with compact artifact and clone identity', async () => {
     const { handler, commit, postMessage } = createHandler({
       availableWidgetIds: ['creative-variations']

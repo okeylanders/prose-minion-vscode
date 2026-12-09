@@ -70,12 +70,12 @@ describe('WritingToolsAssistant', () => {
     const onToken = jest.fn();
     const signal = new AbortController().signal;
     await assistant.analyze(
-      { text: 'Test passage', contextText: 'Additional context', sourceFileUri: 'file:///chapter.md' },
+      { text: 'Test passage', contextText: 'Additional context', excerptSource: { displayPath: 'chapter.md' } },
       { focus: 'style', temperature: 0.9, maxTokens: 5000, onToken, signal }
     );
     const request = engine.runInitial.mock.calls[0][0];
     expect(request.userMessage).toContain('Additional context');
-    expect(request.userMessage).toContain('file:///chapter.md');
+    expect(request.userMessage).toContain('Source File: chapter.md');
     expect(request.options).toEqual(expect.objectContaining({ temperature: 0.9, maxTokens: 5000, onToken, signal }));
     expect(promptLoader.loadPrompts).toHaveBeenCalledWith([
       'writing-tools-assistant/00-writing-tools-base.md',

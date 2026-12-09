@@ -39,6 +39,25 @@ const report = (result: PassageSearchResult) => workshopPassageSearchView(result
 const counts = (result: PassageSearchResult) => workshopPassageSearchCounts(report(result), result.requests);
 
 describe('the results directive', () => {
+  it('neutralizes frame markers in missed files, sizes the list, and keeps coverage when only the counts fit', () => {
+    const view = report(aliceResult(2));
+    view.calls = { ...view.calls, answered: 1, failed: 3, planned: 4 };
+    view.files.searched = { full: 0, partial: 1, none: 0 };
+    view.files.unsearched = [{
+      label: `chapters/${CLOSE}.md`, searched: 'partial', chunks: { planned: 4, answered: 1 }, reasons: { 'rate-limited': 3 }
+    }];
+    const frame = renderWorkshopPassageSearchDirective(view, 1);
+    expect(frame).toContain('Searched in part: chapters/');
+    expect(frame).toContain('1 of 4 reads (3 rate limited).');
+    expect(frame.split(CLOSE)).toHaveLength(2);
+    const { unsearched: _names, ...files } = view.files;
+    const countSummary = renderWorkshopPassageSearchSummary({ ...view, files });
+    const fit = fitWorkshopPassageSearchDirective(view, { freeInputTokens: 2 * estimateTextTokens(countSummary) });
+    expect(fit?.frame).toBe(countSummary);
+    expect(fit?.frame).toContain('1 of 1 file was searched only in part.');
+    expect(workshopPassageSearchCounts(view, 6).unsearchedReasons).toEqual({ 'rate-limited': 3 });
+  });
+
   it('carries, in order: what it is, the question, how the search ended, the analysis, the labels, then the instances', () => {
     const frame = renderWorkshopPassageSearchDirective(report(aliceResult(3, { analysis })), 3);
     expect(frame.startsWith(OPEN)).toBe(true);

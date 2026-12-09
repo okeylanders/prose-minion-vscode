@@ -28,6 +28,13 @@ export interface AnalysisResult {
    * cited (ADR 2026-11-04 D8, the web-research hold). Absent means none.
    */
   readonly webResearchAttached?: true;
+  /**
+   * The host refused to run the tool, and `content` is its reason in host
+   * words. Nothing was sent to a model, and there is no report.
+   */
+  readonly hostRefusal?: true;
+  /** The host assembled the original measurements into this Scansion report. */
+  readonly finalizedScansion?: true;
 }
 
 /** A run's models (`ExecutionResult.models`) with the scope whose selection was requested. */
@@ -53,6 +60,8 @@ export interface AnalysisResultOptions {
   model?: AnalysisRunModel;
   replySource?: InferenceReplySource;
   webResearchAttached?: true;
+  hostRefusal?: true;
+  finalizedScansion?: true;
 }
 
 export class AnalysisResultFactory {

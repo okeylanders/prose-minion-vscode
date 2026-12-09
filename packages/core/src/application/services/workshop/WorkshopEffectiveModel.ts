@@ -1,4 +1,4 @@
-import type { WorkshopEffectiveModel, WorkshopPinnedModel, ModelRunPreferences } from '@messages';
+import type { WorkshopEffectiveModel, WorkshopPinnedModel, WorkshopModelPick, ModelRunPreferences } from '@messages';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { effectiveModelRunPreferences } from '@orchestration/ModelRunPreferences';
@@ -42,6 +42,38 @@ export function assertWorkshopDispatchAvailable(admission: WorkshopPersonaAdmiss
     reason.message = `This session's pinned model, ${label}, is no longer available. Unpin above to continue.`;
     throw reason;
   }
+}
+
+export type WorkshopModelPickReader = (pick: WorkshopModelPick, pin: WorkshopPinnedModel) => WorkshopPinnedModel | undefined;
+
+/** Resolve a picker action from current host metadata and the stored pin. */
+export function workshopPickedModel(
+  pick: WorkshopModelPick,
+  pin: WorkshopPinnedModel,
+  readSaved: (modelId: string) => ModelRunPreferences
+): WorkshopPinnedModel | undefined {
+  const { modelId, preferences } = pick;
+  if (preferences === undefined && modelId === pin.modelId) {
+    return pin;
+  }
+  if (OpenRouterModels.getCachedAvailability(modelId) === false) {
+    return undefined;
+  }
+  const capabilities = getCachedModelRunCapabilities(modelId);
+  if (preferences === undefined) {
+    return { modelId, ...effectiveModelRunPreferences(readSaved(modelId), capabilities) };
+  }
+  if (modelId !== pin.modelId || !preferences || Object.keys(preferences).length !== 1) {
+    return undefined;
+  }
+  const { serviceTier, reasoningEffort } = preferences;
+  if (serviceTier && capabilities?.tiers.includes(serviceTier)) {
+    return { ...pin, serviceTier };
+  }
+  if (reasoningEffort && capabilities?.reasoningEfforts.includes(reasoningEffort)) {
+    return { ...pin, reasoningEffort };
+  }
+  return undefined;
 }
 
 /** One read of the pin and setting produces both the display and the transport choice. */

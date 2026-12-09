@@ -60,11 +60,14 @@ import {
 } from '@/application/services/workshop/memory/WorkshopReplyMemory';
 import { countWorkshopRoomAutoSaves } from '@/application/services/workshop/memory/WorkshopMemoryAutoSave';
 import { buildWorkshopTrailerOutcomes } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
+import { workshopDroppedTrailerFrames } from '@/application/services/workshop/trailerOutcomes/WorkshopDroppedTrailerFrames';
 import {
   settleWorkshopReplyTodoStatus,
   type WorkshopReplyTodoStatusContext
 } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import { settleWorkshopReplyLocations, type WorkshopReplyLocationsContext } from '@/application/services/workshop/locations/WorkshopReplyLocations';
+import { settleWorkshopReplyGoTo, type WorkshopReplyGoToContext } from './WorkshopReplyGoTo';
+import { parseWorkshopSavedTurnRef } from '@shared/utils/workshopSavedTurnRef';
 import { settleWorkshopReplyCategorySearch, type WorkshopReplyCategorySearchContext } from './categorySearch/WorkshopReplyCategorySearch';
 import { settleWorkshopReplyPassageSearch, type WorkshopReplyPassageSearchContext } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { displayCommittedWorkshopHighlights, type WorkshopHighlightChoice } from './highlights/WorkshopReplyHighlights';
@@ -190,6 +193,7 @@ export interface WorkshopRunCompletionInput {
   locations?: WorkshopReplyLocationsContext;
   /** The reply's passage-search request, checked before completion (ADR 2026-11-20 D17), for that reply only. Absent, a frame is dropped as not listed. */
   passageSearch?: WorkshopReplyPassageSearchContext;
+  goTo?: WorkshopReplyGoToContext;
   categorySearch?: WorkshopReplyCategorySearchContext;
   /**
    * What a run that is not adopted does with its writer turn (ADR 2026-11-20 D19a): `abandon` (the default) keeps
@@ -199,6 +203,8 @@ export interface WorkshopRunCompletionInput {
   /** The receipt this reply carries when it answers a delivery of search results (D19a): stamped in the reply's own commit. */
   passageSearchDelivery?: WorkshopPassageSearchDelivery;
   categorySearchDelivery?: WorkshopCategorySearchDelivery;
+  /** The reply pressed, when this run answers a Try again (ADR 2026-12-04 D5): stamped on the reply in its own commit. */
+  trailerRetryAnswer?: { readonly sourceTurnId: string };
   log: (line: string) => void;
   events: WorkshopRunCompletionEvents;
 }
@@ -273,6 +279,10 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     ...locations.logs, ...passageSearch.logs, ...categorySearch.logs]) {
     input.log(`${line} (${label})`);
   }
+  // A saved ref's read is used only for the reply it was read from (ADR 2026-12-04 D12).
+  const goToContext = input.goTo && { ...input.goTo, saved: input.goTo.saved?.reply === result.content ? input.goTo.saved : undefined };
+  const goTo = controls.goTo && settleWorkshopReplyGoTo(controls.goTo, goToContext, session);
+  const goToSaved = controls.goTo?.ref !== undefined && parseWorkshopSavedTurnRef(controls.goTo.ref) !== undefined;
   const reply = controls.rest;
   const actionableFindings = inspectWorkshopActionableFindings(reply);
   if (actionableFindings.outcome !== 'absent') {
@@ -325,20 +335,35 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined) && strippedDisplayContent.trim().length === 0;
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined || controls.goTo !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
-    && target.excerptVersion === session.getExcerptVersion() && session.personaReplyReactionTarget(requestId) ? target : undefined;
+    && (target.targetKind !== 'excerpt' || target.excerptVersion === session.getExcerptVersion())
+    && session.personaReplyReactionTarget(requestId) ? target : undefined;
   const highlightTarget = highlightChoice?.kind === 'approved' ? highlightChoice : undefined;
   const keepsHighlights = highlightTarget !== undefined && controls.highlights?.set !== undefined;
-  const kinds = { highlights: keepsHighlights, memory: trailers.memory, fileEdits: trailers.fileEdits, todos: trailers.todos, locations: trailers.locations, passageSearch: trailers.passageSearch, categorySearch: trailers.categorySearch };
+  // The bubble names only what landed (#71 H7): each kind from its own settlement, the counts the outcomes record
+  // carries, never the frames found. Whether the host writes the line at all still reads the frames found above.
+  const kinds = {
+    goTo: !!(goTo?.target || goTo?.savedTarget),
+    goToSaved: !!goTo?.savedTarget,
+    highlights: keepsHighlights,
+    memory: memory.proposals.length > 0,
+    fileEdits: fileEdits.proposals.length > 0,
+    todos: (todos.commit?.rows.length ?? 0) > 0,
+    locations: locations.card !== undefined,
+    passageSearch: passageSearch.card !== undefined,
+    categorySearch: categorySearch.card !== undefined
+  };
+  const landedAny = kinds.goTo || kinds.highlights || kinds.memory || kinds.fileEdits || kinds.todos || kinds.locations
+    || kinds.passageSearch || kinds.categorySearch;
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
   const hostLine = hostWritesDisplay && widgetRecommendation.outcome === 'absent';
   const reaction = controls.reaction && {
     reaction: kept,
-    only: hostLine && !trailers.memory && !trailers.fileEdits && !trailers.todos && !trailers.locations && !trailers.passageSearch && !trailers.categorySearch && !keepsHighlights,
+    only: hostLine && !landedAny,
     ...(hostLine ? { unlandedContent: workshopTrailersOnlyReplyLine(kinds) } : {}),
     outcome: (outcome: WorkshopPersonaReactionOutcome) => input.log(outcome === 'added'
       ? `Persona reaction kept (reaction=${kept}; ${label})`
@@ -377,6 +402,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       fileEdits: { proposals: fileEdits.proposals, drops: fileEdits.drops },
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
+      goTo: goTo && { kept: goTo.target || goTo.savedTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
@@ -387,7 +413,9 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     result.serviceTiers,
     result.inferenceCalls,
     hostWritesDisplay ? undefined : parts.replyPartStarts,
-    { request: categorySearch.card, delivery: input.categorySearchDelivery }
+    { request: categorySearch.card, delivery: input.categorySearchDelivery },
+    goTo?.target,
+    goTo?.savedTarget
   );
   if (!turn) {
     if (input.createsRetainedConversation && result.conversationId) {
@@ -398,6 +426,14 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       `Discarded zombie completion: ${requestId} (${label}) — session was reset or the run preempted mid-stream`
     );
     return undefined;
+  }
+  // What a Try again needs, in the reply's own commit (ADR 2026-12-04 D4, D5): the dropped frames' text, host-only.
+  const droppedFrames = workshopDroppedTrailerFrames(result.content, controls.trailerFrames, turn.trailerOutcomes);
+  turn = (droppedFrames && session.recordDroppedTrailerFrames(turn.id, droppedFrames)) || turn;
+  turn = (input.trailerRetryAnswer
+    && session.recordTrailerRetryAnswer(turn.id, { sourceTurnId: input.trailerRetryAnswer.sourceTurnId, trailersOnly: hostWritesDisplay })) || turn;
+  if (turn.trailerOutcomes?.goTo) {
+    input.log(`Workshop go-to message: ${JSON.stringify(turn.trailerOutcomes.goTo)}`);
   }
   if (controls.highlights && (turn.participant === 'host' || turn.participant === 'guest')) {
     const counts = displayCommittedWorkshopHighlights(turn, controls.highlights, highlightChoice);

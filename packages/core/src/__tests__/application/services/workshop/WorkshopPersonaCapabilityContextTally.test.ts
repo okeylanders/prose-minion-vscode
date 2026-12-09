@@ -5,6 +5,7 @@
  * and a `<project-memory-update>` note after. The messages are byte for byte
  * what they were without a recorder. *Alice*, with made-up ids.
  */
+import { measurePersona } from './measure/workshopMeasurePersonaFixture';
 import { unavailableHelpReference } from '@/__tests__/application/services/workshop/help/unavailableHelpReference';
 import { unavailableProjectLocations } from '@/__tests__/application/services/workshop/locations/unavailableProjectLocations';
 import { unavailableFileHistory } from '@/__tests__/application/services/workshop/history/unavailableFileHistory';
@@ -57,6 +58,24 @@ const frameOf = (message: string, name: string): string =>
   new RegExp(`<${name}[ >][\\s\\S]*?</${name}>`).exec(message)![0];
 
 describe('WorkshopPersonaCapability context tally (ADR 2026-11-18 D6)', () => {
+  it.each([{ capability: 'measure.frequency' }, { capability: 'measure.cadence' }] as const)('tallies only the admitted $capability frame, including escaping and metadata, without a Read in row', async operation => {
+    const { capability, run, tally } = measurePersona({ excerpt: 'Alice & the Hare.' });
+    run.mockResolvedValue({ kind: 'rows', sources: 1, omitted: 0, rows: ['<Alice & the Hare>'] });
+    const prepare = () => capability.prepareEvidence({ ...operation, scopes: [{ kind: 'excerpt' }] });
+    const refused = await prepare();
+    expect(tally.snapshot()).toEqual({});
+    expect(refused.settle('The measurement was withheld.').deliveredSources).toEqual([]);
+    expect(tally.snapshot()).toEqual({});
+
+    const admitted = await prepare();
+    expect(tally.snapshot()).toEqual({});
+    const delivered = admitted.settle();
+    expect(delivered.evidence).toContain('&lt;Alice &amp; the Hare&gt;');
+    expect(delivered.evidence).toContain('<metadata>');
+    expect(delivered.deliveredSources).toEqual([]);
+    expect(tally.snapshot()).toEqual({ 'requested.measure': estimateTextTokens(delivered.evidence) });
+  });
+
   it('tallies the contract and the memory block, writing the same first message', async () => {
     const plainHost = libraryHost();
     plainHost.put(writerMemory());

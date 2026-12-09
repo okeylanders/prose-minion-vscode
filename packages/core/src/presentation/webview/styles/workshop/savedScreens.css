@@ -1,0 +1,176 @@
+/* The saved-item screen (ADR 2026-12-04 D9, D10; #68's and #69's approved
+   designs): the tab row every tab shares, the filter chips the To-dos and
+   Reactions tabs share, and the Reactions tab's own rules. Plain CSS on the
+   frame's tokens; nothing above the Chromium 114 floor. */
+
+/* The tab row under each tab's description: Bookmarks · To-dos · Reactions. */
+[data-pm-surface="workshop"] .pm-ws-marks-tabs {
+  display: inline-flex;
+  padding: 2px;
+  margin-top: 10px;
+  border-radius: var(--pm-r-input);
+  background: var(--pm-surface-2);
+}
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--pm-r-button);
+  background: transparent;
+  color: var(--pm-muted);
+  font: 600 12px var(--pm-sans);
+  padding: 7px 12px;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button[aria-selected="true"] {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+
+/* A filter: its label, then chips (a radio group, or toggles). */
+[data-pm-surface="workshop"] .pm-ws-marks-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter > span {
+  color: var(--pm-faint);
+  font: 9.5px var(--pm-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+  font: 600 11.5px var(--pm-sans);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-checked="true"],
+[data-pm-surface="workshop"] .pm-ws-marks-filter button[aria-pressed="true"] {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text);
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button small {
+  font: 11px var(--pm-mono);
+  color: inherit;
+  opacity: 0.8;
+}
+[data-pm-surface="workshop"] .pm-ws-marks-filter button:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-marks-tabs button:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+
+/* The Reactions tab: two filter rows sharing one label column. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters {
+  display: grid;
+  gap: 7px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-filters > .pm-ws-marks-filter > span {
+  min-width: 62px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-glyph {
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* A row: the first reaction's glyph in the tile, the message's opening as its title. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  font-size: 19px;
+  line-height: 1;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-mark small {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 16px;
+  padding: 1px 4px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface);
+  color: var(--pm-text-2);
+  font: 600 9.5px var(--pm-mono);
+  text-align: center;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-modal .pm-ws-session-row-title {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-modal .pm-ws-session-row-title strong {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Who reacted, and with what: the thread's own cluster, read-only here. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 1px 9px 1px 7px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface-2);
+  color: var(--pm-muted);
+  font: 11px var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who > .pm-ws-reactscreen-who-writer {
+  border-color: var(--pm-accent-lo);
+  background: var(--pm-accent-soft);
+  color: var(--pm-text-2);
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-who i {
+  font-style: normal;
+  font-size: 14px;
+  line-height: 1;
+}
+[data-pm-surface="workshop"] .pm-ws-reactscreen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+@media (max-width: 800px) {
+  [data-pm-surface="workshop"] .pm-ws-reactscreen-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* The preview's line under its heading: who reacted, and the part reacted to. */
+[data-pm-surface="workshop"] .pm-ws-reactscreen-preview-who {
+  margin-top: 6px;
+  color: var(--pm-text-2);
+  font-size: 12px;
+}

@@ -1119,3 +1119,136 @@ a held card instead of vanishing. The writer is the one it is about, and
 still isn't told what became of its notes. That is a separate question
 (a host line on the persona's next turn), which this addendum leaves open.
 
+
+## Addendum 2026-12-04: the rewrite stages inside its claim
+
+**Status:** Proposed (2026-12-04). Its slices are merged into the epic
+(#388, #391), and the release review approved it on PR #396. Like this ADR
+itself, it is Accepted after the live pass, whose three checks are in the
+epic's `live-pass.md`. The stored-file rewrite fence
+([epic](../../.todo/epics/epic-stored-file-rewrite-fence-2026-12-04/README.md),
+[runway](../../.todo/epics/epic-stored-file-rewrite-fence-2026-12-04/runway.md);
+closes [the tech-debt note](../../.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md)).
+It amends D10's shared rewrite, which this ADR owns. The Lightbox's D12
+(ADR 2026-10-19) points here.
+
+**Context.** `commitStoredFileRewrite` staged its new bytes beside the
+file, checked that its claim still stood, then published with a separate
+rename. Nothing tied the staged file to the claim. A writer paused past the
+lease (`STORED_FILE_CLAIM_LEASE_MS`), after the check and before the
+publish, kept its staged file after another window recovered the claim.
+Witnesses against that code confirmed it for boards and memory alike:
+
+- **after the other window deleted the file,** the paused writer reported
+  `replaced` and the file came back;
+- **when the paused writer resumed inside the other window's own claim,**
+  its stale bytes took the saved name. The other window's publish then
+  failed, and its claimed bytes went to a fallback name: a second board
+  file, or a second file holding the same memory id.
+
+The pinned list was never exposed: it stages inside its own lock
+(PR #204 F-01).
+
+**Decision.**
+
+- **A rewrite stages inside its claim's staging directory.** It mints its
+  staging id and then its claim id, in the order it always has. It writes
+  `.<name>.staging-<claim id>/.<name>.tmp-<staging id>`, a fresh name per
+  write, then claims `<name>`, and publishes from there.
+  - The claim is unchanged: a file, `.<name>.claim-<ms>-<claim id>`, with
+    the same age, settling and leftover rules.
+  - An uncontested rewrite still makes two renames, claim and publish.
+  - The rewrite clears its staging directory before it gives its claim
+    back or drops it.
+- **One rule for `StoredFileClaims`: no one but its writer moves or removes
+  a claim without first removing that claim's staging directory, and
+  confirming it is gone.** This covers putting an abandoned claim back,
+  removing a leftover, setting bytes aside, and a delete's retiring of other
+  claims. A directory that is not there counts as gone.
+  - A claim whose staging can't be cleared stays where it is, and its file
+    reads `busy`.
+  - Settling deletes the directory by the name derived from the claim. It
+    adds no folder read on the common path.
+  - **Gone** means the delete succeeded, or its error confirms the path
+    missing. Otherwise the directory is listed, and it is gone only when it
+    holds nothing. If it can't be listed, it is gone only when its `stat`
+    confirms it missing too. Any other outcome is unknown: the claim stays,
+    and the file reads `busy` (PR #396, P3-1 and the re-review).
+  - **Confirmed missing** is `isConfirmedMissingPathError`: the message
+    classifier's words, or a host's not-found code. That is Node's `ENOENT`,
+    or the `FileNotFound` on VS Code's `FileSystemError`, whose messages
+    ("Unable to delete nonexistent file", "Unable to resolve nonexistent
+    file") the classifier doesn't know.
+- **Why it fences.** A rename resolves its source when it runs. A writer
+  stages before it claims, so once a recovery has cleared the staging, the
+  writer never writes there again, and its publish finds no source.
+  - A stalled publish lands only before any recovery has cleared its
+    staging. Then its own claim still empties the saved name, so it commits
+    over exactly the bytes it read and checked, as the claim's holder.
+  - Every recovery clears before it moves the claim. So the publish can
+    never land after another window has acted on the file.
+  - The runway's table walks every step.
+- **A new outcome, `lost`:** the claim was taken back while the rewrite
+  waited. It is returned at the claim check, or at a publish that finds its
+  staging gone. Nothing was written.
+  - The rewrite reads the saved file once more and reports whether it
+    still holds the bytes it read (`changed`).
+  - Both stores answer `busy` when it changed: deleted, held or rewritten
+    by another window. That is their existing word for "another window is
+    changing this". Unchanged, they answer `failed`, as they do today when
+    a recovery alone put the claim back.
+  - A paused writer never reports success.
+  - The log line is the existing "… was not rewritten: its claim was taken
+    back while the rewrite waited."
+- **The pinned list keeps its own fence.** It passes `stagingPath` inside
+  its lock, so the claim's staging directory is not used. It maps `lost` as
+  it maps a failed commit now, by its lock: `io` while it holds the lock,
+  else `lost`. Its behavior and tests are unchanged.
+- **Deletes are unchanged.** A delete publishes nothing. A delete paused
+  past the lease can only remove its own claim's path, which a recovery has
+  already moved.
+
+**Alternatives.**
+
+- *A per-file lock, as the pinned list and named sessions have.* The
+  tech-debt note's recommendation. Rejected:
+  - It fences only if every successor takes the lock before its claim
+    empties the saved name. So every rewrite and delete would hold it from
+    before staging.
+  - Rewrites would serialize. That breaks "a rewrite that read before
+    another window's commit reads again, and the last to commit keeps both
+    changes" (`ProjectMemoryStoreRaces.test.ts`).
+  - It adds a directory and two renames to every uncontested rewrite.
+- *The claim as a directory* holding both the claimed and the staged
+  bytes. Rejected:
+  - It changes the claim on disk, and an older build's recovery would
+    rename the directory into the saved name.
+  - It changes every claim test, and fences no better.
+
+**Stated limits.**
+
+- An older build in another window stages beside the file and recovers
+  claims without clearing staging. The fence holds between windows on this
+  build or later.
+- A crash between staging and claiming leaves a staging directory with no
+  claim, as a crash leaves a `.tmp-` file today. Listings skip both.
+
+**Witnesses.** `LightboxBoardStalledWriterFence.test.ts` and
+`ProjectMemoryStalledWriterFence.test.ts`. In each, window A is held with
+promises at the rename that publishes, past its claim check. Window B's
+clock is past the lease.
+
+- B recovers and deletes: the file stays deleted, and A is `busy`.
+- B recovers and rewrites: B's bytes stand, and A is `busy`.
+- B is held at its own publish while A resumes: A lands nothing, and B
+  commits.
+- B only recovers: A `failed`, and the file stands as read.
+- For boards, the recovery's own order: held between clearing and putting
+  back, and held before clearing.
+- For memory, a staging that can't be cleared leaves the claim and reads
+  `busy` until it can. That includes one whose delete and listing are both
+  refused while it still stats, or whose `stat` fails with EACCES or EIO.
+  A missing directory reported in a provider's own words or code still
+  counts as gone.
+
+Every existing claim, rewrite, delete and recovery test passes unchanged.

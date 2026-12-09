@@ -71,6 +71,18 @@ describe('buildWorkshopContextBreakdown (ADR 2026-11-18)', () => {
     expect(JSON.stringify(breakdown)).not.toContain('999');
   });
 
+  it('counts measurement frames once in Requested content alongside independently attributed file reads', () => {
+    const tallied = measure({ tally: [
+      { messageIndex: 0, pieces: { 'requested.measure': 45 } },
+      { messageIndex: 2, pieces: { 'requested.measure': 70 } }
+    ] });
+    const breakdown = buildWorkshopContextBreakdown(tallied, [row({ promptTokensDelta: 200 })]);
+    expect(part(breakdown, 'requested')).toEqual({
+      part: 'requested', measure: 'mixed', tokens: 315,
+      pieces: [{ name: 'Measurement results', tokens: 115, count: 2 }, { name: 'Files (1)', tokens: 200 }]
+    });
+  });
+
   it('an apportioned delta keeps its number but is an estimate, alone or beside an exact row (PR #285 F-03)', () => {
     const apportioned = (kind: ContextSourceEntry['kind'], label: string) =>
       row({ kind, label, promptTokensDelta: 49, isEstimate: true });

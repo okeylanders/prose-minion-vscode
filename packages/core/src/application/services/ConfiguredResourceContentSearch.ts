@@ -33,7 +33,9 @@ export type ConfiguredResourceSearchCatalog = Pick<WorkshopContextIntakeCatalog,
 export async function searchConfiguredResourceContent(
   catalog: ConfiguredResourceSearchCatalog,
   candidates: readonly ContextResourceSummary[],
-  rawQuery: string
+  rawQuery: string,
+  /** A caller with stricter file admission can use its own checked read. Its attempted bytes are charged even on refusal. */
+  readText?: (candidate: ContextResourceSummary, maximumBytes: number) => Promise<string | undefined>
 ): Promise<ConfiguredResourceSearchResults | undefined> {
   const trimmed = rawQuery.trim();
   if (trimmed.length === 0) {
@@ -57,21 +59,20 @@ export async function searchConfiguredResourceContent(
       bounded = true;
       continue;
     }
-    const loaded = await catalog.load(
-      { group: candidate.group, path: candidate.path },
-      {
-        maxBytes: Math.min(
-          budgets.searchFileBytes,
-          budgets.searchTotalBytes - bytesScanned
-        ),
-        maxWords: Number.MAX_SAFE_INTEGER
-      }
-    );
-    if (loaded.kind !== 'loaded') {
-      continue;
+    const maxBytes = Math.min(budgets.searchFileBytes, budgets.searchTotalBytes - bytesScanned);
+    let text: string | undefined;
+    if (readText) {
+      bytesScanned += candidate.sizeBytes;
+      text = await readText(candidate, Math.min(candidate.sizeBytes, maxBytes));
+    } else {
+      const loaded = await catalog.load(
+        { group: candidate.group, path: candidate.path }, { maxBytes, maxWords: Number.MAX_SAFE_INTEGER }
+      );
+      if (loaded.kind !== 'loaded') { continue; }
+      bytesScanned += candidate.sizeBytes;
+      text = loaded.resource.text;
     }
-    bytesScanned += candidate.sizeBytes;
-    if (loaded.resource.text.toLowerCase().includes(query)) {
+    if (text?.toLowerCase().includes(query)) {
       matches.push({ group: candidate.group, path: candidate.path });
     }
   }

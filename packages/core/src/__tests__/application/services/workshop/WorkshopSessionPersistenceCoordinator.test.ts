@@ -188,7 +188,9 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
       renameNamed: jest.fn(),
       duplicateNamed: jest.fn(),
       deleteNamed: jest.fn(),
-      resolveRevealPath: jest.fn()
+      resolveRevealPath: jest.fn(),
+      classifyRoomContents: jest.fn(async () => 'unsaved'),
+      keepClosedRoom: jest.fn(async () => 'kept-room')
     } as unknown as jest.Mocked<WorkshopSessionStore>;
     log = {
       appendLine: jest.fn(),
@@ -273,8 +275,7 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
     branch.summary.turnCount = branch.workshop.turns.length;
     named.push(branch);
     const coordinator = createCoordinator();
-    await coordinator.initialize();
-    await coordinator.openNamed(branch.sessionId, undefined, 'new-branch');
+    await coordinator.installBranch(branch);
     const candidates = [{ turnId: reply.id, source: file, count: 1 }];
     expect(session.readHighlightPromptCandidates()).toEqual(candidates);
     expect(coordinator.takeHighlightRestoreOpening()).toBeUndefined();
@@ -972,7 +973,7 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
 
     const result = await coordinator.list('matched');
 
-    expect(store.list).toHaveBeenCalledWith('matched', undefined);
+    expect(store.list).toHaveBeenCalledWith('matched', undefined, undefined);
     expect(store.readCurrent).not.toHaveBeenCalled();
     expect(result.current).toMatchObject({
       sessionId: 'filtered-current',
@@ -1107,7 +1108,7 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
     });
   });
 
-  it.each(['reopen', 'new-branch'] as const)('rolls back a failed %s promotion without retiring old history', async purpose => {
+  it('rolls back a failed named promotion without retiring old history', async () => {
     const coordinator = createCoordinator();
     await coordinator.initialize();
     await coordinator.flush();
@@ -1118,7 +1119,7 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
     named.push(persistedSession('other-room', 'Other room', 'A different room.'));
     store.writeCurrent.mockRejectedValueOnce(new Error('promotion failed'));
 
-    await expect(coordinator.openNamed('other-room', undefined, purpose)).rejects.toThrow('promotion failed');
+    await expect(coordinator.openNamed('other-room')).rejects.toThrow('promotion failed');
     expect(coordinator.takeHighlightRestoreOpening()).toBeUndefined();
 
     expect(session.getExcerpt()?.text).toBe('The live room.');

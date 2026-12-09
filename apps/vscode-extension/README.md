@@ -24,72 +24,87 @@
 
 ---
 
-## What's new in v2.17.0 — Workshop tabs, model controls, and editor highlights
+## What's new in v2.18.0 — Cadence, persona measures, and a Workshop that keeps track
 
-### Work in several Workshop tabs
+### Hear how a passage moves
 
-Keep two chapters and two conversations side by side. In the sidebar, **Workshop** opens your main room or brings its tab forward. Once a Workshop tab is open, **+** opens another room with its own excerpt, host, history, and reply in progress. You can send or stop in one room while the other keeps working.
+Open **Metrics → Cadence**, choose **Selection** or **Active File**, and press **Measure**. Prose Minion counts syllables and maps stress on your machine, for free. Each sentence shows its beats, how it ends, and where it pauses. Switch on overlays for sags, consonant pileups, breaths, and twin sentences. Jump from a sentence to the editor, and correct a word's stress once for the whole project.
 
-The arrow beside **+** lists your recent saved sessions and any closed rooms that still hold unsaved work. **Reopen Closed Workshop Room…** in the Command Palette lists those rooms too. Opening a saved session that already has a tab brings that tab forward. **Branch from here** opens the saved branch in a new tab, so the original conversation stays where it was. Before you send a selection or a Lightbox tile to the Workshop, focus the tab that should receive it.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-tabs.png" alt="Top: the sidebar’s Workshop button with + and an arrow beside it. The open menu lists three recent saved sessions, one unsaved room, and Manage. Bottom: two Workshop tabs side by side. Jill discusses chapter one in the first, and Dev discusses chapter two in the second. The tab strip is drawn for the illustration and the conversations are demo content." width="100%"/>
-</p>
-
-### Pin a model, and see what a reply cost
-
-**Choose the model for this room.** Open the model chip in the Workshop header. Under the selected model, **Speed & price** offers Economy, Standard, or Fast where the model's providers support them, and shows how each compares with Standard. **Reasoning** shows the levels the model accepts. The picker remembers both choices for each model and tool. Choose **Pin** to keep the model, speed, and reasoning with this session when you save, reopen, rewind, or branch. Rooms without a pin keep following your Workshop setting.
-
-**Read the cost on the reply.** A reply's usage line shows the speed tier OpenRouter served, the cost it billed, and how much of the prompt was read fresh or from cache. Hover the line to see each call. The total appears only when OpenRouter reports a cost for every call. If Economy capacity is busy, a request can retry at Standard, and the reply says so. Below the composer, a clock estimates how long the cache stays warm, beside **Tokens Processed**, the prompt and completion tokens reported across this VS Code window, and your OpenRouter balance.
+**Listen** shows an estimated price, then asks a model whether the rhythm serves the moment. Cadence checks each claim against the measured sentences before it shows it. **Scansion Report** measures the passage before any model call, opens with a **Quick Diagnostic**, and ends with a measured table. It is also under **Craft & Voice → Scansion** in Writing Tools and in the Workshop's **Tools** picker. Listen and the report each make one model call.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-model-controls.png" alt="Top: the model picker with Gemini 4 Neon selected, Speed & price set to Economy beside Standard and Fast, and Reasoning set to Low. Under it, the Workshop header reads Gemini 4 Neon, Economy, Pinned. Bottom: Jill’s reply with its usage line open to a table of two calls, with each call’s tier, fresh and cached tokens, and cost, above the composer’s cache clock, Tokens Processed, and OpenRouter balance. The model card’s prices come from the OpenRouter catalog. The usage and cost figures are demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/cadence-measure-listen.png" alt="Left: the Cadence tab after measuring seven lines of tea-party.md, with Measure again, Listen, and Scansion Report, a key of overlays, and three sentences with stress marks under each word. Right: a Listen reading of four claims. One works against the moment and offers one way the sentence could go, with its measured beats. The passage and the reading are demo content." width="100%"/>
 </p>
 
-### Highlight a draft from the Workshop
+### Ask a persona to measure your prose
 
-With a file as your excerpt, ask a persona to “highlight where Alice stops to think, and leave a note on each.” A persona can also propose a set when marking passages would help with what you're discussing. Workshop asks before anything is drawn. **Apply highlights** keeps the set with the reply and, when the file is open, marks the passages in your editor. Each mark carries its note, and the **Problems** panel lists them. Highlights never change your text.
-
-**Show** on a saved reply opens the file and redraws its set, and **Clear** removes its marks. Sets from different replies can sit together, and **Prose Minion: Clear All Workshop Highlights** removes them all. When you reopen a saved conversation, Workshop can offer to restore the sets you kept.
-
-**Ask about the marks on a file.** A host or guest can read the current Problems for the excerpt's file or a configured project file. That includes Workshop highlights from another tab, Proofread and Craft Flags marks, and marks from other extensions.
+Ask a host or guest how often you use a word, where your sentences run long, or whether lines end on the same beat. Personas can run prose statistics, style flags, word frequency, word search, and cadence on the excerpt, Selected Text, your configured groups, and files in them. These measures run on your machine, with no separate model call. A card in the thread names the measure, and opening it shows the counts the persona answered from.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-highlights.png" alt="Top: a dialog asks Apply Jill’s highlights? for four highlights in chapter one, with Skip and Apply highlights. Bottom: the chapter in the editor with underlined passages and one note open, above Jill’s reply, whose footer names the set with Show and Clear. The editor panel is an illustration drawn with VS Code’s editor component, and the conversation is demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/workshop-persona-measures.png" alt="The writer asks how often suddenly appears in the first two chapters. A Prose Measures card for a Word search requested by Jill lists four occurrences in chapter one, each with its line and the words around it. Jill’s reply names the pair that sits three words apart. The chapters are from Alice’s Adventures in Wonderland, the counts are the measure’s own, and the reply is demo content." width="100%"/>
 </p>
 
-### Ask a persona for a Category Search
+### Sessions get a name and a summary
 
-Ask a host or guest which words carry a category, such as verbs that convey hesitation. The persona proposes a Category Search of the excerpt, your configured groups, or files in them. Its card shows where it will look, the options, the planned calls, and an estimated price. Nothing runs until you choose **Run**. The Category Search model picks candidate terms, and Prose Minion counts them in your text.
-
-A complete search can go straight back to the persona for a reply, which is a separate model request. If you stop the search or a batch fails, choose **Send partial results**, read everything in **Open report**, or **Discard**. Each Workshop room runs one paid search at a time.
+**Save session** starts with a name built from the excerpt's file, the host persona, and the day the room started, such as `alice-ch3.md - Jill - Nov 4, 2026`. In an unnamed room, the helper can suggest a few words for the middle and draft **Topics discussed**. It never replaces what you typed. **Changes performed** lists the session's file edits, to-dos, notes, and searches from its own records. Session browser search matches summaries, and personas see them when they look through past sessions.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-category-search.png" alt="Top: Jill proposes a Category Search for verbs that convey hesitation in two chapters. Her card shows the options, four calls, an estimated price, Run, and Cancel. Bottom: the stopped search reports nine matching terms from three of four calls and offers Send partial results to Jill, Open report, and Discard. The search is demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/workshop-session-summary.png" alt="The Save session sheet: a session name suggested by the helper with Undo beside it, a Topics discussed box drafted by the helper with Draft again, and Changes performed listing two file edits, to-dos, memory notes, and a passage search. The session is demo content." width="100%"/>
 </p>
 
-### Attach a long paste, and react to part of a reply
+### One screen for to-dos, reactions, and bookmarks
 
-**Paste without flooding the composer.** Paste 500 characters or more and the text becomes a **Pasted text** pill above the composer, leaving your draft as you typed it. Click the pill to read or edit it, put its text into the message at the cursor, or send it on its own. Click an attachment on a sent message to read the text that went with it.
-
-**React to the part you mean.** A persona can answer distinct points in separate bubbles, each with its own reaction button. Copy, Bookmark, Rewind, and Branch still act on the whole reply. Messages show their time, and your preferred name when you have set one. Transcript exports include visible reactions.
+**Sessions → To-dos…** lists every to-do in this conversation and your saved sessions, with **Complete**, **Dismiss**, **Reopen**, and **Undo**. **Sessions → Reactions…** lists every message with a reaction, filtered by reaction and by who reacted. Bookmarks, To-dos, and Reactions share one screen with a tab for each. **Open at message** opens a saved session in the tab that already has it, or in a new tab. Personas can list reacted messages too.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-message-details.png" alt="Top: the Workshop composer with a Pasted text pill of 742 words above a typed question. Bottom: Jill’s reply in three bubbles. The second carries a heart reaction, and each bubble has its own reaction button. The conversation is demo content." width="100%"/>
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/workshop-saved-screens.png" alt="Top: the To-dos screen with tabs for Bookmarks, To-dos, and Reactions. Two open to-dos from this conversation and two from a saved session each offer Complete and Dismiss. Bottom: the Reactions tab with a row of reaction filters, a By row for Anyone, You, or A persona, and three reacted messages. The to-dos and messages are demo content." width="100%"/>
 </p>
 
-**New default models.** Where you haven't chosen a model, the Assistant and Conversation Widgets use Claude Sonnet 5.5, the Dictionary uses Claude Haiku 5.5, and Context uses GPT-6.2 Sol. Your own selections stay in place. Sonnet 5.5 and GPT-6.2 Sol always reason, which can add response time and tokens.
+### See a request that didn't go through
 
-**Craft Flags reasons when the model can.** Choose Light, Standard, or Deep. The cost estimate you confirm includes the reasoning budget.
+When a persona's search, suggested edit, memory note, to-do change, link, or highlights can't be used, a warning under the reply says what kind of request it was and why. Press **Dismiss** to remove it, or **Try again** on the latest reply to ask the persona to send the request again. For a passage or category search, the helper can suggest a corrected request. It sees only the request's shape, and Prose Minion checks the correction before the persona sees it. Turn the helper's part off with **Workshop › Tool Call Repair**.
 
-**Passage Search in the sidebar** uses the same scope layout as Category Search, with its own model picker and a progress bar that shows when a search is stopping.
+**Open a saved session a persona points to.** A persona can link to a session or a message it found in its search results. The link under the reply opens it in a new tab, or brings forward the tab that already has it.
 
-**Rooms keep hold of your work.** A message stays with the room you sent it from. If that room is replaced before the send is accepted, the text returns to the composer. If two VS Code windows write the same room checkpoint, Workshop keeps the second window's edits in a separate recovery session when it can.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/workshop-request-warning.png" alt="Top: under Jill’s reply, a warning reads Jill’s passage search couldn’t run: it named a group that isn’t one of your context groups, with Try again and Dismiss. Bottom: Jill answers a question about an earlier decision, and a link under her reply opens the saved session in a new tab at this message. The conversations are demo content." width="100%"/>
+</p>
 
-**Sharing Workshop sessions?** v2.17.0 opens existing sessions. A session saved with a model pin, reply cost details, a reply in parts, a Category Search, highlights, a File Problems read, or pasted text may need v2.17.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
+### Find a message, and see what was searched
+
+Press **Ctrl+F** (**⌘F** on macOS) in a Workshop tab to find a message anywhere in the open conversation, including earlier turns. You can also ask a persona to find a message in this conversation, or in this conversation and your saved sessions, then choose a result to go to it. On the **Material** tab, **Searched** under **Read in** lists the passage, category, and session searches personas ran in this conversation. Press a row to go to its card.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/workshop-find-searched.png" alt="Left: the Find in chat bar above the thread with watch typed in it, reading 2 of 5 results, and the word marked in two messages. Right: the Searched list under Read in, with a Passage Search, a session search, and a Category Search, each with what it found, when, and who ran it. The conversation and searches are demo content." width="100%"/>
+</p>
+
+### Give the Assistant a whole file
+
+In the sidebar's Assistant, **Choose file** beside **Paste** browses your configured project folders, or any text file in the workspace, and takes the whole file as the excerpt. When pasted text matches a place in your Chapters or Manuscript files, the Assistant adds that file and its lines to the source line. If several places match, **Choose…** lists them. The search runs on your machine.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/6e8719d55021e9d03a4208cb56db4b37ed3b7c5e/screenshots/readme/assistant-excerpt-file.png" alt="The Assistant’s excerpt box with Choose file beside the paste button. The source line reads chapters/alice-ch1.md, line 9, found, above a pasted sentence from Alice’s Adventures in Wonderland." width="100%"/>
+</p>
+
+**Opening a saved session never loses an unsaved room.** An Open from **Sessions**, the session browser, or the Bookmarks, To-dos, or Reactions tab replaces the room only when there is nothing to lose. Otherwise the session opens in the tab that already has it, or in a new tab. A room that ever has to give way is kept under **Unsaved Sessions** first.
+
+**Branch into a new tab from any room.** **Branch from here** works in saved and unsaved rooms, and Rewind's and Edit's confirmations offer **Branch in new tab instead**.
+
+**More Workshop conveniences.** **Remove all** clears a new room's context files. Personas can highlight passages in any configured file. Gesture Playground can skip the Gesture Dictionary for faster alternatives. The composer shows its newline shortcut, and a **Pasted text** attachment can hold up to 20,000 words.
+
+**Use your OpenAI or Claude account.** The bundled help explains how OpenRouter's Bring Your Own Key settings bill OpenAI or Anthropic models to your own account. Ask a persona about it.
+
+**Passage Search** retries a rate-limited read, names the files a partial search missed and why, and offers **Retry failed reads** for just those parts.
+
+**New models.** GLM 5.4, MiniMax M4, and Amazon Ergo join the model pickers as opt-in choices.
+
+**Sharing Workshop sessions?** v2.18.0 opens existing sessions. A session saved with a summary, a persona's measurement, a reaction list, a persona's link to a message or saved session, or a dismissed or retried request warning may need v2.18.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
+
+**What calls a model.** Cadence **Measure** and personas' measures run locally. **Listen** and the Scansion Report each make one model call. Session name and topic suggestions and request corrections each make a small call on the helper model. Turn those off with **Workshop › Helper Drafts** and **Workshop › Tool Call Repair**.
 
 ### Earlier releases
 
+- **v2.17.0 — Workshop tabs, model controls, and editor highlights.** Several Workshop tabs, a model pinned to a session with speed and reasoning, reply costs, highlights in the editor, persona Category Search, and pasted-text pills. [See the Workshop](#work-in-several-workshop-tabs).
 - **v2.16.0 — Passage Search and Workshop persona tools.** Find moments across a manuscript, close to-dos with a persona, compare a draft with its Git history, and set up context paths from your folders. [See Passage Search](#find-a-gesture-across-a-manuscript) and [the Workshop](#ask-a-persona-to-find-the-passages).
 - **v2.15.0 — A clearer view of long conversations.** See how a persona uses its context, load earlier turns, attach files with `@`, tune Project Memory, and ask about Prose Minion or a lens. [See the Workshop](#see-what-fills-a-personas-context).
 - **v2.14.1 — Workshop reply fix.** Fixed cases where a persona using web research could return a blank reply after trying to use a Workshop tool.
@@ -323,6 +338,58 @@ Ask “What changed in the ending since the last commit?” In a trusted Git wor
 
 **Synced or shared projects:** update Prose Minion on every machine together. Sessions saved by a newer version may not open in an older one.
 
+### Work in several Workshop tabs
+
+Keep two chapters and two conversations side by side. In the sidebar, **Workshop** opens your main room or brings its tab forward. Once a Workshop tab is open, **+** opens another room with its own excerpt, host, history, and reply in progress. You can send or stop in one room while the other keeps working.
+
+The arrow beside **+** lists your recent saved sessions and any closed rooms that still hold unsaved work. **Reopen Closed Workshop Room…** in the Command Palette lists those rooms too. Opening a saved session that already has a tab brings that tab forward. **Branch from here** opens the saved branch in a new tab, so the original conversation stays where it was. Before you send a selection or a Lightbox tile to the Workshop, focus the tab that should receive it.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-tabs.png" alt="Top: the sidebar’s Workshop button with + and an arrow beside it. The open menu lists three recent saved sessions, one unsaved room, and Manage. Bottom: two Workshop tabs side by side. Jill discusses chapter one in the first, and Dev discusses chapter two in the second. The tab strip is drawn for the illustration and the conversations are demo content." width="100%"/>
+</p>
+
+### Pin a model, and see what a reply cost
+
+**Choose the model for this room.** Open the model chip in the Workshop header. Under the selected model, **Speed & price** offers Economy, Standard, or Fast where the model's providers support them, and shows how each compares with Standard. **Reasoning** shows the levels the model accepts. The picker remembers both choices for each model and tool. Choose **Pin** to keep the model, speed, and reasoning with this session when you save, reopen, rewind, or branch. Rooms without a pin keep following your Workshop setting.
+
+**Read the cost on the reply.** A reply's usage line shows the speed tier OpenRouter served, the cost it billed, and how much of the prompt was read fresh or from cache. Hover the line to see each call. The total appears only when OpenRouter reports a cost for every call. If Economy capacity is busy, a request can retry at Standard, and the reply says so. Below the composer, a clock estimates how long the cache stays warm, beside **Tokens Processed**, the prompt and completion tokens reported across this VS Code window, and your OpenRouter balance.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-model-controls.png" alt="Top: the model picker with Gemini 4 Neon selected, Speed & price set to Economy beside Standard and Fast, and Reasoning set to Low. Under it, the Workshop header reads Gemini 4 Neon, Economy, Pinned. Bottom: Jill’s reply with its usage line open to a table of two calls, with each call’s tier, fresh and cached tokens, and cost, above the composer’s cache clock, Tokens Processed, and OpenRouter balance. The model card’s prices come from the OpenRouter catalog. The usage and cost figures are demo content." width="100%"/>
+</p>
+
+### Highlight a draft from the Workshop
+
+With a file as your excerpt, ask a persona to “highlight where Alice stops to think, and leave a note on each.” A persona can also propose a set when marking passages would help with what you're discussing. Workshop asks before anything is drawn. **Apply highlights** keeps the set with the reply and, when the file is open, marks the passages in your editor. Each mark carries its note, and the **Problems** panel lists them. Highlights never change your text.
+
+**Show** on a saved reply opens the file and redraws its set, and **Clear** removes its marks. Sets from different replies can sit together, and **Prose Minion: Clear All Workshop Highlights** removes them all. When you reopen a saved conversation, Workshop can offer to restore the sets you kept.
+
+**Ask about the marks on a file.** A host or guest can read the current Problems for the excerpt's file or a configured project file. That includes Workshop highlights from another tab, Proofread and Craft Flags marks, and marks from other extensions.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-highlights.png" alt="Top: a dialog asks Apply Jill’s highlights? for four highlights in chapter one, with Skip and Apply highlights. Bottom: the chapter in the editor with underlined passages and one note open, above Jill’s reply, whose footer names the set with Show and Clear. The editor panel is an illustration drawn with VS Code’s editor component, and the conversation is demo content." width="100%"/>
+</p>
+
+### Ask a persona for a Category Search
+
+Ask a host or guest which words carry a category, such as verbs that convey hesitation. The persona proposes a Category Search of the excerpt, your configured groups, or files in them. Its card shows where it will look, the options, the planned calls, and an estimated price. Nothing runs until you choose **Run**. The Category Search model picks candidate terms, and Prose Minion counts them in your text.
+
+A complete search can go straight back to the persona for a reply, which is a separate model request. If you stop the search or a batch fails, choose **Send partial results**, read everything in **Open report**, or **Discard**. Each Workshop room runs one paid search at a time.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-category-search.png" alt="Top: Jill proposes a Category Search for verbs that convey hesitation in two chapters. Her card shows the options, four calls, an estimated price, Run, and Cancel. Bottom: the stopped search reports nine matching terms from three of four calls and offers Send partial results to Jill, Open report, and Discard. The search is demo content." width="100%"/>
+</p>
+
+### Attach a long paste, and react to part of a reply
+
+**Paste without flooding the composer.** Paste 500 characters or more and the text becomes a **Pasted text** pill above the composer, leaving your draft as you typed it. Click the pill to read or edit it, put its text into the message at the cursor, or send it on its own. Click an attachment on a sent message to read the text that went with it.
+
+**React to the part you mean.** A persona can answer distinct points in separate bubbles, each with its own reaction button. Copy, Bookmark, Rewind, and Branch still act on the whole reply. Messages show their time, and your preferred name when you have set one. Transcript exports include visible reactions.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/046c584f65b2dfd92da7e289c1ca49ff5fe24605/screenshots/readme/workshop-message-details.png" alt="Top: the Workshop composer with a Pasted text pill of 742 words above a typed question. Bottom: Jill’s reply in three bubbles. The second carries a heart reaction, and each bubble has its own reaction button. The conversation is demo content." width="100%"/>
+</p>
+
 ---
 
 ## The Lightbox: hold a chapter up to the light
@@ -394,6 +461,8 @@ All offline, no key, no cost — from a single chapter to the whole draft, with 
 <p align="center">
   <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/main/screenshots/readme/metrics-triptych.png" alt="Prose Statistics, Style Flags, and Word Frequency reports side by side" width="100%"/>
 </p>
+
+**Cadence** is the fourth Metrics tool. It counts syllables and maps stress for a selection or the active file, also offline and free. Its **Listen** reading and **Scansion Report** each make one model call. [See Cadence](#hear-how-a-passage-moves).
 
 ---
 

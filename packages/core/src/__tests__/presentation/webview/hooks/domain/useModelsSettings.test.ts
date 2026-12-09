@@ -296,8 +296,8 @@ describe('useModelsSettings', () => {
 
     it('follows until the host says otherwise, since unset is the setting’s default', () => {
       const { result } = renderHook(() => useModelsSettings());
-      expect(result.current.followingModelScopes).toEqual(['lightbox', 'craft', 'helper', 'passageSearch']);
-      expect(result.current.persistedState.followingModelScopes).toEqual(['lightbox', 'craft', 'helper', 'passageSearch']);
+      expect(result.current.followingModelScopes).toEqual(['lightbox', 'craft', 'cadence', 'helper', 'passageSearch']);
+      expect(result.current.persistedState.followingModelScopes).toEqual(['lightbox', 'craft', 'cadence', 'helper', 'passageSearch']);
     });
 
     it('takes which scopes follow from MODEL_DATA, and keeps what it knew when a message omits it', () => {
@@ -312,6 +312,27 @@ describe('useModelsSettings', () => {
 
       act(() => result.current.handleModelData(modelData({ lightbox: WORKSHOP }, ['lightbox', 'assistant', 7]) as never));
       expect(result.current.followingModelScopes).toEqual(['lightbox']);
+    });
+
+    it('hydrates Listen from MODEL_DATA and resets its selection to the current Workshop model', () => {
+      const { result } = renderHook(() => useModelsSettings());
+      expect(result.current.confirmedCadenceModel).toBeUndefined();
+      act(() => result.current.handleModelData(modelData({ assistant: WORKSHOP, cadence: WORKSHOP }, ['cadence']) as never));
+      act(() => result.current.setModelSelection('cadence', 'placeholder/listen-model'));
+      expect(result.current.followingModelScopes).toEqual([]);
+      expect(result.current.modelSelections.cadence).toBe('placeholder/listen-model');
+      expect(result.current.confirmedCadenceModel).toBe(WORKSHOP);
+      act(() => result.current.handleModelData(modelData({ cadence: 'placeholder/listen-model' }, []) as never));
+      expect(result.current.confirmedCadenceModel).toBe('placeholder/listen-model');
+      expect(result.current.persistedState).not.toHaveProperty('confirmedCadenceModel');
+
+      act(() => result.current.followModelSelection('cadence'));
+      expect(result.current.confirmedCadenceModel).toBe('placeholder/listen-model');
+      expect(mockVSCode.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+        type: MessageType.SET_MODEL_SELECTION, payload: { scope: 'cadence', modelId: null }
+      }));
+      expect(result.current.followingModelScopes).toEqual(['cadence']);
+      expect(result.current.modelSelections.cadence).toBe(WORKSHOP);
     });
 
     it('restores which scopes follow from saved state, ignoring anything that is not one', () => {

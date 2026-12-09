@@ -5,7 +5,7 @@ import { unusedBookmarkBrowser, unusedMemoryDrafts, unusedSelectedText } from '@
 import type { FileEditApplyPort } from '@/domain/models/FileEdit';
 import { fakeFileEditApply, fakeFileEditStaging } from '@/__tests__/application/services/workshop/fileEdits/fileEditFixtures';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopHelperPorts } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import { libraryHost } from '@/__tests__/application/services/workshop/memory/projectMemoryLibraryHost';
 import type {
@@ -97,6 +97,7 @@ const widgetRuntime = (
 export interface WorkshopRouteTestHarness {
   session: WorkshopSessionService;
   postMessage: jest.Mock;
+  reserveWorkshopBranch: jest.Mock;
   openWorkshopBranch: jest.Mock;
   log: LogSink;
   service: jest.Mocked<AssistantToolService>;
@@ -121,6 +122,7 @@ export interface WorkshopRouteTestHarness {
     content: string;
   }>;
   resourceProviderFactory: { createProvider: jest.Mock; };
+  groupFiles: ReturnType<typeof groupFilesOver>;
   persistence: jest.Mocked<WorkshopSessionPersistenceCoordinator>;
   /** The open-room instance behind the mock coordinator: `resetSession` replaces it; a test may tell a Rewind or a replacement itself. */
   roomInstance: WorkshopOpenRoomInstance;
@@ -149,7 +151,7 @@ export interface WorkshopRouteTestHarnessOptions {
   /** The Bookmarks screen's recall port over the harness's session; by default every read throws. */
   bookmarkBrowser?: (session: WorkshopSessionService) => WorkshopBookmarkBrowserPort;
   /** The helper's memory drafts (Helper Agent Slice 2); by default drafting is off and the helper is never reached. */
-  memoryDrafts?: WorkshopMemoryDraftPorts;
+  memoryDrafts?: WorkshopHelperPorts;
   /** The session's clock (turn and bookmark times); 1 by default. */
   sessionNow?: () => number;
   /** The aggregate the routes run over, when a test shares it with a real coordinator; a fresh one by default. */
@@ -164,6 +166,14 @@ export interface WorkshopRouteTestHarnessOptions {
   selectedText?: WorkshopSelectedTextSnapshotsPort;
   /** A persona's passage search (ADR 2026-11-20 D20); absent by default, so a card's routes answer `unavailable`. */
   passageSearch?: import('@handlers/domain/workshop/WorkshopPassageSearchHandler').WorkshopPassageSearchPorts;
+  /** A persona's and the To-dos screen's saved-session writes (ADR 2026-11-19 D6); absent by default. */
+  savedSessionTodos?: import('@/application/services/workshop/todos/WorkshopSavedSessionTodos').WorkshopSavedSessionTodos;
+  /** The To-dos screen's pager and the window's open rooms (ADR 2026-12-04 D3, D5); absent by default. */
+  savedScreens?: import('@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts').WorkshopSavedScreenPorts;
+  /** Brings a room's Workshop tab forward (ADR 2026-12-04 D6); absent by default, so no tab can be revealed. */
+  revealWorkshopRoom?: (roomId: string) => boolean;
+  /** The panel's saved-session tab port (ADR 2026-12-04 D13; #74); absent by default, so nothing opens elsewhere. */
+  openSavedWorkshopSession?: import('@handlers/MessageHandlerContracts').WorkshopUiActions['openSavedWorkshopSession'];
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -178,6 +188,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   const retainedHistory = new Map<string, number>();
   const postMessage = jest.fn().mockResolvedValue(undefined);
   const openWorkshopBranch = jest.fn().mockResolvedValue(undefined);
+  const reserveWorkshopBranch = jest.fn(() => ({ open: openWorkshopBranch }));
   const log = { appendLine: jest.fn() } as unknown as LogSink;
   const disposeStatusListener = jest.fn();
   const disposeSessionSaveStatusListener = jest.fn();
@@ -267,6 +278,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       content: 'Echo: sacred breaks into terror.'
     }
   ];
+  const groupFiles = groupFilesOver(() => resourceFiles);
   const resourceProviderFactory = {
     createProvider: jest.fn(async () => ({
       listResources: () => resourceFiles.map(({ content: _content, ...summary }) => summary),
@@ -310,10 +322,12 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       return { attachmentLabels: [] };
     }),
     takeHighlightRestoreOpening: jest.fn(() => undefined),
+    otherNamedSessionOwner: jest.fn(() => undefined),
     openRoomInstance: jest.fn(() => roomInstance.current()),
     onRoomReplaced: jest.fn((listener: Parameters<WorkshopOpenRoomInstance['subscribe']>[0]) => roomInstance.subscribe(listener)),
     rewindTo: jest.fn(),
     openRoomIdentity: jest.fn().mockReturnValue({ sessionId: 'current', title: 'Current Room' }),
+    roomDescription: jest.fn(() => undefined),
     branchFrom: jest.fn(),
     saveNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Saved Room' }),
     list: jest.fn().mockResolvedValue({
@@ -340,6 +354,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       return { restored: true, degradedConversationKeys: [] };
     }),
     renameNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Renamed Room' }),
+    describeNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-1', title: 'Renamed Room', description: { topics: { text: 'The watch.', by: 'writer', turnCount: 2, writtenAt: '2026-11-05T08:00:00.000Z' } } }),
     duplicateNamed: jest.fn().mockResolvedValue({ sessionId: 'saved-2', title: 'Copied Room' }),
     resolveRevealPath: jest.fn().mockResolvedValue(
       '/workspace/prose-minion/sessions/saved-1.json'
@@ -385,7 +400,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       resourceProviderFactory as never,
       fileSystem,
       workspace,
-      groupFilesOver(() => resourceFiles)
+      groupFiles
     ),
     new WorkshopConversationSettingsService(
       session,
@@ -413,15 +428,17 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.fileEditApply ?? fakeFileEditApply(),
     options.memoryDrafts ?? unusedMemoryDrafts(),
     options.selectedText ?? unusedSelectedText(),
-    undefined,
+    options.savedSessionTodos,
+    options.savedScreens,
     undefined,
     options.passageSearch,
-    undefined,
-    openWorkshopBranch,
+    options.revealWorkshopRoom,
+    reserveWorkshopBranch,
     options.workshopHighlights,
     options.readSettingModel,
     options.readModelPreferences,
-    options.prepareModel
+    options.prepareModel,
+    options.openSavedWorkshopSession
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);
@@ -457,6 +474,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
   return {
     session,
     postMessage,
+    reserveWorkshopBranch,
     openWorkshopBranch,
     log,
     service,
@@ -474,6 +492,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     contextSources,
     resourceFiles,
     resourceProviderFactory,
+    groupFiles,
     persistence,
     roomInstance,
     transcriptFiles,

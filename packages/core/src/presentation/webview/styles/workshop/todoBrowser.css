@@ -1,0 +1,131 @@
+/* The To-dos screen (ADR 2026-12-04 D1, D7; the design note's proposed rules):
+   the session browser's rows, read-only, with a status mark, a Show filter of
+   chips, a Details disclosure and the row's own notes. Its own prefix, never
+   the rail's `pm-ws-todo-` (design finding 4). Plain CSS on the frame's
+   tokens; nothing above the Chromium 114 floor. */
+
+/* Show uses the saved-item screen's shared chips (`pm-ws-marks-filter`, savedScreens.css). */
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details-toggle:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-todo-browser-link:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+
+/* A row: the status mark (its shape, never color alone), two lines of the to-do's words. */
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  background: var(--pm-surface-3);
+  color: var(--pm-accent-hi);
+  position: relative;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph[data-status="completed"],
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph[data-status="dismissed"] {
+  color: var(--pm-dim);
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph-bar {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-modal .pm-ws-session-row-title {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-modal .pm-ws-session-row-title strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph[data-status="completed"] + .pm-ws-session-row-main .pm-ws-session-row-title strong,
+[data-pm-surface="workshop"] .pm-ws-todo-browser-glyph[data-status="dismissed"] + .pm-ws-session-row-main .pm-ws-session-row-title strong {
+  color: var(--pm-muted);
+  text-decoration: line-through;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-lock {
+  border-color: var(--pm-accent-lo);
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details-toggle,
+[data-pm-surface="workshop"] .pm-ws-todo-browser-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-accent-hi);
+  font: 600 11.5px var(--pm-sans);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Details: the finding it was promoted from, and the rarer actions. */
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-left: 2px solid var(--pm-border-2);
+  background: var(--pm-inset);
+  color: var(--pm-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details dt {
+  padding-top: 2px;
+  color: var(--pm-dim);
+  font: 10px var(--pm-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details dd {
+  margin: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+/* A row's own line: Saving…, Completed. Undo, or why it couldn't change. */
+[data-pm-surface="workshop"] .pm-ws-todo-browser-note {
+  margin: 7px 0 0;
+  color: var(--pm-text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-refused {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-todo-browser-actions [aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

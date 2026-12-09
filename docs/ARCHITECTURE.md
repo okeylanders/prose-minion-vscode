@@ -305,11 +305,15 @@ workshop/
 ├── bookmarks.ts             # The writer's bookmarks: stored entry, summary, set and rename
 ├── bookmarkBrowser.ts       # The Bookmarks screen: saved pages by cursor, the open room's rows, a saved turn's preview (ADR 2026-11-05 D8)
 ├── reactions.ts             # Message reactions: stored entry, snapshot summary, the writer's set and Hide (ADR 2026-11-07 D2)
+├── searched.ts              # The rail's Searched well: the snapshot's host-derived rows (ADR 2026-11-03 D11)
 ├── projectMemory.ts         # Project memory's proposal, receipt and write routes
 ├── memoryDraft.ts           # The helper's draft of a memory's title, summary and kind (Helper Agent Slice 2)
 ├── projectMemoryManager.ts  # The memory manager: listing, estimate, residency, its own actions
 ├── editOffers.ts            # A reply's edit offers: the closed kinds, an offer's resolved file and optional count (ADR 2026-11-10 D2)
+├── trailerWarning.ts        # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
+├── savedSessionOpen.ts      # A persona's saved-session link: the press, what it came to, a destination tab's landing (ADR 2026-12-04 D13)
 ├── fileEdits.ts             # Persona file edits: the setting, a card's target, operations, state and what landed (ADR 2026-11-05 D8)
+├── findInChat.ts            # Find in Chat requests, matching turn IDs and counts
 ├── pinnedContext.ts         # The Pinned context tab: the list, pin, unpin, move, attach missing, open
 ├── widgets.ts               # Explicit family unions and generic widget IPC
 ├── standingDirectives.ts    # Standing family snapshot/summary/change
@@ -321,11 +325,15 @@ workshop/
 ├── lightboxTiles.ts         # A Lightbox tile staged above the composer: item, bounds, offer/accept/staged
 ├── selectedText.ts          # The editor's selection as a one-shot attachment: seed offer/accept/staged, watch and current
 ├── pastedText.ts            # Correlated pending pasted-text stage, read, edit, take and remove
+├── todoBrowser.ts           # The To-dos screen: saved sessions' pages, Complete/Dismiss/Reopen/Undo, a reveal in another tab (ADR 2026-12-04)
+├── reactionBrowser.ts       # The Reactions tab: saved sessions' reacted messages a page at a time, the open room's (ADR 2026-12-04 D10)
 ├── todoStatus.ts            # A persona's to-do changes: closedBy, receipt rows, Undo (ADR 2026-11-19 D8, D9)
 ├── locationsProposal.ts     # A persona context-paths card: the checked view, baselines, answers (ADR 2026-11-19 D27)
 ├── highlights.ts             # Reply highlight Show and Clear, addressed by room revision and turn ID
 ├── passageSearch.ts         # A persona passage-search card: scopes, the derived view, the receipt, its routes (ADR 2026-11-20 D16–D21)
 ├── categorySearch.ts        # Category Search request, count-only receipt and derived card view
+├── sessionDescription.ts    # A session's summary: topics with provenance, and the derived changes performed (ADR 2026-12-04)
+├── sessionDraft.ts          # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
 ├── sessionRecovery.ts       # Recover… for a saved session left mid-save: request and answer by request id (ADR 2026-11-19 D6e)
 └── settings.ts              # Defaults, validators, coercers, equality
 ```

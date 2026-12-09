@@ -1,5 +1,5 @@
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice, getModelRunInputPrice, getModelRunPricing } from '@providers/ModelRunCapabilities';
+import { ensureModelRunCapabilities, getCachedModelRunCapabilities, getCachedTierInputPrice, getModelRunInputPrice, getModelRunTokenLimits, getModelRunPricing } from '@providers/ModelRunCapabilities';
 import { effectiveModelRunPreferences, readModelRunPreferences, writeModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { createFakeSettings } from '@/__tests__/mocks/platform';
 
@@ -28,6 +28,34 @@ it('deduplicates lookup, normalizes aliases and joins endpoint prices with the a
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(getCachedTierInputPrice('reader/model:nitro', 'economy')).toBe(.000001);
   expect(effectiveModelRunPreferences({}, first)).toEqual({ serviceTier: 'standard', reasoningEffort: 'low' });
+});
+
+it('reads live catalog and selected endpoint context and completion caps without fetching on the dispatch path', async () => {
+  /* eslint-disable @typescript-eslint/naming-convention -- fixture keys follow OpenRouter's catalog and endpoint JSON. */
+  const fetch = serve([
+    { ...regular[0], max_completion_tokens: 12000, context_length: 128000 },
+    { ...regular[1], max_completion_tokens: 4096, context_length: 16384 },
+    { ...regular[2], max_completion_tokens: 4000, context_length: 8192 },
+    { ...regular[2], max_completion_tokens: 2048, context_length: 16384 }
+  ], [{ ...model, context_length: 128000, top_provider: { max_completion_tokens: 8000, context_length: 64000 } },
+    { id: 'reader/invalid', top_provider: { max_completion_tokens: -1 } },
+    { id: 'reader/unknown', top_provider: { max_completion_tokens: null } },
+    { id: 'reader/fallback', isFallback: true, top_provider: { max_completion_tokens: 32000 } }]);
+  /* eslint-enable @typescript-eslint/naming-convention */
+  await OpenRouterModels.fetchModels();
+  expect(getModelRunTokenLimits(id, 'fast')).toEqual({ output: 8000, context: 64000 });
+  await ensureModelRunCapabilities(id);
+  expect(getModelRunTokenLimits(id, 'standard')).toEqual({ output: 8000, context: 64000 });
+  expect(getModelRunTokenLimits(id, 'economy')).toEqual({ output: 4096, context: 16384 });
+  expect(getModelRunTokenLimits('~reader/model:nitro', 'fast')).toEqual({ output: 2048, context: 8192 });
+  expect(getModelRunTokenLimits('~reader/model:nitro', undefined)).toEqual({ output: 2048, context: 8192 });
+  expect(getModelRunTokenLimits('reader/model:floor', undefined)).toEqual({ output: 4096, context: 16384 });
+  expect(getModelRunTokenLimits('reader/model:floor', 'standard')).toEqual({ output: 8000, context: 64000 });
+  expect(getModelRunTokenLimits(id, undefined)).toEqual({ output: 8000, context: 64000 });
+  for (const missing of ['reader/invalid', 'reader/unknown', 'reader/fallback', 'other/model']) {
+    expect(getModelRunTokenLimits(missing, undefined)).toEqual({ output: undefined, context: undefined });
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('quotes paired endpoint prices for a selected tier and withholds Automatic alias prices', async () => {

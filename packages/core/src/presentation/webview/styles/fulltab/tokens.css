@@ -40,6 +40,17 @@
   --pm-accent-soft: rgba(224, 103, 58, 0.14);
   --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
 
+  /* The primary button, under the sidebar's names, so a shared rule that reads
+     them (.settings-button on the Workshop's paid-search and context-paths
+     cards) draws a button in both frames. Mapped to the coral accent: the full
+     tabs never follow VS Code's theme, so VS Code's button colors are not read
+     here. The label is the frame's dark ink, not white: white on coral is
+     3.4:1 (2.7:1 on hover), under WCAG's 4.5:1 for normal text; the ink is
+     5.3:1 and 6.6:1 (PR #398 review P2; sharedRuleTokens.test.ts holds it). */
+  --pm-primary:       var(--pm-accent);
+  --pm-primary-text:  var(--pm-inset);
+  --pm-primary-hover: var(--pm-accent-hi);
+
   --pm-blue:   #5aa2f0;
   --pm-green:  #6fc98a;
   --pm-pink:   #e0589e;

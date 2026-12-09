@@ -367,7 +367,7 @@ describe('the field in the session codec (optional and additive; ADR 2026-07-30)
     ['fileEdits without `refused`', (reply) => {
       reply.trailerOutcomes = { fileEdits: { cards: 1, dropped: [] } };
     }, /missing required field refused/],
-    ['an empty record', (reply) => { reply.trailerOutcomes = {}; }, /at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch and highlights/],
+    ['an empty record', (reply) => { reply.trailerOutcomes = {}; }, /at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, highlights and goTo/],
     ['a side that counts no frame', (reply) => { reply.trailerOutcomes = { memory: { cards: 0, dropped: [] } }; }, /at least one frame counted/],
     ['an unknown side', (reply) => { reply.trailerOutcomes!.reactions = { cards: 1, dropped: [] }; }, /unknown field reactions/]
   ])('refuses %s', (_case, change, message) => {
@@ -397,7 +397,10 @@ describe('host-only: the projections never carry it (D13)', () => {
     const posted = workshopTurnForWebview(stored);
     expect(posted).not.toHaveProperty('trailerOutcomes');
     const { trailerOutcomes: _record, ...rest } = stored;
-    expect(posted).toEqual(rest);
+    // The record never leaves; the writer's warning is derived from it instead (ADR 2026-12-04 D1): codes and counts only.
+    const { trailerWarning, ...postedRest } = posted;
+    expect(postedRest).toEqual(rest);
+    expect(trailerWarning).toEqual({ rows: [{ kind: 'memory', kept: 2, reasons: [{ reason: 'malformed', count: 1 }] }], retry: 'offered' });
     // The host's own copy is untouched.
     expect(stored.trailerOutcomes).toEqual({ memory: { cards: 2, dropped: [{ reason: 'malformed', count: 1 }] } });
   });

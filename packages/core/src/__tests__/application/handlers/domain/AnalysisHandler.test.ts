@@ -73,39 +73,41 @@ describe('AnalysisHandler', () => {
       expect(router.hasHandler(MessageType.CANCEL_ANALYSIS_REQUEST)).toBe(true);
     });
 
-    it('should register exactly 4 routes', () => {
+    it('should register exactly 5 routes', () => {
       handler.registerRoutes(router);
 
-      expect(router.handlerCount).toBe(4);
+      expect(router.handlerCount).toBe(5);
     });
   });
 
   describe('Message Processing', () => {
+    const excerptSource = { uri: 'file:///fiction/chapters/one.md', displayPath: 'chapters/one.md', startLine: 7, endLine: 9 };
+
     it('should handle ANALYZE_DIALOGUE message', async () => {
       const message = createTestMessage(MessageType.ANALYZE_DIALOGUE, {
         text: 'Test dialogue',
         contextText: undefined,
-        sourceFileUri: undefined,
+        excerptSource,
         focus: 'both'
       });
 
       handler.registerRoutes(router);
       await router.route(message);
 
-      expect(mockService.analyzeDialogue).toHaveBeenCalled();
+      expect(mockService.analyzeDialogue).toHaveBeenCalledWith('Test dialogue', undefined, excerptSource, 'both', expect.anything());
     });
 
     it('should handle ANALYZE_PROSE message', async () => {
       const message = createTestMessage(MessageType.ANALYZE_PROSE, {
         text: 'Test prose',
         contextText: undefined,
-        sourceFileUri: undefined
+        excerptSource
       });
 
       handler.registerRoutes(router);
       await router.route(message);
 
-      expect(mockService.analyzeProse).toHaveBeenCalled();
+      expect(mockService.analyzeProse).toHaveBeenCalledWith('Test prose', undefined, excerptSource, expect.anything());
     });
 
     it('should handle ANALYZE_WRITING_TOOLS message', async () => {
@@ -118,14 +120,16 @@ describe('AnalysisHandler', () => {
       const message = createTestMessage(MessageType.ANALYZE_WRITING_TOOLS, {
         text: 'Test text for writing tools analysis',
         contextText: undefined,
-        sourceFileUri: undefined,
+        excerptSource,
         focus: 'cliche'
       });
 
       handler.registerRoutes(router);
       await router.route(message);
 
-      expect(mockService.analyzeWritingTools).toHaveBeenCalled();
+      expect(mockService.analyzeWritingTools).toHaveBeenCalledWith(
+        'Test text for writing tools analysis', undefined, excerptSource, 'cliche', expect.anything()
+      );
     });
   });
 
@@ -212,7 +216,7 @@ describe('AnalysisHandler', () => {
       const message = createTestMessage(MessageType.ANALYZE_DIALOGUE, {
         text: 'Test dialogue',
         contextText: undefined,
-        sourceFileUri: undefined,
+        excerptSource: undefined,
         focus: 'both'
       });
 
@@ -228,7 +232,7 @@ describe('AnalysisHandler', () => {
       const message = createTestMessage(MessageType.ANALYZE_DIALOGUE, {
         text: 'Test dialogue',
         contextText: undefined,
-        sourceFileUri: undefined,
+        excerptSource: undefined,
         focus: 'both'
       });
 
@@ -240,6 +244,58 @@ describe('AnalysisHandler', () => {
         call => call[0]?.type === MessageType.ERROR
       );
       expect(errorCalls.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('the Cadence tab\'s Scansion Report', () => {
+    const report = (payload: unknown) => createTestMessage(MessageType.CADENCE_SCANSION_REPORT, payload);
+    const posted = (type: MessageType) => mockPostMessage.mock.calls.map(([message]) => message).filter(message => message.type === type);
+
+    it('reads the measured passage host-side by id and runs the scansion tool with the context', async () => {
+      const lookup = jest.fn().mockReturnValue({ text: 'The Hatter poured the tea.\n\nAlice nodded.', source: { fileName: 'tea-party.md', label: 'tea-party.md · lines 2–4', startLine: 2 } });
+      mockService.analyzeWritingTools = jest.fn().mockResolvedValue({ content: 'REPORT', toolName: 'writing_tools_scansion' }) as never;
+      handler = new AnalysisHandler(mockService, mockPostMessage, createFakeSettings(), { lookup });
+      handler.registerRoutes(router);
+      expect(router.hasHandler(MessageType.CADENCE_SCANSION_REPORT)).toBe(true);
+
+      await router.route(report({ snapshotId: 'snapshot-1', contextText: 'The seal is broken.' }));
+
+      expect(lookup).toHaveBeenCalledWith('snapshot-1');
+      expect(mockService.analyzeWritingTools).toHaveBeenCalledWith(
+        'The Hatter poured the tea.\n\nAlice nodded.', 'The seal is broken.', { displayPath: 'tea-party.md', startLine: 2 }, 'scansion', expect.objectContaining({ onToken: expect.any(Function) })
+      );
+      expect(posted(MessageType.ANALYSIS_RESULT)[0].payload).toMatchObject({ result: 'REPORT', toolName: 'writing_tools_scansion' });
+      // The webview is told what was read: the frozen passage with its breaks, and its own source.
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)[0].payload).toEqual({
+        snapshotId: 'snapshot-1', excerpt: 'The Hatter poured the tea.\n\nAlice nodded.', sourceLabel: 'tea-party.md · lines 2–4'
+      });
+    });
+
+    it.each([
+      ['a document with no file', 'Untitled', 'Untitled · line 1', undefined],
+      ['a file whose name only starts with Untitled', 'Untitled-notes.md', 'Untitled-notes.md · line 1', 'Untitled-notes.md · line 1']
+    ])('names the source of %s correctly', async (_, fileName, label, expected) => {
+      mockService.analyzeWritingTools = jest.fn().mockResolvedValue({ content: 'REPORT', toolName: 'writing_tools_scansion' }) as never;
+      handler = new AnalysisHandler(mockService, mockPostMessage, createFakeSettings(), {
+        lookup: jest.fn().mockReturnValue({ text: 'Alice nodded.', source: { fileName, label } })
+      });
+      handler.registerRoutes(router);
+      await router.route(report({ snapshotId: 'snapshot-1' }));
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)[0].payload.sourceLabel).toBe(expected);
+    });
+
+    it.each([
+      ['an unknown measurement', { snapshotId: 'gone' }],
+      ['a malformed id', { snapshotId: 7 }],
+      ['no payload', undefined]
+    ])('refuses %s in host words and sends nothing', async (_, payload) => {
+      mockService.analyzeWritingTools = jest.fn() as never;
+      handler = new AnalysisHandler(mockService, mockPostMessage, createFakeSettings(), { lookup: jest.fn().mockReturnValue(undefined) });
+      handler.registerRoutes(router);
+      await router.route(report(payload));
+      expect(mockService.analyzeWritingTools).not.toHaveBeenCalled();
+      expect(posted(MessageType.CADENCE_SCANSION_STARTED)).toHaveLength(0);
+      expect(posted(MessageType.ERROR)[0].payload.message).toBe('This measurement is unavailable. Measure again, then run the Scansion Report.');
     });
   });
 });

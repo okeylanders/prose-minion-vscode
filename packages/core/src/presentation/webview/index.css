@@ -1,3 +1,5 @@
+@import './styles/cadence.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -1098,6 +1100,32 @@ select:focus {
   color: var(--pm-muted);
 }
 
+.assistant-excerpt-source {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  overflow-wrap: anywhere;
+}
+
+.assistant-excerpt-source button {
+  flex: none;
+}
+
+.assistant-excerpt-choices summary {
+  cursor: pointer;
+}
+.assistant-excerpt-choices ul {
+  padding: 0;
+  list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.assistant-excerpt-choices button {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .context-assist-header {
   align-items: center;
 }
@@ -1108,6 +1136,13 @@ select:focus {
   align-items: center;
   gap: var(--spacing-xs);
   flex-shrink: 0;
+}
+
+.input-header-actions .choose-excerpt-file {
+  min-height: 32px;
+  padding: 4px 7px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* The context "generate" bot button: small (matches .icon-button dims) but
@@ -3204,19 +3239,21 @@ select:focus {
 /* --- Part B: the chosen model's options, docked above the picker's foot --- */
 .mb-choice {
   padding: 12px 16px 13px;
-  border-top: 1px solid var(--pm-border);
-  background: var(--pm-surface-2);
+  border-top: 2px solid var(--pm-accent);
+  background: color-mix(in srgb, var(--pm-accent) 9%, var(--pm-surface));
 }
 .mb-choice-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 9px;
 }
 .mb-choice-model {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--pm-text);
-  font-size: 13px;
   font-weight: 700;
 }
 .mb-choice-scope {

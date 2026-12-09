@@ -11,6 +11,7 @@ import { unavailableHelpReference } from '@/__tests__/application/services/works
 import { unavailableProjectLocations } from '@/__tests__/application/services/workshop/locations/unavailableProjectLocations';
 import { unavailableFileHistory } from '@/__tests__/application/services/workshop/history/unavailableFileHistory';
 import { offProjectMemory } from '@/__tests__/application/services/workshop/memory/projectMemoryTestPorts';
+import { WorkshopLiveRoomSearchReader } from '@/application/services/workshop/WorkshopLiveRoomSearchReader';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import {
   WorkshopPersonaCapability,
@@ -49,6 +50,7 @@ const call = (operation: string, body: string): string =>
 
 interface Wired {
   readonly session: WorkshopSessionService;
+  readonly factory: WorkshopPersonaCapabilityFactory;
   readonly capability: WorkshopPersonaCapability;
   readonly controller: AbortController;
   readonly log: { appendLine: jest.Mock };
@@ -61,8 +63,10 @@ function wire(room: Pick<SavedRecallRoom, 'store' | 'coordinator' | 'log'>): Wir
   session.beginPersonaMessage('host-request', 'Pick up the 6.7 chats.');
   const controller = new AbortController();
   const log = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
-  const recall = new WorkshopTranscriptRecallService(room.store, room.coordinator, room.log);
-  const capability = new WorkshopPersonaCapabilityFactory(
+  const recall = new WorkshopTranscriptRecallService(room.store, room.coordinator, room.log, {
+    liveSearch: new WorkshopLiveRoomSearchReader(session, () => room.coordinator.openRoomIdentity().sessionId)
+  });
+  const factory = new WorkshopPersonaCapabilityFactory(
     {} as DictionaryService,
     {} as WorkshopAnalysisSidePass,
     { createProvider: jest.fn() } as unknown as WorkshopResourceSources,
@@ -74,7 +78,8 @@ function wire(room: Pick<SavedRecallRoom, 'store' | 'coordinator' | 'log'>): Wir
     unavailableHelpReference,
     unavailableFileHistory,
     unavailableProjectLocations
-  ).create({
+  );
+  const capability = factory.create({
     requestId: 'host-request',
     excerptVersion: session.getExcerptVersion(),
     personaId: 'jill',
@@ -82,7 +87,7 @@ function wire(room: Pick<SavedRecallRoom, 'store' | 'coordinator' | 'log'>): Wir
     signal: controller.signal,
     events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() }
   });
-  return { session, capability, controller, log };
+  return { session, factory, capability, controller, log };
 }
 
 /** Decode a call as the engine does, then fulfill it. */
@@ -130,6 +135,83 @@ describe('transcript.* through the persona capability', () => {
       .toMatch(new RegExp(
         `capability=transcript\\.read input=sessions=1; ids=${corpus.sessions.endings}; ranges=0; detail=default .*recallMetrics=outcome=read;sessions=1;`
       ));
+  });
+
+  it('proves only fitted, admitted open-room rows, retaining evidence for the same persona’s follow-up', async () => {
+    const { session, factory, capability, controller } = wire(corpus);
+    const request = { capability: 'transcript.search', query: '6.7 chats', scope: 'current' } as const;
+    const target = session.readRoomLedger().at(-1)!;
+    const ref = `current@${corpus.coordinator.openRoomIdentity().sessionId}/${target.id}`;
+    const prepared = await capability.prepareEvidence(request);
+    expect(prepared.evidence).toContain(ref);
+    expect(prepared.evidence).not.toContain('of a saved Workshop session');
+    expect(capability.wasCurrentSearchRefDelivered(ref)).toBe(false);
+    prepared.settle('This evidence did not fit.');
+    expect(capability.wasCurrentSearchRefDelivered(ref)).toBe(false);
+    const tight = await capability.fulfill(request, { contextLength: 100, requestTokens: 90, outputTokens: 8, headroomTokens: 1, freeInputTokens: 1 });
+    expect(tight.evidence).not.toContain(ref);
+    expect(capability.wasCurrentSearchRefDelivered(ref)).toBe(false);
+    const sent = await capability.fulfill(request);
+    expect(sent.evidence).toContain(ref);
+    expect(capability.wasCurrentSearchRefDelivered(ref)).toBe(true);
+    expect(capability.wasCurrentSearchRefDelivered(ref + '-guessed')).toBe(false);
+    session.completeRun('host-request', 'Found it.', undefined, false, 'host-conversation');
+    session.beginPersonaMessage('follow-up', 'Take me there.');
+    const owner = { requestId: 'follow-up', excerptVersion: session.getExcerptVersion(),
+      personaId: 'jill', owner: { kind: 'host' }, signal: controller.signal,
+      events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() } } as const;
+    const followUp = factory.create(owner);
+    expect(followUp.wasCurrentSearchRefDelivered(ref)).toBe(true);
+    expect(factory.create({ ...owner, personaId: 'agnes' }).wasCurrentSearchRefDelivered(ref)).toBe(false);
+    expect(factory.create({ ...owner, owner: { kind: 'personaGuest', personaId: 'jill' } }).wasCurrentSearchRefDelivered(ref)).toBe(false);
+    controller.abort();
+    expect(followUp.wasCurrentSearchRefDelivered(ref)).toBe(false);
+  });
+
+  it('records the saved refs a search delivered, for the same persona\u2019s saved-session link (ADR 2026-12-04 D12)', async () => {
+    const { session, factory, capability, controller } = wire(corpus);
+    const sent = await capability.fulfill({ capability: 'transcript.search', query: 'laughter' } as const);
+    const message = / · message ([^\s/]+\/[^\s]+) · /.exec(sent.evidence)?.[1];
+    expect(message).toBeDefined();
+    const sessionId = message!.split('/')[0];
+    expect(capability.wasSavedRefDelivered(message!)).toBe(true);
+    expect(capability.wasSavedRefDelivered(sessionId)).toBe(true);
+    expect(capability.wasSavedRefDelivered(`${sessionId}/turn-guessed`)).toBe(false);
+    expect(capability.wasSavedRefDelivered('b2c4e6a8-1d3f-4a5b-9c7d-0e2f4a6b8c1d')).toBe(false);
+    session.completeRun('host-request', 'Found it.', undefined, false, 'host-conversation');
+    session.beginPersonaMessage('follow-up', 'Open it.');
+    const owner = { requestId: 'follow-up', excerptVersion: session.getExcerptVersion(),
+      personaId: 'jill', owner: { kind: 'host' }, signal: controller.signal,
+      events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() } } as const;
+    // A later turn reads the delivery from the ledger's card, for the same participant only.
+    expect(factory.create(owner).wasSavedRefDelivered(message!)).toBe(true);
+    expect(factory.create({ ...owner, personaId: 'agnes' }).wasSavedRefDelivered(message!)).toBe(false);
+    expect(factory.create({ ...owner, owner: { kind: 'personaGuest', personaId: 'jill' } }).wasSavedRefDelivered(message!)).toBe(false);
+  });
+
+  it('proves the live rows in a partially fitted page and no later row from the same search', async () => {
+    const { session, factory, controller } = wire(corpus);
+    const chapter = 'Aster opened the observatory shutters and made a note beside the star chart.';
+    session.completeRun('host-request', chapter, undefined, false, 'host-conversation');
+    for (let index = 0; index < 6; index++) {
+      session.beginPersonaMessage(`reading-${index}`, `${chapter} Page ${index}.`);
+      session.completeRun(`reading-${index}`, `${chapter} Reply ${index}.`, undefined, false, 'host-conversation');
+    }
+    const candidates = session.readRoomLedger().filter(turn => turn.content.includes('observatory'));
+    session.beginPersonaMessage('small-window', 'Find those entries.');
+    const capability = factory.create({
+      requestId: 'small-window', excerptVersion: session.getExcerptVersion(), personaId: 'jill', owner: { kind: 'host' },
+      signal: controller.signal, events: { status: jest.fn(), turnCompleted: jest.fn(), sessionChanged: jest.fn() }
+    });
+    const evidenced = await capability.fulfill({ capability: 'transcript.search', query: 'observatory', scope: 'current' },
+      { contextLength: 3000, requestTokens: 800, outputTokens: 600, headroomTokens: 0, freeInputTokens: 1600 });
+    const prefix = `current@${corpus.coordinator.openRoomIdentity().sessionId}/`;
+    const shown = candidates.filter(turn => evidenced.evidence.includes(prefix + turn.id));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.length).toBeLessThan(candidates.length);
+    expect(candidates.filter(turn => capability.wasCurrentSearchRefDelivered(prefix + turn.id))).toEqual(shown);
+    session.reset();
+    expect(capability.wasCurrentSearchRefDelivered(prefix + shown[0].id)).toBe(false);
   });
 
   it('runs every operation, and publishes only reads, to-do lists and bookmark lists with the committed reply', async () => {
@@ -248,11 +330,11 @@ describe('transcript.* through the persona capability', () => {
 
   it('still refuses an operation outside the closed list', () => {
     const codec = new WorkshopCapabilityXmlCodec();
-    expect(codec.inspect(call('transcript.delete', '<session>a</session>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability' });
+    expect(codec.inspect(call('transcript.delete', '<session>a</session>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability', operation: 'transcript.delete' });
     // `memory.*` is a family now (ADR 2026-11-04 D12), with its own fields; a write operation is still unknown.
     expect(codec.inspect(call('memory.read', '<session>a</session>')))
       .toEqual({ kind: 'invalid', reason: 'unexpected-field', field: 'session', operation: 'memory.read' });
-    expect(codec.inspect(call('memory.save', '<title>a</title>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability' });
+    expect(codec.inspect(call('memory.save', '<title>a</title>'))).toEqual({ kind: 'invalid', reason: 'unknown-capability', operation: 'memory.save' });
   });
 });
 

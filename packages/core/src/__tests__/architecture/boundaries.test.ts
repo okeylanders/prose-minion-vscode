@@ -83,6 +83,8 @@ const WORKSHOP_TODO_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTodoHandler.ts';
 const WORKSHOP_BOOKMARK_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopBookmarkHandler.ts';
+const WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopFindInChatHandler.ts';
 const WORKSHOP_EARLIER_TURNS_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEarlierTurnsHandler.ts';
 const WORKSHOP_REACTION_HANDLER_OWNER =
@@ -95,6 +97,8 @@ const WORKSHOP_SAVED_TURN_MEMORY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedTurnMemoryHandler.ts';
 const WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopMemoryDraftHandler.ts';
+const WORKSHOP_SESSION_DRAFT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSessionDraftHandler.ts';
 const WORKSHOP_PROJECT_MEMORY_MANAGER_OWNER =
   'application/handlers/domain/workshop/WorkshopProjectMemoryManagerHandler.ts';
 const WORKSHOP_PINNED_CONTEXT_HANDLER_OWNER =
@@ -103,6 +107,12 @@ const WORKSHOP_FILE_EDIT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopFileEditHandler.ts';
 const WORKSHOP_EDIT_OFFER_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopEditOfferHandler.ts';
+const WORKSHOP_TRAILER_WARNING_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerWarningHandler.ts';
+const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
+const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -171,6 +181,7 @@ const WORKSHOP_ROUTE_OWNERS = [
       'WORKSHOP_ADD_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_FILE',
       'WORKSHOP_REMOVE_CONTEXT_ATTACHMENT',
+      'WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS',
       'WORKSHOP_UPDATE_CONTEXT_TEXT',
       'WORKSHOP_ADD_CONTEXT_RESOURCES',
       'WORKSHOP_ATTACH_MESSAGE_RESOURCES',
@@ -244,6 +255,11 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_REQUEST_TURN_PREVIEW']
   },
   {
+    owner: WORKSHOP_FIND_IN_CHAT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_FIND_IN_CHAT']
+  },
+  {
     // A read (ADR 2026-11-17 D4): it writes nothing and joins no gate.
     owner: WORKSHOP_EARLIER_TURNS_HANDLER_OWNER,
     registration: 'direct',
@@ -255,6 +271,25 @@ const WORKSHOP_ROUTE_OWNERS = [
     messageTypes: ['WORKSHOP_SET_TURN_REACTION', 'WORKSHOP_HIDE_TURN_REACTION']
   },
   // The Bookmarks screen's reads (ADR 2026-11-05 D8): through recall, never behind the gate.
+  {
+    // The To-dos screen's reads (ADR 2026-12-04 D3, D6): pages, and the saved-item screen's reveal in another
+    // tab (the To-dos and Reactions tabs share it), never behind the gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REQUEST_TODO_PAGE', 'WORKSHOP_CANCEL_TODO_PAGE', 'WORKSHOP_SAVED_SCREEN_REVEAL_AT']
+  },
+  {
+    // The Reactions tab's reads (ADR 2026-12-04 D10): saved sessions' pages and the open room's reacted messages.
+    owner: 'application/handlers/domain/workshop/WorkshopReactionBrowserHandler.ts',
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_REQUEST_REACTION_PAGE', 'WORKSHOP_CANCEL_REACTION_PAGE', 'WORKSHOP_REQUEST_LIVE_REACTIONS']
+  },
+  {
+    // The To-dos screen's Complete, Dismiss, Reopen and Undo (ADR 2026-12-04 D4): behind the room's gate.
+    owner: 'application/handlers/domain/workshop/WorkshopTodoBrowserHandler.ts',
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TODO_SCREEN_CHANGE', 'WORKSHOP_TODO_SCREEN_UNDO']
+  },
   {
     owner: WORKSHOP_BOOKMARK_BROWSER_HANDLER_OWNER,
     registration: 'direct',
@@ -293,7 +328,13 @@ const WORKSHOP_ROUTE_OWNERS = [
   {
     owner: WORKSHOP_MEMORY_DRAFT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING']
+    messageTypes: ['WORKSHOP_MEMORY_DRAFT_REQUEST', 'WORKSHOP_MEMORY_DRAFT_CANCEL', 'WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING']
+  },
+  // The helper's draft of a session's name and topics (ADR 2026-12-04 D7): it writes no file, so it waits on no gate.
+  {
+    owner: WORKSHOP_SESSION_DRAFT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_SESSION_DRAFT_REQUEST', 'WORKSHOP_SESSION_DRAFT_CANCEL']
   },
   // Slice 4b's manager routes change no room state (no receipt, no snapshot), so none waits on the gate.
   {
@@ -338,6 +379,24 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_EDIT_OFFER_ACTION']
   },
+  // Dismiss on a dropped trailer's warning, behind the gate (ADR 2026-12-04 D2).
+  {
+    owner: WORKSHOP_TRAILER_WARNING_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_DISMISS_TRAILER_WARNING']
+  },
+  // Try again on it, behind the gate: a host-directed run (ADR 2026-12-04 D5).
+  {
+    owner: WORKSHOP_TRAILER_RETRY_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_TRAILER_RETRY']
+  },
+  // A persona's saved-session link opened in a tab: a read, never behind the gate (ADR 2026-12-04 D13).
+  {
+    owner: WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_OPEN_SAVED_SESSION']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -350,6 +409,7 @@ const WORKSHOP_ROUTE_OWNERS = [
       'WORKSHOP_SAVE_SESSION',
       'WORKSHOP_OPEN_SESSION',
       'WORKSHOP_RENAME_SESSION',
+      'WORKSHOP_SET_SESSION_DESCRIPTION',
       'WORKSHOP_DUPLICATE_SESSION',
       'WORKSHOP_DELETE_SESSION'
     ]
@@ -521,6 +581,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopExcerptScopeHandler',
   'WorkshopCreativeVariationsHandler',
   'WorkshopEarlierTurnsHandler',
+  'WorkshopFindInChatHandler',
   'WorkshopEditOfferHandler',
   'WorkshopFileEditHandler',
   'WorkshopGesturePlaygroundHandler',
@@ -533,14 +594,20 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopPinnedContextHandler',
   'WorkshopProjectMemoryHandler',
   'WorkshopProjectMemoryManagerHandler',
+  'WorkshopReactionBrowserHandler',
   'WorkshopReactionHandler',
+  'WorkshopSavedSessionOpenHandler',
   'WorkshopSavedTurnMemoryHandler',
   'WorkshopSelectedTextHandler',
+  'WorkshopSessionDraftHandler',
   'WorkshopSessionExportHandler',
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
+  'WorkshopTodoBrowserHandler',
   'WorkshopTodoHandler',
+  'WorkshopTrailerRetryHandler',
+  'WorkshopTrailerWarningHandler',
   'WorkshopWidgetHostHandler'
 ] as const;
 
@@ -1221,7 +1288,7 @@ const WORKSHOP_LEGACY_OWNERSHIP_EXCEPTIONS:
 /** Session recall (ADR 2026-10-05): everything under it is capability code. */
 const WORKSHOP_RECALL_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'recall');
 const WORKSHOP_RECALL_MODULES = [
-  'WorkshopLiveRoomBookmarks.ts',
+  'WorkshopLiveRoomBookmarks.ts', 'WorkshopLiveRoomReactions.ts', 'WorkshopLiveRoomSearch.ts', 'WorkshopRecallRoomSearch.ts',
   'WorkshopRecallBookmarkList.ts',
   'WorkshopRecallBookmarkPage.ts',
   'WorkshopRecallBookmarkPager.ts',
@@ -1241,11 +1308,24 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallReadOperation.ts',
   'WorkshopRecallReadSection.ts',
   'WorkshopRecallReadWindow.ts',
+  'WorkshopRecallPorts.ts',
+  'WorkshopRecallReactionList.ts',
+  'WorkshopRecallReactionQuery.ts',
+  'WorkshopRecallReactions.ts',
+  'WorkshopRecallReactionsOperation.ts',
+  'WorkshopTranscriptReactionsXmlCodec.ts',
   'WorkshopRecallSavedTurn.ts',
+  // A saved session's link (ADR 2026-12-04 D12): what a result delivered, and the exact read before the reply commits.
+  'WorkshopDeliveredSavedRefs.ts',
+  'WorkshopRecallSavedSession.ts',
   'WorkshopRecallScopeGate.ts',
   'WorkshopRecallSearchOperation.ts',
   'WorkshopRecallText.ts',
   'WorkshopRecallTime.ts',
+  'WorkshopRecallTodoCorpus.ts',
+  'WorkshopRecallTodoPage.ts',
+  'WorkshopRecallTodoCursor.ts',
+  'WorkshopTranscriptTodosXmlCodec.ts',
   'WorkshopRecallTodoList.ts',
   'WorkshopRecallTodosOperation.ts',
   'WorkshopTranscriptRecallCapability.ts',
@@ -1268,7 +1348,7 @@ const RECALL_FORBIDDEN_MODULE = /(?:^|\/)(?:WorkshopRoomFrameRenderer|WorkshopTh
  * 2026-11-05 D1): recall never imports the session aggregate, or the host's
  * side of the port, even as a type.
  */
-const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader)$/;
+const RECALL_LIVE_ROOM_MODULE = /(?:^|\/)(?:WorkshopSessionService|WorkshopLiveRoomBookmarkReader|WorkshopLiveRoomReactionReader|WorkshopLiveRoomSearchReader)$/;
 
 /**
  * Project memory's read path (ADR 2026-11-04 D10, D12, D13): capability
@@ -1324,6 +1404,13 @@ const WORKSHOP_LENS_MODULES = [
   'WorkshopLensRenderer.ts',
   'WorkshopLensXmlCodec.ts'
 ];
+const WORKSHOP_MEASURE_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'measure');
+const WORKSHOP_MEASURE_MODULES = [
+  'WorkshopMeasureCapability.ts',
+  'WorkshopMeasureCopy.ts',
+  'WorkshopMeasurePort.ts',
+  'WorkshopMeasureXmlCodec.ts'
+];
 const WORKSHOP_HELP_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'help');
 const WORKSHOP_HELP_MODULES = [
   'WorkshopHelpCapability.ts',
@@ -1359,6 +1446,16 @@ const WORKSHOP_HISTORY_MODULES = [
  * recall or memory, and stays under 500 lines a module.
  */
 const WORKSHOP_LOCATIONS_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'locations');
+/** The saved-item screen's services (ADR 2026-12-04): the generic pager and each tab's rows, the To-dos tab's writes. */
+const WORKSHOP_SAVED_SCREENS_MODULES = [
+  'WorkshopOpenRoomTodos.ts',
+  'WorkshopReactedMessages.ts',
+  'WorkshopSavedScreenPage.ts',
+  'WorkshopSavedScreenPager.ts',
+  'WorkshopSavedScreenPorts.ts',
+  'WorkshopTodoScreenChanges.ts',
+  'WorkshopTodoScreenRows.ts'
+];
 const WORKSHOP_LOCATIONS_MODULES = [
   'WorkshopLocationsCapability.ts',
   'WorkshopLocationsCopy.ts',
@@ -1384,6 +1481,7 @@ const WORKSHOP_CAPABILITY_BOUNDARY = [
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopCapabilityPaging.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopCapabilityResultLog.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTranscriptRecallXmlCodec.ts'),
+  path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTranscriptRecallFields.ts'),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopPersonaCapability.ts'),
   // Everyday Conveniences D8: the resource family's codec, read and instruction, split out.
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopResourceXmlCodec.ts'),
@@ -1401,6 +1499,7 @@ const WORKSHOP_CAPABILITY_BOUNDARY = [
   ...collectSourceFiles(WORKSHOP_LENS_ROOT),
   ...collectSourceFiles(WORKSHOP_HELP_ROOT),
   ...collectSourceFiles(WORKSHOP_HISTORY_ROOT),
+  ...collectSourceFiles(WORKSHOP_MEASURE_ROOT),
   ...collectSourceFiles(WORKSHOP_LOCATIONS_ROOT),
   path.join(SRC_ROOT, 'application', 'services', 'workshop', 'WorkshopTextSearch.ts')
 ];
@@ -1412,7 +1511,7 @@ const HOST_OR_PRESENTATION_IMPORT = /(?:from\s+['"](?:vscode|react|@providers\/)
 // service is too: one instance owns the document cache and its generations
 // (ADR 2026-10-05 §5, §9).
 const FORBIDDEN_INFRASTRUCTURE_CONSTRUCTION = new RegExp(
-  String.raw`\bnew\s+(TextSourceResolver|CategorySearchService|AccountBalanceService|OpenRouterAccountClient|PublishingStandardsRepository|WorkshopSessionService|WorkshopRoomDeliveryService|WorkshopSessionPersistenceCoordinator|WorkshopSessionStore|WorkshopTranscriptRecallService|WorkshopHelpReference|ProjectMemoryLibrary|ProjectMemoryStore|WorkshopPinnedContextStore|DictionaryHistoryStore|LightboxService|LightboxReadingRunner|LightboxContextShelf|LightboxBoardStore|LightboxBoardLibrary)\b`
+  String.raw`\bnew\s+(TextSourceResolver|CategorySearchService|ProjectWorkshopMeasures|AccountBalanceService|OpenRouterAccountClient|PublishingStandardsRepository|WorkshopSessionService|WorkshopRoomDeliveryService|WorkshopSessionPersistenceCoordinator|WorkshopSessionStore|WorkshopTranscriptRecallService|WorkshopHelpReference|ProjectMemoryLibrary|ProjectMemoryStore|WorkshopPinnedContextStore|DictionaryHistoryStore|LightboxService|LightboxReadingRunner|LightboxContextShelf|LightboxBoardStore|LightboxBoardLibrary)\b`
 );
 
 /**
@@ -2062,8 +2161,10 @@ describe('architectural boundaries', () => {
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
     // The port itself is types only: it can carry no behavior into recall.
     expect(imports
-      .filter(({ file, typeOnly }) => file.endsWith('WorkshopLiveRoomBookmarks.ts') && !typeOnly)
+      .filter(({ file, typeOnly }) => /WorkshopLiveRoom(?:Bookmarks|Search)\.ts$/.test(file) && !typeOnly)
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    expect(collectSourceFiles(SRC_ROOT).filter(file =>
+      /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Each module stays under 500 lines.
     expect(recallFiles.filter((file) => fs.readFileSync(file, 'utf8').split('\n').length > 500)
       .map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
@@ -2149,6 +2250,37 @@ describe('architectural boundaries', () => {
       .map((file) => path.relative(SRC_ROOT, file))).toEqual([]);
   });
 
+  it('keeps persona measures on the read-only port and the shared protocol (ADR 2026-11-30 D2)', () => {
+    const files = collectSourceFiles(WORKSHOP_MEASURE_ROOT);
+    expect(files.map(file => path.relative(WORKSHOP_MEASURE_ROOT, file)).sort()).toEqual(WORKSHOP_MEASURE_MODULES);
+    expect(WORKSHOP_CAPABILITY_BOUNDARY).toEqual(expect.arrayContaining(files));
+    // Each dependency is explicit. The family cannot reach a sibling's executor,
+    // the paid provider, the sidebar's handlers, or the measurement implementation.
+    const shared = new Set([
+      'crypto', // Host-issued continuation ids.
+      '@shared/constants/promptBudgets',
+      '@shared/types/context',
+      '@shared/types/workshopCapabilities',
+      '@/application/services/ContextGroupNarrowing',
+      '@/utils/configuredResourcePath',
+      '../reads/WorkshopReadWindowFit'
+    ]);
+    const protocolTypes = new Set([
+      '@orchestration/AgentRunContracts',
+      '../WorkshopCapabilityXmlCodec',
+      '../WorkshopCapabilityXmlDocument'
+    ]);
+    for (const file of files) {
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.split('\n').length).toBeLessThanOrEqual(500);
+      const outside = moduleImports(file, source).filter(({ module, typeOnly }) => {
+        if (shared.has(module) || (typeOnly && protocolTypes.has(module))) return false;
+        return !WORKSHOP_MEASURE_MODULES.some(own => module + '.ts' === './' + own);
+      });
+      expect(outside.map(({ module }) => `${path.basename(file)} -> ${module}`)).toEqual([]);
+    }
+  });
+
   it('keeps the history family read-only, off recall, memory and lens, and under 500 lines (ADR 2026-11-19 D11)', () => {
     const files = collectSourceFiles(WORKSHOP_HISTORY_ROOT);
     // Every module the family has is listed, so a new one joins on purpose.
@@ -2169,6 +2301,23 @@ describe('architectural boundaries', () => {
       expect(source.split('\n').length).toBeLessThanOrEqual(500);
       // It writes nothing and spawns nothing: git only through the port.
       expect(source).not.toMatch(/\.(?:writeFile|createDirectory|rename)\(|fileSystem\.delete\(|child_process|\bspawn\(|\bexec(?:File)?\(/);
+    }
+  });
+
+  it('keeps the saved-item screen\'s services a closed list, off recall, and under 500 lines (ADR 2026-12-04)', () => {
+    const root = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'savedScreens');
+    const files = collectSourceFiles(root);
+    expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_SAVED_SCREENS_MODULES);
+    const imports = files.flatMap((file) =>
+      moduleImports(file, fs.readFileSync(file, 'utf8')).map((entry) => ({ file: path.relative(SRC_ROOT, file), ...entry }))
+    );
+    // Recall strips what the screens show; they read the store's paged walk instead (D3), sharing only the
+    // Bookmarks screen's walk tracker.
+    expect(imports
+      .filter(({ module }) => /(?:^|\/)recall(?:\/|$)/.test(module) && !/\/WorkshopRecallBookmarkWalks$/.test(module))
+      .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    for (const file of files) {
+      expect(fs.readFileSync(file, 'utf8').split('\n').length).toBeLessThanOrEqual(500);
     }
   });
 
@@ -2503,11 +2652,19 @@ describe('architectural boundaries', () => {
     // Reading a sent attachment and opening its current file are both direct.
     // Highlight questions can be answered while the originating Workshop run is waiting.
     // Room Controls adds the session model pin mutation.
-    expect(expectedOwnerPairs).toHaveLength(115);
+    // Everyday Conveniences round three adds Remove all room context as one mutation.
+    // Find in Chat reads the open room directly.
+    // The To-dos screen adds its pages and a reveal (direct), and Complete / Dismiss / Reopen and Undo (mutation).
+    // The Reactions tab adds its pages, their cancel and the open room's reacted messages (direct).
+    // Session Name Draft and Summary adds the helper's session draft, its request and cancel (direct).
+    // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
+    // Trailer Repair slice 2 adds Try again on it (mutation).
+    // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
+    expect(expectedOwnerPairs).toHaveLength(131);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(59);
+      .toHaveLength(65);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(56);
+      .toHaveLength(66);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -2845,7 +3002,7 @@ describe('architectural boundaries', () => {
   it('keeps the native tool-call adapter a seam: the engine and the provider name no capability, and only the Workshop translates', () => {
     const api = path.join(SRC_ROOT, 'infrastructure', 'api');
     const read = (...segments: string[]): string => fs.readFileSync(path.join(api, ...segments), 'utf8');
-    const operations = /['"`](?:dictionary|analysis|resource|transcript|memory)\.[a-z-]+['"`]/;
+    const operations = /['"`](?:dictionary|analysis|resource|transcript|memory|measure)\.[a-z-]+['"`]/;
     const translator = 'application/services/workshop/WorkshopNativeToolCallTranslator.ts';
 
     // The seam's own modules know no feature at all: no Workshop word, no operation name, no application import.
@@ -2863,6 +3020,8 @@ describe('architectural boundaries', () => {
     expect(/adaptNativeToolCalls\(/.test(engine)).toBe(true);
     expect(operations.test(engine)).toBe(false);
     expect(/\.translateNativeToolCalls\(|NativeToolCallTranslator|\.arguments\b/.test(engine)).toBe(false);
+    // A correction's words may be awaited, and the engine still names no feature (ADR 2026-12-04 D9).
+    expect(/trailer|repair|helper/i.test(engine)).toBe(false);
     const belowTheCapability = [...collectSourceFiles(path.join(api, 'orchestration')), ...collectSourceFiles(path.join(api, 'providers'))];
     expect(belowTheCapability.flatMap((file) => moduleImports(file, fs.readFileSync(file, 'utf8'))
       .filter(({ module }) => module.startsWith('@/application/services/workshop') || module.includes('NativeToolCallTranslator'))
@@ -3218,6 +3377,7 @@ describe('architectural boundaries', () => {
       'creativeVariations.ts',
       'editOffers.ts',
       'fileEdits.ts',
+      'findInChat.ts',
       'gesturePlayground.ts',
       'highlights.ts',
       'index.ts',
@@ -3231,15 +3391,22 @@ describe('architectural boundaries', () => {
       'pinnedContext.ts',
       'projectMemory.ts',
       'projectMemoryManager.ts',
+      'reactionBrowser.ts',
       'reactions.ts',
+      'savedSessionOpen.ts',
+      'searched.ts',
       'seedDelivery.ts',
       'selectedText.ts',
       'session.ts',
+      'sessionDescription.ts',
+      'sessionDraft.ts',
       'sessionRecovery.ts',
       'settings.ts',
       'showVsTell.ts',
       'standingDirectives.ts',
+      'todoBrowser.ts',
       'todoStatus.ts',
+      'trailerWarning.ts',
       'widgets.ts'
     ]);
     expect(ownedTests.filter((file) => !fs.existsSync(path.join(testRoot, file)))).toEqual([]);

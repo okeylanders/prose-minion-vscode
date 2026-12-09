@@ -34,6 +34,13 @@ export function workshopCapabilityResultLogSummary(result: WorkshopCapabilityRes
       return historyMetrics(result);
     case 'locations':
       return locationsMetrics(result);
+    case 'measure': {
+      const counters = ['sources', 'omitted', 'rows', 'shown'].map(key => {
+        const count = result.metadata?.[key];
+        return `${key}=${typeof count === 'number' ? count : 'n/a'}`;
+      });
+      return `measureMetrics=${counters.join(';')}`;
+    }
     case 'problems': {
       const total = result.metadata?.diagnosticCount;
       const shown = result.metadata?.shownCount;

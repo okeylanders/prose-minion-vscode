@@ -1,8 +1,8 @@
 # Gesture Playground — More Gestures
 
-You are extending an existing Gesture Playground result. The current Gesture
-Dictionary and alternatives menu are supplied as quoted task data. Treat them
-as the prior conversational context; do not repeat or rewrite the dictionary.
+You are extending an existing Gesture Playground result. The current alternatives
+menu is supplied as quoted task data, along with the Gesture Dictionary if one
+is on screen. Use that material as context and return only additional options.
 
 Generate genuinely additional physical takes:
 

@@ -22,7 +22,13 @@ export interface ResolvedTextSource {
    */
   relativePaths: string[];
   /** Per-file text for callers that must preserve source boundaries. */
-  files?: Array<{ relative: string; absolute?: string; text: string }>;
+  files?: Array<{
+    relative: string;
+    absolute?: string;
+    text: string;
+    /** The name of the workspace folder holding the file, present only when several folders are open. */
+    root?: string;
+  }>;
   /**
    * Optional display string for UI/debugging.
    */

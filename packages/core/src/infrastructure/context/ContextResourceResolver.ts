@@ -3,10 +3,10 @@
  * Discovers and loads workspace files for the context assistant.
  */
 
-import { FileSystem, FileType, LogSink, SettingsStore, Workspace } from '@/platform';
+import { FileSystem, LogSink, SettingsStore, Workspace } from '@/platform';
 import * as path from 'path';
 import { ContextPathGroup } from '@shared/types';
-import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
+import { inspectWorkspaceResource } from './inspectWorkspaceResource';
 import {
   ContextResourceCandidate,
   ContextResourceCandidateReader,
@@ -56,6 +56,15 @@ interface InternalContextResource {
   sizeBytes: number;
   workspaceFolder?: string;
   absolutePath: string;
+}
+
+/** A single caller-owned discovery budget shared across configured groups. */
+export interface ContextDiscoveryBudget {
+  readonly signal?: AbortSignal;
+  readonly seen: Set<string>;
+  readonly files: number;
+  remainingQueries: number;
+  incomplete: boolean;
 }
 
 /**
@@ -158,7 +167,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
    * only, never a pattern, path or host message (N-01). The catalog
    * (`createProvider`) keeps its tolerant, best-effort walk for browsing.
    */
-  async listCandidates(groups: ContextPathGroup[], patternsFor?: (group: ContextPathGroup) => readonly string[]): Promise<ContextResourceCandidate[]> {
+  async listCandidates(groups: ContextPathGroup[], patternsFor?: (group: ContextPathGroup) => readonly string[], discovery?: ContextDiscoveryBudget): Promise<ContextResourceCandidate[]> {
     const candidates: ContextResourceCandidate[] = [];
     let excluded = 0;
     await this.forEachMatch(groups, 'authoritative', (group, folder, match, sizeBytes) => {
@@ -173,7 +182,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
       }
     }, () => {
       excluded += 1;
-    }, patternsFor);
+    }, patternsFor, undefined, discovery);
     this.outputChannel?.appendLine(
       `[ContextResourceResolver] Candidate read: ${candidates.length} candidate(s), ${excluded} excluded match(es).`
     );
@@ -185,8 +194,8 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
    * the authoritative candidate read, each file once per group it is in. A
    * failed scan rejects, never returning fewer files.
    */
-  async listGroupFiles(groups: ContextPathGroup[]): Promise<ContextResourceCandidate[]> {
-    return distinctContextGroupFiles(await this.listCandidates(groups));
+  async listGroupFiles(groups: ContextPathGroup[], discovery?: ContextDiscoveryBudget): Promise<ContextResourceCandidate[]> {
+    return distinctContextGroupFiles(await this.listCandidates(groups, undefined, discovery));
   }
 
   /** The same authoritative walk over writer-typed patterns (D3): the caller has refused unsafe forms first. */
@@ -280,7 +289,8 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
     visit: (group: ContextPathGroup, folder: { path: string; name: string }, match: string, sizeBytes: number, pattern: string) => void,
     exclude: () => void = () => undefined,
     patternsFor: (group: ContextPathGroup) => readonly string[] = (group) => this.getPatternsForGroup(group),
-    incomplete: (group: ContextPathGroup, pattern: string) => void = () => undefined
+    incomplete: (group: ContextPathGroup, pattern: string) => void = () => undefined,
+    discovery?: ContextDiscoveryBudget
   ): Promise<boolean> {
     const workspaceFolders = this.workspace.workspaceFolders();
     if (workspaceFolders.length === 0) {
@@ -307,7 +317,20 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
 
           let matches: string[] = [];
           try {
-            matches = await this.workspace.findFiles(workspaceFolder.path, normalizedPattern, excludePattern);
+            if (discovery) {
+              if (discovery.signal?.aborted || discovery.remainingQueries === 0) {
+                discovery.incomplete = true;
+                return false;
+              }
+              discovery.remainingQueries--;
+              // One extra result distinguishes exactly enough from an incomplete listing.
+              const maximum = discovery.files - discovery.seen.size + 1;
+              matches = await this.workspace.findFiles(workspaceFolder.path, normalizedPattern, excludePattern, maximum, discovery.signal);
+              if (matches.length >= maximum) { discovery.incomplete = true; }
+              matches = matches.slice(0, maximum);
+            } else {
+              matches = await this.workspace.findFiles(workspaceFolder.path, normalizedPattern, excludePattern);
+            }
           } catch (error) {
             if (mode === 'authoritative') {
               throw new ContextCandidateReadIncomplete('search');
@@ -328,6 +351,13 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
           }
 
           for (const match of matches) {
+            if (discovery) {
+              if (discovery.signal?.aborted) { discovery.incomplete = true; return false; }
+              const key = hostFileIdentity(match);
+              if (discovery.seen.has(key)) { continue; }
+              if (discovery.seen.size >= discovery.files) { discovery.incomplete = true; return false; }
+              discovery.seen.add(key);
+            }
             if (mode === 'browse' || mode === 'browse-counts') {
               const sizeBytes = await this.safeWorkspaceResourceSize(workspaceFolder.path, match, mode === 'browse');
               if (sizeBytes !== undefined) {
@@ -335,7 +365,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
               }
               continue;
             }
-            const inspected = await this.inspectWorkspaceResource(workspaceFolder.path, match);
+            const inspected = await inspectWorkspaceResource(this.fileSystem, workspaceFolder.path, match);
             if (inspected.kind === 'unreadable') {
               if (mode === 'check') {
                 incomplete(group, pattern);
@@ -427,7 +457,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
    * before a model-visible key can enter the configured catalog.
    */
   private async safeWorkspaceResourceSize(root: string, candidate: string, detailed = true): Promise<number | undefined> {
-    const inspected = await this.inspectWorkspaceResource(root, candidate);
+    const inspected = await inspectWorkspaceResource(this.fileSystem, root, candidate);
     const relativePath = path.relative(root, candidate).replace(/\\/g, '/');
     if (!detailed && inspected.kind !== 'ok') {
       this.outputChannel?.appendLine('[ContextResourceResolver] Skipped a configured-resource match.');
@@ -450,28 +480,4 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
     }
   }
 
-  /** The catalog's containment and symbolic-link checks, as a verdict: no logging, so each walk says what it may. */
-  private async inspectWorkspaceResource(
-    root: string,
-    candidate: string
-  ): Promise<{ kind: 'ok'; sizeBytes: number } | { kind: 'outside' | 'link' | 'unreadable' }> {
-    if (!isPathWithinRoot(root, candidate)) {
-      return { kind: 'outside' };
-    }
-    let currentPath = root;
-    let sizeBytes = 0;
-    for (const segment of path.relative(root, candidate).split(path.sep).filter(Boolean)) {
-      currentPath = path.join(currentPath, segment);
-      try {
-        const stat = await this.fileSystem.stat(currentPath);
-        sizeBytes = stat.size;
-        if ((stat.type & FileType.SymbolicLink) !== 0) {
-          return { kind: 'link' };
-        }
-      } catch {
-        return { kind: 'unreadable' };
-      }
-    }
-    return { kind: 'ok', sizeBytes };
-  }
 }

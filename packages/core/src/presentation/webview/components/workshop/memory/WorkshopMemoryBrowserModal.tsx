@@ -48,6 +48,7 @@ export interface WorkshopMemoryBrowserModalProps extends WorkshopMemoryManagerIn
   onDelete: (id: string) => void;
   onOpenFolder: () => void;
   onNewMemory: () => void;
+  onOpenSettings: () => void;
   onClose: () => void;
 }
 
@@ -70,6 +71,7 @@ export const WorkshopMemoryBrowserModal: React.FC<WorkshopMemoryBrowserModalProp
   onDelete,
   onOpenFolder,
   onNewMemory,
+  onOpenSettings,
   onClose,
   onEdit,
   onRestore,
@@ -108,6 +110,11 @@ export const WorkshopMemoryBrowserModal: React.FC<WorkshopMemoryBrowserModalProp
       eyebrow="Workshop · Project memory"
       title="Project memories"
       description="What this project’s personas start each conversation knowing. Memories set to Always load in full arrive whole; the rest load as a title and summary, and a persona opens the full note when it needs it."
+      headerAction={
+        <button className="pm-ws-session-quiet pm-ws-memory-settings-link" type="button" aria-label="Open memory settings" onClick={onOpenSettings}>
+          Memory settings
+        </button>
+      }
       search={{
         label: 'Search project memories',
         placeholder: 'Search titles, summaries and notes…',

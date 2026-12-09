@@ -9,6 +9,7 @@
  */
 
 import * as path from 'path';
+import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
 import { createHash, randomUUID } from 'crypto';
 import { PRIMARY_WORKSHOP_ROOM_ID, isNamedSessionFileName, roomIdFromWorkshopFile, workshopRoomFileName } from '@/application/services/workshop/WorkshopRoomSlot';
 import { hasSameWorkshopRecoveryContent } from '@/application/services/workshop/WorkshopSessionRecoveryEquality';
@@ -65,7 +66,7 @@ const MAXIMUM_SEARCH_INDEX_BYTES = 64 * 1024;
 
 export const WORKSHOP_SESSION_STORE_LIMITS = Object.freeze({
   /** Keep one noisy workspace directory from making browser open unbounded. */
-  maximumFiles: 200,
+  maximumFiles: 500,
   /** Session JSON is user-owned input; do not eagerly parse an arbitrary blob. */
   maximumFileBytes: 5 * 1024 * 1024,
   /**
@@ -412,6 +413,18 @@ export class WorkshopSessionStore {
     });
   }
 
+  /**
+   * Keep a room an Open is about to load over as a closed room (#74 U3): its
+   * checkpoint goes to a fresh rolling slot that no tab owns, through the
+   * same claimed rolling write every slot uses, so it lists under Unsaved
+   * Sessions and reopens whole. Returns the new slot's room id.
+   */
+  async keepClosedRoom(session: WorkshopPersistedSessionV2): Promise<string> {
+    const roomId = randomUUID();
+    await this.forRoom(roomId).writeCurrent(withoutRollingProvenance(session));
+    return roomId;
+  }
+
   /** The writer chose to recover this expired claim into a new independent room. The source is read-only. */
   async recoverRollingRoom(roomId: string, recoveryToken: string, stillClosed: () => boolean = () => true): Promise<string> {
     const source = this.forRoom(roomId);
@@ -606,12 +619,14 @@ export class WorkshopSessionStore {
       : undefined;
   }
 
-  async list(query?: string, signal?: AbortSignal): Promise<WorkshopSessionListResult> {
+  async list(query?: string, signal?: AbortSignal, unwrittenCurrent?: WorkshopPersistedSessionV2): Promise<WorkshopSessionListResult> {
     const paths = this.requireAvailability();
     const normalized = normalizedQuery(query);
     const entries = await this.readNamedBrowserSessions(paths, normalized, signal);
     throwIfAborted(signal);
-    const current = await this.readCurrentForBrowser(paths, normalized, signal);
+    const current = unwrittenCurrent
+      ? this.browserSummaryForSession(unwrittenCurrent, this.currentFileName, normalized)
+      : await this.readCurrentForBrowser(paths, normalized, signal);
     return {
       ...(current.summary ? { current: current.summary }
         : {}),
@@ -619,6 +634,22 @@ export class WorkshopSessionStore {
       truncated: entries.truncated,
       searchTruncated: entries.searchTruncated || current.searchTruncated
     };
+  }
+
+  /** A to-do call has one allowance for every snapshot read, including legacy discovery. */
+  openTodoCorpus(byteBudget: number, check: () => void) {
+    const paths = this.requireAvailability();
+    return openWorkshopTodoCorpus({
+      fs: this.fileSystem, directory: paths.sessionsDirectory, byteBudget, check,
+      maximumFiles: this.limits.maximumFiles, maximumFileBytes: this.limits.maximumFileBytes,
+      maximumExactFileBytes: this.limits.maximumExactFileBytes,
+      index: async fileName => {
+        const indexPath = this.namedPath(paths, workshopSessionSearchIndexFileName(fileName));
+        const index = await this.readSearchIndex(indexPath, fileName).catch(() => undefined);
+        return index && workshopStoredSummaryFromSearchIndex(index);
+      },
+      decode: (bytes, fileName) => decodeSessionFile(bytes, fileName).session
+    });
   }
 
   /** Saved filenames retain their creation date, so the three most recently updated rooms can be anywhere in the directory. */
@@ -704,6 +735,29 @@ export class WorkshopSessionStore {
     const updated: WorkshopPersistedSessionV2 = {
       ...found.session,
       title: nextTitle,
+      updatedAt: this.now().toISOString()
+    };
+    const decoded = this.validateSessionForWrite(updated);
+    return this.updateNamed(sessionId, decoded, found.session);
+  }
+
+  /**
+   * Replace a saved session's description in place (ADR 2026-12-04 D5),
+   * through the named-session lock as `renameNamed` is: the file is read
+   * under the lock, and a changed, busy or recovery-required file refuses.
+   */
+  async describeNamed(
+    sessionId: string,
+    describe: (current: WorkshopPersistedSessionV2) => WorkshopPersistedSessionV2['description']
+  ): Promise<WorkshopStoredSessionSummary> {
+    const paths = this.requireAvailability();
+    const found = await this.requireNamedSession(sessionId, paths);
+    this.assertNamedSessionNeedsNoRecoveryBeforeMutation(found);
+    const { description: _previous, ...rest } = found.session;
+    const description = describe(found.session);
+    const updated: WorkshopPersistedSessionV2 = {
+      ...rest,
+      ...(description ? { description } : {}),
       updatedAt: this.now().toISOString()
     };
     const decoded = this.validateSessionForWrite(updated);
@@ -1032,7 +1086,7 @@ export class WorkshopSessionStore {
     if (searchIndex) {
       const summary = workshopStoredSummaryFromSearchIndex(searchIndex);
       if (!query || summaryMatches(summary, query)) {
-        return { summary, searchTruncated: false };
+        return { summary: query ? withMatchedIn(summary, query) : summary, searchTruncated: false };
       }
       const full = await this.readSessionFileForBrowser(fullPath, fileName);
       throwIfAborted(signal);
@@ -1052,13 +1106,17 @@ export class WorkshopSessionStore {
     if (!full.session) {
       return { searchTruncated: full.limited && query !== undefined };
     }
-    const summary = workshopStoredSessionSummary(full.session, fileName);
+    return this.browserSummaryForSession(full.session, fileName, query);
+  }
+
+  private browserSummaryForSession(session: WorkshopPersistedSessionV2, fileName: string, query?: string) {
+    const summary = workshopStoredSessionSummary(session, fileName);
     if (!query) {
       return { summary, searchTruncated: false };
     }
-    const match = fullSessionMatches(full.session, query, this.limits.maximumSearchCharacters);
+    const match = fullSessionMatches(session, query, this.limits.maximumSearchCharacters);
     return {
-      ...(match.matches ? { summary } : {}),
+      ...(match.matches ? { summary: withMatchedIn(summary, query) } : {}),
       searchTruncated: match.truncated
     };
   }
@@ -1098,9 +1156,7 @@ export class WorkshopSessionStore {
     try {
       this.assertExactFileSize(bytes.byteLength, displayName);
       observed?.(bytes);
-      const text = decoder.decode(bytes);
-      assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
-      return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
+      return decodeSessionFile(bytes, displayName);
     } catch (error) {
       if (error instanceof WorkshopSessionFileReadError) {
         throw error;
@@ -1146,23 +1202,25 @@ export class WorkshopSessionStore {
     expectedFullFileName: string
   ): Promise<WorkshopSessionSearchIndexV1 | undefined> {
     try {
-      const stat = await this.fileSystem.stat(filePath);
-      if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      const bytes = await this.fileSystem.readFile(filePath);
-      if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
-        this.skip(displayName, `search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
-        return undefined;
-      }
-      return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
+      return await this.readSearchIndex(filePath, expectedFullFileName);
     } catch (error) {
       if (!isMissingFileError(error)) {
         this.skip(displayName, errorMessage(error));
       }
       return undefined;
     }
+  }
+
+  private async readSearchIndex(filePath: string, expectedFullFileName: string): Promise<WorkshopSessionSearchIndexV1> {
+    const stat = await this.fileSystem.stat(filePath);
+    if (stat.size > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    const bytes = await this.fileSystem.readFile(filePath);
+    if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
+      throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
+    }
+    return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
   }
 
   private async writeSearchIndex(
@@ -1367,6 +1425,12 @@ export class WorkshopSessionStore {
   }
 }
 
+function decodeSessionFile(bytes: Uint8Array, displayName: string): WorkshopPersistedSessionCheckpointDecodeResult {
+  const text = decoder.decode(bytes);
+  assertPersistedJsonNestingDepth(text, `Workshop session ${displayName}`);
+  return decodeWorkshopPersistedSessionCheckpoint(JSON.parse(text));
+}
+
 function compareSummariesNewestFirst(left: WorkshopStoredSessionSummary, right: WorkshopStoredSessionSummary): number {
   const byUpdatedAt = Date.parse(right.updatedAt) - Date.parse(left.updatedAt);
   if (byUpdatedAt !== 0) {
@@ -1380,7 +1444,7 @@ function normalizedQuery(query: string | undefined): string | undefined {
   return normalized || undefined;
 }
 
-function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): boolean {
+function labelsMatch(summary: WorkshopStoredSessionSummary, query: string): boolean {
   return [
     summary.title,
     summary.hostPersonaId,
@@ -1389,6 +1453,20 @@ function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): b
     summary.excerptIdentity ?? '',
     summary.preview ?? ''
   ].join('\n').toLocaleLowerCase().includes(query);
+}
+
+/** The topics are searched too (ADR 2026-12-04 D5), so an index match needs no full parse. */
+function topicsMatch(summary: WorkshopStoredSessionSummary, query: string): boolean {
+  return summary.description?.topics.text.toLocaleLowerCase().includes(query) ?? false;
+}
+
+function summaryMatches(summary: WorkshopStoredSessionSummary, query: string): boolean {
+  return labelsMatch(summary, query) || topicsMatch(summary, query);
+}
+
+/** A row found by its topics and not its title or labels says so: "Matched in summary". */
+function withMatchedIn(summary: WorkshopStoredSessionSummary, query: string): WorkshopStoredSessionSummary {
+  return !labelsMatch(summary, query) && topicsMatch(summary, query) ? { ...summary, matchedIn: 'summary' } : summary;
 }
 
 function fullSessionMatches(

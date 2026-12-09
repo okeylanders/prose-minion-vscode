@@ -4,6 +4,9 @@
  */
 
 import * as path from 'path';
+import type { AssistantExcerptFiles } from './AssistantExcerptFiles';
+import type { AssistantExcerptFileRequestMessage } from '@messages';
+import type { AssistantExcerptSourceFinder } from '@/infrastructure/context/AssistantExcerptSourceFinder';
 import {
   EditorContext,
   FileSystem,
@@ -20,6 +23,7 @@ import {
   type UnsavedWorkshopSessionsRequest,
   OpenDocsFileMessage,
   OpenResourceMessage,
+  type CancelAssistantExcerptSearchMessage, type FindAssistantExcerptSourceMessage, type AssistantExcerptSourceAdoptedMessage,
   RequestSelectionMessage,
   SelectionDataMessage,
   DismissStartupNoticeMessage,
@@ -40,6 +44,9 @@ import { MessageTransport, WorkshopUiActions } from '@handlers/MessageHandlerCon
 import { MessageRouter } from '../MessageRouter';
 
 export class UIHandler {
+  private excerptSearch?: { id: string; controller: AbortController };
+  private lastExcerptResultId?: string;
+
   constructor(
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
@@ -48,7 +55,9 @@ export class UIHandler {
     private readonly shell: ShellService,
     private readonly editor: EditorContext,
     private readonly globalState: GlobalStateStore,
-    private readonly workshopUiActions: WorkshopUiActions = {}
+    private readonly workshopUiActions: WorkshopUiActions = {},
+    private readonly excerptFinder?: Pick<AssistantExcerptSourceFinder, 'find'>,
+    private readonly excerptFiles?: AssistantExcerptFiles
   ) {}
 
   /**
@@ -58,6 +67,14 @@ export class UIHandler {
     router.register(MessageType.OPEN_GUIDE_FILE, this.handleOpenGuideFile.bind(this));
     router.register(MessageType.OPEN_DOCS_FILE, this.handleOpenDocsFile.bind(this));
     router.register(MessageType.OPEN_RESOURCE, this.handleOpenResource.bind(this));
+    if (this.workshopUiActions.surface === 'sidebar' && this.excerptFinder) {
+      router.register(MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, this.cancelExcerptSearch.bind(this));
+      router.register(MessageType.FIND_ASSISTANT_EXCERPT_SOURCE, this.findExcerptSource.bind(this));
+      router.register(MessageType.ASSISTANT_EXCERPT_SOURCE_ADOPTED, this.logExcerptAdoption.bind(this));
+    }
+    if (this.workshopUiActions.surface === 'sidebar' && this.excerptFiles) {
+      router.register(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST, this.chooseExcerptFile.bind(this));
+    }
     router.register(MessageType.REQUEST_SELECTION, this.handleSelectionRequest.bind(this));
     router.register(MessageType.WEBVIEW_ERROR, this.handleWebviewError.bind(this));
     router.register(MessageType.OPEN_WORKSHOP, this.handleOpenWorkshop.bind(this));
@@ -368,6 +385,57 @@ export class UIHandler {
     this.workshopUiActions.openAssistantSettings();
   }
 
+  dispose(): void {
+    this.excerptSearch?.controller.abort();
+    this.lastExcerptResultId = undefined;
+  }
+
+  private async cancelExcerptSearch({ payload }: CancelAssistantExcerptSearchMessage): Promise<void> {
+    if (this.excerptSearch && this.excerptSearch.id === payload?.requestId) {
+      this.excerptSearch.controller.abort();
+      this.excerptSearch = undefined;
+    }
+    if (this.lastExcerptResultId === payload?.requestId) { this.lastExcerptResultId = undefined; }
+  }
+
+  private async findExcerptSource({ payload }: FindAssistantExcerptSourceMessage): Promise<void> {
+    if (!this.excerptFinder || !payload || typeof payload.requestId !== 'string' || !payload.requestId
+      || payload.requestId.length > 128 || typeof payload.excerpt !== 'string') { return; }
+    this.excerptSearch?.controller.abort();
+    this.lastExcerptResultId = undefined;
+    const search = new AbortController();
+    this.excerptSearch = { id: payload.requestId, controller: search };
+    let result;
+    try {
+      result = await this.excerptFinder.find(payload.excerpt, search.signal);
+    } catch {
+      result = { complete: false, totalPlaces: 0, places: [] };
+    }
+    if (search.signal.aborted) { return; }
+    this.excerptSearch = undefined;
+    this.lastExcerptResultId = payload.requestId;
+    await this.postMessage({
+      type: MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT, source: 'extension.ui', timestamp: Date.now(),
+      payload: { requestId: payload.requestId, ...result }
+    });
+  }
+
+  private async logExcerptAdoption({ payload }: AssistantExcerptSourceAdoptedMessage): Promise<void> {
+    if (!payload || !this.lastExcerptResultId || payload.requestId !== this.lastExcerptResultId
+      || !['applied', 'chosen', 'none'].includes(payload.outcome)) { return; }
+    this.lastExcerptResultId = undefined;
+    this.outputChannel.appendLine(`[AssistantExcerptSourceFinder] outcome=${payload.outcome}`);
+  }
+
+  private async chooseExcerptFile({ payload }: AssistantExcerptFileRequestMessage): Promise<void> {
+    if (!this.excerptFiles || typeof payload?.requestId !== 'string' || !payload.requestId || payload.requestId.length > 200) { return; }
+    const result = await this.excerptFiles.answer(payload);
+    this.outputChannel.appendLine(`[AssistantExcerptFiles] ${result.kind}` +
+      (result.kind === 'catalog' ? ` files=${result.entries.length}` : ''));
+    this.postMessage({type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY, source: 'extension.ui',
+      timestamp: Date.now(), payload: { ...result, requestId: payload.requestId }});
+  }
+
   async handleSelectionRequest(message: RequestSelectionMessage): Promise<void> {
     try {
       const { target, requestId } = message.payload;
@@ -395,7 +463,7 @@ export class UIHandler {
         }
       }
 
-      if (!content) {
+      if (!content && target !== 'assistant_excerpt_verify') {
         this.sendStatus('Select some text in the editor first or copy text to the clipboard.');
         return;
       }
@@ -408,7 +476,8 @@ export class UIHandler {
           // Echoed only when the requester correlated the ask, so the shape of
           // every uncorrelated reply is unchanged.
           ...(requestId !== undefined ? { requestId } : {}),
-          content,
+          content: content ?? '',
+          ...((!selection || selection.isEmpty) && target === 'assistant_excerpt' && { clipboardFallback: true as const }),
           sourceUri,
           relativePath,
           startLine,

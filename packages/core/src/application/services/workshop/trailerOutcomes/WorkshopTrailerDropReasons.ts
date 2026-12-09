@@ -13,6 +13,8 @@
 
 import type {
   WorkshopFileEditTrailerDropReason,
+  WorkshopHighlightFrameReason,
+  WorkshopGoToDropReason,
   WorkshopLocationsTrailerDropReason,
   WorkshopMemoryTrailerDropReason,
   WorkshopPassageSearchTrailerDropReason,
@@ -20,6 +22,7 @@ import type {
   WorkshopTrailerDropReason
 } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
+import type { WorkshopReplyHighlightsControl } from '@/utils/workshopReplyHighlights';
 import type { WorkshopReplyMemoryRejection } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
@@ -38,7 +41,7 @@ export type WorkshopTodoTrailerDropCode = WorkshopTodoStatusDropCode;
 export type WorkshopLocationsTrailerDropCode = WorkshopLocationsDropCode;
 /** Every reason code a passage-search request frame can end with no card for (ADR 2026-11-20 D17). */
 export type WorkshopPassageSearchTrailerDropCode = WorkshopPassageSearchDropCode;
-type DropCode = WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
+type DropCode = WorkshopGoToDropReason | WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
   | WorkshopLocationsTrailerDropCode | WorkshopPassageSearchTrailerDropCode;
 
 const isMalformed = <Code extends string>(code: Code): code is Extract<Code, `malformed:${string}`> => code.startsWith('malformed:');
@@ -49,14 +52,25 @@ export function workshopTrailerDropReason(code: WorkshopFileEditTrailerDropCode)
 export function workshopTrailerDropReason(code: WorkshopTodoTrailerDropCode): WorkshopTodoTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopLocationsTrailerDropCode): WorkshopLocationsTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopPassageSearchTrailerDropCode): WorkshopPassageSearchTrailerDropReason;
+export function workshopTrailerDropReason(code: WorkshopGoToDropReason): WorkshopGoToDropReason;
 export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropReason {
   if (isMalformed(code)) {
     return 'malformed';
   }
   switch (code) {
     // Read, either kind.
+    case 'malformed':
+    case 'room-changed':
+    case 'turn-not-found':
+    case 'not-visible':
+    case 'not-delivered':
     case 'misplaced':
-      return 'misplaced';
+    // A go-to link's saved session, read at settlement (ADR 2026-12-04 D12).
+    case 'session-not-found':
+    case 'session-unreadable':
+    case 'sessions-unavailable':
+    case 'ambiguous-session':
+      return code;
     case 'duplicate':
       return 'duplicate';
     case 'over-cap':
@@ -154,6 +168,29 @@ export function workshopMemoryTrailerDropReason(drop: WorkshopMemoryProposalDrop
 /** The recorded reason for a file-edit frame's drop, whichever step dropped it. */
 export function workshopFileEditTrailerDropReason(drop: WorkshopFileEditProposalDrop): WorkshopFileEditTrailerDropReason {
   return workshopTrailerDropReason(drop.reason);
+}
+
+/** The one recorded frame reason for each highlight parse or settlement verdict. */
+export function workshopHighlightFrameReason(
+  code: WorkshopReplyHighlightsControl['rejections'][number] | WorkshopHighlightFrameReason
+): WorkshopHighlightFrameReason {
+  if (isMalformed(code)) {
+    return 'malformed';
+  }
+  switch (code) {
+    case 'malformed':
+    case 'misplaced':
+    case 'extra':
+    case 'unavailable':
+    case 'skipped':
+    case 'no-target':
+    case 'file-not-found':
+    case 'file-ambiguous':
+    case 'file-unverified':
+      return code;
+    default:
+      return assertNever(code);
+  }
 }
 
 function assertNever(value: never): never {

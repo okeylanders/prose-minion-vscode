@@ -9,7 +9,6 @@ import {
   WorkshopLexicalGravityPreview
 } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { boundedLogText } from '@/utils/boundedLogText';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 import { PromptLoader } from '@/tools/shared/prompts';
@@ -32,7 +31,7 @@ import {
 import { exactObject, isRecord } from '@/application/services/workshop/persistedValidation';
 import { fillOmittedEmpties } from '@services/widgets/widgetReplyOmissions';
 import { parseLexicalGravityLensJson } from '@services/widgets/LexicalGravityLensReplyJson';
-import { parseModelJson } from '@parsers/ModelJsonRepair';
+import { ModelJsonParseError, parseModelJson } from '@parsers/ModelJsonRepair';
 import {
   lexicalGravityLensSlug
 } from '@/application/services/workshop/widgets/lexicalGravity/LexicalGravityLenses';
@@ -152,7 +151,7 @@ export class LexicalGravityModelService {
     const content = result.rawContent ?? result.content;
     try {
       if (result.finishReason === 'length') {
-        throw new Error('response reached its output limit');
+        throw new LexicalGravityReplyFault('output-limit', 'response reached its output limit');
       }
       const framed = this.extractFrame(
         typeof content === 'string' ? content : '',
@@ -170,15 +169,12 @@ export class LexicalGravityModelService {
       return validated.preview!;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      // The reply rewrites the writer's passage, and a codec's message can name a field the model wrote: the log
+      // carries the closed kind and the length, never either. The recovery file keeps the reply and the reason.
       this.outputChannel?.appendLine(
-        `[LexicalGravityModelService] Rejected preview response: ${reason}; ` +
-        `finishReason=${result.finishReason ?? 'unknown'}`
+        `[LexicalGravityModelService] Rejected preview response: ${lexicalGravityRejectionKind(error)}; ` +
+        `finishReason=${result.finishReason ?? 'unknown'}; ${replyLength(content)} characters`
       );
-      this.outputChannel?.appendLine([
-        '[LexicalGravityModelService] Rejected preview response body BEGIN',
-        boundedLogText(typeof content === 'string' ? content : String(content ?? '')),
-        '[LexicalGravityModelService] Rejected preview response body END'
-      ].join('\n'));
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
         this.rejectedResponseRecoveryPresenter,
@@ -204,7 +200,7 @@ export class LexicalGravityModelService {
   ): Promise<LexicalGravityLensBuild> {
     try {
       if (result.finishReason === 'length') {
-        throw new Error('response reached its output limit');
+        throw new LexicalGravityReplyFault('output-limit', 'response reached its output limit');
       }
       const framed = this.extractFrame(
         content,
@@ -231,15 +227,11 @@ export class LexicalGravityModelService {
       return this.usableCandidates(parsed.candidates, lexicalGravityLensSlug(query));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
+      const kind = lexicalGravityRejectionKind(error);
+      // The reply holds lens text and echoes the writer's subject, and a codec's message can name a field the model
+      // wrote: the log carries the closed kind and the length. The recovery file keeps the reply and the reason.
       this.outputChannel?.appendLine(
-        `[LexicalGravityModelService] Rejected lens response: ${reason}`
-      );
-      this.outputChannel?.appendLine(
-        [
-          '[LexicalGravityModelService] Rejected lens response body BEGIN',
-          boundedLogText(content),
-          '[LexicalGravityModelService] Rejected lens response body END'
-        ].join('\n')
+        `[LexicalGravityModelService] Rejected lens response: ${kind}; ${replyLength(content)} characters`
       );
       const receipt = await persistRejectedModelResponse(
         this.rejectedResponseRecovery,
@@ -253,7 +245,7 @@ export class LexicalGravityModelService {
         }
       );
       throw new Error(
-        `The model returned unusable interpretive lenses (${reason}). ${recoveryLocationNotice(receipt)} `
+        `The model returned unusable interpretive lenses (${LEXICAL_GRAVITY_REJECTION_WORDS[kind]}). ${recoveryLocationNotice(receipt)} `
         + 'Try building the lens again.'
       );
     }
@@ -366,15 +358,15 @@ export class LexicalGravityModelService {
   ): string {
     const normalized = content.replace(/\r\n?/g, '\n').trim();
     if (normalized.split(start).length !== 2 || normalized.split(end).length !== 2) {
-      throw new Error('response sentinels must appear exactly once');
+      throw new LexicalGravityReplyFault('frame', 'response sentinels must appear exactly once');
     }
     const lines = normalized.split('\n');
     if (lines[0] !== start || lines.at(-1) !== end) {
-      throw new Error('response sentinels must be the first and last lines');
+      throw new LexicalGravityReplyFault('frame', 'response sentinels must be the first and last lines');
     }
     const body = lines.slice(1, -1).join('\n').trim();
     if (!body || body.length > maximumCharacters) {
-      throw new Error(`response body must be 1–${maximumCharacters} characters`);
+      throw new LexicalGravityReplyFault('frame', `response body must be 1–${maximumCharacters} characters`);
     }
     return body;
   }
@@ -386,4 +378,38 @@ export class LexicalGravityModelService {
     }
     return engine;
   }
+}
+
+/** A reply's length for the log, whatever the provider sent. */
+function replyLength(content: unknown): number {
+  return typeof content === 'string' ? content.length : String(content ?? '').length;
+}
+
+/**
+ * Why a reply was rejected, as a closed kind: what the log and the writer's
+ * error say (2.18 tech-debt sweep, slice 3, review P2). A codec's message can
+ * name a property the model wrote ("contains unknown field …"), so it goes
+ * only to the local recovery file.
+ */
+export type LexicalGravityRejectionKind = 'output-limit' | 'frame' | 'json' | 'format';
+
+export const LEXICAL_GRAVITY_REJECTION_WORDS: Readonly<Record<LexicalGravityRejectionKind, string>> = {
+  'output-limit': 'the reply reached its output limit',
+  frame: 'the reply was not framed as asked',
+  json: 'the reply was not readable JSON',
+  format: 'the reply did not match the format'
+};
+
+/** A fault this service names itself: the output limit, or the reply's frame. */
+class LexicalGravityReplyFault extends Error {
+  constructor(readonly kind: 'output-limit' | 'frame', message: string) {
+    super(message);
+  }
+}
+
+export function lexicalGravityRejectionKind(error: unknown): LexicalGravityRejectionKind {
+  if (error instanceof LexicalGravityReplyFault) {
+    return error.kind;
+  }
+  return error instanceof ModelJsonParseError ? 'json' : 'format';
 }

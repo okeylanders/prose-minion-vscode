@@ -16,6 +16,8 @@
  * - each argument must be a field of that operation's grammar
  *   (`WORKSHOP_NATIVE_CALL_FIELDS`), written under the field's own name or,
  *   for a field that repeats, its listed plural;
+ * - for measures, an ordered native `scopes` array can supply all scope fields
+ *   as one-key objects, emitting their XML siblings in order;
  * - a value is text or a number; a repeating field also takes a list; a
  *   field with attributes also takes an object of its text and attributes;
  * - a repeating field's list may arrive as text holding a JSON array, which
@@ -30,6 +32,7 @@
 
 import {
   WORKSHOP_CAPABILITY_OPERATIONS,
+  WORKSHOP_MEASURE_OPERATIONS,
   type WorkshopCapabilityOperation
 } from '@shared/types/workshopCapabilities';
 
@@ -45,6 +48,16 @@ export interface WorkshopNativeCallFieldRule {
 }
 
 const TEXT: WorkshopNativeCallFieldRule = {};
+const MEASURE_SCOPE_FIELDS: Readonly<Record<string, WorkshopNativeCallFieldRule>> = {
+  excerpt: TEXT,
+  selectedText: TEXT,
+  group: { repeatable: true, plural: 'groups', attributes: ['match'], textKeys: ['text'] },
+  path: { repeatable: true, plural: 'paths', attributes: ['group'], textKeys: ['text'] }
+};
+const MEASURE_FIELDS = { ...MEASURE_SCOPE_FIELDS, cursor: TEXT };
+const MEASURE_SCOPE_KEYS = new Set(Object.entries(MEASURE_SCOPE_FIELDS).flatMap(
+  ([field, rule]) => rule.plural ? [field, rule.plural] : [field]
+));
 const DICTIONARY_FIELDS = { word: TEXT, context: TEXT, purpose: TEXT };
 
 /**
@@ -59,7 +72,10 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
 >> = {
   'dictionary.lookup': DICTIONARY_FIELDS,
   'dictionary.full-entry': DICTIONARY_FIELDS,
-  'analysis.run': { toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT },
+  'analysis.run': {
+    toolId: TEXT, excerptMode: TEXT, excerptText: TEXT, contextMode: TEXT, contextText: TEXT,
+    path: { attributes: ['group'], textKeys: ['text'] }
+  },
   // A narrowing's `<match>` repeats (ADR 2026-11-20 S47): a native array maps to one element per list.
   'resource.catalog': { group: TEXT, page: TEXT, match: { repeatable: true, plural: 'matches' } },
   'resource.search': { query: TEXT, group: TEXT },
@@ -70,13 +86,13 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     endLine: TEXT
   },
   'transcript.catalog': { persona: TEXT, match: TEXT },
-  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT },
+  'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT },
   'transcript.read': {
     session: { repeatable: true, plural: 'sessions', attributes: ['turns'], textKeys: ['id'] },
     turns: TEXT,
     detail: TEXT
   },
-  'transcript.todos': { status: TEXT, recent: TEXT, session: TEXT, match: TEXT, source: TEXT, persona: TEXT },
+  'transcript.todos': { cursor: TEXT, status: TEXT, recent: TEXT, session: TEXT, match: TEXT, source: TEXT, persona: TEXT },
   'transcript.bookmarks': {
     bookmark: TEXT,
     from: TEXT,
@@ -90,6 +106,12 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
     since: TEXT,
     until: TEXT
   },
+  'transcript.reactions': {
+    scope: TEXT,
+    reaction: { repeatable: true, plural: 'reactions' },
+    by: TEXT,
+    start: TEXT
+  },
   'memory.catalog': { kind: TEXT, page: TEXT },
   'memory.search': { query: TEXT, status: TEXT },
   'memory.read': { memory: { repeatable: true, plural: 'memories' } },
@@ -99,6 +121,11 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'lens.read': { lens: TEXT, section: { repeatable: true, plural: 'sections' } },
   'history.log': { group: TEXT, path: TEXT, page: TEXT },
   'history.diff': { group: TEXT, path: TEXT, from: TEXT, to: TEXT, startChange: TEXT, current: TEXT },
+  'measure.stats': { ...MEASURE_FIELDS, view: TEXT },
+  'measure.flags': MEASURE_FIELDS,
+  'measure.frequency': MEASURE_FIELDS,
+  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' } },
+  'measure.cadence': { ...MEASURE_FIELDS, view: TEXT, sentence: { repeatable: true, plural: 'sentences' } },
   'problems.read': { group: TEXT, path: TEXT, start: TEXT },
   'locations.current': {},
   'locations.folders': { page: TEXT },
@@ -185,7 +212,11 @@ function element(name: string, rule: WorkshopNativeCallFieldRule, value: unknown
   let text: string | undefined;
   const attributes: Array<readonly [string, string]> = [];
   for (const [key, inner] of Object.entries(value)) {
-    if (inner === null || inner === undefined) {continue;}
+    if (inner === null || inner === undefined) {
+      // Silently dropping a supplied narrowing would read the entire group.
+      if (key === 'match' && allowedAttributes.includes(key)) {throw new Untranslatable('unmappable-value');}
+      continue;
+    }
     if (textKeys.includes(key)) {
       if (text !== undefined) {throw new Untranslatable('duplicate-argument');}
       text = scalar(inner);
@@ -249,6 +280,30 @@ function elementsOf(
   return elements;
 }
 
+/** A native scopes array writes heterogeneous XML siblings in their original order. */
+function operationElements(operation: WorkshopCapabilityOperation, args: Record<string, unknown>): Element[] {
+  const fields = WORKSHOP_NATIVE_CALL_FIELDS[operation];
+  if (!Object.prototype.hasOwnProperty.call(args, 'scopes') || !WORKSHOP_MEASURE_OPERATIONS.some(name => name === operation)) {
+    return elementsOf(fields, args);
+  }
+  if (Object.keys(args).some(key => MEASURE_SCOPE_KEYS.has(key))) {
+    throw new Untranslatable('duplicate-argument');
+  }
+  const { scopes, ...options } = args;
+  const list = Array.isArray(scopes) ? scopes : listWrittenAsText(scopes);
+  if (!list) {throw new Untranslatable('unmappable-value');}
+  if (!list.length) {throw new Untranslatable('empty-list');}
+  const ordered = list.map(item => {
+    if (!isPlainObject(item) || Object.keys(item).length !== 1) {throw new Untranslatable('unmappable-value');}
+    const [name, value] = Object.entries(item)[0];
+    if (!Object.prototype.hasOwnProperty.call(MEASURE_SCOPE_FIELDS, name)) {throw new Untranslatable('unmapped-argument');}
+    // A supplied narrowing must not disappear and broaden the group.
+    if (isPlainObject(value) && Object.values(value).some(part => part === null)) {throw new Untranslatable('unmappable-value');}
+    return element(name, MEASURE_SCOPE_FIELDS[name], value);
+  });
+  return ordered.concat(elementsOf(fields, options));
+}
+
 function parseArguments(raw: string): Record<string, unknown> {
   // A call with no arguments arrives as an empty string from some providers.
   if (!raw.trim()) {return {};}
@@ -283,7 +338,7 @@ export function translateWorkshopNativeToolCall(
     return { kind: 'untranslatable', fault: 'unknown-name' };
   }
   try {
-    const elements = elementsOf(WORKSHOP_NATIVE_CALL_FIELDS[operation], parseArguments(call.arguments));
+    const elements = operationElements(operation, parseArguments(call.arguments));
     return { kind: 'translated', operation, envelope: render(operation, elements) };
   } catch (error) {
     if (error instanceof Untranslatable) {
