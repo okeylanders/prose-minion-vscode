@@ -25,7 +25,7 @@ prose-minion-vscode/
 ```
 
 **The two rules that define this architecture:**
-- **`packages/core` never imports `vscode`.** It depends only on the `Platform` ports (`packages/core/src/platform/`: `LogSink`, `SecretStore`, `SettingsStore`, `FileSystem`, `Workspace`, `ShellService`, `EditorContext`, `DocumentEditor`, `IssueAnnotator`, `FileHistory`). `SettingsStore.levelOf` says which level holds a setting's value, and `FileHistory` reads a file's git log, blob sizes and blobs ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md) D11, D25). `EditorContext` also reports the current selection, empty included (`currentSelection`, `onDidChangeSelection`), beside the remembered one `getActiveSelection` serves ([ADR 2026-11-14](docs/adr/2026-11-14-everyday-conveniences.md) D10). A non-VS-Code host (e.g. a console app) can reuse core by implementing these ports. **Verify before adding host-coupled code: no `from 'vscode'` in `packages/core/src`.**
+- **`packages/core` never imports `vscode`.** It depends only on the `Platform` ports (`packages/core/src/platform/`: `LogSink`, `SecretStore`, `SettingsStore`, `FileSystem`, `Workspace`, `ShellService`, `EditorContext`, `DocumentEditor`, `IssueAnnotator`, `FileHistory`, `FileWatcher`). `SettingsStore.levelOf` says which level holds a setting's value, and `FileHistory` reads a file's git log, blob sizes and blobs ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md) D11, D25). `EditorContext` also reports the current selection, empty included (`currentSelection`, `onDidChangeSelection`), beside the remembered one `getActiveSelection` serves ([ADR 2026-11-14](docs/adr/2026-11-14-everyday-conveniences.md) D10). `FileWatcher` reports changes to a directory's files; a host without one passes `NO_FILE_WATCHER` ([ADR 2026-12-09](docs/adr/2026-12-09-workshop-session-file-sync.md) D1). A non-VS-Code host (e.g. a console app) can reuse core by implementing these ports. **Verify before adding host-coupled code: no `from 'vscode'` in `packages/core/src`.**
 - **`apps/vscode-extension` is the only composition root.** `extension.ts` constructs concrete services + the VS Code Platform implementations and threads them inward. The app imports core *only* through the `@prose-minion/core` barrel (enforced via `eslint no-restricted-imports`); core never imports the app.
 
 `extension.ts` builds a typed `CoreServices` bundle alongside `Platform`.
@@ -50,6 +50,7 @@ packages/core/src/
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
+│   │   ├── workshop/sessionSync/  # A tab follows its session file on disk: the window's one watch on the sessions folder, debounced and fanned out by file name (`WorkshopSessionFileWatch`), each room's check and run deferral (`WorkshopSessionFileSync`), the closed outcomes (ADR 2026-12-09)
 │   │   ├── workshop/savedScreens/ # The saved-item screen (To-dos and Reactions tabs): one pager over the store's paged walk for any tab (`WorkshopSavedScreenPager`, a row port per tab), the To-dos tab's changes and Undo (`WorkshopTodoScreenChanges`), the Reactions tab's rows (`WorkshopReactedMessages`), and the window's open rooms (`WorkshopOpenRoomTodos`) a change or reveal for a session open in another tab goes through (ADR 2026-12-04)
 │   │   ├── workshop/history/   # The personas' read-only `history.*` family: codec, files, commits, sides, the prose-aware diff (`WorkshopHistoryDiff`, the only importer of `diff`), its per-window cache, renderer, copy (ADR 2026-11-19 D11–D17)
 │   │   ├── workshop/locations/ # The personas' read-only `locations.*` family and the proposal trailer's settlement and records (ADR 2026-11-19 D26–D27)
@@ -82,7 +83,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 35 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -112,6 +113,7 @@ packages/core/src/
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
+│               ├── WorkshopSessionFileSyncHandler.ts # The tab follows its session file on disk: the window watch for its room, a clean reload told as reloading, state, reloaded (the 35th; ADR 2026-12-09)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -205,6 +207,7 @@ packages/core/src/
                 ├── categorySearch.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
+                ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded (ADR 2026-12-09 D8)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -976,7 +979,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 35 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1146,6 +1149,10 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - The extension binds each panel's message handler, reply target, session services and cancellation to its room. Resolve the destination of an editor or Lightbox command before the first asynchronous step. Later focus changes apply to future gestures.
 - Capture the initiating room revision for a mutation that awaits a file picker, catalog read or network operation. A session replacement within the same tab can displace an earlier result.
 - **An install records the writer profile its prompts hold** (ADR 2026-11-25 D2a). `installRoom` reads the profile before its import's await and, as it binds, calls `adoptInstalledPrompts`, which rebuilds when About you moved meanwhile. A rollback after an install calls `forgetInstalledPrompts`, so the next send rebuilds. An apply during the await rebuilds only the conversations being replaced, so a new path that installs persona prompts outside a run records them the same way.
+- **A tab follows its session file on disk** ([ADR 2026-12-09](docs/adr/2026-12-09-workshop-session-file-sync.md); #72). One window watch (`WorkshopSessionFileWatch`, built in `extension.ts`, in `CoreServices`) watches `prose-minion/sessions/*.json` through the `FileWatcher` port, debounced per file name, and tells only the room that follows that exact file: its named session's file, else its rolling slot. Index files, lock and staging paths never reach a room.
+  - **A change is a hint.** The room's `syncFollowedSessionFile` reads its file again on the session-operation queue after its own writes drain, and compares what the tab last read or wrote: the rolling revision, or the accepted checkpoint by `hasSameWorkshopCheckpoint`. The tab's own writes are never a change. Removed is a file the tab knew, now gone under the lock or claim; expected absence (a fresh Branch's slot) is no change.
+  - **Clean is "every committed revision written to the followed file"** (`followsItsFile`), never `localWorkPending`, which stays set on any autosaved unnamed room. A clean room reloads through the replacement transaction (`promoteNamedSession`, or activation's rule for a slot) and rescans no context file, so a reload never writes back the file it read. A run in progress is never interrupted: the change is checked when the run settles.
+  - **A new writer of session files** is covered for free: its writes reach the tab that follows the file. A new file beside the sessions must fail both session-name rules, or a tab will read it as its own.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.
 - An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). Work is New's rule: a conversation, to-dos, a live guest, an excerpt, a shelved excerpt or context files (`workshopRoomWork` in the webview, `workshopRoomHoldsWork` on the host). The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and work in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.

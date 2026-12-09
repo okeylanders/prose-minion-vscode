@@ -337,6 +337,26 @@ describe('WorkshopApp', () => {
       .toBe('Keep this draft safe.');
   });
 
+  it('says a reload from disk in one quiet line and leaves the composer as the writer left it (ADR 2026-12-09 D4)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const sync = (state: 'reloading' | 'reloaded', roomRevision: number) => publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-1', roomRevision, kind: 'named', state }
+    });
+    publish(readySession());
+    const composer = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: 'Alice, half a thought.' } });
+
+    sync('reloading', 1);
+    const reloaded = readySession();
+    publish({ ...reloaded, payload: { ...reloaded.payload, session: { ...reloaded.payload.session, roomRevision: 2 } } });
+    sync('reloaded', 2);
+
+    expect(screen.getByText('Reloaded: this session changed on disk.')).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Alice, half a thought.');
+  });
+
   describe('Rewind and Branch (ADR 2026-09-30)', () => {
     const message = (id: string, role: 'user' | 'assistant', content: string): WorkshopTurn => ({
       id,

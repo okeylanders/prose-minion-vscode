@@ -5,6 +5,7 @@
  * port's change kind with the file's path; disposing releases everything once.
  */
 
+/* eslint-disable @typescript-eslint/naming-convention -- the double mirrors VS Code's own API names. */
 jest.mock('vscode', () => {
   class RelativePattern {
     constructor(public base: { fsPath: string }, public pattern: string) {}

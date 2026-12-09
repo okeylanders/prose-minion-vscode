@@ -43,14 +43,14 @@ All nine leans were taken as written (Okey, 2026-12-07).
 
 ## Completion criteria
 
-- [ ] A changed session file reloads a clean tab, with the notice and the draft kept (tests with a fake watcher).
+- [x] A changed session file reloads a clean tab, with the notice and the draft kept (tests with a fake watcher). Slice 3: `WorkshopSessionFileSyncEndToEnd.test.ts`, `WorkshopSessionFileSyncCoordinator.test.ts`, `WorkshopApp.test.tsx`.
 - [ ] A dirty tab shows the banner; each choice keeps every byte of both versions (tests).
-- [ ] The tab's own writes never trigger a reload (tests).
+- [x] The tab's own writes never trigger a reload (tests). Slice 3, a write in flight included.
 - [ ] A send after a missed event is refused with the draft returned, then reloads (tests).
 - [ ] A running reply is never interrupted (tests).
 - [ ] A deleted file asks and never recreates itself (tests).
-- [ ] `packages/core` still imports no `vscode`; the new port has a VS Code implementation and a test double.
-- [ ] Logs carry the session id and the outcome, never a title or a path.
+- [x] `packages/core` still imports no `vscode`; the new port has a VS Code implementation and a test double. Slice 3: `FileWatcher`, `VsCodeFileWatcher`, `FakeFileWatcher`.
+- [x] Logs carry the session id and the outcome, never a title or a path. Slice 3 (`WorkshopSessionFileSyncHandler.test.ts`); slice 4 keeps it for its outcomes.
 - [ ] Help says what happens on a sync, and AGENTS.md's Workshop tab ownership section names the watcher.
 - [ ] Okey's live pass: git pull with a tab open, clean and dirty.
 
