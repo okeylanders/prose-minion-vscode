@@ -9,7 +9,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopRecallDocumentLoader } from './WorkshopRecallDocumentLoader';
 import type { WorkshopRecallOpenScope } from './WorkshopRecallScopeGate';
-import { matchedSessions, narrowedSessions } from './WorkshopRecallCorpusSelection';
+import { matchedSessions, narrowedSessions, openRoomLeftOutOfWalk } from './WorkshopRecallCorpusSelection';
 import { walkRecallSessions } from './WorkshopRecallSessionCursor';
 import type { WorkshopRecallSearchPageInfo, WorkshopRecallSearchResult } from './WorkshopTranscriptRecallResults';
 import { parseWorkshopRecallQuery, searchWorkshopRecallDocuments } from './WorkshopTranscriptRecallSearch';
@@ -21,6 +21,8 @@ export interface WorkshopRecallSearchCorpus {
   /** Recallable, newest first, the live room excluded. */
   readonly sessions: readonly WorkshopRecallSessionSummary[];
   readonly listingTruncated: boolean;
+  /** The open room's own listing row, when it is a saved session. */
+  readonly openRoom?: WorkshopRecallSessionSummary;
 }
 
 export async function readWorkshopSearchPage(
@@ -51,6 +53,7 @@ export async function readWorkshopSearchPage(
     through: last?.position ?? 0,
     stop,
     savedSince: walk.savedSince,
+    openRoom: openRoomLeftOutOfWalk(corpus.openRoom, request, request.cursor),
     ...(stop !== 'end' && last && {
       next: { ...(matchMode && { matchMode }), start: walk.start, after: last.key }
     })

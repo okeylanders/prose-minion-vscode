@@ -45,12 +45,13 @@ export function renderWorkshopRecallCatalog(
   const savedSince = walk.savedSince
     ? [`${recallCount(walk.savedSince, 'session')} ${walk.savedSince === 1 ? 'was' : 'were'} saved after this list began. Ask again from the start to include ${walk.savedSince === 1 ? 'it' : 'them'}.`]
     : [];
+  const openRoom = walk.openRoom ? ['The session open as this room is never listed; it is the conversation you are in.'] : [];
   if (result.matchingSessions === 0) {
     const location = result.listingTruncated ? 'among the listed files' : 'in this workspace';
     return recallBody([`No other saved Workshop sessions ${location}${which}.`, ...listingNote]);
   }
   if (result.sessions.length === 0) {
-    return recallBody([`No older saved sessions${which} remain after the previous page.`, ...savedSince, ...listingNote]);
+    return recallBody([`No older saved sessions${which} remain after the previous page.`, ...savedSince, ...openRoom, ...listingNote]);
   }
   const rows = result.sessions.slice(0, shown);
   const stop = shown < result.sessions.length ? ' Stopped where the room ran out of space.'
@@ -67,6 +68,7 @@ export function renderWorkshopRecallCatalog(
     '',
     `Sessions ${walk.from}–${walk.from + rows.length - 1} of ${result.matchingSessions}${result.match ? ' matching' : ''}, newest first.${stop}`,
     ...savedSince,
+    ...openRoom,
     ...listingNote,
     ...(next ? ['To list older sessions, follow this call exactly as written:', next] : [])
   ]);

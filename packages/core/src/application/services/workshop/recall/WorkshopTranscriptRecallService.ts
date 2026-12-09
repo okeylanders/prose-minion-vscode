@@ -49,6 +49,7 @@ import { WORKSHOP_BOOKMARK_BROWSER_LIMITS } from '@shared/constants/workshopBook
 import {
   catalogSession,
   matchedSessions,
+  openRoomLeftOutOfWalk,
   plannedReads,
   readOfDocument,
   recallableSessions,
@@ -130,6 +131,8 @@ interface RecallCorpus {
   readonly scope: WorkshopRecallOpenScope;
   readonly sessions: readonly WorkshopRecallSessionSummary[];
   readonly listingTruncated: boolean;
+  /** The open room's own listing row, when it is a saved session; never recallable. */
+  readonly openRoom?: WorkshopRecallSessionSummary;
 }
 
 export class WorkshopTranscriptRecallService {
@@ -198,7 +201,8 @@ export class WorkshopTranscriptRecallService {
           keys: rows.map((row) => row.key),
           from: rows[0]?.position ?? 0,
           remaining: walk.tail.length,
-          savedSince: walk.savedSince
+          savedSince: walk.savedSince,
+          openRoom: openRoomLeftOutOfWalk(corpus.openRoom, request, request.cursor)
         },
         listingTruncated: corpus.listingTruncated
       };
@@ -401,7 +405,8 @@ export class WorkshopTranscriptRecallService {
     return this.gate.open(signal, (listSignal) => this.corpus.list(undefined, listSignal), (scope, listing) => work({
       scope,
       sessions: recallableSessions(listing.sessions, scope.liveSessionId),
-      listingTruncated: listing.truncated
+      listingTruncated: listing.truncated,
+      openRoom: listing.sessions.find((session) => session.sessionId === scope.liveSessionId)
     }));
   }
 

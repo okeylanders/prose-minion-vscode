@@ -55,7 +55,7 @@ const emptyList = (overrides: Partial<Listed> = {}): Listed => ({
   status: 'open',
   sessions: [],
   bounds: NO_BOUNDS,
-  page: { from: 0, through: 0, stop: 'end', savedSince: 0, restarted: false, omittedForSpace: 0 },
+  page: { from: 0, through: 0, stop: 'end', savedSince: 0, restarted: false, openRoom: 0, omittedForSpace: 0 },
   ...overrides
 });
 
@@ -247,7 +247,7 @@ describe('renderWorkshopRecallTodos disclosure', () => {
     }));
     const { content, shown, notShownForSpace } = renderWorkshopRecallTodos(emptyList({
       recent: 4,
-      page: { from: 1, through: 3, stop: 'bytes', savedSince: 0, restarted: false, omittedForSpace: 0 },
+      page: { from: 1, through: 3, stop: 'bytes', savedSince: 0, restarted: false, openRoom: 0, omittedForSpace: 0 },
       source: 'cliche',
       sessions: [{ header: document.header, todos: document.todos }],
       bounds: {
