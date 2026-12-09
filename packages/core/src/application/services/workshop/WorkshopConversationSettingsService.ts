@@ -36,6 +36,7 @@ import {
   type WorkshopGlobalModeSetting
 } from '@/application/services/workshop/WorkshopConversationSettingsPartialApply';
 import { readWorkshopMemorySuggestionLevel, WorkshopPromptedGrammars, WorkshopPromptedLevel } from '@/application/services/workshop/WorkshopPromptedGrammars';
+import { WorkshopPromptedProfile } from '@/application/services/workshop/WorkshopPromptedProfile';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
 
 export interface WorkshopConversationSettingsPersistenceErrors {
@@ -83,8 +84,8 @@ export class WorkshopConversationSettingsService {
   private readonly fileEditsMode: WorkshopGlobalModeSetting<WorkshopFileEditsMode>;
   private queue: Promise<void> = Promise.resolve();
   private externalSyncPending = false;
-  /** Profile last committed to this room’s retained persona prompts. */
-  private appliedWriterProfile: WorkshopWriterProfile;
+  /** Profile this room’s retained persona prompts hold, by an apply or an install; unknown after a rollback. */
+  private readonly promptedProfile: WorkshopPromptedProfile;
   private pendingBehaviorPersistence?: PendingPersistence<WorkshopConversationBehavior>;
   private pendingWebResearchPersistence?: PendingPersistence<WorkshopWebResearchSettings>;
   private webResearch: WorkshopWebResearchSettings;
@@ -99,7 +100,7 @@ export class WorkshopConversationSettingsService {
     private readonly outputChannel: LogSink,
     private readonly writerProfileService: WorkshopWriterProfileService
   ) {
-    this.appliedWriterProfile = writerProfileService.getProfile();
+    this.promptedProfile = new WorkshopPromptedProfile(writerProfileService.getProfile());
     this.projectMemoryMode = workshopProjectMemoryModeSetting(settings, outputChannel);
     this.fileEditsMode = workshopFileEditsModeSetting(settings, outputChannel);
     this.webResearch = this.readWebResearchSetting();
@@ -240,7 +241,8 @@ export class WorkshopConversationSettingsService {
   /** Refresh retained persona prompts after a missed or refused replacement, preserving the room’s saved behavior. */
   syncWriterProfile(conversationId?: string): Promise<void> | undefined {
     const effective = this.writerProfileService.effectiveSetting();
-    if (workshopWriterProfilesEqual(effective, this.appliedWriterProfile)
+    const prompted = this.promptedProfile.get();
+    if (prompted && workshopWriterProfilesEqual(effective, prompted)
       && workshopWriterProfilesEqual(effective, this.writerProfileService.getProfile())) {
       return;
     }
@@ -251,6 +253,34 @@ export class WorkshopConversationSettingsService {
     return this.serialize(async () => {
       await this.apply(this.session.getConversationBehavior(), this.writerProfileService.effectiveSetting());
     });
+  }
+
+  /**
+   * An install bound conversations whose prompts were built from `builtWith`, read before its await (tabs
+   * follow-ups item 0). An apply in that window rebuilt only the conversations being replaced, so record what
+   * these hold, and rebuild now if the setting moved. A failed rebuild keeps the record: the next send's
+   * `syncWriterProfile` tries again and refuses the send. Called as the install binds, before any send.
+   */
+  adoptInstalledPrompts(builtWith: WorkshopWriterProfile): Promise<void> | undefined {
+    this.promptedProfile.install(builtWith);
+    const effective = this.writerProfileService.effectiveSetting();
+    if (!workshopWriterProfilePromptsEqual(builtWith, effective)) {
+      this.outputChannel.appendLine(
+        `[WorkshopConversationSettingsService] Installed conversations hold an earlier writer profile; rebuilding ` +
+        `(builtWithProfileEnabled=${builtWith.enabled}, profileEnabled=${effective.enabled})`
+      );
+    }
+    return this.syncWriterProfile();
+  }
+
+  /** Taken before a room replacement, so its rollback knows whether an install recorded prompts since. */
+  installedPromptsMark(): number {
+    return this.promptedProfile.mark();
+  }
+
+  /** A room replacement rolled back: when an install came since `mark`, the next send rebuilds what it restored. */
+  forgetInstalledPrompts(mark: number): void {
+    this.promptedProfile.rollBack(mark);
   }
 
   /** Apply the latest deferred external value after a Workshop run settles. */
@@ -289,10 +319,11 @@ export class WorkshopConversationSettingsService {
     nextProfile: WorkshopWriterProfile
   ): Promise<WorkshopConversationSettingsApplyResult> {
     const previousBehavior = this.session.getConversationBehavior();
-    const previousProfile = this.appliedWriterProfile;
+    const previousProfile = this.promptedProfile.get();
+    const promptedMark = this.promptedProfile.mark();
     const behaviorChanged = !workshopConversationBehaviorsEqual(previousBehavior, nextBehavior);
     const profileChanged = !workshopWriterProfilesEqual(this.writerProfileService.getProfile(), nextProfile);
-    const roomProfileChanged = !workshopWriterProfilesEqual(previousProfile, nextProfile);
+    const roomProfileChanged = !previousProfile || !workshopWriterProfilesEqual(previousProfile, nextProfile);
     const grammarChanges = this.prompted.changes();
     const suggestionChange = this.promptedSuggestions.change();
     const suggestionRebuild = suggestionChange?.rebuild === true;
@@ -303,7 +334,8 @@ export class WorkshopConversationSettingsService {
     }
 
     const rebuildPrompt =
-      !workshopWriterProfilePromptsEqual(previousProfile, nextProfile)
+      !previousProfile
+      || !workshopWriterProfilePromptsEqual(previousProfile, nextProfile)
       || previousBehavior.interactionMode !== nextBehavior.interactionMode
       || previousBehavior.expressionLevel !== nextBehavior.expressionLevel
       || previousBehavior.relationalDepth !== nextBehavior.relationalDepth
@@ -319,7 +351,8 @@ export class WorkshopConversationSettingsService {
     }
 
     this.session.setConversationBehavior(nextBehavior);
-    this.appliedWriterProfile = { ...nextProfile };
+    // Not when an install or rollback during the rebuild replaced the conversations it rebuilt.
+    this.promptedProfile.commit(nextProfile, promptedMark);
     if (profileChanged) {
       this.writerProfileService.commit(nextProfile);
     }
@@ -328,7 +361,7 @@ export class WorkshopConversationSettingsService {
     this.promptedSuggestions.commit(suggestionChange, log);
     return {
       changed: true, deferred: false, behaviorChanged, profileChanged,
-      ...(!behaviorChanged && !rebuildPrompt && previousProfile.preferredAddress !== nextProfile.preferredAddress
+      ...(!behaviorChanged && !rebuildPrompt && previousProfile?.preferredAddress !== nextProfile.preferredAddress
         && { profileDisplayOnly: true as const })
     };
   }
@@ -345,13 +378,14 @@ export class WorkshopConversationSettingsService {
     return this.serialize(async () => {
       this.assertBetweenRuns();
       const profile = this.writerProfileService.getProfile();
+      const promptedMark = this.promptedProfile.mark();
       await this.assistantToolService.replaceWorkshopConversationSettings(
         this.replacementTargets(),
         this.session.getConversationBehavior(),
         profile,
         frames
       );
-      this.appliedWriterProfile = profile;
+      this.promptedProfile.commit(profile, promptedMark);
     });
   }
 
