@@ -2,6 +2,7 @@
 
 **Date Identified:** 2026-12-08
 **Status:** **Decided for 2.19** (Okey, 2026-12-08: ghost text that Tab accepts, one suggestion, 2.19). Not started. Small to medium; an addendum to [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) (the trailer family), no new ADR. Leans R1–R7, revised for ghost text, are **confirmed as written** (Okey, 2026-12-08: "keep the leans as written, confirmed").
+**Follow-up (Okey, 2026-12-09):** once the rest of 2.19 has merged, this feature's setting and prompt section become the second entry of #45's optional-instructions table ([drawings D9](../feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09)).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-08: "Recommended Next Prompt: if the model wants to pre-populate the suggested text in the compose box it can choose to."
 
