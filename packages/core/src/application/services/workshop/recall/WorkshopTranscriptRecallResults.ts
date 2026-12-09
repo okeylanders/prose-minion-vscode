@@ -109,6 +109,8 @@ export interface WorkshopRecallCatalogWalk {
   /** Sessions from this page's first row to the end of the walk. */
   readonly remaining: number;
   readonly savedSince: number;
+  /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+  readonly openRoom: 0 | 1;
 }
 
 /** A paged saved-session search's coverage (amendment 2026-12-09); positions are the fresh listing's. */
@@ -117,6 +119,8 @@ export interface WorkshopRecallSearchPageInfo {
   readonly through: number;
   readonly stop: 'end' | 'bytes' | 'window';
   readonly savedSince: number;
+  /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+  readonly openRoom: 0 | 1;
   readonly next?: WorkshopRecallSessionCursor;
 }
 
@@ -326,6 +330,8 @@ export type WorkshopRecallTodosResult =
         readonly stop: 'end' | 'bytes' | 'window' | 'items' | 'space' | 'discovery' | 'resaved';
         readonly omittedForSpace: number;
         readonly savedSince: number;
+        /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+        readonly openRoom: 0 | 1;
         readonly restarted: boolean;
         readonly next?: WorkshopTodoCursor;
       };

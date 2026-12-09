@@ -1609,6 +1609,12 @@ sessions:
   - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
     or catalog cursor elsewhere, or beside an edited filter, is
     `invalid-continuation`. To-dos' tokens are unchanged.
+  - **The checksum is unkeyed** (#418 P3-1): it catches edits and copy
+    mistakes, not forgery. A forged cursor reads nothing a fresh call
+    couldn't; don't treat it as a secret.
+  - **A continued page names the open room it leaves out**
+    (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
+    the walk would still have covered, the page says it is never listed.
 - **Session indexes name their source** (ADR 2026-10-05, amendment
   2026-12-09; the legacy-overflow backfill). A `<name>.summary.json` records
   `source: { bytes, sha256 }` of the session file it was built from: saves

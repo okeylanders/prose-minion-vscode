@@ -16,3 +16,7 @@ What Okey checks by hand in the Extension Development Host. The build session ad
 - [ ] Edit a saved session's file by hand (or `git pull` a changed one) with the Workshop open. The session still lists and opens, showing the new content, and its `.summary.json` is rebuilt shortly after.
 - [ ] Autosave a named session while the backfill is running (right after opening a large older workspace). No "(local recovery)" session appears.
 - [ ] With an open Workshop tab, let the backfill write indexes. No tab reloads or asks to reload (lane B's watcher, once it lands).
+
+## Slice 4: #418's P3s
+
+- [ ] With `sessionWindow` lowered in a dev build, ask a persona for open to-dos. Before following its next call, open a saved session it hasn't reached yet as the room. The next page says the open session is never listed, and doesn't list it.

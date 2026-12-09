@@ -4,7 +4,9 @@
  * `transcript.search` and `transcript.catalog`. Stateless: a page reads a
  * fresh listing, takes the sessions strictly after the last one the previous
  * page covered, and counts the sessions saved since the walk began instead of
- * walking them. The checksum detects copy and filter edits. Pure.
+ * walking them. The checksum is unkeyed: it detects copy and filter edits,
+ * not a forgery, and a forged cursor reads nothing a fresh call couldn't
+ * (#418 P3-1). Pure.
  */
 import { createHash } from 'crypto';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';

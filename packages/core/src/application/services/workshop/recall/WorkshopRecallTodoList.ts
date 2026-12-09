@@ -269,6 +269,7 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
     (page.from ? `Sessions ${page.from}–${page.through} of ${bounds.corpusSessions}, newest first.` :
       `No sessions covered out of ${bounds.corpusSessions}.`) + stopWords[page.stop],
     ...(page.savedSince ? [`${recallCount(page.savedSince, 'session')} ${page.savedSince === 1 ? 'was' : 'were'} saved after this list began. Ask again from the start to include the latest changes.`] : []),
+    ...(page.openRoom ? ['The session open as this room is never listed; it is the conversation you are in.'] : []),
     ...(page.restarted ? ['The unfinished session was saved again. Its to-dos restart from the first match.'] : []),
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]

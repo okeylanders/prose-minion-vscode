@@ -136,14 +136,14 @@ const searched = (
     queryText,
     query,
     search: searchWorkshopRecallDocuments(documents, query, { hits: 20, hitsPerSession: 5, snippetCharacters: 280 }),
-    page: { from: documents.length ? 1 : 0, through: documents.length, stop: 'end', savedSince: 0, ...page },
+    page: { from: documents.length ? 1 : 0, through: documents.length, stop: 'end', savedSince: 0, openRoom: 0, ...page },
     bounds: { ...BOUNDS, ...bounds }
   };
 };
 
 /** A catalog page's walk: `rows` rows from position `from`, `remaining` from the first row on. */
 const walkOf = (rows: number, remaining = rows, from = rows ? 1 : 0, savedSince = 0) => ({
-  start: Date.parse('2026-10-05T00:00:00.000Z'), from, remaining, savedSince,
+  start: Date.parse('2026-10-05T00:00:00.000Z'), from, remaining, savedSince, openRoom: 0 as const,
   keys: Array.from({ length: rows }, (_, index) => ({ time: Date.parse('2026-10-04T00:00:00.000Z') - index, id: `room-${index}` }))
 });
 
