@@ -822,8 +822,8 @@ export const WorkshopApp: React.FC = () => {
   // #74 U2: an Open replaces this room only when there is nothing to lose (an empty room, or a named
   // session with nothing unsaved); otherwise the session opens in another tab and this room stays.
   const roomReplaceable = workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
-    named: !!workshopSessions.activeNamedSessionSummary,
-    ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus.status } : {})
+    ...(workshopSessions.activeNamedSessionSummary ? { namedSessionId: workshopSessions.activeNamedSessionSummary.sessionId } : {}),
+    ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus } : {})
   });
   const openSessionElsewhere = React.useCallback(
     (session: { sessionId: string; title: string }) => savedScreenReveal.revealAt({ sessionId: session.sessionId, title: session.title }),

@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-12-08
 **Reviewed**: 2026-12-08
-**Status**: P3-1 fixed in 2.18 ([PR #421](https://github.com/okeylanders/prose-minion-vscode/pull/421), merged 2026-12-08, `e066c2e`); P3-2, P3-3 and D6a's clause open, for 2.19
+**Status**: Resolved and archived 2026-12-09. P3-1 fixed in 2.18 ([PR #421](https://github.com/okeylanders/prose-minion-vscode/pull/421), merged 2026-12-08, `e066c2e`). D6a's clause was edited with ADR 2026-12-09 (2.19 lane B, slice 2, `sprint/workshop-tab-sync-02-adr`). P3-2 and P3-3 were fixed in 2.19 lane B, slice 5 (`sprint/workshop-tab-sync-05-open-p3s`).
 **Priority**: Low. P3-1 is first: a writer can see it, and it should be fixed before 2.18 ships if a release-prep pass has room.
 **Estimated Effort**: Small (each is a few lines plus a test)
 
@@ -46,6 +46,6 @@ The release reviewer approved [PR #420](https://github.com/okeylanders/prose-min
 ## Completion Criteria
 
 - [x] The screens' and U2's refusal toasts name no reply; #70's chip keeps its words (tests per origin). PR #421.
-- [ ] The screens' reveal route has a held-promise test for a room change during the read.
-- [ ] ADR 2026-11-25 D6a's toast clause names the refusal exception.
-- [ ] `workshopOpenReplacesRoom` checks the status's session id and reads a missing status as not saved (tests).
+- [x] The screens' reveal route has a held-promise test for a room change during the read: a replacement landed and a replacement queued (`WorkshopTodoBrowserRoutes.test.ts`). Lane B slice 5.
+- [x] ADR 2026-11-25 D6a's toast clause names the refusal exception. Lane B slice 2.
+- [x] `workshopOpenReplacesRoom` checks the status's session id and reads a missing status as not saved (`workshopRoomWork.test.ts`). Lane B slice 5.

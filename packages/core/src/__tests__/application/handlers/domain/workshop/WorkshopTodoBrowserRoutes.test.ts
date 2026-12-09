@@ -9,7 +9,9 @@
  * - the saved-item screen's reveal shows a message (or part) in the tab that has
  *   the session open; otherwise it opens the session elsewhere by a persona
  *   link's own steps (#74): read first, then a new tab at the message, never
- *   over this room; a gone, busy, mid-save or shared-id session opens nothing.
+ *   over this room; a gone, busy, mid-save or shared-id session opens nothing,
+ *   nor does one whose room was replaced, or had a replacement queued, while
+ *   the session was read.
  * Logs carry ids and outcomes, never a to-do's text. *Alice*, made-up ids.
  */
 
@@ -237,6 +239,31 @@ describe('the To-dos screen’s changes', () => {
     expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload.outcome))
       .toEqual(['session-gone', 'session-busy', 'recovery-required', 'ambiguous-session']);
   });
+
+  it.each(['replaced', 'replacement-queued'] as const)(
+    'opens nothing when the room is %s while the session is read (PR #420 P3-2)', async (during) => {
+      let finishRead!: (value: unknown) => void;
+      const savedSession = jest.fn(() => new Promise((resolve) => { finishRead = resolve; }));
+      const openSavedWorkshopSession = jest.fn();
+      const room = screenRoom({ savedSession, openSavedWorkshopSession });
+      const roomRevision = room.session.readRoomRevision();
+      const pressing = room.router.route(message(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT, { requestId: 'r-1', roomRevision, sessionId: 'alice-1', turnId: 'turn-1' }) as never);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(savedSession).toHaveBeenCalledTimes(1);
+      // The writer starts New, or another Open, while the session is read.
+      if (during === 'replaced') {
+        room.session.reset();
+      } else {
+        (room.persistence.isSessionOperationPending as jest.Mock).mockReturnValue(true);
+      }
+      finishRead({ kind: 'found', sessionId: 'alice-1', turn: 'held' });
+      await pressing;
+      expect(openSavedWorkshopSession).not.toHaveBeenCalled();
+      expect(room.posted(MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT).map((entry) => entry.payload)).toEqual([
+        { requestId: 'r-1', outcome: 'refused', reason: 'room-changed' }
+      ]);
+      expect(room.posted(MessageType.WORKSHOP_REVEAL_TURN)).toEqual([]);
+    });
 
   it('opens nothing for a room replaced since the press, and refuses a malformed request', async () => {
     const savedSession = jest.fn(async () => ({ kind: 'found', sessionId: 'alice-1', turn: 'held' }));
