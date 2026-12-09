@@ -62,7 +62,9 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'no-excerpt': 'it named the excerpt, and this room has none',
   'unsafe-match': 'a pattern narrowing a group is not a safe context path',
   'match-found-nothing': 'a pattern narrowing a group finds no file of that group',
-  'catalog-unreadable': 'the project\'s files could not be listed just then'
+  'catalog-unreadable': 'the project\'s files could not be listed just then',
+  empty: 'it was empty',
+  'wrong-run': 'this kind of reply cannot carry one'
 });
 
 /** The host's phrases for an entire highlight set that was refused. */
@@ -140,6 +142,11 @@ export function workshopTrailerOutcomeLines(
     const parts = [...(kept ? [outcomes.goTo.saved ? '1 shown as a link to open a saved session' : '1 shown as a message link'] : []),
       ...dropped.map(droppedFor)];
     lines.push(`Your last reply's ${outcomes.goTo.saved ? 'saved-session link' : 'message link'}: ${parts.join(', ')}.`);
+  }
+  if (outcomes.nextPrompt) {
+    const { kept, dropped } = outcomes.nextPrompt;
+    const parts = [...(kept ? ['1 shown to the writer as a suggestion in the composer'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply's suggested next message: ${parts.join(', ')}.`);
   }
   if (outcomes.highlights) {
     const { placed, closed, dropped, rejected } = outcomes.highlights;

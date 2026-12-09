@@ -38,6 +38,7 @@ import {
   WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS,
   WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH,
   WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
+  WORKSHOP_NEXT_PROMPT_PROMPT_PATH,
   WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH,
   WORKSHOP_TODO_STATUS_PROMPT_PATH,
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
@@ -85,7 +86,8 @@ export const WORKSHOP_TOOL_USE_PROMPT_PATHS: ReadonlySet<string> = new Set([
   WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
   WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
   WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
-  WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH
+  WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
+  WORKSHOP_NEXT_PROMPT_PROMPT_PATH
 ]);
 
 const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
@@ -122,6 +124,7 @@ const NAMED_PATHS: ReadonlyMap<string, string> = new Map<string, string>([
   [WORKSHOP_REACTIONS_PROMPT_PATH, 'Reactions'],
   [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, 'Persona reactions'],
   [WORKSHOP_REPLY_SPLIT_PROMPT_PATH, 'Split replies'],
+  [WORKSHOP_NEXT_PROMPT_PROMPT_PATH, 'Next prompt suggestions'],
   ...keyed(WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS, 'Reaction frequency')
 ]);
 
@@ -150,6 +153,7 @@ export interface WorkshopPersonaSystemPromptInput {
     memorySuggestions: WorkshopMemorySuggestionLevel;
     fileEdits: boolean;
     personaReactions: boolean;
+    nextPrompt: boolean;
   };
   widgetRecommendationInstruction: string;
 }

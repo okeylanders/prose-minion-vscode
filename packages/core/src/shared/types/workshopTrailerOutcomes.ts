@@ -129,8 +129,19 @@ export const WORKSHOP_GO_TO_DROP_REASONS = [
 ] as const;
 export type WorkshopGoToDropReason = typeof WORKSHOP_GO_TO_DROP_REASONS[number];
 
+/**
+ * A suggested next message's drops (ADR 2026-12-04, addendum 2026-12-09,
+ * N5): `empty` and `oversized` on its decoded text; `off` while suggestions
+ * are off; `wrong-run` in a run that may not carry one (N2).
+ */
+export const WORKSHOP_NEXT_PROMPT_DROP_REASONS = [
+  'malformed', 'misplaced', 'duplicate', 'empty', 'oversized', 'off', 'wrong-run'
+] as const;
+export type WorkshopNextPromptDropReason = typeof WORKSHOP_NEXT_PROMPT_DROP_REASONS[number];
+
 export type WorkshopTrailerDropReason =
   | WorkshopGoToDropReason
+  | WorkshopNextPromptDropReason
   | WorkshopMemoryTrailerDropReason
   | WorkshopFileEditTrailerDropReason
   | WorkshopTodoTrailerDropReason
@@ -217,6 +228,8 @@ export interface WorkshopTrailerOutcomes {
   /** `saved`: the frame named a saved session (ADR 2026-12-04 D12), so the warning says so. */
   goTo?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopGoToDropReason>[]; saved?: true };
   highlights?: WorkshopHighlightTrailerOutcomes;
+  /** The reply's suggested next message (addendum 2026-12-09, N5): kept is 0 or 1. */
+  nextPrompt?: { kept: number; dropped: WorkshopTrailerDrop<WorkshopNextPromptDropReason>[] };
   memory?: WorkshopMemoryTrailerOutcomes;
   fileEdits?: WorkshopFileEditTrailerOutcomes;
   todos?: WorkshopTodoTrailerOutcomes;
