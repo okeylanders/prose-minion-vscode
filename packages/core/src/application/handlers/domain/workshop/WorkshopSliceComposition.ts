@@ -364,7 +364,8 @@ export class WorkshopSliceComposition {
       ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
       session,
       runActive: () => host.isRoomRunActive(),
-      postSessionState: host.postSessionState
+      postSessionState: host.postSessionState,
+      postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices()
     }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
     this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {

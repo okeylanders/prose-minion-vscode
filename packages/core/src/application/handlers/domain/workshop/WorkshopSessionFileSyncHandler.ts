@@ -31,6 +31,8 @@ export interface WorkshopSessionFileSyncHandlerPorts {
   session: { readRoomRevision(): number };
   runActive(): boolean;
   postSessionState(): void;
+  /** A reload that kept the slot's own work as a recovery session says where it went (PR #438 Astra P2-2). */
+  postRecoveryNotices(): void;
 }
 
 export class WorkshopSessionFileSyncHandler {
@@ -64,6 +66,8 @@ export class WorkshopSessionFileSyncHandler {
   }
 
   private settled(outcome: WorkshopSessionFileSyncOutcome): void {
+    // A kept copy is told even when the reload after it rolled back.
+    this.ports.postRecoveryNotices();
     if (outcome !== 'reloaded') {
       return;
     }

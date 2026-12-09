@@ -475,7 +475,8 @@ export class WorkshopSessionMessageHandler {
     }
   }
 
-  private postRecoveryNotices(): void {
+  /** Posts the coordinator's recovery notices; also the file-sync handler's, after a reload kept a copy (#72). */
+  postRecoveryNotices(): void {
     for (const notice of this.persistence.consumeRecoveryNotices()) {
       const message: WorkshopSessionRecoveryNoticeMessage = {
         type: MessageType.WORKSHOP_SESSION_RECOVERY_NOTICE,

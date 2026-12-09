@@ -43,13 +43,14 @@ function setup(options: { followed?: string; outcomes?: WorkshopSessionFileSyncO
     events.push(`${message.type === MessageType.WORKSHOP_SESSION_FILE_SYNC ? 'sync' : message.type}:${message.payload.state}`);
   });
   const log: LogSink = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
+  const postRecoveryNotices = jest.fn();
   const handler = new WorkshopSessionFileSyncHandler({
     room, watch, session: { readRoomRevision: () => revision }, runActive: () => runActive,
-    postSessionState: () => events.push('state')
+    postSessionState: () => events.push('state'), postRecoveryNotices
   }, postMessage as never, log);
   const settle = async () => { for (let i = 0; i < 5; i += 1) { await Promise.resolve(); } };
   return {
-    handler, room, events, postMessage, log, unregister, pending,
+    handler, room, events, postMessage, log, unregister, pending, postRecoveryNotices,
     fire: () => registered?.fileChanged('changed'),
     registered: () => registered,
     setRunActive: (value: boolean) => { runActive = value; },
@@ -68,6 +69,16 @@ describe('WorkshopSessionFileSyncHandler', () => {
     expect(payloads[0]).toMatchObject({ state: 'reloading', roomRevision: 1, kind: 'named' });
     expect(payloads[1]).toMatchObject({ state: 'reloaded', roomRevision: 2, kind: 'named', syncId: payloads[0].syncId });
   });
+
+  it.each(['reloaded', 'failed', 'unchanged'] as const)(
+    'posts the room\'s recovery notices after %s, so a kept copy is told even when the reload rolled back (PR #438 P2-2)',
+    async (outcome) => {
+      const room = setup({ outcomes: [outcome] });
+      room.fire();
+      await room.settle();
+      expect(room.postRecoveryNotices).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('names a rolling slot\'s kind', async () => {
     const room = setup({ followed: 'current.json' });
@@ -147,7 +158,7 @@ describe('WorkshopSessionFileSyncHandler', () => {
     const postMessage = jest.fn();
     const handler = new WorkshopSessionFileSyncHandler({
       room: { followedSessionFileName: () => undefined, openRoomIdentity: () => ({ sessionId: 'x' }), syncFollowedSessionFile: jest.fn() },
-      session: { readRoomRevision: () => 1 }, runActive: () => false, postSessionState: jest.fn()
+      session: { readRoomRevision: () => 1 }, runActive: () => false, postSessionState: jest.fn(), postRecoveryNotices: jest.fn()
     }, postMessage, { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() });
     handler.afterRoomRunSettled();
     handler.dispose();
