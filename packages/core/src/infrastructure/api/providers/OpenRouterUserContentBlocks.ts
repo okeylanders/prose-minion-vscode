@@ -16,6 +16,7 @@ import type {
   OpenRouterCacheControl,
   OpenRouterContentPart,
   OpenRouterMessage,
+  OpenRouterRequestMessage,
   OpenRouterUserContentParts,
   OpenRouterWireContentBlock,
   OpenRouterWireMessage
@@ -26,12 +27,12 @@ export async function withOpenRouterUserContentParts(
   prepared: readonly OpenRouterWireMessage[],
   retained: readonly OpenRouterMessage[],
   resolver: OpenRouterUserContentParts | undefined
-): Promise<readonly OpenRouterWireMessage[]> {
+): Promise<readonly OpenRouterRequestMessage[]> {
   if (!resolver || prepared.length !== retained.length) {
     return prepared;
   }
   let changed = false;
-  const messages: OpenRouterWireMessage[] = [];
+  const messages: OpenRouterRequestMessage[] = [];
   for (let index = 0; index < prepared.length; index += 1) {
     const message = prepared[index];
     const parts = retained[index].role === 'user' ? await resolver.parts(retained[index].content) : undefined;

@@ -23,8 +23,14 @@ export interface OpenRouterImageContentBlock {
 
 export type OpenRouterWireContentBlock = OpenRouterTextContentBlock | OpenRouterImageContentBlock;
 
-/** Provider wire content; cache metadata and image bytes never enter the retained transcript. */
+/** Provider wire content as a cache policy prepares it; cache metadata never enters the retained transcript. */
 export interface OpenRouterWireMessage {
+  role: OpenRouterMessage['role'];
+  content: string | OpenRouterTextContentBlock[];
+}
+
+/** A message as the request finally sends it: a prepared message, or a user message sent as its parts (ADR 2026-12-09 D7). */
+export interface OpenRouterRequestMessage {
   role: OpenRouterMessage['role'];
   content: string | OpenRouterWireContentBlock[];
 }

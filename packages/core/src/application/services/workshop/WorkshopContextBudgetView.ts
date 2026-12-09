@@ -92,7 +92,9 @@ export function projectWorkshopContextBudget(
   // reply. On restore the provider total is unavailable, but the full held
   // request can still be measured with the preflight estimate.
   const coldRead = estimate && priceColdRead(estimate.cacheRequestModelId, estimate.cacheRequestServiceTier ?? 'standard',
-    () => snapshot?.contextTokens ?? assistant.estimateConversationInputTokens(conversationId, target.kind !== 'tool' ? personaUserContent : undefined));
+    () => snapshot?.contextTokens ?? (target.kind !== 'tool' && personaUserContent
+      ? assistant.estimateConversationInputTokens(conversationId, personaUserContent)
+      : assistant.estimateConversationInputTokens(conversationId)));
   // Known parts show without a fresh total (after Open, Rewind or a behavior change); the webview
   // then withholds shares and Conversation's remainder (PR #285 F-01).
   const measure = target.kind !== 'tool' ? assistant.measureWorkshopConversation(conversationId) : undefined;

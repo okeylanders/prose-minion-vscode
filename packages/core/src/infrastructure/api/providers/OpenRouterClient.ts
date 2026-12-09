@@ -12,7 +12,7 @@ import {
   TokenUsage
 } from '@shared/types';
 import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type InferenceCallEvidence, type ModelServiceTier } from '@messages';
-import type { OpenRouterMessage, OpenRouterToolCall, OpenRouterUserContentParts } from '@providers/OpenRouterChatContracts';
+import type { OpenRouterMessage, OpenRouterRequestMessage, OpenRouterToolCall, OpenRouterUserContentParts } from '@providers/OpenRouterChatContracts';
 import { withOpenRouterUserContentParts } from '@providers/OpenRouterUserContentBlocks';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
@@ -26,7 +26,8 @@ export type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRoute
 
 const UNSTRUCTURED_ERROR_BODY_CHARACTERS = 1_000;
 
-export interface OpenRouterRequest extends OpenRouterPreparedMessages {
+export interface OpenRouterRequest extends Omit<OpenRouterPreparedMessages, 'messages'> {
+  messages: readonly OpenRouterRequestMessage[];
   model: string;
   temperature?: number;
   max_tokens?: number;
@@ -336,7 +337,7 @@ export class OpenRouterClient {
     model: string,
     messages: readonly OpenRouterMessage[],
     options?: OpenRouterCompletionOptions
-  ): Promise<OpenRouterPreparedMessages> {
+  ): Promise<Omit<OpenRouterPreparedMessages, 'messages'> & { messages: readonly OpenRouterRequestMessage[] }> {
     const prepared = prepareOpenRouterPromptCacheRequest(model, messages, options?.routingKey, options?.claudeCacheTtl);
     return { ...prepared, messages: await withOpenRouterUserContentParts(prepared.messages, messages, options?.userContent) };
   }
