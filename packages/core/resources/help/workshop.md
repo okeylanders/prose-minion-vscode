@@ -66,13 +66,21 @@ A tool run posts its report to the room. To ask about that report privately, sel
 
 ## Conversation settings
 
-Open Conversation settings in the Workshop. **Behavior** sets durable preferences for interaction, expression, relational depth, carrying cues through a session and proactive help. **About you** holds an optional global profile with your preferred address and bio for personas. **Pinned context** sets the project template for new conversations. **Memory** controls whether to use project notes, suggestion frequency, the starting list size and helper drafts. **Advanced** includes **Allow live web research**. Optional web research can share active conversation context with OpenRouter and search providers. Set the web research option for the window if a persona needs current web sources.
+Open Conversation settings in the Workshop. **Behavior** sets durable preferences for interaction, expression, relational depth, carrying cues through a session and proactive help. **About you** holds an optional global profile with your preferred address and bio for personas. **Pinned context** sets the project template for new conversations. **Memory** controls whether to use project notes, suggestion frequency, the starting list size and helper drafts. **Advanced** includes **Allow live web research** and **Drawings in replies**. Optional web research can share active conversation context with OpenRouter and search providers. Set the web research option for the window if a persona needs current web sources.
 
 You can react to a message with an emoji. The reply's author hears about your reaction with your next message. A persona can occasionally react to a writer's message. Turn off Workshop persona reactions to disable those responses. Adding a reaction alone makes no model call.
 
 A persona may answer distinct points in separate bubbles. The expression level affects how often it does this. React to an individual bubble to let the persona know which part your reaction was about. Copy, Save, Bookmark, Rewind and Branch use the whole reply. Transcript exports keep its parts together as one reply.
 
 Your preferred address labels your own messages and exports, including earlier turns. Changing it updates the display across Workshop. Turn off About you to keep that profile out of persona prompts while still seeing your name.
+
+## Drawings in replies
+
+A persona can draw in its reply when a picture explains better than prose. For structure, such as plot beats, who knows what, a sequence of scenes or a timeline, it writes a diagram, and Prose Minion lays it out. Flowcharts and sequence, state, timeline, mind map, quadrant and journey diagrams draw. For a curve, an arc or a sketch, it draws a small SVG picture. Either shows on a light card in the bubble once the reply finishes.
+
+Prose Minion removes anything in a drawing that could run or load, such as scripts, links, images and fonts, and shows what's left as a picture. A drawing that is too large, can't be read, or is another kind of diagram shows as its code, with a note saying why. Images written in Markdown never show.
+
+Drawings are off by default. Turn them on under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens, and their instructions take room in each persona's context. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and the Markdown and JSON exports keep a drawing as its code. The HTML export draws it as a picture; the Workshop tab must be open while it exports for diagrams to draw, and a diagram it couldn't draw stays code.
 
 ## Excerpts and message attachments
 
@@ -129,9 +137,12 @@ To find something in the room you have open, ask a persona, for example, “Find
 Choose a message in the results card to go to it. If you ask the persona to take you there, its reply can include **Go to message**. The thread moves there once when the reply arrives if you have stayed in place since sending. If you have moved on, use the chip when you want to return. Older messages follow the same earlier-page and reader behavior as Find in chat.
 
 
-Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. A persona’s to-do list continues across pages. Each page shows the range it covered and gives the persona the next call when more sessions or to-dos remain. The catalog lists whole session entries that fit in the conversation and reports how many known matches it left out.
+Session search, the session catalog and open to-do lookups each consider the newest 200 saved sessions that match the session filters. For to-dos, you can ask for the most recent 1–200 sessions or name a particular session. A persona’s session search, catalog and to-do list each continue across pages. Each page shows the range of sessions it covered, such as “sessions 1–200 of 640, newest first”, and gives the persona the next call when older sessions remain, so nothing is searched twice or skipped. A page can stop sooner at its reading budget, or for the catalog when the conversation runs out of room, and the next page starts where it stopped. Search results are ranked within each page. If you save a session while a persona is paging, the page says so; ask again from the start to include it. The session you have open is never listed; if you open one the persona hadn't reached yet, the next page says so. Sessions saved by much older versions are indexed in the background the first time Prose Minion lists them, so a persona's to-do list can say that a few older files aren't indexed yet; that clears on its own shortly. Each session's `.summary.json` index records the size and fingerprint of the file it describes, so after a git sync an index that no longer matches its file is ignored and rebuilt.
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
+
+
+## Saved sessions across versions and windows
 
 Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, or with a persona's link to a saved session, requires 2.18.0 or later.
 

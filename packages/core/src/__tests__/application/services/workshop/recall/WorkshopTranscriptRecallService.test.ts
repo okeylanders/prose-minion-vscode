@@ -29,7 +29,8 @@ import {
   recallLog,
   recallSession,
   saveRecallRoom,
-  saveSentinelCorpus
+  saveSentinelCorpus,
+  stripSearchIndexSource
 } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import type { WorkshopTurn } from '@messages';
@@ -302,7 +303,7 @@ describe('WorkshopTranscriptRecallService', () => {
   describe('search bounds', () => {
     it('counts an unreadable or vanished file and searches the rest', async () => {
       store.sessions.push(numbered(1), numbered(2), numbered(3));
-      store.failures.set('s2', new Error('Unexpected token } in JSON'));
+      store.failures.set('s2', new SyntaxError('Unexpected token } in JSON at "alice-in-wonderland.json"'));
       store.missing.add('s1');
 
       const result = await service.search({ query: 'lantern' });
@@ -311,9 +312,9 @@ describe('WorkshopTranscriptRecallService', () => {
         outcome: 'searched',
         bounds: { corpusSessions: 3, sessionsSearched: 1, unreadableSessions: 2 }
       });
-      expect(log.appendLine).toHaveBeenCalledWith(
-        expect.stringContaining('Skipped unreadable session s2: Unexpected token')
-      );
+      // The error's kind, never its message, which can quote the file or name its path (PR #443 review note).
+      expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('Skipped unreadable session s2: SyntaxError'));
+      expect(log.appendLine.mock.calls.map(([line]: [string]) => line).join('\n')).not.toMatch(/alice|Unexpected/);
     });
 
     it('stops cold parsing at the byte budget, newest first, and says how many it skipped', async () => {
@@ -597,7 +598,8 @@ describe('WorkshopTranscriptRecallService over the real store and coordinator', 
       !file.endsWith('.summary.json') && !file.endsWith('/current.json'));
     expect(named).toHaveLength(3);
     for (const file of named) {
-      // Valid JSON the codec refuses, beside an intact browser index.
+      // Valid JSON the codec refuses, beside an intact browser index from before indexes named their source.
+      stripSearchIndexSource(fs, file);
       fs.files.set(file, new TextEncoder().encode(JSON.stringify({
         schemaVersion: 99,
         padding: 'x'.repeat(128 * 1024)
@@ -662,6 +664,7 @@ describe('WorkshopTranscriptRecallService over the real store and coordinator', 
       ...recallSession({ sessionId: 'healthy', title: 'Healthy', turns: [] }),
       workshop: (await store.readNamed(savedSessionId))!.workshop
     });
+    stripSearchIndexSource(fs, namedFile);
     fs.files.set(namedFile, new TextEncoder().encode('{"schemaVersion": 2, "broken'));
 
     const service = new WorkshopTranscriptRecallService(store, coordinator, log);

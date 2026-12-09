@@ -304,6 +304,8 @@ import {
   WorkshopRevealSessionMessage,
   WorkshopDeleteSessionMessage,
   WorkshopExportSessionMessage,
+  WorkshopExportDiagramsRequestMessage,
+  WorkshopExportDiagramsResultMessage,
   WorkshopTurnMessage,
   WorkshopComposerDraftRestoredMessage,
   WorkshopSessionStateMessage,
@@ -532,6 +534,7 @@ export type WebviewToExtensionMessage =
   | WorkshopRevealSessionMessage
   | WorkshopDeleteSessionMessage
   | WorkshopExportSessionMessage
+  | WorkshopExportDiagramsResultMessage
   | WorkshopGesturePlaygroundGenerateMessage
   | CancelGesturePlaygroundGenerateRequestMessage
   | WorkshopCreativeVariationsGenerateMessage
@@ -565,6 +568,7 @@ export type WebviewToExtensionMessage =
   | CadenceListenWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
+  | WorkshopExportDiagramsRequestMessage
   | CadenceScansionStartedMessage
   | AnalysisResultMessage
   | MetricsResultMessage

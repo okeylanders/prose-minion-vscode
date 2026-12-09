@@ -4,14 +4,15 @@
  * pills that says why one was not attached or a send was not sent.
  *
  * The pill is a group named by what the host knows of the picture; its
- * thumbnail is decorative (slice 4 makes it the viewer's button). A
- * thumbnail the host could not read draws the missing tile.
+ * thumbnail is decorative (slice 4 makes it the viewer's button), drawn
+ * only through lane D's `HostSuppliedImage`. A thumbnail the host could not
+ * read draws the missing tile.
  */
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
-import { WorkshopWriterImage } from '@components/shared/WorkshopWriterImage';
-import { writerImageSource } from '@components/shared/writerImageSource';
+import { HostSuppliedImage } from '@components/shared/HostSuppliedImage';
+import { writerImageSource } from '@components/shared/hostImageSource';
 import { workshopImageFacts, workshopImageSaid, workshopImageTitle } from '@components/workshop/workshopAttachmentPills';
 import { WORKSHOP_IMAGE_THUMBNAIL_MISSING, type WorkshopComposerImages } from '@hooks/domain/workshop/useWorkshopImages';
 import { workshopImageHistoryNote, workshopImageModelBlindLine } from '@shared/constants/workshopImageWords';
@@ -39,7 +40,7 @@ export const WorkshopComposerImagePill: React.FC<WorkshopComposerImagePillProps>
       title={`${workshopImageTitle(image)}\n${ridesNote}`}
     >
       <span className={`pm-ws-comp-attachment-thumb${source ? '' : ' pm-ws-comp-attachment-thumb-empty'}`}>
-        {source ? <WorkshopWriterImage source={source} /> : <Icon name="image" size={16} />}
+        {source ? <HostSuppliedImage source={source} alt="" /> : <Icon name="image" size={16} />}
       </span>
       <span className="pm-ws-comp-attachment-facts">
         <span className="pm-ws-comp-attachment-label">{label}</span>

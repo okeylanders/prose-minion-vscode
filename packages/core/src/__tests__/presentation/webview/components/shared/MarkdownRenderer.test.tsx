@@ -12,6 +12,7 @@ jest.mock('marked', () => {
   return { marked };
 });
 
+import DOMPurify from 'dompurify';
 import { MarkdownRenderer, sanitizeMarkdownHtml } from '@components/shared/MarkdownRenderer';
 
 describe('MarkdownRenderer sanitization', () => {
@@ -39,5 +40,19 @@ describe('MarkdownRenderer sanitization', () => {
   it('sanitizes the parser-failure fallback instead of returning raw HTML', () => {
     expect(sanitizeMarkdownHtml('<script>alert(1)</script><strong>Kept</strong>'))
       .toBe('<strong>Kept</strong>');
+  });
+});
+
+describe('the Markdown sanitizer\'s own instance (release review P3-3)', () => {
+  it('is not reached by a hook another module adds to the default DOMPurify', () => {
+    DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+      if (node instanceof Element) node.setAttribute('data-hooked', '1');
+    });
+    try {
+      expect(DOMPurify.sanitize('<p>Alice</p>')).toContain('data-hooked');
+      expect(sanitizeMarkdownHtml('<p>Alice</p>')).toBe('<p>Alice</p>');
+    } finally {
+      DOMPurify.removeAllHooks();
+    }
   });
 });

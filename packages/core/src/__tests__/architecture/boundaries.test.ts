@@ -441,7 +441,8 @@ const WORKSHOP_ROUTE_OWNERS = [
     // gate and checks for an in-flight room replacement itself.
     owner: WORKSHOP_SESSION_EXPORT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_EXPORT_SESSION']
+    // Lane D (ADR 2026-12-09 D7): the webview's answer to the HTML export's diagram request.
+    messageTypes: ['WORKSHOP_EXPORT_SESSION', 'WORKSHOP_EXPORT_DIAGRAMS_RESULT']
   },
   {
     owner: WORKSHOP_GESTURE_HANDLER_OWNER,
@@ -1339,6 +1340,10 @@ const WORKSHOP_RECALL_MODULES = [
   'WorkshopRecallTodoCorpus.ts',
   'WorkshopRecallTodoPage.ts',
   'WorkshopRecallTodoCursor.ts',
+  'WorkshopRecallSessionCursor.ts',
+  'WorkshopRecallPagedCursors.ts',
+  'WorkshopRecallSearchPage.ts',
+  'WorkshopRecallCatalogList.ts',
   'WorkshopTranscriptTodosXmlCodec.ts',
   'WorkshopRecallTodoList.ts',
   'WorkshopRecallTodosOperation.ts',
@@ -2674,12 +2679,13 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
+    // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
-    expect(expectedOwnerPairs).toHaveLength(134);
+    expect(expectedOwnerPairs).toHaveLength(135);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(66);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(68);
+      .toHaveLength(69);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });

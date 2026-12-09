@@ -29,6 +29,7 @@ describe('the catalog shows the summary', () => {
   it('adds the topics whole on their own line, and nothing for a session without them', () => {
     const content = renderWorkshopRecallCatalog({
       available: true, outcome: 'catalog', listingTruncated: false, matchingSessions: 2,
+      walk: { start: 0, from: 1, remaining: 2, savedSince: 0, openRoom: 0, keys: [{ time: 0, id: 'tea' }, { time: 0, id: 'croquet' }] },
       sessions: [catalogSession(summary('tea', 'Tea party')), catalogSession(summary('croquet', 'Croquet', false))]
     }, { now: Date.parse('2026-11-06T08:00:00.000Z') });
     const lines = content.split('\n');

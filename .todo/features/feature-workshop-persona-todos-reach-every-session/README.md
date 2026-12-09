@@ -1,7 +1,7 @@
 # Feature #73: A Persona's To-do Read Reaches Every Saved Session
 
 **Date Identified:** 2026-12-07
-**Status:** Idea; leans T1–T5 for Okey. **The fix for now is paging ([#55](../feature-workshop-session-search-pages/README.md), SP5), per Okey (2026-12-07).** This index is the later speed-up: fewer pages and no whole-file reads. Pairs with the 2.19 legacy-identities backfill ([tech debt](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md)).
+**Status:** Idea; leans T1–T5 for Okey. **The fix for now is paging ([#55](../feature-workshop-session-search-pages/README.md), SP5), per Okey (2026-12-07).** This index is the later speed-up: fewer pages and no whole-file reads. Pairs with the 2.19 legacy-identities backfill ([tech debt](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md)).
 **Priority:** Low (after #55's paging, a persona reaches every to-do; this makes it faster)
 **Origin:** Okey, 2026-12-07. He has about 40 open to-dos, and a persona's read found 14. The persona said: "The scan reached the 57 newest of your 147 saved sessions before it hit its reading budget. The 90 older ones weren't checked, so there could be stragglers back there."
 
@@ -47,4 +47,4 @@ Carry each session's to-dos in its search index, so a persona's to-do read lists
 - `packages/core/src/infrastructure/storage/WorkshopSessionSearchIndexV1.ts`
 - `packages/core/src/application/services/workshop/recall/WorkshopTranscriptRecallService.ts` (`todos`)
 - `packages/core/src/shared/constants/promptBudgets.ts` (`workshopTranscriptRecall`)
-- [Legacy identities, 2.19](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md); [#55 session search pages](../feature-workshop-session-search-pages/README.md)
+- [Legacy identities, 2.19](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md); [#55 session search pages](../feature-workshop-session-search-pages/README.md)

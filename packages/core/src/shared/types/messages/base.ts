@@ -367,6 +367,8 @@ export enum MessageType {
   WORKSHOP_REVEAL_SESSION = 'workshop_reveal_session',
   WORKSHOP_DELETE_SESSION = 'workshop_delete_session',
   WORKSHOP_EXPORT_SESSION = 'workshop_export_session',
+  WORKSHOP_EXPORT_DIAGRAMS_REQUEST = 'workshop_export_diagrams_request',
+  WORKSHOP_EXPORT_DIAGRAMS_RESULT = 'workshop_export_diagrams_result',
   WORKSHOP_TURN = 'workshop_turn',
   WORKSHOP_COMPOSER_DRAFT_RESTORED = 'workshop_composer_draft_restored',
   WORKSHOP_SESSION_STATE = 'workshop_session_state',

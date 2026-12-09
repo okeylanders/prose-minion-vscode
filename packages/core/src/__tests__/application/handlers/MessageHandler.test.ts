@@ -209,6 +209,7 @@ function createTestAssembly(): TestAssembly {
       getWebResearch: jest.fn().mockReturnValue({ enabled: false }),
       getProjectMemoryMode: jest.fn().mockReturnValue('off'),
       memorySuggestionLevel: jest.fn().mockReturnValue('sparingly'),
+      optionalInstructions: jest.fn().mockReturnValue({ drawings: true }),
       getFileEditsMode: jest.fn().mockReturnValue('ask'),
       nextPromptOpen: jest.fn().mockReturnValue(true)
     },

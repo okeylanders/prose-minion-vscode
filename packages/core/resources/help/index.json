@@ -62,6 +62,7 @@
   "proseMinion.workshop.reactions.personas": "workshop#conversation-settings",
   "proseMinion.workshop.nextPrompt.suggestions": "workshop#suggested-next-messages",
   "proseMinion.workshop.webResearch": "workshop#conversation-settings",
+  "proseMinion.workshop.instructions.drawings": "workshop#drawings-in-replies",
   "proseMinion.publishingStandards.preset": "sidebar-tools#metrics",
   "proseMinion.publishingStandards.pageSizeKey": "sidebar-tools#metrics",
   "proseMinion.wordFrequency.topN": "sidebar-tools#word-frequency",

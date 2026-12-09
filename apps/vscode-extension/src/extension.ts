@@ -61,6 +61,7 @@ import {
   WorkshopWriterProfileService,
   WorkshopSessionTimeService,
   WorkshopSessionStore,
+  WorkshopSessionIndexBackfill,
   WorkshopNamedSessionOwners,
   WorkshopOpenRoomTodos,
   WorkshopSavedScreenPager,
@@ -185,6 +186,7 @@ let lightboxPanelProvider: LightboxPanelProvider | undefined;
 let workshopRoomsForShutdown: WorkshopRoomRegistry | undefined;
 let lightboxBoardLibrary: LightboxBoardLibrary | undefined;
 let workshopPinnedContextStoreForShutdown: WorkshopPinnedContextStore | undefined;
+let sessionIndexBackfillForShutdown: WorkshopSessionIndexBackfill | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   // Create output channel for logging
@@ -386,6 +388,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.workspace,
     sessionLog
   );
+  // The window's one writer of missing, broken or stale session indexes (ADR 2026-10-05 amendment 2026-12-09).
+  // It takes no lock and writes no session file; recall never reaches it.
+  const sessionIndexBackfill = new WorkshopSessionIndexBackfill(sessionStore.indexBackfillPort(), sessionLog);
+  sessionStore.attachIndexBackfill(sessionIndexBackfill);
+  sessionIndexBackfillForShutdown = sessionIndexBackfill;
   const projectMemoryStore = new ProjectMemoryStore(
     platform.fileSystem,
     platform.workspace,
@@ -750,6 +757,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // The file-edit trailer is taught only while `workshop.fileEdits` is `ask` (ADR 2026-11-05 D9).
     assistantToolService.setWorkshopFileEditsGrammar(() => workshopConversationSettingsService.fileEditsOpen());
     assistantToolService.setWorkshopReactionsGrammar(() => workshopConversationSettingsService.personaReactionsOpen());
+    // Optional instruction sets (drawings, …) are taught only while on; off leaves one line each (ADR 2026-12-09 D8).
+    assistantToolService.setWorkshopOptionalInstructions(() => workshopConversationSettingsService.optionalInstructions());
     assistantToolService.setWorkshopNextPromptGrammar(() => workshopConversationSettingsService.nextPromptOpen());
     // How readily personas suggest notes picks the proposals prompt (`workshop.memory.suggestions`), read at each build.
     assistantToolService.setWorkshopMemorySuggestionLevel(() => workshopConversationSettingsService.memorySuggestionLevel());
@@ -1211,13 +1220,15 @@ export async function deactivate(): Promise<void> {
     workshopSessions: workshopRoomsForShutdown,
     lightboxBoards: lightboxBoardLibrary,
     projectMemory: undefined, // Each room drains its pending memory writes together with its checkpoint.
-    pinnedContext: workshopPinnedContextStoreForShutdown
+    pinnedContext: workshopPinnedContextStoreForShutdown,
+    sessionIndexBackfill: sessionIndexBackfillForShutdown
   };
   workshopPanelProvider = undefined;
   lightboxPanelProvider = undefined;
   workshopRoomsForShutdown = undefined;
   lightboxBoardLibrary = undefined;
   workshopPinnedContextStoreForShutdown = undefined;
+  sessionIndexBackfillForShutdown = undefined;
   await shutDownExtension(parts);
   console.log('Prose Minion extension is now deactivated');
 }

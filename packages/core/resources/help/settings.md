@@ -264,6 +264,12 @@
 | --- | --- | --- | --- |
 | proseMinion.workshop.reactions.personas | boolean | true | Let Workshop personas react to your message with an emoji, rarely and at most once a reply. Turn this off and personas no longer react; your own reactions, and what personas hear of them, stay as they are. |
 
+## Setting workshop instructions drawings
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.instructions.drawings | boolean | false | An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Off by default: drawings cost output tokens and their instructions cost context. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows. |
+
 ## Setting workshop web research
 
 | Key | Type | Default | Description |

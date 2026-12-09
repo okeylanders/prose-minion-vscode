@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import { coerceWorkshopOptionalInstructions, type WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
@@ -273,6 +274,8 @@ export class AssistantToolService {
   private workshopFileEditsGrammar: () => boolean = () => false;
   private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
+  /** Which optional instruction sets persona prompts teach (ADR 2026-12-09 D8); each default until bound. */
+  private workshopOptionalInstructions: () => WorkshopOptionalInstructionStates = () => coerceWorkshopOptionalInstructions(() => undefined);
   private workshopNextPromptGrammar: () => boolean = () => false;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
@@ -339,6 +342,11 @@ export class AssistantToolService {
   /** Bind the persona-reaction permission check (ADR 2026-11-07 Q8); called once, in `extension.ts`. */
   setWorkshopReactionsGrammar(teachesGrammar: () => boolean): void {
     this.workshopReactionsGrammar = teachesGrammar;
+  }
+
+  /** Bind the optional instruction sets' states (ADR 2026-12-09 D8); called once, in `extension.ts`. */
+  setWorkshopOptionalInstructions(states: () => WorkshopOptionalInstructionStates): void {
+    this.workshopOptionalInstructions = states;
   }
 
   /** Bind the suggested-next-message switch (ADR 2026-12-04, addendum 2026-12-09, N3); called once, in `extension.ts`. */
@@ -1087,6 +1095,7 @@ export class AssistantToolService {
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
         personaReactions: this.workshopReactionsGrammar(),
+        optionalInstructions: this.workshopOptionalInstructions(),
         nextPrompt: this.workshopNextPromptGrammar()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction

@@ -1614,10 +1614,10 @@ image files beside the sessions, or the `image` attachment kind:
   `components/workshop/WorkshopComposerImages.tsx`): an intake refusal or a
   send's `refusal`, its lead bold (`workshopImageLineParts`), with a ×; it
   clears on the next attach, remove or send.
-- **A writer's image draws only from a raster `data:` URL**
-  (`components/shared/writerImageSource.ts`, `WorkshopWriterImage`). When
-  lane D's `HostSuppliedImage` lands, the builder joins its
-  `hostImageSource.ts` and the drawing moves there.
+- **A writer's image draws only through lane D's `HostSuppliedImage`,**
+  from `writerImageSource` in `hostImageSource.ts` (kind `writer`): a raster
+  `data:` URL the host answered with, never SVG, never a remote address.
+  `hostSuppliedImages.test.ts` lists the modules that build one.
 - **Logs** carry formats, byte sizes, dimensions and outcomes; never a name,
   a path, an asset's hash or pixels.
 
@@ -1746,6 +1746,78 @@ sessions:
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
   truncated source listing separately.
+- **Search and the catalog page too** (ADR 2026-10-05, amendment
+  2026-12-09; #55). One walk and one cursor for all three reads:
+  `WorkshopRecallSessionCursor` (`walkRecallSessions`, the keyset token,
+  the next call). A page is the next run of sessions after the cursor, to
+  the window or the byte budget, so a page that stopped at the budget
+  never skips to the next window.
+  - **Search** opens a page with the loader's `prefix` read, so what it
+    covered is a run its cursor can resume after. Hits stay ranked within
+    the page; lineage de-duplication is the page's.
+  - **The catalog's** operation fits rows to the room, then writes the
+    cursor after the last row that fit (`walk.keys`).
+  - **One next call at a time.** `<cursor>` goes with saved-only search;
+    `current` and `all` refuse it (`conflicting-scope`). An `all` search's
+    last room page hands older saved sessions to the saved-only call
+    (`olderSaved`).
+  - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
+    or catalog cursor elsewhere, or beside an edited filter, is
+    `invalid-continuation`. To-dos' tokens are unchanged.
+  - **The checksum is unkeyed** (#418 P3-1): it catches edits and copy
+    mistakes, not forgery. A forged cursor reads nothing a fresh call
+    couldn't; don't treat it as a secret.
+  - **A continued page names the open room it leaves out**
+    (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
+    the walk would still have covered, or the one a to-do cursor still owes
+    items from, the page says it is never listed.
+  - **A page's numbers count the listing it reads** (PR #443 review P3-2): a
+    session saved or deleted between pages can shift them; the cursor still
+    skips and repeats nothing, and the grammar says so.
+  - **A catalog page that fits no row is refused** and writes no cursor.
+- **Session indexes name their source** (ADR 2026-10-05, amendment
+  2026-12-09; the legacy-overflow backfill). A `<name>.summary.json` records
+  `source: { bytes, sha256 }` of the session file it was built from: saves
+  write it from the bytes they committed, the backfill from the bytes it read.
+  - **Five states.** Missing, unreadable and stale read as no index;
+    unverified (no `source`, an older build's) is trusted as before; fresh
+    is trusted. The store's `readSearchIndex` refuses one whose length
+    differs, so every reader gets that check; only the backfill checks the
+    digest (PR #443 review P3-4).
+  - **An index never alone makes "missing".** An exact read of a known id
+    decodes the files an unverified index ruled out before it answers
+    missing. Existence probes (`ignoreUnreadable`: a fresh id, a room's
+    classification) keep the index's word.
+  - **The residue is a same-length replacement:** the size check can't see
+    it. It's caught by any reader that decodes the file, by the backfill's
+    once-per-window verification pass (it hashes files that look fresh by
+    size; it runs only when a listing asks, so an all-fresh folder is never
+    verified), and by the negative-verdict rule. Until then a same-length
+    swap that also changes the id can hide a duplicate: the stated limit.
+- **The backfill writes indexes only, and takes no lock**
+  (`WorkshopSessionIndexBackfill`, `infrastructure/storage/`; built once per
+  window in `extension.ts`, drained by `shutDownExtension`). Recall never
+  reaches it.
+  - **No `WorkshopNamedSessionLock`:** a named autosave never meets it, so
+    it never takes the recovery-copy fork. Freshness comes from `source` and
+    a re-stat before each write. Never add a lock to it.
+  - **Asked by listings** that meet a missing, unreadable, stale or
+    unverified index (`noteIndexNeeded`), debounced; one run at a time,
+    `filesPerRun` and `bytesPerRun` a run, newest file name first, then
+    upgrades, then verification.
+  - **Every case ends:** an unindexable session file is terminal for its
+    revision (name, size, mtime) and counted in `status()`, which the to-do
+    corpus reads to label coverage. So is one whose read, stat or index
+    write throws; a thrown write also ends the run, and a run never rejects
+    (PR #443 review P2-1). `status().pending` is what the last run left,
+    never an ask, so "couldn't be read to index" can show (P2-2).
+  - **The to-do corpus decodes nothing past the 500-file listing.** An
+    unindexed file there is `unindexedBeyondListing`, and the page says a
+    copy among them can't be detected yet. Writes never relied on recall's
+    listing.
+  - **Lane B's watcher ignores it** (ADR 2026-12-09 session file sync D9):
+    `*.summary.json` fails `isNamedSessionFileName`, so no index write
+    reloads a tab.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
@@ -2714,6 +2786,76 @@ in a persona reply. Store one turn with marker-free content and the optional
 start offsets of parts two through four. Validate offsets against the stored
 content on load. Reactions may address a part. Copy, Save and Bookmark act
 on the whole reply. [Reply splitting addendum](docs/adr/2026-11-07-workshop-message-reactions.md#addendum-2026-11-29--one-persona-reply-drawn-as-several-messages)
+
+### Workshop Drawings
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-drawings.md) (#45)
+when touching how a reply draws a picture, the drawings setting, or any
+image a reply's content shows:
+
+- **A drawing is a fenced block in a settled reply.** ` ```svg ` and
+  ` ```mermaid ` are `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draw only
+  through `WORKSHOP_REPLY_FENCED_BLOCKS`, which `WorkshopTurnBubble` passes
+  for a persona's reply body and split parts. Streaming replies, capability
+  cards and writer messages pass none: a fence still arriving is unfinished.
+  Nothing is stored; recall and the Markdown and JSON exports see code.
+- **Only host-supplied images draw** (D3). `HostSuppliedImage` is the one
+  place a reply's content writes an `<img>`, from a `HostImageSource` that
+  only `components/shared/hostImageSource.ts` builds. Markdown images stay
+  stripped by `sanitizeMarkdownHtml`. A new kind of image (lane E's writer
+  images) adds its builder there; `hostSuppliedImages.test.ts` lists every
+  module that writes `<img`.
+- **One policy, two parsers** (D2, D6). `shared/utils/workshopDrawingPolicy`
+  holds the rules: the closed allowlist (`shared/constants/workshopDrawings`,
+  a strict subset of DOMPurify's SVG profile), `href` only `#fragment`,
+  `url()` only `url(#…)`, CSS that loads nothing, the byte bound
+  (`PROMPT_BUDGETS.workshopDrawings`), the size rule and the `data:` URI.
+  The webview applies it after DOMPurify on a private instance
+  (`workshopSvgDrawing`); the export applies it over `saxes`
+  (`WorkshopTranscriptDrawings`). A rule changes in the policy, never in
+  one parser.
+- **Never live markup.** A drawing is shown only as an image from a `data:`
+  URI, in the bubble and in the export (whose policy gains `img-src data:`
+  and nothing else). Over the bound or not well-formed, it is the code it
+  was with the host line (`workshopDrawingNotDrawnLine`).
+- **Mermaid is loaded on demand and trimmed** (D7). `workshopMermaidDrawing`
+  imports it as its own chunk on the first diagram (`publicPath: 'auto'`),
+  strict, plain-text labels, every loosening key in `secure`
+  (`WORKSHOP_MERMAID_LOCKED_KEYS`: each writer type's block and
+  `dompurifyConfig` too), and a render past `renderWaitMs` is code. Its SVG
+  goes through the drawing sanitizer, never into the DOM. The Markdown
+  sanitizer keeps its own DOMPurify instance, so no hook Mermaid adds to the
+  default one reaches it. The build ships only
+  `WORKSHOP_MERMAID_DIAGRAM_TYPES`: `scripts/mermaidDiagrams.js` stubs every
+  other diagram chunk and KaTeX, held by `mermaidBuildSync.test.ts`. A new
+  type joins both, and the PR records the bytes it adds.
+- **The HTML export asks the webview for its diagrams** (D7):
+  `WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT` by request id, bounded by
+  `exportDiagrams` and `exportWaitMs`. Each diagram answers for itself, and
+  the webview answers before the host's wait ends; a request the panel
+  cannot take (hidden, disposed) is given up at once. The host sanitizes each
+  SVG again; an answer missing, late or malformed leaves the diagram code.
+- **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
+  is the first entry of the optional instructions (below); a block written
+  while it is off still draws.
+
+**Optional instructions** (ADR 2026-12-09 D8). Sets of persona tool
+instructions the writer can turn off to save context:
+
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS`
+  (`shared/constants/workshopOptionalInstructions.ts`): id, label, default,
+  files on, one line off, help section. A new optional set is a new entry,
+  never a second path.
+- **One boolean each,** `proseMinion.workshop.instructions.<id>`. The entry's
+  `default` is the only default; the manifest repeats it.
+- **One reader each:** the prompt assembly (`workshopOptionalInstructionPaths`,
+  host and guest), `WorkshopPromptedGrammars` (a change rebuilds from the
+  next turn), the session state's `optionalInstructions`, and one Advanced
+  row component. No per-tool branch.
+- **Off keeps one line** that names the row, so a persona can ask for it.
+- **`optionalInstructionsSync.test.ts`** holds every entry to the manifest,
+  its files, its help section, the breakdown's names and its row.
+- **Logs** carry counts and closed outcomes, never a drawing's text.
 
 ### Workshop Message Reactions
 

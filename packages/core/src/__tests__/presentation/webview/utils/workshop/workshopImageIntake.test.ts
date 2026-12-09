@@ -4,7 +4,7 @@
 
 import { checkWorkshopImageFile, workshopDragHoldsFiles, workshopPastedImageFiles } from '@utils/workshop/workshopImageIntake';
 import { workshopImageFittedSize } from '@utils/workshop/workshopImagePixels';
-import { writerImageSource } from '@components/shared/writerImageSource';
+import { writerImageSource } from '@components/shared/hostImageSource';
 import { pngBytes } from '../../../../mocks/workshopImageBytes';
 
 const file = (bytes: Uint8Array | string, type: string, name = 'map.png') => new File([bytes as BlobPart], name, { type });
