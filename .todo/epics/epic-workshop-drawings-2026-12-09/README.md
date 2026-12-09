@@ -7,18 +7,21 @@
 
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
-| 0 | ADR: the drawing path past the bubble's no-images rule, the setting, the export | `sprint/workshop-drawings-00-adr` | [#45 note](../../features/feature-workshop-drawings-in-replies/README.md) D1–D7 → [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md) | In review |
-| 1 | SVG: sanitize, draw as a `data:` image, bounds, the Advanced setting and its prompt section, the export | `sprint/workshop-drawings-01-svg` | the ADR | Not started |
+| 0 | ADR: the drawing path past the bubble's no-images rule, the setting, the export | `sprint/workshop-drawings-00-adr` | [#45 note](../../features/feature-workshop-drawings-in-replies/README.md) D1–D7 → [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md) | Merged (#424) |
+| 1 | SVG: sanitize, draw as a `data:` image, bounds, the optional-instructions table (D8) with drawings as its first entry, the export | `sprint/workshop-drawings-01-svg` | the ADR | In review |
 | 2 | Mermaid: strict security, loaded on demand, bundle size recorded, rendered to SVG in the export | `sprint/workshop-drawings-02-mermaid` | the ADR | Not started |
 
 ## Defaults taken
 
 | Where | Open point | Default |
 |---|---|---|
-| D6 (note) | The setting's default | On, in one constant (`WORKSHOP_DRAWINGS_SETTING.default`) mirrored by the manifest and held by a sync test; pending Okey's answer through the orchestrator. |
+| D6 (note) | The setting's default | On, in the drawings entry's `default` (`WORKSHOP_OPTIONAL_INSTRUCTIONS`), mirrored by the manifest and held by a sync test; pending Okey's answer through the orchestrator. |
 | D5 (note) | A block written while the setting is off | Draws: the setting shapes the prompt only. |
 | D7 (note) | Mermaid in 2.19 | In, subject to the ~1 MB and Chromium 114 gate in slice 2. |
 | ADR D6 | Export policy | `img-src data:` with a host-side `saxes` sanitizer over the shared policy, over inline SVG: the image boundary keeps a sanitizer gap from becoming live markup in a shared file. |
 | ADR D4 | How the row saves | At once (`UPDATE_SETTING`), like the Memory tab's suggestion rows, not with the Apply draft. |
 | ADR D1 | Streaming replies | Draw only once settled; a fence still arriving stays text. |
 | ADR D3 | Lane E's seam | `HostSuppliedImage` + `hostImageSource.ts` builders, and an architecture test listing every module that may write `<img`. |
+| D8 (note) | The family's shape | One closed table (`WORKSHOP_OPTIONAL_INSTRUCTIONS`); settings `proseMinion.workshop.instructions.<id>`; recorded as ADR D8, amended in the slice 1 PR (slice 0 had merged). |
+| D8 (note) | "The Context panel measures each entry under its own part" | Its own named *sections* under the existing Tool-use part (`Drawings in replies`, `… (off)`); the breakdown's closed part list is unchanged. |
+

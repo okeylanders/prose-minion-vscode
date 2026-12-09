@@ -1,7 +1,7 @@
 # Feature #78: Attach Images to a Workshop Message
 
 **Date Identified:** 2026-12-09
-**Status:** **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). Leans I1–I9 below are Ada's; Q1–Q3 are open for Okey. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
+**Status:** **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). **Decided** (Okey, 2026-12-09: "I agree with your leans on 78"): I1–I9 and Q1–Q3 as written. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-09: "#? attach images to messages."
 
@@ -21,9 +21,9 @@
 
 The writer attaches an image to a message, and a persona that can see images sees it. **Images only**: audio, video and PDF stay in the draft epic for later.
 
-## Leans (Ada's; not yet Okey's)
+## Decisions (Okey, 2026-12-09: Ada's leans, taken)
 
-| # | Question | Lean |
+| # | Question | Decision |
 |---|---|---|
 | I1 | How does an image get in? | Three ways: paste into the composer (a screenshot), drop a file on it, or **Attach image…** in the `+` menu (the host's picker). PNG, JPEG, WebP and GIF. It stages as an image pill above the composer, removable like the others. |
 | I2 | Bounds | In `PROMPT_BUDGETS`, one canonical object: bytes per image (the draft's 10 MiB), images per message (4) and images per room (20). Over a bound, the image is refused in host words and the rest of the draft stays. |
@@ -35,13 +35,19 @@ The writer attaches an image to a message, and a persona that can see images see
 | I8 | Export, recall, transcript | The label only ("Image: PNG, 1200×800"), like Selected Text (ADR 2026-11-14 D16). Tool sidecars, the helper and recall never receive an image. |
 | I9 | Logs | Counts, byte sizes, dimensions and formats. Never a file name, a path or pixels. |
 
-## Open for Okey
+### Also decided (Okey, 2026-12-09)
 
-| # | Question | Ada's lean |
+| # | Question | Decision |
 |---|---|---|
 | Q1 | Thumbnails? The draft says no thumbnails and no bytes in the webview. | **Yes, small ones.** The host makes a bounded thumbnail (about 256 px, a few KB) and sends it as a `data:` URL; the full image opens on request. Without a thumbnail, a writer can't tell which screenshot they attached. |
 | Q2 | Where do images live: in the project beside the sessions (synced by git, larger repo), or in the extension's own storage (not synced; another machine shows "image missing")? | **Beside the sessions**, in `prose-minion/sessions/assets/` as the draft planned, so a synced session keeps its pictures. |
 | Q3 | Shrink large images before sending? | **Yes:** scale the long edge to 1,568 px (larger images cost tokens and are scaled down by providers anyway), keeping the original's format. |
+
+## Design (slice D, 2026-12-09; awaiting Okey's approval)
+
+- [design.html](design.html): the staged pill, the three ways in, each refusal, the model gate, the sent bubble, the viewer, a missing image. It links the webview's own stylesheets; [design.css](design.css) holds the proposed rules.
+- [design-notes.md](design-notes.md): the choices made, the words, and what the ADR must settle.
+- [screenshots/](screenshots/): every frame, dark and light, at 1240 and 760 px. `node .todo/features/feature-workshop-image-attachments/render.js` makes them.
 
 ## Completion Criteria
 
