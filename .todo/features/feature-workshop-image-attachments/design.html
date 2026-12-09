@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attach images to a Workshop message (design)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Design for feature #78, slice D: an image attached to a Workshop message.
+  The staged pill, the three ways in, each refusal, the sent bubble, the
+  viewer, and an image missing on this machine.
+
+  It links the webview's real stylesheets, in the order index.tsx and
+  WorkshopApp.tsx import them, so the header, the thread, the bubbles, the
+  pills, the composer and the sheet are drawn by the product's own rules.
+  design.css holds the proposed rules and, under "MOCKUP ONLY", the page
+  around the frames.
+
+  The Workshop is warm-dark only; ?theme=light swaps the frame's tokens as a
+  check. The words and pictures are Alice, drawn for this page, never a
+  writer's. The logo is a placeholder tile.
+
+  Render: node .todo/features/feature-workshop-image-attachments/render.js
+  (from a checkout of release/v2.19.0 or later, whose stylesheets it reads).
+-->
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/tokens.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/shell.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/modal.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/savedItems.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/savedBrowser.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/fulltab/sessionSummary.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/index.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/tokens.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/shell.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/context.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/session.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/memory.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/fileEdits.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/reactions.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/styles/workshop/editOffers.css">
+<link rel="stylesheet" href="../../../packages/core/src/presentation/webview/components/workshop/standingDirectiveRail.css">
+<link rel="stylesheet" href="design.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-chevDown" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-chevLeft" viewBox="0 0 24 24"><polyline points="15 6 9 12 15 18"/></symbol>
+    <symbol id="i-chevRight" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 5a2 2 0 0 1 2-2h6v17H4a2 2 0 0 0-2 2z"/><path d="M22 5a2 2 0 0 0-2-2h-6v17h6a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.200-1.800z"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3M8 21v-7h8v7"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.500v9M18 10.500c0 4-6 3-12 6"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h0M15 9h0"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></symbol>
+    <!-- PROPOSED: a new glyph for @shared/constants/iconPaths ("image"). -->
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.600"/><path d="m21 15-4.500-4.500L6 20"/></symbol>
+  </defs>
+</svg>
+
+<div id="frames"></div>
+
+<script>
+/* The frames are built from a few small templates. Nothing here is product code. */
+const icon = (name, size = 15) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const diamond = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L14.5 8 8 14.5 1.5 8 8 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+const MODEL = 'Claude Sonnet 5';
+const BLIND = 'Llama 3.3 70B';
+const SESSION = 'Chapter 8 · The Queen’s croquet-ground';
+
+/* ---------- The pictures: drawn here, standing in for a writer's own ---------- */
+const svgUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+const bars = (n, y0, dy, x, widths, fill, h = 14) =>
+  Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y0 + i * dy}" width="${widths[i % widths.length]}" height="${h}" rx="3" fill="${fill}"/>`).join('');
+const PICTURES = {
+  /* A hand-drawn map of the garden. */
+  map: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+    <rect width="1200" height="800" fill="#e8d7b3"/><rect x="22" y="22" width="1156" height="756" fill="none" stroke="#8a6a3c" stroke-width="5"/>
+    <rect x="36" y="36" width="1128" height="728" fill="none" stroke="#8a6a3c" stroke-width="1.500"/>
+    <path d="M110 650C230 560 280 720 420 610S640 420 770 480 980 380 1010 300" fill="none" stroke="#7a4b2a" stroke-width="9" stroke-dasharray="24 17" stroke-linecap="round"/>
+    <ellipse cx="560" cy="300" rx="150" ry="78" fill="#a7cad3" stroke="#4f7f8c" stroke-width="5"/>
+    <path d="M470 300q30-18 60 0t60 0 60 0" fill="none" stroke="#4f7f8c" stroke-width="3"/>
+    <rect x="62" y="612" width="58" height="92" rx="29" fill="#7a4b2a"/><circle cx="106" cy="662" r="5" fill="#e8d7b3"/>
+    <path d="M40 720h180M40 596h20M140 596h80" stroke="#8a6a3c" stroke-width="6"/>
+    <g stroke="#5d7a34" stroke-width="6"><path d="M300 520v60M350 470v60M250 440v60"/></g>
+    <g><circle cx="300" cy="500" r="34" fill="#c9423a"/><circle cx="350" cy="450" r="30" fill="#f2ece0" stroke="#c9423a" stroke-width="4"/><circle cx="250" cy="422" r="28" fill="#c9423a"/></g>
+    <rect x="840" y="96" width="300" height="200" rx="14" fill="#bcd28e" stroke="#5d7a34" stroke-width="5"/>
+    <g fill="none" stroke="#7a4b2a" stroke-width="5" stroke-linecap="round"><path d="M890 240q14-44 28 0M970 170q14-44 28 0M1050 250q14-44 28 0M1060 150q14-44 28 0"/></g>
+    <path d="M700 620l40-70 40 70z" fill="#d8b24a" stroke="#7a4b2a" stroke-width="4"/>
+    <g font-family="Georgia, serif" font-style="italic" fill="#5a3a1c">
+      <text x="64" y="94" font-size="40">The garden, as Alice finds it</text>
+      <text x="132" y="676" font-size="27">the little door</text><text x="392" y="470" font-size="27">rose-tree</text>
+      <text x="500" y="412" font-size="27">the fountain</text><text x="868" y="340" font-size="27">croquet-ground</text>
+      <text x="650" y="664" font-size="27">the Queen’s seat</text>
+    </g></svg>`),
+  /* A printed page with pen marks. */
+  page: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1176 1568">
+    <rect width="1176" height="1568" fill="#f7f2e7"/>
+    <text x="150" y="170" font-family="Georgia, serif" font-size="44" fill="#3b3026">Chapter 8</text>
+    ${bars(9, 250, 44, 150, [820, 860, 790, 870, 640, 850, 880, 760, 420], '#b9b0a2')}
+    ${bars(8, 700, 44, 150, [850, 800, 870, 830, 880, 610, 840, 300], '#b9b0a2')}
+    ${bars(7, 1110, 44, 150, [860, 880, 760, 850, 820, 870, 520], '#b9b0a2')}
+    <g fill="none" stroke="#c0392b" stroke-width="6" stroke-linecap="round">
+      <ellipse cx="520" cy="389" rx="190" ry="30"/><path d="M700 400c120 10 200 60 250 150"/>
+      <path d="M150 925h610"/><path d="M90 720v190M70 760l20-40 20 40"/>
+      <path d="M940 560q30-30 60 0t60 0M940 600q30-30 60 0t50 0M940 640q30-30 50 0"/>
+      <path d="M560 1380l40 40 90-110"/>
+    </g></svg>`),
+  /* A screenshot of a timeline tool. */
+  shot: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1568 1018">
+    <rect width="1568" height="1018" fill="#1c2230"/><rect width="1568" height="64" fill="#141926"/>
+    <circle cx="34" cy="32" r="9" fill="#e06c5c"/><circle cx="64" cy="32" r="9" fill="#e2b24a"/><circle cx="94" cy="32" r="9" fill="#6fc98a"/>
+    <text x="640" y="42" font-family="Arial, sans-serif" font-size="24" fill="#aab4c8">Timeline · Chapters 7 to 9</text>
+    <rect y="64" width="290" height="954" fill="#232a3b"/>${bars(8, 120, 62, 36, [200, 160, 220, 140, 190, 170, 210, 120], '#3a4560', 22)}
+    <path d="M360 240h1140M360 480h1140M360 720h1140" stroke="#2c3550" stroke-width="3"/>
+    <g font-family="Arial, sans-serif" font-size="22" fill="#8791a8"><text x="360" y="140">Tea-party</text><text x="760" y="140">The garden</text><text x="1160" y="140">Croquet</text></g>
+    <rect x="360" y="180" width="330" height="96" rx="12" fill="#5aa2f0"/><rect x="760" y="180" width="250" height="96" rx="12" fill="#6fc98a"/>
+    <rect x="1040" y="180" width="420" height="96" rx="12" fill="#e0673a"/>
+    <rect x="460" y="420" width="520" height="96" rx="12" fill="#e2b24a"/><rect x="1010" y="420" width="300" height="96" rx="12" fill="#e0589e"/>
+    <rect x="360" y="660" width="220" height="96" rx="12" fill="#a78bfa"/><rect x="620" y="660" width="640" height="96" rx="12" fill="#4fc3c8"/>
+    <rect x="1290" y="660" width="170" height="96" rx="12" fill="#5aa2f0"/>
+    <path d="M1100 100v880" stroke="#ef7d66" stroke-width="4" stroke-dasharray="12 10"/></svg>`),
+  /* A sketch of a pocket watch. */
+  watch: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+    <rect width="800" height="800" fill="#efe6d4"/>
+    <path d="M400 120V70M360 70h80" stroke="#6b5234" stroke-width="16" stroke-linecap="round"/><circle cx="400" cy="46" r="26" fill="none" stroke="#6b5234" stroke-width="10"/>
+    <circle cx="400" cy="420" r="270" fill="#d9b25f" stroke="#6b5234" stroke-width="12"/><circle cx="400" cy="420" r="226" fill="#fbf6ea" stroke="#6b5234" stroke-width="6"/>
+    <g stroke="#3b3026" stroke-width="9" stroke-linecap="round">
+      <path d="M400 214v34M400 592v34M194 420h34M572 420h34M254 274l24 24M522 542l24 24M546 274l-24 24M278 542l-24 24"/></g>
+    <path d="M400 420l-86-70" stroke="#3b3026" stroke-width="14" stroke-linecap="round"/><path d="M400 420l40 150" stroke="#3b3026" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="400" cy="420" r="14" fill="#c0392b"/>
+    <text x="400" y="762" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="34" fill="#6b5234">runs two days wrong</text></svg>`)
+};
+/** format, the dimensions as sent, bytes, and the original's dimensions when it was scaled. */
+const IMAGES = {
+  map: { src: PICTURES.map, format: 'PNG', size: '1200×800', bytes: '1.8 MB' },
+  page: { src: PICTURES.page, format: 'JPEG', size: '1176×1568', bytes: '640 KB', from: '3024×4032' },
+  shot: { src: PICTURES.shot, format: 'PNG', size: '1568×1018', bytes: '412 KB', from: '3024×1964' },
+  watch: { src: PICTURES.watch, format: 'WebP', size: '800×800', bytes: '96 KB' }
+};
+const facts = (image) => `${image.format} · ${image.size}`;
+const said = (image) => `${image.format}, ${image.size.replace('×', ' by ')}`;
+
+/* ---------- The full tab around the thread ---------- */
+const header = (model = MODEL) => `
+  <header class="pm-ws-header">
+    <div class="pm-ws-brand">
+      <div class="pm-ws-logo"><span class="mk-logo-tile">pm</span></div>
+      <div>
+        <div class="pm-ws-eyebrow pm-ws-header-eyebrow">Prose Minion · Assistant</div>
+        <h1 class="pm-ws-title">Workshop</h1>
+        <p class="pm-ws-subtitle">${icon('doc', 12)} chapters/alice-ch8.md · v1 · 2,114 words</p>
+      </div>
+    </div>
+    <div class="pm-ws-header-actions">
+      <button class="pm-ws-persona-trigger" type="button">${icon('person', 15)} Jill</button>
+      <div class="pm-ws-sessions-menu-wrap">
+        <button class="pm-ws-reset pm-ws-sessions-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          ${icon('book', 14)}<span class="pm-ws-sessions-trigger-label">${SESSION}</span>${icon('chevDown', 13)}
+        </button>
+        <span class="pm-ws-named-save-state" role="status"><span></span>Saved</span>
+      </div>
+      <div class="pm-ws-model-pin-group"><div class="pm-ws-model-pin-row">
+        <div class="model-selector"><button type="button" class="model-selector-trigger"><span class="model-selector-current">${model}</span>${icon('chevDown', 15)}</button></div>
+        <button type="button" class="pm-ws-model-pin">${icon('pin', 13)}Pin</button>
+      </div></div>
+    </div>
+  </header>`;
+
+/* ---------- The composer, in the product's markup (WorkshopComposer.tsx) ---------- */
+const tray = (pills) => pills ? `<div class="pm-ws-comp-attachments" aria-label="Attachments for this message">${pills}</div>` : '';
+
+const filePill = (label, size) => `
+  <span class="pm-ws-comp-attachment" title="chapters/${label}&#10;Rides the next message only.">${icon('doc', 11)}
+    <span class="pm-ws-comp-attachment-label">${label}</span><span class="pm-ws-comp-attachment-size">${size}</span>
+    <button type="button" class="pm-ws-comp-attachment-remove" aria-label="Remove ${label} from this message">${icon('x', 10)}</button></span>`;
+const pastePill = (size) => `
+  <span class="pm-ws-comp-attachment pm-ws-comp-attachment-paste" role="group" aria-label="Attachment: Pasted text">
+    <button type="button" class="pm-ws-comp-attachment-open" aria-label="Inspect or edit Pasted text">${icon('doc', 11)}
+      <span class="pm-ws-comp-attachment-label">Pasted text</span><span class="pm-ws-comp-attachment-size" aria-hidden="true">·</span><span class="pm-ws-comp-attachment-size">${size}</span></button>
+    <button type="button" class="pm-ws-comp-attachment-action" aria-label="Insert into message">${icon('clipboard', 11)}</button>
+    <button type="button" class="pm-ws-comp-attachment-remove" aria-label="Remove Pasted text from this message">${icon('x', 10)}</button></span>`;
+const livePill = (detail) => `
+  <span class="pm-ws-comp-attachment pm-ws-comp-attachment-selected pm-ws-comp-attachment-live">${icon('doc', 11)}
+    <span class="pm-ws-comp-attachment-label">Selected Text</span><span class="pm-ws-comp-attachment-size">${detail}</span>
+    <span class="pm-ws-comp-attachment-live-note">follows the editor’s selection</span></span>`;
+
+/** PROPOSED: the image pill. The thumbnail opens the viewer; the × removes it. */
+const imagePill = (image, o = {}) => `
+  <span class="pm-ws-comp-attachment pm-ws-comp-attachment-image" role="group" aria-label="Attachment: Image, ${said(image)}"
+    title="Image · ${facts(image)} · ${image.bytes}${image.from ? `&#10;Scaled for sending, from ${image.from}.` : ''}&#10;Rides the next message only.">
+    <button type="button" class="pm-ws-comp-attachment-thumb${o.focus ? ' mk-focus' : ''}" aria-label="View the image: ${said(image)}"><img src="${image.src}" alt=""></button>
+    <span class="pm-ws-comp-attachment-facts"><span class="pm-ws-comp-attachment-label">Image</span><span class="pm-ws-comp-attachment-size">${facts(image)}${o.scaled ? ' · scaled' : ''}</span></span>
+    <button type="button" class="pm-ws-comp-attachment-remove" aria-label="Remove the image from this message">${icon('x', 10)}</button></span>`;
+const pendingImage = (text = 'Adding image…') => `
+  <span class="pm-ws-comp-attachment pm-ws-comp-attachment-image pm-ws-comp-attachment-pending" role="status">
+    <span class="pm-ws-comp-attachment-thumb pm-ws-comp-attachment-thumb-empty">${icon('image', 16)}</span>
+    <span class="pm-ws-comp-attachment-label">${text}</span></span>`;
+const missingPill = (image) => `
+  <span class="pm-ws-comp-attachment pm-ws-comp-attachment-image is-missing" role="group" aria-label="Attachment: Image missing, ${said(image)}">
+    <span class="pm-ws-comp-attachment-thumb pm-ws-comp-attachment-thumb-empty">${icon('image', 16)}</span>
+    <span class="pm-ws-comp-attachment-facts"><span class="pm-ws-comp-attachment-label">Image missing</span><span class="pm-ws-comp-attachment-size">${facts(image)}</span></span>
+    <button type="button" class="pm-ws-comp-attachment-remove" aria-label="Remove the image from this message">${icon('x', 10)}</button></span>`;
+
+/** PROPOSED: a line under the pills. A refusal (role alert) by default; `quiet` is a note. */
+const line = (text, o = {}) => `
+  <span class="pm-ws-comp-attachment-line${o.quiet ? ' pm-ws-comp-attachment-line-quiet' : ''}" role="${o.quiet || o.status ? 'status' : 'alert'}">
+    ${icon(o.quiet ? 'info' : 'alert', 13)}<span>${text}</span>
+    ${o.action ? `<button type="button" class="pm-ws-comp-attachment-line-action">${o.action}</button>` : ''}
+    ${o.quiet || o.keep ? '' : `<button type="button" class="pm-ws-comp-attachment-line-dismiss" aria-label="Dismiss">${icon('x', 11)}</button>`}</span>`;
+
+const addMenu = () => `
+  <div class="pm-ws-comp-add-menu" role="menu" aria-label="Add context options">
+    <button type="button" role="menuitem">${icon('doc', 13)}<span>Attach to this message<small>rides one message, then becomes history</small></span></button>
+    <button type="button" role="menuitem" class="mk-focus">${icon('image', 13)}<span>Attach image…<small>rides one message; or paste or drop one</small></span></button>
+    <button type="button" role="menuitem">${icon('pin', 13)}<span>Add to standing context<small>stays attached for the whole session</small></span></button>
+  </div>`;
+
+/**
+ * `o.pills` the tray's HTML; `o.draft` the text typed; `o.menu` the + menu open; `o.drop` a file held over it;
+ * `o.sendOff` Send not available; `o.foot` the window's footer line; `o.toggle` Include selected text on.
+ */
+const composer = (o = {}) => `
+  <div class="pm-ws-composer-wrap${o.drop ? ' is-drop-target' : ''}">
+    ${tray(o.pills)}
+    <form class="pm-ws-composer">
+      <textarea class="pm-ws-comp-input" rows="2" placeholder="Continue with Jill…" aria-label="Message Jill">${o.draft || ''}</textarea>
+      ${o.drop
+        ? `<p class="pm-ws-comp-drop-note">${icon('image', 14)} Drop to attach the image to this message</p>`
+        : '<p class="pm-ws-composer-hint">Enter to send · <span class="pm-ws-hint-key">Shift+Enter</span> or <span class="pm-ws-hint-key">Alt+Enter</span> for a new line</p>'}
+      <div class="pm-ws-comp-controls">
+        <div class="pm-ws-comp-add-wrap"><button class="pm-ws-comp-add" type="button" aria-label="Add context" aria-haspopup="menu" aria-expanded="${o.menu ? 'true' : 'false'}">${icon('plus', 18)}</button>${o.menu ? addMenu() : ''}</div>
+        <button type="button" role="switch" aria-checked="${o.toggle ? 'true' : 'false'}" class="pm-ws-comp-pill pm-ws-comp-selected-toggle${o.toggle ? ' is-on' : ''}"><span class="pm-ws-comp-selected-toggle-mark" aria-hidden="true"></span>Include selected text</button>
+        <div class="pm-ws-comp-right">
+          <button class="pm-ws-comp-pill pm-ws-mode-chip" type="button">${diamond}<span class="pm-ws-mode-chip-label">Balanced</span><span class="pm-ws-mode-chip-sub">SUBTLE</span></button>
+          <button class="pm-ws-comp-pill" type="button">${icon('sparkle', 13)} Widgets</button>
+          <button class="pm-ws-comp-pill" type="button">${icon('grid', 13)} Tools</button>
+          <button class="pm-ws-comp-send" type="submit" aria-label="Send message to Jill"${o.sendOff ? ' disabled' : ''}>${icon('send', 16)}</button>
+        </div>
+      </div>
+    </form>
+    ${o.foot ? `<div class="pm-ws-composer-foot">
+      <span class="pm-ws-foot-left"><button type="button" class="pm-ws-foot-stat pm-ws-foot-stat-cache">${icon('clock', 12)} Est. Cache Time Remaining: 28 min</button></span>
+      <span class="pm-ws-foot-right">
+        <button type="button" class="pm-ws-foot-stat">Tokens Processed <b>48,210</b></button>
+        <button type="button" class="pm-ws-foot-stat"><span class="pm-ws-balance-dot pm-ws-balance-dot-ok"></span>OpenRouter <b>$ 9.90</b></button>
+      </span>
+    </div>` : ''}
+  </div>`;
+
+/** The split, with the rail as it stands at this width: open above 900px, a strip at and below. */
+function tab(thread, o = {}) {
+  const wide = window.innerWidth > 900;
+  const rail = wide
+    ? '<aside class="pm-ws-rail"><span class="mk-rail-ghost">Session rail</span></aside>'
+    : '<aside class="pm-ws-rail pm-ws-rail-collapsible pm-ws-rail-collapsed"><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span><span class="mk-strip-ghost"></span></aside>';
+  return `<div class="mk-root mk-shot${o.sheet ? ' mk-tall' : ''}"><div data-pm-frame="fulltab" data-pm-surface="workshop"><div class="pm-ws">${header(o.model)}
+    <div class="pm-ws-split pm-ws-split-collapsible${wide ? '' : ' pm-ws-split-rail-collapsed'}">${rail}<section class="pm-ws-main"><div class="pm-ws-thread">${thread}</div>${composer({ foot: true, ...(o.composer || {}) })}</section></div>
+    ${o.sheet || ''}
+  </div></div></div>`;
+}
+/** A column alone: thread parts and composers, stacked. */
+const col = (parts, narrow) => `<div class="mk-col mk-shot${narrow ? ' mk-col-narrow' : ''}"><div data-pm-frame="fulltab" data-pm-surface="workshop">${parts}</div></div>`;
+const thread = (turns) => `<div class="pm-ws-thread">${turns}</div>`;
+const sub = (text) => `<div class="mk-sub">${text}</div>`;
+const told = (text) => `<p class="mk-told">${text}</p>`;
+
+/* ---------- The thread's own parts, in the product's markup ---------- */
+/** PROPOSED: a sent image's thumbnail, and one whose file is missing. */
+const sentImage = (image, o = {}) => o.missing
+  ? `<button type="button" class="pm-ws-turn-image pm-ws-turn-image-missing${o.focus ? ' mk-focus' : ''}" aria-label="Image missing on this machine: ${said(image)}. Show what is known of it.">${icon('image', 18)}<b>Image missing</b><span>${facts(image)}</span></button>`
+  : `<button type="button" class="pm-ws-turn-image${o.focus ? ' mk-focus' : ''}" title="Image · ${facts(image)}" aria-label="Show the image that was sent: ${said(image)}"><img src="${image.src}" alt=""></button>`;
+const sentChip = (label, size) => `<button type="button" class="pm-ws-turn-attachment" aria-label="Show the ${label} that was sent">${icon('doc', 11)} ${label} · ${size}</button>`;
+
+/** The writer's message. `o.images` draw above the bubble, then `o.chips`, then the words. */
+const writer = (text, o = {}) => `
+  <div class="pm-ws-turn pm-ws-turn-user" tabindex="-1">
+    ${o.images ? `<div class="pm-ws-turn-images" aria-label="Images sent with this message">${o.images}</div>` : ''}
+    ${o.chips ? `<div class="pm-ws-turn-attachments" aria-label="Message attachments">${o.chips}</div>` : ''}
+    <div class="pm-ws-turn-message-frame"><div class="pm-ws-turn-message"><div class="pm-ws-turn-writer-head"><time class="pm-ws-turn-time">${o.time || 'Dec 9, Wed 2:10 PM'}</time></div><span${text ? '' : ' style="color: var(--pm-muted)"'}>${text || 'Sent without a message.'}</span></div></div>
+  </div>`;
+
+const actions = () => `<div class="pm-ws-turn-actions">
+  <button type="button">${icon('copy', 13)} Copy</button><button type="button">${icon('save', 13)} Save to notes</button>
+  <button type="button">${icon('bookmark', 13)} Bookmark</button><button type="button">${icon('history', 13)} Rewind to here</button>
+  <button type="button">${icon('branch', 13)} Branch from here</button></div>`;
+const foot = () => `<div class="pm-ws-turn-foot"><div class="pm-ws-reaction-corner"><span class="pm-ws-reaction-wrap"><button type="button" class="pm-ws-reaction-add" aria-label="Add reaction">${icon('smile', 15)}</button></span></div></div>`;
+const reply = (body, o = {}) => `
+  <div class="pm-ws-turn pm-ws-turn-assistant" tabindex="-1">
+    <div class="pm-ws-turn-head">
+      <span class="pm-ws-eyebrow">${icon('person', 12)} Jill <span class="pm-ws-turn-model">· ${o.model || MODEL}</span><time class="pm-ws-turn-time"><span aria-hidden="true">· </span>${o.time || 'Dec 9, Wed 2:11 PM'}</time></span>
+      <span class="pm-ws-turn-usage-item"><button type="button" class="pm-ws-foot-stat pm-ws-turn-usage-line">${o.usage || '7,912 processed'}</button></span>
+    </div>
+    <div class="pm-ws-turn-body">${body}</div>
+    ${o.bare ? '' : actions() + foot()}
+  </div>`;
+
+/** PROPOSED: the viewer, in the text sheet's chrome. `o.step` is "2 of 3" when the message carries several. */
+const viewer = (image, o = {}) => `
+  <div class="pm-ws-tools-modal pm-ws-text-sheet pm-ws-image-viewer" role="dialog" aria-modal="true" aria-labelledby="viewer-title-${o.id || 'a'}">
+    <div class="pm-ws-session-sheet-head">
+      <div><div class="pm-ws-eyebrow">${o.staged ? 'Message attachment' : 'Sent attachment'}${o.step ? ` · Image ${o.step}` : ''}</div>
+        <h2 id="viewer-title-${o.id || 'a'}">Image</h2>
+        <p>${o.missing ? 'This image’s file isn’t on this machine.' : o.staged ? 'The image that will go with your next message.' : 'The image as it was sent with this message.'}</p></div>
+      <button class="pm-ws-modal-close" type="button" aria-label="Close the image">${icon('x', 16)}</button>
+    </div>
+    <div class="pm-ws-text-sheet-body pm-ws-image-viewer-body">
+      ${o.loading ? `<div class="pm-ws-text-sheet-notice" role="status">${icon('history', 14)} Loading the image…</div>`
+        : o.missing ? `<div class="pm-ws-text-sheet-notice" role="alert">${icon('alert', 14)}<span>The session remembers a ${image.format} image, ${image.size}, but its file isn’t here. Images are kept beside the sessions, in <code>prose-minion/sessions/assets/</code>. If this session came from another machine, bring that folder along too. Until then the image isn’t sent with later messages, and the model is told an image was attached here.</span></div>`
+        : `<img src="${image.src}" alt="The image sent with this message: ${said(image)}">`}
+    </div>
+    <footer class="pm-ws-session-sheet-foot">
+      <span>${facts(image)}${o.missing ? '' : ` · ${image.bytes}`}${image.from && !o.missing ? ` · scaled for sending, from ${image.from}` : ''}</span>
+      ${o.step ? `<span class="pm-ws-image-viewer-steps"><button class="pm-ws-session-secondary" type="button" aria-label="Previous image">${icon('chevLeft', 14)}</button><button class="pm-ws-session-secondary" type="button" aria-label="Next image">${icon('chevRight', 14)}</button></span>` : ''}
+      ${o.missing ? '' : `<button class="pm-ws-session-secondary" type="button">${icon('doc', 13)} Open in editor tab</button>`}
+      <button class="pm-ws-session-secondary" type="button">Close</button>
+    </footer>
+  </div>`;
+const sheetOver = (html) => `<div class="pm-ws-modal-backdrop" role="presentation">${html}</div>`;
+
+/** The model browser's card (ModelBrowserModal), with the proposed "sees images" badge. */
+const modelCard = (name, price, badges, desc) => `
+  <button type="button" class="tm-card mb-card"><span class="mb-card-head"><span class="tm-n">${name}</span><span class="mb-price">${price}</span></span>
+    <span class="mb-badges">${badges.map((b) => `<span class="mb-badge${b === '200K context' || b === '128K context' ? ' accent' : ''}">${b}</span>`).join('')}</span>
+    <span class="tm-d mb-desc">${desc}</span></button>`;
+
+/* ---------- The words ---------- */
+const ASK = 'Here’s my map of the garden. Does the route from the little door to the croquet-ground match what chapter 8 says?';
+const ANSWER = '<p>Mostly, yes. Your map puts the rose-tree just inside the little door, and chapter 8 has Alice meet the gardeners painting it “near the entrance of the garden”. The croquet-ground sits past it, as you drew it.</p><p>One thing doesn’t match: your path crosses the fountain. The chapter never takes Alice over water between the door and the croquet-ground.</p>';
+const EARLIER = 'Before I show you the map: in chapter 8, where does Alice first see the Queen?';
+const EARLIER_ANSWER = '<p>In the garden, just after the gardeners throw themselves flat: the procession comes in with the Queen last, and she stops in front of Alice.</p>';
+
+const R_FORMAT = '<b>Not attached.</b> That file isn’t a PNG, JPEG, WebP or GIF image.';
+const R_UNREADABLE = '<b>Not attached.</b> That image couldn’t be read. It may be damaged, or not the kind of file its name says.';
+const R_BYTES = '<b>Not attached.</b> That image is 14.2 MB, and an image can be at most 10 MB.';
+const R_MESSAGE = '<b>Not attached.</b> A message can carry 4 images. Remove one to attach another.';
+const R_ROOM = '<b>Not attached.</b> This conversation already holds 20 images, the most it can.';
+const R_SEVERAL = '<b>2 of 5 images weren’t attached:</b> 1 was over 10 MB, and a message can carry 4.';
+const G_BEFORE = `<b>${BLIND} can’t see images.</b> Choose a model that can, or remove the image, to send.`;
+const G_REFUSED = `<b>Not sent.</b> ${BLIND} can’t see images. Choose a model that can, or remove the image, and send again.`;
+const G_UNKNOWN = `<b>Not sent.</b> Prose Minion couldn’t check whether ${BLIND} can see images: the model list didn’t load. Try again in a moment, or remove the image.`;
+const G_HISTORY = `${BLIND} can’t see the image in this conversation. It’s told what was attached.`;
+const M_STAGED = '<b>Not sent.</b> An image’s file is no longer on this machine. Remove it to send.';
+
+const DRAFT = 'Here’s my map of the garden. Does the route from the little door to the croquet-ground match what chapter 8 says?';
+
+const FRAMES = [
+  ['f1', '1 · Staged: the image pill beside the other pills. Its thumbnail opens the viewer; the × removes it.',
+    tab(writer(EARLIER, { time: 'Dec 9, Wed 2:04 PM' }) + reply(EARLIER_ANSWER, { time: 'Dec 9, Wed 2:05 PM', usage: '5,310 processed' }),
+      { composer: { toggle: true, draft: DRAFT,
+        pills: imagePill(IMAGES.map) + filePill('alice-ch8.md', '2,114 words') + pastePill('340 words') + livePill('alice-ch8.md · lines 40–44 · 62 words') } })],
+
+  ['f2', '2 · Three ways in: Attach image… in the + menu, a drop, or a paste',
+    col([
+      sub('The + menu: a third item, with the message’s other one-shot attachment'),
+      `<div class="mk-menu-room">${composer({ menu: true })}</div>`,
+      sub('A file held over the composer'),
+      composer({ drop: true, draft: 'Does this match?' }),
+      sub('Pasted, dropped or picked: the pill is dashed while the image is read, checked and stored. Send waits for it.'),
+      composer({ draft: 'Does this match?', sendOff: true, pills: imagePill(IMAGES.map) + pendingImage() })
+    ].join(''))],
+
+  ['f3', '3 · The pill: a thumbnail, “Image”, and its format and size. Never a file name.',
+    col([
+      sub('One image'),
+      composer({ draft: DRAFT, pills: imagePill(IMAGES.map) }),
+      sub('Four, the most a message carries, with a file. A larger image is scaled for sending, and says so.'),
+      composer({ draft: 'Which of these would you start chapter 8 from?', pills: imagePill(IMAGES.map) + imagePill(IMAGES.page, { scaled: true }) + imagePill(IMAGES.shot, { scaled: true }) + imagePill(IMAGES.watch) + filePill('alice-ch8.md', '2,114 words') }),
+      sub('Keyboard: the thumbnail is a button (“View the image: PNG, 1200 by 800”), then the remove button'),
+      composer({ draft: DRAFT, pills: imagePill(IMAGES.map, { focus: true }) + filePill('alice-ch8.md', '2,114 words') })
+    ].join(''))],
+
+  ['f4', '4 · Refused at the door: one line says why. The draft and the other pills stay.',
+    col([
+      sub('Format'),
+      composer({ draft: DRAFT, pills: filePill('alice-ch8.md', '2,114 words') + line(R_FORMAT) }),
+      sub('A file that says it is an image and can’t be read as one'),
+      composer({ draft: DRAFT, pills: line(R_UNREADABLE) }),
+      sub('Bytes'),
+      composer({ draft: DRAFT, pills: imagePill(IMAGES.map) + line(R_BYTES) }),
+      sub('Images in one message'),
+      composer({ draft: 'Which of these would you start chapter 8 from?', pills: imagePill(IMAGES.map) + imagePill(IMAGES.page, { scaled: true }) + imagePill(IMAGES.shot, { scaled: true }) + imagePill(IMAGES.watch) + line(R_MESSAGE) }),
+      sub('Images in one conversation'),
+      composer({ draft: DRAFT, pills: line(R_ROOM) }),
+      sub('Several dropped at once, some refused: counts first, one line'),
+      composer({ draft: 'Which of these would you start chapter 8 from?', pills: imagePill(IMAGES.map) + imagePill(IMAGES.page, { scaled: true }) + imagePill(IMAGES.watch) + line(R_SEVERAL) })
+    ].join(''))],
+
+  ['f5', '5 · A model that can’t see images: said before the send where the host knows, and always refused at the send',
+    col([
+      sub('Staged, and the conversation’s model can’t see images: the line says so, and Send is off'),
+      composer({ draft: DRAFT, sendOff: true, pills: imagePill(IMAGES.map) + line(G_BEFORE, { action: 'Choose a model…', keep: true, status: true }) }),
+      sub('Sent anyway (the model changed meanwhile): nothing goes out; the draft and the pills come back'),
+      composer({ draft: DRAFT, pills: imagePill(IMAGES.map) + filePill('alice-ch8.md', '2,114 words') + line(G_REFUSED, { action: 'Choose a model…' }) }),
+      sub('The model list didn’t load: unknown means no'),
+      composer({ draft: DRAFT, pills: imagePill(IMAGES.map) + line(G_UNKNOWN) }),
+      sub('Which models can: a badge on the model browser’s cards'),
+      `<div class="mk-models">${modelCard(MODEL, '$3 / $15 per M', ['Claude', 'Sep 2026', '200K context', 'sees images'], 'Balanced, careful and quick; a good default for the Workshop.')}${modelCard(BLIND, '$0.10 / $0.32 per M', ['Llama', 'Dec 2024', '128K context'], 'An open-weights model for text.')}</div>`
+    ].join(''))],
+
+  ['f6', '6 · Sent: thumbnails above the bubble, then the message’s other attachments. A thumbnail opens the viewer.',
+    tab([
+      writer(ASK, { images: sentImage(IMAGES.map), chips: sentChip('alice-ch8.md', '2,114 words') }),
+      reply(ANSWER),
+      writer('', { images: sentImage(IMAGES.page) + sentImage(IMAGES.shot) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' }),
+      reply('<p>Three things here: a marked-up page, your timeline for chapters 7 to 9, and a sketch of the Hatter’s watch. On the page, the line you circled is the one I’d keep…</p>', { time: 'Dec 9, Wed 2:17 PM', usage: '11,406 processed', bare: true })
+    ].join(''))],
+
+  ['f7', '7 · The viewer: the image as it was sent, in the Workshop’s sheet. Escape or Close returns focus to the thumbnail.',
+    tab(writer('', { images: sentImage(IMAGES.page) + sentImage(IMAGES.shot, { focus: true }) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' })
+      + reply('<p>Three things here: a marked-up page, your timeline for chapters 7 to 9, and a sketch of the Hatter’s watch.</p>', { time: 'Dec 9, Wed 2:17 PM', usage: '11,406 processed' }),
+      { sheet: sheetOver(viewer(IMAGES.shot, { step: '2 of 3' })) })],
+
+  ['f8', '8 · An image missing on this machine: the bubble says so in the thumbnail’s place; the rest of the session reads as it was',
+    col([
+      sub('A session opened where its image files aren’t: one image here, one missing'),
+      thread(writer(ASK, { images: sentImage(IMAGES.map, { missing: true }) + sentImage(IMAGES.watch), chips: sentChip('alice-ch8.md', '2,114 words') })
+        + reply(ANSWER, { bare: true })),
+      sub('Its viewer: what the session still knows, and where the file would be'),
+      `<div class="mk-sheet">${viewer(IMAGES.map, { missing: true, id: 'm' })}</div>`,
+      sub('What the model is told in the image’s place on later turns (never drawn; the host’s words)'),
+      told('An image the writer attached (PNG, 1200×800); its file is missing, so it can’t be shown.'),
+      sub('A staged image whose file went missing before the send: the send is refused, the draft stays'),
+      composer({ draft: DRAFT, pills: missingPill(IMAGES.map) + filePill('alice-ch8.md', '2,114 words') + line(M_STAGED) })
+    ].join(''))],
+
+  ['f9', '9 · Later turns on a model that can’t see images: the conversation goes on, and the composer says what the model gets',
+    col([
+      sub('The writer changed model after sending images: a quiet note, nothing refused'),
+      thread(writer(ASK, { images: sentImage(IMAGES.map) }) + reply(ANSWER, { bare: true })),
+      composer({ draft: 'So should the path go around the fountain instead?', pills: line(G_HISTORY, { quiet: true }) }),
+      sub('What that model is sent in each image’s place (I4; the host’s words)'),
+      told('An image the writer attached (PNG, 1200×800); this model can’t see images.')
+    ].join(''))],
+
+  ['n1', 'Narrow · the tray, a refusal and a sent message in a 440px column',
+    col([
+      composer({ draft: 'Which of these would you start chapter 8 from?', pills: imagePill(IMAGES.map) + imagePill(IMAGES.page, { scaled: true }) + imagePill(IMAGES.shot, { scaled: true }) + filePill('alice-ch8.md', '2,114 words') + line(R_BYTES) }),
+      thread(writer(ASK, { images: sentImage(IMAGES.map) + sentImage(IMAGES.page) + sentImage(IMAGES.shot, { missing: true }), chips: sentChip('alice-ch8.md', '2,114 words') }))
+    ].join(''), true)]
+];
+
+document.getElementById('frames').innerHTML = FRAMES.map(([id, title, html]) =>
+  `<section class="mk-frame"><h2>${title}</h2><div id="${id}">${html}</div></section>`).join('');
+if (new URLSearchParams(location.search).get('theme') === 'light') {
+  document.body.classList.add('mk-light');
+}
+</script>
+</body>
+</html>
