@@ -52,7 +52,7 @@ import {
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
   WORKSHOP_CATEGORY_SEARCH_REQUEST_PROMPT_PATH,
   WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-  WORKSHOP_DRAWINGS_PROMPT_PATHS,
+  workshopOptionalInstructionPaths,
   workshopPersonaSystemPromptPaths
 } from '@shared/constants/workshopPersonas';
 
@@ -221,7 +221,7 @@ describe('the default\'s assembled prompt, through the production loader', () =>
     WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS.reserved,
     WORKSHOP_REACTIONS_PROMPT_PATH,
     WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-    WORKSHOP_DRAWINGS_PROMPT_PATHS.on
+    ...workshopOptionalInstructionPaths()
   ];
 
   it.each([WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH])('%s: unset and Sparingly are byte for byte the prompt before the setting', async (base) => {

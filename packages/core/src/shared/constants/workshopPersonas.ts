@@ -13,7 +13,10 @@ import type {
   WorkshopRelationalDepth
 } from '@messages';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
-import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
+import {
+  WORKSHOP_OPTIONAL_INSTRUCTIONS,
+  type WorkshopOptionalInstructionStates
+} from '@shared/constants/workshopOptionalInstructions';
 
 export interface WorkshopPersonaDescriptor {
   id: WorkshopPersonaId;
@@ -219,17 +222,6 @@ export const WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH =
 export const WORKSHOP_REACTIONS_PROMPT_PATH =
   'workshop-personas/reactions.md';
 
-/**
- * Drawings in replies (ADR 2026-12-09 D4): host and guest are taught to draw
- * while `proseMinion.workshop.drawings` is on, and carry one short line
- * saying drawings exist (and where the writer turns them on) while it is
- * off. A change rebuilds the prompts from the next turn.
- */
-export const WORKSHOP_DRAWINGS_PROMPT_PATHS = Object.freeze({
-  on: 'workshop-personas/drawings.md',
-  off: 'workshop-personas/drawings-off.md'
-});
-
 /** Both persona roles can split a reply, independent of permission to react. */
 export const WORKSHOP_REPLY_SPLIT_PROMPT_PATH =
   'workshop-personas/reply-split.md';
@@ -290,8 +282,11 @@ export function workshopPersonaSystemPromptPaths(
     readonly memorySuggestions?: WorkshopMemorySuggestionLevel;
     readonly fileEdits?: boolean;
     readonly personaReactions?: boolean;
-    /** Whether to teach drawing (on) or only mention it (off); absent is the setting's default. */
-    readonly drawings?: boolean;
+    /**
+     * Each optional instruction set's state (ADR 2026-12-09 D8): on adds its
+     * files, off its one line. An absent id reads as the entry's default.
+     */
+    readonly optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
   } = {}
 ): string[] {
   const participant = basePromptPath === WORKSHOP_HOST_BASE_PROMPT_PATH
@@ -334,12 +329,18 @@ export function workshopPersonaSystemPromptPaths(
       ? [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS[behavior.expressionLevel]]
       : []),
     ...(participant ? [WORKSHOP_REPLY_SPLIT_PROMPT_PATH] : []),
-    ...(participant
-      ? [WORKSHOP_DRAWINGS_PROMPT_PATHS[(options.drawings ?? WORKSHOP_DRAWINGS_SETTING.default) ? 'on' : 'off']]
-      : []),
+    ...(participant ? workshopOptionalInstructionPaths(options.optionalInstructions) : []),
     ...(behavior.expressionLevel === 'subtle' ? [] : [persona.expressionProfilePath]),
     ...(behavior.expressionLevel === 'amplified' ? [persona.expressionCalibrationPath] : [])
   ];
+}
+
+/** The optional instruction sets' files, in table order: an entry's files while on, its one line while off. */
+export function workshopOptionalInstructionPaths(
+  states: Partial<WorkshopOptionalInstructionStates> = {}
+): string[] {
+  return WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) =>
+    (states[entry.id] ?? entry.default) ? [...entry.onPaths] : [entry.offPath]);
 }
 
 const PERSONAS_BY_ID: ReadonlyMap<WorkshopPersonaId, WorkshopPersonaDescriptor> = new Map(

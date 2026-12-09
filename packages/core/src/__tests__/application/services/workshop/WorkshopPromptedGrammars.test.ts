@@ -20,7 +20,7 @@ describe('WorkshopPromptedGrammars (ADR 2026-11-04 D8, 2026-11-05 D9, 2026-11-07
     expect(grammars.changes()).toEqual([]);
   });
 
-  it('rebuilds for drawings turned off (ADR 2026-12-09 D4)', () => {
+  it('rebuilds for an optional instruction set turned off (ADR 2026-12-09 D8)', () => {
     let drawings = true;
     const grammars = new WorkshopPromptedGrammars({
       projectMemory: () => false, fileEdits: () => false, personaReactions: () => false, drawings: () => drawings
@@ -30,6 +30,6 @@ describe('WorkshopPromptedGrammars (ADR 2026-11-04 D8, 2026-11-05 D9, 2026-11-07
     expect(changes).toEqual([{ grammar: 'drawings', on: false }]);
     const log: string[] = [];
     grammars.commit(changes, (line) => log.push(line));
-    expect(log).toEqual(['Drawings off; persona prompts rebuilt']);
+    expect(log).toEqual(['Drawings in replies off; persona prompts rebuilt']);
   });
 });

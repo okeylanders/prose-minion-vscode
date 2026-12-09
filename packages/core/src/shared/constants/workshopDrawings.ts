@@ -1,29 +1,13 @@
 /**
  * Drawings in persona replies (ADR 2026-12-09): the fence languages that
- * draw, the setting that teaches them, and the one closed SVG allowlist the
- * webview (DOMPurify) and the HTML export (`saxes`) both sanitize to.
+ * draw and the one closed SVG allowlist the webview (DOMPurify) and the HTML
+ * export (`saxes`) both sanitize to. Whether personas are taught to draw is
+ * the `drawings` entry of the optional instructions (`workshopOptionalInstructions`).
  */
 
 /** Fence languages a settled persona reply draws (D1). Slice 2 adds `mermaid`. */
 export const WORKSHOP_DRAWING_FENCE_LANGUAGES = ['svg'] as const;
 export type WorkshopDrawingFenceLanguage = (typeof WORKSHOP_DRAWING_FENCE_LANGUAGES)[number];
-
-/**
- * `proseMinion.workshop.drawings` (D4): whether persona prompts teach
- * drawing. The default lives here only; the manifest repeats it, and
- * `workshopDrawingsSettingSync.test.ts` holds the two equal. The renderer
- * reads no setting: a block draws either way (D5).
- */
-export const WORKSHOP_DRAWINGS_SETTING = Object.freeze({
-  section: 'proseMinion',
-  key: 'workshop.drawings',
-  default: true
-});
-
-/** A boolean is the writer's choice; anything else (unset, malformed) reads as the default. */
-export function coerceWorkshopDrawings(raw: unknown): boolean {
-  return typeof raw === 'boolean' ? raw : WORKSHOP_DRAWINGS_SETTING.default;
-}
 
 export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 

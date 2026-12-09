@@ -5,7 +5,7 @@
  * SPRINT 05 REFACTOR: Now injects AIResourceManager and analysis services directly (facade removed)
  */
 
-import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
+import { workshopOptionalInstructionOfKey } from '@shared/constants/workshopOptionalInstructions';
 import { LogSink, SettingsStore, ShellService } from '@/platform';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import type { AIResourceRefresh } from '@orchestration/AIResourceRefresh';
@@ -255,12 +255,12 @@ export class ConfigurationHandler {
         // Its "List at the start of each conversation" row: a closed list too.
         WORKSHOP_MEMORY_LIST_SIZE_SETTING.key,
         // Its "Helper drafts" row (ADR 2026-11-05 amendment D8): a boolean.
-        WORKSHOP_HELPER_DRAFTS_SETTING.key,
-        // Advanced's "Drawings in replies" row (ADR 2026-12-09 D4): a boolean.
-        WORKSHOP_DRAWINGS_SETTING.key
+        WORKSHOP_HELPER_DRAFTS_SETTING.key
       ]);
 
-      const isAllowed = allowedTop.has(key) || allowedPrefixes.some(prefix => key.startsWith(prefix));
+      // Advanced's optional instruction rows (ADR 2026-12-09 D8): one boolean per table entry, checked below.
+      const optionalInstruction = workshopOptionalInstructionOfKey(key);
+      const isAllowed = allowedTop.has(key) || optionalInstruction !== undefined || allowedPrefixes.some(prefix => key.startsWith(prefix));
       if (!isAllowed) {
         throw new Error(`Unsupported setting key: ${key}`);
       }
@@ -276,8 +276,8 @@ export class ConfigurationHandler {
         throw new Error('Helper drafts must be on or off');
       }
 
-      if (key === WORKSHOP_DRAWINGS_SETTING.key && typeof value !== 'boolean') {
-        throw new Error('Drawings in replies must be on or off');
+      if (optionalInstruction && typeof value !== 'boolean') {
+        throw new Error(`${optionalInstruction.label} must be on or off`);
       }
 
       if (key === WORKSHOP_MEMORY_LIST_SIZE_SETTING.key && !isWorkshopProjectMemoryListSize(value)) {

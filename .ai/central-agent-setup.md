@@ -2544,13 +2544,26 @@ image a reply's content shows:
   URI, in the bubble and in the export (whose policy gains `img-src data:`
   and nothing else). Over the bound or not well-formed, it is the code it
   was with the host line (`workshopDrawingNotDrawnLine`).
-- **The setting shapes the prompt, not the renderer** (D4, D5).
-  `proseMinion.workshop.drawings` (default in `WORKSHOP_DRAWINGS_SETTING`
-  only; the manifest repeats it, held by `drawingsPromptSync.test.ts`)
-  picks `drawings.md` or the one-line `drawings-off.md` for host and guest,
-  through `WorkshopPromptedGrammars` and the system-message rebuild. The
-  Advanced row saves at once (`UPDATE_SETTING`); the state rides the session
-  state's `drawings`. A block written while it is off still draws.
+- **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
+  is the first entry of the optional instructions (below); a block written
+  while it is off still draws.
+
+**Optional instructions** (ADR 2026-12-09 D8). Sets of persona tool
+instructions the writer can turn off to save context:
+
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS`
+  (`shared/constants/workshopOptionalInstructions.ts`): id, label, default,
+  files on, one line off, help section. A new optional set is a new entry,
+  never a second path.
+- **One boolean each,** `proseMinion.workshop.instructions.<id>`. The entry's
+  `default` is the only default; the manifest repeats it.
+- **One reader each:** the prompt assembly (`workshopOptionalInstructionPaths`,
+  host and guest), `WorkshopPromptedGrammars` (a change rebuilds from the
+  next turn), the session state's `optionalInstructions`, and one Advanced
+  row component. No per-tool branch.
+- **Off keeps one line** that names the row, so a persona can ask for it.
+- **`optionalInstructionsSync.test.ts`** holds every entry to the manifest,
+  its files, its help section, the breakdown's names and its row.
 - **Logs** carry counts and closed outcomes, never a drawing's text.
 
 ### Workshop Message Reactions

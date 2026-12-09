@@ -54,7 +54,7 @@ const snapshot = (turns) => ({
     },
     writerProfile: {},
     webResearch: { enabled: false },
-    drawings: true,
+    optionalInstructions: { drawings: true },
     persistence: { available: true, degradedConversationKeys: [] }
   }
 });

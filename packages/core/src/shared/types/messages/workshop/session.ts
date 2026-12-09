@@ -1,3 +1,4 @@
+import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
 
@@ -1206,11 +1207,12 @@ export interface WorkshopSessionStatePayload {
    */
   memorySuggestions?: WorkshopMemorySuggestionLevel;
   /**
-   * Whether persona prompts teach drawing (`proseMinion.workshop.drawings`,
-   * ADR 2026-12-09 D4), global like the modes. The host always sends it;
-   * absent reads the setting's default.
+   * Which optional instruction sets persona prompts teach
+   * (`proseMinion.workshop.instructions.<id>`, ADR 2026-12-09 D8), global
+   * like the modes. The host always sends every id; an absent one reads as
+   * its entry's default.
    */
-  drawings?: boolean;
+  optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
   /**
    * The global suggested-file-edits mode (ADR 2026-11-05 D11), outside the
    * session aggregate. The host always sends it; absent reads as the

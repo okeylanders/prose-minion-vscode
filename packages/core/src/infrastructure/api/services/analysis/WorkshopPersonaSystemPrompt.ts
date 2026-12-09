@@ -38,7 +38,6 @@ import {
   WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS,
   WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH,
   WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-  WORKSHOP_DRAWINGS_PROMPT_PATHS,
   WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH,
   WORKSHOP_TODO_STATUS_PROMPT_PATH,
   WORKSHOP_PASSAGE_SEARCH_REQUEST_PROMPT_PATH,
@@ -48,6 +47,7 @@ import {
 } from '@shared/constants/workshopPersonas';
 import type { WorkshopConversationBehavior, WorkshopWriterProfile } from '@messages';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_OPTIONAL_INSTRUCTIONS, type WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import { buildWorkshopWriterProfileFrame } from '@/utils/workshopWriterProfile';
 
 /** The two lines the system prompt shows as (D1, D4). */
@@ -87,8 +87,8 @@ export const WORKSHOP_TOOL_USE_PROMPT_PATHS: ReadonlySet<string> = new Set([
   WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
   WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
   WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
-  WORKSHOP_DRAWINGS_PROMPT_PATHS.on,
-  WORKSHOP_DRAWINGS_PROMPT_PATHS.off
+  // Every optional instruction set's files, on and off (ADR 2026-12-09 D8).
+  ...WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) => [...entry.onPaths, entry.offPath])
 ]);
 
 const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
@@ -125,8 +125,11 @@ const NAMED_PATHS: ReadonlyMap<string, string> = new Map<string, string>([
   [WORKSHOP_REACTIONS_PROMPT_PATH, 'Reactions'],
   [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, 'Persona reactions'],
   [WORKSHOP_REPLY_SPLIT_PROMPT_PATH, 'Split replies'],
-  [WORKSHOP_DRAWINGS_PROMPT_PATHS.on, 'Drawings'],
-  [WORKSHOP_DRAWINGS_PROMPT_PATHS.off, 'Drawings (off)'],
+  // An optional instruction set's sections carry its row's name (ADR 2026-12-09 D8).
+  ...WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) => [
+    ...entry.onPaths.map((path) => [path, entry.label] as const),
+    [entry.offPath, `${entry.label} (off)`] as const
+  ]),
   ...keyed(WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS, 'Reaction frequency')
 ]);
 
@@ -155,8 +158,8 @@ export interface WorkshopPersonaSystemPromptInput {
     memorySuggestions: WorkshopMemorySuggestionLevel;
     fileEdits: boolean;
     personaReactions: boolean;
-    /** Teach drawing, or only mention it (ADR 2026-12-09 D4); absent is the setting's default. */
-    drawings?: boolean;
+    /** Each optional instruction set's state (ADR 2026-12-09 D8); an absent id is the entry's default. */
+    optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
   };
   widgetRecommendationInstruction: string;
 }

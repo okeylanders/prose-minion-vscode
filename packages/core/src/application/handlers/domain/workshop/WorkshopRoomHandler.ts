@@ -2030,7 +2030,7 @@ export class WorkshopRoomHandler {
         webResearch: this.conversationSettingsService.getWebResearch(),
         projectMemory: this.conversationSettingsService.getProjectMemoryMode(),
         memorySuggestions: this.conversationSettingsService.memorySuggestionLevel(),
-        drawings: this.conversationSettingsService.drawingsOn(),
+        optionalInstructions: this.conversationSettingsService.optionalInstructions(),
         fileEdits: this.conversationSettingsService.getFileEditsMode(),
         persistence: {
           available: availability.available,

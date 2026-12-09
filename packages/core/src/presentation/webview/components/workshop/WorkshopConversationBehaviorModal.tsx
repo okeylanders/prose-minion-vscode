@@ -6,6 +6,7 @@
  * its keys come from `WORKSHOP_CONVERSATION_SETTINGS_TABS`.
  */
 
+import type { WorkshopOptionalInstructionId, WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import * as React from 'react';
 import { WorkshopModalShell } from './WorkshopModalShell';
 import {
@@ -62,9 +63,9 @@ interface WorkshopConversationBehaviorModalProps {
   /** How readily personas suggest notes, as the host has it: the Memory tab's row, which saves at once (not a draft). */
   memorySuggestions: WorkshopMemorySuggestionLevel;
   onSelectMemorySuggestions: (level: WorkshopMemorySuggestionLevel) => void;
-  /** `proseMinion.workshop.drawings` as the host holds it (ADR 2026-12-09 D4): the Advanced tab's row, which saves at once. */
-  drawings?: boolean;
-  onSelectDrawings?: (enabled: boolean) => void;
+  /** The optional instruction sets as the host holds them (ADR 2026-12-09 D8): the Advanced tab's rows, which save at once. */
+  optionalInstructions?: WorkshopOptionalInstructionStates;
+  onSelectOptionalInstruction?: (id: WorkshopOptionalInstructionId, enabled: boolean) => void;
   /** `proseMinion.workshop.helperDrafts` as the host holds it: the Memory tab's Helper drafts row, which saves at once. */
   helperDrafts?: boolean;
   onSelectHelperDrafts?: (enabled: boolean) => void;
@@ -106,8 +107,8 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
   memory,
   memorySuggestions,
   onSelectMemorySuggestions,
-  drawings,
-  onSelectDrawings,
+  optionalInstructions,
+  onSelectOptionalInstruction,
   onSelectMemoryListSize,
   helperDrafts,
   onSelectHelperDrafts,
@@ -260,7 +261,9 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
         draft={webResearchDraft}
         disabled={editingLocked}
         onDraftChange={setWebResearchDraft}
-        {...(onSelectDrawings ? { drawings, drawingsDisabled: applyLocked, onSelectDrawings } : {})}
+        {...(optionalInstructions && onSelectOptionalInstruction
+          ? { optionalInstructions, optionalInstructionsDisabled: applyLocked, onSelectOptionalInstruction }
+          : {})}
       />
     )
   };

@@ -14,7 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
-import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
+import { coerceWorkshopOptionalInstructions, type WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
@@ -273,8 +273,8 @@ export class AssistantToolService {
   private workshopFileEditsGrammar: () => boolean = () => false;
   private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
-  /** Whether persona prompts teach drawing (ADR 2026-12-09 D4); the setting's default until bound. */
-  private workshopDrawingsGrammar: () => boolean = () => WORKSHOP_DRAWINGS_SETTING.default;
+  /** Which optional instruction sets persona prompts teach (ADR 2026-12-09 D8); each default until bound. */
+  private workshopOptionalInstructions: () => WorkshopOptionalInstructionStates = () => coerceWorkshopOptionalInstructions(() => undefined);
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
   /** Each assembled persona prompt's sections, by its text (ADR 2026-11-18 D4). */
@@ -342,9 +342,9 @@ export class AssistantToolService {
     this.workshopReactionsGrammar = teachesGrammar;
   }
 
-  /** Bind the drawings check (`workshop.drawings`, ADR 2026-12-09 D4); called once, in `extension.ts`. */
-  setWorkshopDrawingsGrammar(teachesDrawing: () => boolean): void {
-    this.workshopDrawingsGrammar = teachesDrawing;
+  /** Bind the optional instruction sets' states (ADR 2026-12-09 D8); called once, in `extension.ts`. */
+  setWorkshopOptionalInstructions(states: () => WorkshopOptionalInstructionStates): void {
+    this.workshopOptionalInstructions = states;
   }
 
   /** Bind the memory-suggestion level, read when a persona prompt is built; called once, in `extension.ts`. */
@@ -1082,7 +1082,7 @@ export class AssistantToolService {
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
         personaReactions: this.workshopReactionsGrammar(),
-        drawings: this.workshopDrawingsGrammar()
+        optionalInstructions: this.workshopOptionalInstructions()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction
     });

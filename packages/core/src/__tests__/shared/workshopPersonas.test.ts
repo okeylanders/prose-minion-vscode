@@ -13,7 +13,7 @@ import {
   WORKSHOP_REACTIONS_PROMPT_PATH,
   WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS,
   WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-  WORKSHOP_DRAWINGS_PROMPT_PATHS,
+  workshopOptionalInstructionPaths,
   WORKSHOP_TRANSCRIPT_RECALL_CAPABILITY_PROMPT_PATH,
   WORKSHOP_MEASURE_CAPABILITY_PROMPT_PATH,
   WORKSHOP_HELP_CAPABILITY_PROMPT_PATH,
@@ -128,7 +128,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS.reserved,
         WORKSHOP_REACTIONS_PROMPT_PATH,
         WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-        WORKSHOP_DRAWINGS_PROMPT_PATHS.on
+        ...workshopOptionalInstructionPaths()
       ]);
 
       const fullPaths = workshopPersonaSystemPromptPaths(
@@ -161,7 +161,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS.attuned,
         WORKSHOP_REACTIONS_PROMPT_PATH,
         WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-        WORKSHOP_DRAWINGS_PROMPT_PATHS.on,
+        ...workshopOptionalInstructionPaths(),
         persona.expressionProfilePath
       ]);
       expect(fullPaths).not.toContain(WORKSHOP_INTERACTION_MODE_PROMPT_PATHS.analysis);
@@ -197,7 +197,7 @@ describe('Workshop persona catalog and packaged prompts', () => {
         WORKSHOP_RELATIONAL_DEPTH_PROMPT_PATHS.reflective,
         WORKSHOP_REACTIONS_PROMPT_PATH,
         WORKSHOP_REPLY_SPLIT_PROMPT_PATH,
-        WORKSHOP_DRAWINGS_PROMPT_PATHS.on,
+        ...workshopOptionalInstructionPaths(),
         persona.expressionProfilePath,
         persona.expressionCalibrationPath
       ]);

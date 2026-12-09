@@ -44,7 +44,7 @@ The rules live in one pure policy (`shared/utils/workshopDrawingPolicy.ts`: the 
 
 ### D4. The setting: Drawings in replies
 
-- **`proseMinion.workshop.drawings`, a boolean,** with its default in one constant (`WORKSHOP_DRAWINGS_SETTING.default`). The manifest repeats it and a sync test holds the two equal. On by default (D2), pending Okey's D6: a change is that constant and the manifest line.
+- **A boolean setting** (D8 names it `proseMinion.workshop.instructions.drawings` and moves its default into the optional-instruction table), The manifest repeats it and a sync test holds the two equal. On by default (D2), pending Okey's D6: a change is the entry's `default` and the manifest line.
 - **The row** is **Drawings in replies**, under Conversation settings → **Advanced**. It saves at once through `UPDATE_SETTING` (an allowlisted boolean), as the Memory tab's suggestion and helper-draft rows do, and says so. The state rides the session state envelope (`drawings`, beside `memorySuggestions`); the host always sends it, and absent reads the default.
 - **On,** host and guest prompts carry `workshop-personas/drawings.md`: when a picture explains better than prose (an arc, a timeline, a map of who wants what), never decoration; one drawing a reply is usual; the bounds. **Off,** they carry `drawings-off.md` instead: one short line saying drawings exist and the writer can turn them on under Advanced, so a persona can offer when a picture would help.
 - **A change applies from the next turn,** through the system-message rebuild: `drawings` joins `WorkshopPromptedGrammars`, and the config watcher's list of keys that resync conversation settings.
@@ -68,6 +68,21 @@ A reply that writes a block while the setting is off (the writer asked for one) 
 - **Strict:** `securityLevel: 'strict'`, `startOnLoad: false`, `htmlLabels: false` (no `foreignObject`). The SVG it returns goes through D2's sanitizer and is shown as a `data:` image, never inserted as markup. Its source is bounded (`PROMPT_BUDGETS.workshopDrawings.mermaidCharacters`); over it, or failing to render, the code it was with a host line.
 - **In the export (Okey's D3: rendered):** the host has no layout engine, so it asks the open Workshop webview to render the export's diagrams (`WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT`, by request id, bounded in count and time), sanitizes each answer again on the host, and draws it as in D6. A diagram not answered stays code with a host line.
 - **The gate.** The PR records the bundle size. Over about 1 MB added to the webview's files, or anything that breaks the Chromium 114 floor, stops slice 2 before merge, and step 2 moves to the next round (D7 of the note). If it moves, this decision moves with it.
+
+### D8. Amendment (Okey, 2026-12-09): the setting is the first optional instruction set
+
+Okey: build the drawings flag so other sets of tool instructions can be made optional later, by adding an entry, not a second path. This amends D4 (the row, the prompt and the rebuild are as D4 says; their home changes).
+
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS` (`shared/constants/workshopOptionalInstructions.ts`). Each entry has an id, a label (the row's name and the sections' name), a description, its default, the prompt files it adds while on (`onPaths`), the one-line file kept while off (`offPath`), and its help section. Drawings is the only entry in 2.19.
+- **Settings share a prefix:** one boolean per entry, `proseMinion.workshop.instructions.<id>` (drawings: `workshop.instructions.drawings`, replacing D4's `workshop.drawings`). The entry's `default` is the only default; the manifest repeats it. `UPDATE_SETTING` accepts a key the table names, booleans only.
+- **One reader each, no per-tool branch:**
+  - the prompt assembly appends `workshopOptionalInstructionPaths(states)` for host and guest, in table order;
+  - `WorkshopPromptedGrammars` holds one read per entry, so a change rebuilds the system message from the next turn;
+  - the session state carries `optionalInstructions` (every id); the webview's `useWorkshopOptionalInstructions` hears it and writes through `UPDATE_SETTING`;
+  - the Advanced tab maps the table to one row component.
+- **Off keeps one line** naming the row (Conversation settings → Advanced → label), so a persona can ask the writer to turn it on.
+- **Measured** as Tool-use instructions, each section named by its entry's label ("Drawings in replies", "Drawings in replies (off)"). The breakdown's parts stay the closed list they are.
+- **`optionalInstructionsSync.test.ts`** holds every entry to the manifest, its prompt files, its off line, its help mapping, the assembly, the breakdown and its row.
 
 ## Consequences
 

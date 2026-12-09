@@ -1,7 +1,13 @@
-/** Conversation settings · Advanced: live web research, and drawings in replies. */
+/** Conversation settings · Advanced: live web research, and one row per optional instruction set (ADR 2026-12-09 D8). */
 
 import * as React from 'react';
 import { WorkshopWebResearchSettings } from '@messages';
+import {
+  WORKSHOP_OPTIONAL_INSTRUCTIONS,
+  type WorkshopOptionalInstructionId,
+  type WorkshopOptionalInstructionSet,
+  type WorkshopOptionalInstructionStates
+} from '@shared/constants/workshopOptionalInstructions';
 import { Switch } from './WorkshopConversationSettingsControls';
 
 interface WorkshopAdvancedSettingsPanelProps {
@@ -9,22 +15,41 @@ interface WorkshopAdvancedSettingsPanelProps {
   disabled: boolean;
   onDraftChange: React.Dispatch<React.SetStateAction<WorkshopWebResearchSettings>>;
   /**
-   * `proseMinion.workshop.drawings` as the host holds it (ADR 2026-12-09 D4):
-   * the Drawings in replies row, which saves at once (not a draft). Absent
-   * handler: the row is not drawn.
+   * The optional instruction sets as the host holds them: one row each, which
+   * saves at once (not a draft). Absent: no rows are drawn.
    */
-  drawings?: boolean;
-  drawingsDisabled?: boolean;
-  onSelectDrawings?: (enabled: boolean) => void;
+  optionalInstructions?: WorkshopOptionalInstructionStates;
+  optionalInstructionsDisabled?: boolean;
+  onSelectOptionalInstruction?: (id: WorkshopOptionalInstructionId, enabled: boolean) => void;
 }
+
+interface OptionalInstructionRowProps {
+  entry: WorkshopOptionalInstructionSet;
+  on: boolean;
+  disabled: boolean;
+  onSelect: (enabled: boolean) => void;
+}
+
+/** The one component every optional instruction set's row is drawn with. */
+const OptionalInstructionRow: React.FC<OptionalInstructionRowProps> = ({ entry, on, disabled, onSelect }) => (
+  <div className="pm-ws-profile-share-row" data-pm-optional-instruction={entry.id}>
+    <div>
+      <div className="pm-ws-behavior-row-name">{entry.label}</div>
+      <div className="pm-ws-behavior-row-desc">
+        {entry.description} Saved as soon as you change it; applies from your next message.
+      </div>
+    </div>
+    <Switch checked={on} disabled={disabled} label={entry.label} onClick={() => onSelect(!on)} />
+  </div>
+);
 
 export const WorkshopAdvancedSettingsPanel: React.FC<WorkshopAdvancedSettingsPanelProps> = ({
   draft,
   disabled,
   onDraftChange,
-  drawings,
-  drawingsDisabled = false,
-  onSelectDrawings
+  optionalInstructions,
+  optionalInstructionsDisabled = false,
+  onSelectOptionalInstruction
 }) => (
   <>
     <div className="pm-ws-profile-share-row">
@@ -41,21 +66,14 @@ export const WorkshopAdvancedSettingsPanel: React.FC<WorkshopAdvancedSettingsPan
         onClick={() => onDraftChange((current) => ({ enabled: !current.enabled }))}
       />
     </div>
-    {onSelectDrawings && drawings !== undefined && (
-      <div className="pm-ws-profile-share-row">
-        <div>
-          <div className="pm-ws-behavior-row-name">Drawings in replies</div>
-          <div className="pm-ws-behavior-row-desc">
-            Personas may draw a small picture when it explains better than prose: an arc, a timeline, a map of who wants what. Drawings cost output tokens. Off, personas only know drawings exist, and a drawing one writes anyway still shows. Saved as soon as you change it; applies from your next message.
-          </div>
-        </div>
-        <Switch
-          checked={drawings}
-          disabled={drawingsDisabled}
-          label="Drawings in replies"
-          onClick={() => onSelectDrawings(!drawings)}
-        />
-      </div>
-    )}
+    {optionalInstructions && onSelectOptionalInstruction && WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => (
+      <OptionalInstructionRow
+        key={entry.id}
+        entry={entry}
+        on={optionalInstructions[entry.id]}
+        disabled={optionalInstructionsDisabled}
+        onSelect={(enabled) => onSelectOptionalInstruction(entry.id, enabled)}
+      />
+    ))}
   </>
 );
