@@ -6,7 +6,7 @@
  *
  * Each frame is judged on its own, in the order written:
  *
- * - suggestions must be on (`proseMinion.workshop.nextPrompt.suggestions`,
+ * - suggestions must be on (`proseMinion.workshop.instructions.nextPrompt`, the optional instructions' `nextPrompt` entry,
  *   read with the reply): off, every frame is `off`;
  * - the run must be one that may carry it (N2): a pressed edit offer's
  *   answer, a search-results delivery and a tool sidecar may not

@@ -7,8 +7,9 @@
  * - its worked example is a trailer the production extractor keeps;
  * - it states the rules: only on a clear next step, never as a habit, in the
  *   writer's voice, never instructions or frame markers, at most one;
- * - it is taught to host and guest only while suggestions are on, and is a
- *   tool-use section of the context breakdown.
+ * - it is the optional instructions' `nextPrompt` entry (ADR 2026-12-09 D9,
+ *   ADR 2026-12-04 N13): taught to host and guest only while on, its one line
+ *   while off, and no setting or seam of its own outside the table.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -20,13 +21,14 @@ import {
   getWorkshopPersona,
   WORKSHOP_GUEST_BASE_PROMPT_PATH,
   WORKSHOP_HOST_BASE_PROMPT_PATH,
-  WORKSHOP_NEXT_PROMPT_PROMPT_PATH,
   workshopPersonaSystemPromptPaths
 } from '@shared/constants/workshopPersonas';
-import { WORKSHOP_TOOL_USE_PROMPT_PATHS } from '@/infrastructure/api/services/analysis/WorkshopPersonaSystemPrompt';
+import { workshopOptionalInstruction } from '@shared/constants/workshopOptionalInstructions';
 import { WORKSHOP_TRAILER_FORMS } from '@shared/constants/workshopTrailerForms';
 
-const PROMPT = fs.readFileSync(path.resolve(__dirname, '../../../resources/system-prompts', WORKSHOP_NEXT_PROMPT_PROMPT_PATH), 'utf8');
+const ENTRY = workshopOptionalInstruction('nextPrompt');
+const [NEXT_PROMPT_PATH] = ENTRY.onPaths;
+const PROMPT = fs.readFileSync(path.resolve(__dirname, '../../../resources/system-prompts', NEXT_PROMPT_PATH), 'utf8');
 const prose = PROMPT.replace(/\s+/g, ' ');
 const behavior = DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR;
 const jill = getWorkshopPersona('jill')!;
@@ -63,16 +65,37 @@ describe('next-prompt prompt ↔ the code', () => {
   });
 });
 
-describe('next-prompt prompt in the persona chain (N3)', () => {
-  it('is taught to host and guest only while suggestions are on', () => {
+describe('next prompt as an optional instruction set (ADR 2026-12-09 D9, ADR 2026-12-04 N13)', () => {
+  const chain = (base: string, nextPrompt?: boolean): string[] => workshopPersonaSystemPromptPaths(base, jill, behavior,
+    nextPrompt === undefined ? {} : { optionalInstructions: { nextPrompt } });
+
+  it('is on by default (R5): host and guest carry the section, and its line only while off', () => {
+    expect(ENTRY.default).toBe(true);
     for (const base of [WORKSHOP_HOST_BASE_PROMPT_PATH, WORKSHOP_GUEST_BASE_PROMPT_PATH]) {
-      expect(workshopPersonaSystemPromptPaths(base, jill, behavior, { nextPrompt: true })).toContain(WORKSHOP_NEXT_PROMPT_PROMPT_PATH);
-      expect(workshopPersonaSystemPromptPaths(base, jill, behavior, { nextPrompt: false })).not.toContain(WORKSHOP_NEXT_PROMPT_PROMPT_PATH);
-      expect(workshopPersonaSystemPromptPaths(base, jill, behavior)).not.toContain(WORKSHOP_NEXT_PROMPT_PROMPT_PATH);
+      expect(chain(base)).toContain(NEXT_PROMPT_PATH);
+      expect(chain(base, true)).toContain(NEXT_PROMPT_PATH);
+      expect(chain(base, false)).not.toContain(NEXT_PROMPT_PATH);
+      expect(chain(base, false)).toContain(ENTRY.offPath);
     }
   });
 
-  it('is a tool-use section of the context breakdown', () => {
-    expect(WORKSHOP_TOOL_USE_PROMPT_PATHS.has(WORKSHOP_NEXT_PROMPT_PROMPT_PATH)).toBe(true);
+  it('off, says suggestions exist, where to turn them on, and not to write one', () => {
+    const off = fs.readFileSync(path.resolve(__dirname, '../../../resources/system-prompts', ENTRY.offPath), 'utf8').replace(/\s+/g, ' ');
+    expect(off).toContain('Conversation settings → Advanced → Next prompt suggestions');
+    expect(off).toContain("Don't write a suggestion while they are off.");
+    expect(off).not.toContain(`<${WORKSHOP_NEXT_PROMPT_TAG}>`);
+  });
+
+  it('keeps no setting or seam of its own outside the table (grep)', () => {
+    const roots = [path.resolve(__dirname, '../..'), path.resolve(__dirname, '../../../../../apps/vscode-extension/src')];
+    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === '__tests__' ? [] : walk(full);
+      return /\.tsx?$/.test(entry.name) ? [full] : [];
+    });
+    const files = roots.flatMap((root) => walk(root));
+    const seams = /workshop\.nextPrompt\.suggestions|NEXT_PROMPT_SUGGESTIONS|NextPromptSuggestions|NextPromptGrammar|NEXT_PROMPT_PROMPT_PATH|nextPromptOpen\(\)|workshopNextPromptKey/;
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((file) => seams.test(fs.readFileSync(file, 'utf8'))).map((file) => path.basename(file))).toEqual([]);
   });
 });

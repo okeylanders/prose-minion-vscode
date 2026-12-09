@@ -178,7 +178,7 @@ export interface WorkshopRunCompletionInput {
    */
   reactionsOpen?: boolean;
   /**
-   * Whether suggested next messages are on (`proseMinion.workshop.nextPrompt.suggestions`,
+   * Whether suggested next messages are on (`proseMinion.workshop.instructions.nextPrompt`, the optional instructions' `nextPrompt` entry,
    * read with the reply; ADR 2026-12-04, addendum 2026-12-09, N3). Absent reads as off:
    * a frame is still stripped, and dropped as `off`.
    */

@@ -13,7 +13,8 @@
  *
  * `optionalInstructionsSync.test.ts` holds every entry to the manifest, its
  * prompt files and its help section. A new set is a new entry here; never a
- * second path. Drawings (#45) is the first and, in 2.19, only entry.
+ * second path. Drawings (#45) is the first entry; Next Prompt (#75) the
+ * second (D9), which proved an entry needs nothing outside the table.
  */
 
 export interface WorkshopOptionalInstructionSet {
@@ -45,6 +46,16 @@ export const WORKSHOP_OPTIONAL_INSTRUCTIONS = [
     onPaths: ['workshop-personas/drawings.md'],
     offPath: 'workshop-personas/drawings-off.md',
     helpSection: 'workshop#drawings-in-replies'
+  },
+  {
+    id: 'nextPrompt',
+    label: 'Next prompt suggestions',
+    description: 'A persona may suggest your next message when there is a clear next step. It shows as faint text in the empty message box: Tab makes it your draft, Esc dismisses it. It is never sent unless you send it. Off, personas only know suggestions exist, and suggestions already given stop showing.',
+    // R5 (Okey, 2026-12-08): on by default. Off also drops a stray suggestion and hides the ghost (ADR 2026-12-04 N13).
+    default: true,
+    onPaths: ['workshop-personas/next-prompt.md'],
+    offPath: 'workshop-personas/next-prompt-off.md',
+    helpSection: 'workshop#suggested-next-messages'
   }
 ] as const satisfies readonly WorkshopOptionalInstructionSet[];
 
