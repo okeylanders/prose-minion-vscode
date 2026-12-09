@@ -139,7 +139,7 @@ elsewhere.
 | Low | [A directed run's press skips the session-file check](2026-12-09-session-file-check-before-directed-runs.md) (PR #445 release review P3-1) | Identified |
 | Low | [A stranded Save-again lock has no Recover… path](2026-12-09-recreate-lock-has-no-recover.md) (PR #445 release review P3-5) | Identified |
 | Low | [A reload doesn't return to a turn read from the earlier pages](2026-12-09-session-reload-lands-earlier-turn.md) (PR #445 release review P3-8) | Identified |
-| Low | [A session reload waits on a held search result without saying why](../archive/tech-debt/2026-12-09-session-reload-waits-on-held-search-silently.md) (PR #445 release review, last P3) | Resolved in 2.19 (the held reload's `waiting` line); archived |
+| Low | [A session reload waits on a held search result without saying why](../archive/tech-debt/2026-12-09-session-reload-waits-on-held-search-silently.md) (PR #445 release review, the P3 filed with its approval) | Resolved in 2.19 (the held reload's `waiting` line); archived |
 | Low | [Next Prompt suggestions as the optional instructions' second entry](2026-12-09-next-prompt-as-optional-instruction.md) (2.19 merge of #435 and #442) | Decided (Okey, 2026-12-09), scheduled as [drawings D9](../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09) |
 
 ## Review Guidance
