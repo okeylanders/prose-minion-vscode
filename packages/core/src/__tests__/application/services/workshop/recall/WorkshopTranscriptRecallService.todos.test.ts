@@ -214,6 +214,24 @@ describe('the live room and positions', () => {
     expect(listed(await service.todos({ status: 'all', personaId: 'agnes', cursor: undefined })).page.openRoom).toBe(0);
   });
 
+  it('says so when the session a continuation still owes to-dos from became the open room (PR #434 review P3)', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 1);
+    replaceBudgets({ todoItems: 1 });
+    const service = recallOver(busy);
+    const first = listed(await service.todos({}));
+    expect(shown(first).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 1]]);
+    expect(first.page).toMatchObject({ stop: 'items', openRoom: 0 });
+
+    // Opened, not re-saved: the cursor still names it at the same save time.
+    await busy.coordinator.openNamed(busy.savedSessionId);
+    const second = listed(await service.todos({ cursor: first.page.next }));
+    expect(second.sessions.map((session) => session.header.sessionId)).not.toContain(busy.savedSessionId);
+    expect(shown(second).map(([title]) => title)).toEqual(['Endings chat']);
+    expect(second.page.openRoom).toBe(1);
+    expect(renderWorkshopRecallTodos(second, { now: 0 }).content)
+      .toContain('The session open as this room is never listed; it is the conversation you are in.');
+  });
+
   it('resolves turn positions after a real rewind cut and the room went on', async () => {
     const nextSteps = (step: string) => `Here is my read.\n\n### Next steps\n- ${step}`;
     const room = new ScriptedWorkshopRoom().start();
