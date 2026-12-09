@@ -174,6 +174,8 @@ export interface WorkshopRouteTestHarnessOptions {
   revealWorkshopRoom?: (roomId: string) => boolean;
   /** The panel's saved-session tab port (ADR 2026-12-04 D13; #74); absent by default, so nothing opens elsewhere. */
   openSavedWorkshopSession?: import('@handlers/MessageHandlerContracts').WorkshopUiActions['openSavedWorkshopSession'];
+  /** The window's watch on the sessions folder (ADR 2026-12-09 D2); absent by default, so a run never checks its file. */
+  sessionFiles?: { register(room: import('@/application/services/workshop/sessionSync/WorkshopSessionFileWatch').WorkshopSessionFileWatchRoom): () => void };
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -445,7 +447,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.readSettingModel,
     options.readModelPreferences,
     options.prepareModel,
-    options.openSavedWorkshopSession
+    options.openSavedWorkshopSession,
+    options.sessionFiles
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);

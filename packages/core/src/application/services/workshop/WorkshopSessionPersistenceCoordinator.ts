@@ -2190,6 +2190,8 @@ export class WorkshopSessionPersistenceCoordinator {
       this.restoreRollback(rollback);
       throw error;
     }
+    // #72: a session-file banner names the room it was raised for; the next check raises one for this room.
+    this.fileBanner = undefined;
     replaced.discardedConversationIds.forEach((conversationId) =>
       this.assistantToolService.discardConversation(conversationId)
     );

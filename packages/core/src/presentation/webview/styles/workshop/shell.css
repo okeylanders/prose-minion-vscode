@@ -3641,3 +3641,34 @@
   outline: 2px solid var(--pm-accent-hi);
   outline-offset: 2px;
 }
+
+/* A tab's session file changed under kept work, or is gone (ADR 2026-12-09 D5, D7): the banner's two choices. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner > span:first-of-type {
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-session-file-banner-error {
+  display: block;
+  margin-top: 2px;
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-session-file-banner-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-session-file-banner button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+@media (max-width: 900px) {
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner {
+    flex-wrap: wrap;
+  }
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner > span:first-of-type {
+    flex-basis: calc(100% - 24px);
+  }
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner-actions {
+    margin-left: 22px;
+  }
+}
