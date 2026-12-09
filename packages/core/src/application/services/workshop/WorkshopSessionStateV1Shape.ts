@@ -88,6 +88,7 @@ import {
 import {
   assertShowVsTellRecommendationSeedShape
 } from '@/application/services/workshop/widgets/showVsTell/ShowVsTellConfigCodec';
+import { decodeWorkshopNextPrompt, isWorkshopNextPromptWithinBounds } from '@/utils/workshopReplyNextPrompt';
 import {
   assertGesturePlaygroundRecommendationSeedShape
 } from '@/application/services/workshop/widgets/gesturePlayground/GesturePlaygroundConfigCodec';
@@ -663,6 +664,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'highlights', 'goToTurn',
       // A saved session's link (ADR 2026-12-04 D12; additive).
       'goToSavedSession',
+      // A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09, N4; additive).
+      'nextPrompt',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
@@ -808,6 +811,15 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
     if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
       || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
       shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
+    }
+  }
+  if (turn.nextPrompt !== undefined) {
+    const at = `${path}.nextPrompt`;
+    const suggestion = exactObject(turn.nextPrompt, at, ['text']);
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+      || typeof suggestion.text !== 'string' || suggestion.text !== decodeWorkshopNextPrompt(suggestion.text)
+      || !isWorkshopNextPromptWithinBounds(suggestion.text)) {
+      shapeError(at, 'a trimmed suggestion within its bounds, on a persona reply');
     }
   }
   if (turn.highlights !== undefined) {

@@ -177,6 +177,12 @@ export interface WorkshopRunCompletionInput {
    * is still stripped, and dropped as `reactions-off`.
    */
   reactionsOpen?: boolean;
+  /**
+   * Whether suggested next messages are on (`proseMinion.workshop.nextPrompt.suggestions`,
+   * read with the reply; ADR 2026-12-04, addendum 2026-12-09, N3). Absent reads as off:
+   * a frame is still stripped, and dropped as `off`.
+   */
+  nextPromptOpen?: boolean;
   highlights?: WorkshopHighlightChoice;
   /**
    * The reply's to-do status frames, resolved before completion (ADR
@@ -260,7 +266,12 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   const controls = extractWorkshopReplyControls(result.content, {
     memoryOpen: memoryContext.open,
     reactions: { open: input.reactionsOpen === true, hasTarget: session.personaReplyReactionTarget(requestId) !== undefined },
-    todoStatus: { openRoomIds: todoContext?.openRoom?.ids ?? [] }
+    todoStatus: { openRoomIds: todoContext?.openRoom?.ids ?? [] },
+    // N2: a host or guest reply, never a search-results delivery's answer (an edit offer's answer completes elsewhere).
+    nextPrompt: {
+      open: input.nextPromptOpen === true,
+      allowedRun: session.isPersonaReplyRun(requestId) && !input.passageSearchDelivery && !input.categorySearchDelivery
+    }
   });
   const memory = settleWorkshopMemoryProposals(controls.memory, memoryContext, input.memoryAutoSave && {
     webResearchAttached: result.webResearchAttached === true,
@@ -335,7 +346,8 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   // A reply of edit offers alone names nothing: it reads "Replied without a message." (ADR 2026-11-10 addendum).
   const hostWritesDisplay = (widgetRecommendation.outcome !== 'absent' || parts.content !== prose || trailers.memory || trailers.fileEdits
     || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos === true
-    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined || controls.goTo !== undefined) && strippedDisplayContent.trim().length === 0;
+    || trailers.locations === true || trailers.passageSearch === true || trailers.categorySearch === true || controls.highlights !== undefined || controls.goTo !== undefined
+    || controls.nextPrompt !== undefined) && strippedDisplayContent.trim().length === 0;
   const target = input.highlights;
   const highlightChoice = target?.requestId === requestId && target.reply === result.content && target.roomRevision === session.readRoomRevision()
     && (target.targetKind !== 'excerpt' || target.excerptVersion === session.getExcerptVersion())
@@ -353,10 +365,11 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
     todos: (todos.commit?.rows.length ?? 0) > 0,
     locations: locations.card !== undefined,
     passageSearch: passageSearch.card !== undefined,
-    categorySearch: categorySearch.card !== undefined
+    categorySearch: categorySearch.card !== undefined,
+    nextPrompt: controls.nextPrompt?.text !== undefined
   };
   const landedAny = kinds.goTo || kinds.highlights || kinds.memory || kinds.fileEdits || kinds.todos || kinds.locations
-    || kinds.passageSearch || kinds.categorySearch;
+    || kinds.passageSearch || kinds.categorySearch || kinds.nextPrompt;
   // R1: a reply that was only its reaction is drawn as a slim line; with cards or a widget it is a reply.
   // The ledger's line names only a reaction that lands (PR #247 M1); retention keeps the reply's intent.
   const kept = controls.reaction?.reaction;
@@ -403,6 +416,7 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
       todos: { changes: todos.commit?.rows.length ?? 0, drops: todos.drops },
       locations: { cards: locations.card ? 1 : 0, drops: locations.drops, patterns: locations.patterns },
       goTo: goTo && { kept: goTo.target || goTo.savedTarget ? 1 : 0, drops: goTo.drops, saved: goToSaved },
+      nextPrompt: controls.nextPrompt && { kept: controls.nextPrompt.text === undefined ? 0 : 1, drops: controls.nextPrompt.rejections },
       categorySearch: { cards: categorySearch.card ? 1 : 0, drops: categorySearch.drops },
       passageSearch: { cards: passageSearch.card ? 1 : 0, drops: passageSearch.drops }
     }),
@@ -432,6 +446,11 @@ export function completeWorkshopRun(input: WorkshopRunCompletionInput): Workshop
   turn = (droppedFrames && session.recordDroppedTrailerFrames(turn.id, droppedFrames)) || turn;
   turn = (input.trailerRetryAnswer
     && session.recordTrailerRetryAnswer(turn.id, { sourceTurnId: input.trailerRetryAnswer.sourceTurnId, trailersOnly: hostWritesDisplay })) || turn;
+  // The suggestion, in the reply's own commit (N4); its log is counts and reasons, never the text (N12).
+  turn = (controls.nextPrompt?.text !== undefined && session.recordNextPrompt(turn.id, controls.nextPrompt.text)) || turn;
+  if (turn.trailerOutcomes?.nextPrompt) {
+    input.log(`Workshop next prompt: ${JSON.stringify(turn.trailerOutcomes.nextPrompt)} (turn=${turn.id}; ${label})`);
+  }
   if (turn.trailerOutcomes?.goTo) {
     input.log(`Workshop go-to message: ${JSON.stringify(turn.trailerOutcomes.goTo)}`);
   }

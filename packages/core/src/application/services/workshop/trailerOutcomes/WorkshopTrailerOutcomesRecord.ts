@@ -25,6 +25,7 @@ import {
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
   WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
+  WORKSHOP_NEXT_PROMPT_DROP_REASONS,
   WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
   type WorkshopTrailerDrop,
@@ -38,6 +39,7 @@ import {
   workshopMemoryTrailerDropReason,
   workshopTrailerDropReason
 } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerDropReasons';
+import type { WorkshopNextPromptTrailerDropCode } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerDropReasons';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import type { WorkshopCategorySearchDropCode } from '../categorySearch/WorkshopReplyCategorySearch';
 import type { WorkshopPassageSearchDropCode } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
@@ -67,6 +69,8 @@ export interface WorkshopTrailerOutcomesInput {
   };
   /** Paid-search request frames, counted separately by kind. */
   readonly goTo?: { readonly kept: number; readonly drops: readonly WorkshopGoToDropReason[]; readonly saved?: boolean };
+  /** The reply's next-prompt frames (addendum 2026-12-09, N5): absent when it held none. */
+  readonly nextPrompt?: { readonly kept: number; readonly drops: readonly WorkshopNextPromptTrailerDropCode[] };
   readonly categorySearch?: { readonly cards: number; readonly drops: readonly WorkshopCategorySearchDropCode[] };
   readonly passageSearch?: { readonly cards: number; readonly drops: readonly WorkshopPassageSearchDropCode[] };
 }
@@ -110,11 +114,16 @@ export function buildWorkshopTrailerOutcomes(input: WorkshopTrailerOutcomesInput
     dropped: tally(input.goTo.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_GO_TO_DROP_REASONS),
     ...(input.goTo.saved ? { saved: true as const } : {})
   };
-  if (!goTo && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
+  const nextPrompt = input.nextPrompt && {
+    kept: input.nextPrompt.kept,
+    dropped: tally(input.nextPrompt.drops.map(code => workshopTrailerDropReason(code)), WORKSHOP_NEXT_PROMPT_DROP_REASONS)
+  };
+  if (!goTo && !nextPrompt && !hasMemory && !hasFileEdits && !hasTodos && !hasLocations && !hasPassageSearch && !hasCategorySearch) {
     return undefined;
   }
   return {
     ...(goTo ? { goTo } : {}),
+    ...(nextPrompt ? { nextPrompt } : {}),
     ...(hasMemory ? { memory } : {}),
     ...(hasFileEdits ? { fileEdits } : {}),
     ...(hasTodos ? { todos } : {}),

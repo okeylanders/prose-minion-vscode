@@ -65,6 +65,7 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);
   add('todos', outcomes.todos?.changes ?? 0, outcomes.todos);
   add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo, outcomes.goTo?.saved);
+  add('next-prompt', outcomes.nextPrompt?.kept ?? 0, outcomes.nextPrompt);
   const highlights = outcomes.highlights;
   // A set the writer declined is the writer's choice, never a drop to warn about.
   const rejected = highlights?.rejected.filter(({ reason }) => reason !== 'skipped') ?? [];

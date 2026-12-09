@@ -2102,6 +2102,38 @@ is told of them:
   - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
     a name, a correction or "What changed".
 
+### Workshop Recommended Next Prompt
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)'s
+addendum of 2026-12-09 (N1–N12; #75) when touching a persona's suggested
+next message, its trailer, or the composer's ghost:
+
+- **One trailer, one a reply.** `<prose-minion-next-prompt>` holds plain
+  text, judged in `extractWorkshopReplyControls`' one pass
+  (`utils/workshopReplyNextPrompt.ts`): `\r\n` read as `\n`, trimmed, then
+  held to `PROMPT_BUDGETS.workshopNextPrompt`. Empty, over-bound and second
+  frames are dropped and counted, never cut.
+- **Host and guest replies only** (a Try again's answer included). A
+  pressed edit offer's answer, a search-results delivery and a tool sidecar
+  drop it as `wrong-run`; completion decides from the run, never the frame.
+- **The setting gates three things.** `proseMinion.workshop.nextPrompt.suggestions`
+  (on by default, only `false` is off) adds `workshop-personas/next-prompt.md`
+  through the system-message rebuild (`WorkshopPromptGrammar`'s
+  `nextPrompt`), drops a stray frame as `off`, and hides the ghost: the room
+  view's `nextPromptOpen` leaves `nextPrompt` out of `workshopTurnForWebview`.
+- **The field** `nextPrompt: { text }` is optional, exact and forward-only,
+  on host and guest replies, written in the reply's own commit
+  (`recordNextPrompt`); `workshop-session-v2-before-next-prompt.json` must
+  keep reading.
+- **Outcomes are a side like any other:** `trailerOutcomes.nextPrompt`,
+  its reasons in `WORKSHOP_NEXT_PROMPT_DROP_REASONS`, each with a persona
+  phrase and a writer phrase, so the warning, the kept frames and Try
+  again cover it. The persona is never told whether the writer used it.
+- **Untrusted text.** The webview gets it neutralized (control characters
+  out, reserved markers encoded) and clipped again; the tag is reserved.
+- **Export and recall omit it** (`projectWorkshopTranscriptTurn`, pinned
+  by a test). **Logs** carry the turn id, counts and reasons, never the text.
+
 ### Workshop help reference
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
