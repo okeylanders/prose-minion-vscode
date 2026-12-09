@@ -127,6 +127,7 @@ import {
   coerceWorkshopConversationBehavior,
   toInclusiveLineRange,
   WorkshopPinnedContextStore,
+  WorkshopImageAssetStore,
   WorkshopPinnedContextLibrary,
   WorkshopPinnedContextRoomSeed,
   workshopPinnedContextPlatformOf,
@@ -631,7 +632,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     lightboxBoardLibrary: boardLibrary,
     lightboxBoardStore,
     contextPathSuggestions,
-    passageSearchEngine
+    passageSearchEngine,
+    // Images attached to Workshop messages (ADR 2026-12-09 D5): one store, its folder the session store's.
+    workshopImageAssets: new WorkshopImageAssetStore(platform.fileSystem, sessionStore, outputChannel)
   };
   const namedOwners = new WorkshopNamedSessionOwners();
   // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).

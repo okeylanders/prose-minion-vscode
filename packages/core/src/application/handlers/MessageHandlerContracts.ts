@@ -265,6 +265,12 @@ export interface CoreServices {
   editorSelectionSnapshots: EditorSelectionSnapshots;
   /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port. No handler constructs it. */
   workshopSavedSessionTodos?: WorkshopSavedSessionTodos;
+  /**
+   * The window's image files beside the sessions (ADR 2026-12-09 D5): built
+   * once in `extension.ts`, shared by every room. No handler constructs it;
+   * without it, images are refused.
+   */
+  workshopImageAssets?: import('@/infrastructure/storage/WorkshopImageAssetStore').WorkshopImageAssetStore;
   /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms. No handler constructs them. */
   workshopSavedScreens?: WorkshopSavedScreenPorts;
   /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings writer. No handler constructs them. */
@@ -334,4 +340,5 @@ export type WindowServices = Pick<CoreServices,
   | 'lightboxBoardStore'
   | 'contextPathSuggestions'
   | 'passageSearchEngine'
+  | 'workshopImageAssets'
 >;

@@ -113,6 +113,7 @@ import {
 } from '@/application/services/workshop/WorkshopSessionCheckpointNormalization';
 import type { WorkshopStageMessageTextPayload } from '@messages';
 import { workshopPastedTextInput } from './WorkshopPastedText';
+import { sameWorkshopImageMeta } from './WorkshopImageAttachment';
 import { sameWorkshopMessageAttachmentSource } from '@/application/services/workshop/WorkshopMessageAttachmentIdentity';
 import type {
   WorkshopThreadArtifact,
@@ -962,6 +963,13 @@ export class WorkshopSessionService {
           `Message attachment ${artifact.id} carries the wrong attachment kind on ${turnId}`
         );
       }
+      // An image artifact names the picture its reference names, and nothing else carries one (ADR 2026-12-09 D6).
+      if ((attachment?.image !== undefined || artifact.image !== undefined)
+        && !(attachment?.image && artifact.image && sameWorkshopImageMeta(attachment.image, artifact.image) && artifact.content === '')) {
+        throw new Error(
+          `Image attachment ${artifact.id} does not match its reference on ${turnId}`
+        );
+      }
     }
     if (suppliedIds.size !== referencedIds.size) {
       const missingIds = [...referencedIds].filter((id) => !suppliedIds.has(id));
@@ -989,6 +997,10 @@ export class WorkshopSessionService {
     }
     if (workshopTurnAudience(turn).kind !== 'room') {
       return { error: 'This was a private instrument message. Its attachment text was not kept in the room.' } as const;
+    }
+    if (ref.image) {
+      // An image has no text to show; its viewer reads the stored file (ADR 2026-12-09 D10).
+      return { error: 'That attachment is an image.' } as const;
     }
     const body = this.threadArtifacts.find(item => item.turnId === turnId && item.id === artifactId);
     if (!body || body.kind !== workshopMessageAttachmentKind(ref)) {

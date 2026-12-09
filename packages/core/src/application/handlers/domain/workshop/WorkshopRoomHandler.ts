@@ -55,6 +55,7 @@ import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
 import { projectContextSource } from '@orchestration/ContextSourceRecord';
 import { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
+import { cloneWorkshopImageMeta } from '@/application/services/workshop/WorkshopImageAttachment';
 import { RunWorkshopToolSidePass } from '@/application/services/workshop/RunWorkshopToolSidePass';
 import {
   WorkshopRoomDeliveryService,
@@ -1373,7 +1374,9 @@ export class WorkshopRoomHandler {
         name: attachment.label,
         sourcePath: attachment.relativePath,
         truncation: attachment.truncation,
-        content: attachment.content
+        content: attachment.content,
+        // An image's artifact keeps its reference, so the run's resolver finds the file (ADR 2026-12-09 D6).
+        ...(attachment.image ? { image: cloneWorkshopImageMeta(attachment.image) } : {})
       }));
     const attachmentRefs = messageAttachments.map(
       ({ content: _content, sourceUri: _sourceUri, ...ref }) => ref
@@ -2139,7 +2142,9 @@ export class WorkshopRoomHandler {
 }
 
 /** The frame kind a staged attachment carries, when it has one. */
-function withMessageAttachmentKind(attachment: { lightboxTile?: unknown; selectedText?: unknown; pastedText?: unknown }): { kind?: string } {
+function withMessageAttachmentKind(
+  attachment: { lightboxTile?: unknown; selectedText?: unknown; pastedText?: unknown; image?: unknown }
+): { kind?: string } {
   const kind = workshopMessageAttachmentKind(attachment);
   return kind ? { kind } : {};
 }

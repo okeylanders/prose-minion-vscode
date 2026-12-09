@@ -125,6 +125,7 @@ export { WorkshopOpenRoomTodos } from '@/application/services/workshop/savedScre
 export { ProjectMemoryLibrary } from '@/application/services/workshop/memory/ProjectMemoryLibrary';
 export { ProjectMemoryStore } from '@/infrastructure/storage/ProjectMemoryStore';
 export { WorkshopPinnedContextStore } from '@/infrastructure/storage/WorkshopPinnedContextStore';
+export { WorkshopImageAssetStore } from '@/infrastructure/storage/WorkshopImageAssetStore';
 export { WorkshopPinnedContextLibrary } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextLibrary';
 export { WorkshopPinnedContextRoomSeed } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextRoomSeed';
 export { workshopPinnedContextPlatformOf } from '@shared/types/workshopPinnedContext';
