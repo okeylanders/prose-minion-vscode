@@ -41,3 +41,8 @@ Slice 4 (the bubble and the viewer):
 - [ ] Delete an image's file from `prose-minion/sessions/assets/` and reopen the session: its thumbnail is a dashed "Image missing" tile, and its viewer says where the file would be (C23, C24).
 - [ ] Export the session as Markdown, JSON and HTML, and search it from a persona: each lists the image as "Image: PNG, 1200×800" and never draws it (D12).
 - [ ] Ask a persona about the Workshop's images: `help.search` finds "Images on a message".
+
+Before the release (the kickoff's list):
+
+- [ ] Sync a session that holds images to another checkout of the project, `prose-minion/sessions/assets/` included: its thumbnails, its viewer and later sends work there. Without the folder: dashed tiles, the viewer's words, and later sends go through with the model told an image was attached (D5, P4).
+- [ ] With lane B's tab sync on, attach and remove images in one tab while another tab holds the same session: no "changed on disk" banner and no reload from an image file arriving or leaving (ADR D5; lane B's watcher passes over `assets/`).

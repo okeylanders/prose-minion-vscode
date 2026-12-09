@@ -30,7 +30,8 @@ import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/Work
 import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
-import type { WorkshopHelperPorts, WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type { WorkshopHelperPorts, WorkshopProjectMemoryPort, WorkshopSliceCompositionDependencies } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import { WORKSHOP_SESSION_FILE_CHANGED_REFUSAL } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -383,6 +384,10 @@ export class WorkshopRoomHandler {
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
     private readonly prepareModel?: (id: string) => Promise<void> | undefined,
     openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'],
+    /** The window's watch on the sessions folder (ADR 2026-12-09 D2), built in `extension.ts`. */
+    sessionFiles?: WorkshopSliceCompositionDependencies['sessionFiles'],
+    /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
+    closeWorkshopRoom?: WorkshopSliceCompositionDependencies['closeWorkshopRoom'],
     /** The window's image files and which a removed pill may take (ADR 2026-12-09 D5, P10), built in `extension.ts`. */
     private readonly images?: WorkshopImagePorts
   ) {
@@ -422,6 +427,8 @@ export class WorkshopRoomHandler {
         fileEditApply,
         memoryDrafts,
         selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
+        ...(sessionFiles ? { sessionFiles } : {}),
+        ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
         ...(this.images && { images: this.images }),
         outputChannel: this.outputChannel
@@ -708,6 +715,14 @@ export class WorkshopRoomHandler {
     if (!(await this.pickedAttachmentsStaged(restoreOnRefusal)) || this.disposed) {
       return;
     }
+    // #72 (ADR 2026-12-09 D6): the session file is checked once; a reload or a banner refuses the send, draft returned.
+    const sendCheck = this.sliceComposition.sessionFileAllowsRun();
+    const sendVerdict = sendCheck === true ? true : await sendCheck;
+    if (sendVerdict !== true || this.disposed) {
+      this.sendError('workshop.send_message', sendVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : sendVerdict);
+      restoreOnRefusal();
+      return;
+    }
     // A staged image whose file no longer reads refuses its own send (ADR 2026-12-09 D9), before the room check below.
     // Only a send that carries an image waits for it: any other keeps its timing.
     const stagedImages = this.stagedImages();
@@ -840,6 +855,20 @@ export class WorkshopRoomHandler {
         'workshop.invite_guest',
         `Guest opening messages are limited to ${PROMPT_BUDGETS.guestOpening.characters.toLocaleString()} characters.`
       );
+      return;
+    }
+
+    // #72 (ADR 2026-12-09 D6): an invite starts a run, so the session file is checked first, as for a send, and
+    // everything after reads the room the check left: one that moved meanwhile refuses (PR #445 release review P3-2).
+    const inviteRoom = this.session.readRoomRevision();
+    const inviteCheck = this.sliceComposition.sessionFileAllowsRun();
+    const inviteVerdict = inviteCheck === true ? true : await inviteCheck;
+    if (inviteVerdict !== true || this.disposed) {
+      this.sendError('workshop.invite_guest', inviteVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : inviteVerdict);
+      return;
+    }
+    if (this.session.readRoomRevision() !== inviteRoom) {
+      this.sendError('workshop.invite_guest', 'The Workshop room changed before the guest was invited.');
       return;
     }
 
@@ -1956,6 +1985,8 @@ export class WorkshopRoomHandler {
     // "Streaming…" status mid-stream.
     if (!this.activeRun) {
       this.sendStatus('');
+      // A change to the tab's session file noted during the run is checked now (ADR 2026-12-09 D6).
+      this.sliceComposition.afterRoomRunSettled();
       void this.flushDeferredConversationSettings().then((result) => {
         if (result?.changed) {
           if (!result.profileDisplayOnly) this.sessionPersistence.markDirty('deferred conversation settings applied');

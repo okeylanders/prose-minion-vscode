@@ -80,6 +80,7 @@ import type { LightboxBoardStore } from '@/infrastructure/storage/LightboxBoardS
 import type { LightboxBoardLibrary } from '@/application/services/lightbox/LightboxBoardLibrary';
 import type { PlatformDisposable } from '@/platform';
 import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
+import type { WorkshopSessionFileWatch } from '@/application/services/workshop/sessionSync/WorkshopSessionFileWatch';
 
 /**
  * Narrow application-facing secrets seam. The infrastructure implementation is
@@ -132,6 +133,8 @@ export interface WorkshopUiActions {
    * The saved-item screens and an in-tab Open of a room with work use it too (#74).
    */
   openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined, part?: number) => Promise<WorkshopSavedSessionTabOutcome>;
+  /** Close a room's tab by its slot id, as its X does (ADR 2026-12-09 D7 Close). The Workshop panel's alone. */
+  closeWorkshopRoom?: (roomId: string) => boolean;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;
   /** Opens or reveals the Lightbox tab (ADR 2026-10-19 D1); the sidebar's OPEN_LIGHTBOX calls it. */
@@ -278,6 +281,8 @@ export interface CoreServices {
   workshopImageStagedFiles?: import('@/application/services/workshop/images/WorkshopImageStagedFiles').WorkshopImageStagedFiles;
   /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms. No handler constructs them. */
   workshopSavedScreens?: WorkshopSavedScreenPorts;
+  /** The window's watch on the sessions folder (ADR 2026-12-09 D2): one per window, shared by every room. No handler constructs it. */
+  workshopSessionFiles?: WorkshopSessionFileWatch;
   /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings writer. No handler constructs them. */
   contextPathProposals?: WorkshopLocationsProposalPorts;
   /** A persona's passage-search card (ADR 2026-11-20 D20): the engine, the listing and the report file. No handler constructs them. */

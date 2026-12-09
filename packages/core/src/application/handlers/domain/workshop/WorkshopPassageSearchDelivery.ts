@@ -176,6 +176,12 @@ export class WorkshopPassageSearchResults {
     return undelivered >= PROMPT_BUDGETS.workshopPassageSearch.heldResults;
   }
 
+  /** A result not yet delivered is held: a session-file reload waits for its Send or Discard (ADR 2026-12-09 D6). */
+  holdsUndelivered(): boolean {
+    this.sync();
+    return [...this.held.values()].some((entry) => !entry.delivered);
+  }
+
   isSending(turnId: string): boolean {
     return this.sending?.turnId === turnId;
   }

@@ -31,6 +31,7 @@ import { WorkshopImageAttachmentHandler } from '@handlers/domain/workshop/Worksh
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
+import { WorkshopSessionFileSyncHandler } from '@handlers/domain/workshop/WorkshopSessionFileSyncHandler';
 import { WorkshopTrailerRetryHandler } from '@handlers/domain/workshop/WorkshopTrailerRetryHandler';
 import { WorkshopTrailerRetryAidService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerRetryAid';
 import { WorkshopTrailerFrameHelperService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
@@ -106,6 +107,7 @@ export class WorkshopSliceComposition {
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
+  private readonly sessionFileSyncHandler: WorkshopSessionFileSyncHandler;
   private readonly trailerRetryHandler: WorkshopTrailerRetryHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
@@ -172,6 +174,7 @@ export class WorkshopSliceComposition {
         sendStatus: host.sendStatus,
         findReadInRecord: host.findReadInRecord,
         runRoomOperation: work => sessionPersistence.runContextRefresh(work),
+        afterRunSettled: () => this.afterRoomRunSettled(),
         messageAttachmentRemoved: (removed) => { void this.imageAttachmentHandler?.releaseRemoved(removed); }
       }
     );
@@ -213,6 +216,8 @@ export class WorkshopSliceComposition {
         postSessionState: () => { host.postSessionState(); void this.todoHandler.reconcileTodoStatus(); },
         refreshContextFiles: (origin) => this.contextHandler.refreshChangedContextFiles(origin),
         flushDeferredConversationSettings: host.flushDeferredConversationSettings,
+        // A load's check of the followed file (ADR 2026-12-09 D6) leaves a banner, or clears one.
+        postSessionFileBanner: () => this.sessionFileSyncHandler.postCurrentBanner(),
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopSessionMessageHandler'),
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
@@ -337,7 +342,7 @@ export class WorkshopSliceComposition {
       session,
       passageSearch,
       { activeRunLabel: host.activeRunLabel, sessionOperationPending: () => sessionPersistence.isSessionOperationPending(), runDirected: host.runDirected, openRoomInstance: sessionPersistence.openRoomInstance, onRoomReplaced: sessionPersistence.onRoomReplaced },
-      { postSessionState: host.postSessionState, markDirty },
+      { postSessionState: host.postSessionState, markDirty, searchSettled: () => this.afterRoomRunSettled() },
       postMessage,
       outputChannel
     );
@@ -368,6 +373,17 @@ export class WorkshopSliceComposition {
       isRoomBusy: () => host.isRoomRunActive() || this.contextHandler.isRunning(),
       reportError: (message, details) => host.reportRouteError('workshop.reaction', message, details, 'WorkshopReactionHandler')
     });
+    // A tab follows its session file on disk (ADR 2026-12-09; #72): the window watch, this room's check, the tab's update.
+    this.sessionFileSyncHandler = new WorkshopSessionFileSyncHandler({
+      room: sessionPersistence,
+      ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
+      session,
+      // A reply, the Context wizard, a paid search or its result not yet sent: a reload never replaces the room under any (ADR 2026-12-09 D6).
+      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.holdsWork(),
+      postSessionState: host.postSessionState,
+      postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
+      ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
+    }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
     this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
       postSessionState: host.postSessionState, markDirty,
@@ -592,6 +608,7 @@ export class WorkshopSliceComposition {
     this.reactionBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
+    this.sessionFileSyncHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopSessionFileSyncHandler'));
     this.trailerRetryHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerRetryHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
@@ -675,6 +692,17 @@ export class WorkshopSliceComposition {
     return this.contextHandler.isRunning();
   }
 
+  /** The room's run settled: a change to its session file noted during the run is checked now (ADR 2026-12-09 D6). */
+  afterRoomRunSettled(): void {
+    this.sessionFileSyncHandler.afterRoomRunSettled();
+  }
+
+  /** Before a writer-started run stages anything (ADR 2026-12-09 D6): false refuses it, and the caller gives the draft back. */
+  /** D6: `true`, or the words a refused run gives the writer (PR #444 Astra P2-1). */
+  sessionFileAllowsRun(): true | Promise<true | string> {
+    return this.sessionFileSyncHandler.checkBeforeRun();
+  }
+
   cancelContextRun(requestId: string): boolean {
     return this.contextHandler.cancelRun(requestId);
   }
@@ -697,6 +725,7 @@ export class WorkshopSliceComposition {
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();
+    this.sessionFileSyncHandler.dispose();
     this.host.disposeRoomSubscriptions();
     this.sessionMessageHandler.dispose();
     this.host.disposeActiveRoomRun();

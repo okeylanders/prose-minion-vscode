@@ -115,6 +115,8 @@ const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
 const WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopImageAttachmentHandler.ts';
+const WORKSHOP_SESSION_FILE_SYNC_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSessionFileSyncHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -393,6 +395,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'mutation',
     messageTypes: ['WORKSHOP_TRAILER_RETRY']
   },
+  // A session file's banner choice (ADR 2026-12-09 D5, D7): it reloads, keeps or writes the room, behind the gate.
+  {
+    owner: WORKSHOP_SESSION_FILE_SYNC_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_SESSION_FILE_SYNC_CHOICE']
+  },
   // A persona's saved-session link opened in a tab: a read, never behind the gate (ADR 2026-12-04 D13).
   {
     owner: WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER,
@@ -616,6 +624,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopSelectedTextHandler',
   'WorkshopSessionDraftHandler',
   'WorkshopSessionExportHandler',
+  'WorkshopSessionFileSyncHandler',
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
@@ -1474,6 +1483,12 @@ const WORKSHOP_SAVED_SCREENS_MODULES = [
   'WorkshopSavedScreenPorts.ts',
   'WorkshopTodoScreenChanges.ts',
   'WorkshopTodoScreenRows.ts'
+];
+/** A tab following its session file on disk (ADR 2026-12-09 D8). */
+const WORKSHOP_SESSION_SYNC_MODULES = [
+  'WorkshopSessionFileSync.ts',
+  'WorkshopSessionFileSyncOutcome.ts',
+  'WorkshopSessionFileWatch.ts'
 ];
 const WORKSHOP_LOCATIONS_MODULES = [
   'WorkshopLocationsCapability.ts',
@@ -2340,6 +2355,24 @@ describe('architectural boundaries', () => {
     }
   });
 
+  it('keeps the session-file sync a closed list, off recall, memory and lens, writing nothing, under 500 lines (ADR 2026-12-09 D8)', () => {
+    const root = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'sessionSync');
+    const files = collectSourceFiles(root);
+    expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_SESSION_SYNC_MODULES);
+    const imports = files.flatMap((file) =>
+      moduleImports(file, fs.readFileSync(file, 'utf8')).map((entry) => ({ file: path.relative(SRC_ROOT, file), ...entry }))
+    );
+    expect(imports
+      .filter(({ module }) => /(?:^|\/)(?:recall|memory|lens)(?:\/|$)/.test(module))
+      .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    for (const file of files) {
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.split('\n').length).toBeLessThanOrEqual(500);
+      // It watches and asks the coordinator; a reload is the coordinator's transaction, and nothing here writes a file.
+      expect(source).not.toMatch(/\.(?:writeFile|createDirectory|rename)\(|fileSystem\.delete\(/);
+    }
+  });
+
   it('keeps the locations family read-only, off recall and memory, and under 500 lines (ADR 2026-11-19 D26)', () => {
     const files = collectSourceFiles(WORKSHOP_LOCATIONS_ROOT);
     expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_LOCATIONS_MODULES);
@@ -2679,12 +2712,13 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
+    // Workshop tab sync slice 4 adds a session file's banner choice (mutation).
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
     // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
-    expect(expectedOwnerPairs).toHaveLength(137);
+    expect(expectedOwnerPairs).toHaveLength(138);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(66);
+      .toHaveLength(67);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(71);
     expect(duplicateLedgerEntries).toEqual([]);
@@ -3447,6 +3481,7 @@ describe('architectural boundaries', () => {
       'session.ts',
       'sessionDescription.ts',
       'sessionDraft.ts',
+      'sessionFileSync.ts',
       'sessionRecovery.ts',
       'settings.ts',
       'showVsTell.ts',

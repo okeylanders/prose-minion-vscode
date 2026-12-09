@@ -193,7 +193,18 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
       deleteNamed: jest.fn(),
       resolveRevealPath: jest.fn(),
       classifyRoomContents: jest.fn(async () => 'unsaved'),
-      keepClosedRoom: jest.fn(async () => 'kept-room')
+      keepClosedRoom: jest.fn(async () => 'kept-room'),
+      // The followed file's check (ADR 2026-12-09 D3): named reads decode every time; the slot reads as this room's own.
+      rollingFileName: jest.fn(() => 'current.json'),
+      namedFileNameOf: jest.fn((id: string) => `${id}.json`),
+      namedBytesUnchanged: jest.fn(async () => false),
+      readNamedWithRevision: jest.fn(async (id: string) => {
+        const checkpoint = await store.readNamedWithRecovery(id);
+        return checkpoint && { checkpoint };
+      }),
+      acceptNamedRevision: jest.fn(),
+      readRollingForSync: jest.fn(async () => ({ state: 'unchanged' })),
+      acceptRollingRevision: jest.fn(() => 'absent')
     } as unknown as jest.Mocked<WorkshopSessionStore>;
     log = {
       appendLine: jest.fn(),
@@ -477,6 +488,11 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
       expect(statuses.at(-1)).toBe('error');
 
       await coordinator.refreshNamedSession();
+      if (action === 'autosave') {
+        // #72 (ADR 2026-12-09 D5): the refused autosave left work the file doesn't hold, so the reveal asks; Reload loads.
+        expect(coordinator.sessionFileBanner()?.state).toBe('changed');
+        await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
+      }
       coordinator.markDirty('loaded named session');
       await coordinator.flush();
       expect(named[0].workshop.excerpt?.text).toBe('Incoming excerpt.');
@@ -770,7 +786,9 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
         title: 'Living room',
         savedAt: now.toISOString()
       }),
-      expect.objectContaining({ sessionId: saved.sessionId })
+      expect.objectContaining({ sessionId: saved.sessionId }),
+      // The written revision comes back to this write alone (PR #445 release review P3-3).
+      expect.any(Function)
     );
     expect(named).toHaveLength(1);
     expect(named[0].workshop.turns.at(-1)?.content).toBe('I will.');

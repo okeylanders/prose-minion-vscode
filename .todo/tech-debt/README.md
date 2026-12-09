@@ -134,8 +134,12 @@ elsewhere.
 | Low | [The to-do search can decode legacy session files past its 500-file listing](../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) (release review R9-1) | Resolved in 2.19 lane A slice 3 (the session index backfill) |
 | Low | [The Metrics chapter table doesn't escape `|` in a chapter's label](2026-12-04-metrics-chapter-label-pipes.md) (release review of #410, P3-1) | Identified |
 | Low | [To-do paging: four edges the release review left open](../archive/tech-debt/2026-12-08-todo-paging-review-p3s.md) (PR #418 P3-1–P3-4) | P3-1–P3-3 resolved in 2.19 lane A slice 4; P3-4 goes with the legacy-overflow backfill (slice 3) |
-| Low | [Open keeps an unsaved room: three edges the release review left open](2026-12-08-open-keeps-unsaved-room-review-p3s.md) (PR #420 P3-1–P3-3, and #421's D6a clause) | P3-1 fixed (#421); the rest open |
+| Low | [Open keeps an unsaved room: three edges the release review left open](../archive/tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) (PR #420 P3-1–P3-3, and #421's D6a clause) | Resolved: P3-1 in #421; P3-2, P3-3 and D6a's clause in 2.19 lane B (slices 2 and 5); archived |
 | Low | [A file-edit card's reason after an applied or partial line](2026-12-08-file-edit-card-reason-after-applied.md) (found building #76, PR #422) | Identified |
+| Low | [A directed run's press skips the session-file check](2026-12-09-session-file-check-before-directed-runs.md) (PR #445 release review P3-1) | Identified |
+| Low | [A stranded Save-again lock has no Recover… path](2026-12-09-recreate-lock-has-no-recover.md) (PR #445 release review P3-5) | Identified |
+| Low | [A reload doesn't return to a turn read from the earlier pages](2026-12-09-session-reload-lands-earlier-turn.md) (PR #445 release review P3-8) | Identified |
+| Low | [A session reload waits on a held search result without saying why](2026-12-09-session-reload-waits-on-held-search-silently.md) (PR #445 release review, the P3 filed with its approval) | Identified |
 | Low | [Next Prompt suggestions as the optional instructions' second entry](2026-12-09-next-prompt-as-optional-instruction.md) (2.19 merge of #435 and #442) | Decided (Okey, 2026-12-09), scheduled as [drawings D9](../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09) |
 
 ## Review Guidance

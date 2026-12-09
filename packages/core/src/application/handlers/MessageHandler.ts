@@ -355,7 +355,8 @@ export class MessageHandler {
         workshopSavedSessionTodos,
         workshopSavedScreens,
         contextPathProposals,
-        workshopPassageSearch
+        workshopPassageSearch,
+        workshopSessionFiles
       } = room;
       this.workshopHandler = new WorkshopRoomHandler(
         assistantToolService,
@@ -400,6 +401,8 @@ export class MessageHandler {
         id => readModelRunPreferences(this.platform.settings, 'assistant', id),
         prepareWorkshopModelCapabilities,
         this.uiActions.openSavedWorkshopSession,
+        workshopSessionFiles,
+        this.uiActions.closeWorkshopRoom,
         room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles }
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());

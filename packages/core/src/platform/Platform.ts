@@ -10,6 +10,7 @@ import { DocumentEditor } from './DocumentEditor';
 import { EditorContext } from './EditorContext';
 import { FileHistory } from './FileHistory';
 import { FileSystem } from './FileSystem';
+import { FileWatcher } from './FileWatcher';
 import { GlobalStateStore } from './GlobalStateStore';
 import { IssueAnnotator } from './IssueAnnotator';
 import { LogSink } from './LogSink';
@@ -24,6 +25,8 @@ export interface Platform {
   readonly settings: SettingsStore;
   readonly globalState: GlobalStateStore;
   readonly fileSystem: FileSystem;
+  /** Changes to files on disk (ADR 2026-12-09 D1): a Workshop tab follows its session file. */
+  readonly fileWatcher: FileWatcher;
   readonly workspace: Workspace;
   readonly shell: ShellService;
   readonly editor: EditorContext;

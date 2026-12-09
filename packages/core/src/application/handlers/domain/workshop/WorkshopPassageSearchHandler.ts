@@ -81,6 +81,7 @@ export interface WorkshopPassageSearchSession {
 export interface WorkshopPassageSearchEffects {
   postSessionState(): void;
   markDirty(reason: string): void;
+  searchSettled?(): void; // Each card route settled: a session-file change noted meanwhile is checked (ADR 2026-12-09 D6).
 }
 
 type Card = { readonly turn: WorkshopTurn; readonly card: WorkshopPaidSearchRequest; readonly previous?: PassageHeldResult };
@@ -111,7 +112,7 @@ export class WorkshopPassageSearchHandler {
   registerRoutes(router: MessageRouter, registerMutation: WorkshopMutationRouteRegistrar): void {
     type Handle = (payload: WorkshopPassageSearchActionPayload) => Promise<void> | void;
     const taking = (action: WorkshopPassageSearchAction, handle: Handle) => async (message: { payload?: unknown }): Promise<void> =>
-      this.take(action, message.payload, handle);
+      this.take(action, message.payload, handle).finally(() => this.effects.searchSettled?.());
     const blocked = (action: WorkshopPassageSearchAction) => (_reason: string, message: { payload?: unknown }): void => {
       const payload = payloadOf(message.payload);
       if (payload) {
@@ -138,6 +139,9 @@ export class WorkshopPassageSearchHandler {
       ? { ...(running ? { running } : {}), ...(held ? { held } : {}), ...(this.results.isSending(turnId) ? { sending: true } : {}) }
       : undefined;
   }
+
+  /** A paid search runs, or its result waits to be sent: a session-file reload waits for both (ADR 2026-12-09 D6). */
+  holdsWork(): boolean { return this.slot.live() !== undefined || this.results.holdsUndelivered(); }
 
   /** The listing a reply's request is settled against (D17). */
   listing(): WorkshopPassageSearchListing | undefined {

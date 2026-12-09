@@ -1,5 +1,5 @@
 /**
- * Images on a Workshop message (ADR 2026-12-09 D3, D5, D10, D11): the 35th
+ * Images on a Workshop message (ADR 2026-12-09 D3, D5, D10, D11): the 36th
  * composed route owner. It owns the picker, the stage, the thumbnails, the
  * viewer's image and Open in editor tab.
  *

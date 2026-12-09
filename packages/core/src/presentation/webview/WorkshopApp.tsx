@@ -75,6 +75,9 @@ import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRe
 import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/workshopSessionName';
 import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import { useWorkshopSavedSessionOpen } from '@hooks/domain/workshop/useWorkshopSavedSessionOpen';
+import { useWorkshopSessionFileSync } from '@hooks/domain/workshop/useWorkshopSessionFileSync';
+import { WORKSHOP_SESSION_FILE_RELOADED_LINE, workshopSessionFileChoiceDoneLine } from '@utils/workshop/workshopSessionFileSync';
+import { WorkshopSessionFileBanner } from '@components/workshop/WorkshopSessionFileBanner';
 import { WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, workshopSavedSessionOpenNote } from '@utils/workshop/workshopSavedSessionOpenView';
 import { isWorkshopSessionMarkerTurn, workshopOpenReplacesRoom, workshopRoomWork } from '@utils/workshop/workshopRoomWork';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
@@ -840,8 +843,8 @@ export const WorkshopApp: React.FC = () => {
   // #74 U2: an Open replaces this room only when there is nothing to lose (an empty room, or a named
   // session with nothing unsaved); otherwise the session opens in another tab and this room stays.
   const roomReplaceable = workshopOpenReplacesRoom({ holdsWork: roomHoldsWork }, {
-    named: !!workshopSessions.activeNamedSessionSummary,
-    ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus.status } : {})
+    ...(workshopSessions.activeNamedSessionSummary ? { namedSessionId: workshopSessions.activeNamedSessionSummary.sessionId } : {}),
+    ...(workshopSessions.sessionSaveStatus ? { saveStatus: workshopSessions.sessionSaveStatus } : {})
   });
   const openSessionElsewhere = React.useCallback(
     (session: { sessionId: string; title: string }) => savedScreenReveal.revealAt({ sessionId: session.sessionId, title: session.title }),
@@ -1237,6 +1240,32 @@ export const WorkshopApp: React.FC = () => {
     if (target && canJump(ref)) { jumpToTurn(target.turnId, undefined, 'room-search', automatic); }
   }, [canJump, jumpToTurn]);
   const roomSearchNavigation = React.useMemo(() => ({ canJump, jump: jumpRoomRef }), [canJump, jumpRoomRef]);
+  // A clean tab loaded its session file from disk (ADR 2026-12-09 D4): one quiet line, the composer untouched,
+  // and the turn it showed before, when the new room holds it, through the wrapped jump.
+  const reloadLanding = React.useRef<string>();
+  const [reloadCount, setReloadCount] = React.useState(0);
+  const sessionFileSync = useWorkshopSessionFileSync({
+    onReloaded: (turnId) => {
+      showToast({ message: WORKSHOP_SESSION_FILE_RELOADED_LINE, icon: 'refresh' });
+      reloadLanding.current = turnId;
+      setReloadCount((count) => count + 1);
+    },
+    onChoiceDone: (choice, recoveryTitle) => {
+      const line = workshopSessionFileChoiceDoneLine(choice, recoveryTitle);
+      if (line) { showToast({ message: line, icon: 'save' }); }
+    }
+  });
+  // D5, D7: the banner belongs to the room it was raised for; another room on screen hides it.
+  const sessionFileBanner = workshop.sessionReady && sessionFileSync.banner?.roomRevision === workshop.roomRevision
+    ? sessionFileSync.banner : undefined;
+  React.useEffect(() => {
+    // The reload's session state came first, so these turns are the new room's: one try, then nothing.
+    const turnId = reloadLanding.current;
+    reloadLanding.current = undefined;
+    if (turnId !== undefined && workshop.turns.some((turn) => turn.id === turnId)) {
+      jumpToTurn(turnId, undefined, undefined, true);
+    }
+  }, [reloadCount, workshop.turns, jumpToTurn]);
   React.useEffect(() => {
     const ref = takeLanding();
     if (ref) { jumpRoomRef(ref, true); }
@@ -1487,6 +1516,14 @@ export const WorkshopApp: React.FC = () => {
   const behindTextSheet = textSheet || pastedText.sheet || imageViewer.viewer ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
+      {sessionFileBanner && (
+        <WorkshopSessionFileBanner
+          banner={sessionFileBanner}
+          {...(sessionFileSync.pendingChoice ? { pendingChoice: sessionFileSync.pendingChoice } : {})}
+          {...(sessionFileSync.choiceError ? { choiceError: sessionFileSync.choiceError } : {})}
+          onChoose={sessionFileSync.choose}
+        />
+      )}
       <WorkshopModelPinUnavailable
         model={workshop.effectiveModel}
         disabledReason={modelPinDisabledReason}

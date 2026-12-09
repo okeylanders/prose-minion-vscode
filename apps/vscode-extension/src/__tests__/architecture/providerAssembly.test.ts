@@ -718,7 +718,7 @@ describe('app-shell provider assembly', () => {
     // through its one CoreServices field (ADR 2026-11-05 D8). Built once, here.
     expect(source.match(/workshopTranscriptRecallService/g)).toHaveLength(4);
     expect(source.match(/new WorkshopTranscriptRecallService\(/g)).toHaveLength(1);
-    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*workshopSavedScreens,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
+    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*workshopSavedScreens,\n\s*workshopSessionFiles,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
     // A persona's passage search takes the one engine, the resolver's listing and the report file (ADR 2026-11-20 D20).
     expect(source).toMatch(/workshopPassageSearch: \{\s*engine: passageSearchEngine,\s*listing: contextResourceResolver,/);
     expect(source.match(/new PassageSearchReportExport\(/g)).toHaveLength(1);
