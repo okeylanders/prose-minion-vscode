@@ -113,6 +113,8 @@ const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
 const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
+const WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopImageAttachmentHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -397,6 +399,17 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'direct',
     messageTypes: ['WORKSHOP_OPEN_SAVED_SESSION']
   },
+  // Images on a message (ADR 2026-12-09 D3, D10): the picker and thumbnails are reads; the stage is behind the gate.
+  {
+    owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_PICK_IMAGE', 'WORKSHOP_REQUEST_IMAGE_THUMBNAILS']
+  },
+  {
+    owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_STAGE_IMAGE']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -587,6 +600,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopGesturePlaygroundHandler',
   'WorkshopHighlightHandler',
   'WorkshopLexicalGravityHandler',
+  'WorkshopImageAttachmentHandler',
   'WorkshopLightboxTileHandler',
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
@@ -2660,11 +2674,12 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
-    expect(expectedOwnerPairs).toHaveLength(131);
+    // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
+    expect(expectedOwnerPairs).toHaveLength(134);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(65);
-    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(66);
+    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
+      .toHaveLength(68);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });

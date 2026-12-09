@@ -85,6 +85,11 @@ export type WorkshopImageAssetRead = { ok: true; bytes: Uint8Array } | { ok: fal
 
 export type WorkshopImageAssetRemoval = 'removed' | 'missing' | 'failed' | WorkshopImageAssetsUnavailableReason;
 
+/** Attach image…'s file (D3): its bytes and the format they prove, or why not (`size` when it was too large). */
+export type WorkshopPickedImageRead =
+  | { ok: true; format: WorkshopImageFormat; bytes: Uint8Array }
+  | { ok: false; fault: 'format' | 'unreadable' | 'too-large'; size?: number };
+
 export interface WorkshopImageAssetStoreOptions {
   bounds?: WorkshopImageCheckBounds;
   mintStagingId?: () => string;
@@ -149,6 +154,44 @@ export class WorkshopImageAssetStore {
       this.log.appendLine(`${LOG} An image was not stored (format=${input.format}, error=${fileSystemErrorCategory(error)})`);
       return { ok: false, fault: 'failed' };
     }
+  }
+
+  /**
+   * The writer's picked file, the one read of a file outside the folder
+   * (D3): stat against `intakeBytes`, a bounded read, and the format its
+   * leading bytes prove. Its bytes go to the webview for the pixel work and
+   * come back to `write`; nothing of it is kept.
+   */
+  async readPicked(filePath: string): Promise<WorkshopPickedImageRead> {
+    const limit = PROMPT_BUDGETS.workshopImages.intakeBytes;
+    let stat;
+    try {
+      stat = await this.fileSystem.stat(filePath);
+    } catch {
+      return this.refusePick('unreadable');
+    }
+    if (stat.type !== FileType.File) {
+      return this.refusePick('unreadable');
+    }
+    if (stat.size > limit) {
+      return this.refusePick('too-large', stat.size);
+    }
+    let bytes: Uint8Array | 'too-large';
+    try {
+      const bounded = this.fileSystem.readFileBounded?.(filePath, limit);
+      bytes = bounded ? await bounded : await this.fileSystem.readFile(filePath);
+    } catch {
+      return this.refusePick('unreadable');
+    }
+    if (bytes === 'too-large' || bytes.length > limit) {
+      return this.refusePick('too-large', bytes === 'too-large' ? undefined : bytes.length);
+    }
+    const format = workshopImageFormatOf(bytes);
+    if (!format) {
+      return this.refusePick('format');
+    }
+    this.log.appendLine(`${LOG} Read a picked image (format=${format}, bytes=${bytes.length})`);
+    return { ok: true, format, bytes };
   }
 
   /** The stored image's bytes, re-proved against its name. */
@@ -300,6 +343,11 @@ export class WorkshopImageAssetStore {
     } catch (error) {
       return isConfirmedMissingPathError(error) ? 'missing' : 'damaged';
     }
+  }
+
+  private refusePick(fault: 'format' | 'unreadable' | 'too-large', size?: number): WorkshopPickedImageRead {
+    this.log.appendLine(`${LOG} A picked image was refused (fault=${fault}${size === undefined ? '' : `, bytes=${size}`})`);
+    return { ok: false, fault, ...(size === undefined ? {} : { size }) };
   }
 
   private async deleteFile(filePath: string): Promise<'removed' | 'missing' | 'failed'> {

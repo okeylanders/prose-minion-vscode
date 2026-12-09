@@ -82,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 35 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -112,6 +112,7 @@ packages/core/src/
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
+│               ├── WorkshopImageAttachmentHandler.ts # Images on a message: Attach image…, the stage, thumbnails, and a removed pill's file (the 35th; ADR 2026-12-09 D3, D10, P10)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -287,6 +288,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
 │           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
+│           ├── useWorkshopImages.ts    # Images on the next message: a paste's, drop's or pick's files checked, bounded, prepared and staged in one message; the line, the thumbnails; persists nothing (ADR 2026-12-09 D3, D10)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -481,6 +483,7 @@ useMessageRouter({
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
 | useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
+| useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -977,7 +980,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 35 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1557,6 +1560,64 @@ image files beside the sessions, or the `image` attachment kind:
   the newest first, by base64 size, over the room's sent and staged images;
   an older one past it is sent as a host line. A run's set is read once, at
   its first use, so every round agrees.
+- **Three ways in, one stage** (D3, slice 3). Attach image… (the `+` menu's
+  second item), a paste of image files with no non-empty `text/plain` (P6),
+  or a drop anywhere on the composer hand files to `useWorkshopImages`.
+  - **The webview checks first:** the size against `intakeBytes` before it
+    reads, then the format the leading bytes prove
+    (`utils/workshop/workshopImageIntake.ts`), then the room's bounds
+    (`shared/utils/workshopImageAdmission.ts`, the host's own rule), so no
+    pixel work or bytes go to an image the room cannot take.
+  - **The pixel work is the webview's canvas** (D4, P7),
+    `utils/workshop/workshopImagePixels.ts`, behind a port tests replace.
+    Jest covers the arithmetic; the slice 3 evidence harness runs the real
+    canvas in the built bundle.
+  - **One `WORKSHOP_STAGE_IMAGE` a gesture,** bytes as typed arrays, with
+    the webview's own refusal counts. The host's one `WORKSHOP_IMAGE_RESULT`
+    counts both; the words come from `workshopImageIntakeWords`, never the
+    answer.
+  - **A picked file is read on the host** (`WORKSHOP_PICK_IMAGE`; the
+    store's `readPicked`, bounded, its format proved) and its bytes go to the
+    asking webview (`WORKSHOP_PREPARE_IMAGE`). A window with no project
+    folder, or several, refuses before the picker opens (P11).
+- **`WorkshopImageAttachmentHandler`** (the 35th composed route owner)
+  registers the picker and thumbnails directly, as reads, and the stage
+  behind the mutation gate. It is built only where the window keeps image
+  files (`CoreServices.workshopImageAssets`).
+  - **The stage verifies everything again** (`checkWorkshopStoredImage`, the
+    thumbnail check; a GIF is never scaled), writes, and stages only while
+    the room is the one that asked, no reply runs, and the bounds still
+    hold, read with nothing awaited before the pill lands. Otherwise the
+    image is dropped and a file its stage created goes with it.
+  - **It joins the message-attachment reads** (the context handler's
+    `trackMessageAttachmentRead`), so a send that arrives during a stage
+    waits, and one whose image was not staged is refused whole, draft back.
+  - **Thumbnails** (`WORKSHOP_REQUEST_IMAGE_THUMBNAILS`) are named by
+    attachment id or by turn and artifact, resolved against this room only,
+    answered as `data:image/webp` URLs or `missing`. The webview holds them
+    in memory, never in `setState`.
+- **A removed pill's file** (P10). `WorkshopImageStagedFiles` (one per
+  window, built in `extension.ts`, in `CoreServices`) records the files this
+  window's stages created and each open room's holdings; the room handler
+  marks a send's images sent at dispatch, before any reply. Only a file
+  created here, never sent and held by no open room is removed, after the
+  context handler's removal (`messageAttachmentRemoved`).
+- **The webview is told which models see images** (D9, P1):
+  `ModelOption.seesImages` (`ConfigurationHandler`, from
+  `OpenRouterModels.seesImagesOf`) badges the model browser's cards, and
+  `WorkshopEffectiveModel.seesImages` drives the composer's line before a
+  send (Send off but focusable, `aria-disabled`) and the quiet note when the
+  conversation holds images its model can't see (`sentImages` on the session
+  state). Each is absent when the catalog can't tell, and decides nothing:
+  the host's gate does.
+- **One line under the pills** (design C9–C12,
+  `components/workshop/WorkshopComposerImages.tsx`): an intake refusal or a
+  send's `refusal`, its lead bold (`workshopImageLineParts`), with a ×; it
+  clears on the next attach, remove or send.
+- **A writer's image draws only from a raster `data:` URL**
+  (`components/shared/writerImageSource.ts`, `WorkshopWriterImage`). When
+  lane D's `HostSuppliedImage` lands, the builder joins its
+  `hostImageSource.ts` and the drawing moves there.
 - **Logs** carry formats, byte sizes, dimensions and outcomes; never a name,
   a path, an asset's hash or pixels.
 

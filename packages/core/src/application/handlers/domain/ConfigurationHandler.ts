@@ -65,6 +65,12 @@ import {
   WORKSHOP_MEMORY_SUGGESTIONS_SETTING
 } from '@shared/constants/workshopMemorySuggestions';
 
+/** Whether a model sees images, from the catalog (ADR 2026-12-09 D9, P1): absent when the catalog can't tell. */
+function seesImagesOption(live: OpenRouterModel | undefined): Pick<ModelOption, 'seesImages'> {
+  const seesImages = OpenRouterModels.seesImagesOf(live);
+  return seesImages === undefined ? {} : { seesImages };
+}
+
 export class ConfigurationHandler {
   // Track webview-originated config updates to prevent echo-back
   private webviewOriginatedUpdates = new Set<string>();
@@ -468,7 +474,8 @@ export class ConfigurationHandler {
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(curated.id),
       ...this.modelPrice(curated.id, live),
-      liveDataAvailable: Boolean(live && !live.isFallback)
+      liveDataAvailable: Boolean(live && !live.isFallback),
+      ...seesImagesOption(live)
     };
   }
 
@@ -485,7 +492,8 @@ export class ConfigurationHandler {
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(modelId),
       ...this.modelPrice(modelId, live),
-      liveDataAvailable: Boolean(live && !live.isFallback)
+      liveDataAvailable: Boolean(live && !live.isFallback),
+      ...seesImagesOption(live)
     };
   }
 

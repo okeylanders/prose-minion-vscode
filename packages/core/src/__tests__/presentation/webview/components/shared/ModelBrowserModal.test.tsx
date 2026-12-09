@@ -71,6 +71,26 @@ describe('ModelBrowserModal', () => {
     expect(screen.getByText('params undisclosed')).toBeTruthy();
   });
 
+  it('badges the models that see images, and only those (ADR 2026-12-09 D9; design C15)', () => {
+    render(
+      <ModelBrowserModal
+        open
+        scope="assistant"
+        label="Assistant Model"
+        onClose={jest.fn()}
+        onSelect={jest.fn()}
+        options={[
+          { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', seesImages: true },
+          { id: 'meta/llama-text', label: 'Llama Text', seesImages: false },
+          { id: 'custom/model', label: 'Custom Model' }
+        ]}
+      />
+    );
+
+    expect(screen.getAllByText('sees images')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Claude Sonnet 5\.5/ }).textContent).toContain('sees images');
+  });
+
   it('groups releases by descending month and sequences each month by descending day', () => {
     render(
       <ModelBrowserModal

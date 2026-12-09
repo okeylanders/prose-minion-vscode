@@ -27,6 +27,7 @@ import { resolveWorkshopReplyPassageSearch } from '@/application/services/worksh
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
 import { WorkshopSavedSessionOpenHandler } from '@handlers/domain/workshop/WorkshopSavedSessionOpenHandler';
+import { WorkshopImageAttachmentHandler } from '@handlers/domain/workshop/WorkshopImageAttachmentHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
@@ -101,6 +102,7 @@ export class WorkshopSliceComposition {
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
   private readonly savedSessionOpenHandler: WorkshopSavedSessionOpenHandler;
+  private readonly imageAttachmentHandler?: WorkshopImageAttachmentHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
@@ -169,9 +171,19 @@ export class WorkshopSliceComposition {
           host.reportRouteError('workshop', message, details, 'WorkshopContextHandler'),
         sendStatus: host.sendStatus,
         findReadInRecord: host.findReadInRecord,
-        runRoomOperation: work => sessionPersistence.runContextRefresh(work)
+        runRoomOperation: work => sessionPersistence.runContextRefresh(work),
+        messageAttachmentRemoved: (removed) => { void this.imageAttachmentHandler?.releaseRemoved(removed); }
       }
     );
+    // Images on a message (ADR 2026-12-09 D3, D10): the picker, the stage and thumbnails; only where the window keeps image files.
+    if (dependencies.images) {
+      this.imageAttachmentHandler = new WorkshopImageAttachmentHandler(session, dependencies.images, shell, postMessage, outputChannel, {
+        postSessionState: host.postSessionState,
+        markDirty,
+        isRoomRunActive: host.isRoomRunActive,
+        trackStage: (room, stage) => this.contextHandler.trackMessageAttachmentRead(room, stage)
+      });
+    }
     this.excerptScopeHandler = new WorkshopExcerptScopeHandler(
       session,
       shell,
@@ -574,6 +586,7 @@ export class WorkshopSliceComposition {
     this.earlierTurnsHandler.registerRoutes(router);
     this.findInChatHandler.registerRoutes(router);
     this.savedSessionOpenHandler.registerRoutes(router);
+    this.imageAttachmentHandler?.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopImageAttachmentHandler'));
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionBrowserHandler.registerRoutes(router);
@@ -675,6 +688,7 @@ export class WorkshopSliceComposition {
     this.lexicalGravityHandler.dispose();
     this.lightboxTileHandler.dispose();
     this.selectedTextHandler.dispose();
+    this.imageAttachmentHandler?.dispose();
     this.bookmarkBrowserHandler.dispose();
     this.todoBrowserHandler.dispose();
     this.reactionBrowserHandler.dispose();

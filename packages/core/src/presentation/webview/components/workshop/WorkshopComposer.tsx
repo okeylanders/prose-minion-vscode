@@ -31,6 +31,13 @@
  * stages and writes the file's token into the draft as prose. While the list
  * has an active option, Enter and Tab pick it; otherwise Enter sends.
  *
+ * Images (ADR 2026-12-09 D3, D11): the `+` menu's Attach image…, a paste
+ * of images alone, or a drop anywhere on the composer stages them through
+ * `useWorkshopImages`; their pills, the pill of one on its way in, and the
+ * line that says why one was refused sit with the others. Send waits for an
+ * image on its way in, and stays off while the room's model can't see the
+ * images staged (`WorkshopComposerImages`).
+ *
  * Recommended Next Prompt (ADR 2026-12-04, addendum 2026-12-09, N7–N9): a
  * persona's suggestion is the empty composer's placeholder, with a hint;
  * Tab makes it the draft, Escape dismisses it for that reply (not persisted).
@@ -39,10 +46,14 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
-import { useCloseOnOutsideOrEscape } from '@hooks/useCloseOnOutsideOrEscape';
 import { workshopComposerDraftAfterSeed } from '@utils/workshop/workshopComposerDraft';
 export { workshopComposerDraftAfterSeed };
 import { workshopComposerPasteHandlers } from './workshopComposerPasteHandlers';
+import { useWorkshopComposerImageDrop } from './workshopComposerImageDrop';
+import { WorkshopComposerAddMenu } from '@components/workshop/WorkshopComposerAddMenu';
+import {
+  WorkshopComposerImageLines, workshopComposerImagesBlind, type WorkshopComposerImageControls
+} from '@components/workshop/WorkshopComposerImages';
 import {
   workshopComposerGhost, workshopComposerGhostHint, workshopComposerGhostKey, workshopComposerPlaceholder,
   type WorkshopComposerGhostSource
@@ -120,6 +131,8 @@ interface WorkshopComposerProps {
   /** Selected Text (ADR 2026-11-14 D14): the "Include selected text" toggle and its live pill; absent, neither is drawn. */
   selectedText?: WorkshopComposerSelectedText;
   pastedText?: WorkshopComposerPastedText;
+  /** Images on this message (ADR 2026-12-09); absent where the window keeps no image files. */
+  images?: WorkshopComposerImageControls;
   /** `@` attaches a project file to this message (item G); absent, `@` is only a character. */
   mentions?: WorkshopComposerMentions;
   /** The latest reply's suggested next message, when its author is the chat target (N7); absent, no ghost. */
@@ -167,7 +180,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   conversationBehavior,
   writerProfileShared,
   messageAttachments,
-  selectedText, pastedText,
+  selectedText, pastedText, images,
   mentions, ghostSource,
   onSend, submissionPending,
   onCancel,
@@ -179,9 +192,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   onOpenWidgets
 }) => {
   const [draft, setDraft] = React.useState('');
-  const [addMenuOpen, setAddMenuOpen] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
-  const addMenuRef = React.useRef<HTMLDivElement>(null);
+  const blindLineId = React.useId();
   const hintId = React.useId();
   const ghostHintId = React.useId();
   const [dismissedGhostTurnId, setDismissedGhostTurnId] = React.useState<string>();
@@ -208,15 +220,23 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   // Not between Send and the writer's turn arriving, while the latest turn is still the reply (PR #435 P2-1).
   const ghost = canMessage && !submissionPending ? workshopComposerGhost(ghostSource, draft, dismissedGhostTurnId) : undefined;
   const liveSelection = selectedText?.includeSelectedText && selectedText.livePill && !selectedText.livePill.disabledReason;
-  const canSend = canMessage && !submissionPending && !pastedText?.mutating()
+  // A model that can't see the staged images keeps Send off, with the line saying why (C13).
+  const blind = workshopComposerImagesBlind(images, messageAttachments.filter((attachment) => attachment.image).length);
+  const canSend = canMessage && !submissionPending && !pastedText?.mutating() && !images?.adding
     && (trimmed.length > 0 || messageAttachments.length > 0 || !!liveSelection);
 
-  const { paste, insertPaste } = workshopComposerPasteHandlers(pastedText, textareaRef, applyComposerEdit, canMessage && sessionReady);
+  const { paste, insertPaste } = workshopComposerPasteHandlers(pastedText, textareaRef, applyComposerEdit, canMessage && sessionReady, images?.addFiles);
+  const drop = useWorkshopComposerImageDrop(images?.addFiles, canMessage && sessionReady);
+  const removeAttachment = (id: string) => {
+    images?.dismissLine();
+    onRemoveMessageAttachment(id);
+  };
 
   const sendDraft = () => {
-    if (!canSend || pastedText?.mutating()) {
+    if (!canSend || blind || pastedText?.mutating()) {
       return;
     }
+    images?.dismissLine();
     if (onSend(trimmed) !== false) {
       setDraft('');
     }
@@ -278,14 +298,6 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
     syncMentionDraft(draft, textarea.selectionStart);
   }, [draft, syncMentionDraft]);
 
-  // Close the add menu on any outside click or Escape.
-  useCloseOnOutsideOrEscape(addMenuOpen, addMenuRef, React.useCallback(() => setAddMenuOpen(false), []));
-
-  const chooseAdd = (action: () => void) => {
-    setAddMenuOpen(false);
-    action();
-  };
-
   // Starter chips seed the draft rather than sending: the writer still owns the
   // turn. Keyed on the token so clicking the same starter twice works, and so a
   // re-render never re-applies a seed the writer has since edited away.
@@ -306,7 +318,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   const placeholder = workshopComposerPlaceholder({ scope, hasExcerpt, hasConversation, recipientLabel }, ghost);
 
   return (
-    <div className="pm-ws-composer-wrap">
+    <div className={`pm-ws-composer-wrap${drop.over ? ' is-drop-target' : ''}`} {...drop.handlers}>
       <WorkshopComposerAttachments
         attachments={messageAttachments}
         pastedText={pastedText}
@@ -314,7 +326,10 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
         onInsert={insertPaste}
         focusDraft={() => textareaRef.current?.focus()}
         livePill={selectedText?.livePill ?? null}
-        onRemove={onRemoveMessageAttachment}
+        onRemove={removeAttachment}
+        imageThumbnails={images?.thumbnails}
+        addingImages={images?.adding}
+        lines={images && <WorkshopComposerImageLines images={images} blind={blind} blindId={blindLineId} />}
       />
       {/* Sprint 13C: the composer stacks — full-width text entry on top, the
           controls row docked beneath it (approved workshop comp `.wk-crow`).
@@ -349,51 +364,21 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           aria-label={`Message ${recipientLabel}`}
         />
         {ghost && <p className="pm-ws-composer-hint pm-ws-composer-ghost-hint" id={ghostHintId}>{workshopComposerGhostHint(ghost)}</p>}
-        <p className="pm-ws-composer-hint" id={hintId}>
-          Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> or{' '}
-          <span className="pm-ws-hint-key">{navigator.platform.startsWith('Mac') ? '⌥+Enter' : 'Alt+Enter'}</span> for a new line
-        </p>
+        {drop.over ? (
+          <p className="pm-ws-comp-drop-note" id={hintId}><Icon name="image" size={14} /> Drop to attach the image to this message</p>
+        ) : (
+          <p className="pm-ws-composer-hint" id={hintId}>
+            Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> or{' '}
+            <span className="pm-ws-hint-key">{navigator.platform.startsWith('Mac') ? '⌥+Enter' : 'Alt+Enter'}</span> for a new line
+          </p>
+        )}
         <div className="pm-ws-comp-controls">
-        <div className="pm-ws-comp-add-wrap" ref={addMenuRef}>
-          <button
-            className="pm-ws-comp-add"
-            type="button"
-            disabled={!sessionReady}
-            title="Add context"
-            aria-label="Add context"
-            aria-haspopup="menu"
-            aria-expanded={addMenuOpen}
-            onClick={() => setAddMenuOpen((open) => !open)}
-          >
-            <Icon name="plus" size={18} />
-          </button>
-          {addMenuOpen && (
-            <div className="pm-ws-comp-add-menu" role="menu" aria-label="Add context options">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => chooseAdd(onAttachToMessage)}
-              >
-                <Icon name="doc" size={13} />
-                <span>
-                  Attach to this message
-                  <small>rides one message, then becomes history</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => chooseAdd(onOpenContext)}
-              >
-                <Icon name="pin" size={13} />
-                <span>
-                  Add to standing context
-                  <small>stays attached for the whole session</small>
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
+        <WorkshopComposerAddMenu
+          disabled={!sessionReady}
+          onAttachToMessage={onAttachToMessage}
+          onAttachImage={images?.pick}
+          onOpenContext={onOpenContext}
+        />
         {selectedText && (
           <WorkshopSelectedTextToggle
             on={selectedText.includeSelectedText}
@@ -475,7 +460,10 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
             <button
               className="pm-ws-comp-send"
               type="submit"
-              disabled={!canSend}
+              // Off for a model that can't see the images, but focusable and described by its line (C13).
+              disabled={!canSend && !blind}
+              aria-disabled={blind ? true : undefined}
+              aria-describedby={blind && !images?.line ? blindLineId : undefined}
               title={
                 hasConversation
                   ? `Continue with ${recipientLabel}`

@@ -1,0 +1,189 @@
+/*
+ * Images on a Workshop message, above the composer (ADR 2026-12-09 D11; the
+ * approved design's proposed rules, design.css). The staged pill, the pill
+ * of one on its way in, the line under the pills, the `+` menu's icon, and
+ * the composer as a drop target. Plain CSS on the frame's tokens; nothing
+ * above the Chromium 114 floor. The sent bubble's rules come with slice 4.
+ */
+
+/* ---------- The staged pill ----------
+   A pill like the others (surface, border, label, muted size, remove),
+   with a thumbnail where the others have an icon. The thumbnail is 40px,
+   so the pill is a rounded tile, not a capsule: a capsule that tall reads
+   as a button. The thumbnail is a button and opens the viewer, as a
+   Pasted text pill's label opens its sheet. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image {
+  gap: 8px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 10px;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--pm-inset);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb:hover {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* Label over facts: "Image" / "PNG · 1200×800". */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-facts {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.3;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-facts .pm-ws-comp-attachment-size {
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+/* An image on its way in (read, checked, stored), and one whose file is
+   gone: the thumbnail's place holds an icon in a dashed box. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb-empty {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  color: var(--pm-dim);
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.pm-ws-comp-attachment-pending {
+  padding-right: 10px;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.is-missing {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-amber) 55%, var(--pm-border));
+  background: transparent;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.is-missing .pm-ws-comp-attachment-label {
+  color: var(--pm-amber);
+}
+
+/* ---------- A line under the pills ----------
+   A refusal, or a note about the model, on a row of its own. It takes the
+   refused pill's colours (ADR 2026-11-27), but as a line: these are
+   sentences, and a capsule that wraps to two lines draws badly. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 45%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  background: color-mix(in srgb, var(--pm-amber) 7%, transparent);
+  color: var(--pm-text-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line b {
+  color: var(--pm-text);
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border));
+  border-radius: var(--pm-r-pill);
+  background: transparent;
+  color: var(--pm-text);
+  font: 600 11px var(--pm-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action:hover {
+  border-color: var(--pm-accent-hi);
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss:hover {
+  color: var(--pm-text);
+  background: var(--pm-surface-2);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* The quiet kind: a note, not a refusal. No box, muted words. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-quiet {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-quiet > svg {
+  color: var(--pm-dim);
+}
+
+/* ---------- The + menu ----------
+   "Attach image…" joins the two items there. Its icon must not shrink
+   when an item's second line wraps. */
+[data-pm-surface="workshop"] .pm-ws-comp-add-menu button > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- Dropping a file on the composer ---------- */
+[data-pm-surface="workshop"] .pm-ws-composer-wrap.is-drop-target .pm-ws-composer {
+  border-style: dashed;
+  border-color: var(--pm-accent-hi);
+  background: color-mix(in srgb, var(--pm-accent) 7%, var(--pm-surface));
+}
+[data-pm-surface="workshop"] .pm-ws-comp-drop-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--pm-accent-hi);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ---------- Send, off for a model that can't see the images ----------
+   It stays focusable and described by its line (C13), so it is
+   aria-disabled, not disabled: it takes the disabled look all the same. */
+[data-pm-surface="workshop"] .pm-ws-comp-send[aria-disabled="true"] {
+  filter: saturate(0.55) brightness(0.8);
+  cursor: not-allowed;
+}
