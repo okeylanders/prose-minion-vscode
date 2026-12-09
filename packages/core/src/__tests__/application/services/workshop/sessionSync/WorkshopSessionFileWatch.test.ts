@@ -32,6 +32,25 @@ function setup(directory: string | null = SESSIONS) {
 afterEach(() => jest.useRealTimers());
 
 describe('WorkshopSessionFileWatch', () => {
+  it('matches its folder without case on Windows only, where a drive letter can come back either way (PR #445 P3-8)', () => {
+    for (const [platform, heard] of [['win32', ['changed']], ['linux', []]] as const) {
+      jest.useFakeTimers();
+      // The host's watcher reports the path as it sees it: here, the drive's other case.
+      let deliver!: (change: { kind: FileChangeKind; path: string }) => void;
+      const watcher = { watch: (_directory: string, _pattern: string, listener: typeof deliver) => { deliver = listener; return { dispose: () => undefined }; } };
+      const log: LogSink = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
+      const watch = new WorkshopSessionFileWatch(watcher, () => '/Workspace/Novel/prose-minion/sessions', log, undefined, undefined, platform);
+      watch.start();
+      const changes: FileChangeKind[] = [];
+      watch.register({ followedFileName: () => 'alice-tea-party.json', fileChanged: (kind) => changes.push(kind) });
+      deliver({ kind: 'changed', path: '/workspace/novel/prose-minion/sessions/alice-tea-party.json' });
+      jest.advanceTimersByTime(WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS);
+      expect([platform, changes]).toEqual([platform, heard]);
+      watch.dispose();
+      jest.useRealTimers();
+    }
+  });
+
   it('tells only the room that follows the file, once the file is quiet for the debounce', () => {
     const { watcher, watch, room } = setup();
     watch.start();

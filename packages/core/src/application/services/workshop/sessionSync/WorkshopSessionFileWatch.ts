@@ -61,7 +61,9 @@ export class WorkshopSessionFileWatch {
     private readonly sessionsDirectory: () => string | undefined,
     private readonly log: LogSink,
     private readonly timers: WorkshopSessionFileWatchTimers = DEFAULT_TIMERS,
-    private readonly debounceMs = WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS
+    private readonly debounceMs = WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS,
+    /** Windows compares the folder without case: a drive letter can come back either way (PR #445 release review P3-8). */
+    private readonly platform: NodeJS.Platform = process.platform
   ) {}
 
   /** Start watching, once; a workspace with no sessions folder watches nothing. */
@@ -73,7 +75,7 @@ export class WorkshopSessionFileWatch {
     if (!directory) {
       return;
     }
-    this.directory = path.normalize(directory);
+    this.directory = this.folderKey(directory);
     this.subscription = this.watcher.watch(directory, '*.json', (change) => this.onChange(change));
     this.log.appendLine('[WorkshopSessionFileWatch] Watching the Workshop sessions folder');
   }
@@ -95,8 +97,13 @@ export class WorkshopSessionFileWatch {
     this.rooms.clear();
   }
 
+  private folderKey(folder: string): string {
+    const normalized = path.normalize(folder);
+    return this.platform === 'win32' ? normalized.toLowerCase() : normalized;
+  }
+
   private onChange(change: FileChange): void {
-    if (this.disposed || path.dirname(path.normalize(change.path)) !== this.directory) {
+    if (this.disposed || this.folderKey(path.dirname(change.path)) !== this.directory) {
       return;
     }
     const name = path.basename(change.path);

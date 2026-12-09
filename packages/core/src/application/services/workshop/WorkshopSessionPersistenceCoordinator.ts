@@ -1447,7 +1447,7 @@ export class WorkshopSessionPersistenceCoordinator {
       savedAt: normalizedIso(this.now())
     });
     this.outputChannel.appendLine(
-      `[WorkshopSessionPersistence] Preserved displaced local session in ${saved.fileName}`
+      `[WorkshopSessionPersistence] Preserved displaced local session (id=${saved.sessionId})`
     );
     this.savedRecoveryNotices.push({
       code: 'local-session-preserved',

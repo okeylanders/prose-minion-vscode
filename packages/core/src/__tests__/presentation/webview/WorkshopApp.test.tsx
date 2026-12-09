@@ -357,6 +357,37 @@ describe('WorkshopApp', () => {
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Alice, half a thought.');
   });
 
+  it('returns to the turn the thread showed at its top once the reloaded room holds it (ADR 2026-12-09 D4; PR #445 P3-8)', () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const sync = (state: 'reloading' | 'reloaded', roomRevision: number) => publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-1', roomRevision, kind: 'named', state }
+    });
+    const asked: WorkshopTurn = {
+      id: 'turn-2', role: 'user', kind: 'message', participant: 'writer', artifact: 'persona_message',
+      content: 'Where does Alice go next?', timestamp: 2, excerptVersion: 0
+    };
+    const withTurns = (roomRevision: number) => {
+      const state = readySession();
+      return { ...state, payload: { ...state.payload, session: { ...state.payload.session, roomRevision, turns: [existingTurn, asked], totalTurns: 2 } } };
+    };
+    publish(withTurns(1));
+    // The thread shows turn-2 at its top.
+    const scroller = document.querySelector('.pm-ws-thread') as HTMLElement;
+    const bubble = () => document.querySelector('[data-turn-id="turn-2"]') as HTMLElement;
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 400 } as DOMRect);
+    bubble().getBoundingClientRect = () => ({ top: -20, bottom: 80 } as DOMRect);
+
+    sync('reloading', 1);
+    publish(withTurns(2));
+    sync('reloaded', 2);
+
+    expect(scrollIntoView.mock.contexts).toContain(bubble());
+  });
+
   it('shows the changed-file banner for the room on screen, sends its choice by ids, and says Save mine as a copy (ADR 2026-12-09 D5)', () => {
     render(<WorkshopApp />);
     const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
