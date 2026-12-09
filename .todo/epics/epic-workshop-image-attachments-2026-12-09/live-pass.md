@@ -14,3 +14,11 @@ Slice 1 (the store):
 
 - [ ] After attaching one image, `prose-minion/sessions/assets/` holds exactly two files for it, `<64 hex>.<ext>` and `<64 hex>.thumb.webp`, and the session browser lists the same sessions as before (ADR D5).
 - [ ] Attach the same picture to two messages, or in two sessions: one pair of files, not two (content addressing).
+
+Slice 2 (the wire and the gate):
+
+- [ ] Send an image to a model that sees images: the reply speaks to the picture. Switch the room to a text-only model and send another image: refused before anything is sent, in words naming the model, with the draft and the pill kept (ADR D9).
+- [ ] With an image already in the conversation, switch to a text-only model and send text: the send goes through, and the model is told an image was attached (D8, I4).
+- [ ] Delete an image's file from `prose-minion/sessions/assets/`, then send a text message: the conversation goes on and the model is told the file is missing (P4). Stage an image and delete its file before sending: refused, "Not sent. An image's file is no longer on this machine." (D9).
+- [ ] Message an analysis tool directly with an image staged: refused, "Not sent. {Tool} reads text only." (P12).
+- [ ] With the model list offline (no network at start), send an image: refused with "the model list didn't load" (unknown means no).

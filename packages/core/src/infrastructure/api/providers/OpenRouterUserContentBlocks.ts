@@ -70,12 +70,14 @@ export function openRouterContentBlocks(
       }
       continue;
     }
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire name.
     blocks.push({ type: 'image_url', image_url: { url: `data:${part.mediaType};base64,${part.base64}` } });
   }
   if (cacheMark) {
     for (let index = blocks.length - 1; index >= 0; index -= 1) {
       const block = blocks[index];
       if (block.type === 'text') {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire name.
         blocks[index] = { ...block, cache_control: { ...cacheMark } };
         break;
       }

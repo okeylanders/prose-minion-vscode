@@ -11,11 +11,12 @@ export const WORKSHOP_TEST_MODEL = DEFAULT_MODEL_SELECTIONS.assistant;
 
 /** Seeds the catalog; `false` lists a text-only model, `undefined` leaves the model unlisted. */
 export async function seedImageCatalog(models: Record<string, boolean>): Promise<void> {
+  /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire fields. */
   const data = Object.entries(models).map(([id, sees]) => ({
     id, name: id, pricing: { prompt: '0.000003', completion: '0.000015' }, context_length: 200_000,
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- OpenRouter's wire field.
     architecture: { input_modalities: sees ? ['text', 'image'] : ['text'] }
   }));
+  /* eslint-enable @typescript-eslint/naming-convention */
   OpenRouterModels.clearCache();
   const previous = global.fetch;
   global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) }) as never;

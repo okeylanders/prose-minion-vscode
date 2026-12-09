@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire names. */
 import type { OpenRouterMessage, OpenRouterWireMessage } from '@providers/OpenRouterChatContracts';
 import { openRouterContentBlocks, withOpenRouterUserContentParts } from '@providers/OpenRouterUserContentBlocks';
 import { prepareOpenRouterPromptCacheRequest } from '@providers/OpenRouterPromptCachePolicy';

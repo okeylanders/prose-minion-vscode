@@ -372,7 +372,10 @@ export class OpenRouterClient {
   }> {
     const requestedModel = options?.model ?? this.model;
     const requestedMaxOutputTokens = options?.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
-    const prepared = await this.prepareMessages(requestedModel, messages, options);
+    // A request with no content resolver is built without a wait, as it always was.
+    const prepared = options?.userContent
+      ? await this.prepareMessages(requestedModel, messages, options)
+      : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,
@@ -477,7 +480,10 @@ export class OpenRouterClient {
   }> {
     const requestedModel = options?.model ?? this.model;
     const requestedMaxOutputTokens = options?.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
-    const prepared = await this.prepareMessages(requestedModel, messages, options);
+    // A request with no content resolver is built without a wait, as it always was.
+    const prepared = options?.userContent
+      ? await this.prepareMessages(requestedModel, messages, options)
+      : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,

@@ -1520,6 +1520,43 @@ image files beside the sessions, or the `image` attachment kind:
   pure): leading bytes prove the format; the header's size equals the claim;
   the long edge is within `longEdge` (a GIF aside); a thumbnail is WebP within
   its bounds.
+- **The engine has a seam, never a branch** (D7).
+  `AgentRunOptions.userContent` (`AgentUserContentResolver`: `parts` and
+  `extraTokens`) goes to the client with the round's options; the engine adds
+  `extraTokens` to the preflight, the capability read window,
+  `estimateConversationInputTokens` and `measureConversationWindow`, and
+  names no feature (`boundaries.test.ts`). `OpenRouterUserContentBlocks` is the
+  one place a part becomes a block (`image_url` with a `data:` URL); a cache
+  mark moves to the message's last text block. **Base64 exists only in the
+  outgoing request:** `OpenRouterMessage.content`, the archive and the session
+  file stay strings.
+- **The Workshop's resolver** (`images/WorkshopImageContentParts.ts`) splits a
+  message at each host-written marker and resolves it against the room's own
+  images: the ledger's (`readRoomImageArtifacts`) and those staged for this
+  send, whose artifacts are recorded only when the run completes. It sends the picture only when the run's
+  model sees images and the file reads, else one host line (D8, words in
+  `shared/constants/workshopImageWords.ts`): never written into history, and
+  a missing file never refuses a later send (P4). One read per picture per run.
+- **Every persona run carries it through the admitted choice.**
+  `workshopPersonaAdmission` puts `userContent` on the choice every persona
+  run spreads (host, guest, tool synthesis, the directed runs);
+  `boundaries.test.ts` pins the call sites. A tool sidecar gets none (I8).
+- **The model gate** (D9, `images/WorkshopImageSendGate.ts`). The catalog's
+  `getCachedSeesImages` (`architecture.input_modalities`) answers true, false
+  or unknown, and **unknown means no**. A send carrying an image is refused
+  before the first await unless the answer is true, and again before
+  dispatch; a message to an analysis tool is refused while it carries one
+  (P12); a staged image whose file no longer reads refuses its own send.
+  Nothing is consumed. A correlated send's refusal rides
+  `WORKSHOP_SEND_ACKNOWLEDGED`'s optional `refusal { code, message }` with no
+  error line; an uncorrelated one keeps the error line and the draft restore.
+- **The estimate is an estimate:** `ceil(width × height / 750)` per image
+  sent, at most `tokensPerImage`, recorded in the tally as `room.images`
+  ("Images"). It counts in the Context panel's held-request estimate too.
+- **One request carries at most `requestBytes` of images** (P15, measured):
+  the newest first, by base64 size, over the room's sent and staged images;
+  an older one past it is sent as a host line. A run's set is read once, at
+  its first use, so every round agrees.
 - **Logs** carry formats, byte sizes, dimensions and outcomes; never a name,
   a path, an asset's hash or pixels.
 

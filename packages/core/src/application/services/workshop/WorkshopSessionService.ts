@@ -1010,14 +1010,11 @@ export class WorkshopSessionService {
     return { attachment: cloneMessageAttachmentSnapshot(ref), content: body.content } as const;
   }
 
-  /**
-   * The image a room artifact names (ADR 2026-12-09 D6), from the room's own
-   * ledger; undefined for any artifact that is not a room image. A marker can
-   * only ever mean an image this room was sent.
-   */
-  readRoomImageArtifact(artifactId: string): WorkshopImageAttachmentMeta | undefined {
-    const artifact = this.threadArtifacts.find((candidate) => candidate.id === artifactId);
-    return artifact?.kind === 'image' && artifact.image ? cloneWorkshopImageMeta(artifact.image) : undefined;
+  /** Every image this room was sent, oldest first, by artifact (ADR 2026-12-09 P15: the request's byte bound counts newest first). */
+  readRoomImageArtifacts(): Array<{ artifactId: string; image: WorkshopImageAttachmentMeta }> {
+    return this.threadArtifacts.flatMap((artifact) => artifact.kind === 'image' && artifact.image
+      ? [{ artifactId: artifact.id, image: cloneWorkshopImageMeta(artifact.image) }]
+      : []);
   }
 
   /** Host-private artifact projection for room catch-up and guest join only. */

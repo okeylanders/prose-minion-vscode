@@ -1,8 +1,10 @@
+/* eslint-disable @typescript-eslint/naming-convention -- thread-artifact ids (ta-N) as keys. */
 import type { WorkshopImageAttachmentMeta } from '@messages';
 import { buildWorkshopThreadArtifactFrame } from '@/application/services/workshop/WorkshopThreadArtifactFrame';
 import {
   workshopImageContentResolver,
   workshopImageMarkerRefs,
+  workshopImagesWithinRequest,
   workshopImageTokenEstimate
 } from '@/application/services/workshop/images/WorkshopImageContentParts';
 import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
@@ -22,7 +24,7 @@ function setup(images: Record<string, WorkshopImageAttachmentMeta> = { 'ta-1': m
   const readImage = jest.fn(async (asset: string) => files[asset]
     ? { ok: true as const, bytes: files[asset] }
     : { ok: false as const, fault: 'missing' as const });
-  const ports = { imageOf: (id: string) => images[id], readImage, log: { appendLine: (line: string) => lines.push(line), clear: jest.fn(), show: jest.fn() } };
+  const ports = { images: () => Object.entries(images).map(([artifactId, image]) => ({ artifactId, image })), readImage, log: { appendLine: (line: string) => lines.push(line), clear: jest.fn(), show: jest.fn() } };
   return { ports, readImage, lines };
 }
 
@@ -79,7 +81,10 @@ describe('the Workshop\'s image content parts (ADR 2026-12-09 D7, D8)', () => {
     const { ports } = setup();
     expect(workshopImageContentResolver(ports, true).extraTokens(message)).toBe(1280 + 320);
     expect(workshopImageContentResolver(ports, false).extraTokens(message)).toBe(0);
-    expect(workshopImageTokenEstimate({ width: 1568, height: 1568 })).toBe(PROMPT_BUDGETS.workshopImages.tokensPerImage);
+    // P15, measured: a 1568×1045 image was billed 2,195 tokens; the estimate stays the rule, uncut, within the long edge.
+    expect(workshopImageTokenEstimate({ width: 1568, height: 1045 })).toBe(2185);
+    expect(workshopImageTokenEstimate({ width: 1568, height: 1568 })).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopImages.tokensPerImage);
+    expect(workshopImageTokenEstimate({ width: 4000, height: 4000 })).toBe(PROMPT_BUDGETS.workshopImages.tokensPerImage);
     expect(workshopImageMarkerRefs(message)).toEqual(['ta-1', 'ta-2']);
   });
 
@@ -92,5 +97,19 @@ describe('the Workshop\'s image content parts (ADR 2026-12-09 D7, D8)', () => {
       '[WorkshopImageContent] An image is sent with this run (format=png, bytes=2, width=1200, height=800)',
       '[WorkshopImageContent] An image is sent as a line this run (reason=unknown-ref)'
     ]);
+  });
+
+  it('carries the newest images within the request\'s bytes and sends an older one as a line (P15)', async () => {
+    const big = (asset: string): WorkshopImageAttachmentMeta => ({ asset: asset.repeat(64), format: 'gif', width: 480, height: 270, bytes: 9 * 1024 * 1024 });
+    const images = { 'ta-1': big('1'), 'ta-2': big('2'), 'ta-3': big('3'), 'ta-4': big('4') };
+    const files = Object.fromEntries(Object.values(images).map((image) => [image.asset, new Uint8Array([0x47])]));
+    const { ports } = setup(images, files);
+    // Each is 12 MiB as base64: the newest two fit 32 MiB, the older two do not.
+    expect([...workshopImagesWithinRequest(ports.images(), PROMPT_BUDGETS.workshopImages.requestBytes)]).toEqual(['ta-4', 'ta-3']);
+    const frames = Object.entries(images).map(([id, image]) => frame(id, image)).join('\n');
+    const parts = await workshopImageContentResolver(ports, true).parts(frames);
+    expect(parts!.filter((part) => part.type === 'image')).toHaveLength(2);
+    expect(texts(parts).match(/left out so this request stays within size/g)).toHaveLength(2);
+    expect(workshopImageContentResolver(ports, true).extraTokens(frames)).toBe(2 * workshopImageTokenEstimate(big('1')));
   });
 });

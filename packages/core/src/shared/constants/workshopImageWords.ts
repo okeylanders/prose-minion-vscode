@@ -8,7 +8,7 @@ import type { WorkshopImageFormat } from '@shared/constants/workshopImages';
 import { workshopImageFormatAndSize } from '@shared/constants/workshopThreadArtifactKinds';
 
 /** Why a model is sent a line in an image's place (D8): decided per request, never kept. */
-export type WorkshopImageModelLineReason = 'model-cannot-see' | 'missing' | 'unknown-ref';
+export type WorkshopImageModelLineReason = 'model-cannot-see' | 'missing' | 'request-full' | 'unknown-ref';
 
 type ImageFacts = { format: WorkshopImageFormat; width: number; height: number };
 
@@ -18,9 +18,14 @@ export function workshopImageModelLine(reason: WorkshopImageModelLineReason, ima
     return 'An image the writer attached; it can\'t be shown.';
   }
   const facts = workshopImageFormatAndSize(image);
-  return reason === 'model-cannot-see'
-    ? `An image the writer attached (${facts}); this model can't see images.`
-    : `An image the writer attached (${facts}); its file is missing, so it can't be shown.`;
+  switch (reason) {
+    case 'model-cannot-see':
+      return `An image the writer attached (${facts}); this model can't see images.`;
+    case 'missing':
+      return `An image the writer attached (${facts}); its file is missing, so it can't be shown.`;
+    case 'request-full':
+      return `An image the writer attached earlier (${facts}); it was left out so this request stays within size, so it can't be shown.`;
+  }
 }
 
 /** Why a send that carries an image is refused before dispatch (D9): a closed code the composer can read. */

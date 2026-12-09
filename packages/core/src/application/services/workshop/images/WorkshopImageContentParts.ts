@@ -9,8 +9,11 @@
  * unchanged, so its frame still wraps the picture. A message with no marker
  * is sent as its text.
  *
- * - **The marker is resolved against the room's own ledger** (`imageOf`):
- *   it can only ever mean an image this room was sent.
+ * - **The marker is resolved against the room's own images** (`images`):
+ *   its ledger's, and those riding this send. It can only ever mean an
+ *   image this room was sent.
+ * - **One request carries at most `requestBytes` of images** (P15): the
+ *   newest first; an older one past it is sent as a line.
  * - **Base64 exists only here, on its way into the request;** the retained
  *   message stays a string, and nothing is kept past the run.
  * - **One read per picture per run:** a run's rounds share its reads.
@@ -28,10 +31,20 @@ import { workshopImageModelLine, type WorkshopImageModelLineReason } from '@shar
 
 const LOG = '[WorkshopImageContent]';
 
+/** One image a marker may name, by its artifact. */
+export interface WorkshopRoomImage {
+  artifactId: string;
+  image: WorkshopImageAttachmentMeta;
+}
+
 /** What the resolver reads: the room's images and the window's store. */
 export interface WorkshopImageContentPorts {
-  /** The image a room artifact names, from the room's own ledger. */
-  imageOf(artifactId: string): WorkshopImageAttachmentMeta | undefined;
+  /**
+   * Every image a marker in this run may name, oldest first: the room's sent
+   * images, from its own ledger, then the ones riding this send, whose
+   * artifacts are recorded only when the run completes.
+   */
+  images(): readonly WorkshopRoomImage[];
   /** The window's asset store; absent, every picture reads as missing. */
   readImage?: (asset: string, format: WorkshopImageAttachmentMeta['format']) => Promise<WorkshopImageAssetRead>;
   log?: LogSink;
@@ -58,19 +71,55 @@ export function workshopImageContentResolver(
   return new WorkshopImageContentParts(ports, seesImages === true);
 }
 
+/** Base64's size for `bytes`, as the request carries it. */
+function base64Bytes(bytes: number): number {
+  return Math.ceil(bytes / 3) * 4;
+}
+
+/**
+ * The images one request may carry (P15): the newest first, while their
+ * base64 fits `requestBytes`; an older image past it is sent as a line.
+ */
+export function workshopImagesWithinRequest(images: readonly WorkshopRoomImage[], requestBytes: number): Set<string> {
+  const within = new Set<string>();
+  let total = 0;
+  for (let index = images.length - 1; index >= 0; index -= 1) {
+    total += base64Bytes(images[index].image.bytes);
+    if (total > requestBytes) {
+      break;
+    }
+    within.add(images[index].artifactId);
+  }
+  return within;
+}
+
 class WorkshopImageContentParts implements AgentUserContentResolver {
   private readonly reads = new Map<string, Promise<WorkshopImageAssetRead>>();
   private readonly logged = new Set<string>();
+  /** Read once, at the run's first use, so every round and estimate agrees. */
+  private room: { byId: Map<string, WorkshopImageAttachmentMeta>; within: Set<string> } | undefined;
 
   constructor(private readonly ports: WorkshopImageContentPorts, private readonly seesImages: boolean) {}
+
+  private roomImages(): { byId: Map<string, WorkshopImageAttachmentMeta>; within: Set<string> } {
+    if (!this.room) {
+      const images = this.ports.images();
+      this.room = {
+        byId: new Map(images.map(({ artifactId, image }) => [artifactId, image])),
+        within: workshopImagesWithinRequest(images, PROMPT_BUDGETS.workshopImages.requestBytes)
+      };
+    }
+    return this.room;
+  }
 
   extraTokens(content: string): number {
     if (!this.seesImages || !content.includes('<workshop-image ')) {
       return 0;
     }
+    const { byId, within } = this.roomImages();
     return workshopImageMarkerRefs(content).reduce((total, ref) => {
-      const image = this.ports.imageOf(ref);
-      return image ? total + workshopImageTokenEstimate(image) : total;
+      const image = byId.get(ref);
+      return image && within.has(ref) ? total + workshopImageTokenEstimate(image) : total;
     }, 0);
   }
 
@@ -107,12 +156,16 @@ class WorkshopImageContentParts implements AgentUserContentResolver {
   }
 
   private async partFor(ref: string): Promise<AgentContentPart> {
-    const image = this.ports.imageOf(ref);
+    const { byId, within } = this.roomImages();
+    const image = byId.get(ref);
     if (!image) {
       return this.line('unknown-ref');
     }
     if (!this.seesImages) {
       return this.line('model-cannot-see', image);
+    }
+    if (!within.has(ref)) {
+      return this.line('request-full', image);
     }
     const read = this.read(image);
     const result = await read;

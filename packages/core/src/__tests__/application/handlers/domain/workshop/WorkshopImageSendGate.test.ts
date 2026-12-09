@@ -128,6 +128,41 @@ describe('the image gate before dispatch (ADR 2026-12-09 D9)', () => {
   });
 });
 
+describe('the picture riding this send (ADR 2026-12-09 D6, D7)', () => {
+  it('is sent as the picture while the run is in flight, before its artifact is recorded', async () => {
+    await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
+    const h = await room();
+    let during: readonly { type: string }[] | undefined;
+    let recordedDuring: number | undefined;
+    const reply = h.service.startWorkshopPersonaConversation.getMockImplementation();
+    h.service.startWorkshopPersonaConversation.mockImplementationOnce(async (input, options) => {
+      // What the client would build at dispatch: the room has not recorded this message's artifacts yet.
+      recordedDuring = h.session.readRoomImageArtifacts().length;
+      during = await options.userContent!.parts(input.message);
+      return reply!(input, options);
+    });
+    await h.send();
+    expect(recordedDuring).toBe(0);
+    expect(during!.filter((part) => part.type === 'image')).toHaveLength(1);
+    expect(h.session.readRoomImageArtifacts().map(({ artifactId }) => artifactId)).toEqual([h.attachmentId]);
+  });
+});
+
+describe('a run that carries no staged attachments (ADR 2026-12-09 P15)', () => {
+  it('never counts the staged images, so they take nothing from the request\'s bytes', async () => {
+    await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
+    const h = await room();
+    await h.runProse();
+    // The image is still staged: the tool run's synthesis does not carry it.
+    expect(h.session.collectMessageAttachments()).toHaveLength(1);
+    const [, , synthesis] = h.service.continueConversation.mock.calls.find(([conversationId]) => conversationId !== 'tool-conv')
+      ?? [undefined, undefined, h.service.startWorkshopPersonaConversation.mock.calls.at(-1)![1]];
+    const marker = `<workshop-image ref="${h.attachmentId}"/>`;
+    expect(synthesis!.userContent!.extraTokens(marker)).toBe(0);
+    expect(await synthesis!.userContent!.parts(marker)).toEqual([{ type: 'text', text: 'An image the writer attached; it can\'t be shown.' }]);
+  });
+});
+
 describe('every run over a persona\'s conversation carries the resolver (ADR 2026-12-09 D7)', () => {
   it('passes it to the host\'s start and continuation, a guest\'s start and continuation, and a tool run\'s synthesis', async () => {
     await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });

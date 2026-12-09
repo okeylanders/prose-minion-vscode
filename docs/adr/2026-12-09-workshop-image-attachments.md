@@ -26,7 +26,7 @@ The writer attaches an image to a Workshop message, and a persona whose model ca
 | P12 | A message sent straight to an analysis tool | Refused while it carries an image | D9 | The ADR's choice |
 | P13 | Attachment slots | An image takes one of the message's 7; at most 4 are images. Changes design-notes point 6 | D2 | The ADR's choice |
 | P14 | An image-only bubble | Today's "Shared N attachments". Changes design C18; frames 6 and 7 are redrawn | D11 | The ADR's choice |
-| P15 | A ceiling on one request's image bytes | Open; measured in slice 2 | Open points | Open |
+| P15 | A ceiling on one request's image bytes | 32 MiB of base64, newest images first; measured in slice 2 | Open points | Measured (slice 2) |
 
 ## Context
 
@@ -71,7 +71,8 @@ The writer attaches an image to a Workshop message, and a persona whose model ca
 | `longEdge` | 1,568 | Pixels; a longer edge is scaled to it (Q3) |
 | `thumbnailEdge` | 256 | Pixels |
 | `thumbnailBytes` | 32 KiB | The thumbnail as stored |
-| `tokensPerImage` | 1,600 | The estimate's ceiling (D7) |
+| `tokensPerImage` | 3,300 | The estimate's ceiling (D7); 1,600 until P15's measurement |
+| `requestBytes` | 32 MiB | The images one request carries, as base64 (P15) |
 
 - **An image is an attachment** (P13). It takes one of the message's `workshopThreadArtifacts.itemsPerMessage` (7) slots, and at most `perMessage` of a message's attachments are images. One tray, one cap: the picker's "n of 7 remaining slots" and Selected Text's room check stay true without a second count.
 - **The conversation's count** is the image artifacts in the full ledger plus the images staged. It is derived, never stored: a Rewind lowers it, a Branch carries it.
@@ -230,6 +231,9 @@ The design decides the look; these are the rules under it.
 ## Open points
 
 - **A ceiling on one request's image bytes (P15).** Twenty re-encoded images are usually 5 to 20 MB, more as base64. Slice 2 measures a full conversation against OpenRouter. If a ceiling is needed it is one more key in D2 (lean: 32 MiB), with the oldest images past it sent as a host line and the composer's note saying so.
+  - **Measured (slice 2, 2026-12-09).** Twenty 1568×1045 JPEGs from Chromium's canvas at quality 0.9 (9.5 MB, 12.6 MB as base64), each in its frame, in one request to `anthropic/claude-haiku-5.5` through OpenRouter: HTTP 200 in 5.8 s, all twenty counted, 43,898 prompt tokens (about 2,195 an image).
+  - **The ceiling is taken:** `requestBytes` (32 MiB of base64) in D2. The bounds allow far more (twenty unscaled GIFs of 10 MB), so the newest images within it are sent and an older one is sent as a host line ("…left out so this request stays within size…"). The composer's note saying so is slice 3's.
+  - **The estimate's cap moves:** `tokensPerImage` 1,600 under-counted the measured 2,195; it is now 3,300, at the long edge's square, so `ceil(width × height / 750)` stands uncut for any image within `longEdge` (2,185 for this size).
 - **Typed arrays over `postMessage`** (D3): confirmed in the Development Host in slice 3. The fallback is base64 in the same message, at a third more bytes.
 - **A drag from VS Code's Explorer** may need Shift held. A live-pass check; help says what is found.
 

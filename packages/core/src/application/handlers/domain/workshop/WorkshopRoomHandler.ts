@@ -56,7 +56,7 @@ import { projectContextSource } from '@orchestration/ContextSourceRecord';
 import { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { cloneWorkshopImageMeta } from '@/application/services/workshop/WorkshopImageAttachment';
-import { workshopImageContentResolver } from '@/application/services/workshop/images/WorkshopImageContentParts';
+import { workshopImageContentResolver, type WorkshopRoomImage } from '@/application/services/workshop/images/WorkshopImageContentParts';
 import {
   workshopImageSendRefusal,
   workshopStagedImagesRefusal,
@@ -707,13 +707,17 @@ export class WorkshopRoomHandler {
       return;
     }
     // A staged image whose file no longer reads refuses its own send (ADR 2026-12-09 D9), before the room check below.
-    const missingImage = await workshopStagedImagesRefusal(this.stagedImages(), this.imageAssets && ((asset, format) => this.imageAssets!.read(asset, format)));
-    if (this.disposed) {
-      return;
-    }
-    if (missingImage) {
-      this.refuseImageSend(missingImage, !!message.payload.submissionId, imagesRefused, restoreOnRefusal);
-      return;
+    // Only a send that carries an image waits for it: any other keeps its timing.
+    const stagedImages = this.stagedImages();
+    if (stagedImages.length > 0) {
+      const missingImage = await workshopStagedImagesRefusal(stagedImages, this.imageAssets && ((asset, format) => this.imageAssets!.read(asset, format)));
+      if (this.disposed) {
+        return;
+      }
+      if (missingImage) {
+        this.refuseImageSend(missingImage, !!message.payload.submissionId, imagesRefused, restoreOnRefusal);
+        return;
+      }
     }
 
     if (this.sessionPersistence.isSessionOperationPending()
@@ -1360,13 +1364,14 @@ export class WorkshopRoomHandler {
     }
 
     const roomReader = targetPlan.participantOwner;
-    const model = roomReader ? this.admitPersonaModel('workshop.send_message', !!executeOptions?.onModelRefused) : undefined;
+    const carriesStaged = !!executeOptions?.includeMessageAttachments;
+    const model = roomReader ? this.admitPersonaModel('workshop.send_message', !!executeOptions?.onModelRefused, carriesStaged) : undefined;
     if (roomReader && model === undefined) {
       executeOptions?.onModelRefused?.();
       return { committed: false, refusalReason: 'model-unavailable' };
     }
     // The model gate (ADR 2026-12-09 D9): unknown means no; a tool reads text only. Nothing is consumed.
-    const sendImages = executeOptions?.includeMessageAttachments ? this.stagedImages() : [];
+    const sendImages = carriesStaged ? this.stagedImages() : [];
     const imageRefusal = workshopImageSendRefusal(sendImages, this.imageRecipient(model, targetPlan.toolId, personaId));
     if (imageRefusal) {
       if (executeOptions?.onImagesRefused) {
@@ -1450,7 +1455,7 @@ export class WorkshopRoomHandler {
     const retry = directedRun?.trailerRetry;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
       [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model?.model,
-      model && this.imageContentFor(model.model)));
+      model && this.imageContentFor(model.model, carriesStaged)));
     if (delivery && resultsFrame === undefined) {
       // Not even its summary fits: nothing is recorded or sent, and the results stay with their card (PR #296 F4).
       return { committed: false, refusalReason: 'results-do-not-fit' };
@@ -1520,7 +1525,7 @@ export class WorkshopRoomHandler {
       reactions: reactionPlan?.frame, behavior: conversationId ? personaBehaviorFrames : undefined });
     // The pictures this message sends (ADR 2026-12-09 D7): their estimate, under its own piece.
     if (contextTally && model) {
-      contextTally.addTokens('room.images', this.imageContentFor(model.model).extraTokens(modelMessage));
+      contextTally.addTokens('room.images', this.imageContentFor(model.model, carriesStaged).extraTokens(modelMessage));
     }
     if (roomReader && reactionPlan) {
       stageWorkshopReactionDelivery(this.session, requestId, roomReader, reactionPlan, this.logLine);
@@ -2033,7 +2038,7 @@ export class WorkshopRoomHandler {
     return resolveWorkshopEffectiveModel(this.session.getPinnedModel(), id, this.readModelPreferences(id));
   }
 
-  private admitPersonaModel(source: ErrorSource, composerSend = false): WorkshopPersonaAdmission | undefined {
+  private admitPersonaModel(source: ErrorSource, composerSend = false, carriesStaged = false): WorkshopPersonaAdmission | undefined {
     const pin = this.session.getPinnedModel();
     const setting = this.readSettingModel();
     const saved = this.readModelPreferences(setting);
@@ -2050,16 +2055,33 @@ export class WorkshopRoomHandler {
       return undefined;
     }
     return workshopPersonaAdmission(modelId, pin !== undefined, pin ?? saved, this.prepareModel?.(modelId),
-      (admitted) => this.imageContentFor(admitted));
+      (admitted) => this.imageContentFor(admitted, carriesStaged));
   }
 
   /** What a persona run's messages are sent as for `model` (ADR 2026-12-09 D7): each image marker as the picture or a line. */
-  private imageContentFor(model: string): AgentUserContentResolver {
+  private imageContentFor(model: string, carriesStaged = false): AgentUserContentResolver {
     return workshopImageContentResolver({
-      imageOf: (artifactId) => this.session.readRoomImageArtifact(artifactId),
+      images: () => this.roomImagesForRun(carriesStaged),
       ...(this.imageAssets && { readImage: (asset, format) => this.imageAssets!.read(asset, format) }),
       log: this.outputChannel
     }, OpenRouterModels.getCachedSeesImages(model));
+  }
+
+  /**
+   * Every image a run's markers may name, oldest first: the room's sent images, then, for a send that carries the
+   * staged attachments, those images, whose artifacts are recorded only once its run completes (ADR 2026-12-09 D6).
+   * A run that carries none never counts them against the request's bytes.
+   */
+  private roomImagesForRun(carriesStaged: boolean): WorkshopRoomImage[] {
+    const sent = this.session.readRoomImageArtifacts();
+    if (!carriesStaged) {
+      return sent;
+    }
+    const staged = this.session.collectMessageAttachments()
+      .flatMap((attachment) => attachment.image && !sent.some((image) => image.artifactId === attachment.id)
+        ? [{ artifactId: attachment.id, image: attachment.image }]
+        : []);
+    return [...sent, ...staged];
   }
 
   /** The images staged for the next send (ADR 2026-12-09 D1). */
@@ -2114,7 +2136,8 @@ export class WorkshopRoomHandler {
       void this.prepareModel?.(effectiveModel.modelId);
       if (effectiveModel.settingModelId !== effectiveModel.modelId) void this.prepareModel?.(effectiveModel.settingModelId);
     }
-    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService, effectiveModel.modelId, effectiveModel.serviceTier);
+    session.contextBudget = projectWorkshopContextBudget(this.session, this.assistantToolService, effectiveModel.modelId, effectiveModel.serviceTier,
+      this.imageContentFor(effectiveModel.modelId));
     const availability = this.sessionPersistence.availability();
     const message: WorkshopSessionStateMessage = {
       type: MessageType.WORKSHOP_SESSION_STATE,
