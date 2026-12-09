@@ -76,7 +76,7 @@ A reply that writes a block while the setting is off (the writer asked for one) 
 
 Okey: build the drawings flag so other sets of tool instructions can be made optional later, by adding an entry, not a second path. This amends D4 (the row, the prompt and the rebuild are as D4 says; their home changes).
 
-- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS` (`shared/constants/workshopOptionalInstructions.ts`). Each entry has an id, a label (the row's name and the sections' name), a description, its default, the prompt files it adds while on (`onPaths`), the one-line file kept while off (`offPath`), and its help section. Drawings is the only entry in 2.19.
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS` (`shared/constants/workshopOptionalInstructions.ts`). Each entry has an id, a label (the row's name and the sections' name), a description, its default, the prompt files it adds while on (`onPaths`), the one-line file kept while off (`offPath`), and its help section. Drawings was the first entry; Next Prompt is the second (D9).
 - **Settings share a prefix:** one boolean per entry, `proseMinion.workshop.instructions.<id>` (drawings: `workshop.instructions.drawings`, replacing D4's `workshop.drawings`). The entry's `default` is the only default; the manifest repeats it. `UPDATE_SETTING` accepts a key the table names, booleans only.
 - **One reader each, no per-tool branch:**
   - the prompt assembly appends `workshopOptionalInstructionPaths(states)` for host and guest, in table order;
@@ -86,6 +86,19 @@ Okey: build the drawings flag so other sets of tool instructions can be made opt
 - **Off keeps one line** naming the row (Conversation settings → Advanced → label), so a persona can ask the writer to turn it on.
 - **Measured** as Tool-use instructions, each section named by its entry's label ("Drawings in replies", "Drawings in replies (off)"). The breakdown's parts stay the closed list they are.
 - **`optionalInstructionsSync.test.ts`** holds every entry to the manifest, its prompt files, its off line, its help mapping, the assembly, the breakdown and its row.
+
+### D9. Amendment (Okey, 2026-12-09): Next Prompt is the table's second entry
+
+Okey: fold #75's suggestion setting into `WORKSHOP_OPTIONAL_INSTRUCTIONS` once lanes A–E merged ([the #45 note's D9](../../.todo/features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09); [epic](../../.todo/epics/epic-workshop-optional-instructions-d9-2026-12-09/README.md)). The point is to prove D8's "just an entry": what #75 needs goes into the table or reads it, never into a branch of its own. This also amends [ADR 2026-12-04's 2026-12-09 addendum](2026-12-04-workshop-trailer-repair.md#n13-amendment-2026-12-09-the-setting-is-an-optional-instruction-set) (N3).
+
+- **The entry.** id `nextPrompt`, label **Next prompt suggestions**, default **on** (R5), `onPaths` `workshop-personas/next-prompt.md` (unchanged), `offPath` `workshop-personas/next-prompt-off.md`, help section `workshop#suggested-next-messages`. Drawings stays first, so the assembled order is what it was.
+- **The key moves** to `proseMinion.workshop.instructions.nextPrompt`, with **no migration**: Next Prompt first ships in 2.19, so no released build holds the old key. `proseMinion.workshop.nextPrompt.suggestions` leaves the manifest and the code. (A lean Okey may overturn; a rename migration would be one entry in `renamedSettingMigration.ts`.)
+- **Off gains the table's one line:** that suggestions exist and where to turn them on. Before, off added nothing.
+- **The row moves** to Conversation settings → Advanced, drawn by the table's one row component, beside Drawings. #75 had no row of its own (the VS Code setting only), so nothing is removed from another tab.
+- **Read like any value of the table, not a type of its own.** The coercion reads only a boolean; anything else is the entry's default, so "only an explicit `false` is off" holds by the default alone.
+- **The four hand-written seams go:** `WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING` and its coercion; `AssistantToolService.setWorkshopNextPromptGrammar` and its wiring in `extension.ts`; `options.nextPrompt` and the hand-listed path in the assembly, the tool-use set and the breakdown's names; the `nextPrompt` grammar in `WorkshopPromptedGrammars` and the watcher's own key. The table's readers (the assembly, the prompted grammars, the watcher's walk, the session state, the Advanced row) cover each.
+- **What still reads the state** is #75's own behavior, not its instruction: completion drops a stray frame as `off`, and the webview view leaves the ghost out (N3, N6). Both read `optionalInstructions().nextPrompt`, the table's state, never a setting key.
+- **The table did not need to grow.** Every field #75 needs (a default, on files, an off line, a help section, a label for the row and the breakdown) was there. A future entry that needs more extends the table generally, with its sync test.
 
 ## Consequences
 
