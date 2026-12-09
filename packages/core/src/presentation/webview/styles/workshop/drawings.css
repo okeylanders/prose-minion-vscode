@@ -1,0 +1,35 @@
+/*
+ * A persona's drawing in a settled reply (ADR 2026-12-09 D1, D2). The picture
+ * sits on a paper card in both themes: a model draws for a light page, so a
+ * transparent drawing stays legible in the warm dark. Scaled down to the
+ * bubble, never up past its own size. A block not drawn is the code it was,
+ * with the host's line under it. Mirrored verbatim into the HTML export.
+ */
+
+[data-pm-surface="workshop"] .pm-ws-drawing {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid var(--pm-border-soft);
+  border-radius: var(--pm-r-tile);
+  background: #fbf8f2;
+}
+[data-pm-surface="workshop"] .pm-ws-drawing img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+[data-pm-surface="workshop"] .pm-ws-drawing-fallback {
+  margin: 10px 0;
+}
+[data-pm-surface="workshop"] .pm-ws-drawing-note {
+  margin: 4px 0 0;
+  color: var(--pm-muted);
+  font: 11.5px/1.45 var(--pm-sans);
+}
+[data-pm-surface="workshop"] .pm-ws-drawing-pending {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

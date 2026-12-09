@@ -251,6 +251,24 @@ export interface PromptBudgets {
     sectionCharacters: number;
   }>;
   /**
+   * Drawings in persona replies (ADR 2026-12-09 D2): the largest ` ```svg `
+   * block drawn, in UTF-8 bytes (`drawings.md` states it in KB, held by a
+   * sync test), and the longest alt text taken from its `<title>`.
+   */
+  readonly workshopDrawings: Readonly<{
+    svgBytes: number;
+    altCharacters: number;
+    /** The longest ` ```mermaid ` block drawn, in characters (D7; stated in `drawings.md`). */
+    mermaidCharacters: number;
+    /** The largest SVG Mermaid may hand back to the sanitizer (its own styles included), in UTF-8 bytes. */
+    mermaidSvgBytes: number;
+    /** How many diagrams one HTML export asks the webview to render, and how long it waits (D7). */
+    exportDiagrams: number;
+    exportWaitMs: number;
+    /** How long one diagram may render before it falls back to its code block, in the bubble or for the export. */
+    renderWaitMs: number;
+  }>;
+  /**
    * Workshop message reactions (ADR 2026-11-07 D9). `perSession` is the
    * codec's bound on stored entries; the ledger refuses an add past it.
    * Delivery (D4, D6): a `<workshop-reactions>` frame lists at most
@@ -1113,6 +1131,15 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     readSections: 3,
     sectionIdCharacters: 100,
     sectionCharacters: 6_000
+  },
+  workshopDrawings: {
+    svgBytes: 32 * 1024,
+    altCharacters: 120,
+    mermaidCharacters: 6_000,
+    mermaidSvgBytes: 512 * 1024,
+    exportDiagrams: 40,
+    exportWaitMs: 20_000,
+    renderWaitMs: 8_000
   },
   workshopReactions: {
     // Generous: 19 writer reactions on each of a few hundred replies, plus the personas'.

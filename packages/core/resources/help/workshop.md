@@ -66,13 +66,21 @@ A tool run posts its report to the room. To ask about that report privately, sel
 
 ## Conversation settings
 
-Open Conversation settings in the Workshop. **Behavior** sets durable preferences for interaction, expression, relational depth, carrying cues through a session and proactive help. **About you** holds an optional global profile with your preferred address and bio for personas. **Pinned context** sets the project template for new conversations. **Memory** controls whether to use project notes, suggestion frequency, the starting list size and helper drafts. **Advanced** includes **Allow live web research**. Optional web research can share active conversation context with OpenRouter and search providers. Set the web research option for the window if a persona needs current web sources.
+Open Conversation settings in the Workshop. **Behavior** sets durable preferences for interaction, expression, relational depth, carrying cues through a session and proactive help. **About you** holds an optional global profile with your preferred address and bio for personas. **Pinned context** sets the project template for new conversations. **Memory** controls whether to use project notes, suggestion frequency, the starting list size and helper drafts. **Advanced** includes **Allow live web research** and **Drawings in replies**. Optional web research can share active conversation context with OpenRouter and search providers. Set the web research option for the window if a persona needs current web sources.
 
 You can react to a message with an emoji. The reply's author hears about your reaction with your next message. A persona can occasionally react to a writer's message. Turn off Workshop persona reactions to disable those responses. Adding a reaction alone makes no model call.
 
 A persona may answer distinct points in separate bubbles. The expression level affects how often it does this. React to an individual bubble to let the persona know which part your reaction was about. Copy, Save, Bookmark, Rewind and Branch use the whole reply. Transcript exports keep its parts together as one reply.
 
 Your preferred address labels your own messages and exports, including earlier turns. Changing it updates the display across Workshop. Turn off About you to keep that profile out of persona prompts while still seeing your name.
+
+## Drawings in replies
+
+A persona can draw in its reply when a picture explains better than prose. For structure, such as plot beats, who knows what, a sequence of scenes or a timeline, it writes a diagram, and Prose Minion lays it out. Flowcharts and sequence, state, timeline, mind map, quadrant and journey diagrams draw. For a curve, an arc or a sketch, it draws a small SVG picture. Either shows on a light card in the bubble once the reply finishes.
+
+Prose Minion removes anything in a drawing that could run or load, such as scripts, links, images and fonts, and shows what's left as a picture. A drawing that is too large, can't be read, or is another kind of diagram shows as its code, with a note saying why. Images written in Markdown never show.
+
+Drawings are off by default. Turn them on under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens, and their instructions take room in each persona's context. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and the Markdown and JSON exports keep a drawing as its code. The HTML export draws it as a picture; the Workshop tab must be open while it exports for diagrams to draw, and a diagram it couldn't draw stays code.
 
 ## Excerpts and message attachments
 

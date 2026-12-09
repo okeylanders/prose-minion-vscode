@@ -84,6 +84,8 @@ import { useWorkshopPinnedPills } from '@hooks/domain/workshop/controllers/useWo
 import { workshopPinnedContextPanelProps } from '@components/workshop/settings/WorkshopPinnedContextSettingsPanel';
 import { workshopMemoryTabInputOf } from '@hooks/domain/workshop/memory/workshopMemoryListingInputs';
 import { useWorkshopMemorySuggestions } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
+import { useWorkshopOptionalInstructions } from '@hooks/domain/workshop/useWorkshopOptionalInstructions';
+import { useWorkshopExportDiagrams } from '@hooks/domain/workshop/useWorkshopExportDiagrams';
 import type { WorkshopTurnMemoryControls } from '@components/workshop/memory/WorkshopTurnMemory';
 import { workshopAutoSavedMemories } from '@hooks/domain/workshop/memory/workshopMemoryAutoReceipts';
 import { WorkshopMemorySheet } from '@components/workshop/memory/WorkshopMemorySheet';
@@ -243,6 +245,7 @@ import './styles/workshop/pinnedContext.css';
 import './styles/workshop/reactions.css';
 import './styles/workshop/editOffers.css';
 import './styles/workshop/trailerWarning.css';
+import './styles/workshop/drawings.css';
 import './components/workshop/widgets/gesturePlayground/gesturePlayground.css';
 import './components/workshop/widgets/lexicalGravity/lexicalGravity.css';
 import './components/workshop/widgets/creativeVariations/creativeVariations.css';
@@ -386,6 +389,8 @@ export const WorkshopApp: React.FC = () => {
   const find = useWorkshopFind(workshop.sessionReady ? workshop.roomRevision : undefined, cancelFindMove);
   const memoryManager = useWorkshopMemoryManager();
   const memorySuggestions = useWorkshopMemorySuggestions();
+  const optionalInstructions = useWorkshopOptionalInstructions();
+  const exportDiagrams = useWorkshopExportDiagrams();
   const pinnedContext = useWorkshopPinnedContext({ attachments: workshop.contextAttachments, running: workshop.isRunning || workshop.wizardRunning });
   const pinnedPills = useWorkshopPinnedPills({ ...(pinnedContext.answer ? { answer: pinnedContext.answer } : {}), attachments: workshop.contextAttachments, room: workshop.roomRevision, pinnableIds: pinnedContext.view.pinAttached.ids, pending: pinnedContext.pending, pinAttachments: pinnedContext.pinAttachments });
   // Whether the Memory tab's explainer shows is this viewer's choice too.
@@ -599,6 +604,8 @@ export const WorkshopApp: React.FC = () => {
     projectMemory,
     memoryManager,
     memorySuggestions,
+    optionalInstructions,
+    exportDiagrams,
     pinnedContext,
     fileEdits,
     editOffers,
@@ -2222,6 +2229,8 @@ export const WorkshopApp: React.FC = () => {
         memory={workshopMemoryTabInputOf(memoryManager.listing)}
         memorySuggestions={memorySuggestions.level}
         onSelectMemorySuggestions={memorySuggestions.setLevel}
+        optionalInstructions={optionalInstructions.states}
+        onSelectOptionalInstruction={optionalInstructions.setEnabled}
         helperDrafts={projectMemory.helperDraftsEnabled}
         onSelectHelperDrafts={projectMemory.setHelperDrafts}
         onSelectMemoryListSize={memoryManager.setListSize}

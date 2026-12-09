@@ -79,6 +79,8 @@ import { MessageHandlerMap, useMessageRouter } from '@hooks/useMessageRouter';
 import type { UseWorkshopProjectMemoryReturn } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import type { UseWorkshopMemoryManagerReturn } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
+import type { UseWorkshopOptionalInstructionsReturn } from '@hooks/domain/workshop/useWorkshopOptionalInstructions';
+import type { UseWorkshopExportDiagramsReturn } from '@hooks/domain/workshop/useWorkshopExportDiagrams';
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
@@ -118,6 +120,10 @@ export interface WorkshopAppMessageRouterDeps {
     & Partial<Pick<UseWorkshopMemoryManagerReturn, 'noteListSizeSetting'>>;
   /** How readily personas suggest notes, heard with each session state (Round Two item B); absent reads as none. */
   memorySuggestions?: Pick<UseWorkshopMemorySuggestionsReturn, 'handleSessionState'>;
+  /** The optional instruction sets, heard with each session state (ADR 2026-12-09 D8); absent reads as none. */
+  optionalInstructions?: Pick<UseWorkshopOptionalInstructionsReturn, 'handleSessionState'>;
+  /** The HTML export's diagrams, rendered here on the host's request (ADR 2026-12-09 D7); absent reads as none. */
+  exportDiagrams?: Pick<UseWorkshopExportDiagramsReturn, 'handleRequest'>;
   /** The Pinned context tab's list (Pinned Context Slice 3). */
   pinnedContext: Pick<UseWorkshopPinnedContextReturn, 'handlePinnedContext'>;
   /** A suggested file edit's answers (Persona File Edits Slice 4b); absent reads as none. */
@@ -176,6 +182,8 @@ export function buildWorkshopAppMessageRoutes(
     projectMemory,
     memoryManager,
     memorySuggestions,
+    optionalInstructions,
+    exportDiagrams,
     pinnedContext,
     fileEdits,
     editOffers,
@@ -217,11 +225,13 @@ export function buildWorkshopAppMessageRoutes(
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
+      optionalInstructions?.handleSessionState(message);
       editOffers?.noteSessionState();
       find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);
       searched?.handleSessionState(message);
     },
+    ...(exportDiagrams ? { [MessageType.WORKSHOP_EXPORT_DIAGRAMS_REQUEST]: exportDiagrams.handleRequest } : {}),
     [MessageType.WORKSHOP_TURN]: (message) => {
       roomSearch?.handleTurn(message);
       workshopRoom.handleTurn(message);

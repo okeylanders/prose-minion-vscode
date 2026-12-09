@@ -48,6 +48,7 @@ import {
 } from '@shared/constants/workshopPersonas';
 import type { WorkshopConversationBehavior, WorkshopWriterProfile } from '@messages';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_OPTIONAL_INSTRUCTIONS, type WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import { buildWorkshopWriterProfileFrame } from '@/utils/workshopWriterProfile';
 
 /** The two lines the system prompt shows as (D1, D4). */
@@ -87,7 +88,9 @@ export const WORKSHOP_TOOL_USE_PROMPT_PATHS: ReadonlySet<string> = new Set([
   WORKSHOP_HIGHLIGHTS_PROMPT_PATH,
   WORKSHOP_LOCATIONS_CAPABILITY_PROMPT_PATH,
   WORKSHOP_PROBLEMS_CAPABILITY_PROMPT_PATH,
-  WORKSHOP_NEXT_PROMPT_PROMPT_PATH
+  WORKSHOP_NEXT_PROMPT_PROMPT_PATH,
+  // Every optional instruction set's files, on and off (ADR 2026-12-09 D8).
+  ...WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) => [...entry.onPaths, entry.offPath])
 ]);
 
 const capitalized = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
@@ -125,6 +128,11 @@ const NAMED_PATHS: ReadonlyMap<string, string> = new Map<string, string>([
   [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, 'Persona reactions'],
   [WORKSHOP_REPLY_SPLIT_PROMPT_PATH, 'Split replies'],
   [WORKSHOP_NEXT_PROMPT_PROMPT_PATH, 'Next prompt suggestions'],
+  // An optional instruction set's sections carry its row's name (ADR 2026-12-09 D8).
+  ...WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) => [
+    ...entry.onPaths.map((path) => [path, entry.label] as const),
+    [entry.offPath, `${entry.label} (off)`] as const
+  ]),
   ...keyed(WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS, 'Reaction frequency')
 ]);
 
@@ -153,6 +161,8 @@ export interface WorkshopPersonaSystemPromptInput {
     memorySuggestions: WorkshopMemorySuggestionLevel;
     fileEdits: boolean;
     personaReactions: boolean;
+    /** Each optional instruction set's state (ADR 2026-12-09 D8); an absent id is the entry's default. */
+    optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
     nextPrompt: boolean;
   };
   widgetRecommendationInstruction: string;

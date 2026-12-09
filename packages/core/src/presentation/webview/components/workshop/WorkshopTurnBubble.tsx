@@ -23,6 +23,7 @@ import * as React from 'react';
 import { Icon, type IconName } from '@components/shared/Icon';
 import { WorkshopTrailerWarning, type WorkshopTrailerWarningControls } from './trailerWarning/WorkshopTrailerWarning';
 import { MarkdownRenderer } from '@components/shared/MarkdownRenderer';
+import { WORKSHOP_REPLY_FENCED_BLOCKS } from './drawings/workshopReplyFencedBlocks';
 import {
   WorkshopPersonaId,
   WorkshopThreadArtifactWidgetCommit,
@@ -748,7 +749,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       ) : turn.editOfferAnswer ? (
         <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
       ) : (
-        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body pm-ws-find-markdown" />
+        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body pm-ws-find-markdown"
+          fencedBlocks={WORKSHOP_REPLY_FENCED_BLOCKS} />
       )}
     </>
   );
@@ -898,7 +900,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           renderPart={(content, index) => (
             <>
               {index === 0 && replyHead}
-              <MarkdownRenderer content={content} className="pm-ws-turn-body pm-ws-find-markdown" />
+              <MarkdownRenderer content={content} className="pm-ws-turn-body pm-ws-find-markdown"
+                fencedBlocks={WORKSHOP_REPLY_FENCED_BLOCKS} />
               {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} part={index} />}
               {index === parts.length - 1 && replyFoot}
             </>

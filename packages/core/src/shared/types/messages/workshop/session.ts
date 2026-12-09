@@ -1,3 +1,5 @@
+import type { WorkshopDrawingRefusal } from '@shared/utils/workshopDrawingPolicy';
+import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { WorkshopPersonaStreamPresentation } from '../streaming';
 /** Workshop session, excerpt, turn, todo, and persistence-facing contracts. */
 
@@ -1074,6 +1076,35 @@ export interface WorkshopExportSessionMessage extends MessageEnvelope<{
   type: MessageType.WORKSHOP_EXPORT_SESSION;
 }
 
+/**
+ * The HTML export's diagrams (ADR 2026-12-09 D7). The host has no layout
+ * engine, so before it writes a styled-HTML export it asks the open Workshop
+ * webview to render the room's ` ```mermaid ` blocks, by request id. The
+ * webview answers each with Mermaid's SVG or a closed reason; the host
+ * sanitizes every SVG again before it draws one. Bounded by
+ * `PROMPT_BUDGETS.workshopDrawings` (`exportDiagrams`, `exportWaitMs`).
+ */
+export interface WorkshopExportDiagramsRequestMessage extends MessageEnvelope<{
+  requestId: string;
+  /** Each diagram's source, distinct, in the order the export meets them. */
+  sources: string[];
+}> {
+  type: MessageType.WORKSHOP_EXPORT_DIAGRAMS_REQUEST;
+}
+
+/** One diagram, as the webview rendered it: Mermaid's SVG (not yet sanitized), or why not. */
+export type WorkshopExportDiagram =
+  | { readonly svg: string }
+  | { readonly reason: WorkshopDrawingRefusal };
+
+export interface WorkshopExportDiagramsResultMessage extends MessageEnvelope<{
+  requestId: string;
+  /** One per source, in the request's order. */
+  diagrams: WorkshopExportDiagram[];
+}> {
+  type: MessageType.WORKSHOP_EXPORT_DIAGRAMS_RESULT;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Extension → webview
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1212,6 +1243,13 @@ export interface WorkshopSessionStatePayload {
    * host always sends it; absent or unknown reads Sparingly, the default.
    */
   memorySuggestions?: WorkshopMemorySuggestionLevel;
+  /**
+   * Which optional instruction sets persona prompts teach
+   * (`proseMinion.workshop.instructions.<id>`, ADR 2026-12-09 D8), global
+   * like the modes. The host always sends every id; an absent one reads as
+   * its entry's default.
+   */
+  optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
   /**
    * The global suggested-file-edits mode (ADR 2026-11-05 D11), outside the
    * session aggregate. The host always sends it; absent reads as the
