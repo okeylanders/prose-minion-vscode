@@ -1227,6 +1227,20 @@ The host writes `<cursor>start/time/id/endTime/endId/version/offset/matchMode/ch
 
 A whole session stays on one page when possible. When its filtered items exceed a fresh page, version and offset resume at its first undisplayed match. If it moves, restart its items with a disclosure, then continue older sessions from its original key. A page counts sessions in the fresh listing that pass the request’s session, persona and match filters and were saved after the initial listing’s newest time and tells the persona to start again for those changes. Displayed positions come from the fresh listing. Only counts and closed outcomes enter the scan log.
 
+## Amendment 2026-12-09 — search and catalog page
+
+Feature #55's rest (SP1, SP4, SP5): `transcript.search` and `transcript.catalog` page by sessions on the to-dos rule. The writer's own session browser search is unchanged (SP2).
+
+**One walk, one cursor.** `WorkshopRecallSessionCursor` holds the walk all three reads share: order a fresh listing's admitted sessions by update time descending, then id; take those not newer than the walk's start and strictly after the cursor's key; count admitted sessions newer than the start as saved since the walk began. To-dos narrow the same walk by their recent boundary and unfinished session. The token is the to-dos form, `start/time/id/endTime/endId/version/offset/matchMode/checksum`, with the end key and the offset empty: neither search nor catalog has a recent boundary or resumes within a session. The checksum signs the call's name and its admitted fields (search: query, session, persona, match; catalog: persona, match), so a token copied into another operation, or beside an edited filter, is refused as `invalid-continuation`. To-dos' tokens sign as before and are unchanged.
+
+**Search.** A saved-only page takes the next `sessionWindow` sessions of the walk and opens them in order until the window or `searchSourceBytes` stops it. The loader's `prefix` read stops at the first session the budget cannot open, so cached sessions past that point wait for the next page instead of breaking the run; the first session of a page is always attempted, so every next call makes progress. The next page starts at the first session the page did not open. Hits stay ranked within the page (SP1), and lineage de-duplication is the page's own: a turn shared with a session on another page can appear on both. The query's all-terms or any-term rule is the page's own and the page says which it used; only `<match>`'s session rule is frozen by the cursor, as for to-dos. The result names its range ("Searched sessions 1–200 of 640 saved, newest first"), the bound that stopped it, sessions saved since the walk began, and ends with the whole next call exactly when older sessions remain.
+
+**Scopes.** `<cursor>` goes with saved-only search; `current` and `all` refuse it (`conflicting-scope`) and keep `<page>`. An `all` search's saved part is the walk's first page. Its last room page, when that walk has more, ends with the saved-only call for older sessions, so a result always prints at most one next call.
+
+**Catalog.** The service returns the walk's next `sessionWindow` rows with their keys. The operation fits complete rows to half the free input window, then writes the cursor after the last row that fit, so a page stopped by space continues from the first row it left out. Rows are numbered by their place in the fresh listing. A page that fits no row is refused as before and writes no cursor.
+
+Card metadata gains `coveredFrom`, `coveredThrough`, `stopReason` and `savedSince` for both. Logs gain the covered range, stop reason and saved-since count; never a query, title, id or match text.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**

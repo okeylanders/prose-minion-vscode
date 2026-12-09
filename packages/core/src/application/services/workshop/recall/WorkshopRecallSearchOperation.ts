@@ -85,12 +85,14 @@ export async function runWorkshopRecallSearch(
       outcome: 'searched',
       sessionCount: bounds.sessionsSearched,
       corpusSessions: bounds.corpusSessions,
+      coveredFrom: result.page.from, coveredThrough: result.page.through, stopReason: result.page.stop,
+      savedSince: result.page.savedSince,
       notSearched,
       matchMode: search.mode ?? 'none',
       matchedHits: search.matchedHits,
       shownHits: search.shownHits,
       ...recallScanCosts(bounds),
-      truncated: search.shownHits < search.matchedHits || notSearched > 0 || bounds.listingTruncated,
+      truncated: search.shownHits < search.matchedHits || notSearched > 0 || result.page.savedSince > 0 || bounds.listingTruncated,
       ...(savedHits.length ? { savedHits } : {}),
       characters: content.length
     }
