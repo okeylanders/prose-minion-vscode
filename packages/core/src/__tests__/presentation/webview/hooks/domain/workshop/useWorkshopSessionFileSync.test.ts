@@ -163,6 +163,27 @@ describe('useWorkshopSessionFileSync', () => {
     expect(result.current.choiceError).toBeUndefined();
   });
 
+  it('never says an earlier room\'s answer under another room\'s banner (PR #445 P3-7)', () => {
+    const { result } = renderHook(() => useWorkshopSessionFileSync({ onReloaded: jest.fn() }));
+    send('removed', 'session-file-sync-2');
+    act(() => result.current.choose('save-again'));
+    // New lands; the new room's banner shows before the old choice's answer comes back.
+    send('changed', 'session-file-sync-3', { roomRevision: 4, recoveryTitle: KEPT });
+    answer(choices()[0].payload.requestId as string, 'room-changed');
+    expect(result.current.banner).toMatchObject({ roomRevision: 4, state: 'changed' });
+    expect(result.current.choiceError).toBeUndefined();
+  });
+
+  it('drops an earlier room\'s words when another room\'s banner shows (PR #445 P3-7)', () => {
+    const { result } = renderHook(() => useWorkshopSessionFileSync({ onReloaded: jest.fn() }));
+    send('removed', 'session-file-sync-2');
+    act(() => result.current.choose('save-again'));
+    answer(choices()[0].payload.requestId as string, 'busy');
+    expect(result.current.choiceError).toBeDefined();
+    send('changed', 'session-file-sync-3', { roomRevision: 4, recoveryTitle: KEPT });
+    expect(result.current.choiceError).toBeUndefined();
+  });
+
   it('sends nothing with no banner up', () => {
     const { result } = renderHook(() => useWorkshopSessionFileSync({ onReloaded: jest.fn() }));
     act(() => result.current.choose('reload'));

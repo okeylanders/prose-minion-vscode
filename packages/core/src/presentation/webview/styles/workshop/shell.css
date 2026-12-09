@@ -3651,6 +3651,10 @@
   margin-top: 2px;
   color: var(--pm-amber);
 }
+/* Always mounted, so a choice's error is announced; empty, it takes no room. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner-error:empty {
+  display: none;
+}
 /* The frame's banner rule gives every direct span flex: 1; the choices keep their own width, at the end. */
 [data-pm-surface="workshop"] .pm-ws-session-file-banner > .pm-ws-session-file-banner-actions {
   display: inline-flex;
@@ -3658,7 +3662,7 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-[data-pm-surface="workshop"] .pm-ws-session-file-banner button:disabled {
+[data-pm-surface="workshop"] .pm-ws-session-file-banner button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.65;
 }

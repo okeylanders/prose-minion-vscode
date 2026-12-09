@@ -2,6 +2,11 @@
  * The banner a tab shows when its session file changed under kept work, or a
  * file it knew is gone (ADR 2026-12-09 D5, D7). It posts nothing: the choice
  * goes through `onChoose`. Drawn in the full tab's banner slot.
+ *
+ * Announced once (PR #445 release review P3-6): only the line is an alert, so
+ * a press's working label never re-announces it; a choice's error goes to a
+ * status region that is always mounted; and a choice in flight leaves its
+ * buttons `aria-disabled`, focusable, so focus stays where it was.
  */
 
 import * as React from 'react';
@@ -29,15 +34,16 @@ export const WorkshopSessionFileBanner: React.FC<WorkshopSessionFileBannerProps>
   return (
     <div
       className="pm-ws-provider-paused pm-ws-session-file-banner"
-      role="alert"
       data-state={banner.state}
       aria-busy={pendingChoice !== undefined}
     >
       <Icon name={banner.state === 'changed' ? 'refresh' : 'alert'} size={14} />
       <span>
-        <strong>{line.lead}</strong>
-        {line.rest ? ` ${line.rest}` : ''}
-        {choiceError ? <span className="pm-ws-session-file-banner-error" role="status">{choiceError}</span> : null}
+        <span role="alert">
+          <strong>{line.lead}</strong>
+          {line.rest ? ` ${line.rest}` : ''}
+        </span>
+        <span className="pm-ws-session-file-banner-error" role="status">{choiceError ?? ''}</span>
       </span>
       <span className="pm-ws-session-file-banner-actions">
         {WORKSHOP_SESSION_FILE_CHOICES[banner.state].map((choice) => {
@@ -46,8 +52,8 @@ export const WorkshopSessionFileBanner: React.FC<WorkshopSessionFileBannerProps>
             <button
               key={choice}
               type="button"
-              disabled={pendingChoice !== undefined}
-              onClick={() => onChoose(choice)}
+              aria-disabled={pendingChoice !== undefined}
+              onClick={() => { if (pendingChoice === undefined) { onChoose(choice); } }}
             >
               {pendingChoice === choice ? labels.working : labels.label}
             </button>

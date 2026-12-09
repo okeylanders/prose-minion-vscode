@@ -77,6 +77,10 @@ export function useWorkshopSessionFileSync(options: {
   optionsRef.current = options;
 
   const showBanner = React.useCallback((next: WorkshopSessionFileBannerView | undefined) => {
+    // Another room's banner: what an earlier room's choice said is not about it (PR #445 release review P3-7).
+    if (next && bannerRef.current && next.roomRevision !== bannerRef.current.roomRevision) {
+      setChoiceError(undefined);
+    }
     bannerRef.current = next;
     setBanner(next);
   }, []);
@@ -141,7 +145,12 @@ export function useWorkshopSessionFileSync(options: {
       optionsRef.current.onChoiceDone?.(owner.choice, owner.banner.recoveryTitle);
       return;
     }
-    setChoiceError(workshopSessionFileChoiceWords(outcome, bannerRef.current ?? owner.banner));
+    const shown = bannerRef.current;
+    // A banner for another room meanwhile: the old room's answer is not said under it (P3-7).
+    if (shown && shown.roomRevision !== owner.banner.roomRevision) {
+      return;
+    }
+    setChoiceError(workshopSessionFileChoiceWords(outcome, shown ?? owner.banner));
   }, []);
 
   useMessageRouter({

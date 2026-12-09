@@ -367,15 +367,27 @@ describe('WorkshopApp', () => {
       payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'changed', recoveryTitle: kept }
     });
 
-    const banner = screen.getByText('This session changed on disk.').closest('[role="alert"]') as HTMLElement;
-    expect(banner.textContent).toContain('This session changed on disk.');
-    expect(banner.textContent).toContain(`Your unsaved changes are kept as “${kept}”.`);
-    fireEvent.click(screen.getByRole('button', { name: 'Save mine as a copy' }));
-    const choice = vscode.postMessage.mock.calls.map(([message]) => message)
-      .find((message) => message.type === MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE);
+    // Only the line is an alert (PR #445 P3-6): the choices and the error region sit outside it.
+    const line = screen.getByText('This session changed on disk.').closest('[role="alert"]') as HTMLElement;
+    expect(line.textContent).toBe(`This session changed on disk. Your unsaved changes are kept as “${kept}”.`);
+    const keepMine = screen.getByRole('button', { name: 'Save mine as a copy' });
+    keepMine.focus();
+    fireEvent.click(keepMine);
+    const choices = () => vscode.postMessage.mock.calls.map(([message]) => message)
+      .filter((message) => message.type === MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE);
+    const choice = choices()[0];
     expect(choice?.payload).toMatchObject({ syncId: 'session-file-sync-2', roomRevision: 1, choice: 'keep-mine' });
-    expect((screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled).toBe(true);
+    // In flight: focusable, aria-disabled, focus kept where it was, and another press sends nothing.
+    const working = screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement;
+    expect(working.getAttribute('aria-disabled')).toBe('true');
+    expect(working.disabled).toBe(false);
+    expect(document.activeElement).toBe(working);
+    expect(screen.getByRole('button', { name: 'Reload' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(choices()).toHaveLength(1);
+    const errorRegion = line.closest('.pm-ws-session-file-banner')!.querySelector('.pm-ws-session-file-banner-error');
+    expect(errorRegion?.getAttribute('role')).toBe('status');
+    expect(errorRegion?.textContent).toBe('');
 
     publish({
       type: MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE_RESULT, source: 'extension.workshop', timestamp: 3,
