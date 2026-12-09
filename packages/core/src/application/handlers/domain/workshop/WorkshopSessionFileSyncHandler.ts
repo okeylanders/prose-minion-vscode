@@ -59,6 +59,8 @@ export interface WorkshopSessionFileSyncHandlerPorts {
   postSessionState(): void;
   /** Closes this room's tab (D7 Close), when the host can. */
   closeRoom?: () => boolean;
+  /** A check that kept the room's or the slot's work as a recovery session says where it went (PR #438 Astra P2-2). */
+  postRecoveryNotices(): void;
 }
 
 export class WorkshopSessionFileSyncHandler {
@@ -131,6 +133,8 @@ export class WorkshopSessionFileSyncHandler {
   }
 
   private settled(outcome: WorkshopSessionFileSyncOutcome): void {
+    // A kept copy is told even when the reload after it rolled back.
+    this.ports.postRecoveryNotices();
     if (outcome === 'reloaded') {
       this.shown = undefined;
       this.ports.postSessionState();

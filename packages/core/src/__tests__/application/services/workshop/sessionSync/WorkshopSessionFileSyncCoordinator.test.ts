@@ -9,11 +9,17 @@
  * - Expected absence is unchanged: a fresh Branch's slot (Astra P2-3).
  * - A tab with unwritten work is dirty and loads nothing; a named file the
  *   tab had read and is now gone is removed.
+ * - A check queued behind a held write, with an autosave queued behind it,
+ *   lets both settle (PR #438 Astra P2-1).
+ * - A slot naming a saved session keeps its own newer work as a recovery
+ *   session before the mirror replaces it, and loads nothing when that keep
+ *   fails (PR #438 Astra P2-2).
  */
 
 import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
 import { scriptedCheckpoint, setupCoordinator, harnessNow } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
+import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 
 const BRANCH_ROOM = '6c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
@@ -32,6 +38,34 @@ async function openedAlice() {
   await room.coordinator.openNamed('alice-session');
   const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
   return { ...room, saved, otherWindow };
+}
+
+/** Writes wait while held, as a slow disk's would. */
+class HeldWriteFileSystem extends MemoryFileSystem {
+  private gate?: Promise<void>;
+  private open?: () => void;
+  hold(): void { this.gate = new Promise((resolve) => { this.open = resolve; }); }
+  release(): void { this.open?.(); this.gate = undefined; }
+  override async writeFile(filePath: string, data: Uint8Array): Promise<void> {
+    await this.gate;
+    return super.writeFile(filePath, data);
+  }
+}
+
+function settlesWithin<T>(work: Promise<T>, milliseconds = 1000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stalled = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('stalled')), milliseconds); });
+  return Promise.race([work, stalled]).finally(() => clearTimeout(timer));
+}
+
+/** Alice's saved session, and the same session with a turn more, as another window's slot would hold it. */
+function aliceAndALaterSlot() {
+  const saved = savedAlice();
+  const scripted = new ScriptedWorkshopRoom().start();
+  scripted.hostMessage('Who is late?');
+  scripted.hostMessage('Why the watch?');
+  const later = { ...scriptedCheckpoint('alice-session', scripted), title: saved.title };
+  return { saved, later };
 }
 
 /** Another writer's edit of a checkpoint: its title moves, so the content is no longer the tab's. */
@@ -124,5 +158,58 @@ describe('the coordinator follows the file its tab follows (ADR 2026-12-09)', ()
 
     await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
     expect(fs.files.has(filePath)).toBe(false);
+  });
+
+  it('lets a check queued behind a held write, and an autosave queued behind the check, both settle (Astra P2-1)', async () => {
+    const fs = new HeldWriteFileSystem();
+    const room = setupCoordinator({ fileSystem: fs });
+    await room.coordinator.initialize();
+    fs.hold();
+    room.session.setExcerpt({ text: 'Alice followed the rabbit.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    const check = room.coordinator.syncFollowedSessionFile();
+    room.session.setExcerpt({ text: 'Alice fell a long way.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    fs.release();
+
+    await expect(settlesWithin(check)).resolves.toBe('unchanged');
+    await settlesWithin(room.coordinator.flush());
+    expect((await room.store.readCurrent())!.workshop.excerpt?.text).toBe('Alice fell a long way.');
+  });
+
+  it('keeps a slot\'s newer work as a recovery session before mirroring its saved session over it (Astra P2-2)', async () => {
+    const room = setupCoordinator();
+    const { saved, later } = aliceAndALaterSlot();
+    await room.store.saveNamed(saved);
+    await room.coordinator.initialize();
+    await room.coordinator.flush();
+    const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
+    await otherWindow.readCurrent();
+    await otherWindow.writeCurrent(later);
+
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('reloaded');
+    expect(room.coordinator.openRoomIdentity().sessionId).toBe('alice-session');
+    expect(room.session.exportCommittedState().turns).toHaveLength(saved.workshop.turns.length);
+    const kept = (await room.store.list()).sessions.find((row) => row.title === `${saved.title} (local recovery)`);
+    expect(kept).toBeDefined();
+    expect((await room.store.readNamed(kept!.sessionId))!.workshop.turns).toHaveLength(later.workshop.turns.length);
+    expect(room.coordinator.consumeRecoveryNotices().map((notice) => notice.code)).toEqual(['local-session-preserved']);
+  });
+
+  it('loads nothing, and leaves the slot as written, when that keep fails (Astra P2-2)', async () => {
+    const room = setupCoordinator();
+    const { saved, later } = aliceAndALaterSlot();
+    await room.store.saveNamed(saved);
+    await room.coordinator.initialize();
+    await room.coordinator.flush();
+    const before = room.coordinator.openRoomIdentity().sessionId;
+    const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
+    await otherWindow.readCurrent();
+    await otherWindow.writeCurrent(later);
+    jest.spyOn(room.store, 'saveNamed').mockRejectedValueOnce(new Error('EIO'));
+
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('failed');
+    expect(room.coordinator.openRoomIdentity().sessionId).toBe(before);
+    expect((await otherWindow.readCurrent())!.workshop.turns).toHaveLength(later.workshop.turns.length);
   });
 });

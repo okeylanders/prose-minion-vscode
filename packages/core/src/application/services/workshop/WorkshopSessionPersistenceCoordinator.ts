@@ -1101,6 +1101,8 @@ export class WorkshopSessionPersistenceCoordinator {
    * #72 D3–D7: read the followed file once this room's own writes have drained, on the session-operation
    * queue, so the room's own write never reads as a change. A clean room loads what is on disk; a dirty one
    * keeps its work in its recovery session first and raises the banner; a known file gone raises its banner.
+   * The queue already waits for the writes queued before it; a write queued after waits for this check, so
+   * nothing here waits on the live write queue (PR #438 Astra P2-1: each would wait on the other).
    */
   syncFollowedSessionFile(beforeReload: () => void = () => undefined): Promise<WorkshopSessionFileSyncOutcome> {
     return this.serializeNamedOperation(() => this.syncFollowedSessionFileNow(beforeReload));
@@ -1112,7 +1114,6 @@ export class WorkshopSessionPersistenceCoordinator {
    */
   resolveSessionFileBanner(choice: WorkshopSessionFileSyncChoice, beforeReload: () => void = () => undefined): Promise<WorkshopSessionFileSyncChoiceOutcome> {
     return this.serializeNamedOperation(async () => {
-      await this.autosaveQueue;
       const banner = this.fileBanner;
       if (!banner || (banner.state === 'changed') !== (choice === 'reload' || choice === 'keep-mine')) { return 'stale'; }
       try {
@@ -1130,7 +1131,6 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   private async syncFollowedSessionFileNow(beforeReload: () => void, force = false): Promise<WorkshopSessionFileSyncOutcome> {
-    await this.autosaveQueue;
     if (!this.initialized || !this.store.availability().available || this.workspaceChangedSinceLoad()) { return 'unavailable'; }
     let outcome: WorkshopSessionFileSyncOutcome;
     try {
@@ -1198,6 +1198,11 @@ export class WorkshopSessionPersistenceCoordinator {
     const named = await this.readNamedCheckpoint(incoming.session.sessionId).catch(() => undefined);
     if (named) {
       if (this.isNamedSessionOwnedElsewhere(named.session.sessionId)) { return 'owned-elsewhere'; }
+      // Activation's rule: a slot holding work its named file lacks is kept as a recovery session before the
+      // mirror replaces it; a keep that fails loads nothing (PR #438 Astra P2-2).
+      if (!isCleanRollingCheckpoint(incoming.session)) {
+        await this.preserveDisplacedLocalSession(incoming.session, named.session);
+      }
       beforeReload();
       // Its mirror is written over the slot the reload just read; on a rollback the slot is the old room's to guard again.
       const previous = this.store.acceptRollingRevision(read.revision);

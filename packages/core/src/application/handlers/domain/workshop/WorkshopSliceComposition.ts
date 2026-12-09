@@ -367,6 +367,7 @@ export class WorkshopSliceComposition {
       session,
       runActive: () => host.isRoomRunActive(),
       postSessionState: host.postSessionState,
+      postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
       ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
     }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.

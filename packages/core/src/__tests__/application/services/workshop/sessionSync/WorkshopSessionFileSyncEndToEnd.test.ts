@@ -30,7 +30,7 @@ async function tabFollowingAlice() {
   const posted: Array<{ type: MessageType; payload?: { state?: string } }> = [];
   const postSessionState = jest.fn(() => posted.push({ type: MessageType.WORKSHOP_SESSION_STATE }));
   const handler = new WorkshopSessionFileSyncHandler({
-    room: room.coordinator, watch, session: room.session, runActive: () => false, postSessionState
+    room: room.coordinator, watch, session: room.session, runActive: () => false, postSessionState, postRecoveryNotices: jest.fn()
   }, (async (message: never) => { posted.push(message); }) as never, room.log);
   const fileName = room.coordinator.followedSessionFileName()!;
   const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
