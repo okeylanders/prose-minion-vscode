@@ -33,7 +33,10 @@ function fakeAssets(folder: WorkshopImageAssetsFolder = { available: true, direc
       return file ? { ok: true as const, bytes: file.thumbnail } : { ok: false as const, fault: 'missing' as const };
     }),
     remove: jest.fn(async (asset: string) => (files.delete(asset) ? 'removed' as const : 'missing' as const)),
-    readPicked: jest.fn()
+    readPicked: jest.fn(),
+    locate: jest.fn(async (asset: string) => files.has(asset)
+      ? { ok: true as const, path: `/workspace/alice/prose-minion/sessions/assets/${asset}.png` }
+      : { ok: false as const, fault: 'missing' as const })
   };
   return assets;
 }
@@ -296,5 +299,47 @@ describe('WorkshopImageAttachmentHandler: Attach image… (ADR 2026-12-09 D3)', 
     await pick(h);
     expect(pickFile).not.toHaveBeenCalled();
     expect(prepared(h)).toMatchObject({ refused: { 'no-workspace': 1 } });
+  });
+});
+
+describe('WorkshopImageAttachmentHandler: the viewer (ADR 2026-12-09 D10, D11)', () => {
+  const ask = (h: ReturnType<typeof room>, type: MessageType, image: unknown, roomRevision = h.session.readRoomRevision()) =>
+    h.router.route(message(type, { requestId: 'view-1', roomRevision, image }) as never);
+
+  it('answers the viewer with the whole stored image as a data URL of its own type, or missing', async () => {
+    const h = room();
+    await h.stage([item()]);
+    const id = h.pending()[0].id;
+    await ask(h, MessageType.WORKSHOP_REQUEST_IMAGE, { attachmentId: id });
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_CONTENT).at(-1)!.payload).toEqual({
+      requestId: 'view-1', roomRevision: h.session.readRoomRevision(),
+      dataUrl: `data:image/png;base64,${Buffer.from(item().bytes).toString('base64')}`
+    });
+    h.assets.files.clear();
+    await ask(h, MessageType.WORKSHOP_REQUEST_IMAGE, { attachmentId: id });
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_CONTENT).at(-1)!.payload).toMatchObject({ missing: true });
+    await ask(h, MessageType.WORKSHOP_REQUEST_IMAGE, { attachmentId: 'ta-99' });
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_CONTENT).at(-1)!.payload).toMatchObject({ missing: true });
+    const answered = h.posted(MessageType.WORKSHOP_IMAGE_CONTENT).length;
+    await ask(h, MessageType.WORKSHOP_REQUEST_IMAGE, { attachmentId: id }, h.session.readRoomRevision() + 1);
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_CONTENT)).toHaveLength(answered);
+  });
+
+  it('opens the stored file in an editor tab once it re-proves, and says when it could not, logging no path', async () => {
+    const h = room();
+    const openFileInEditor = jest.spyOn(h.shell, 'openFileInEditor').mockResolvedValue(undefined);
+    await h.stage([item()]);
+    const id = h.pending()[0].id;
+    await ask(h, MessageType.WORKSHOP_OPEN_IMAGE_FILE, { attachmentId: id });
+    const asset = workshopImageAssetId(item().bytes);
+    expect(openFileInEditor).toHaveBeenCalledWith(`/workspace/alice/prose-minion/sessions/assets/${asset}.png`);
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_FILE_OPENED).at(-1)!.payload).toEqual({ requestId: 'view-1', roomRevision: h.session.readRoomRevision(), opened: true });
+    h.assets.files.clear();
+    await ask(h, MessageType.WORKSHOP_OPEN_IMAGE_FILE, { attachmentId: id });
+    expect(openFileInEditor).toHaveBeenCalledTimes(1);
+    expect(h.posted(MessageType.WORKSHOP_IMAGE_FILE_OPENED).at(-1)!.payload).toMatchObject({ opened: false });
+    const lines = (h.log.appendLine as jest.Mock).mock.calls.map(([line]) => String(line)).join('\n');
+    expect(lines).not.toContain('/workspace/alice');
+    expect(lines).not.toContain(asset);
   });
 });

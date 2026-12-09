@@ -1,7 +1,7 @@
 /**
- * Images on a Workshop message (ADR 2026-12-09 D3, D5, D10): the 35th
- * composed route owner. It owns the picker, the stage and the thumbnails;
- * the viewer's image and Open in editor tab join it in slice 4.
+ * Images on a Workshop message (ADR 2026-12-09 D3, D5, D10, D11): the 35th
+ * composed route owner. It owns the picker, the stage, the thumbnails, the
+ * viewer's image and Open in editor tab.
  *
  * - **Attach image…** (`WORKSHOP_PICK_IMAGE`, a read): the host's picker,
  *   the store's bounded read and format proof, then the bytes to the asking
@@ -17,6 +17,10 @@
  * - **Thumbnails** (`WORKSHOP_REQUEST_IMAGE_THUMBNAILS`, a read): named by
  *   attachment or by turn and artifact, resolved against this room only,
  *   answered as `data:` URLs or `missing`.
+ * - **The viewer's image** (`WORKSHOP_REQUEST_IMAGE`, a read): one image a
+ *   request, by the same references, as a `data:` URL or `missing`.
+ * - **Open in editor tab** (`WORKSHOP_OPEN_IMAGE_FILE`, a read): the stored
+ *   file, once it re-proves its reference, through the host's shell (P3).
  * - **A removed pill** takes its file only when the window's record says
  *   it may (`WorkshopImageStagedFiles`, P10).
  *
@@ -45,7 +49,9 @@ import {
   type WorkshopImageRef,
   type WorkshopImageRefusalCounts,
   type WorkshopImageThumbnail,
+  type WorkshopOpenImageFileMessage,
   type WorkshopPickImageMessage,
+  type WorkshopRequestImageMessage,
   type WorkshopRequestImageThumbnailsMessage,
   type WorkshopStageImageItem,
   type WorkshopStageImageMessage
@@ -54,7 +60,8 @@ import {
 const LOG = '[WorkshopImageAttachmentHandler]';
 const REQUEST_ID_CHARACTERS = 128;
 
-export type WorkshopImageAssets = Pick<WorkshopImageAssetStore, 'availability' | 'write' | 'read' | 'readThumbnail' | 'remove' | 'readPicked'>;
+export type WorkshopImageAssets = Pick<WorkshopImageAssetStore,
+  'availability' | 'write' | 'read' | 'readThumbnail' | 'remove' | 'readPicked' | 'locate'>;
 
 /** The window's image files and the record of which a removed pill may take (built in `extension.ts`). */
 export interface WorkshopImagePorts {
@@ -127,7 +134,7 @@ export class WorkshopImageAttachmentHandler {
   constructor(
     private readonly session: ImageSession,
     private readonly images: WorkshopImagePorts,
-    private readonly shell: Pick<ShellService, 'pickFile'>,
+    private readonly shell: Pick<ShellService, 'pickFile' | 'openFileInEditor'>,
     private readonly postMessage: MessageTransport,
     private readonly log: LogSink,
     private readonly effects: WorkshopImageAttachmentEffects
@@ -147,6 +154,8 @@ export class WorkshopImageAttachmentHandler {
       MessageType.WORKSHOP_REQUEST_IMAGE_THUMBNAILS,
       (message) => this.handleThumbnails(message as WorkshopRequestImageThumbnailsMessage)
     );
+    router.register(MessageType.WORKSHOP_REQUEST_IMAGE, (message) => this.handleImage(message as WorkshopRequestImageMessage));
+    router.register(MessageType.WORKSHOP_OPEN_IMAGE_FILE, (message) => this.handleOpenFile(message as WorkshopOpenImageFileMessage));
   }
 
   dispose(): void {
@@ -313,6 +322,60 @@ export class WorkshopImageAttachmentHandler {
       source: 'extension.workshop',
       timestamp: Date.now(),
       payload: { requestId: request.requestId, roomRevision: request.roomRevision, thumbnails }
+    });
+  }
+
+  /** The viewer's image (D10): this room's, read and re-proved, answered whole as a `data:` URL, or `missing`. */
+  async handleImage(message: WorkshopRequestImageMessage): Promise<void> {
+    const request = message.payload;
+    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
+      || request.roomRevision !== this.session.readRoomRevision()) {
+      return;
+    }
+    const image = this.resolve(request.image);
+    const read = image ? await this.images.assets.read(image.asset, image.format) : undefined;
+    if (this.disposed || request.roomRevision !== this.session.readRoomRevision()) {
+      return;
+    }
+    const answer = image && read?.ok
+      ? { dataUrl: `data:${WORKSHOP_IMAGE_FORMAT_TABLE[image.format].mediaType};base64,${Buffer.from(read.bytes).toString('base64')}` }
+      : { missing: true as const };
+    this.log.appendLine(`${LOG} An image was read for the viewer (format=${image?.format ?? 'unknown'}, outcome=${answer.dataUrl ? 'read' : 'missing'})`);
+    await this.postMessage({
+      type: MessageType.WORKSHOP_IMAGE_CONTENT,
+      source: 'extension.workshop',
+      timestamp: Date.now(),
+      payload: { requestId: request.requestId, roomRevision: request.roomRevision, ...answer }
+    });
+  }
+
+  /** Open in editor tab (D11, P3): the stored file, re-proved, in VS Code's own image preview. */
+  async handleOpenFile(message: WorkshopOpenImageFileMessage): Promise<void> {
+    const request = message.payload;
+    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
+      || request.roomRevision !== this.session.readRoomRevision()) {
+      return;
+    }
+    const image = this.resolve(request.image);
+    const located = image ? await this.images.assets.locate(image.asset, image.format) : undefined;
+    let opened = false;
+    if (!this.disposed && located?.ok) {
+      try {
+        await this.shell.openFileInEditor(located.path);
+        opened = true;
+      } catch {
+        opened = false;
+      }
+    }
+    this.log.appendLine(`${LOG} An image was opened in an editor tab (outcome=${opened ? 'opened' : located?.ok === false ? located.fault : 'failed'})`);
+    if (this.disposed) {
+      return;
+    }
+    await this.postMessage({
+      type: MessageType.WORKSHOP_IMAGE_FILE_OPENED,
+      source: 'extension.workshop',
+      timestamp: Date.now(),
+      payload: { requestId: request.requestId, roomRevision: request.roomRevision, opened }
     });
   }
 

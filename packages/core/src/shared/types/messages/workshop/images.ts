@@ -124,3 +124,46 @@ export interface WorkshopImageThumbnailsPayload {
 export interface WorkshopImageThumbnailsMessage extends MessageEnvelope<WorkshopImageThumbnailsPayload> {
   type: MessageType.WORKSHOP_IMAGE_THUMBNAILS;
 }
+
+/** The viewer's image (D10): one image a request, by reference, answered as a `data:` URL or `missing`. */
+export interface WorkshopRequestImagePayload {
+  requestId: string;
+  roomRevision: number;
+  image: WorkshopImageRef;
+}
+
+export interface WorkshopRequestImageMessage extends MessageEnvelope<WorkshopRequestImagePayload> {
+  type: MessageType.WORKSHOP_REQUEST_IMAGE;
+}
+
+export interface WorkshopImageContentPayload {
+  requestId: string;
+  roomRevision: number;
+  dataUrl?: string;
+  missing?: true;
+}
+
+export interface WorkshopImageContentMessage extends MessageEnvelope<WorkshopImageContentPayload> {
+  type: MessageType.WORKSHOP_IMAGE_CONTENT;
+}
+
+/** Open in editor tab (D11, P3): the stored file in VS Code's image preview, by reference. */
+export interface WorkshopOpenImageFilePayload {
+  requestId: string;
+  roomRevision: number;
+  image: WorkshopImageRef;
+}
+
+export interface WorkshopOpenImageFileMessage extends MessageEnvelope<WorkshopOpenImageFilePayload> {
+  type: MessageType.WORKSHOP_OPEN_IMAGE_FILE;
+}
+
+export interface WorkshopImageFileOpenedPayload {
+  requestId: string;
+  roomRevision: number;
+  opened: boolean;
+}
+
+export interface WorkshopImageFileOpenedMessage extends MessageEnvelope<WorkshopImageFileOpenedPayload> {
+  type: MessageType.WORKSHOP_IMAGE_FILE_OPENED;
+}
