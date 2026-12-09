@@ -20,3 +20,4 @@ What Okey checks by hand in the Extension Development Host. The build session ad
 ## Slice 4: #418's P3s
 
 - [ ] With `sessionWindow` lowered in a dev build, ask a persona for open to-dos. Before following its next call, open a saved session it hasn't reached yet as the room. The next page says the open session is never listed, and doesn't list it.
+- [ ] Same setup, with a saved session holding many open to-dos: when a page stops partway through that session, open it as the room before following the next call. The next page says the open session is never listed, lists none of its to-dos, and goes on with the next older session (PR #434 review P3, fixed in #439).

@@ -1,6 +1,6 @@
 # Epic: Recall Paging and the Session Store (2.19, lane A)
 
-**Status:** Started 2026-12-09. **Branch:** `epic/recall-paging`, cut from `release/v2.19.0`. **Orchestrator:** `session_01UrwceuUECA9pfdWfkDKDBK`.
+**Status:** All four slices merged 2026-12-09; release PR into `release/v2.19.0` open. **Branch:** `epic/recall-paging`, cut from `release/v2.19.0`. **Orchestrator:** `session_01UrwceuUECA9pfdWfkDKDBK`.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) (what the release reviewer reviews against).
 
 ## Slices
@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | 1 | `transcript.search` and `transcript.catalog` page by sessions (#55 rest) | `sprint/recall-paging-01-search-catalog` | [#55 note](../../features/feature-workshop-session-search-pages/README.md) SP1–SP5 | Merged ([#426](https://github.com/okeylanders/prose-minion-vscode/pull/426), `9948aea`) |
 | 2 | ADR slice: the legacy-overflow backfill's index writer | `sprint/recall-paging-02-backfill-adr` | [note](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | Merged ([#431](https://github.com/okeylanders/prose-minion-vscode/pull/431)) |
-| 3 | The backfill build (closes #418's P3-4) | `sprint/recall-paging-03-backfill` | the slice 2 ADR | In review ([#439](https://github.com/okeylanders/prose-minion-vscode/pull/439)) |
+| 3 | The backfill build (closes #418's P3-4) | `sprint/recall-paging-03-backfill` | the slice 2 ADR | Merged ([#439](https://github.com/okeylanders/prose-minion-vscode/pull/439)), with the P3 from Astra's review of #434 |
 | 4 | #418's P3-1–P3-3 | `sprint/recall-paging-04-todo-paging-p3s` | [note](../../archive/tech-debt/2026-12-08-todo-paging-review-p3s.md) | Merged ([#434](https://github.com/okeylanders/prose-minion-vscode/pull/434)) |
 
 ## Defaults taken
@@ -30,5 +30,6 @@
 | Slice 4 | P3-3's scope | All three paged reads share the walk, so search and the catalog say it too, only on a continued page whose walk would still have covered the open room. |
 | Slice 3 | Which exact lookups decode before "missing" | Exact reads of a known id only. Existence probes (`ignoreUnreadable`) keep the index's word, so a Save isn't slowed until old indexes are upgraded. |
 | Slice 3 | Unverified indexes | Listings ask the backfill for these too, so every older workspace is upgraded once. Each `.summary.json` is rewritten once, which a writer who commits sessions sees as one-time git churn. |
+| Slice 3 | #434 review P3 (open room owed items) | A to-do cursor that stopped inside a session counts that session as one the walk still owed, so the page names the open room when the writer opened it between pages. |
 | Slice 3 | A corrupted file with a now-stale index | It drops out of listings, as a legacy corrupt file already does. The to-do corpus counts it as unidentified. Tests that need "listed, then unreadable" make the index unverified first. |
 
