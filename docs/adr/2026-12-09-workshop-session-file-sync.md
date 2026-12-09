@@ -32,7 +32,7 @@ export interface FileWatcher {
 
 - **`WorkshopSessionFileWatch`** (`application/services/workshop/sessionSync/`) is built once in `extension.ts`, joins `CoreServices`, and is disposed at shutdown. It watches `<root>/prose-minion/sessions` with `*.json` while the store is available, and fans each change out to the rooms that asked for that exact file name.
 - **Debounced per file name**, 500 ms after the last change (`WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS`). Git can delete and recreate a file, and one sync touches many.
-- **A room asks for its own file only.** That is its rolling file's name, and its named session's file name as the store last resolved it. Search indexes (`*.summary.json`), lock and staging directories (`.<name>.lock/`, `.<name>.retired-…`) and temporaries (`*.tmp-…`) never reach a room. Index files fail both name rules (`isNamedSessionFileName`, `roomIdFromWorkshopFile`), and the others are not `*.json` children.
+- **A room asks for its own file only.** That is its rolling file's name, and its named session's file name as the store last resolved it. Search indexes (`*.summary.json`), lock and staging directories (`.<name>.lock/`, `.<name>.retired-…`), temporaries (`*.tmp-…`) and lane E's image files in `prose-minion/sessions/assets/` ([ADR 2026-12-09, image attachments](2026-12-09-workshop-image-attachments.md) D5) never reach a room. Index files fail both name rules (`isNamedSessionFileName`, `roomIdFromWorkshopFile`). Everything in a subfolder (`assets/`, a lock's files) is refused by its folder before its name is read: the pattern matches direct children only, and the watch checks the parent folder again.
 - **A change is a hint, never a verdict.** The room reads its file by session id (D3), so a rename, a delete-then-create or a burst of events reads as what is on disk now.
 
 ### D3. Own writes are told from others' by what the tab last read or wrote
@@ -101,11 +101,11 @@ Nothing recreates the file or closes the tab on its own. A delete followed by a 
 
 ### D9. Lane A's index backfill (2.19, `epic/recall-paging`)
 
-The legacy-overflow backfill writes search-index files (`*.summary.json`) under `WorkshopNamedSessionLock` and never writes a session file.
+The legacy-overflow backfill writes only search-index files (`*.summary.json`). It takes no named-session lock, each index records its source's byte length and SHA-256, and an index never alone decides that a session is missing (lane A's ADR, revised).
 
 - **Its index writes never reach a room** (D2's name rule), so they never reload a tab.
-- **Its lock can meet a tab's check.** A check that finds the session locked reads `busy` (D3) and tries again on the next change, at send or at load. It never treats the lock as a change or a removal.
-- **Lane A's ADR states the converse:** the backfill writes no session file and takes no lock it doesn't release.
+- **It cannot make a tab read busy or removed:** it holds no lock a check could meet, and a check reads the session file itself, never an index.
+- **Lane A's ADR states the converse:** the backfill writes no session file.
 
 ## Logs
 
@@ -129,5 +129,5 @@ Logs carry the room's session id, the file's kind (`named`, `rolling`), the chan
 - A fully autosaved unnamed tab (edit, a successful autosave, then an outside change) reloads; it does not ask.
 - A fresh Branch's first load and first send find no slot file and go through; a formerly written slot that disappears asks.
 - Two windows choosing Save again for the same missing named session leave one file for the id; the second reads it as changed or unchanged.
-- The backfill's index write and its lock reload nothing.
+- The backfill's index write reloads nothing, and an image file under `assets/` reaches no room.
 - Logs name no title or path.

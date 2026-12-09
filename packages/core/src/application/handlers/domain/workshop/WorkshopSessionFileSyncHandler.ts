@@ -63,17 +63,20 @@ export interface WorkshopSessionFileSyncHandlerPorts {
   postRecoveryNotices(): void;
 }
 
+const sameBanner = (a: WorkshopSessionFileBanner, b: WorkshopSessionFileBanner): boolean =>
+  a.state === b.state && (a.state !== 'changed' || (b.state === 'changed' && a.recoveryTitle === b.recoveryTitle));
+
 export class WorkshopSessionFileSyncHandler {
   private readonly sync?: WorkshopSessionFileSync;
   private readonly unsubscribeSuspect: () => void;
   private nextSyncId = 0;
   /** The banner on screen, by sync id: a choice names it. */
-  private shown?: { syncId: string; banner: WorkshopSessionFileBanner };
+  private shown?: { syncId: string; number: number; banner: WorkshopSessionFileBanner };
 
   constructor(
     private readonly ports: WorkshopSessionFileSyncHandlerPorts,
     private readonly postMessage: MessageTransport,
-    outputChannel: LogSink
+    private readonly outputChannel: LogSink
   ) {
     if (ports.watch) {
       this.sync = new WorkshopSessionFileSync({
@@ -124,7 +127,11 @@ export class WorkshopSessionFileSyncHandler {
       return true;
     }
     this.settled(outcome);
-    return !REFUSES_RUN.has(outcome) && !this.ports.room.sessionFileBanner?.();
+    const allowed = !REFUSES_RUN.has(outcome) && !this.ports.room.sessionFileBanner?.();
+    if (outcome !== 'unchanged' || !allowed) {
+      this.logLine('send', `outcome=${outcome}${allowed ? '' : ' refused-send'}`);
+    }
+    return allowed;
   }
 
   dispose(): void {
@@ -154,26 +161,32 @@ export class WorkshopSessionFileSyncHandler {
       }
       return;
     }
-    const syncId = ++this.nextSyncId;
-    this.shown = { syncId: `session-file-sync-${syncId}`, banner };
+    // The same banner keeps its sync id, so a choice pressed while a later check posts it again still lands.
+    const same = this.shown !== undefined && sameBanner(this.shown.banner, banner);
+    const syncId = same ? this.shown!.number : ++this.nextSyncId;
+    this.shown = { syncId: `session-file-sync-${syncId}`, number: syncId, banner };
     this.post(banner.state, syncId, banner.state === 'changed' ? banner.recoveryTitle : undefined);
   }
 
   private async handleChoice(message: WorkshopSessionFileSyncChoiceMessage): Promise<void> {
     const payload = message.payload;
+    const answer = (outcome: WorkshopSessionFileSyncChoiceOutcome) => {
+      this.logLine('choice', `choice=${CHOICES.includes(payload?.choice) ? payload.choice : 'malformed'}:${outcome}`);
+      this.answer(payload?.requestId, outcome);
+    };
     const requestId = payload?.requestId;
     if (typeof requestId !== 'string' || typeof payload.syncId !== 'string' || typeof payload.roomRevision !== 'number'
       || !CHOICES.includes(payload.choice)) {
-      this.answer(requestId, 'failed');
+      answer('failed');
       return;
     }
-    if (this.ports.runActive()) { this.answer(requestId, 'run-active'); return; }
-    if (payload.roomRevision !== this.ports.session.readRoomRevision()) { this.answer(requestId, 'room-changed'); return; }
-    if (payload.syncId !== this.shown?.syncId) { this.answer(requestId, 'stale'); this.postCurrentBanner(); return; }
+    if (this.ports.runActive()) { answer('run-active'); return; }
+    if (payload.roomRevision !== this.ports.session.readRoomRevision()) { answer('room-changed'); return; }
+    if (payload.syncId !== this.shown?.syncId) { answer('stale'); this.postCurrentBanner(); return; }
     const choice = payload.choice;
-    if (!this.ports.room.resolveSessionFileBanner) { this.answer(requestId, 'failed'); return; }
+    if (!this.ports.room.resolveSessionFileBanner) { answer('failed'); return; }
     const outcome = await this.ports.room.resolveSessionFileBanner(choice, () => this.post('reloading', ++this.nextSyncId));
-    this.answer(requestId, outcome);
+    answer(outcome);
     if (outcome === 'done') {
       this.shown = undefined;
       this.ports.postSessionState();
@@ -183,6 +196,15 @@ export class WorkshopSessionFileSyncHandler {
     }
     // The file moved again, or no longer differs: check, and show what is on disk now.
     if (outcome === 'stale') { void this.checkFollowedFile(); }
+  }
+
+  /** Ids, the file's kind and closed outcomes only: never a title, a file name or a path. */
+  private logLine(trigger: 'send' | 'choice', detail: string): void {
+    const name = this.ports.room.followedSessionFileName();
+    const kind = name === undefined ? 'none' : roomIdFromWorkshopFile(name) ? 'rolling' : 'named';
+    this.outputChannel.appendLine(
+      `[WorkshopSessionFileSync] Session file ${trigger} (id=${this.ports.room.openRoomIdentity().sessionId}, kind=${kind}): ${detail}`
+    );
   }
 
   private answer(requestId: string | undefined, outcome: WorkshopSessionFileSyncChoiceOutcome): void {

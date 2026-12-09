@@ -113,6 +113,8 @@ const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
 const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
+const WORKSHOP_SESSION_FILE_SYNC_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopSessionFileSyncHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopContextHandler.ts';
 const WORKSHOP_EXCERPT_SCOPE_HANDLER_OWNER =
@@ -390,6 +392,12 @@ const WORKSHOP_ROUTE_OWNERS = [
     owner: WORKSHOP_TRAILER_RETRY_HANDLER_OWNER,
     registration: 'mutation',
     messageTypes: ['WORKSHOP_TRAILER_RETRY']
+  },
+  // A session file's banner choice (ADR 2026-12-09 D5, D7): it reloads, keeps or writes the room, behind the gate.
+  {
+    owner: WORKSHOP_SESSION_FILE_SYNC_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_SESSION_FILE_SYNC_CHOICE']
   },
   // A persona's saved-session link opened in a tab: a read, never behind the gate (ADR 2026-12-04 D13).
   {
@@ -2685,9 +2693,10 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
-    expect(expectedOwnerPairs).toHaveLength(131);
+    // Workshop tab sync slice 4 adds a session file's banner choice (mutation).
+    expect(expectedOwnerPairs).toHaveLength(132);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(65);
+      .toHaveLength(66);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(66);
     expect(duplicateLedgerEntries).toEqual([]);

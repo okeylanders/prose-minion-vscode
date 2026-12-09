@@ -7,11 +7,11 @@
 
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
-| 1 | About you off during an import stops the bio (tabs follow-ups item 0, High) | `fix/about-you-import-bio`, its PR straight into `release/v2.19.0` | [item 0](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) | PR [#427](https://github.com/okeylanders/prose-minion-vscode/pull/427) open into `release/v2.19.0` |
-| 2 | ADR slice: #72's watcher port, host-started reload, routes | `sprint/workshop-tab-sync-02-adr` | [#72 note](../../features/feature-workshop-tab-reloads-changed-session/README.md) W1–W9 | [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md); PR open |
-| 3 | The watcher port, the VS Code adapter, a clean tab reloads, own writes ignored | `sprint/workshop-tab-sync-03-clean-reload` | the slice 2 ADR | PR open |
+| 1 | About you off during an import stops the bio (tabs follow-ups item 0, High) | `fix/about-you-import-bio`, its PR straight into `release/v2.19.0` | [item 0](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) | Merged into `release/v2.19.0`: PR [#427](https://github.com/okeylanders/prose-minion-vscode/pull/427), `8da940f` |
+| 2 | ADR slice: #72's watcher port, host-started reload, routes | `sprint/workshop-tab-sync-02-adr` | [#72 note](../../features/feature-workshop-tab-reloads-changed-session/README.md) W1–W9 | [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md); merged: PR [#430](https://github.com/okeylanders/prose-minion-vscode/pull/430), `3961def` |
+| 3 | The watcher port, the VS Code adapter, a clean tab reloads, own writes ignored | `sprint/workshop-tab-sync-03-clean-reload` | the slice 2 ADR | Merged: PR [#438](https://github.com/okeylanders/prose-minion-vscode/pull/438), `3f731e7` (Astra's two P2s fixed in `2de5448`) |
 | 4 | A dirty tab asks, a running reply waits, a deleted file asks, the send-time check | `sprint/workshop-tab-sync-04-dirty-and-send` | the slice 2 ADR | PR open |
-| 5 | #420's P3-2, P3-3 and ADR 2026-11-25 D6a's clause | `sprint/workshop-tab-sync-05-open-p3s` | [note](../../archive/tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) (archived) | PR open; D6a's clause went in with slice 2's ADR edit |
+| 5 | #420's P3-2, P3-3 and ADR 2026-11-25 D6a's clause | `sprint/workshop-tab-sync-05-open-p3s` | [note](../../archive/tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) (archived) | Merged: PR [#433](https://github.com/okeylanders/prose-minion-vscode/pull/433), `f82ab30`; D6a's clause went in with slice 2's ADR edit |
 
 ## Defaults taken
 

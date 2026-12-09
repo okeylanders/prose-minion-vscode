@@ -214,6 +214,15 @@ describe('WorkshopSessionFileSyncHandler', () => {
       expect(room.events).toEqual(['check', 'sync:removed']);
     });
 
+    it('keeps an unchanged banner\'s sync id when a later check posts it again, and mints one for a changed banner', async () => {
+      const room = await withChangedBanner();
+      await room.handler.checkBeforeRun();
+      expect(room.postMessage.mock.calls.at(-1)![0].payload).toMatchObject({ state: 'changed', syncId: room.syncId });
+      room.setBanner({ state: 'changed', recoveryTitle: 'Alice at the tea party (local recovery 2)' });
+      await room.handler.checkBeforeRun();
+      expect(room.postMessage.mock.calls.at(-1)![0].payload.syncId).not.toBe(room.syncId);
+    });
+
     it('registers the choice behind the gate, and answers a blocked choice busy', async () => {
       const room = await withChangedBanner();
       const route = room.routes.get(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE);
@@ -244,6 +253,16 @@ describe('WorkshopSessionFileSyncHandler', () => {
       await room.routes.get(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE)!.run(choice({ requestId: 'r1', syncId: 'session-file-sync-0', roomRevision: 1, choice: 'reload' }));
       expect(room.events.slice(-2)).toEqual(['result:stale', 'sync:changed']);
       expect(room.room.resolveSessionFileBanner).not.toHaveBeenCalled();
+    });
+
+    it('logs a choice and a refused send by id, kind and closed outcome, never a title or a file name', async () => {
+      const room = await withChangedBanner();
+      await room.handler.checkBeforeRun();
+      await room.routes.get(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE)!.run(choice({ requestId: 'r1', syncId: room.syncId, roomRevision: 1, choice: 'keep-mine' }));
+      const lines = (room.log.appendLine as jest.Mock).mock.calls.map(([line]) => String(line));
+      expect(lines).toContain('[WorkshopSessionFileSync] Session file send (id=alice-live, kind=named): outcome=unchanged refused-send');
+      expect(lines).toContain('[WorkshopSessionFileSync] Session file choice (id=alice-live, kind=named): choice=keep-mine:done');
+      expect(lines.join('\n')).not.toMatch(/alice-tea-party|local recovery/);
     });
 
     it('answers a landed Save mine as a copy done, then posts the state and settles the banner', async () => {
