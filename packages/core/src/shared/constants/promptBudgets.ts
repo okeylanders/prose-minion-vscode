@@ -259,6 +259,15 @@ export interface PromptBudgets {
    * One reply's `reactionDelivery` records at most `deliveredPerReply`
    * reactions (the codec's bound); older ones past it wait for a later turn.
    */
+  /**
+   * Drawings in persona replies (ADR 2026-12-09 D2): the largest ` ```svg `
+   * block drawn, in UTF-8 bytes (`drawings.md` states it in KB, held by a
+   * sync test), and the longest alt text taken from its `<title>`.
+   */
+  readonly workshopDrawings: Readonly<{
+    svgBytes: number;
+    altCharacters: number;
+  }>;
   readonly workshopReactions: Readonly<{
     perSession: number;
     framePerTurn: number;
@@ -1105,6 +1114,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sectionIdCharacters: 100,
     sectionCharacters: 6_000
   },
+  workshopDrawings: { svgBytes: 32 * 1024, altCharacters: 120 },
   workshopReactions: {
     // Generous: 19 writer reactions on each of a few hundred replies, plus the personas'.
     perSession: 5_000,

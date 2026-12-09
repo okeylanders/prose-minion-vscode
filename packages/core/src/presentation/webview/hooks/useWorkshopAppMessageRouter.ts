@@ -79,6 +79,7 @@ import { MessageHandlerMap, useMessageRouter } from '@hooks/useMessageRouter';
 import type { UseWorkshopProjectMemoryReturn } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import type { UseWorkshopMemoryManagerReturn } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
+import type { UseWorkshopDrawingsSettingReturn } from '@hooks/domain/workshop/useWorkshopDrawingsSetting';
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
@@ -118,6 +119,8 @@ export interface WorkshopAppMessageRouterDeps {
     & Partial<Pick<UseWorkshopMemoryManagerReturn, 'noteListSizeSetting'>>;
   /** How readily personas suggest notes, heard with each session state (Round Two item B); absent reads as none. */
   memorySuggestions?: Pick<UseWorkshopMemorySuggestionsReturn, 'handleSessionState'>;
+  /** Drawings in replies, heard with each session state (ADR 2026-12-09 D4); absent reads as none. */
+  drawingsSetting?: Pick<UseWorkshopDrawingsSettingReturn, 'handleSessionState'>;
   /** The Pinned context tab's list (Pinned Context Slice 3). */
   pinnedContext: Pick<UseWorkshopPinnedContextReturn, 'handlePinnedContext'>;
   /** A suggested file edit's answers (Persona File Edits Slice 4b); absent reads as none. */
@@ -176,6 +179,7 @@ export function buildWorkshopAppMessageRoutes(
     projectMemory,
     memoryManager,
     memorySuggestions,
+    drawingsSetting,
     pinnedContext,
     fileEdits,
     editOffers,
@@ -217,6 +221,7 @@ export function buildWorkshopAppMessageRoutes(
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
+      drawingsSetting?.handleSessionState(message);
       editOffers?.noteSessionState();
       find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);

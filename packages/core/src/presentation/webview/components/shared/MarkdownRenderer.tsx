@@ -8,15 +8,16 @@ import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { Token, Tokens, TokensList } from 'marked';
 import type { CHROMATIC_PALETTE_FENCE_LANGUAGE } from '@shared/constants/chromaticPalettes';
+import type { WorkshopDrawingFenceLanguage } from '@shared/constants/workshopDrawings';
 import { startsMarkdownSection } from '@/utils/markdownFences';
 
 /**
  * Fence languages a caller may register through `fencedBlocks`. Closed on
  * purpose, like the Workshop's widget registries: widen it only by adding a
- * real, validated renderer's language (and, per the Chromatic Palettes spec,
- * an ADR once a second renderer exists).
+ * real, validated renderer's language. The Dictionary's palettes were the
+ * first; persona drawings (ADR 2026-12-09) the second.
  */
-export type MarkdownFencedBlockLanguage = typeof CHROMATIC_PALETTE_FENCE_LANGUAGE;
+export type MarkdownFencedBlockLanguage = typeof CHROMATIC_PALETTE_FENCE_LANGUAGE | WorkshopDrawingFenceLanguage;
 
 export interface MarkdownFencedBlockRenderer {
   /** Return null to fall back to the ordinary sanitized code-block rendering. */
@@ -40,7 +41,9 @@ interface MarkdownRendererProps {
 /**
  * Model output and workspace-derived evidence are untrusted HTML inputs.
  * Images are deliberately forbidden: even a harmless-looking Markdown image
- * can become an automatic network beacon carrying prompt-injected data.
+ * can become an automatic network beacon carrying prompt-injected data. A
+ * persona's drawing is not a Markdown image: it is drawn by a registered
+ * fence renderer through `HostSuppliedImage` (ADR 2026-12-09 D3).
  */
 export const sanitizeMarkdownHtml = (html: string): string => DOMPurify.sanitize(html, {
   USE_PROFILES: { html: true },

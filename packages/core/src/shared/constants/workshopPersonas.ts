@@ -13,6 +13,7 @@ import type {
   WorkshopRelationalDepth
 } from '@messages';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
 
 export interface WorkshopPersonaDescriptor {
   id: WorkshopPersonaId;
@@ -218,6 +219,17 @@ export const WORKSHOP_REPLY_EDIT_OFFERS_PROMPT_PATH =
 export const WORKSHOP_REACTIONS_PROMPT_PATH =
   'workshop-personas/reactions.md';
 
+/**
+ * Drawings in replies (ADR 2026-12-09 D4): host and guest are taught to draw
+ * while `proseMinion.workshop.drawings` is on, and carry one short line
+ * saying drawings exist (and where the writer turns them on) while it is
+ * off. A change rebuilds the prompts from the next turn.
+ */
+export const WORKSHOP_DRAWINGS_PROMPT_PATHS = Object.freeze({
+  on: 'workshop-personas/drawings.md',
+  off: 'workshop-personas/drawings-off.md'
+});
+
 /** Both persona roles can split a reply, independent of permission to react. */
 export const WORKSHOP_REPLY_SPLIT_PROMPT_PATH =
   'workshop-personas/reply-split.md';
@@ -278,6 +290,8 @@ export function workshopPersonaSystemPromptPaths(
     readonly memorySuggestions?: WorkshopMemorySuggestionLevel;
     readonly fileEdits?: boolean;
     readonly personaReactions?: boolean;
+    /** Whether to teach drawing (on) or only mention it (off); absent is the setting's default. */
+    readonly drawings?: boolean;
   } = {}
 ): string[] {
   const participant = basePromptPath === WORKSHOP_HOST_BASE_PROMPT_PATH
@@ -320,6 +334,9 @@ export function workshopPersonaSystemPromptPaths(
       ? [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS[behavior.expressionLevel]]
       : []),
     ...(participant ? [WORKSHOP_REPLY_SPLIT_PROMPT_PATH] : []),
+    ...(participant
+      ? [WORKSHOP_DRAWINGS_PROMPT_PATHS[(options.drawings ?? WORKSHOP_DRAWINGS_SETTING.default) ? 'on' : 'off']]
+      : []),
     ...(behavior.expressionLevel === 'subtle' ? [] : [persona.expressionProfilePath]),
     ...(behavior.expressionLevel === 'amplified' ? [persona.expressionCalibrationPath] : [])
   ];

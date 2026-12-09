@@ -27,6 +27,7 @@
  */
 
 import { WORKSHOP_TRANSCRIPT_BOOKMARK_CSS } from './WorkshopTranscriptHtmlBookmarkStyles';
+import { WORKSHOP_TRANSCRIPT_DRAWING_STYLES } from './WorkshopTranscriptHtmlDrawingStyles';
 
 export interface WorkshopTranscriptMirroredStyles {
   /** Source stylesheet, relative to packages/core/src/presentation/webview/. */
@@ -633,6 +634,8 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
 }
 `
   },
+  // The webview imports drawings.css after the Workshop's own sheets, before the rail's (WorkshopApp).
+  WORKSHOP_TRANSCRIPT_DRAWING_STYLES,
   {
     source: 'components/workshop/standingDirectiveRail.css',
     css: `

@@ -1,7 +1,7 @@
 /**
  * Which optional trailer grammars the persona prompts were last built with
  * (project memory, ADR 2026-11-04 D8; file edits, ADR 2026-11-05 D9; persona
- * reactions, ADR 2026-11-07 Q8). Each is read live from its setting; a
+ * reactions, ADR 2026-11-07 Q8; drawings, ADR 2026-12-09 D4). Each is read live from its setting; a
  * change between off and on rebuilds the prompts, as every settings change
  * does, and only then is the new state recorded.
  */
@@ -12,14 +12,16 @@ import {
   WORKSHOP_MEMORY_SUGGESTIONS_SETTING,
   type WorkshopMemorySuggestionLevel
 } from '@shared/constants/workshopMemorySuggestions';
+import { coerceWorkshopDrawings, WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
 
-export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions';
+export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | 'drawings';
 
 /** A grammar's name, as its log line says it. */
 const LABELS: Readonly<Record<WorkshopPromptGrammar, string>> = {
   projectMemory: 'Project memory',
   fileEdits: 'File edits',
-  personaReactions: 'Persona reactions'
+  personaReactions: 'Persona reactions',
+  drawings: 'Drawings'
 };
 
 export interface WorkshopPromptGrammarChange {
@@ -103,4 +105,9 @@ export class WorkshopPromptedLevel<Level extends string> {
       log(`${this.label} ${change.level}; persona prompts rebuilt`);
     }
   }
+}
+
+/** `proseMinion.workshop.drawings` as the setting holds it now: anything but a boolean reads as the default. */
+export function readWorkshopDrawings(settings: Pick<SettingsStore, 'get'>): boolean {
+  return coerceWorkshopDrawings(settings.get<unknown>(WORKSHOP_DRAWINGS_SETTING.section, WORKSHOP_DRAWINGS_SETTING.key));
 }

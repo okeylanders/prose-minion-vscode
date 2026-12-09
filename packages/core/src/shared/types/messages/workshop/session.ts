@@ -1206,6 +1206,12 @@ export interface WorkshopSessionStatePayload {
    */
   memorySuggestions?: WorkshopMemorySuggestionLevel;
   /**
+   * Whether persona prompts teach drawing (`proseMinion.workshop.drawings`,
+   * ADR 2026-12-09 D4), global like the modes. The host always sends it;
+   * absent reads the setting's default.
+   */
+  drawings?: boolean;
+  /**
    * The global suggested-file-edits mode (ADR 2026-11-05 D11), outside the
    * session aggregate. The host always sends it; absent reads as the
    * setting's default (`ask`), the same rule as the setting unset.

@@ -35,7 +35,7 @@ import {
   workshopProjectMemoryModeSetting,
   type WorkshopGlobalModeSetting
 } from '@/application/services/workshop/WorkshopConversationSettingsPartialApply';
-import { readWorkshopMemorySuggestionLevel, WorkshopPromptedGrammars, WorkshopPromptedLevel } from '@/application/services/workshop/WorkshopPromptedGrammars';
+import { readWorkshopDrawings, readWorkshopMemorySuggestionLevel, WorkshopPromptedGrammars, WorkshopPromptedLevel } from '@/application/services/workshop/WorkshopPromptedGrammars';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
 
 export interface WorkshopConversationSettingsPersistenceErrors {
@@ -106,7 +106,8 @@ export class WorkshopConversationSettingsService {
     this.prompted = new WorkshopPromptedGrammars({
       projectMemory: () => this.projectMemoryOn(),
       fileEdits: () => this.fileEditsOpen(),
-      personaReactions: () => this.personaReactionsOpen()
+      personaReactions: () => this.personaReactionsOpen(),
+      drawings: () => this.drawingsOn()
     });
     this.promptedSuggestions = new WorkshopPromptedLevel('Memory suggestions', () => this.memorySuggestionLevel(), () => this.projectMemoryOn());
   }
@@ -380,6 +381,9 @@ export class WorkshopConversationSettingsService {
       this.settings.get<unknown>(WORKSHOP_PERSONA_REACTIONS_SETTING.section, WORKSHOP_PERSONA_REACTIONS_SETTING.key)
     );
   }
+
+  /** `proseMinion.workshop.drawings` (ADR 2026-12-09 D4), read live: whether persona prompts teach drawing. */
+  drawingsOn(): boolean { return readWorkshopDrawings(this.settings); }
 
   /** `proseMinion.workshop.memory.suggestions`, read live: how readily personas suggest notes. Unset or unknown is Sparingly. */
   memorySuggestionLevel(): WorkshopMemorySuggestionLevel {

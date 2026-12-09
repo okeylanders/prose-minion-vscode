@@ -55,6 +55,7 @@ import { MetricsHandler } from './domain/MetricsHandler';
 import { SearchHandler } from './domain/SearchHandler';
 import { ConfigurationHandler } from './domain/ConfigurationHandler';
 import { WORKSHOP_MEMORY_SUGGESTIONS_SETTING } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
 import { PublishingHandler } from './domain/PublishingHandler';
 import { SourcesHandler } from './domain/SourcesHandler';
 import { AssistantExcerptFiles } from './domain/AssistantExcerptFiles';
@@ -715,9 +716,11 @@ export class MessageHandler {
     const workshopReactionsKey = `${WORKSHOP_PERSONA_REACTIONS_SETTING.section}.${WORKSHOP_PERSONA_REACTIONS_SETTING.key}`;
     // How readily personas suggest notes picks the proposals prompt, so a change rebuilds the persona prompts.
     const workshopMemorySuggestionsKey = `${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.section}.${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.key}`;
+    // Drawings in replies picks the drawing prompt section (ADR 2026-12-09 D4).
+    const workshopDrawingsKey = `${WORKSHOP_DRAWINGS_SETTING.section}.${WORKSHOP_DRAWINGS_SETTING.key}`;
     if (affects(workshopBehaviorKey) || affects(workshopWriterProfileKey) || affects(workshopWebResearchKey)
       || affects(workshopProjectMemoryKey) || affects(workshopFileEditsKey) || affects(workshopReactionsKey)
-      || affects(workshopMemorySuggestionsKey)) {
+      || affects(workshopMemorySuggestionsKey) || affects(workshopDrawingsKey)) {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.

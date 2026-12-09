@@ -62,6 +62,9 @@ interface WorkshopConversationBehaviorModalProps {
   /** How readily personas suggest notes, as the host has it: the Memory tab's row, which saves at once (not a draft). */
   memorySuggestions: WorkshopMemorySuggestionLevel;
   onSelectMemorySuggestions: (level: WorkshopMemorySuggestionLevel) => void;
+  /** `proseMinion.workshop.drawings` as the host holds it (ADR 2026-12-09 D4): the Advanced tab's row, which saves at once. */
+  drawings?: boolean;
+  onSelectDrawings?: (enabled: boolean) => void;
   /** `proseMinion.workshop.helperDrafts` as the host holds it: the Memory tab's Helper drafts row, which saves at once. */
   helperDrafts?: boolean;
   onSelectHelperDrafts?: (enabled: boolean) => void;
@@ -103,6 +106,8 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
   memory,
   memorySuggestions,
   onSelectMemorySuggestions,
+  drawings,
+  onSelectDrawings,
   onSelectMemoryListSize,
   helperDrafts,
   onSelectHelperDrafts,
@@ -255,6 +260,7 @@ export const WorkshopConversationBehaviorModal: React.FC<WorkshopConversationBeh
         draft={webResearchDraft}
         disabled={editingLocked}
         onDraftChange={setWebResearchDraft}
+        {...(onSelectDrawings ? { drawings, drawingsDisabled: applyLocked, onSelectDrawings } : {})}
       />
     )
   };

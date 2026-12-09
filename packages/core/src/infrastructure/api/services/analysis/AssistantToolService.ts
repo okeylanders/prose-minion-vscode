@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import { WORKSHOP_DRAWINGS_SETTING } from '@shared/constants/workshopDrawings';
 import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
@@ -272,6 +273,8 @@ export class AssistantToolService {
   private workshopFileEditsGrammar: () => boolean = () => false;
   private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
+  /** Whether persona prompts teach drawing (ADR 2026-12-09 D4); the setting's default until bound. */
+  private workshopDrawingsGrammar: () => boolean = () => WORKSHOP_DRAWINGS_SETTING.default;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
   /** Each assembled persona prompt's sections, by its text (ADR 2026-11-18 D4). */
@@ -337,6 +340,11 @@ export class AssistantToolService {
   /** Bind the persona-reaction permission check (ADR 2026-11-07 Q8); called once, in `extension.ts`. */
   setWorkshopReactionsGrammar(teachesGrammar: () => boolean): void {
     this.workshopReactionsGrammar = teachesGrammar;
+  }
+
+  /** Bind the drawings check (`workshop.drawings`, ADR 2026-12-09 D4); called once, in `extension.ts`. */
+  setWorkshopDrawingsGrammar(teachesDrawing: () => boolean): void {
+    this.workshopDrawingsGrammar = teachesDrawing;
   }
 
   /** Bind the memory-suggestion level, read when a persona prompt is built; called once, in `extension.ts`. */
@@ -1073,7 +1081,8 @@ export class AssistantToolService {
         projectMemory: this.workshopProjectMemoryGrammar(),
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
-        personaReactions: this.workshopReactionsGrammar()
+        personaReactions: this.workshopReactionsGrammar(),
+        drawings: this.workshopDrawingsGrammar()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction
     });

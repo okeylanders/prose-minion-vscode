@@ -2513,6 +2513,46 @@ start offsets of parts two through four. Validate offsets against the stored
 content on load. Reactions may address a part. Copy, Save and Bookmark act
 on the whole reply. [Reply splitting addendum](docs/adr/2026-11-07-workshop-message-reactions.md#addendum-2026-11-29--one-persona-reply-drawn-as-several-messages)
 
+### Workshop Drawings
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-drawings.md) (#45)
+when touching how a reply draws a picture, the drawings setting, or any
+image a reply's content shows:
+
+- **A drawing is a fenced block in a settled reply.** ` ```svg ` (slice 2:
+  ` ```mermaid `) is in `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draws only
+  through `WORKSHOP_REPLY_FENCED_BLOCKS`, which `WorkshopTurnBubble` passes
+  for a persona's reply body and split parts. Streaming replies, capability
+  cards and writer messages pass none: a fence still arriving is unfinished.
+  Nothing is stored; recall and the Markdown and JSON exports see code.
+- **Only host-supplied images draw** (D3). `HostSuppliedImage` is the one
+  place a reply's content writes an `<img>`, from a `HostImageSource` that
+  only `components/shared/hostImageSource.ts` builds. Markdown images stay
+  stripped by `sanitizeMarkdownHtml`. A new kind of image (lane E's writer
+  images) adds its builder there; `hostSuppliedImages.test.ts` lists every
+  module that writes `<img`.
+- **One policy, two parsers** (D2, D6). `shared/utils/workshopDrawingPolicy`
+  holds the rules: the closed allowlist (`shared/constants/workshopDrawings`,
+  a strict subset of DOMPurify's SVG profile), `href` only `#fragment`,
+  `url()` only `url(#…)`, CSS that loads nothing, the byte bound
+  (`PROMPT_BUDGETS.workshopDrawings`), the size rule and the `data:` URI.
+  The webview applies it after DOMPurify on a private instance
+  (`workshopSvgDrawing`); the export applies it over `saxes`
+  (`WorkshopTranscriptDrawings`). A rule changes in the policy, never in
+  one parser.
+- **Never live markup.** A drawing is shown only as an image from a `data:`
+  URI, in the bubble and in the export (whose policy gains `img-src data:`
+  and nothing else). Over the bound or not well-formed, it is the code it
+  was with the host line (`workshopDrawingNotDrawnLine`).
+- **The setting shapes the prompt, not the renderer** (D4, D5).
+  `proseMinion.workshop.drawings` (default in `WORKSHOP_DRAWINGS_SETTING`
+  only; the manifest repeats it, held by `drawingsPromptSync.test.ts`)
+  picks `drawings.md` or the one-line `drawings-off.md` for host and guest,
+  through `WorkshopPromptedGrammars` and the system-message rebuild. The
+  Advanced row saves at once (`UPDATE_SETTING`); the state rides the session
+  state's `drawings`. A block written while it is off still draws.
+- **Logs** carry counts and closed outcomes, never a drawing's text.
+
 ### Workshop Message Reactions
 
 Follow [ADR 2026-11-07](docs/adr/2026-11-07-workshop-message-reactions.md)
