@@ -262,7 +262,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.workshop.instructions.drawings | boolean | true | An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Drawings cost output tokens. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows. |
+| proseMinion.workshop.instructions.drawings | boolean | false | An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Off by default: drawings cost output tokens and their instructions cost context. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows. |
 
 ## Setting workshop web research
 

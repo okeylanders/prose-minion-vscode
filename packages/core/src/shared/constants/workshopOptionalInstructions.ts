@@ -40,8 +40,8 @@ export const WORKSHOP_OPTIONAL_INSTRUCTIONS = [
     id: 'drawings',
     label: 'Drawings in replies',
     description: 'Personas may draw a small picture when it explains better than prose: an arc, a timeline, a map of who wants what. Drawings cost output tokens. Off, personas only know drawings exist, and a drawing one writes anyway still shows.',
-    // D6: on, pending Okey's answer; this line is the whole change.
-    default: true,
+    // D6 (Okey, 2026-12-09): off by default, to save context; the writer turns it on under Advanced.
+    default: false,
     onPaths: ['workshop-personas/drawings.md'],
     offPath: 'workshop-personas/drawings-off.md',
     helpSection: 'workshop#drawings-in-replies'
