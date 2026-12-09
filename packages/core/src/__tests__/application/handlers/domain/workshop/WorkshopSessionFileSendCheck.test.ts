@@ -96,6 +96,17 @@ describe('the send check (ADR 2026-12-09 D6)', () => {
     expect(harness.posted(MessageType.ERROR).at(-1).payload.message).toBe(WORKSHOP_SESSION_FILE_CHANGED_REFUSAL);
   });
 
+  it('refuses a guest invite whose room moved while its file was checked, reading nothing of the old room (PR #445 P3-2)', async () => {
+    const harness = harnessWithWatch();
+    await harness.pin();
+    harness.persistence.syncFollowedSessionFile.mockImplementation(async () => { harness.session.reset(); return 'unchanged'; });
+
+    await harness.router.route(message(MessageType.WORKSHOP_INVITE_GUEST, { personaId: 'margot', openingMessage: 'Join us, Alice.' }) as never);
+
+    expect(harness.service.startWorkshopGuestConversation).not.toHaveBeenCalled();
+    expect(harness.posted(MessageType.ERROR).at(-1).payload.message).toBe('The Workshop room changed before the guest was invited.');
+  });
+
   it('sends as before when the file reads unchanged', async () => {
     const harness = harnessWithWatch();
     await harness.pin();

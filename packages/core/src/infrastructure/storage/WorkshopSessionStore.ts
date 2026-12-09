@@ -244,8 +244,6 @@ export class WorkshopSessionStore {
   private readonly rollingRevisions = new Map<string, string>();
   /** A named file's bytes the coordinator accepted as what its tab holds (ADR 2026-12-09 D3): a check's fast path. */
   private readonly namedRevisions = new Map<string, string>();
-  /** A named file's bytes this view last wrote, whoever asked: accepted only by the coordinator that asked. */
-  private readonly writtenNamedRevisions = new Map<string, string>();
   constructor(
     private readonly fileSystem: FileSystem,
     private readonly workspace: Workspace,
@@ -505,10 +503,12 @@ export class WorkshopSessionStore {
     try {
       // Unchanged bytes need nothing else: no claim listing, no decode.
       if (await this.readRollingRevision(paths.currentPath) === expected) { return { state: 'unchanged' }; }
-      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
       let revision = 'absent';
       const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => { revision = rollingRevision(bytes); });
       if (revision === expected) { return { state: 'unchanged' }; }
+      // The claim is read after the decode read, so a slot another writer moved aside between the two reads is
+      // busy, never removed (PR #445 release review P3-4).
+      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
       if (!checkpoint) { return { state: 'removed' }; }
       return { state: 'changed', checkpoint, revision };
     } catch {
@@ -556,13 +556,6 @@ export class WorkshopSessionStore {
     return checkpoint && { checkpoint };
   }
 
-  /** The revision of the bytes this view last wrote for a named session, right after the caller's own write. */
-  writtenNamedRevisionOf(sessionId: string): string | undefined {
-    const paths = this.availability();
-    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
-    return cached && this.writtenNamedRevisions.get(cached.filePath);
-  }
-
   /** The coordinator accepted bytes (a compared read, or its own write) as what its tab holds. */
   acceptNamedRevision(sessionId: string, revision: string | undefined): void {
     const paths = this.availability();
@@ -575,7 +568,11 @@ export class WorkshopSessionStore {
    * Save again for a removed named session (ADR 2026-12-09 D7): at its own recorded file name only, under that
    * name's lock, never over anything and never under another name. Found anywhere already, it is `changed`.
    */
-  async recreateNamed(sessionId: string, session: WorkshopPersistedSessionV2): Promise<WorkshopStoredSessionSummary> {
+  async recreateNamed(
+    sessionId: string,
+    session: WorkshopPersistedSessionV2,
+    wrote?: (revision: string) => void
+  ): Promise<WorkshopStoredSessionSummary> {
     const paths = this.requireAvailability();
     const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
     const decoded = this.validateSessionForWrite(withoutRollingProvenance(session));
@@ -588,7 +585,7 @@ export class WorkshopSessionStore {
       // Read again under the session's own lock: another window may remember another name for this id.
       absentById: async () => !(await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true }))
     });
-    this.writtenNamedRevisions.set(cached.filePath, rollingRevision(written));
+    wrote?.(rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, cached.fileName, decoded, written);
     return workshopStoredSessionSummary(decoded, cached.fileName);
   }
@@ -702,8 +699,7 @@ export class WorkshopSessionStore {
       const fileName = this.namedFileName(initialSlug, attempt);
       const filePath = this.namedPath(paths, fileName);
       try {
-        const written = await this.writeSnapshotWithSearchIndex(paths, filePath, fileName, decoded, false);
-        this.writtenNamedRevisions.set(filePath, rollingRevision(written));
+        await this.writeSnapshotWithSearchIndex(paths, filePath, fileName, decoded, false);
         this.rememberNamedSessionPath(paths, decoded.sessionId, fileName, filePath);
         return workshopStoredSessionSummary(decoded, fileName);
       } catch (error) {
@@ -715,11 +711,16 @@ export class WorkshopSessionStore {
     throw new Error('Could not allocate a collision-free Workshop session filename.');
   }
 
-  /** Replace one named checkpoint in place without changing its durable identity or path. */
+  /**
+   * Replace one named checkpoint in place without changing its durable identity or path. `wrote` hears the
+   * revision of the bytes landed, at once, before anything else is awaited: only the caller that wrote them
+   * can accept them as what its tab holds (ADR 2026-12-09 D3; PR #445 release review P3-3).
+   */
   async updateNamed(
     sessionId: string,
     session: WorkshopPersistedSessionV2,
-    expected: WorkshopPersistedSessionV2
+    expected: WorkshopPersistedSessionV2,
+    wrote?: (revision: string) => void
   ): Promise<WorkshopStoredSessionSummary> {
     const paths = this.requireAvailability();
     const found = await this.requireNamedSession(sessionId, paths);
@@ -731,8 +732,8 @@ export class WorkshopSessionStore {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
     const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
-    this.writtenNamedRevisions.set(found.filePath, rollingRevision(written));
     // The lock's replace returns exactly the bytes it wrote.
+    wrote?.(rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded, written);
     this.rememberNamedSessionPath(
       paths,

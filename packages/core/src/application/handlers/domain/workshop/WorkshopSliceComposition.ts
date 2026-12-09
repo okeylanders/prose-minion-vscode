@@ -171,7 +171,8 @@ export class WorkshopSliceComposition {
           host.reportRouteError('workshop', message, details, 'WorkshopContextHandler'),
         sendStatus: host.sendStatus,
         findReadInRecord: host.findReadInRecord,
-        runRoomOperation: work => sessionPersistence.runContextRefresh(work)
+        runRoomOperation: work => sessionPersistence.runContextRefresh(work),
+        afterRunSettled: () => this.afterRoomRunSettled()
       }
     );
     this.excerptScopeHandler = new WorkshopExcerptScopeHandler(
@@ -329,7 +330,7 @@ export class WorkshopSliceComposition {
       session,
       passageSearch,
       { activeRunLabel: host.activeRunLabel, sessionOperationPending: () => sessionPersistence.isSessionOperationPending(), runDirected: host.runDirected, openRoomInstance: sessionPersistence.openRoomInstance, onRoomReplaced: sessionPersistence.onRoomReplaced },
-      { postSessionState: host.postSessionState, markDirty },
+      { postSessionState: host.postSessionState, markDirty, searchSettled: () => this.afterRoomRunSettled() },
       postMessage,
       outputChannel
     );
@@ -365,7 +366,8 @@ export class WorkshopSliceComposition {
       room: sessionPersistence,
       ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
       session,
-      runActive: () => host.isRoomRunActive(),
+      // A reply, the Context wizard, a paid search or its result not yet sent: a reload never replaces the room under any (ADR 2026-12-09 D6).
+      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.holdsWork(),
       postSessionState: host.postSessionState,
       postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
       ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})

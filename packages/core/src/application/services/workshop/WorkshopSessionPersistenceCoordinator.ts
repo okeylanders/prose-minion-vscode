@@ -1285,9 +1285,10 @@ export class WorkshopSessionPersistenceCoordinator {
     const snapshot = await this.capture(this.identity);
     if (this.activeNamedSessionId) {
       const checkpoint = { ...snapshot, savedAt: normalizedIso(this.now()) };
-      await this.store.recreateNamed(this.activeNamedSessionId, checkpoint);
+      let fileRevision: string | undefined;
+      await this.store.recreateNamed(this.activeNamedSessionId, checkpoint, (written) => { fileRevision = written; });
       this.fileBanner = undefined;
-      await this.acceptNamedWrite(checkpoint, this.dirtyRevision);
+      await this.acceptNamedWrite(checkpoint, this.dirtyRevision, fileRevision);
       return 'done';
     }
     const previous = this.store.acceptRollingRevision('absent');
@@ -1759,10 +1760,11 @@ export class WorkshopSessionPersistenceCoordinator {
     const namedSessionId = this.activeNamedSessionId;
     if (namedSessionId) {
       const checkpoint = { ...snapshot, savedAt: normalizedIso(this.now()) };
+      let fileRevision: string | undefined;
       await this.store.updateNamed(
-        namedSessionId, checkpoint, this.requireAcceptedNamedCheckpoint(namedSessionId)
+        namedSessionId, checkpoint, this.requireAcceptedNamedCheckpoint(namedSessionId), (written) => { fileRevision = written; }
       );
-      await this.acceptNamedWrite(checkpoint, revision);
+      await this.acceptNamedWrite(checkpoint, revision, fileRevision);
     } else {
       await this.store.writeCurrent(snapshot);
       this.writtenRevision = Math.max(this.writtenRevision, revision);
@@ -2417,11 +2419,12 @@ export class WorkshopSessionPersistenceCoordinator {
     savedRevision = this.dirtyRevision
   ): Promise<WorkshopStoredSessionSummary> {
     let summary: WorkshopStoredSessionSummary;
+    let fileRevision: string | undefined;
     this.pendingRollingMirror = undefined;
     this.localWorkPending = true;
     try {
       summary = await this.store.updateNamed(
-        sessionId, checkpoint, this.requireAcceptedNamedCheckpoint(sessionId)
+        sessionId, checkpoint, this.requireAcceptedNamedCheckpoint(sessionId), (written) => { fileRevision = written; }
       );
     } catch (namedError) {
       // Authority and durability are separate: preserve live work without
@@ -2456,18 +2459,22 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       throw namedError;
     }
-    await this.acceptNamedWrite(checkpoint, savedRevision);
+    await this.acceptNamedWrite(checkpoint, savedRevision, fileRevision);
     return summary;
   }
 
-  /** A named write landed: it becomes this room's accepted checkpoint. */
+  /**
+   * A named write landed: it becomes this room's accepted checkpoint. `fileRevision` is the revision of the bytes
+   * this very write landed, as its store call reported them (the followed file's fast path, ADR 2026-12-09 D3);
+   * without one, the next check compares the checkpoint itself (PR #445 release review P3-3).
+   */
   private async acceptNamedWrite(
     checkpoint: WorkshopPersistedSessionV2,
-    savedRevision: number
+    savedRevision: number,
+    fileRevision?: string
   ): Promise<void> {
     this.acceptedNamedCheckpoint = checkpoint;
-    // The bytes just written are what the tab holds: the followed file's fast path (ADR 2026-12-09 D3).
-    this.store.acceptNamedRevision?.(checkpoint.sessionId, this.store.writtenNamedRevisionOf?.(checkpoint.sessionId));
+    this.store.acceptNamedRevision?.(checkpoint.sessionId, fileRevision);
     this.recoveryCopy.end();
     this.writtenRevision = Math.max(this.writtenRevision, savedRevision);
     if (this.dirtyRevision <= savedRevision) {

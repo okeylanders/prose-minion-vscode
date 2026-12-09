@@ -118,12 +118,18 @@ export class WorkshopSessionFileSyncHandler {
    * changed-file words. A change the check confirmed but could not settle (`failed`: the reload rolled back, or
    * the tab's work could not be kept first) refuses with its own retryable words, which claim no copy was saved
    * (PR #444 Astra P2-1). A check that could not run at all (no store, a read that failed) lets the run go, as
-   * before the check existed: the run's save is still guarded.
+   * before the check existed: the run's save is still guarded. Nor does it run while the room is busy (the Context
+   * wizard, a paid search or its result not yet sent): a reload then would replace the room under it, so the send
+   * goes on its guarded save and the change is checked once the room settles (PR #445 release review P2-1).
    */
   checkBeforeRun(): true | Promise<true | string> {
     // A room composed without the window's watch follows no file (a host without file sync, a test double):
     // answered at once, so a run's start keeps its timing.
     if (!this.sync || !this.ports.room.sessionFileBanner) {
+      return true;
+    }
+    if (this.ports.runActive()) {
+      this.sync.changed('changed');
       return true;
     }
     return this.checkFollowedFile();

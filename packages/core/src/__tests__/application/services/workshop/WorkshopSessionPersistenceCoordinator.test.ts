@@ -786,7 +786,9 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
         title: 'Living room',
         savedAt: now.toISOString()
       }),
-      expect.objectContaining({ sessionId: saved.sessionId })
+      expect.objectContaining({ sessionId: saved.sessionId }),
+      // The written revision comes back to this write alone (PR #445 release review P3-3).
+      expect.any(Function)
     );
     expect(named).toHaveLength(1);
     expect(named[0].workshop.turns.at(-1)?.content).toBe('I will.');

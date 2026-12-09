@@ -823,6 +823,20 @@ export class WorkshopRoomHandler {
       return;
     }
 
+    // #72 (ADR 2026-12-09 D6): an invite starts a run, so the session file is checked first, as for a send, and
+    // everything after reads the room the check left: one that moved meanwhile refuses (PR #445 release review P3-2).
+    const inviteRoom = this.session.readRoomRevision();
+    const inviteCheck = this.sliceComposition.sessionFileAllowsRun();
+    const inviteVerdict = inviteCheck === true ? true : await inviteCheck;
+    if (inviteVerdict !== true || this.disposed) {
+      this.sendError('workshop.invite_guest', inviteVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : inviteVerdict);
+      return;
+    }
+    if (this.session.readRoomRevision() !== inviteRoom) {
+      this.sendError('workshop.invite_guest', 'The Workshop room changed before the guest was invited.');
+      return;
+    }
+
     const subjectStatus = this.session.getParticipantSubjectStatus();
     if (!subjectStatus.ready && subjectStatus.reason === 'scope-unchosen') {
       this.sendError(
@@ -833,13 +847,6 @@ export class WorkshopRoomHandler {
     }
     if (!subjectStatus.ready) {
       this.sendError('workshop.invite_guest', 'Pin an excerpt before inviting a guest.');
-      return;
-    }
-    // #72 (ADR 2026-12-09 D6): an invite starts a run, so the session file is checked first, as for a send.
-    const inviteCheck = this.sliceComposition.sessionFileAllowsRun();
-    const inviteVerdict = inviteCheck === true ? true : await inviteCheck;
-    if (inviteVerdict !== true || this.disposed) {
-      this.sendError('workshop.invite_guest', inviteVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : inviteVerdict);
       return;
     }
 

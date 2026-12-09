@@ -16,6 +16,7 @@
  *   fails (PR #438 Astra P2-2).
  */
 
+import * as path from 'path';
 import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
 import { scriptedCheckpoint, setupCoordinator, harnessNow } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
@@ -104,6 +105,67 @@ describe('the coordinator follows the file its tab follows (ADR 2026-12-09)', ()
     await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('unchanged');
     await coordinator.flush();
     await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('unchanged');
+  });
+
+  it('accepts as its own only the bytes its own write landed, never another writer\'s in this window (PR #445 P3-3)', async () => {
+    /** While the tab's autosave writes its search index, another writer on the same store rewrites the session file. */
+    class IndexWriteHook extends MemoryFileSystem {
+      during?: () => Promise<void>;
+      override async writeFile(filePath: string, data: Uint8Array): Promise<void> {
+        const during = filePath.includes('.summary.json') ? this.during : undefined;
+        if (during) {
+          this.during = undefined;
+          await during();
+        }
+        return super.writeFile(filePath, data);
+      }
+    }
+    const fs = new IndexWriteHook();
+    const room = setupCoordinator({ fileSystem: fs });
+    await room.store.saveNamed(savedAlice());
+    await room.coordinator.initialize();
+    await room.coordinator.openNamed('alice-session');
+    await room.coordinator.flush();
+
+    fs.during = async () => {
+      const onDisk = (await room.store.readNamed('alice-session'))!;
+      await room.store.updateNamed('alice-session', editedElsewhere(onDisk), onDisk);
+    };
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    expect(fs.during).toBeUndefined();
+
+    // The other writer's bytes are a change: the clean tab loads them, never reads them as its own.
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('reloaded');
+    expect(room.coordinator.openRoomIdentity().title).toBe('Alice at the tea party');
+  });
+
+  it('reads a slot another writer moved aside between its two reads as busy, never removed (PR #445 P3-4)', async () => {
+    /** On the second read of the slot (the decode read), another writer has claimed it: moved aside under its lock. */
+    class ClaimedBetweenReads extends MemoryFileSystem {
+      slot?: string;
+      private reads = 0;
+      override async readFile(filePath: string): Promise<Uint8Array> {
+        if (filePath === this.slot && ++this.reads === 2) {
+          const lock = path.join(path.dirname(filePath), `.${path.basename(filePath)}.lock`);
+          this.files.set(path.join(lock, 'owner-other.json'), new TextEncoder().encode(JSON.stringify({ token: 'other', at: harnessNow().getTime() })));
+          this.files.delete(filePath);
+        }
+        return super.readFile(filePath);
+      }
+    }
+    const fs = new ClaimedBetweenReads();
+    const room = setupCoordinator({ fileSystem: fs });
+    await room.coordinator.initialize();
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    const otherWindow = new WorkshopSessionStore(fs, room.workspace, room.log, harnessNow);
+    await otherWindow.writeCurrent(editedElsewhere((await otherWindow.readCurrent())!));
+
+    fs.slot = [...fs.files.keys()].find((key) => key.endsWith('/current.json'));
+    await expect(room.store.readRollingForSync()).resolves.toEqual({ state: 'busy' });
   });
 
   it('loads a rolling slot another window changed into a fully autosaved unnamed tab (Astra P2-1)', async () => {
