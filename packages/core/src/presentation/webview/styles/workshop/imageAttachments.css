@@ -179,3 +179,11 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+
+/* ---------- Send, off for a model that can't see the images ----------
+   It stays focusable and described by its line (C13), so it is
+   aria-disabled, not disabled: it takes the disabled look all the same. */
+[data-pm-surface="workshop"] .pm-ws-comp-send[aria-disabled="true"] {
+  filter: saturate(0.55) brightness(0.8);
+  cursor: not-allowed;
+}

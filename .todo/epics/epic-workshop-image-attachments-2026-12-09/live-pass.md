@@ -22,3 +22,13 @@ Slice 2 (the wire and the gate):
 - [ ] Delete an image's file from `prose-minion/sessions/assets/`, then send a text message: the conversation goes on and the model is told the file is missing (P4). Stage an image and delete its file before sending: refused, "Not sent. An image's file is no longer on this machine." (D9).
 - [ ] Message an analysis tool directly with an image staged: refused, "Not sent. {Tool} reads text only." (P12).
 - [ ] With the model list offline (no network at start), send an image: refused with "the model list didn't load" (unknown means no).
+
+Slice 3 (the composer):
+
+- [ ] **Attach image…** in the `+` menu opens the system picker filtered to images; a picked photo becomes a pill with its thumbnail, "Image" and its format and size, `· scaled` when its long edge was over 1568 (D3, C3, C4).
+- [ ] Paste a screenshot: one pill. Paste a range from a spreadsheet: it stays text. Drop three images and a `.md` file at once: three pills and one line, counts first (C12).
+- [ ] While a large photo is being added, "Adding image…" shows and Send is off; press Enter the moment it settles: the message carries it (C8; the stage joins the message-attachment reads).
+- [ ] Remove a pill before sending: its two files leave `prose-minion/sessions/assets/` when nothing else in the window holds them; send an image, Rewind, then remove the restaged pill: the files stay (P10).
+- [ ] With the header on a text-only model and an image staged, the line names the model and Send is off but reachable by Tab; **Choose a model…** opens the header's model browser, where only the image models carry **sees images** (C13–C15).
+- [ ] In a window with no folder open, and one with two, Attach image…, a paste and a drop each say "Images are kept in the project's folder…" (P11).
+- [ ] Bytes cross as typed arrays both ways (the picker's to the webview, the stage's to the host): a 9 MB photo attaches without the tab stalling (ADR D3's transport check).
