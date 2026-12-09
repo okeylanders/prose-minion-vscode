@@ -46,4 +46,4 @@ When identifying session files without a search index uses most of the budget, t
 - [x] A first session that grows mid-read still yields a continuation that makes progress (test). No code change was needed: a fresh page's first read has the whole allowance less discovery, so growth reads as unreadable and the page continues after it.
 - [x] The ADR says what the cursor's checksum does and doesn't detect (wording, as leaned).
 - [x] A session excluded as the open room mid-walk is counted and said (tests: to-dos, search, catalog).
-- [ ] P3-4 is closed with the legacy-overflow note (slice 3).
+- [x] P3-4 is closed with the legacy-overflow note: the session index backfill (slice 3) removes the discovery cost, and the discovery stop now says indexing is under way.

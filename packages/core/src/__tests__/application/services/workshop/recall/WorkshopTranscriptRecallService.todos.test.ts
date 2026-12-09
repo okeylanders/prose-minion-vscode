@@ -15,7 +15,7 @@ import type {
 import { renderWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
 import { extractWorkshopActionableFindings } from '@/application/services/workshop/WorkshopActionableFindings';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { RECALL_ROOT } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
+import { RECALL_ROOT, stripSearchIndexSource } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   RecallTodoCorpus,
   saveBusyRoom,
@@ -214,6 +214,24 @@ describe('the live room and positions', () => {
     expect(listed(await service.todos({ status: 'all', personaId: 'agnes', cursor: undefined })).page.openRoom).toBe(0);
   });
 
+  it('says so when the session a continuation still owes to-dos from became the open room (PR #434 review P3)', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 1);
+    replaceBudgets({ todoItems: 1 });
+    const service = recallOver(busy);
+    const first = listed(await service.todos({}));
+    expect(shown(first).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 1]]);
+    expect(first.page).toMatchObject({ stop: 'items', openRoom: 0 });
+
+    // Opened, not re-saved: the cursor still names it at the same save time.
+    await busy.coordinator.openNamed(busy.savedSessionId);
+    const second = listed(await service.todos({ cursor: first.page.next }));
+    expect(second.sessions.map((session) => session.header.sessionId)).not.toContain(busy.savedSessionId);
+    expect(shown(second).map(([title]) => title)).toEqual(['Endings chat']);
+    expect(second.page.openRoom).toBe(1);
+    expect(renderWorkshopRecallTodos(second, { now: 0 }).content)
+      .toContain('The session open as this room is never listed; it is the conversation you are in.');
+  });
+
   it('resolves turn positions after a real rewind cut and the room went on', async () => {
     const nextSteps = (step: string) => `Here is my read.\n\n### Next steps\n- ${step}`;
     const room = new ScriptedWorkshopRoom().start();
@@ -351,6 +369,8 @@ describe('to-do bounds and failures', () => {
 
   it('counts an unreadable file, charges its actual bytes, and lists the rest', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 2, "broken');
+    // An index from before it named its source still lists the session; its bytes fail to read.
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[1]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[1]), malformed);
 
     const result = listed(await recallOver(corpus).todos({}));
@@ -361,6 +381,7 @@ describe('to-do bounds and failures', () => {
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 99}');
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[2]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[2]), malformed);
     replaceBudgets({ readSourceBytes: malformed.byteLength });
     const result = listed(await recallOver(corpus).todos({}));

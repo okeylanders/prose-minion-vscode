@@ -10,6 +10,13 @@ What Okey checks by hand in the Extension Development Host. The build session ad
 - [ ] Ask an all-scope search ("this conversation and saved sessions"). On its last page, the result offers the saved-only call for older saved sessions.
 - [ ] While a persona pages a search, save another session. The next page says one session was saved after the search began.
 
+## Slice 3: the session index backfill
+
+- [ ] In a workspace with sessions saved before 2026-07 (no `.summary.json`), open the Workshop. Within a minute every named session has a `.summary.json` with a `source` field, and the Output channel shows `[WorkshopSessionIndexBackfill] run …` lines with counts only.
+- [ ] Edit a saved session's file by hand (or `git pull` a changed one) with the Workshop open. The session still lists and opens, showing the new content, and its `.summary.json` is rebuilt shortly after.
+- [ ] Autosave a named session while the backfill is running (right after opening a large older workspace). No "(local recovery)" session appears.
+- [ ] With an open Workshop tab, let the backfill write indexes. No tab reloads or asks to reload (lane B's watcher, once it lands).
+
 ## Slice 4: #418's P3s
 
 - [ ] With `sessionWindow` lowered in a dev build, ask a persona for open to-dos. Before following its next call, open a saved session it hasn't reached yet as the room. The next page says the open session is never listed, and doesn't list it.

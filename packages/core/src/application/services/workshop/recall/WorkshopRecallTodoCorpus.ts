@@ -15,6 +15,10 @@ export interface WorkshopRecallTodoCorpus {
   /** Files with no usable index whose identity could not be determined. */
   readonly unidentifiedByBudget: number;
   readonly unidentifiedUnreadable: number;
+  /** Files past the listing without a trusted index: never decoded, so a copy among them is unseen (amendment 2026-12-09 B6). */
+  readonly unindexedBeyondListing: number;
+  /** The window's index backfill: work left, and files it could not index. */
+  readonly indexing: { readonly pending: boolean; readonly unindexable: number };
   /** Actual snapshot bytes decoded, including legacy discovery. These totals advance during read(). */
   readonly parsedBytes: number;
   readonly unreadableBytesCharged: number;

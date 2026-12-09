@@ -260,7 +260,7 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
     bytes: ' Stopped at the reading budget.', window: ' Stopped at the session window.',
     items: ' Stopped at the to-do limit.', space: ' Stopped at the listing size limit.',
     resaved: ' Finished the re-saved session. Continue with the older sessions.',
-    discovery: ' Identifying session files left too little reading budget to continue.'
+    discovery: ' Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.'
   };
   const byStatus = (['open', 'completed', 'dismissed'] as const)
     .filter((status) => bounds.notShownByStatus[status] > 0)
@@ -276,6 +276,9 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
       : []),
     ...(bounds.unidentifiedByBudget ? [`${recallCount(bounds.unidentifiedByBudget, 'additional file')} could not be identified within the reading budget.`] : []),
     ...(bounds.unidentifiedUnreadable ? [`${recallCount(bounds.unidentifiedUnreadable, 'additional file')} could not be identified or checked for to-dos.`] : []),
+    ...(bounds.unindexedBeyondListing ? [bounds.indexing === 'unreadable'
+      ? `${recallCount(bounds.unindexedBeyondListing, 'older session file')} couldn't be read to index, so a copy of a listed session among them can't be detected.`
+      : `${recallCount(bounds.unindexedBeyondListing, 'older session file')} ${bounds.unindexedBeyondListing === 1 ? "isn't" : "aren't"} indexed yet, so a copy of a listed session among them can't be detected; indexing continues in the background.`] : []),
     ...recallListingNote(bounds.listingTruncated),
     ...(bounds.sessionsWithoutMatchingTodos > 0
       ? [`${recallCount(bounds.sessionsWithoutMatchingTodos, 'scanned session')} had no to-do matching the filters.`]

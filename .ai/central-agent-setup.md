@@ -1615,6 +1615,45 @@ sessions:
   - **A continued page names the open room it leaves out**
     (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
     the walk would still have covered, the page says it is never listed.
+- **Session indexes name their source** (ADR 2026-10-05, amendment
+  2026-12-09; the legacy-overflow backfill). A `<name>.summary.json` records
+  `source: { bytes, sha256 }` of the session file it was built from: saves
+  write it from the bytes they committed, the backfill from the bytes it read.
+  - **Five states.** Missing, unreadable and stale (length, or digest where
+    a reader holds the bytes, differs) read as no index; unverified (no
+    `source`, an older build's) is trusted as before; fresh is trusted. The
+    store's `readSearchIndex` refuses a stale one, so every reader gets the
+    check.
+  - **An index never alone makes "missing".** An exact read of a known id
+    decodes the files an unverified index ruled out before it answers
+    missing. Existence probes (`ignoreUnreadable`: a fresh id, a room's
+    classification) keep the index's word.
+  - **The residue is a same-length replacement:** the size check can't see
+    it. It's caught by any reader that decodes the file, by the backfill's
+    once-per-window verification pass (it hashes files that look fresh by
+    size), and by the negative-verdict rule. Until then a same-length swap
+    that also changes the id can hide a duplicate: the stated limit.
+- **The backfill writes indexes only, and takes no lock**
+  (`WorkshopSessionIndexBackfill`, `infrastructure/storage/`; built once per
+  window in `extension.ts`, drained by `shutDownExtension`). Recall never
+  reaches it.
+  - **No `WorkshopNamedSessionLock`:** a named autosave never meets it, so
+    it never takes the recovery-copy fork. Freshness comes from `source` and
+    a re-stat before each write. Never add a lock to it.
+  - **Asked by listings** that meet a missing, unreadable, stale or
+    unverified index (`noteIndexNeeded`), debounced; one run at a time,
+    `filesPerRun` and `bytesPerRun` a run, newest file name first, then
+    upgrades, then verification.
+  - **Every case ends:** an unindexable session file is terminal for its
+    revision (name, size, mtime) and counted in `status()`, which the to-do
+    corpus reads to label coverage.
+  - **The to-do corpus decodes nothing past the 500-file listing.** An
+    unindexed file there is `unindexedBeyondListing`, and the page says a
+    copy among them can't be detected yet. Writes never relied on recall's
+    listing.
+  - **Lane B's watcher ignores it** (ADR 2026-12-09 session file sync D9):
+    `*.summary.json` fails `isNamedSessionFileName`, so no index write
+    reloads a tab.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
