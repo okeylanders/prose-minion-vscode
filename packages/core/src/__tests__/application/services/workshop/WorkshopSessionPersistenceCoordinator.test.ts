@@ -136,7 +136,10 @@ describe('WorkshopSessionPersistenceCoordinator', () => {
         enabled: true,
         preferredAddress: 'SECRET PROFILE NAME',
         bio: 'SECRET PROFILE BIO'
-      })
+      }),
+      adoptInstalledPrompts: jest.fn(),
+      installedPromptsMark: jest.fn().mockReturnValue(0),
+      forgetInstalledPrompts: jest.fn()
     } as unknown as jest.Mocked<WorkshopConversationSettingsService>;
     store = {
       availability: jest.fn().mockReturnValue({

@@ -78,7 +78,7 @@ Your preferred address labels your own messages and exports, including earlier t
 
 A persona can draw a small picture in its reply when a picture explains better than prose: a tension arc, a timeline, a map of who wants what. The drawing shows on a light card in the bubble. Prose Minion removes anything in it that could run or load, such as scripts, links, images and fonts, and shows what's left as a picture. A drawing that is too large (over 32 KB) or can't be read shows as its code, with a note saying why. Images written in Markdown never show.
 
-Turn drawings on or off under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and exports keep a drawing as its code, and the HTML export draws it as a picture too.
+Drawings are off by default. Turn them on under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens, and their instructions take room in each persona's context. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and exports keep a drawing as its code, and the HTML export draws it as a picture too.
 
 ## Excerpts and message attachments
 

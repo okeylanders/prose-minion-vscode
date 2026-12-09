@@ -15,7 +15,7 @@
 
 | Where | Open point | Default |
 |---|---|---|
-| D6 (note) | The setting's default | On, in the drawings entry's `default` (`WORKSHOP_OPTIONAL_INSTRUCTIONS`), mirrored by the manifest and held by a sync test; pending Okey's answer through the orchestrator. |
+| D6 (note) | The setting's default | **Off** (Okey, 2026-12-09), in the drawings entry's `default` (`WORKSHOP_OPTIONAL_INSTRUCTIONS`), mirrored by the manifest and held by a sync test. Built on until his answer; flipped in the slice 1b PR. |
 | D5 (note) | A block written while the setting is off | Draws: the setting shapes the prompt only. |
 | D7 (note) | Mermaid in 2.19 | In, subject to the ~1 MB and Chromium 114 gate in slice 2. |
 | ADR D6 | Export policy | `img-src data:` with a host-side `saxes` sanitizer over the shared policy, over inline SVG: the image boundary keeps a sanitizer gap from becoming live markup in a shared file. |
