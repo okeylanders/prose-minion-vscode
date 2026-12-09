@@ -46,6 +46,6 @@ it('charges an unindexed session once across discovery and the persona to-do res
   const decoded = new WorkshopCapabilityXmlCodec().inspect(next);
   if (decoded.kind !== 'request' || decoded.request.capability !== 'transcript.todos') { throw new Error('Expected a continuation'); }
   const last = await capability.fulfill(decoded.request);
-  expect(last.content).toContain('Identifying session files left too little reading budget to continue.');
+  expect(last.content).toContain('Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.');
   expect(last.content).not.toContain('<cursor>');
 });

@@ -1243,7 +1243,7 @@ Card metadata gains `coveredFrom`, `coveredThrough`, `stopReason` and `savedSinc
 
 ## Amendment 2026-12-09 — the session index backfill
 
-The [legacy-overflow note](../../.todo/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) and #418's P3-4. A named session saved before the search index existed (2026-07) has no `<name>.summary.json` until it is saved again.
+The [legacy-overflow note](../../.todo/archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) and #418's P3-4. A named session saved before the search index existed (2026-07) has no `<name>.summary.json` until it is saved again.
 
 To-do recall must know every listed id is unique, because a copied file shares its session's id. So `openWorkshopTodoCorpus` decodes an unindexed file just to read its identity, against the to-do call's `readSourceBytes`. That includes files past the 500-file listing, which are never candidates.
 
@@ -1366,6 +1366,28 @@ B2's invalidation contract also serves #72: a session file a sync replaced has a
   - cancellation between files, a workspace change, and the shutdown drain;
   - a named autosave during a backfill never takes the recovery-copy path.
 - **Logs** carry counts, states, closed outcomes and milliseconds. Never a file name: it carries a title slug.
+
+### Implementation note 2026-12-09: the backfill build (lane A slice 3)
+
+Built as B1–B8 decide, with four refinements the code showed:
+
+- **The negative-verdict rule covers exact reads of a known id.**
+  - `findNamedSession` without `ignoreUnreadable` covers open, update, the persona's write and `decideMissing`'s re-read under the lock. When it finds no match, it decodes the files an *unverified* index ruled out.
+  - Existence probes keep the index's word: a new save's fresh id, a room's classification, recovery's lookup. A fresh UUID can't collide, and those probes answer in the safe direction. Decoding there would make every Save slow until the backfill upgraded the old indexes.
+  - A *stale* index never rules a file out, because the store's index reader refuses it.
+- **Unverified indexes also ask for a run**, so a workspace whose indexes all predate this amendment is upgraded once, in the background.
+  - The upgrade rewrites each `*.summary.json` once. A writer who commits sessions to git sees that churn one time.
+- **A corrupted file whose index is now stale drops out of listings.** An example is a session with git conflict markers.
+  - Today's legacy corrupt file already does the same: the browser decodes it, fails, and skips it.
+  - The to-do corpus counts it as a file it couldn't identify. An exact read of its id decodes it and fails as unreadable.
+- **Tests that corrupt a saved file to exercise "listed, then unreadable"** first make its index unverified (`stripSearchIndexSource`), as an index from an older build would be. New tests cover the stale case itself.
+
+The modules are:
+- `WorkshopSessionIndexBackfill`: the run, the budget, the remembered revisions and the status;
+- `WorkshopSessionIndexBackfillPort`: the store's side;
+- the store's `indexBackfillPort`, `attachIndexBackfill` and `noteIndexNeeded`, and the `source` check in `readSearchIndex`.
+
+`extension.ts` builds one backfill per window and hands it to `shutDownExtension`.
 
 ## What this decides for memory, and what it leaves open
 

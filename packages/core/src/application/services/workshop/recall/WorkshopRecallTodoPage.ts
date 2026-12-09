@@ -104,6 +104,10 @@ export async function readWorkshopTodoPage(
     listingTruncated: corpus.truncated, omittedByItemLimit, notShownByStatus, notShownBySource, sessionsWithoutMatchingTodos,
     ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
     ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
+    ...(corpus.unindexedBeyondListing && {
+      unindexedBeyondListing: corpus.unindexedBeyondListing,
+      indexing: !corpus.indexing.pending && corpus.indexing.unindexable > 0 ? 'unreadable' as const : 'continuing' as const
+    }),
     parsedBytes: corpus.parsedBytes, unreadableBytesCharged: corpus.unreadableBytesCharged, unreadableSessions, cacheHits
   };
   const page = {
@@ -112,7 +116,7 @@ export async function readWorkshopTodoPage(
   };
   log(`todos status=${status} sessions=${sessionsScanned}/${bounds.corpusSessions} stop=${stop} ` +
     `unreadable=${unreadableSessions} parsedBytes=${bounds.parsedBytes} cacheHits=${cacheHits} ` +
-    `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} failedBytes=${bounds.unreadableBytesCharged} ` +
+    `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} unindexedBeyond=${corpus.unindexedBeyondListing} failedBytes=${bounds.unreadableBytesCharged} ` +
     `shown=${kept} omitted=${omittedByItemLimit + omittedForSpace}`);
   return {
     available: true, outcome: 'todos', status, recent: request.recent, sessionId: request.sessionId,

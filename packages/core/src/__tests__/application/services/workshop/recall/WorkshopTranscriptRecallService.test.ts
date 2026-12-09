@@ -29,7 +29,8 @@ import {
   recallLog,
   recallSession,
   saveRecallRoom,
-  saveSentinelCorpus
+  saveSentinelCorpus,
+  stripSearchIndexSource
 } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import type { WorkshopTurn } from '@messages';
@@ -597,7 +598,8 @@ describe('WorkshopTranscriptRecallService over the real store and coordinator', 
       !file.endsWith('.summary.json') && !file.endsWith('/current.json'));
     expect(named).toHaveLength(3);
     for (const file of named) {
-      // Valid JSON the codec refuses, beside an intact browser index.
+      // Valid JSON the codec refuses, beside an intact browser index from before indexes named their source.
+      stripSearchIndexSource(fs, file);
       fs.files.set(file, new TextEncoder().encode(JSON.stringify({
         schemaVersion: 99,
         padding: 'x'.repeat(128 * 1024)
@@ -662,6 +664,7 @@ describe('WorkshopTranscriptRecallService over the real store and coordinator', 
       ...recallSession({ sessionId: 'healthy', title: 'Healthy', turns: [] }),
       workshop: (await store.readNamed(savedSessionId))!.workshop
     });
+    stripSearchIndexSource(fs, namedFile);
     fs.files.set(namedFile, new TextEncoder().encode('{"schemaVersion": 2, "broken'));
 
     const service = new WorkshopTranscriptRecallService(store, coordinator, log);

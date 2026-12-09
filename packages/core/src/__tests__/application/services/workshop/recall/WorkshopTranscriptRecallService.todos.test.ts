@@ -14,7 +14,7 @@ import type {
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
 import { extractWorkshopActionableFindings } from '@/application/services/workshop/WorkshopActionableFindings';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { RECALL_ROOT } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
+import { RECALL_ROOT, stripSearchIndexSource } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   RecallTodoCorpus,
   saveBusyRoom,
@@ -306,6 +306,8 @@ describe('to-do bounds and failures', () => {
 
   it('counts an unreadable file, charges its actual bytes, and lists the rest', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 2, "broken');
+    // An index from before it named its source still lists the session; its bytes fail to read.
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[1]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[1]), malformed);
 
     const result = listed(await recallOver(corpus).todos({}));
@@ -316,6 +318,7 @@ describe('to-do bounds and failures', () => {
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 99}');
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[2]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[2]), malformed);
     replaceBudgets({ readSourceBytes: malformed.byteLength });
     const result = listed(await recallOver(corpus).todos({}));

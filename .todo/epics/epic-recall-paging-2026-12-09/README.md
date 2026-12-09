@@ -8,7 +8,7 @@
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
 | 1 | `transcript.search` and `transcript.catalog` page by sessions (#55 rest) | `sprint/recall-paging-01-search-catalog` | [#55 note](../../features/feature-workshop-session-search-pages/README.md) SP1–SP5 | Merged ([#426](https://github.com/okeylanders/prose-minion-vscode/pull/426), `9948aea`) |
-| 2 | ADR slice: the legacy-overflow backfill's index writer | `sprint/recall-paging-02-backfill-adr` | [note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | In review (sent to the orchestrator before merge) |
+| 2 | ADR slice: the legacy-overflow backfill's index writer | `sprint/recall-paging-02-backfill-adr` | [note](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | In review (sent to the orchestrator before merge) |
 | 3 | The backfill build (closes #418's P3-4) | `sprint/recall-paging-03-backfill` | the slice 2 ADR | Not started |
 | 4 | #418's P3-1–P3-3 | `sprint/recall-paging-04-todo-paging-p3s` | [note](../../tech-debt/2026-12-08-todo-paging-review-p3s.md) | Not started |
 
@@ -25,4 +25,7 @@
 | Slice 2 | Trigger | Listings that meet an unindexed file ask for a run (debounced, one at a time). No file-system watcher, and no run at activation for a workspace with no legacy files. |
 | Slice 2 | Freshness (after Astra's review of #431) | Each index records its source's byte length and SHA-256. Readers check the size they already stat, and the digest where they hold the bytes. The backfill takes no named-session lock, so no autosave ever takes the recovery-copy fork. An exact lookup never answers "missing" on an untrusted index. |
 | Slice 2 | Same-size external replacement | A stated limit, narrowed by the backfill's once-per-window verification pass and by every reader that decodes the file. |
+| Slice 3 | Which exact lookups decode before "missing" | Exact reads of a known id only. Existence probes (`ignoreUnreadable`) keep the index's word, so a Save isn't slowed until old indexes are upgraded. |
+| Slice 3 | Unverified indexes | Listings ask the backfill for these too, so every older workspace is upgraded once. Each `.summary.json` is rewritten once, which a writer who commits sessions sees as one-time git churn. |
+| Slice 3 | A corrupted file with a now-stale index | It drops out of listings, as a legacy corrupt file already does. The to-do corpus counts it as unidentified. Tests that need "listed, then unreadable" make the index unverified first. |
 
