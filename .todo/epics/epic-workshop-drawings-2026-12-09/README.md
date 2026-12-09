@@ -8,7 +8,7 @@
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
 | 0 | ADR: the drawing path past the bubble's no-images rule, the setting, the export | `sprint/workshop-drawings-00-adr` | [#45 note](../../features/feature-workshop-drawings-in-replies/README.md) D1–D7 → [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md) | Merged (#424) |
-| 1 | SVG: sanitize, draw as a `data:` image, bounds, the Advanced setting and its prompt section, the export | `sprint/workshop-drawings-01-svg` | the ADR | In review |
+| 1 | SVG: sanitize, draw as a `data:` image, bounds, the optional-instructions table (D8) with drawings as its first entry, the export | `sprint/workshop-drawings-01-svg` | the ADR | In review |
 | 2 | Mermaid: strict security, loaded on demand, bundle size recorded, rendered to SVG in the export | `sprint/workshop-drawings-02-mermaid` | the ADR | Not started |
 
 ## Defaults taken
