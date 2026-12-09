@@ -109,7 +109,7 @@ describe('each transcript.* operation, request to result', () => {
     const sessions = Array.from({ length: 200 }, (_, index) => ({
       ...catalog.sessions[0], sessionId: `test-id-${index}`, title: `Chapter ${index}: Alice <&> the Rabbit`
     }));
-    const walk = { start: 0, from: 1, remaining: 201, savedSince: 0, keys: sessions.map((session, index) => ({ time: -index, id: session.sessionId })) };
+    const walk = { start: 0, from: 1, remaining: 201, savedSince: 0, openRoom: 0 as const, keys: sessions.map((session, index) => ({ time: -index, id: session.sessionId })) };
     const listed = { ...catalog, sessions, matchingSessions: 201, walk, listingTruncated: true };
     const listing = jest.spyOn(service, 'catalog').mockResolvedValue(listed);
     const adapter = capabilityOver();

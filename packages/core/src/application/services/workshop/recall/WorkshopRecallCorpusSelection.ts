@@ -6,7 +6,8 @@
  * D2). Pure; the service owns scope, reads, and the cache.
  */
 
-import { compareRecallSessionKeys, walkRecallSessions } from './WorkshopRecallSessionCursor';
+import { compareRecallSessionKeys, recallSessionKey, walkRecallSessions } from './WorkshopRecallSessionCursor';
+import type { WorkshopRecallSessionCursor, WorkshopRecallSessionKey } from '@shared/types/workshopCapabilities';
 import type { WorkshopPersonaId } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
@@ -214,6 +215,26 @@ export interface WorkshopRecallBookmarkCandidates {
   /** `<recent>`, else `sessionWindow`. */
   readonly sessionLimit: number;
   readonly match?: WorkshopRecallSessionMatchResult;
+}
+
+/**
+ * 1 when the open room is a saved session a continued walk would still have
+ * covered: it passes the call's filters and stands after the cursor (or was
+ * saved since the walk began), within `end`. Recall never lists the open
+ * room, so a page says why it is missing (#418 P3-3). 0 on a first page,
+ * which has no walk to have left it out of, and for a `<session>` call.
+ */
+export function openRoomLeftOutOfWalk(
+  openRoom: WorkshopRecallSessionSummary | undefined,
+  filters: { readonly sessionId?: string; readonly personaId?: WorkshopPersonaId; readonly match?: string },
+  cursor: WorkshopRecallSessionCursor | undefined,
+  end?: WorkshopRecallSessionKey
+): 0 | 1 {
+  if (!openRoom || !cursor || filters.sessionId !== undefined || !withParticipant([openRoom], filters.personaId).length) { return 0; }
+  if (filters.match !== undefined && !matchedSessions([openRoom], filters.match, cursor.matchMode).sessions.length) { return 0; }
+  const key = recallSessionKey(openRoom);
+  const ahead = key.time > cursor.start || compareRecallSessionKeys(key, cursor.after) > 0;
+  return ahead && (!end || key.time > cursor.start || compareRecallSessionKeys(key, end) <= 0) ? 1 : 0;
 }
 
 /**

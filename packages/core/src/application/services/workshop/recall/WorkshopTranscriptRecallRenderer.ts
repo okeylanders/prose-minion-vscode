@@ -307,6 +307,7 @@ function searchedLine(result: Extract<WorkshopRecallSearchResult, { outcome: 'se
     ...(page.savedSince > 0
       ? [`${recallCount(page.savedSince, 'session')} ${page.savedSince === 1 ? 'was' : 'were'} saved after this search began; ask again from the start to include ${page.savedSince === 1 ? 'it' : 'them'}.`]
       : []),
+    ...(page.openRoom ? ['The session open as this room is never listed; it is the conversation you are in.'] : []),
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]
       : [])

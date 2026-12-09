@@ -67,11 +67,12 @@ function setUp(sessions: WorkshopPersistedSessionV2[], overrides: Partial<typeof
   jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, ...overrides });
   const corpus = new PagedCorpus(sessions);
   const log = recallLog();
-  const service = new WorkshopTranscriptRecallService(corpus, { recallScope: () => ({ available: true, liveSessionId: 'live-room' }) }, log);
+  const room = { liveSessionId: 'live-room' };
+  const service = new WorkshopTranscriptRecallService(corpus, { recallScope: () => ({ available: true, liveSessionId: room.liveSessionId }) }, log);
   const capability = new WorkshopTranscriptRecallCapability(service, log, {
     requestId: 'paging', personaId: 'jill', signal: new AbortController().signal
   }, () => BASE);
-  return { corpus, log, service, capability };
+  return { corpus, log, service, capability, room };
 }
 
 /** The whole next call the result ends with, if any. */
@@ -241,3 +242,19 @@ describe('transcript.catalog pages by sessions', () => {
     expect(pages[1].content).toContain('1 session was saved after this list began. Ask again from the start to include it.');
   });
 });
+
+describe('a session that becomes the open room between pages (#418 P3-3)', () => {
+  it.each(['transcript.search', 'transcript.catalog'] as const)('%s says it is not listed, and lists the rest once', async (operation) => {
+    const sessions = Array.from({ length: 4 }, (_, index) => numbered(index + 1));
+    const { capability, room } = setUp(sessions, { sessionWindow: 2 });
+    const first = operation === 'transcript.search'
+      ? { capability: operation, query: 'lantern' } as const
+      : { capability: operation } as const;
+    const pages = await follow(capability, first, undefined, () => { room.liveSessionId = numbered(1).sessionId; });
+    const ids = operation === 'transcript.search' ? searchedIds(pages) : catalogIds(pages);
+    expect(ids).toEqual(newestFirst(4).slice(0, 3));
+    expect(pages[0].content).not.toContain('open as this room');
+    expect(pages[1].content).toContain('The session open as this room is never listed; it is the conversation you are in.');
+  });
+});
+

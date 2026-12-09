@@ -34,7 +34,7 @@ function emptySavedSearch(queryText: string): Searched {
     search: searchWorkshopRecallDocuments([], query, {
       hits: budgets.searchHits, hitsPerSession: budgets.searchHitsPerSession, snippetCharacters: budgets.snippetCharacters
     }),
-    page: { from: 0, through: 0, stop: 'end', savedSince: 0 },
+    page: { from: 0, through: 0, stop: 'end', savedSince: 0, openRoom: 0 },
     bounds: {
       corpusSessions: 0, sessionsSearched: 0, notSearchedBySessionLimit: 0, notSearchedByByteBudget: 0,
       listingTruncated: false, parsedBytes: 0, unreadableBytesCharged: 0, unreadableSessions: 0, cacheHits: 0

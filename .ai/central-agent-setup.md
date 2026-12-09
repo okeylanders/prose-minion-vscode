@@ -1609,6 +1609,12 @@ sessions:
   - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
     or catalog cursor elsewhere, or beside an edited filter, is
     `invalid-continuation`. To-dos' tokens are unchanged.
+  - **The checksum is unkeyed** (#418 P3-1): it catches edits and copy
+    mistakes, not forgery. A forged cursor reads nothing a fresh call
+    couldn't; don't treat it as a secret.
+  - **A continued page names the open room it leaves out**
+    (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
+    the walk would still have covered, the page says it is never listed.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
