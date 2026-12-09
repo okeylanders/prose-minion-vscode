@@ -124,7 +124,7 @@ describe('the saved-session write port, with the real store (D6)', () => {
     // Reloading the right window asks (#72, ADR 2026-12-09 D5): its work is already in the recovery session,
     // and Reload loads the file.
     expect(await right.coordinator.refreshNamedSession()).toBe(false);
-    expect(right.coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'Polish 6.11 (local recovery)' });
+    expect(right.coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'Polish 6.11 (local recovery)', evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
     await expect(right.coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
     expect(right.session.getSnapshot().todos[0]).toMatchObject({ status: 'completed' });
     const sessions = (await right.store.list()).sessions;

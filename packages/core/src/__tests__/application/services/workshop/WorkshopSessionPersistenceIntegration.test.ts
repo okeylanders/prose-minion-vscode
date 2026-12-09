@@ -568,7 +568,7 @@ describe('Workshop persistence with the real store', () => {
     if (action === 'reveal') {
       // #72 (ADR 2026-12-09 D5): the reveal asks instead of loading; the work is kept first, and Reload loads.
       expect(await coordinator.refreshNamedSession()).toBe(false);
-      expect(coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'named (local recovery)' });
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'named (local recovery)', evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
       expect(session.getExcerpt()?.text).toBe('Local work');
       await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
       expect(coordinator.sessionFileBanner()).toBeUndefined();
@@ -671,7 +671,7 @@ describe('Workshop persistence with the real store', () => {
     if (action === 'reveal') {
       // #72 (ADR 2026-12-09 D7): the reveal asks; Close ends the room's link to the gone file, never recreating it.
       await coordinator.refreshNamedSession();
-      expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed' });
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed', evidence: 'absent' });
       expect(fs.files.has(`${directory}/${saved.fileName}`)).toBe(false);
       await expect(coordinator.resolveSessionFileBanner('close')).resolves.toBe('done');
     } else {
