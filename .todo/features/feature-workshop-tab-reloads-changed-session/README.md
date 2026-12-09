@@ -1,7 +1,7 @@
 # Feature #72: A Workshop Tab Reloads When Its Session File Changes on Disk
 
 **Date Identified:** 2026-12-04
-**Status:** Decided (Okey, 2026-12-07: "go with your leans"): W1–W9 as written below. In progress for 2.19 (lane B, `epic/workshop-tab-sync`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md) written in slice 2; slices 3 and 4 build it. Medium.
+**Status:** Decided (Okey, 2026-12-07: "go with your leans"): W1–W9 as written below. Built for 2.19 (lane B, `epic/workshop-tab-sync`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md) written in slice 2; slice 3 (PR #438) and slice 4 built it. Okey's live pass is the last criterion. W9 (the excerpt's chapter file) stays a later slice. Medium.
 **Priority:** Medium (Okey hits it on every git sync today)
 **Origin:** Okey, 2026-12-04: "if the file underlying a workshop tab changes (this happens when git syncs) the workshop tab should reload the file... Not sure if there will be an event. I don't want to use a poll, maybe a quick check if the user goes into the compose box. But that might slow down the click (could be in another thread). Not sure. But what I'm doing now is closing tabs before I git sync just so an issue doesn't arise."
 
@@ -44,14 +44,14 @@ All nine leans were taken as written (Okey, 2026-12-07).
 ## Completion criteria
 
 - [x] A changed session file reloads a clean tab, with the notice and the draft kept (tests with a fake watcher). Slice 3: `WorkshopSessionFileSyncEndToEnd.test.ts`, `WorkshopSessionFileSyncCoordinator.test.ts`, `WorkshopApp.test.tsx`.
-- [ ] A dirty tab shows the banner; each choice keeps every byte of both versions (tests).
+- [x] A dirty tab shows the banner; each choice keeps every byte of both versions (tests). Slice 4: `WorkshopSessionFileBannerChoices.test.ts` (the work kept before the banner; Reload; Save mine as a copy, named and rolling), `useWorkshopSessionFileSync.test.ts`, `WorkshopApp.test.tsx`.
 - [x] The tab's own writes never trigger a reload (tests). Slice 3, a write in flight included.
-- [ ] A send after a missed event is refused with the draft returned, then reloads (tests).
-- [ ] A running reply is never interrupted (tests).
-- [ ] A deleted file asks and never recreates itself (tests).
+- [x] A send after a missed event is refused with the draft returned, then reloads (tests). Slice 4: `WorkshopSessionFileSendCheck.test.ts`; the load check, named and rolling, in `WorkshopSessionPersistenceIntegration.test.ts` and `WorkshopSessionFileBannerChoices.test.ts`.
+- [x] A running reply is never interrupted (tests). Slice 3's deferral (`WorkshopSessionFileSyncHandler.test.ts`); slice 4's banner follows the run's refused save (`WorkshopSessionFileBannerChoices.test.ts`).
+- [x] A deleted file asks and never recreates itself (tests). Slice 4: Save again at its own name, two windows at once leave one file; Close never writes it back (`WorkshopSessionFileBannerChoices.test.ts`).
 - [x] `packages/core` still imports no `vscode`; the new port has a VS Code implementation and a test double. Slice 3: `FileWatcher`, `VsCodeFileWatcher`, `FakeFileWatcher`.
 - [x] Logs carry the session id and the outcome, never a title or a path. Slice 3 (`WorkshopSessionFileSyncHandler.test.ts`); slice 4 keeps it for its outcomes.
-- [ ] Help says what happens on a sync, and AGENTS.md's Workshop tab ownership section names the watcher.
+- [x] Help says what happens on a sync, and AGENTS.md's Workshop tab ownership section names the watcher. `workshop.md` "When a session file changes on disk"; AGENTS.md **Workshop tab ownership**.
 - [ ] Okey's live pass: git pull with a tab open, clean and dirty.
 
 ## Related files

@@ -113,7 +113,7 @@ packages/core/src/
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
-│               ├── WorkshopSessionFileSyncHandler.ts # The tab follows its session file on disk: the window watch for its room, a clean reload told as reloading, state, reloaded (the 35th; ADR 2026-12-09)
+│               ├── WorkshopSessionFileSyncHandler.ts # The tab follows its session file on disk: the window watch for its room, a clean reload told as reloading, state, reloaded; the changed and removed banners, their choices, and the send check (the 35th; ADR 2026-12-09)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -207,7 +207,7 @@ packages/core/src/
                 ├── categorySearch.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
-                ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded (ADR 2026-12-09 D8)
+                ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded, the changed and removed banners, a banner's choice and its answer (ADR 2026-12-09 D8)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -289,6 +289,7 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
 │           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
+│           ├── useWorkshopSessionFileSync.ts # A tab following its session file on disk: a reload's landing, the changed and removed banners, a choice by request id; persists nothing (ADR 2026-12-09)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -483,6 +484,7 @@ useMessageRouter({
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
 | useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
+| useWorkshopSessionFileSync | WorkshopSessionFileSyncHandler (+ `WorkshopSessionFileWatch`, `WorkshopSessionFileSync`) | A tab following its session file on disk: reload, banners and their choices |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -1152,6 +1154,12 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - **A tab follows its session file on disk** ([ADR 2026-12-09](docs/adr/2026-12-09-workshop-session-file-sync.md); #72). One window watch (`WorkshopSessionFileWatch`, built in `extension.ts`, in `CoreServices`) watches `prose-minion/sessions/*.json` through the `FileWatcher` port, debounced per file name, and tells only the room that follows that exact file: its named session's file, else its rolling slot. Index files, lock and staging paths never reach a room.
   - **A change is a hint.** The room's `syncFollowedSessionFile` reads its file again on the session-operation queue after its own writes drain, and compares what the tab last read or wrote: the rolling revision, or the accepted checkpoint by `hasSameWorkshopCheckpoint`. The tab's own writes are never a change. Removed is a file the tab knew, now gone under the lock or claim; expected absence (a fresh Branch's slot) is no change.
   - **Clean is "every committed revision written to the followed file"** (`followsItsFile`), never `localWorkPending`, which stays set on any autosaved unnamed room. A clean room reloads through the replacement transaction (`promoteNamedSession`, or activation's rule for a slot: a slot's own work its named file lacks is kept as a recovery session first) and rescans no context file, so a reload never writes back the file it read. A run in progress is never interrupted: the change is checked when the run settles.
+  - **A dirty tab's work is kept before it is asked** (D5). The check keeps the room in its episode's recovery session (`WorkshopNamedSessionRecoveryCopy.keep`, D6c) and raises `changed`: Reload or Save mine as a copy. A removed file raises `removed`: Save again or Close (D7). The banner is the coordinator's (`sessionFileBanner`), cleared by any room replacement; the handler posts it and the webview shows it only for the room revision it names.
+  - **Nothing writes the synced file.** Save mine as a copy goes on as the recovery session; a rolling slot's synced version is first kept whole in a fresh slot (`keepClosedRoom`). Save again publishes at the session's own recorded name under its lock (`recreateNamed`, never `saveNamed`'s slug-and-retry), or the slot expecting absence. Close never writes the gone file back; an unnamed room is kept as an Unsaved Session first.
+  - **A choice carries ids only** (`WORKSHOP_SESSION_FILE_SYNC_CHOICE`, behind the gate, answered by request id): `done`, `stale`, `room-changed`, `run-active`, `busy` or `failed`. A stale choice checks again and posts what is on disk now.
+  - **A choice acts only on the disk its banner described** (PR #444 P2-2): the banner records the followed file's revision (`evidence`, host-only) and each choice reads it again first. Save again runs under a lock of the session id as well as the name's (`.<id hash>.recreate.lock`, P2-3). Close keeps an unnamed room and then counts every revision written, keeping the slot's last-known revision, so nothing writes the gone file back (P2-4).
+  - **A send or guest invite checks the file first** (`sessionFileAllowsRun`, D6); a reload or a banner refuses it and gives the draft back. A change confirmed but not settled (`failed`) refuses it in its own retryable words, claiming no copy was saved; a check that could not run lets it go (PR #444 P2-1). A directed run's press is not checked: it dispatches with nothing awaited after its room check, and its refused save starts a check instead (`addSessionFileSuspectListener`). Never add an await between a directed run's check and its dispatch.
+  - **No session check waits on the live write queue** (PR #438 P2-1): the session-operation queue already waits for the writes queued before it, and a write queued after waits for the check.
   - **A new writer of session files** is covered for free: its writes reach the tab that follows the file. A new file beside the sessions must fail both session-name rules, or a tab will read it as its own.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.

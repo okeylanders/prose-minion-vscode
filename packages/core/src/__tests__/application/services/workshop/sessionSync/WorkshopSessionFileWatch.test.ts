@@ -70,7 +70,7 @@ describe('WorkshopSessionFileWatch', () => {
     expect(alice.heard).toEqual([]);
   });
 
-  it('never tells a room of an index file, a lock or staging path, or another folder', () => {
+  it('never tells a room of an index file, a lock or staging path, an image under assets/, or another folder', () => {
     const { watcher, watch, room } = setup();
     watch.start();
     const alice = room(() => 'alice-tea-party.json');
@@ -78,6 +78,10 @@ describe('WorkshopSessionFileWatch', () => {
     watcher.fire('changed', at('alice-tea-party.summary.json'));
     watcher.fire('changed', at('current.summary.json'));
     watcher.fire('created', `${SESSIONS}/.alice-tea-party.json.lock/owner-1.json`);
+    // Lane E's content-addressed image files (ADR 2026-12-09, image attachments, D5), even one named like a slot.
+    watcher.fire('created', `${SESSIONS}/assets/3f2a9c.png`);
+    watcher.fire('changed', `${SESSIONS}/assets/current.json`);
+    watcher.fire('changed', `${SESSIONS}/assets/alice-tea-party.json`);
     watcher.fire('changed', '/workspace/novel/prose-minion/alice-tea-party.json');
     jest.advanceTimersByTime(WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS * 2);
     expect(alice.heard).toEqual([]);

@@ -75,7 +75,8 @@ import { workshopSessionExcerptName, workshopSessionName } from '@shared/utils/w
 import { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import { useWorkshopSavedSessionOpen } from '@hooks/domain/workshop/useWorkshopSavedSessionOpen';
 import { useWorkshopSessionFileSync } from '@hooks/domain/workshop/useWorkshopSessionFileSync';
-import { WORKSHOP_SESSION_FILE_RELOADED_LINE } from '@utils/workshop/workshopSessionFileSync';
+import { WORKSHOP_SESSION_FILE_RELOADED_LINE, workshopSessionFileChoiceDoneLine } from '@utils/workshop/workshopSessionFileSync';
+import { WorkshopSessionFileBanner } from '@components/workshop/WorkshopSessionFileBanner';
 import { WORKSHOP_SAVED_SESSION_TURN_GONE_TOAST, workshopSavedSessionOpenNote } from '@utils/workshop/workshopSavedSessionOpenView';
 import { isWorkshopSessionMarkerTurn, workshopOpenReplacesRoom, workshopRoomWork } from '@utils/workshop/workshopRoomWork';
 import { useWorkshopEarlierTurns } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
@@ -1225,13 +1226,20 @@ export const WorkshopApp: React.FC = () => {
   // and the turn it showed before, when the new room holds it, through the wrapped jump.
   const reloadLanding = React.useRef<string>();
   const [reloadCount, setReloadCount] = React.useState(0);
-  useWorkshopSessionFileSync({
+  const sessionFileSync = useWorkshopSessionFileSync({
     onReloaded: (turnId) => {
       showToast({ message: WORKSHOP_SESSION_FILE_RELOADED_LINE, icon: 'refresh' });
       reloadLanding.current = turnId;
       setReloadCount((count) => count + 1);
+    },
+    onChoiceDone: (choice, recoveryTitle) => {
+      const line = workshopSessionFileChoiceDoneLine(choice, recoveryTitle);
+      if (line) { showToast({ message: line, icon: 'save' }); }
     }
   });
+  // D5, D7: the banner belongs to the room it was raised for; another room on screen hides it.
+  const sessionFileBanner = workshop.sessionReady && sessionFileSync.banner?.roomRevision === workshop.roomRevision
+    ? sessionFileSync.banner : undefined;
   React.useEffect(() => {
     // The reload's session state came first, so these turns are the new room's: one try, then nothing.
     const turnId = reloadLanding.current;
@@ -1490,6 +1498,14 @@ export const WorkshopApp: React.FC = () => {
   const behindTextSheet = textSheet || pastedText.sheet ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
+      {sessionFileBanner && (
+        <WorkshopSessionFileBanner
+          banner={sessionFileBanner}
+          {...(sessionFileSync.pendingChoice ? { pendingChoice: sessionFileSync.pendingChoice } : {})}
+          {...(sessionFileSync.choiceError ? { choiceError: sessionFileSync.choiceError } : {})}
+          onChoose={sessionFileSync.choose}
+        />
+      )}
       <WorkshopModelPinUnavailable
         model={workshop.effectiveModel}
         disabledReason={modelPinDisabledReason}

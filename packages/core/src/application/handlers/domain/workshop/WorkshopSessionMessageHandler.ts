@@ -70,6 +70,8 @@ export interface WorkshopSessionMessageHandlerOptions {
   /** Re-read file-backed context with explicit or automatic persistence semantics. */
   refreshContextFiles: (origin: 'manual' | 'session-open') => Promise<void>;
   flushDeferredConversationSettings: () => Promise<void>;
+  /** After a load's check of the followed file (ADR 2026-12-09 D6): the tab hears the banner it left. */
+  postSessionFileBanner?: () => void;
   reportError: (message: string, details?: string) => void;
   /** Human label for a run currently blocking state replacement. */
   activeRunLabel: () => 'Context wizard' | 'response' | undefined;
@@ -301,6 +303,7 @@ export class WorkshopSessionMessageHandler {
       }
       await this.options.flushDeferredConversationSettings();
       this.options.postSessionState();
+      this.options.postSessionFileBanner?.();
     } catch (error) {
       this.options.reportError('Could not load the saved Workshop session.', this.errorMessage(error));
       this.options.postSessionState();

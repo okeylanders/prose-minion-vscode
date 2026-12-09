@@ -20,3 +20,23 @@ npm ci && npm run build   # apps/vscode-extension/dist/webview.js
 node docs/pr-reviews/evidence/workshop-tab-sync/slice-3-harness.js \
   apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-tab-sync
 ```
+
+## Slice 4: a dirty tab asks, a removed file asks (ADR 2026-12-09 D5, D7)
+
+Harness: [`slice-4-harness.js`](slice-4-harness.js). The writer types a draft into the composer. The harness then replays what the host posts for a dirty tab (`changed`, with the kept copy's title), presses **Save mine as a copy**, answers it `done` and settles the banner; then replays a removed file (`removed`), presses **Save again** and answers it `busy`, as when another window is saving the same session.
+
+| File | What it shows |
+|---|---|
+| `slice-4-changed-{dark,light}-{1240,760}.png` | The changed banner in the tab's banner slot: "This session changed on disk. Your unsaved changes are kept as “Alice and the watch (local recovery)”." with **Reload** and **Save mine as a copy** at its end. At 760 px the choices wrap under the line. |
+| `slice-4-pending-{dark,light}-{1240,760}.png` | Save mine as a copy pressed: both choices disabled, the pressed one reading "Saving…". |
+| `slice-4-removed-{dark,light}-{1240,760}.png` | The removed banner after a Save again that met another window's save: "This session’s file was removed on disk. Your room is still open here.", the line "Another window is saving this session. Try again in a moment." under it, and **Save again** and **Close**. The toast is the earlier Save mine as a copy's line, "This tab now works in “…”." |
+
+Measured at each size: neither the page nor the banner scrolls sideways, the choice posted carries only `choice`, `requestId`, `roomRevision` and `syncId`, and the composer holds "Alice, half a thought about the watch" throughout.
+
+To reproduce:
+
+```sh
+npm ci && npm run build   # apps/vscode-extension/dist/webview.js
+node docs/pr-reviews/evidence/workshop-tab-sync/slice-4-harness.js \
+  apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-tab-sync
+```

@@ -32,7 +32,7 @@ export interface FileWatcher {
 
 - **`WorkshopSessionFileWatch`** (`application/services/workshop/sessionSync/`) is built once in `extension.ts`, joins `CoreServices`, and is disposed at shutdown. It watches `<root>/prose-minion/sessions` with `*.json` while the store is available, and fans each change out to the rooms that asked for that exact file name.
 - **Debounced per file name**, 500 ms after the last change (`WORKSHOP_SESSION_FILE_SYNC_DEBOUNCE_MS`). Git can delete and recreate a file, and one sync touches many.
-- **A room asks for its own file only.** That is its rolling file's name, and its named session's file name as the store last resolved it. Search indexes (`*.summary.json`), lock and staging directories (`.<name>.lock/`, `.<name>.retired-…`) and temporaries (`*.tmp-…`) never reach a room. Index files fail both name rules (`isNamedSessionFileName`, `roomIdFromWorkshopFile`), and the others are not `*.json` children.
+- **A room asks for its own file only.** That is its rolling file's name, and its named session's file name as the store last resolved it. Search indexes (`*.summary.json`), lock and staging directories (`.<name>.lock/`, `.<name>.retired-…`), temporaries (`*.tmp-…`) and lane E's image files in `prose-minion/sessions/assets/` ([ADR 2026-12-09, image attachments](2026-12-09-workshop-image-attachments.md) D5) never reach a room. Index files fail both name rules (`isNamedSessionFileName`, `roomIdFromWorkshopFile`). Everything in a subfolder (`assets/`, a lock's files) is refused by its folder before its name is read: the pattern matches direct children only, and the watch checks the parent folder again.
 - **A change is a hint, never a verdict.** The room reads its file by session id (D3), so a rename, a delete-then-create or a burst of events reads as what is on disk now.
 
 ### D3. Own writes are told from others' by what the tab last read or wrote
@@ -65,11 +65,14 @@ export interface FileWatcher {
 - **Every byte of both versions is kept on every path.** The file on disk is untouched, or kept whole in a fresh slot. The tab's version is in the recovery session. Nothing overwrites a synced file.
 - **While the banner shows, a refused save updates that one recovery session** (the episode) and the save status reads the banner's state, not an error. A send is refused by D6's check, with the draft returned.
 - **The choice carries ids only:** `WORKSHOP_SESSION_FILE_SYNC_CHOICE { requestId, syncId, roomRevision, choice }`. The host checks the room revision and that the sync is still the one shown, then answers `WORKSHOP_SESSION_FILE_SYNC_CHOICE_RESULT { requestId, outcome }`. The outcome is one of `done`, `stale` (the file moved again), `room-changed`, `run-active`, `busy` or `failed`. A stale choice re-reads and shows the banner for what is on disk now.
+- **A choice acts only on the disk its banner described** (PR #444 Astra P2-2). The banner records the followed file's revision as it is raised (host-only evidence: the bytes' hash, `absent`, or `unknown`, which never matches). Each choice reads it again before anything moves. A file that changed, went or came back since is `stale`. Save mine as a copy never brings back a slot that went; it keeps the slot's exact version first, and the mirror's claimed write compares against it.
 
 ### D6. A running reply waits; the send and the load check too (W5, W2's backstop)
 
 - **A change during a run is noted, never acted on.** The room's sync records it, and the room handler's run-settled path, where deferred settings flush, runs the check. The run's commit makes the tab dirty, so D5's banner follows. Nothing interrupts or cancels the run.
-- **The send check.** Before a writer-started run stages anything (a send, a guest invite, a directed run's press, at the room handler's admission), the sync compares the tab's file once (D3). If it changed, the run is refused, the draft goes back through the shared restore (`WORKSHOP_COMPOSER_DRAFT_RESTORED`, `keepDraft`), and the tab reloads (D4) or asks (D5). Watchers miss events (excluded folders, network drives, Linux watch limits). The send already waits on the host, and an unchanged file costs one read and a hash.
+- **The send check.** Before a writer-started run stages anything (a send or a guest invite, at the room handler's admission), the sync compares the tab's file once (D3). If it changed, the run is refused, the draft goes back through the shared restore (`WORKSHOP_COMPOSER_DRAFT_RESTORED`, `keepDraft`), and the tab reloads (D4) or asks (D5). Watchers miss events (excluded folders, network drives, Linux watch limits). The send already waits on the host, and an unchanged file costs one read and a hash.
+- **A change the check confirms but cannot settle refuses the run** (PR #444 Astra P2-1). When the reload rolls back, or the tab's work cannot be kept first (`failed`), the run is refused in its own words, retryable, which claim no copy was saved, and the draft comes back. A check that cannot run at all (no store, a read that failed or met another writer's lock) lets the run go, as before the check existed: its save is still guarded.
+- **A directed run's press is not checked** (as built, slice 4). An edit offer's press, a passage search's Send and Try again each check their room and dispatch with nothing awaited between (ADR 2026-11-20 D19a), so an await here would let the room move under them. The run's commit makes the tab dirty; its save is refused against the changed file, and that refusal starts a check (D5's way in), so the banner follows with the work kept.
 - **The load check.** A webview load (`handleRequestSession`) runs the same check for named and rolling slots alike. It covers a tab that was hidden or detached when the change came: the watch reaches only rooms with an attached handler.
 
 ### D7. A removed file asks (W7)
@@ -77,10 +80,10 @@ export interface FileWatcher {
 The banner reads "This session's file was removed on disk." Two choices:
 
 - **Save again** writes the room back as the same session, at the one place that session's file was. Two windows can choose it at once, so nothing else may become that file.
-  - **A named session** is published at its own recorded file name (the store's immutable path for the id) under `WorkshopNamedSessionLock` on that name. Absence is checked again under the lock (`decideMissing`), and the publish is a rename that never overwrites. There is no collision fallback to another name: `saveNamed`'s slug-and-retry would let two windows create two files for one id, which lookup then refuses as ambiguous.
+  - **A named session** is published at its own recorded file name (the store's immutable path for the id) under `WorkshopNamedSessionLock` on that name. Absence is checked again under the lock (`decideMissing`), and the publish is a rename that never overwrites. Around that, a lock of the session id itself (`.<id hash>.recreate.lock`, which no session-name rule reads) spans a fresh absence check by id and the publish, so windows that remember different names for one id (an outside rename, then a removal) leave one file (PR #444 Astra P2-3). Like every lock here, it has no takeover: one left by a window that stopped mid-publish reads busy, then recovery-required. There is no collision fallback to another name: `saveNamed`'s slug-and-retry would let two windows create two files for one id, which lookup then refuses as ambiguous.
   - **A rolling slot** is written expecting absence, under the slot's claim (D3c's write).
   - **The window that loses either race** finds the file present and reads it as D4 or D5, never as a second copy.
-- **Close** closes the tab through a close port the panel provider hands the room's handler (new, as `openSavedWorkshopSession` is handed in). A named room's rolling slot already holds its mirror. An unnamed room is first kept as an Unsaved Session (`keepClosedRoom`). The room is never lost.
+- **Close** closes the tab through a close port the panel provider hands the room's handler (new, as `openSavedWorkshopSession` is handed in). A named room's link to its gone file ends (`detachMissingNamedSession`); its rolling slot already holds its mirror. An unnamed room with work is first kept whole as an Unsaved Session in a fresh slot (`keepClosedRoom`, never over anything) and read back. Then every revision counts as written, so the closing flush writes nothing, and the slot keeps the revision it last knew, so a later write meets the gone file as a conflict rather than writing it back (PR #444 Astra P2-4). The room is never lost.
 
 Nothing recreates the file or closes the tab on its own. A delete followed by a recreate within the debounce reads as D4 or D5, never as removed.
 
@@ -100,11 +103,11 @@ Nothing recreates the file or closes the tab on its own. A delete followed by a 
 
 ### D9. Lane A's index backfill (2.19, `epic/recall-paging`)
 
-The legacy-overflow backfill writes search-index files (`*.summary.json`) under `WorkshopNamedSessionLock` and never writes a session file.
+The legacy-overflow backfill writes only search-index files (`*.summary.json`). It takes no named-session lock, each index records its source's byte length and SHA-256, and an index never alone decides that a session is missing (lane A's ADR, revised).
 
 - **Its index writes never reach a room** (D2's name rule), so they never reload a tab.
-- **Its lock can meet a tab's check.** A check that finds the session locked reads `busy` (D3) and tries again on the next change, at send or at load. It never treats the lock as a change or a removal.
-- **Lane A's ADR states the converse:** the backfill writes no session file and takes no lock it doesn't release.
+- **It cannot make a tab read busy or removed:** it holds no lock a check could meet, and a check reads the session file itself, never an index.
+- **Lane A's ADR states the converse:** the backfill writes no session file.
 
 ## Logs
 
@@ -128,5 +131,5 @@ Logs carry the room's session id, the file's kind (`named`, `rolling`), the chan
 - A fully autosaved unnamed tab (edit, a successful autosave, then an outside change) reloads; it does not ask.
 - A fresh Branch's first load and first send find no slot file and go through; a formerly written slot that disappears asks.
 - Two windows choosing Save again for the same missing named session leave one file for the id; the second reads it as changed or unchanged.
-- The backfill's index write and its lock reload nothing.
+- The backfill's index write reloads nothing, and an image file under `assets/` reaches no room.
 - Logs name no title or path.

@@ -357,6 +357,55 @@ describe('WorkshopApp', () => {
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Alice, half a thought.');
   });
 
+  it('shows the changed-file banner for the room on screen, sends its choice by ids, and says Save mine as a copy (ADR 2026-12-09 D5)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const kept = 'Alice at the tea party (local recovery)';
+    publish(readySession());
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'changed', recoveryTitle: kept }
+    });
+
+    const banner = screen.getByText('This session changed on disk.').closest('[role="alert"]') as HTMLElement;
+    expect(banner.textContent).toContain('This session changed on disk.');
+    expect(banner.textContent).toContain(`Your unsaved changes are kept as “${kept}”.`);
+    fireEvent.click(screen.getByRole('button', { name: 'Save mine as a copy' }));
+    const choice = vscode.postMessage.mock.calls.map(([message]) => message)
+      .find((message) => message.type === MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE);
+    expect(choice?.payload).toMatchObject({ syncId: 'session-file-sync-2', roomRevision: 1, choice: 'keep-mine' });
+    expect((screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Reload' }) as HTMLButtonElement).disabled).toBe(true);
+
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE_RESULT, source: 'extension.workshop', timestamp: 3,
+      payload: { requestId: choice?.payload.requestId, outcome: 'done' }
+    });
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 4,
+      payload: { syncId: 'session-file-sync-3', roomRevision: 1, kind: 'named', state: 'settled' }
+    });
+    expect(screen.queryByText('This session changed on disk.')).toBeNull();
+    expect(screen.getByText(`This tab now works in “${kept}”.`)).toBeTruthy();
+  });
+
+  it('hides a session-file banner raised for another room (ADR 2026-12-09 D7)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    publish(readySession());
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'removed' }
+    });
+    expect(screen.getByText('This session’s file was removed on disk.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+
+    const next = readySession();
+    publish({ ...next, payload: { ...next.payload, session: { ...next.payload.session, roomRevision: 2 } } });
+    expect(screen.queryByText('This session’s file was removed on disk.')).toBeNull();
+  });
+
   describe('Rewind and Branch (ADR 2026-09-30)', () => {
     const message = (id: string, role: 'user' | 'assistant', content: string): WorkshopTurn => ({
       id,

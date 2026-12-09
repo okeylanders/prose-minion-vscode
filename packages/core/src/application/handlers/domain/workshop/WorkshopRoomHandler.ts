@@ -31,6 +31,7 @@ import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/s
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
 import type { WorkshopHelperPorts, WorkshopProjectMemoryPort, WorkshopSliceCompositionDependencies } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import { WORKSHOP_SESSION_FILE_CHANGED_REFUSAL } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -372,7 +373,9 @@ export class WorkshopRoomHandler {
     private readonly prepareModel?: (id: string) => Promise<void> | undefined,
     openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'],
     /** The window's watch on the sessions folder (ADR 2026-12-09 D2), built in `extension.ts`. */
-    sessionFiles?: WorkshopSliceCompositionDependencies['sessionFiles']
+    sessionFiles?: WorkshopSliceCompositionDependencies['sessionFiles'],
+    /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
+    closeWorkshopRoom?: WorkshopSliceCompositionDependencies['closeWorkshopRoom']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -411,6 +414,7 @@ export class WorkshopRoomHandler {
         memoryDrafts,
         selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         ...(sessionFiles ? { sessionFiles } : {}),
+        ...(closeWorkshopRoom ? { closeWorkshopRoom } : {}),
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },
@@ -689,6 +693,14 @@ export class WorkshopRoomHandler {
     if (!(await this.pickedAttachmentsStaged(restoreOnRefusal)) || this.disposed) {
       return;
     }
+    // #72 (ADR 2026-12-09 D6): the session file is checked once; a reload or a banner refuses the send, draft returned.
+    const sendCheck = this.sliceComposition.sessionFileAllowsRun();
+    const sendVerdict = sendCheck === true ? true : await sendCheck;
+    if (sendVerdict !== true || this.disposed) {
+      this.sendError('workshop.send_message', sendVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : sendVerdict);
+      restoreOnRefusal();
+      return;
+    }
 
     if (this.sessionPersistence.isSessionOperationPending()
       || (message.payload.selectedTextSnapshotId === undefined && message.payload.roomRevision !== undefined
@@ -820,6 +832,13 @@ export class WorkshopRoomHandler {
     }
     if (!subjectStatus.ready) {
       this.sendError('workshop.invite_guest', 'Pin an excerpt before inviting a guest.');
+      return;
+    }
+    // #72 (ADR 2026-12-09 D6): an invite starts a run, so the session file is checked first, as for a send.
+    const inviteCheck = this.sliceComposition.sessionFileAllowsRun();
+    const inviteVerdict = inviteCheck === true ? true : await inviteCheck;
+    if (inviteVerdict !== true || this.disposed) {
+      this.sendError('workshop.invite_guest', inviteVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : inviteVerdict);
       return;
     }
 

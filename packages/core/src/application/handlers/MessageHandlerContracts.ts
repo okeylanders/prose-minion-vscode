@@ -133,6 +133,8 @@ export interface WorkshopUiActions {
    * The saved-item screens and an in-tab Open of a room with work use it too (#74).
    */
   openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined, part?: number) => Promise<WorkshopSavedSessionTabOutcome>;
+  /** Close a room's tab by its slot id, as its X does (ADR 2026-12-09 D7 Close). The Workshop panel's alone. */
+  closeWorkshopRoom?: (roomId: string) => boolean;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;
   /** Opens or reveals the Lightbox tab (ADR 2026-10-19 D1); the sidebar's OPEN_LIGHTBOX calls it. */

@@ -18,14 +18,51 @@ export interface WorkshopSessionFileSyncPayload {
   /**
    * `reloading`: posted just before the room is replaced, so the tab notes the turn it shows while the old
    * room is still drawn. `reloaded`: a clean tab loaded the file on disk (D4): one quiet line, and the tab
-   * lands on the turn it noted when the new room holds it.
+   * lands on the turn it noted when the new room holds it. `changed`: the file changed and the tab's own work
+   * is already kept in `recoveryTitle`; the banner offers Reload or Save mine as a copy (D5). `removed`: a file
+   * the tab knew is gone; the banner offers Save again or Close (D7). `settled`: no banner.
    */
-  state: 'reloading' | 'reloaded';
+  state: 'reloading' | 'reloaded' | 'changed' | 'removed' | 'settled';
+  /** For `changed`: the recovery session that holds the tab's work. */
+  recoveryTitle?: string;
 }
+
+/** The banner's choices: `changed` offers the first two, `removed` the last two. */
+export type WorkshopSessionFileSyncChoice = 'reload' | 'keep-mine' | 'save-again' | 'close';
+
+/** Webview to host: ids only. */
+export interface WorkshopSessionFileSyncChoicePayload {
+  requestId: string;
+  syncId: string;
+  roomRevision: number;
+  choice: WorkshopSessionFileSyncChoice;
+}
+
+export interface WorkshopSessionFileSyncChoiceMessage extends MessageEnvelope<WorkshopSessionFileSyncChoicePayload> {
+  type: MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE;
+}
+
+/**
+ * What a choice came to: `done`; `stale` (the file moved again, or no longer differs: the banner is posted
+ * afresh); `room-changed`; `run-active`; `busy` (another writer holds the file); `failed`.
+ */
+export type WorkshopSessionFileSyncChoiceOutcome = 'done' | 'stale' | 'room-changed' | 'run-active' | 'busy' | 'failed';
+
+export interface WorkshopSessionFileSyncChoiceResultPayload {
+  requestId: string;
+  outcome: WorkshopSessionFileSyncChoiceOutcome;
+}
+
+export interface WorkshopSessionFileSyncChoiceResultMessage extends MessageEnvelope<WorkshopSessionFileSyncChoiceResultPayload> {
+  type: MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE_RESULT;
+}
+
+/** Webview to host. */
+export type WorkshopSessionFileSyncWebviewMessage = WorkshopSessionFileSyncChoiceMessage;
 
 export interface WorkshopSessionFileSyncMessage extends MessageEnvelope<WorkshopSessionFileSyncPayload> {
   type: MessageType.WORKSHOP_SESSION_FILE_SYNC;
 }
 
 /** Host to webview. */
-export type WorkshopSessionFileSyncExtensionMessage = WorkshopSessionFileSyncMessage;
+export type WorkshopSessionFileSyncExtensionMessage = WorkshopSessionFileSyncMessage | WorkshopSessionFileSyncChoiceResultMessage;
