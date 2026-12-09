@@ -1,7 +1,7 @@
 # Feature: Personas Draw in Their Replies (SVG, then Mermaid)
 
 **Date Identified:** 2026-11-27
-**Status:** Idea, decided: Okey took Ada's leans (2026-11-28). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
+**Status:** **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). D1–D3 decided (Okey took Ada's leans, 2026-11-28); D2 amended 2026-12-09 (D4: the setting under Advanced; D5–D7 below). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
@@ -71,6 +71,17 @@ both, SVG first because it's small (D1).
 | D1 | SVG first, Mermaid first, or both together? | SVG first: no dependency. Mermaid as step 2. |
 | D2 | A setting to turn drawings off? | Yes, on by default: a drawing costs output tokens. |
 | D3 | Mermaid in the HTML export: rendered, or kept as code? | Rendered to SVG at export, so the file stands alone. |
+
+### D2 amended (Okey, 2026-12-09)
+
+> on drawings I think we should add a setting under the advanced tab that will turn that on/off ... When turned off the model doesn't have tool instructions for it [ to save on context ]... The model should know that it is available if the user turns it one.
+
+| # | Question | Decision or lean |
+|---|---|---|
+| D4 | Where does the setting live, and what does off do? | **Decided:** a **Drawings in replies** row under Conversation settings → **Advanced**. When it's off, the persona prompts carry none of the drawing instructions. **Lean:** one short line stays, telling the persona that drawings exist and the writer can turn them on under Advanced, so it can offer when a picture would help. A change mid-room applies from the next turn through the system-message rebuild, as the memory suggestion level does. |
+| D5 | When it's off and a reply writes an `svg` block anyway (the writer asked for one), does it draw? | **Lean: yes.** Drawing is safe either way; the setting controls what the prompt teaches and costs, not the renderer. |
+| D6 | Default | D2 said on. **Open for Okey:** keep it on (easier to discover), or default to off to save context, as his words lean? |
+| D7 | 2.19 scope | **Lean:** SVG (step 1) and Mermaid (step 2) both. Step 2 records Mermaid's bundle size; if it's too heavy, step 2 moves to the next round. |
 
 ## Completion Criteria
 
