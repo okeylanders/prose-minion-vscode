@@ -5,6 +5,14 @@
 **Design:** [design.html](design.html) (with [design.css](design.css): the proposed rules, then the mock's page).
 **Screenshots:** [screenshots/](screenshots/), `<theme>-<width>-<frame>.png`, at `deviceScaleFactor` 2.
 
+## Changed by the ADR (2026-12-09)
+
+[ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md) took these notes' leans, with two changes and two additions. The frames are not redrawn yet; slices 3 and 4 follow the ADR.
+
+- **C18 is withdrawn.** A message of images alone already has a rule: the bubble says "Shared N attachments" (ADR D11, P14). Frames 6 and 7 show "Sent without a message." and are wrong there.
+- **Point 6 is reversed.** An image takes one of the message's 7 attachment slots, and at most 4 of them are images (ADR D2, P13).
+- **Two refusals the frames don't show:** no project folder open, or several (ADR D5, P11), and a message addressed to an analysis tool (ADR D9, P12). Both draw as frame 4's line.
+
 ## How it was made
 
 - **The product's own styles.** The page links the webview's stylesheets in the order `index.tsx` and `WorkshopApp.tsx` import them. The header, thread, bubbles, pills, composer, sheet and model card are drawn by today's rules, in today's markup. Only the rules under "PROPOSED" in `design.css` are new.

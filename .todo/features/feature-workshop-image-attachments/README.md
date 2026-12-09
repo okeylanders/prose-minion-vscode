@@ -51,7 +51,7 @@ The writer attaches an image to a message, and a persona that can see images see
 
 ## Completion Criteria
 
-- [ ] An ADR (or an amendment of ADR 2026-11-27) records the attachment kind, the storage, the engine seam, the session fields and the model gate, before code.
+- [x] An ADR (or an amendment of ADR 2026-11-27) records the attachment kind, the storage, the engine seam, the session fields and the model gate, before code. ([ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md), proposed; its Pending Okey table lists what waits on him.)
 - [ ] Paste, drop and the picker stage an image pill; a bound or format refusal keeps the rest of the draft (tests).
 - [ ] A send to a model without image input is refused before dispatch, and the draft and pills come back (test).
 - [ ] The request carries `image_url` blocks built from the store; retained history and session files hold references only; logs carry no name, path or pixels (tests).
