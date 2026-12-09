@@ -1,7 +1,7 @@
 # Feature #72: A Workshop Tab Reloads When Its Session File Changes on Disk
 
 **Date Identified:** 2026-12-04
-**Status:** Decided (Okey, 2026-12-07: "go with your leans"): W1–W9 as written below. Built for 2.19 (lane B, `epic/workshop-tab-sync`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md) written in slice 2; slice 3 (PR #438) and slice 4 built it. Okey's live pass is the last criterion. W9 (the excerpt's chapter file) stays a later slice. Medium.
+**Status:** Decided (Okey, 2026-12-07: "go with your leans"): W1–W9 as written below. Built for 2.19 (lane B, `epic/workshop-tab-sync`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-session-file-sync.md) written in slice 2; slice 3 (PR #438) and slice 4 (PR #444) built it. Okey's live pass is the last criterion. W9 (the excerpt's chapter file) stays a later slice. Medium.
 **Priority:** Medium (Okey hits it on every git sync today)
 **Origin:** Okey, 2026-12-04: "if the file underlying a workshop tab changes (this happens when git syncs) the workshop tab should reload the file... Not sure if there will be an event. I don't want to use a poll, maybe a quick check if the user goes into the compose box. But that might slow down the click (could be in another thread). Not sure. But what I'm doing now is closing tabs before I git sync just so an issue doesn't arise."
 
