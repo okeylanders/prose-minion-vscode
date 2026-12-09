@@ -1,6 +1,6 @@
 import type { WorkshopTranscriptReplyEntry } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { workshopReplyParts } from '@/utils/workshopReplyParts';
-import type { WorkshopTurnReactionSummary } from '@messages';
+import type { WorkshopExportDiagram, WorkshopTurnReactionSummary } from '@messages';
 import { workshopReaction, type WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { WorkshopModelLabelLookup } from '@shared/workshop/workshopTurnModelLabel';
 
@@ -18,6 +18,8 @@ export interface WorkshopTranscriptRenderOptions {
   writerName?: string;
   replyPartStartsByTurn?: ReadonlyMap<string, readonly number[]>;
   reactionsByTurn?: ReadonlyMap<string, readonly WorkshopExportReaction[]>;
+  /** Each ` ```mermaid ` source as the webview rendered it for this export (ADR 2026-12-09 D7); absent: none drawn. */
+  diagrams?: ReadonlyMap<string, WorkshopExportDiagram>;
 }
 
 /** Cut the projected text only while rendering the writer's export. */

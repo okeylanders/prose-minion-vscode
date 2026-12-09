@@ -8,11 +8,20 @@
  *
  * Over the bound, or not well-formed, the block stays escaped code with the
  * bubble's host line. Top-level fences only, as in the bubble (D1).
+ *
+ * A ` ```mermaid ` block (D7) draws from the SVG the open webview rendered for
+ * this export (`diagrams`, by source), sanitized here the same way; a diagram
+ * it did not answer stays code with the line saying why.
  */
 
 import { SaxesParser, type SaxesTagNS } from 'saxes';
 import type { Marked, Token, TokensList, Tokens } from 'marked';
-import { SVG_NAMESPACE, WORKSHOP_DRAWING_FENCE_LANGUAGES } from '@shared/constants/workshopDrawings';
+import {
+  SVG_NAMESPACE,
+  WORKSHOP_DRAWING_FENCE_LANGUAGES,
+  type WorkshopDrawingFenceLanguage
+} from '@shared/constants/workshopDrawings';
+import type { WorkshopExportDiagram } from '@messages';
 import {
   isWorkshopDrawingElement,
   workshopDrawingAlt,
@@ -22,9 +31,11 @@ import {
   workshopDrawingIntrinsicSize,
   workshopDrawingNotDrawnLine,
   workshopDrawingTooLarge,
+  workshopMermaidTooLarge,
   type WorkshopDrawingRefusal
 } from '@shared/utils/workshopDrawingPolicy';
 import { startsMarkdownSection } from '@/utils/markdownFences';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 export type WorkshopTranscriptDrawing =
   | { readonly kind: 'drawn'; readonly svg: string; readonly alt: string }
@@ -40,8 +51,11 @@ interface OpenElement {
 }
 
 /** Sanitize one block's text on the host: the bubble's policy, over `saxes`. */
-export function sanitizeWorkshopTranscriptSvg(source: string): WorkshopTranscriptDrawing {
-  if (workshopDrawingTooLarge(source)) {
+export function sanitizeWorkshopTranscriptSvg(
+  source: string,
+  maxBytes: number = PROMPT_BUDGETS.workshopDrawings.svgBytes
+): WorkshopTranscriptDrawing {
+  if (workshopDrawingTooLarge(source, maxBytes)) {
     return { kind: 'not-drawn', reason: 'too-large' };
   }
   const out: string[] = [];
@@ -124,28 +138,75 @@ function keptAttributes(tag: SaxesTagNS, root: boolean): string {
   if (root) {
     const value = (key: string): string | undefined => kept.find(([name]) => name === key)?.[1];
     const size = workshopDrawingIntrinsicSize(value('width'), value('viewBox'));
-    if (size) kept.push(['width', size.width], ['height', size.height]);
+    if (size) {
+      const sized = kept.filter(([name]) => name !== 'width' && name !== 'height');
+      sized.push(['width', size.width], ['height', size.height]);
+      kept.splice(0, kept.length, ...sized);
+    }
   }
   return kept.map(([name, value]) => ` ${name}="${escapeXml(value)}"`).join('');
 }
 
 /** The block as the page shows it: the picture, or the code it was with the host line. */
-export function renderWorkshopTranscriptDrawing(source: string): string {
-  const drawing = sanitizeWorkshopTranscriptSvg(source);
+export function renderWorkshopTranscriptDrawing(
+  source: string,
+  language: WorkshopDrawingFenceLanguage = 'svg',
+  diagrams?: ReadonlyMap<string, WorkshopExportDiagram>
+): string {
+  const drawing = language === 'svg' ? sanitizeWorkshopTranscriptSvg(source) : diagramDrawing(source, diagrams);
   if (drawing.kind === 'drawn') {
-    return `<figure class="pm-ws-drawing"><img src="${escapeXml(workshopDrawingDataUri(drawing.svg))}" alt="${
+    return `<figure class="pm-ws-drawing" data-pm-drawing="${language}"><img src="${escapeXml(workshopDrawingDataUri(drawing.svg))}" alt="${
       escapeXml(drawing.alt)}"></figure>`;
   }
-  return `<div class="pm-ws-drawing-fallback"><pre><code class="language-svg">${escapeXml(source)}</code></pre>` +
+  return `<div class="pm-ws-drawing-fallback"><pre><code class="language-${language}">${escapeXml(source)}</code></pre>` +
     `<p class="pm-ws-drawing-note">${escapeXml(workshopDrawingNotDrawnLine(drawing.reason))}</p></div>`;
 }
+
+function diagramDrawing(source: string, diagrams?: ReadonlyMap<string, WorkshopExportDiagram>): WorkshopTranscriptDrawing {
+  if (workshopMermaidTooLarge(source)) {
+    return { kind: 'not-drawn', reason: 'too-long-diagram' };
+  }
+  const rendered = diagrams?.get(source);
+  if (!rendered) {
+    return { kind: 'not-drawn', reason: 'not-rendered' };
+  }
+  if ('reason' in rendered) {
+    return { kind: 'not-drawn', reason: rendered.reason };
+  }
+  const drawing = sanitizeWorkshopTranscriptSvg(rendered.svg, PROMPT_BUDGETS.workshopDrawings.mermaidSvgBytes);
+  return drawing.kind === 'drawn' ? drawing : { kind: 'not-drawn', reason: 'not-rendered' };
+}
+
+/** Every top-level ` ```mermaid ` source in these texts, distinct, in order: what an export asks the webview to render. */
+export function workshopTranscriptDiagramSources(markdown: Marked, texts: readonly string[]): string[] {
+  const sources: string[] = [];
+  for (const text of texts) {
+    for (const token of markdown.lexer(text)) {
+      if (isDrawingFence(token) && fenceLanguage(token) === 'mermaid') {
+        const body = fenceBody(token.text).body;
+        if (!sources.includes(body)) sources.push(body);
+      }
+    }
+  }
+  return sources;
+}
+
+const fenceBody = (text: string): { body: string; remainder?: string } => {
+  const lines = text.split('\n');
+  const boundary = lines.findIndex(startsMarkdownSection);
+  return boundary < 0 ? { body: text } : { body: lines.slice(0, boundary).join('\n'), remainder: lines.slice(boundary).join('\n') };
+};
 
 /**
  * Markdown to HTML with top-level drawing fences drawn: the same splitting as
  * the bubble's `fencedBlocks` (a fence's body ends at its first section line,
  * and the rest is read again as Markdown).
  */
-export function renderWorkshopTranscriptMarkdownWithDrawings(markdown: Marked, content: string): string {
+export function renderWorkshopTranscriptMarkdownWithDrawings(
+  markdown: Marked,
+  content: string,
+  diagrams?: ReadonlyMap<string, WorkshopExportDiagram>
+): string {
   const tokens = markdown.lexer(content);
   if (!tokens.some(isDrawingFence)) {
     return markdown.parser(tokens);
@@ -163,11 +224,10 @@ export function renderWorkshopTranscriptMarkdownWithDrawings(markdown: Marked, c
       continue;
     }
     flush();
-    const lines = token.text.split('\n');
-    const boundary = lines.findIndex(startsMarkdownSection);
-    html.push(renderWorkshopTranscriptDrawing(boundary < 0 ? token.text : lines.slice(0, boundary).join('\n')));
-    if (boundary >= 0) {
-      const remainder = markdown.lexer(lines.slice(boundary).join('\n'));
+    const { body, remainder: rest } = fenceBody(token.text);
+    html.push(renderWorkshopTranscriptDrawing(body, fenceLanguage(token), diagrams));
+    if (rest !== undefined) {
+      const remainder = markdown.lexer(rest);
       Object.assign(tokens.links, remainder.links);
       pending.unshift(...remainder);
     }
@@ -180,9 +240,11 @@ function isDrawingFence(token: Token): token is Tokens.Code {
   if (token.type !== 'code' || (token as Tokens.Code).codeBlockStyle === 'indented') {
     return false;
   }
-  const language = ((token as Tokens.Code).lang ?? '').trim().split(/\s+/)[0];
-  return (WORKSHOP_DRAWING_FENCE_LANGUAGES as readonly string[]).includes(language);
+  return (WORKSHOP_DRAWING_FENCE_LANGUAGES as readonly string[]).includes(rawLanguage(token as Tokens.Code));
 }
+
+const rawLanguage = (token: Tokens.Code): string => (token.lang ?? '').trim().split(/\s+/)[0];
+const fenceLanguage = (token: Tokens.Code): WorkshopDrawingFenceLanguage => rawLanguage(token) as WorkshopDrawingFenceLanguage;
 
 function escapeXml(text: string): string {
   return text

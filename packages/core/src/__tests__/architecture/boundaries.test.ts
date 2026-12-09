@@ -428,7 +428,8 @@ const WORKSHOP_ROUTE_OWNERS = [
     // gate and checks for an in-flight room replacement itself.
     owner: WORKSHOP_SESSION_EXPORT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_EXPORT_SESSION']
+    // Lane D (ADR 2026-12-09 D7): the webview's answer to the HTML export's diagram request.
+    messageTypes: ['WORKSHOP_EXPORT_SESSION', 'WORKSHOP_EXPORT_DIAGRAMS_RESULT']
   },
   {
     owner: WORKSHOP_GESTURE_HANDLER_OWNER,
@@ -2660,11 +2661,12 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 1 adds Dismiss on a dropped trailer's warning (mutation).
     // Trailer Repair slice 2 adds Try again on it (mutation).
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
-    expect(expectedOwnerPairs).toHaveLength(131);
+    // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
+    expect(expectedOwnerPairs).toHaveLength(132);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(65);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(66);
+      .toHaveLength(67);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });

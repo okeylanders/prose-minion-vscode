@@ -5,8 +5,8 @@
  * the `drawings` entry of the optional instructions (`workshopOptionalInstructions`).
  */
 
-/** Fence languages a settled persona reply draws (D1). Slice 2 adds `mermaid`. */
-export const WORKSHOP_DRAWING_FENCE_LANGUAGES = ['svg'] as const;
+/** Fence languages a settled persona reply draws (D1, D7). */
+export const WORKSHOP_DRAWING_FENCE_LANGUAGES = ['svg', 'mermaid'] as const;
 export type WorkshopDrawingFenceLanguage = (typeof WORKSHOP_DRAWING_FENCE_LANGUAGES)[number];
 
 export const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
@@ -51,4 +51,21 @@ export const WORKSHOP_DRAWING_SVG_ATTRIBUTES: ReadonlySet<string> = new Set([
   'refx', 'refy', 'orient',
   'href', 'xlink:href',
   'style'
+]);
+
+/**
+ * The Mermaid diagram types a persona may draw (D7, trimmed to a writer's
+ * work): Mermaid's own type ids, as `detectType` names them. The webview
+ * build ships only these types' code (`apps/vscode-extension/scripts/
+ * mermaidDiagrams.js`, held to this list by `mermaidBuildSync.test.ts`);
+ * any other type stays the code it was, with a host line.
+ */
+export const WORKSHOP_MERMAID_DIAGRAM_TYPES: ReadonlySet<string> = new Set([
+  'flowchart', 'flowchart-v2', 'graph',
+  'sequence',
+  'timeline',
+  'mindmap',
+  'quadrantChart',
+  'state', 'stateDiagram',
+  'journey'
 ]);

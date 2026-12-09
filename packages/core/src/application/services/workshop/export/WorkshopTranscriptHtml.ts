@@ -34,7 +34,7 @@ import {
   workshopTranscriptFileEditLabel
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { describeWorkshopTranscript } from './WorkshopTranscriptDescription';
-import { renderWorkshopTranscriptMarkdownWithDrawings } from './WorkshopTranscriptDrawings';
+import { renderWorkshopTranscriptMarkdownWithDrawings, workshopTranscriptDiagramSources } from './WorkshopTranscriptDrawings';
 import { WORKSHOP_TRANSCRIPT_HTML_CSS } from './WorkshopTranscriptHtmlStyles';
 import { workshopTranscriptEntryModel } from './WorkshopTranscriptModelHeader';
 import { workshopTranscriptReplyParts, workshopTranscriptReactions, type WorkshopTranscriptRenderOptions } from './WorkshopTranscriptRenderOptions';
@@ -66,8 +66,16 @@ const markdown = new Marked({
   }
 });
 
-export function renderWorkshopTranscriptMarkdownHtml(content: string): string {
-  return renderWorkshopTranscriptMarkdownWithDrawings(markdown, content);
+export function renderWorkshopTranscriptMarkdownHtml(
+  content: string,
+  diagrams?: WorkshopTranscriptRenderOptions['diagrams']
+): string {
+  return renderWorkshopTranscriptMarkdownWithDrawings(markdown, content, diagrams);
+}
+
+/** The diagrams an HTML export of this transcript draws (ADR 2026-12-09 D7): the webview renders them first. */
+export function workshopTranscriptHtmlDiagramSources(transcript: WorkshopTranscript): string[] {
+  return workshopTranscriptDiagramSources(markdown, transcript.entries.flatMap((entry) => (entry.kind === 'reply' ? [entry.content] : [])));
 }
 
 /** The normalized destination when it is safe to link to, else undefined. */
@@ -204,7 +212,7 @@ function renderReply(entry: WorkshopTranscriptReplyEntry, options: WorkshopTrans
   const name = escapeHtml(entry.speaker);
   const foot = renderSources(entry) + renderFileEdits(entry) +
     renderReactions(entry, options, undefined, parts.length > 1);
-  const body = (text: string) => `<div class="markdown-content pm-ws-turn-body">${renderWorkshopTranscriptMarkdownHtml(text)}</div>`;
+  const body = (text: string) => `<div class="markdown-content pm-ws-turn-body">${renderWorkshopTranscriptMarkdownHtml(text, options.diagrams)}</div>`;
   if (parts.length === 1) {
     return `<article class="${classes}" aria-label="${name}">${head}${tierNotice}${truncated}${body(parts[0])}${foot}</article>`;
   }

@@ -27,3 +27,9 @@
   color: var(--pm-muted);
   font: 11.5px/1.45 var(--pm-sans);
 }
+[data-pm-surface="workshop"] .pm-ws-drawing-pending {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
