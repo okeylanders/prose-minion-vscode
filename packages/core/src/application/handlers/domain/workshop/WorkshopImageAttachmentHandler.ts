@@ -170,6 +170,7 @@ export class WorkshopImageAttachmentHandler {
     const picked = await this.shell.pickFile({
       title: 'Attach image',
       openLabel: 'Attach',
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the picker's filter label, shown to the writer.
       filters: { Images: [...new Set(Object.values(WORKSHOP_IMAGE_FORMAT_TABLE).flatMap((row) => row.pickerExtensions))] }
     });
     if (this.disposed) {
