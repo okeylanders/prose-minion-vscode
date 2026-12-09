@@ -21,6 +21,10 @@ What Okey checks by hand in the Extension Development Host. The build session ad
 - [ ] **A hidden tab.** Put another editor in front of the Workshop tab, change its file, then bring the tab back: it has reloaded, or reloads or shows the banner as it comes back (the load check covers a change the watch didn't reach).
 
 
+## Follow-up: a reload held on a search result says why (after #445)
+
+- [ ] Ask a persona for a Passage Search, Run it, then press **Stop** so the result waits on the card. `git pull` a commit that changes this session's file. The banner reads **This session changed on disk. Send or discard the search results to follow it.**, with no button, and the room doesn't reload. Press **Discard** (or **Send**): the tab reloads and the line goes.
+
 ## Slice 5 (#420's P3s)
 
 - [ ] In a tab holding a saved named session with a conversation, wait for **Saved**, then open another session from Sessions: it loads in this tab. Edit the room (the status reads Saving or Unsaved) and open another: it opens in a new tab and this room stays.
