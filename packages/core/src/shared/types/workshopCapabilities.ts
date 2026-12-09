@@ -409,18 +409,25 @@ export interface WorkshopTranscriptReadSession {
   turns?: WorkshopTranscriptTurnRange[];
 }
 
-export interface WorkshopTodoSessionKey {
+/** A saved session's place in a recall walk: last save, then id (ADR 2026-10-05, 2026-12-07 and 2026-12-09 amendments). */
+export interface WorkshopRecallSessionKey {
   readonly time: number;
   readonly id: string;
 }
 
-export interface WorkshopTodoCursor {
+/** A host-written keyset in a newest-first walk of saved sessions: search, catalog and to-dos share it. */
+export interface WorkshopRecallSessionCursor {
   /** Preserve the title matching rule selected by the first listing. */
   readonly matchMode?: 'all-terms' | 'any-term';
+  /** The newest save the first listing saw; later saves are disclosed, never walked. */
   readonly start: number;
-  readonly after: WorkshopTodoSessionKey;
+  /** The last session a page covered. */
+  readonly after: WorkshopRecallSessionKey;
+}
+
+export interface WorkshopTodoCursor extends WorkshopRecallSessionCursor {
   /** Oldest session admitted by the original recent filter. */
-  readonly end?: WorkshopTodoSessionKey;
+  readonly end?: WorkshopRecallSessionKey;
   /** Version and matching-item offset when the boundary session is unfinished. */
   readonly partial?: { readonly version: number; readonly offset: number };
 }
@@ -504,14 +511,18 @@ export type WorkshopTranscriptRecallRequest =
       capability: 'transcript.catalog';
       personaId?: WorkshopPersonaId;
       match?: string;
+      /** The next page's keyset (ADR 2026-10-05, amendment 2026-12-09). */
+      cursor?: WorkshopRecallSessionCursor;
     }
   | {
       capability: 'transcript.search';
       query: string;
       scope?: WorkshopRecallBookmarkScope;
       match?: string;
-      /** Open-room result pages. Saved-only search keeps its original window. */
+      /** Open-room result pages. */
       page?: number;
+      /** Saved-only search's next window of sessions (ADR 2026-10-05, amendment 2026-12-09). */
+      cursor?: WorkshopRecallSessionCursor;
       sessionId?: string;
       personaId?: WorkshopPersonaId;
     }

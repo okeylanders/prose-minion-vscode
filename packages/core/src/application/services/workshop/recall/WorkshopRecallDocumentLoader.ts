@@ -37,7 +37,7 @@ export type WorkshopRecallLoadOutcome =
   | { readonly kind: 'not-read-by-byte-budget' };
 
 export interface WorkshopRecallLoadedDocuments {
-  /** One per session given, in the same order. */
+  /** One per session given, in the same order; with `prefix`, one per session covered. */
   readonly outcomes: readonly WorkshopRecallLoadOutcome[];
   /** The documents among them, in the same order. */
   readonly documents: WorkshopRecallDocument[];
@@ -70,13 +70,17 @@ export class WorkshopRecallDocumentLoader {
 
   /**
    * In the order given. Cached documents are free; a cold read spends the
-   * byte budget whether or not it produces a document.
+   * byte budget whether or not it produces a document. With `prefix`, a
+   * paged read (ADR 2026-10-05, amendment 2026-12-09) stops at the first
+   * session the budget cannot open, so what it covered is a run its next
+   * page can resume after; the first session is always attempted.
    */
   async loadAll(
     sessions: readonly WorkshopRecallSessionSummary[],
     byteBudget: number,
     scope: WorkshopRecallReadScope,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options: { readonly prefix?: boolean } = {}
   ): Promise<WorkshopRecallLoadedDocuments> {
     const outcomes: WorkshopRecallLoadOutcome[] = [];
     const documents: WorkshopRecallDocument[] = [];
@@ -98,6 +102,10 @@ export class WorkshopRecallDocumentLoader {
         continue;
       }
       if (parsedBytes + unreadableBytesCharged >= byteBudget) {
+        if (options.prefix) {
+          notReadByByteBudget = sessions.length - outcomes.length;
+          break;
+        }
         outcomes.push({ kind: 'not-read-by-byte-budget' });
         notReadByByteBudget += 1;
         continue;

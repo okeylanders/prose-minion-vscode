@@ -233,7 +233,7 @@ describe('transcript.catalog <match> disclosure and exhaustiveness', () => {
     expect(result.sessions[0].title).toBe(`Chapter 6.7 take ${total}`);
     expect(titles(result).every((title) => title.startsWith('Chapter 6.7 '))).toBe(true);
     expect(renderWorkshopRecallCatalog(result, { now: NOW }))
-      .toContain(`Showing ${window} of ${window + 1} matching sessions. 1 omitted.`);
+      .toContain(`Sessions 1–${window} of ${window + 1} matching, newest first. Stopped at the session window.`);
     expect(reads).not.toHaveBeenCalled();
 
     // The newest match becomes the live room: it is never listed, nor counted.

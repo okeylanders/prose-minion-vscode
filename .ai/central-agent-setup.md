@@ -1591,6 +1591,24 @@ sessions:
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
   truncated source listing separately.
+- **Search and the catalog page too** (ADR 2026-10-05, amendment
+  2026-12-09; #55). One walk and one cursor for all three reads:
+  `WorkshopRecallSessionCursor` (`walkRecallSessions`, the keyset token,
+  the next call). A page is the next run of sessions after the cursor, to
+  the window or the byte budget, so a page that stopped at the budget
+  never skips to the next window.
+  - **Search** opens a page with the loader's `prefix` read, so what it
+    covered is a run its cursor can resume after. Hits stay ranked within
+    the page; lineage de-duplication is the page's.
+  - **The catalog's** operation fits rows to the room, then writes the
+    cursor after the last row that fit (`walk.keys`).
+  - **One next call at a time.** `<cursor>` goes with saved-only search;
+    `current` and `all` refuse it (`conflicting-scope`). An `all` search's
+    last room page hands older saved sessions to the saved-only call
+    (`olderSaved`).
+  - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
+    or catalog cursor elsewhere, or beside an edited filter, is
+    `invalid-continuation`. To-dos' tokens are unchanged.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
