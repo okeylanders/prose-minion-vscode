@@ -1,4 +1,5 @@
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 import { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
@@ -10,9 +11,7 @@ import { WorkshopSessionTimeService } from '@/application/services/workshop/Work
 import { decodeWorkshopPersistedSessionCheckpoint, WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import { isCleanRollingCheckpoint } from '@/application/services/workshop/WorkshopRollingCheckpoint';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import { LogSink, Workspace } from '@/platform';
 
 const root = '/workspace/novel';
@@ -51,7 +50,7 @@ function setup(fs = new MemoryFileSystem(), idPrefix = 'room',
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = { getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session, assistant, settings, new WorkshopSessionTimeService({ now }), store, WORKSHOP_NO_ROOM_SEED, log,
     { now, idFactory: () => `${idPrefix}-${++nextId}`, ensureAssistantReady: ready, roomId: slot?.roomId, namedOwners: slot?.namedOwners }

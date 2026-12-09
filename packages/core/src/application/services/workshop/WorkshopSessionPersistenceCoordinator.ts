@@ -136,6 +136,8 @@ interface LiveSessionRollback {
   pendingRollingMirror?: WorkshopPersistedSessionV2;
   currentCheckpointError?: string;
   recoveryNotices: WorkshopSessionRecoveryNoticeMessage['payload'][];
+  /** The settings service's install mark: a rollback forgets the prompts an install recorded since (tabs follow-ups item 0). */
+  installedPromptsMark: number;
 }
 
 interface WorkshopHydrationTransaction extends WorkshopSessionHydrateResult {
@@ -1697,10 +1699,12 @@ export class WorkshopSessionPersistenceCoordinator {
         const descriptor = descriptors.get(entry.key);
         return descriptor ? [{ entry, ...descriptor }] : [];
       });
+    // What the rebuilt prompts hold: About you can change during the await (tabs follow-ups item 0).
+    const writerProfile = this.conversationSettingsService.getWriterProfile();
     const outcomes = targets.length > 0
       ? await this.assistantToolService.importWorkshopConversationArchive(targets, {
           behavior: this.session.getConversationBehavior(),
-          writerProfile: this.conversationSettingsService.getWriterProfile(),
+          writerProfile,
           standingDirectiveFrames: renderWorkshopStandingDirectiveFramesFromState(workshop)
         })
       : [];
@@ -1744,6 +1748,12 @@ export class WorkshopSessionPersistenceCoordinator {
       );
       throw error;
     }
+    // Bound now, before anything can send to them: record their prompts' profile, and rebuild if it moved.
+    this.conversationSettingsService.adoptInstalledPrompts(writerProfile)?.catch(() =>
+      this.outputChannel.appendLine(
+        '[WorkshopSessionPersistence] Installed prompts could not be rebuilt for the writer profile; the next send retries'
+      )
+    );
     this.roomInstance[replacement]();
 
     const importedKeys = new Set(
@@ -1936,7 +1946,8 @@ export class WorkshopSessionPersistenceCoordinator {
       localWorkPending: this.localWorkPending,
       pendingRollingMirror: this.pendingRollingMirror,
       currentCheckpointError: this.currentCheckpointError,
-      recoveryNotices: this.pendingRecoveryNotices.map((notice) => ({ ...notice }))
+      recoveryNotices: this.pendingRecoveryNotices.map((notice) => ({ ...notice })),
+      installedPromptsMark: this.conversationSettingsService.installedPromptsMark()
     };
   }
 
@@ -1976,6 +1987,7 @@ export class WorkshopSessionPersistenceCoordinator {
       rollback.bindings,
       this.session.getConversationBehavior()
     );
+    this.conversationSettingsService.forgetInstalledPrompts(rollback.installedPromptsMark);
     this.roomInstance.replaced();
     this.logCheckpointNormalizations(restored.normalizations);
     const protectedConversationIds = new Set(
