@@ -1,6 +1,6 @@
 # Bound legacy session reads during Workshop to-do discovery
 
-**P3, deferred.** Reviewed December 4, 2026. [Release review R9-1](https://github.com/okeylanders/prose-minion-vscode/pull/379#issuecomment-7398421773)
+**P3, deferred.** Reviewed December 4, 2026. **Designed 2026-12-09:** [ADR 2026-10-05, amendment 2026-12-09 (the session index backfill)](../../docs/adr/2026-10-05-workshop-session-transcript-recall.md), lane A slice 2; built in slice 3. [Release review R9-1](https://github.com/okeylanders/prose-minion-vscode/pull/379#issuecomment-7398421773)
 
 The store lists up to 500 named session files for a to-do search. It checks older files for duplicate session IDs because the writer can copy a save under another filename. When an older file has no usable summary index, `openWorkshopTodoCorpus` may decode it just to establish its identity. This work counts against the same `readSourceBytes` allowance as the listed sessions and can leave fewer bytes for the writer’s to-dos.
 
