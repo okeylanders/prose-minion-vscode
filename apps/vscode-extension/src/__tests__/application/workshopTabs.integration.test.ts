@@ -143,6 +143,8 @@ describe.each([
     Object.assign(vscode.workspace, {
       onDidChangeConfiguration: unsub, onDidChangeTextDocument: unsub,
       onDidCloseTextDocument: unsub, onDidChangeWorkspaceFolders: unsub,
+      // The session folder's watch (ADR 2026-12-09 D1): nothing fires here.
+      createFileSystemWatcher: () => ({ onDidCreate: unsub, onDidChange: unsub, onDidDelete: unsub, dispose() {} }),
       workspaceFolders: folders.map(name => ({ name, uri: vscode.Uri.file('/' + name) })),
       asRelativePath: (uri: vscode.Uri) => uri.fsPath.replace(/^\/Book\//, ''),
       findFiles: async () => [], openTextDocument: async () => ({}),

@@ -601,6 +601,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopSelectedTextHandler',
   'WorkshopSessionDraftHandler',
   'WorkshopSessionExportHandler',
+  'WorkshopSessionFileSyncHandler',
   'WorkshopSessionMessageHandler',
   'WorkshopShowVsTellHandler',
   'WorkshopStandingDirectiveHandler',
@@ -1455,6 +1456,12 @@ const WORKSHOP_SAVED_SCREENS_MODULES = [
   'WorkshopSavedScreenPorts.ts',
   'WorkshopTodoScreenChanges.ts',
   'WorkshopTodoScreenRows.ts'
+];
+/** A tab following its session file on disk (ADR 2026-12-09 D8). */
+const WORKSHOP_SESSION_SYNC_MODULES = [
+  'WorkshopSessionFileSync.ts',
+  'WorkshopSessionFileSyncOutcome.ts',
+  'WorkshopSessionFileWatch.ts'
 ];
 const WORKSHOP_LOCATIONS_MODULES = [
   'WorkshopLocationsCapability.ts',
@@ -2318,6 +2325,24 @@ describe('architectural boundaries', () => {
       .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
     for (const file of files) {
       expect(fs.readFileSync(file, 'utf8').split('\n').length).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it('keeps the session-file sync a closed list, off recall, memory and lens, writing nothing, under 500 lines (ADR 2026-12-09 D8)', () => {
+    const root = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'sessionSync');
+    const files = collectSourceFiles(root);
+    expect(files.map((file) => path.basename(file)).sort()).toEqual(WORKSHOP_SESSION_SYNC_MODULES);
+    const imports = files.flatMap((file) =>
+      moduleImports(file, fs.readFileSync(file, 'utf8')).map((entry) => ({ file: path.relative(SRC_ROOT, file), ...entry }))
+    );
+    expect(imports
+      .filter(({ module }) => /(?:^|\/)(?:recall|memory|lens)(?:\/|$)/.test(module))
+      .map(({ file, module }) => `${file} -> ${module}`)).toEqual([]);
+    for (const file of files) {
+      const source = fs.readFileSync(file, 'utf8');
+      expect(source.split('\n').length).toBeLessThanOrEqual(500);
+      // It watches and asks the coordinator; a reload is the coordinator's transaction, and nothing here writes a file.
+      expect(source).not.toMatch(/\.(?:writeFile|createDirectory|rename)\(|fileSystem\.delete\(/);
     }
   });
 
@@ -3400,6 +3425,7 @@ describe('architectural boundaries', () => {
       'session.ts',
       'sessionDescription.ts',
       'sessionDraft.ts',
+      'sessionFileSync.ts',
       'sessionRecovery.ts',
       'settings.ts',
       'showVsTell.ts',

@@ -30,6 +30,7 @@ import { WorkshopSavedSessionOpenHandler } from '@handlers/domain/workshop/Works
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
+import { WorkshopSessionFileSyncHandler } from '@handlers/domain/workshop/WorkshopSessionFileSyncHandler';
 import { WorkshopTrailerRetryHandler } from '@handlers/domain/workshop/WorkshopTrailerRetryHandler';
 import { WorkshopTrailerRetryAidService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerRetryAid';
 import { WorkshopTrailerFrameHelperService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
@@ -104,6 +105,7 @@ export class WorkshopSliceComposition {
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
+  private readonly sessionFileSyncHandler: WorkshopSessionFileSyncHandler;
   private readonly trailerRetryHandler: WorkshopTrailerRetryHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
@@ -356,6 +358,15 @@ export class WorkshopSliceComposition {
       isRoomBusy: () => host.isRoomRunActive() || this.contextHandler.isRunning(),
       reportError: (message, details) => host.reportRouteError('workshop.reaction', message, details, 'WorkshopReactionHandler')
     });
+    // A tab follows its session file on disk (ADR 2026-12-09; #72): the window watch, this room's check, the tab's update.
+    this.sessionFileSyncHandler = new WorkshopSessionFileSyncHandler({
+      room: sessionPersistence,
+      ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
+      session,
+      runActive: () => host.isRoomRunActive(),
+      postSessionState: host.postSessionState,
+      postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices()
+    }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
     this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
       postSessionState: host.postSessionState, markDirty,
@@ -662,6 +673,11 @@ export class WorkshopSliceComposition {
     return this.contextHandler.isRunning();
   }
 
+  /** The room's run settled: a change to its session file noted during the run is checked now (ADR 2026-12-09 D6). */
+  afterRoomRunSettled(): void {
+    this.sessionFileSyncHandler.afterRoomRunSettled();
+  }
+
   cancelContextRun(requestId: string): boolean {
     return this.contextHandler.cancelRun(requestId);
   }
@@ -683,6 +699,7 @@ export class WorkshopSliceComposition {
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();
+    this.sessionFileSyncHandler.dispose();
     this.host.disposeRoomSubscriptions();
     this.sessionMessageHandler.dispose();
     this.host.disposeActiveRoomRun();

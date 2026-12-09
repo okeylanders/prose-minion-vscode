@@ -88,6 +88,11 @@ export interface WorkshopSessionStoreLimits {
   maximumNameCollisions: number;
 }
 
+/** What a tab following its rolling slot finds there (ADR 2026-12-09 D3). */
+export type WorkshopRollingSlotSyncRead =
+  | { state: 'unchanged' | 'busy' | 'removed' | 'unreadable' }
+  | { state: 'changed'; checkpoint: WorkshopPersistedSessionCheckpointDecodeResult; revision: string };
+
 export type WorkshopSessionStoreUnavailableReason = 'no-workspace' | 'multi-root';
 
 export type WorkshopSessionStoreAvailability =
@@ -458,6 +463,46 @@ export class WorkshopSessionStore {
       }
     });
     return newRoomId;
+  }
+
+  /** The rolling slot's file name, which a tab with no named session follows (ADR 2026-12-09 D2). */
+  rollingFileName(): string {
+    return this.currentFileName;
+  }
+
+  /** A named session's file name as this store last resolved it (immutable for the id), for the window watch. */
+  namedFileNameOf(sessionId: string): string | undefined {
+    const paths = this.availability();
+    return paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId))?.fileName : undefined;
+  }
+
+  /**
+   * The rolling slot as a tab that follows it finds it now (ADR 2026-12-09 D3): its bytes against the
+   * revision this view last read or wrote. Expected absence found absent is unchanged; removed is only
+   * bytes this view knew, now gone with no claim. A held claim is busy; a file that won't decode, unreadable.
+   */
+  async readRollingForSync(): Promise<WorkshopRollingSlotSyncRead> {
+    const paths = this.requireAvailability();
+    const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
+    try {
+      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
+      if (await this.readRollingRevision(paths.currentPath) === expected) { return { state: 'unchanged' }; }
+      let revision = 'absent';
+      const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => { revision = rollingRevision(bytes); });
+      if (revision === expected) { return { state: 'unchanged' }; }
+      if (!checkpoint) { return { state: 'removed' }; }
+      return { state: 'changed', checkpoint, revision };
+    } catch {
+      return { state: 'unreadable' };
+    }
+  }
+
+  /** Adopt the slot's bytes a reload installed as this view's expected revision; returns the one it replaced. */
+  acceptRollingRevision(revision: string): string {
+    const paths = this.requireAvailability();
+    const previous = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
+    if (revision === 'absent') { this.rollingRevisions.delete(paths.currentPath); } else { this.rollingRevisions.set(paths.currentPath, revision); }
+    return previous;
   }
 
   /** Every replace or remove of a named file holds its lock (ADR 2026-11-19 D6a, D6b). */

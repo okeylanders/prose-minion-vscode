@@ -100,6 +100,7 @@ import type {
 import type { WorkshopSessionStart, WorkshopTurn } from '@messages';
 import { WorkshopOpenRoomInstance, type WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
 import { workshopBranchCheckpoint } from '@/application/services/workshop/WorkshopSessionBranch';
+import { workshopSessionFileReadRefusal, type WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 import {
   requireWorkshopSessionTitle,
   workshopBranchTitle
@@ -1076,6 +1077,97 @@ export class WorkshopSessionPersistenceCoordinator {
     }
     await this.retryRollingMirror();
     return false;
+  }
+
+  /** #72 (ADR 2026-12-09 D2): the file this room follows on disk, by name: its named session's, else its rolling slot. */
+  followedSessionFileName(): string | undefined {
+    if (!this.initialized || !this.acceptedWorkspaceRoot || this.workspaceChangedSinceLoad()) { return undefined; }
+    return this.activeNamedSessionId ? this.store.namedFileNameOf(this.activeNamedSessionId) : this.store.rollingFileName();
+  }
+
+  /**
+   * #72 D3–D4: read the followed file once this room's own writes have drained, on the session-operation
+   * queue, so the room's own write never reads as a change; a clean room loads what is on disk. The queue
+   * already waits for the writes queued before it; a write queued after waits for this check, so the check
+   * never waits on the live write queue (PR #438 Astra P2-1: each would wait on the other).
+   */
+  syncFollowedSessionFile(beforeReload: () => void = () => undefined): Promise<WorkshopSessionFileSyncOutcome> {
+    return this.serializeNamedOperation(async () => {
+      if (!this.initialized || !this.store.availability().available || this.workspaceChangedSinceLoad()) { return 'unavailable'; }
+      try {
+        return this.activeNamedSessionId
+          ? await this.syncNamedSessionFile(this.activeNamedSessionId, beforeReload)
+          : await this.syncRollingSlotFile(beforeReload);
+      } catch (error) {
+        this.outputChannel.appendLine(`[WorkshopSessionPersistence] Session file reload rolled back (id=${this.identity.sessionId}, ${error instanceof Error ? error.name : 'error'})`);
+        return 'failed';
+      }
+    });
+  }
+
+  /** D4: everything the room holds is in the file it follows (not `localWorkPending`, set on any unnamed room). */
+  private followsItsFile(): boolean {
+    return this.writtenRevision >= this.dirtyRevision && !this.unwrittenBranch() && !this.currentCheckpointError;
+  }
+
+  private async syncNamedSessionFile(sessionId: string, beforeReload: () => void): Promise<WorkshopSessionFileSyncOutcome> {
+    let persisted: WorkshopPersistedSessionCheckpointDecodeResult | undefined;
+    try {
+      persisted = await this.readNamedCheckpoint(sessionId);
+    } catch (error) {
+      return workshopSessionFileReadRefusal(error);
+    }
+    if (!persisted) { return this.acceptedNamedCheckpoint?.sessionId === sessionId ? 'removed' : 'unchanged'; }
+    if (this.acceptedNamedCheckpoint && hasSameWorkshopCheckpoint(persisted.session, this.acceptedNamedCheckpoint)) { return 'unchanged'; }
+    if (!this.followsItsFile()) { return 'dirty'; }
+    beforeReload();
+    await this.promoteNamedSession(persisted);
+    return 'reloaded';
+  }
+
+  /** The slot reloads by activation's rule: it locates the session, and its named checkpoint, when there is one, owns the truth. */
+  private async syncRollingSlotFile(beforeReload: () => void): Promise<WorkshopSessionFileSyncOutcome> {
+    const read = await this.store.readRollingForSync();
+    if (read.state !== 'changed') { return read.state; }
+    if (!this.followsItsFile()) { return 'dirty'; }
+    const incoming = read.checkpoint;
+    // An inconclusive named lookup restores the slot only, as activation does.
+    const named = await this.readNamedCheckpoint(incoming.session.sessionId).catch(() => undefined);
+    if (named) {
+      if (this.isNamedSessionOwnedElsewhere(named.session.sessionId)) { return 'owned-elsewhere'; }
+      // Activation's rule: a slot holding work its named file lacks is kept as a recovery session before the
+      // mirror replaces it; a keep that fails loads nothing (PR #438 Astra P2-2).
+      if (!isCleanRollingCheckpoint(incoming.session)) {
+        await this.preserveDisplacedLocalSession(incoming.session, named.session);
+      }
+      beforeReload();
+      // Its mirror is written over the slot the reload just read; on a rollback the slot is the old room's to guard again.
+      const previous = this.store.acceptRollingRevision(read.revision);
+      try {
+        await this.promoteNamedSession(named);
+      } catch (error) {
+        this.store.acceptRollingRevision(previous);
+        throw error;
+      }
+      return 'reloaded';
+    }
+    beforeReload();
+    await this.replaceLiveRoom(async () => {
+      const result = await this.hydrate(incoming.session, false, incoming);
+      this.activeNamedSessionId = undefined;
+      this.acceptedNamedCheckpoint = undefined;
+      this.recoveryCopy.end();
+      this.localWorkPending = !isCleanRollingCheckpoint(incoming.session);
+      this.currentCheckpointError = undefined;
+      this.pendingRollingMirror = undefined;
+      // Queued pre-load revisions belong to the replaced room, not this one.
+      this.writtenRevision = this.dirtyRevision;
+      this.emitSessionSaveStatus({ sessionId: this.identity.sessionId, status: 'saved' });
+      // Last, with nothing after it that can fail: a rolled-back room must keep guarding the old revision.
+      this.store.acceptRollingRevision(read.revision);
+      return result;
+    });
+    return 'reloaded';
   }
 
   async openNamed(

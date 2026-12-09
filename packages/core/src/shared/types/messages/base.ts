@@ -304,6 +304,8 @@ export enum MessageType {
   WORKSHOP_OPEN_SAVED_SESSION_RESULT = 'workshop_open_saved_session_result',
   // Where a destination tab lands once its session is in place (D13)
   WORKSHOP_LAND_ON_TURN = 'workshop_land_on_turn',
+  // A tab following its session file on disk: what a check came to (ADR 2026-12-09 D8)
+  WORKSHOP_SESSION_FILE_SYNC = 'workshop_session_file_sync',
   WORKSHOP_SAVE_TURN_TO_MEMORY = 'workshop_save_turn_to_memory',
   WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY = 'workshop_save_saved_turn_to_memory',
   WORKSHOP_MEMORY_CREATE = 'workshop_memory_create',
