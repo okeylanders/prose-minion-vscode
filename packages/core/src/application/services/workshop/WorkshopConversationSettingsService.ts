@@ -14,8 +14,6 @@ import {
   coerceWorkshopProjectMemoryMode,
   coerceWorkshopFileEditsMode,
   coerceWorkshopPersonaReactions,
-  coerceWorkshopNextPromptSuggestions,
-  WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
   WorkshopFileEditsMode,
   WorkshopConversationBehavior,
@@ -111,7 +109,6 @@ export class WorkshopConversationSettingsService {
       projectMemory: () => this.projectMemoryOn(),
       fileEdits: () => this.fileEditsOpen(),
       personaReactions: () => this.personaReactionsOpen(),
-      nextPrompt: () => this.nextPromptOpen(),
       ...workshopOptionalInstructionReads(() => this.optionalInstructions())
     });
     this.promptedSuggestions = new WorkshopPromptedLevel('Memory suggestions', () => this.memorySuggestionLevel(), () => this.projectMemoryOn());
@@ -422,12 +419,6 @@ export class WorkshopConversationSettingsService {
 
   /** Each optional instruction set (`workshop.instructions.<id>`, ADR 2026-12-09 D8), read live. */
   optionalInstructions(): WorkshopOptionalInstructionStates { return readWorkshopOptionalInstructions(this.settings); }
-  /** `proseMinion.workshop.nextPrompt.suggestions` (ADR 2026-12-04, addendum 2026-12-09, N3), read live: only an explicit `false` is off. */
-  nextPromptOpen(): boolean {
-    return coerceWorkshopNextPromptSuggestions(
-      this.settings.get<unknown>(WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.section, WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.key)
-    );
-  }
 
   /** `proseMinion.workshop.memory.suggestions`, read live: how readily personas suggest notes. Unset or unknown is Sparingly. */
   memorySuggestionLevel(): WorkshopMemorySuggestionLevel {

@@ -53,7 +53,7 @@ import { workshopNextPromptForWebview } from '@/utils/workshopReplyNextPrompt';
 export interface WorkshopEditOfferRoomView {
   /** `proseMinion.workshop.fileEdits` is `ask` now. */
   readonly fileEditsOpen: boolean;
-  /** `proseMinion.workshop.nextPrompt.suggestions` is on now (ADR 2026-12-04, addendum 2026-12-09, N6). Absent reads as on. */
+  /** `proseMinion.workshop.instructions.nextPrompt`, the optional instructions' `nextPrompt` entry is on now (ADR 2026-12-04, addendum 2026-12-09, N6). Absent reads as on. */
   readonly nextPromptOpen?: boolean;
   /** A reply is running. */
   readonly runActive: boolean;

@@ -746,8 +746,9 @@ describe('app-shell provider assembly', () => {
     expect(source).toContain('assistantToolService.setWorkshopProjectMemoryGrammar(() => projectMemoryLibrary.teachesGrammar());');
     // Persona reactions' permission rides the prompt only while the setting is on (ADR 2026-11-07 Q8).
     expect(source).toContain('assistantToolService.setWorkshopReactionsGrammar(() => workshopConversationSettingsService.personaReactionsOpen());');
-    // The next-prompt section rides the prompt only while suggestions are on (ADR 2026-12-04, addendum 2026-12-09, N3).
-    expect(source).toContain('assistantToolService.setWorkshopNextPromptGrammar(() => workshopConversationSettingsService.nextPromptOpen());');
+    // Next prompt suggestions are an optional instruction set (ADR 2026-12-09 D9): the table's one binding carries them, no seam of their own.
+    expect(source).toContain('assistantToolService.setWorkshopOptionalInstructions(() => workshopConversationSettingsService.optionalInstructions());');
+    expect(source).not.toContain('setWorkshopNextPromptGrammar');
     // How readily personas suggest notes picks the proposals prompt, read at each build (Round Two item B).
     expect(source).toContain('assistantToolService.setWorkshopMemorySuggestionLevel(() => workshopConversationSettingsService.memorySuggestionLevel());');
     // The store has one consumer in 2a, the library.

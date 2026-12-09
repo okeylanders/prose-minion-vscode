@@ -4,7 +4,7 @@ The 2.19 bundle orchestrator, 2026-12-09. Run it unattended. [The bundle's groun
 
 ---
 
-**Spec:** [#45 D9](../../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09) (Okey, 2026-12-09: Next Prompt becomes `WORKSHOP_OPTIONAL_INSTRUCTIONS`' second entry) and [the seams note](../../tech-debt/2026-12-09-next-prompt-as-optional-instruction.md), which lists the four hand-written seams to remove and the open questions. Read ADR 2026-12-09 (drawings, D8) and ADR 2026-12-04's 2026-12-09 addendum (Next Prompt), and the **Workshop Drawings** and **Workshop Recommended Next Prompt** sections of `AGENTS.md`.
+**Spec:** [#45 D9](../../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09) (Okey, 2026-12-09: Next Prompt becomes `WORKSHOP_OPTIONAL_INSTRUCTIONS`' second entry) and [the seams note](../../archive/tech-debt/2026-12-09-next-prompt-as-optional-instruction.md), which lists the four hand-written seams to remove and the open questions. Read ADR 2026-12-09 (drawings, D8) and ADR 2026-12-04's 2026-12-09 addendum (Next Prompt), and the **Workshop Drawings** and **Workshop Recommended Next Prompt** sections of `AGENTS.md`.
 
 **The point of the work:** prove D8's "just an entry". Whatever #75's behavior needs goes into the table, not into a special case. If the table can't express something #75 does, extend the table generally (with its sync test), never add a `nextPrompt` branch.
 

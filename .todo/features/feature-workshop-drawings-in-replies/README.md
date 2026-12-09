@@ -1,7 +1,7 @@
 # Feature: Personas Draw in Their Replies (SVG, then Mermaid)
 
 **Date Identified:** 2026-11-27
-**Status:** **Built for 2.19** in lane D (`epic/workshop-drawings`: PRs #424, #432, #436, #440; [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md)); release PR into `release/v2.19.0` under review. Into 2.19 (Okey, 2026-12-09, in the 2.19 orchestration scope). D1–D3 decided (Okey took Ada's leans, 2026-11-28); D2 amended 2026-12-09 (D4: the setting under Advanced; D5–D7 below; D8: the flag is the first of a family of optional tool instructions; D9: Next Prompt becomes its second entry, after the rest of 2.19). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
+**Status:** **Built for 2.19** in lane D (`epic/workshop-drawings`: PRs #424, #432, #436, #440; [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md)); release PR into `release/v2.19.0` under review. Into 2.19 (Okey, 2026-12-09, in the 2.19 orchestration scope). D1–D3 decided (Okey took Ada's leans, 2026-11-28); D2 amended 2026-12-09 (D4: the setting under Advanced; D5–D7 below; D8: the flag is the first of a family of optional tool instructions; D9: Next Prompt becomes its second entry, after the rest of 2.19; **done**). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
@@ -111,6 +111,8 @@ The work also proves that D8's "just an entry" holds for a second entry. For 2.1
 - the setting keeps its name, or moves under the shared prefix with a deliberate rename, since alpha has no compatibility promise.
 
 The work needs a short ADR addendum (ADR 2026-12-09 and ADR 2026-12-04's 2026-12-09 addendum) and goes through release review like any lane.
+
+**Done** (2026-12-09, [epic](../../epics/epic-workshop-optional-instructions-d9-2026-12-09/README.md)): [ADR 2026-12-09 D9](../../../docs/adr/2026-12-09-workshop-drawings.md#d9-amendment-okey-2026-12-09-next-prompt-is-the-tables-second-entry) and [ADR 2026-12-04 N13](../../../docs/adr/2026-12-04-workshop-trailer-repair.md#n13-amendment-2026-12-09-the-setting-is-an-optional-instruction-set). Next Prompt is the table's `nextPrompt` entry, `proseMinion.workshop.instructions.nextPrompt` (no migration: no released build had the old key), with an off line and a row under Advanced beside Drawings. The table needed no new field.
 
 ## Completion Criteria
 
