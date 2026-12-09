@@ -16,7 +16,7 @@
 
 | Measure (production build) | Before | After |
 |---|---|---|
-| webview.js, loaded up front | 2,643,615 B | 2,649,962 B (+6,347) |
+| webview.js, loaded up front | 2,643,615 B | 2,650,761 B (+7,146) |
 | First diagram (a flowchart) | n/a | 707,477 B in 4 chunks |
 | All seven writer types | n/a | 1,529,536 B in 12 chunks |
 | Added to the package | n/a | 1,710,151 B in 18 chunk files (untrimmed: about 3.4 MB in about 107) |
