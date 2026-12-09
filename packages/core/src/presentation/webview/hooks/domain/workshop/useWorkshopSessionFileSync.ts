@@ -109,6 +109,7 @@ export function useWorkshopSessionFileSync(options: {
       }
       case 'changed':
       case 'removed':
+      case 'waiting':
         // A choice's words stay: a stale choice's banner is posted afresh, and its words describe it.
         showBanner({ syncId, roomRevision, state, ...(recoveryTitle !== undefined ? { recoveryTitle } : {}) });
         return;

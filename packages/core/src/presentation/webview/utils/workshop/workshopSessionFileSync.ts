@@ -9,19 +9,23 @@ import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBub
 /** The quiet line after a clean tab loaded the file on disk. */
 export const WORKSHOP_SESSION_FILE_RELOADED_LINE = 'Reloaded: this session changed on disk.';
 
-/** The banner the host raised for the room on screen: the file changed under kept work, or a known file is gone. */
+/**
+ * The banner the host raised for the room on screen: the file changed under kept work, a known file is gone, or
+ * the file changed and the reload waits on a persona's search results (D6).
+ */
 export interface WorkshopSessionFileBannerView {
   syncId: string;
   roomRevision: number;
-  state: 'changed' | 'removed';
+  state: 'changed' | 'removed' | 'waiting';
   /** For `changed`: the recovery session that holds the tab's work. */
   recoveryTitle?: string;
 }
 
-/** Each banner's two choices, in the order drawn. */
-export const WORKSHOP_SESSION_FILE_CHOICES: Record<WorkshopSessionFileBannerView['state'], readonly [WorkshopSessionFileSyncChoice, WorkshopSessionFileSyncChoice]> = {
+/** Each banner's choices, in the order drawn. Waiting offers none: the search card's Send or Discard ends it. */
+export const WORKSHOP_SESSION_FILE_CHOICES: Record<WorkshopSessionFileBannerView['state'], readonly WorkshopSessionFileSyncChoice[]> = {
   changed: ['reload', 'keep-mine'],
-  removed: ['save-again', 'close']
+  removed: ['save-again', 'close'],
+  waiting: []
 };
 
 /** A choice's label, resting and while the host works on it. */
@@ -36,6 +40,10 @@ export const WORKSHOP_SESSION_FILE_CHOICE_LABELS: Record<WorkshopSessionFileSync
 export function workshopSessionFileBannerLine(banner: WorkshopSessionFileBannerView): { lead: string; rest?: string } {
   if (banner.state === 'removed') {
     return { lead: 'This session’s file was removed on disk.', rest: 'Your room is still open here.' };
+  }
+  if (banner.state === 'waiting') {
+    // D6: a reload would drop a paid search, so it waits for the writer to send or discard its results.
+    return { lead: 'This session changed on disk.', rest: 'Send or discard the search results to follow it.' };
   }
   return {
     lead: 'This session changed on disk.',
@@ -53,7 +61,7 @@ export function workshopSessionFileChoiceWords(
   switch (outcome) {
     case 'stale': return 'The file changed again. This shows what’s on disk now.';
     case 'room-changed': return 'This tab moved to another session, so nothing was changed.';
-    case 'run-active': return 'A reply is running. Choose again when it finishes.';
+    case 'run-active': return 'A reply or search is still going. Choose again once it’s done and any search results are sent or discarded.';
     case 'busy': return 'Another window is saving this session. Try again in a moment.';
     case 'failed': return banner.state === 'changed'
       ? `That didn’t work. Your changes are still kept${banner.recoveryTitle !== undefined ? ` as “${banner.recoveryTitle}”` : ''} in Sessions.`

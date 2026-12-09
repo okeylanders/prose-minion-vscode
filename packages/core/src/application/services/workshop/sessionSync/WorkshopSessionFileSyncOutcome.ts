@@ -21,7 +21,13 @@ export type WorkshopSessionFileSyncOutcome =
   /** No store, not yet initialized, or the workspace changed since load. */
   | 'unavailable'
   /** The file changed, and the reload rolled back or the tab's work could not be kept first: nothing settled. */
-  | 'failed';
+  | 'failed'
+  /**
+   * The file changed and the tab is clean, but a reload would drop a persona's paid search, running or holding a
+   * result not yet sent (D6): nothing reloads. The tab says so, and checks again once the result is sent or
+   * discarded (the reload-hold follow-up to PR #445).
+   */
+  | 'held';
 
 /** A writer-started run refused by the followed file's check (ADR 2026-12-09 D6); the banner or the reload says why. */
 export const WORKSHOP_SESSION_FILE_CHANGED_REFUSAL = 'This session’s file changed on disk, so nothing was sent.';

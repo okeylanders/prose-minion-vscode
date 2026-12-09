@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-12-09
 **Reviewed**: 2026-12-09
-**Status**: Identified
+**Status**: Resolved in 2.19 (`fix/reload-waits-on-held-search`, PR into `release/v2.19.0`); archived 2026-12-09
 **Priority**: Low. Nothing is lost or overwritten. It needs a tab whose session file changed on disk while a persona's paid-search result sits unsent on a card.
 **Estimated Effort**: Small (one banner line and its state, plus a test)
 
@@ -38,6 +38,16 @@ A deferral behind the Context wizard or a running search ends on its own. A line
 
 ## Completion Criteria
 
-- [ ] A tab whose reload waits on a held search result shows a banner line saying so and naming Send or Discard.
-- [ ] The line goes away when the result is sent or discarded and the reload runs.
-- [ ] A test holds both, and help mentions it.
+- [x] A tab whose reload waits on a held search result shows a banner line saying so and naming Send or Discard.
+- [x] The line goes away when the result is sent or discarded and the reload runs.
+- [x] A test holds both, and help mentions it.
+
+## Resolution
+
+The coordinator now holds the reload itself (ADR 2026-12-09 D6, "A held reload says why"). The room's sync handler registers a hold, `addReloadHold`, covering a paid search that is running or holds a result not yet sent. The coordinator applies it on every path that would replace a clean room: the watch's check, the load check and a send's check. A held check reads `held`, replaces nothing and leaves the room waiting. The banner's new `waiting` state shows "This session changed on disk. Send or discard the search results to follow it." with no choice. The card route's settle (Send or Discard) checks again, and the reload's `reloaded` clears the line. A dirty tab's Reload waits too; Save mine as a copy goes.
+
+- Tests:
+  - `WorkshopSessionFileSyncCoordinator.test.ts`: the hold on a named file and a rolling slot, and the load check.
+  - `WorkshopSessionFileSyncBusyRoom.test.ts`: running, held, a send meanwhile, Discard, and a banner's Reload.
+  - `useWorkshopSessionFileSync.test.ts` and `WorkshopApp.test.tsx`: the line, with no buttons.
+- Screenshots: `docs/pr-reviews/evidence/workshop-tab-sync/held-search-waiting-*.png`.

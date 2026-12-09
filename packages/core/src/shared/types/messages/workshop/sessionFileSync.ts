@@ -20,9 +20,11 @@ export interface WorkshopSessionFileSyncPayload {
    * room is still drawn. `reloaded`: a clean tab loaded the file on disk (D4): one quiet line, and the tab
    * lands on the turn it noted when the new room holds it. `changed`: the file changed and the tab's own work
    * is already kept in `recoveryTitle`; the banner offers Reload or Save mine as a copy (D5). `removed`: a file
-   * the tab knew is gone; the banner offers Save again or Close (D7). `settled`: no banner.
+   * the tab knew is gone; the banner offers Save again or Close (D7). `waiting`: the file changed and the tab
+   * is clean, but a persona's paid search, running or holding a result not yet sent, holds the reload (D6); the
+   * banner offers no choice and names Send or Discard. `settled`: no banner.
    */
-  state: 'reloading' | 'reloaded' | 'changed' | 'removed' | 'settled';
+  state: 'reloading' | 'reloaded' | 'changed' | 'removed' | 'waiting' | 'settled';
   /** For `changed`: the recovery session that holds the tab's work. */
   recoveryTitle?: string;
 }
