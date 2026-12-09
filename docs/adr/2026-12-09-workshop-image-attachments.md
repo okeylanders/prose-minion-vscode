@@ -1,32 +1,32 @@
 # Workshop image attachments
 
-Proposed 2026-12-09 (slice 0). Feature #78 ([the note](../../.todo/features/feature-workshop-image-attachments/README.md), I1–I9 and Q1–Q3, decided). Lane E of the 2.19 bundle ([epic](../../.todo/epics/epic-workshop-image-attachments-2026-12-09/README.md)). The design is [design.html](../../.todo/features/feature-workshop-image-attachments/design.html) with [its notes](../../.todo/features/feature-workshop-image-attachments/design-notes.md); it waits on Okey.
+Proposed 2026-12-09 (slice 0). Feature #78 ([the note](../../.todo/features/feature-workshop-image-attachments/README.md), I1–I9 and Q1–Q3, decided). Lane E of the 2.19 bundle ([epic](../../.todo/epics/epic-workshop-image-attachments-2026-12-09/README.md)). The design is [design.html](../../.todo/features/feature-workshop-image-attachments/design.html) with [its notes](../../.todo/features/feature-workshop-image-attachments/design-notes.md), approved by Okey on 2026-12-09.
 
 The writer attaches an image to a Workshop message, and a persona whose model can see images sees it. Images only: PNG, JPEG, WebP and GIF.
 
 **A new ADR, not an amendment to [ADR 2026-11-27](2026-11-27-workshop-pasted-text.md).** Pasted Text added a pill to the attachment contract. This adds a pill, a file store beside the sessions, a seam in the engine and a model gate. It extends the same contract ([ADR 2026-11-14](2026-11-14-everyday-conveniences.md) D9–D17, ADR 2026-11-27) and changes none of it.
 
-## Pending Okey
+## Decided by Okey, and chosen here
 
-Each of these takes the design notes' lean, or a lean this ADR had to take. Each is written so a change is a small edit in the decision named.
+**P1–P6 are decided** (Okey, 2026-12-09: "78 decisions approved": the design and these six). **P7–P15 are this ADR's choices.** Okey has been told the main ones and may change any; each is tied to one decision, so a change is a small edit there.
 
-| # | Point | Taken | Where |
-|---|---|---|---|
-| P1 | The webview learns which models see images | Yes: `seesImages` on `ModelOption` | D9 |
-| P2 | A file name on the pill | None: format and size only | D1 |
-| P3 | Zoom in the viewer | None; **Open in editor tab** opens the stored file | D11 |
-| P4 | A missing image on a later turn | Never refuses the send; the model gets a host line | D8 |
-| P5 | Pasted and dropped bytes | Cross webview to host once, at intake | D3 |
-| P6 | A paste holding text and an image | Stays a text paste | D3 |
-| P7 | Who does the pixel work (Q1 said "the host makes") | The Workshop webview's canvas; the host verifies. No library | D4 |
-| P8 | Metadata (EXIF, location) | PNG, JPEG and WebP are always re-encoded, so none is stored or sent | D4 |
-| P9 | GIFs | Stored and sent as given, never scaled; a still thumbnail | D4 |
-| P10 | Deleting image files | A sent image is never deleted by Prose Minion; a pill removed before it was ever sent takes its file with it | D5 |
-| P11 | No project folder (or several) | Images are refused there, in words | D5 |
-| P12 | A message sent straight to an analysis tool | Refused while it carries an image | D9 |
-| P13 | Attachment slots | An image takes one of the message's 7; at most 4 are images. **Changes design-notes point 6** | D2 |
-| P14 | An image-only bubble | Today's "Shared N attachments". **Withdraws design C18** | D11 |
-| P15 | A ceiling on one request's image bytes | Open; measured in slice 2 | Open points |
+| # | Point | Taken | Where | Standing |
+|---|---|---|---|---|
+| P1 | The webview learns which models see images | Yes: `seesImages` on `ModelOption` | D9 | Decided |
+| P2 | A file name on the pill | None: format and size only | D1 | Decided |
+| P3 | Zoom in the viewer | None; **Open in editor tab** opens the stored file | D11 | Decided |
+| P4 | A missing image on a later turn | Never refuses the send; the model gets a host line | D8 | Decided |
+| P5 | Pasted and dropped bytes | Cross webview to host once, at intake | D3 | Decided |
+| P6 | A paste holding text and an image | Stays a text paste | D3 | Decided |
+| P7 | Who does the pixel work (Q1 said "the host makes") | The Workshop webview's canvas; the host verifies. No library | D4 | The ADR's choice |
+| P8 | Metadata (EXIF, location) | PNG, JPEG and WebP are always re-encoded, so none is stored or sent | D4 | The ADR's choice |
+| P9 | GIFs | Stored and sent as given, never scaled; a still thumbnail | D4 | The ADR's choice |
+| P10 | Deleting image files | A sent image is never deleted by Prose Minion; a pill removed before it was ever sent takes its file with it | D5 | The ADR's choice |
+| P11 | No project folder (or several) | Images are refused there, in words | D5 | The ADR's choice |
+| P12 | A message sent straight to an analysis tool | Refused while it carries an image | D9 | The ADR's choice |
+| P13 | Attachment slots | An image takes one of the message's 7; at most 4 are images. Changes design-notes point 6 | D2 | The ADR's choice |
+| P14 | An image-only bubble | Today's "Shared N attachments". Changes design C18; frames 6 and 7 are redrawn | D11 | The ADR's choice |
+| P15 | A ceiling on one request's image bytes | Open; measured in slice 2 | Open points | Open |
 
 ## Context
 

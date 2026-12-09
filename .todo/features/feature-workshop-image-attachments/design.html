@@ -287,12 +287,12 @@ const sentImage = (image, o = {}) => o.missing
   : `<button type="button" class="pm-ws-turn-image${o.focus ? ' mk-focus' : ''}" title="Image · ${facts(image)}" aria-label="Show the image that was sent: ${said(image)}"><img src="${image.src}" alt=""></button>`;
 const sentChip = (label, size) => `<button type="button" class="pm-ws-turn-attachment" aria-label="Show the ${label} that was sent">${icon('doc', 11)} ${label} · ${size}</button>`;
 
-/** The writer's message. `o.images` draw above the bubble, then `o.chips`, then the words. */
+/** The writer's message. `o.images` draw above the bubble, then `o.chips`, then the words. With no words, the bubble's line is today's "Shared N attachments" (`o.count`; ADR 2026-12-09 D11). */
 const writer = (text, o = {}) => `
   <div class="pm-ws-turn pm-ws-turn-user" tabindex="-1">
     ${o.images ? `<div class="pm-ws-turn-images" aria-label="Images sent with this message">${o.images}</div>` : ''}
     ${o.chips ? `<div class="pm-ws-turn-attachments" aria-label="Message attachments">${o.chips}</div>` : ''}
-    <div class="pm-ws-turn-message-frame"><div class="pm-ws-turn-message"><div class="pm-ws-turn-writer-head"><time class="pm-ws-turn-time">${o.time || 'Dec 9, Wed 2:10 PM'}</time></div><span${text ? '' : ' style="color: var(--pm-muted)"'}>${text || 'Sent without a message.'}</span></div></div>
+    <div class="pm-ws-turn-message-frame"><div class="pm-ws-turn-message"><div class="pm-ws-turn-writer-head"><time class="pm-ws-turn-time">${o.time || 'Dec 9, Wed 2:10 PM'}</time></div><span>${text || `Shared ${o.count} ${o.count === 1 ? 'attachment' : 'attachments'}`}</span></div></div>
   </div>`;
 
 const actions = () => `<div class="pm-ws-turn-actions">
@@ -413,16 +413,16 @@ const FRAMES = [
       `<div class="mk-models">${modelCard(MODEL, '$3 / $15 per M', ['Claude', 'Sep 2026', '200K context', 'sees images'], 'Balanced, careful and quick; a good default for the Workshop.')}${modelCard(BLIND, '$0.10 / $0.32 per M', ['Llama', 'Dec 2024', '128K context'], 'An open-weights model for text.')}</div>`
     ].join(''))],
 
-  ['f6', '6 · Sent: thumbnails above the bubble, then the message’s other attachments. A thumbnail opens the viewer.',
+  ['f6', '6 · Sent: thumbnails above the bubble, then the message’s other attachments. A thumbnail opens the viewer. Images alone: the bubble’s line is today’s “Shared N attachments”.',
     tab([
       writer(ASK, { images: sentImage(IMAGES.map), chips: sentChip('alice-ch8.md', '2,114 words') }),
       reply(ANSWER),
-      writer('', { images: sentImage(IMAGES.page) + sentImage(IMAGES.shot) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' }),
+      writer('', { count: 3, images: sentImage(IMAGES.page) + sentImage(IMAGES.shot) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' }),
       reply('<p>Three things here: a marked-up page, your timeline for chapters 7 to 9, and a sketch of the Hatter’s watch. On the page, the line you circled is the one I’d keep…</p>', { time: 'Dec 9, Wed 2:17 PM', usage: '11,406 processed', bare: true })
     ].join(''))],
 
   ['f7', '7 · The viewer: the image as it was sent, in the Workshop’s sheet. Escape or Close returns focus to the thumbnail.',
-    tab(writer('', { images: sentImage(IMAGES.page) + sentImage(IMAGES.shot, { focus: true }) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' })
+    tab(writer('', { count: 3, images: sentImage(IMAGES.page) + sentImage(IMAGES.shot, { focus: true }) + sentImage(IMAGES.watch), time: 'Dec 9, Wed 2:16 PM' })
       + reply('<p>Three things here: a marked-up page, your timeline for chapters 7 to 9, and a sketch of the Hatter’s watch.</p>', { time: 'Dec 9, Wed 2:17 PM', usage: '11,406 processed' }),
       { sheet: sheetOver(viewer(IMAGES.shot, { step: '2 of 3' })) })],
 
