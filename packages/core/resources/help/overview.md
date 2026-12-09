@@ -8,6 +8,18 @@ Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics
 
 Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
 
+## What's new in 2.18.0
+
+Open **Metrics → Cadence** and press **Measure** to see a passage's stress, sags, consonant pileups, breaths and twin sentences, counted locally for free. **Listen** shows a price, then asks a model whether the rhythm serves the moment. **Scansion** in Writing Tools, or **Scansion Report** on the Cadence tab, measures a passage first and writes a full report that opens with a quick diagnostic and cites file lines when it knows them. A Workshop persona can measure your prose too: word frequency, style flags, sentence lengths, word search and cadence, run locally.
+
+**Save session** starts with a name built from the excerpt's file, the host persona and the day the room started, and the helper can suggest a few words for the middle and draft the topics. Each session can carry a summary of its topics and the changes it made. **Sessions → To-dos…** and **Sessions → Reactions…** open one screen with **Bookmarks…**, listing every to-do and every reacted message across your sessions.
+
+When a persona's request can't be used, a warning under its reply says why, with **Dismiss** and, on the latest reply, **Try again**. A persona can link to a saved session or a message in one, and the link opens in another tab. Press **Ctrl+F** (**⌘F** on macOS) to find a message in the open conversation, or ask a persona to search it. **Searched** under **Read in** lists the searches personas ran. Opening a saved session never replaces a room with work in it: the session opens in another tab instead.
+
+In the Assistant, **Choose file** uses a whole file as the excerpt, and a pasted excerpt can find its file in your Chapters and Manuscript. Branch from any room into a new tab, remove all context files before the first message, and let personas highlight any configured file. **Using your OpenAI or Claude account** explains Bring Your Own Key billing through OpenRouter.
+
+The Workshop startup tour opens again after this update, with the 2.18.0 pages first. See **Earlier turns and saved sessions** in the Workshop help for upgrade and rollback guidance.
+
 ## What's new in 2.17.0
 
 Open a second Workshop tab to discuss another chapter while the first room keeps working. Use the sidebar menu to return to recent saved sessions or reopen a closed room with recoverable work. **Branch from here** opens an unsaved copy at that turn in a new tab, even when the original room is unsaved.

@@ -156,9 +156,9 @@ Transcript exports include visible reactions. HTML places them on the message bu
 
 ## Saved sessions across versions and windows
 
-Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, or with a persona's link to a saved session, requires 2.18.0 or later.
+Prose Minion 2.18.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, a persona's measurement or reaction list, a persona's link to a message or a saved session, or a dismissed or retried request warning requires 2.18.0 or later.
 
-Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to 2.16.0. Keep newer files separately and use 2.17.0 or later to resume those sessions or reopen a secondary Workshop room. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
+Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to an earlier version. Keep newer files separately and use 2.18.0 or later to resume them. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
 
 A saved session left mid-save, usually by a window that closed, reads **Recovery required** in Sessions, and saving or opening it says so. Close any other Prose Minion window on this workspace, then press **Recover…** on that notice or on the session's row and confirm. Recovery puts the saved session back and keeps any unsaved work as a session named "(local recovery)"; an older copy that a finished save already replaced is dropped. A session another window is writing reads busy until that window finishes.
 
