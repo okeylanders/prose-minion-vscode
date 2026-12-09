@@ -11,8 +11,8 @@
 | 0 | ADR: attachment kind, storage, engine wire seam, session fields, model gate | `sprint/workshop-image-attachments-00-adr` | the note, the design, the [Multimodal Composer draft](../epic-workshop-multimodal-composer-2026-09-03/epic-workshop-multimodal-composer.md) | **Merged** (PR #429, `cde0c59`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md). P1–P6 decided (Okey, 2026-12-09); P7–P15 are the ADR's choices |
 | 1 | Host: the asset store, thumbnails and scaling, the attachment kind and session fields | `sprint/workshop-image-attachments-01-store` | the ADR | **Merged** (PR #437, `35481c6`) |
 | 2 | Engine: the image resolver seam, `image_url` blocks, the model gate, text-only later turns | `sprint/workshop-image-attachments-02-wire` | the ADR | **Merged** (PR #441, `baf7f6c`) |
-| 3 | Composer: paste, drop, Attach image…, the pill, refusals (after lane C's slice 2) | `sprint/workshop-image-attachments-03-composer` | the ADR, the design | **PR open** (2026-12-09); [evidence](../../../docs/pr-reviews/evidence/workshop-image-attachments/README.md) |
-| 4 | Bubble and viewer; export, recall and transcript labels; help (after lane D's slice 1) | `sprint/workshop-image-attachments-04-bubble` | the ADR, the design | Not started |
+| 3 | Composer: paste, drop, Attach image…, the pill, refusals (after lane C's slice 2) | `sprint/workshop-image-attachments-03-composer` | the ADR, the design | **Merged** (PR #446, `d94783c`); [evidence](../../../docs/pr-reviews/evidence/workshop-image-attachments/README.md) |
+| 4 | Bubble and viewer; export, recall and transcript labels; help (after lane D's slice 1) | `sprint/workshop-image-attachments-04-bubble` | the ADR, the design | **PR open** (2026-12-09); [evidence](../../../docs/pr-reviews/evidence/workshop-image-attachments/README.md) |
 
 ## Defaults taken
 
@@ -49,3 +49,9 @@
 | Slice 3 | A stage that refused some of its images while a send waited on it | Refuses the send whole, draft back, as a file pick does (PR #271 F-01) |
 | Slice 3 | "Choose a model…" (C14) | Presses the header's own model trigger, which opens its browser; the selector has no other handle |
 | Slice 3 | Send while the model can't see the images | `aria-disabled`, described by the line, styled as disabled; a staged image the catalog can't judge leaves Send on, and the host refuses it in words |
+| Slice 4 | Moving onto lane D's `HostSuppliedImage` | Done in the epic's merge of `release/v2.19.0` (`1de8e5a`): `writerImageSource` joined `hostImageSource.ts` as kind `writer`, and the stand-in was removed |
+| Slice 4 | The viewer: the text sheet itself, or its chrome | Its chrome: a separate `WorkshopImageViewer` on `WorkshopModalShell` with the sheet's head and foot classes, so the text sheet's modes stay as they were |
+| Slice 4 | Whether the viewer opens before the reply commits (design point 14) | It opens: the image is the stored file, read by the turn's reference, which is in the ledger once sent |
+| Slice 4 | How a bubble outside the snapshot window gets thumbnails | It asks for its own when it draws (`ensureThumbnails`); thumbnails are keyed by reference, staged or sent |
+| Slice 4 | Open in editor tab when the file is gone | The host's answer `opened: false` turns the viewer to the missing words; the path never reaches the webview or a log |
+| Slice 4 | `help/index.json` | Nothing new: the lane adds no command or setting; the section is `workshop#images-on-a-message` |

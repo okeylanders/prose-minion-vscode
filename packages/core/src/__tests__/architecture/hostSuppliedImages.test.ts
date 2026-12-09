@@ -59,7 +59,9 @@ describe('host-supplied images', () => {
       .sort();
     expect(builders).toEqual([
       'components/shared/hostImageSource.ts',
-      'components/workshop/WorkshopComposerImages.tsx'
+      'components/workshop/WorkshopComposerImages.tsx',
+      'components/workshop/WorkshopImageViewer.tsx',
+      'components/workshop/WorkshopTurnImages.tsx'
     ]);
   });
 });

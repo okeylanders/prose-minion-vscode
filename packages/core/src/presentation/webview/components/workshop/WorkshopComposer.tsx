@@ -329,6 +329,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
         onRemove={removeAttachment}
         imageThumbnails={images?.thumbnails}
         addingImages={images?.adding}
+        onViewImage={images?.onView}
         lines={images && <WorkshopComposerImageLines images={images} blind={blind} blindId={blindLineId} />}
       />
       {/* Sprint 13C: the composer stacks — full-width text entry on top, the

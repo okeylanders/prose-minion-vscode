@@ -14,8 +14,9 @@
  * - **One line under the pills** (C9–C11): an intake refusal, or the host's
  *   refusal of a send that carried an image. It clears on the next attach,
  *   remove or send, or its ×.
- * - **Thumbnails** are asked for by attachment id after each session state
- *   and held in memory only, never in `setState` (D10).
+ * - **Thumbnails** are asked for by reference: a staged image's after each
+ *   session state, a sent one's when its bubble draws (`ensureThumbnails`),
+ *   each once a room; held in memory only, never in `setState` (D10).
  * - **A new room** drops every request in flight, the line and the
  *   thumbnails.
  */
@@ -29,6 +30,7 @@ import { checkWorkshopImageFile } from '@utils/workshop/workshopImageIntake';
 import { browserWorkshopImagePixels, type WorkshopImagePixels } from '@utils/workshop/workshopImagePixels';
 import {
   MessageType,
+  type WorkshopImageRef,
   type WorkshopImageRefusalCounts,
   type WorkshopImageResultMessage,
   type WorkshopImageThumbnailsMessage,
@@ -49,7 +51,7 @@ export interface WorkshopImagesState {
   /** Images on their way in: one "Adding image…" pill each. */
   adding: number;
   line?: WorkshopImageLine;
-  /** Each staged image's thumbnail by attachment id: a `data:` URL, or `missing`. */
+  /** Each image's thumbnail by `workshopImageRefKey`: a `data:` URL, or `missing`. */
   thumbnails: Readonly<Record<string, string>>;
   /** How many images the room has sent (the host's count, C26). */
   sentImages: number;
@@ -57,6 +59,8 @@ export interface WorkshopImagesState {
 
 export interface WorkshopImagesActions {
   addFiles: (files: readonly File[]) => void;
+  /** A sent image's bubble asks for its thumbnails; each is asked for once a room. */
+  ensureThumbnails: (refs: readonly WorkshopImageRef[]) => void;
   pick: () => void;
   dismissLine: () => void;
   handleSessionState: (message: WorkshopSessionStateMessage) => void;
@@ -70,6 +74,11 @@ export interface WorkshopImagesActions {
 export type WorkshopImagesPersistence = Record<string, never>;
 
 export type UseWorkshopImagesReturn = WorkshopImagesState & WorkshopImagesActions & { persistedState: WorkshopImagesPersistence };
+
+/** A thumbnail's key: a staged image's attachment id, or a sent one's turn and artifact. */
+export function workshopImageRefKey(ref: WorkshopImageRef): string {
+  return 'attachmentId' in ref ? ref.attachmentId : `${ref.turnId}/${ref.artifactId}`;
+}
 
 /** A thumbnail the host could not read. */
 export const WORKSHOP_IMAGE_THUMBNAIL_MISSING = 'missing';
@@ -88,7 +97,7 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
   const room = React.useRef<{ revision?: number; pending: WorkshopMessageAttachmentSnapshot[]; sentImages: number }>({ pending: [], sentImages: 0 });
   const gestures = React.useRef(new Map<string, Gesture>());
   const picks = React.useRef(new Set<string>());
-  const thumbnailRequest = React.useRef<string>();
+  const thumbnailRequests = React.useRef(new Set<string>());
   const asked = React.useRef(new Set<string>());
   const sequence = React.useRef(0);
   const prefix = React.useRef(`image-${Math.random().toString(36).slice(2)}`);
@@ -199,18 +208,20 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
     }
   }, [say]);
 
-  const requestThumbnails = React.useCallback((revision: number, pendingImages: readonly WorkshopMessageAttachmentSnapshot[]) => {
-    const missing = pendingImages.filter((attachment) => !asked.current.has(attachment.id));
-    if (missing.length === 0) {
+  const askThumbnails = React.useCallback((revision: number | undefined, refs: readonly WorkshopImageRef[]) => {
+    const fresh = refs.filter((ref) => !asked.current.has(workshopImageRefKey(ref)));
+    if (revision === undefined || fresh.length === 0) {
       return;
     }
-    missing.forEach((attachment) => asked.current.add(attachment.id));
+    fresh.forEach((ref) => asked.current.add(workshopImageRefKey(ref)));
     const requestId = nextId();
-    thumbnailRequest.current = requestId;
-    post(MessageType.WORKSHOP_REQUEST_IMAGE_THUMBNAILS, {
-      requestId, roomRevision: revision, images: pendingImages.map((attachment) => ({ attachmentId: attachment.id }))
-    });
+    thumbnailRequests.current.add(requestId);
+    post(MessageType.WORKSHOP_REQUEST_IMAGE_THUMBNAILS, { requestId, roomRevision: revision, images: fresh });
   }, [post]);
+
+  const ensureThumbnails = React.useCallback((refs: readonly WorkshopImageRef[]) => {
+    askThumbnails(room.current.revision, refs);
+  }, [askThumbnails]);
 
   const handleSessionState = React.useCallback(({ payload }: WorkshopSessionStateMessage) => {
     const revision = payload.session.roomRevision;
@@ -219,7 +230,7 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
       gestures.current.clear();
       picks.current.clear();
       asked.current.clear();
-      thumbnailRequest.current = undefined;
+      thumbnailRequests.current.clear();
       setAdding(0);
       setLine(undefined);
       setThumbnails({});
@@ -227,29 +238,29 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
     room.current = { revision, pending, sentImages: payload.sentImages ?? 0 };
     setSentImages(payload.sentImages ?? 0);
     const images = pending.filter((attachment) => attachment.image);
+    // A staged pill that left is forgotten; a sent image's thumbnail stays for its bubble.
     const held = new Set(images.map((attachment) => attachment.id));
-    for (const id of [...asked.current]) {
-      if (!held.has(id)) {
-        asked.current.delete(id);
+    const kept = (key: string) => key.includes('/') || held.has(key);
+    for (const key of [...asked.current]) {
+      if (!kept(key)) {
+        asked.current.delete(key);
       }
     }
     setThumbnails((current) => {
-      const kept = Object.entries(current).filter(([id]) => held.has(id));
-      return kept.length === Object.keys(current).length ? current : Object.fromEntries(kept);
+      const keep = Object.entries(current).filter(([key]) => kept(key));
+      return keep.length === Object.keys(current).length ? current : Object.fromEntries(keep);
     });
-    requestThumbnails(revision, images);
-  }, [requestThumbnails]);
+    askThumbnails(revision, images.map((attachment) => ({ attachmentId: attachment.id })));
+  }, [askThumbnails]);
 
   const handleThumbnails = React.useCallback(({ payload }: WorkshopImageThumbnailsMessage) => {
-    if (payload.requestId !== thumbnailRequest.current || payload.roomRevision !== room.current.revision) {
+    if (!thumbnailRequests.current.delete(payload.requestId) || payload.roomRevision !== room.current.revision) {
       return;
     }
     setThumbnails((current) => {
       const next = { ...current };
       for (const thumbnail of payload.thumbnails) {
-        if ('attachmentId' in thumbnail.ref) {
-          next[thumbnail.ref.attachmentId] = thumbnail.dataUrl ?? WORKSHOP_IMAGE_THUMBNAIL_MISSING;
-        }
+        next[workshopImageRefKey(thumbnail.ref)] = thumbnail.dataUrl ?? WORKSHOP_IMAGE_THUMBNAIL_MISSING;
       }
       return next;
     });
@@ -268,7 +279,7 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
 
   return {
     adding, line, thumbnails, sentImages,
-    addFiles, pick, dismissLine,
+    addFiles, ensureThumbnails, pick, dismissLine,
     handleSessionState, handlePrepare, handleResult, handleThumbnails, handleSendAcknowledged,
     persistedState: {}
   };

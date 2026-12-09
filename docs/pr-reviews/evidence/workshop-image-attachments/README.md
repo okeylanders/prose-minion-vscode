@@ -46,3 +46,28 @@ npm ci && npm run build   # apps/vscode-extension/dist/webview.js
 node docs/pr-reviews/evidence/workshop-image-attachments/slice-3-harness.js \
   apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-image-attachments
 ```
+
+## Slice 4: the bubble and the viewer (ADR 2026-12-09 D10, D11; design frames 6–8)
+
+Harness: [`slice-4-harness.js`](slice-4-harness.js), which reuses slice 3's
+page and answers the viewer's image requests with pictures drawn in the page.
+
+| File | What it shows |
+|---|---|
+| `slice-4-{dark,light}-{1240,760}-sent.png` | Frame 6: a map above its bubble with the chapter as a chip; three images alone above "Shared 3 attachments" |
+| `…-viewer.png` | Frame 7: the viewer on image 2 of 3, fitted to the sheet, with its facts, Previous and Next, Open in editor tab and Close |
+| `…-missing.png` | Frame 8: an image whose file is missing keeps its place as a dashed tile |
+| `…-missing-viewer.png` | Frame 8: its viewer says what the session knows and where the file would be |
+| `…-staged-viewer.png` | The viewer opened from a staged pill's thumbnail: "Message attachment" |
+
+Measured: after Close, focus returns to the thumbnail that opened the viewer
+("Show the image that was sent: PNG, 1568 by 1018"), at both widths and in
+both themes.
+
+To reproduce:
+
+```sh
+npm ci && npm run build
+node docs/pr-reviews/evidence/workshop-image-attachments/slice-4-harness.js \
+  apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-image-attachments
+```

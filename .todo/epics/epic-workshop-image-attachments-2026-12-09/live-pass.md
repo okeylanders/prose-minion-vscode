@@ -32,3 +32,12 @@ Slice 3 (the composer):
 - [ ] With the header on a text-only model and an image staged, the line names the model and Send is off but reachable by Tab; **Choose a model…** opens the header's model browser, where only the image models carry **sees images** (C13–C15).
 - [ ] In a window with no folder open, and one with two, Attach image…, a paste and a drop each say "Images are kept in the project's folder…" (P11).
 - [ ] Bytes cross as typed arrays both ways (the picker's to the webview, the stage's to the host): a 9 MB photo attaches without the tab stalling (ADR D3's transport check).
+
+Slice 4 (the bubble and the viewer):
+
+- [ ] Send a message with two images and a file: the images draw as thumbnails above the bubble, the file as a chip; images alone read "Shared 2 attachments" (D11, P14).
+- [ ] Click a thumbnail: the viewer opens on it, "Image 1 of 2"; the arrow keys step; Escape returns focus to the thumbnail (C21).
+- [ ] **Open in editor tab** opens the stored file in VS Code's image preview, which zooms and pans (P3).
+- [ ] Delete an image's file from `prose-minion/sessions/assets/` and reopen the session: its thumbnail is a dashed "Image missing" tile, and its viewer says where the file would be (C23, C24).
+- [ ] Export the session as Markdown, JSON and HTML, and search it from a persona: each lists the image as "Image: PNG, 1200×800" and never draws it (D12).
+- [ ] Ask a persona about the Workshop's images: `help.search` finds "Images on a message".

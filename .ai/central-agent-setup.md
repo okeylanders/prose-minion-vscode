@@ -112,7 +112,7 @@ packages/core/src/
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
-│               ├── WorkshopImageAttachmentHandler.ts # Images on a message: Attach image…, the stage, thumbnails, and a removed pill's file (the 35th; ADR 2026-12-09 D3, D10, P10)
+│               ├── WorkshopImageAttachmentHandler.ts # Images on a message: Attach image…, the stage, thumbnails, the viewer's image, Open in editor tab, and a removed pill's file (the 35th; ADR 2026-12-09 D3, D10, D11, P10)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -288,7 +288,8 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
 │           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
-│           ├── useWorkshopImages.ts    # Images on the next message: a paste's, drop's or pick's files checked, bounded, prepared and staged in one message; the line, the thumbnails; persists nothing (ADR 2026-12-09 D3, D10)
+│           ├── useWorkshopImages.ts    # Images on the next message: a paste's, drop's or pick's files checked, bounded, prepared and staged in one message; the line, the thumbnails by reference; persists nothing (ADR 2026-12-09 D3, D10)
+│           ├── useWorkshopImageViewer.ts # The image viewer: the images it steps through, the one on screen by request id, Open in editor tab; persists nothing (ADR 2026-12-09 D11)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -484,6 +485,7 @@ useMessageRouter({
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
 | useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
 | useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
+| useWorkshopImageViewer | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore.read`, `locate`) | The image viewer: a staged or sent image, and Open in editor tab |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -1614,6 +1616,30 @@ image files beside the sessions, or the `image` attachment kind:
   `components/workshop/WorkshopComposerImages.tsx`): an intake refusal or a
   send's `refusal`, its lead bold (`workshopImageLineParts`), with a ×; it
   clears on the next attach, remove or send.
+- **The sent bubble and the viewer** (D11, slice 4). `WorkshopTurnImages`
+  draws a message's images above its bubble, 96 px thumbnails that open the
+  viewer, and they leave the chip row; a thumbnail answered `missing` keeps
+  its place as a dashed tile. A message of images alone keeps today's
+  "Shared N attachments". The bubble asks for its own thumbnails
+  (`ensureThumbnails`), so an earlier page's turns get them; thumbnails are
+  keyed by `workshopImageRefKey` (an attachment id, or turn/artifact).
+  - **The viewer** (`WorkshopImageViewer`, `useWorkshopImageViewer`) is
+    the text sheet's chrome on `WorkshopModalShell`, the image fitted, no
+    zoom (P3): Previous and Next and the arrow keys, the facts in its foot,
+    **Open in editor tab**, and C24's words for a missing file
+    (`workshopImageMissingWords`). A staged pill's thumbnail opens it too.
+  - **Its routes are reads** on `WorkshopImageAttachmentHandler`:
+    `WORKSHOP_REQUEST_IMAGE` answers one image as a `data:` URL of its own
+    type or `missing`, only the pending answer taken;
+    `WORKSHOP_OPEN_IMAGE_FILE` opens the stored file through the shell once
+    the store's `locate` re-proves it. Its path never reaches a log or the
+    webview.
+- **Export, recall and the transcript show the label only** (D12): the
+  projection writes `Image: PNG, 1200×800` as the attachment's label, which
+  the Markdown, JSON and HTML exports and recall render. Find in chat reads
+  no image.
+- **Help:** `help/workshop.md#images-on-a-message`. The lane adds no command
+  or setting, so `help/index.json` gains nothing.
 - **A writer's image draws only through lane D's `HostSuppliedImage`,**
   from `writerImageSource` in `hostImageSource.ts` (kind `writer`): a raster
   `data:` URL the host answered with, never SVG, never a remote address.

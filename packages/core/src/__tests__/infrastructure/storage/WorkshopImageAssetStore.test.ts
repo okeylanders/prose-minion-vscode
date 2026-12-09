@@ -183,3 +183,14 @@ describe('WorkshopImageAssetStore.readPicked: Attach image…\'s file (ADR 2026-
     await expect(store.readPicked(PICKED)).resolves.toMatchObject({ ok: true });
   });
 });
+
+describe('WorkshopImageAssetStore.locate: Open in editor tab (ADR 2026-12-09 D11)', () => {
+  it('gives the stored file\'s path only once its bytes re-prove the reference', async () => {
+    const { fs, store } = setup();
+    await store.write({ format: 'png', bytes: image, thumbnail });
+    await expect(store.locate(asset, 'png')).resolves.toEqual({ ok: true, path: path.join(FOLDER, `${asset}.png`) });
+    fs.files.set(path.join(FOLDER, `${asset}.png`), pngBytes(1200, 800, 9));
+    await expect(store.locate(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
+    await expect(store.locate('f'.repeat(64), 'png')).resolves.toEqual({ ok: false, fault: 'missing' });
+  });
+});

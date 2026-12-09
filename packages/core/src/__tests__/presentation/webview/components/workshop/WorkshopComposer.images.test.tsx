@@ -56,6 +56,13 @@ describe('images above the Workshop composer', () => {
     expect(thumbnail.getAttribute('alt')).toBe('');
   });
 
+  it('opens the viewer from a staged image\'s thumbnail', () => {
+    const onView = jest.fn();
+    renderComposer({ thumbnails: { 'ta-1': THUMB }, onView }, [image('ta-1')]);
+    fireEvent.click(screen.getByRole('button', { name: 'View the image: PNG, 1200 by 800' }));
+    expect(onView).toHaveBeenCalledWith('ta-1');
+  });
+
   it('draws no picture from anything but a raster data URL, and the missing tile when the file is gone', () => {
     renderComposer({ thumbnails: { 'ta-1': 'data:image/svg+xml;base64,PHN2Zz4=', 'ta-2': 'missing' } }, [image('ta-1'), image('ta-2', { asset: 'b'.repeat(64) })]);
     expect(document.querySelector('img')).toBeNull();

@@ -403,7 +403,7 @@ const WORKSHOP_ROUTE_OWNERS = [
   {
     owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
     registration: 'direct',
-    messageTypes: ['WORKSHOP_PICK_IMAGE', 'WORKSHOP_REQUEST_IMAGE_THUMBNAILS']
+    messageTypes: ['WORKSHOP_PICK_IMAGE', 'WORKSHOP_REQUEST_IMAGE_THUMBNAILS', 'WORKSHOP_REQUEST_IMAGE', 'WORKSHOP_OPEN_IMAGE_FILE']
   },
   {
     owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
@@ -2681,11 +2681,12 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
     // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
-    expect(expectedOwnerPairs).toHaveLength(135);
+    // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
+    expect(expectedOwnerPairs).toHaveLength(137);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
       .toHaveLength(66);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
-      .toHaveLength(69);
+      .toHaveLength(71);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });

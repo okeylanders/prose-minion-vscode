@@ -100,6 +100,8 @@ import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWo
 import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
 import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
 import { useWorkshopImages } from '@hooks/domain/workshop/useWorkshopImages';
+import { useWorkshopImageViewer } from '@hooks/domain/workshop/useWorkshopImageViewer';
+import { WorkshopImageViewer } from '@components/workshop/WorkshopImageViewer';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
 import { WorkshopComposer } from './components/workshop/WorkshopComposer';
@@ -325,6 +327,8 @@ export const WorkshopApp: React.FC = () => {
   const pastedText = useWorkshopPastedText();
   // Images on the next message (ADR 2026-12-09): the stage, its answers and thumbnails; nothing persisted.
   const images = useWorkshopImages();
+  // The image viewer (ADR 2026-12-09 D11): a staged or sent image, fitted to the sheet; nothing persisted.
+  const imageViewer = useWorkshopImageViewer();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
   const bookmarks = useWorkshopBookmarks({ onBeforeChange: workshop.clearError });
   const reactions = useWorkshopReactions({ onBeforeChange: workshop.clearError });
@@ -597,6 +601,7 @@ export const WorkshopApp: React.FC = () => {
     highlightPrompts,
     pastedText,
     images,
+    imageViewer,
     sentAttachments,
     readIn,
     bookmarks,
@@ -1479,7 +1484,7 @@ export const WorkshopApp: React.FC = () => {
   // keyboard and pointer in the sheet. The banner wrapper is always there,
   // laid out with `display: contents`, so opening a sheet never remounts a
   // banner.
-  const behindTextSheet = textSheet || pastedText.sheet ? { inert: '' } : {};
+  const behindTextSheet = textSheet || pastedText.sheet || imageViewer.viewer ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
       <WorkshopModelPinUnavailable
@@ -1758,6 +1763,7 @@ export const WorkshopApp: React.FC = () => {
             todoReceipt={todoReceiptControls}
             locationsProposal={locationsProposalControls}
             onOpenSentAttachment={contextSheet.openSentAttachmentSheet}
+            turnImages={{ thumbnails: images.thumbnails, ensureThumbnails: images.ensureThumbnails, openViewer: imageViewer.open }}
             onHighlightAction={onHighlightAction}
             passageSearch={passageSearchControls}
             reactions={reactionControls}
@@ -1904,7 +1910,12 @@ export const WorkshopApp: React.FC = () => {
             ...images,
             model: workshop.effectiveModel && { label: workshop.effectiveModel.label, seesImages: workshop.effectiveModel.seesImages },
             // "Choose a model…" (C14) presses the header's own model trigger, which opens the browser.
-            onChooseModel: () => document.querySelector<HTMLButtonElement>('.pm-ws-model-pin-group .model-selector-trigger')?.click()
+            onChooseModel: () => document.querySelector<HTMLButtonElement>('.pm-ws-model-pin-group .model-selector-trigger')?.click(),
+            onView: (id) => {
+              const staged = workshop.pendingMessageAttachments.flatMap((attachment) =>
+                attachment.image ? [{ ref: { attachmentId: attachment.id }, image: attachment.image }] : []);
+              imageViewer.open(staged, staged.findIndex((entry) => 'attachmentId' in entry.ref && entry.ref.attachmentId === id), 'staged');
+            }
           }}
           selectedText={{
             includeSelectedText: selectedText.includeSelectedText,
@@ -1958,7 +1969,7 @@ export const WorkshopApp: React.FC = () => {
       }}
       main={{ label: 'Session thread', content: mainContent }}
       onBoundaryError={handleBoundaryError}
-      inertBehindOverlay={textSheet !== null || pastedText.sheet !== null}
+      inertBehindOverlay={textSheet !== null || pastedText.sheet !== null || imageViewer.viewer !== undefined}
     >
       {/* Before the text sheet, so a bookmark's preview stacks above the screen. */}
       <WorkshopBookmarkBrowserMount
@@ -2026,6 +2037,7 @@ export const WorkshopApp: React.FC = () => {
         />
       )}
       <WorkshopPastedTextSheet pasted={pastedText} locked={roomMutationLocked} />
+      <WorkshopImageViewer viewer={imageViewer} />
       <WorkshopToolsModal
         open={toolsModalOpen}
         activeToolId={workshop.selectedToolId}

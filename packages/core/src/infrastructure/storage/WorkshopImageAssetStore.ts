@@ -213,6 +213,20 @@ export class WorkshopImageAssetStore {
     return { ok: true, bytes: read };
   }
 
+  /**
+   * Where the stored image is, for Open in editor tab (D11, P3), once its
+   * bytes re-prove the reference as a read does. Its path goes to the host's
+   * shell, never to a log or the webview.
+   */
+  async locate(asset: string, format: WorkshopImageFormat): Promise<{ ok: true; path: string } | { ok: false; fault: WorkshopImageAssetReadFault }> {
+    const read = await this.read(asset, format);
+    if (!read.ok) {
+      return read;
+    }
+    const folder = this.folders.imageAssetsFolder();
+    return folder.available ? { ok: true, path: this.imagePath(folder.directory, asset, format) } : { ok: false, fault: folder.reason };
+  }
+
   /** The stored thumbnail's bytes: WebP within its bounds. */
   async readThumbnail(asset: string): Promise<WorkshopImageAssetRead> {
     const folder = this.folders.imageAssetsFolder();
