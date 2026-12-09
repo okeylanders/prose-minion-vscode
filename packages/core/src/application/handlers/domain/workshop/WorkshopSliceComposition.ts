@@ -683,7 +683,8 @@ export class WorkshopSliceComposition {
   }
 
   /** Before a writer-started run stages anything (ADR 2026-12-09 D6): false refuses it, and the caller gives the draft back. */
-  sessionFileAllowsRun(): true | Promise<boolean> {
+  /** D6: `true`, or the words a refused run gives the writer (PR #444 Astra P2-1). */
+  sessionFileAllowsRun(): true | Promise<true | string> {
     return this.sessionFileSyncHandler.checkBeforeRun();
   }
 

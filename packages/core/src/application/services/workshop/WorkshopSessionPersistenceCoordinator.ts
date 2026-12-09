@@ -1116,6 +1116,9 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.serializeNamedOperation(async () => {
       const banner = this.fileBanner;
       if (!banner || (banner.state === 'changed') !== (choice === 'reload' || choice === 'keep-mine')) { return 'stale'; }
+      // The disk the banner described, read again before anything moves (PR #444 Astra P2-2): a file that changed,
+      // went or came back since is stale, and the handler checks again and shows what is there now.
+      if (await this.followedFileEvidence() !== banner.evidence) { return 'stale'; }
       try {
         switch (choice) {
           case 'reload': return await this.reloadOverKeptWork(beforeReload);
@@ -1142,10 +1145,10 @@ export class WorkshopSessionPersistenceCoordinator {
       return 'failed';
     }
     if (outcome === 'unchanged' || outcome === 'reloaded') { this.fileBanner = undefined; }
-    if (outcome === 'removed') { this.fileBanner = { state: 'removed' }; }
+    if (outcome === 'removed') { this.fileBanner = { state: 'removed', evidence: await this.followedFileEvidence() }; }
     if (outcome === 'dirty') {
       try {
-        await this.keepForFileSync();
+        await this.keepForFileSync(await this.followedFileEvidence());
       } catch (error) {
         this.outputChannel.appendLine(`[WorkshopSessionPersistence] Changed session file: the room's work could not be kept first (id=${this.identity.sessionId}, ${error instanceof Error ? error.name : 'error'})`);
         return 'failed';
@@ -1154,12 +1157,26 @@ export class WorkshopSessionPersistenceCoordinator {
     return outcome;
   }
 
-  /** D5: the room's checkpoint goes to its episode's recovery session (D6c) before the banner shows, updated by every later keep. */
-  private async keepForFileSync(): Promise<WorkshopPersistedSessionV2> {
+  /**
+   * D5: the room's checkpoint goes to its episode's recovery session (D6c) before the banner shows, updated by every
+   * later keep. The banner records the disk it describes: the evidence read as it is raised, else the one shown.
+   */
+  private async keepForFileSync(evidence?: string): Promise<WorkshopPersistedSessionV2> {
     const snapshot = await this.capture(this.identity);
     const kept = await this.recoveryCopy.keep(snapshot, snapshot.title, this.activeNamedSessionId ? 'named' : 'rolling');
-    this.fileBanner = { state: 'changed', recoveryTitle: kept.title };
+    this.fileBanner = { state: 'changed', recoveryTitle: kept.title, evidence: evidence ?? this.fileBanner?.evidence ?? 'unknown' };
     return kept;
+  }
+
+  /** The followed file's revision now: what a banner records and a choice reads again. `unknown` never matches. */
+  private async followedFileEvidence(): Promise<string> {
+    try {
+      return this.activeNamedSessionId
+        ? await this.store.namedRevisionNow(this.activeNamedSessionId)
+        : await this.store.rollingRevisionNow();
+    } catch {
+      return 'unknown';
+    }
   }
 
   /** D4: everything the room holds is in the file it follows (not `localWorkPending`, set on any unnamed room). */
@@ -1247,11 +1264,12 @@ export class WorkshopSessionPersistenceCoordinator {
       // The slot is the tab's address and its mirror writes there next: the synced version is kept whole first.
       const read = await this.store.readRollingForSync();
       if (read.state === 'busy' || read.state === 'unreadable') { return 'busy'; }
+      // A slot gone since the evidence read is not this choice's to bring back (PR #444 Astra P2-2).
+      if (read.state === 'removed') { return 'stale'; }
       if (read.state === 'changed') {
+        // That exact version first, then the mirror's claimed write compares against it.
         await this.store.keepClosedRoom(withoutRollingProvenance(read.checkpoint.session));
         this.store.acceptRollingRevision(read.revision);
-      } else if (read.state === 'removed') {
-        this.store.acceptRollingRevision('absent');
       }
     }
     this.activeNamedSessionId = kept.sessionId;
@@ -1288,8 +1306,9 @@ export class WorkshopSessionPersistenceCoordinator {
   /**
    * D7 Close: the room is never lost, and the gone file is never written back. A named room's link to its gone
    * file ends; its own slot already holds its mirror. An unnamed room with work is first kept whole as an Unsaved
-   * Session in a fresh slot (`keepClosedRoom`, never over anything), since its closing flush has nothing left to
-   * write.
+   * Session in a fresh slot (`keepClosedRoom`, never over anything) and read back. Then every revision counts as
+   * written, so the closing flush has nothing to write, and the slot keeps the revision it last knew, so a later
+   * write meets the gone file as a conflict rather than writing it back (PR #444 Astra P2-4).
    */
   private async prepareRemovedClose(): Promise<WorkshopSessionFileSyncChoiceOutcome> {
     if (this.activeNamedSessionId) {
@@ -1297,10 +1316,14 @@ export class WorkshopSessionPersistenceCoordinator {
     } else {
       const snapshot = await this.capture(this.identity);
       if (hasWorkshopRoomWork(snapshot)) {
-        await this.store.keepClosedRoom(snapshot);
+        const keptRoom = await this.store.keepClosedRoom(snapshot);
+        const kept = await this.store.forRoom(keptRoom).readCurrent();
+        if (!kept || !hasSameWorkshopCheckpoint(kept, snapshot)) {
+          throw new Error('The room kept before Close could not be read back.');
+        }
         this.outputChannel.appendLine(`[WorkshopSessionPersistence] Removed rolling slot: the room was kept as an Unsaved Session before Close (id=${this.identity.sessionId})`);
       }
-      this.store.acceptRollingRevision('absent');
+      this.writtenRevision = Math.max(this.writtenRevision, this.dirtyRevision);
     }
     this.fileBanner = undefined;
     return 'done';

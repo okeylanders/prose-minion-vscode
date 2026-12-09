@@ -19,8 +19,9 @@
 import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
 import { scriptedCheckpoint, setupCoordinator, harnessNow } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
-import type { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
+import type { WorkshopSessionFileBanner } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 
 const SECOND_ROOM = '7d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a';
 const SESSIONS = '/workspace/novel/prose-minion/sessions';
@@ -45,6 +46,15 @@ function sessionFiles(fs: MemoryFileSystem): Array<{ name: string; session: Work
 /** The named session files (rolling slots aside) that hold a session id. */
 const namedFilesOf = (fs: MemoryFileSystem, sessionId: string): string[] => sessionFiles(fs)
   .filter((file) => file.session.sessionId === sessionId && !file.name.startsWith('current')).map((file) => file.name);
+
+/** Writes fail with EIO while `failWrites` is set, as a full or failing disk's would. */
+class FailingWriteFileSystem extends MemoryFileSystem {
+  failWrites = false;
+  override async writeFile(filePath: string, data: Uint8Array): Promise<void> {
+    if (this.failWrites) { throw new Error(`EIO: ${filePath}`); }
+    return super.writeFile(filePath, data);
+  }
+}
 
 async function openedAlice() {
   const room = setupCoordinator();
@@ -86,7 +96,7 @@ async function dirtySlot() {
 }
 
 /** The recovery title a changed banner names. */
-function keptTitle(coordinator: { sessionFileBanner(): { state: 'changed'; recoveryTitle: string } | { state: 'removed' } | undefined }): string | undefined {
+function keptTitle(coordinator: { sessionFileBanner(): WorkshopSessionFileBanner | undefined }): string | undefined {
   const banner = coordinator.sessionFileBanner();
   return banner?.state === 'changed' ? banner.recoveryTitle : undefined;
 }
@@ -104,7 +114,7 @@ describe('a dirty tab asks, and its work is already safe (ADR 2026-12-09 D5)', (
   it('keeps the tab\'s work in its recovery session before the banner shows, and leaves the file on disk as written', async () => {
     const { coordinator, store, otherWindow } = await dirtyAlice();
     const banner = coordinator.sessionFileBanner();
-    expect(banner).toEqual({ state: 'changed', recoveryTitle: expect.stringContaining('(local recovery)') });
+    expect(banner).toEqual({ state: 'changed', recoveryTitle: expect.stringContaining('(local recovery)'), evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
     const kept = (await store.list()).sessions.find((row) => row.title === keptTitle(coordinator));
     expect((await store.readNamed(kept!.sessionId))!.workshop.excerpt?.text).toBe('Alice wrote a note.');
     expect((await otherWindow.readNamed('alice-session'))!.title).toBe('Alice at the tea party');
@@ -195,7 +205,7 @@ describe('a dirty tab asks, and its work is already safe (ADR 2026-12-09 D5)', (
 describe('a removed file asks (ADR 2026-12-09 D7)', () => {
   it('Save again writes the session back at its own file', async () => {
     const { coordinator, fs, fileName, filePath } = await removedAlice();
-    expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed' });
+    expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed', evidence: 'absent' });
 
     await expect(coordinator.resolveSessionFileBanner('save-again')).resolves.toBe('done');
     expect(fs.files.has(filePath)).toBe(true);
@@ -291,5 +301,94 @@ describe('the load check (ADR 2026-12-09 D6)', () => {
     await dirty.otherWindow.writeCurrent(editedElsewhere((await dirty.otherWindow.readCurrent())!));
     await dirty.coordinator.refreshNamedSession();
     expect(dirty.coordinator.sessionFileBanner()?.state).toBe('changed');
+  });
+});
+
+describe('a choice acts only on the disk its banner described (PR #444 Astra)', () => {
+  it('answers Save mine as a copy stale when the changed slot went after the banner, and never writes it back (P2-2)', async () => {
+    const { coordinator, fs } = await dirtySlot();
+    await fs.delete(`${SESSIONS}/current.json`);
+
+    await expect(coordinator.resolveSessionFileBanner('keep-mine')).resolves.toBe('stale');
+    await coordinator.flush();
+    expect(fs.files.has(`${SESSIONS}/current.json`)).toBe(false);
+    // Checked again, the tab sees what is there now.
+    await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
+    expect(coordinator.sessionFileBanner()?.state).toBe('removed');
+  });
+
+  it('answers Reload stale when the file changed again after the banner, and a check shows the newer file (P2-2)', async () => {
+    const { coordinator, otherWindow } = await dirtyAlice();
+    const before = coordinator.sessionFileBanner();
+    const onDisk = (await otherWindow.readNamed('alice-session'))!;
+    await otherWindow.updateNamed('alice-session', { ...onDisk, title: 'Alice and the Hatter' }, onDisk);
+
+    await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('stale');
+    expect(coordinator.openRoomIdentity().title).not.toBe('Alice and the Hatter');
+    await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('dirty');
+    expect(coordinator.sessionFileBanner()?.evidence).not.toBe(before?.evidence);
+    await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
+    expect(coordinator.openRoomIdentity().title).toBe('Alice and the Hatter');
+  });
+
+  it('answers Close stale when the removed file came back, and leaves the link and the file alone (P2-2)', async () => {
+    const { coordinator, fs, filePath, saved } = await removedAlice();
+    fs.files.set(filePath, new TextEncoder().encode(JSON.stringify(saved)));
+
+    await expect(coordinator.resolveSessionFileBanner('close')).resolves.toBe('stale');
+    expect(coordinator.openRoomIdentity().namedSessionId).toBe('alice-session');
+    expect(fs.files.has(filePath)).toBe(true);
+  });
+
+  it('leaves one file for the id when two windows remember different names for it (P2-3)', async () => {
+    const left = await openedAlice();
+    const oldName = left.store.namedFileNameOf('alice-session')!;
+    // An outside rename (a git mv), seen only by the window that opens the session after it.
+    const movedName = oldName.replace(/\.json$/, '-moved.json');
+    await left.fs.rename(`${SESSIONS}/${oldName}`, `${SESSIONS}/${movedName}`);
+    const right = setupCoordinator({ fileSystem: left.fs, roomId: SECOND_ROOM });
+    await right.coordinator.initialize();
+    await right.coordinator.openNamed('alice-session');
+    expect(right.store.namedFileNameOf('alice-session')).toBe(movedName);
+    await left.fs.delete(`${SESSIONS}/${movedName}`);
+    await expect(left.coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
+    await expect(right.coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
+
+    const outcomes = await Promise.all([
+      left.coordinator.resolveSessionFileBanner('save-again'),
+      right.coordinator.resolveSessionFileBanner('save-again')
+    ]);
+    expect(outcomes.filter((outcome) => outcome === 'done')).toHaveLength(1);
+    expect(namedFilesOf(left.fs, 'alice-session')).toHaveLength(1);
+    // The window that came second, pressed again, finds the file: still one.
+    const loser = outcomes[0] === 'done' ? right : left;
+    await expect(loser.coordinator.resolveSessionFileBanner('save-again')).resolves.toBe('stale');
+    expect(namedFilesOf(left.fs, 'alice-session')).toHaveLength(1);
+  });
+
+  it('closes a removed slot after a failed autosave without writing it back (P2-4)', async () => {
+    const fs = new FailingWriteFileSystem();
+    const room = setupCoordinator({ fileSystem: fs });
+    await room.coordinator.initialize();
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    // The tab's next save fails outright (no conflict, so no recovery copy is recorded for its close):
+    // a revision stays unwritten. Then the slot is removed.
+    fs.failWrites = true;
+    room.session.setExcerpt({ text: 'Alice wrote a note.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    fs.failWrites = false;
+    expect(room.coordinator.hasPendingWrite()).toBe(true);
+    await room.fs.delete(`${SESSIONS}/current.json`);
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
+
+    await expect(room.coordinator.resolveSessionFileBanner('close')).resolves.toBe('done');
+    await room.coordinator.flushForClose();
+    const files = sessionFiles(room.fs);
+    expect(files.some((file) => file.name === 'current.json')).toBe(false);
+    expect(files.filter((file) => /^current-.+\.json$/.test(file.name)).map((file) => file.session.workshop.excerpt?.text))
+      .toEqual(['Alice wrote a note.']);
   });
 });

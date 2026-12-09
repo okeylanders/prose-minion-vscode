@@ -14,7 +14,10 @@
 
 import { MessageType } from '@messages';
 import { createWorkshopRouteTestHarness, message } from './WorkshopRouteTestHarness';
-import { WORKSHOP_SESSION_FILE_CHANGED_REFUSAL } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
+import {
+  WORKSHOP_SESSION_FILE_CHANGED_REFUSAL,
+  WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL
+} from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 
 const KEPT = 'Alice at the tea party (local recovery)';
 
@@ -29,7 +32,7 @@ describe('the send check (ADR 2026-12-09 D6)', () => {
     const harness = harnessWithWatch();
     await harness.pin();
     harness.persistence.syncFollowedSessionFile.mockResolvedValue('dirty');
-    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'changed', recoveryTitle: KEPT });
+    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'changed', recoveryTitle: KEPT, evidence: 'rev-b' });
     const turnsBefore = harness.session.readRoomLedger().length;
 
     await harness.router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Where does Alice go?' }) as never);
@@ -45,7 +48,7 @@ describe('the send check (ADR 2026-12-09 D6)', () => {
     const harness = harnessWithWatch();
     await harness.pin();
     harness.persistence.syncFollowedSessionFile.mockResolvedValue('dirty');
-    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'changed', recoveryTitle: KEPT });
+    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'changed', recoveryTitle: KEPT, evidence: 'rev-b' });
     const roomRevision = harness.session.readRoomRevision();
 
     await harness.router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, {
@@ -67,11 +70,25 @@ describe('the send check (ADR 2026-12-09 D6)', () => {
     expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).at(-1).payload).toMatchObject({ text: 'Where does Alice go?' });
   });
 
+  it('refuses a send whose check confirmed a change it could not settle, with no banner yet, and gives the draft back (PR #444 Astra P2-1)', async () => {
+    const harness = harnessWithWatch();
+    await harness.pin();
+    harness.persistence.syncFollowedSessionFile.mockResolvedValue('failed');
+    const turnsBefore = harness.session.readRoomLedger().length;
+
+    await harness.router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'Where does Alice go?' }) as never);
+
+    expect(harness.service.startWorkshopPersonaConversation).not.toHaveBeenCalled();
+    expect(harness.session.readRoomLedger()).toHaveLength(turnsBefore);
+    expect(harness.posted(MessageType.ERROR).at(-1).payload.message).toBe(WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL);
+    expect(harness.posted(MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED).at(-1).payload).toMatchObject({ text: 'Where does Alice go?' });
+  });
+
   it('refuses a guest invite while the banner shows', async () => {
     const harness = harnessWithWatch();
     await harness.pin();
     harness.persistence.syncFollowedSessionFile.mockResolvedValue('removed');
-    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'removed' });
+    harness.persistence.sessionFileBanner.mockReturnValue({ state: 'removed', evidence: 'absent' });
 
     await harness.router.route(message(MessageType.WORKSHOP_INVITE_GUEST, { personaId: 'margot', openingMessage: 'Join us, Alice.' }) as never);
 

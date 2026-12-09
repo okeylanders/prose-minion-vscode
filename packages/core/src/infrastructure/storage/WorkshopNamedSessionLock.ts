@@ -171,25 +171,40 @@ export class WorkshopNamedSessionLock {
   }
 
   /**
-   * Publish a removed named session again at its own file name (ADR 2026-12-09 D7, Save again): under that
-   * name's lock, absence read again there, and a rename that never overwrites, so of two windows choosing
-   * it at once one file is left for the id. A file found there is `changed`. Returns the bytes written.
+   * Publish a removed named session again at its own file name (ADR 2026-12-09 D7, Save again).
+   *
+   * - **One recreate per session id** (PR #444 Astra P2-3). Two windows can remember different names for one id
+   *   (an outside rename, then a removal), so the publish runs under a lock of the id itself, beside the
+   *   sessions: `.<id hash>.recreate.lock`, which no session-name rule reads. Under it, the id's absence is
+   *   read again wherever the file might now be (`absentById`); a window that comes second finds the first's
+   *   file and is `changed`.
+   * - **Then the name's own lock,** absence read again there, and a rename that never overwrites.
+   *
+   * Like every lock here, the id lock has no takeover (D6e): one left by a window that stopped mid-publish reads
+   * busy, then recovery-required. Returns the bytes written.
    */
   async recreate(target: {
     sessionId: string;
     filePath: string;
     readExact: () => Promise<WorkshopPersistedSessionCheckpointDecodeResult | undefined>;
+    absentById: () => Promise<boolean>;
     session: WorkshopPersistedSessionV2;
   }): Promise<Uint8Array> {
     const written = this.encode(target.session, 'Workshop session');
-    await this.holding(target.filePath, target.sessionId, async (held) => {
-      const staged = path.join(held.own, 'next.json');
-      await this.fileSystem.writeFile(staged, written);
-      if (await target.readExact()) {
+    const idKey = createHash('sha256').update(target.sessionId).digest('hex').slice(0, 32);
+    await this.holding(path.join(path.dirname(target.filePath), `${idKey}.recreate`), target.sessionId, async () => {
+      if (!(await target.absentById())) {
         throw this.errors.changed();
       }
-      await this.fileSystem.rename(staged, target.filePath, { overwrite: false }).catch(() => {
-        throw this.errors.changed();
+      await this.holding(target.filePath, target.sessionId, async (held) => {
+        const staged = path.join(held.own, 'next.json');
+        await this.fileSystem.writeFile(staged, written);
+        if (await target.readExact()) {
+          throw this.errors.changed();
+        }
+        await this.fileSystem.rename(staged, target.filePath, { overwrite: false }).catch(() => {
+          throw this.errors.changed();
+        });
       });
     });
     return written;

@@ -694,9 +694,10 @@ export class WorkshopRoomHandler {
       return;
     }
     // #72 (ADR 2026-12-09 D6): the session file is checked once; a reload or a banner refuses the send, draft returned.
-    const sendAllowed = this.sliceComposition.sessionFileAllowsRun();
-    if (sendAllowed !== true && (!(await sendAllowed) || this.disposed)) {
-      this.sendError('workshop.send_message', WORKSHOP_SESSION_FILE_CHANGED_REFUSAL);
+    const sendCheck = this.sliceComposition.sessionFileAllowsRun();
+    const sendVerdict = sendCheck === true ? true : await sendCheck;
+    if (sendVerdict !== true || this.disposed) {
+      this.sendError('workshop.send_message', sendVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : sendVerdict);
       restoreOnRefusal();
       return;
     }
@@ -834,9 +835,10 @@ export class WorkshopRoomHandler {
       return;
     }
     // #72 (ADR 2026-12-09 D6): an invite starts a run, so the session file is checked first, as for a send.
-    const inviteAllowed = this.sliceComposition.sessionFileAllowsRun();
-    if (inviteAllowed !== true && (!(await inviteAllowed) || this.disposed)) {
-      this.sendError('workshop.invite_guest', WORKSHOP_SESSION_FILE_CHANGED_REFUSAL);
+    const inviteCheck = this.sliceComposition.sessionFileAllowsRun();
+    const inviteVerdict = inviteCheck === true ? true : await inviteCheck;
+    if (inviteVerdict !== true || this.disposed) {
+      this.sendError('workshop.invite_guest', inviteVerdict === true ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : inviteVerdict);
       return;
     }
 

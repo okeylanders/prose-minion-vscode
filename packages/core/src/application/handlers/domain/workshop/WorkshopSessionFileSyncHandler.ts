@@ -37,7 +37,12 @@ import {
   type WorkshopSessionFileSyncRoom
 } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSync';
 import type { WorkshopSessionFileWatchRoom } from '@/application/services/workshop/sessionSync/WorkshopSessionFileWatch';
-import type { WorkshopSessionFileBanner, WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
+import {
+  WORKSHOP_SESSION_FILE_CHANGED_REFUSAL,
+  WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL,
+  type WorkshopSessionFileBanner,
+  type WorkshopSessionFileSyncOutcome
+} from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 
 const CHOICES: readonly WorkshopSessionFileSyncChoice[] = ['reload', 'keep-mine', 'save-again', 'close'];
 /** Outcomes after which a writer-started run must not go ahead (D6). */
@@ -64,7 +69,8 @@ export interface WorkshopSessionFileSyncHandlerPorts {
 }
 
 const sameBanner = (a: WorkshopSessionFileBanner, b: WorkshopSessionFileBanner): boolean =>
-  a.state === b.state && (a.state !== 'changed' || (b.state === 'changed' && a.recoveryTitle === b.recoveryTitle));
+  a.state === b.state && a.evidence === b.evidence
+  && (a.state !== 'changed' || (b.state === 'changed' && a.recoveryTitle === b.recoveryTitle));
 
 export class WorkshopSessionFileSyncHandler {
   private readonly sync?: WorkshopSessionFileSync;
@@ -107,10 +113,14 @@ export class WorkshopSessionFileSyncHandler {
   }
 
   /**
-   * D6: before a writer-started run stages anything, the followed file is checked once. A reload or a banner
-   * refuses the run; the caller gives the draft back.
+   * D6: before a writer-started run stages anything, the followed file is checked once. `true` lets it run;
+   * otherwise the refusal's words, and the caller gives the draft back. A reload or a banner refuses with the
+   * changed-file words. A change the check confirmed but could not settle (`failed`: the reload rolled back, or
+   * the tab's work could not be kept first) refuses with its own retryable words, which claim no copy was saved
+   * (PR #444 Astra P2-1). A check that could not run at all (no store, a read that failed) lets the run go, as
+   * before the check existed: the run's save is still guarded.
    */
-  checkBeforeRun(): true | Promise<boolean> {
+  checkBeforeRun(): true | Promise<true | string> {
     // A room composed without the window's watch follows no file (a host without file sync, a test double):
     // answered at once, so a run's start keeps its timing.
     if (!this.sync || !this.ports.room.sessionFileBanner) {
@@ -119,7 +129,7 @@ export class WorkshopSessionFileSyncHandler {
     return this.checkFollowedFile();
   }
 
-  private async checkFollowedFile(): Promise<boolean> {
+  private async checkFollowedFile(): Promise<true | string> {
     let outcome: WorkshopSessionFileSyncOutcome;
     try {
       outcome = await this.ports.room.syncFollowedSessionFile(() => this.post('reloading', ++this.nextSyncId));
@@ -127,11 +137,13 @@ export class WorkshopSessionFileSyncHandler {
       return true;
     }
     this.settled(outcome);
-    const allowed = !REFUSES_RUN.has(outcome) && !this.ports.room.sessionFileBanner?.();
-    if (outcome !== 'unchanged' || !allowed) {
-      this.logLine('send', `outcome=${outcome}${allowed ? '' : ' refused-send'}`);
+    const refusal = outcome === 'failed'
+      ? WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL
+      : REFUSES_RUN.has(outcome) || this.ports.room.sessionFileBanner?.() ? WORKSHOP_SESSION_FILE_CHANGED_REFUSAL : undefined;
+    if (outcome !== 'unchanged' || refusal) {
+      this.logLine('send', `outcome=${outcome}${refusal ? ' refused-send' : ''}`);
     }
-    return allowed;
+    return refusal ?? true;
   }
 
   dispose(): void {

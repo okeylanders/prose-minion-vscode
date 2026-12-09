@@ -149,7 +149,7 @@ When the tab has unsaved changes too, your work is saved first, as a session nam
 
 If the file a tab follows is deleted, a banner says **This session’s file was removed on disk.** **Save again** writes the session back where it was. If another window saves it back first, this tab reads that file instead of making a second copy. **Close** closes the tab without writing the file back; an unsaved room with anything in it is kept under **Unsaved Sessions** first. Nothing is written back or closed until you choose.
 
-While a banner shows, a message or a guest invite isn't sent: the text goes back to the composer, and the banner waits for your choice. Workshop also checks the file before each send and when the tab opens, so a change it didn't hear about is still caught.
+While a banner shows, a message or a guest invite isn't sent: the text goes back to the composer, and the banner waits for your choice. Workshop also checks the file before each send and when the tab opens, so a change it didn't hear about is still caught. If it finds a change it can't catch up with, the message isn't sent and your text comes back; send it again in a moment. If the file changes again while a banner is up, your choice is set aside and the banner shows what is on disk now.
 
 ## Open a saved session a persona points to
 

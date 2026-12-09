@@ -13,7 +13,12 @@
 import { MessageType } from '@messages';
 import { WorkshopSessionFileSyncHandler } from '@handlers/domain/workshop/WorkshopSessionFileSyncHandler';
 import type { WorkshopSessionFileWatchRoom } from '@/application/services/workshop/sessionSync/WorkshopSessionFileWatch';
-import type { WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
+import {
+  WORKSHOP_SESSION_FILE_CHANGED_REFUSAL,
+  WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL,
+  type WorkshopSessionFileBanner,
+  type WorkshopSessionFileSyncOutcome
+} from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
 import type { WorkshopSessionFileSyncChoiceOutcome } from '@messages';
 import type { LogSink } from '@/platform';
 
@@ -26,7 +31,7 @@ function setup(options: { followed?: string; outcomes?: WorkshopSessionFileSyncO
   let runActive = false;
   const outcomes = [...(options.outcomes ?? ['reloaded'])];
   const pending: Array<() => void> = [];
-  let banner: { state: 'changed'; recoveryTitle: string } | { state: 'removed' } | undefined;
+  let banner: WorkshopSessionFileBanner | undefined;
   const room = {
     followedSessionFileName: () => options.followed ?? 'alice-tea-party.json',
     openRoomIdentity: () => ({ sessionId: 'alice-live' }),
@@ -186,7 +191,7 @@ describe('WorkshopSessionFileSyncHandler', () => {
     /** A dirty check raised the changed banner; its sync id is the one posted with it. */
     async function withChangedBanner() {
       const room = setup({ outcomes: ['dirty'] });
-      room.setBanner({ state: 'changed', recoveryTitle: KEPT });
+      room.setBanner({ state: 'changed', recoveryTitle: KEPT, evidence: 'rev-b' });
       room.fire();
       await room.settle();
       const posted = room.postMessage.mock.calls.map(([message]) => message.payload).at(-1)!;
@@ -208,7 +213,7 @@ describe('WorkshopSessionFileSyncHandler', () => {
 
     it('raises the removed banner for a removed file', async () => {
       const room = setup({ outcomes: ['removed'] });
-      room.setBanner({ state: 'removed' });
+      room.setBanner({ state: 'removed', evidence: 'absent' });
       room.fire();
       await room.settle();
       expect(room.events).toEqual(['check', 'sync:removed']);
@@ -218,7 +223,7 @@ describe('WorkshopSessionFileSyncHandler', () => {
       const room = await withChangedBanner();
       await room.handler.checkBeforeRun();
       expect(room.postMessage.mock.calls.at(-1)![0].payload).toMatchObject({ state: 'changed', syncId: room.syncId });
-      room.setBanner({ state: 'changed', recoveryTitle: 'Alice at the tea party (local recovery 2)' });
+      room.setBanner({ state: 'changed', recoveryTitle: 'Alice at the tea party (local recovery 2)', evidence: 'rev-b' });
       await room.handler.checkBeforeRun();
       expect(room.postMessage.mock.calls.at(-1)![0].payload.syncId).not.toBe(room.syncId);
     });
@@ -284,7 +289,7 @@ describe('WorkshopSessionFileSyncHandler', () => {
 
     it('closes the tab after a landed Close of a removed file', async () => {
       const room = setup({ outcomes: ['removed'] });
-      room.setBanner({ state: 'removed' });
+      room.setBanner({ state: 'removed', evidence: 'absent' });
       room.fire();
       await room.settle();
       const syncId = room.postMessage.mock.calls.at(-1)![0].payload.syncId;
@@ -304,14 +309,25 @@ describe('WorkshopSessionFileSyncHandler', () => {
 
     it('refuses a run while a banner shows, and lets one through once the file reads unchanged', async () => {
       const room = await withChangedBanner();
-      await expect(room.handler.checkBeforeRun()).resolves.toBe(false);
+      await expect(room.handler.checkBeforeRun()).resolves.toBe(WORKSHOP_SESSION_FILE_CHANGED_REFUSAL);
       room.setBanner(undefined);
+      await expect(room.handler.checkBeforeRun()).resolves.toBe(true);
+    });
+
+    it('refuses a run with retryable words when the check confirmed a change it could not settle (PR #444 Astra P2-1)', async () => {
+      const room = setup({ outcomes: ['failed'] });
+      await expect(room.handler.checkBeforeRun()).resolves.toBe(WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL);
+      expect(WORKSHOP_SESSION_FILE_UNSETTLED_REFUSAL).not.toMatch(/kept|saved|copy/i);
+    });
+
+    it.each(['busy', 'unreadable', 'unavailable'] as const)('lets a run go when the check could not run (%s): its save is still guarded', async (outcome) => {
+      const room = setup({ outcomes: [outcome] });
       await expect(room.handler.checkBeforeRun()).resolves.toBe(true);
     });
 
     it('refuses a run the check reloaded for, so the writer sees the new room before sending', async () => {
       const room = setup({ outcomes: ['reloaded'] });
-      await expect(room.handler.checkBeforeRun()).resolves.toBe(false);
+      await expect(room.handler.checkBeforeRun()).resolves.toBe(WORKSHOP_SESSION_FILE_CHANGED_REFUSAL);
       expect(room.events).toEqual(['check', 'sync:reloading', 'replaced', 'state', 'sync:reloaded']);
     });
 

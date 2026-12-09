@@ -502,6 +502,24 @@ export class WorkshopSessionStore {
     }
   }
 
+  /**
+   * The followed file's bytes as they stand now, as a revision: a banner's evidence (ADR 2026-12-09 D5, D7; PR #444
+   * Astra P2-2). `absent` when there is no file. The rolling slot's own; a named session's known file, else the file
+   * that holds the id wherever it now is (`elsewhere:` and its revision).
+   */
+  async rollingRevisionNow(): Promise<string> {
+    return this.readRollingRevision(this.requireAvailability().currentPath);
+  }
+
+  async namedRevisionNow(sessionId: string): Promise<string> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    const known = cached ? await this.readRollingRevision(cached.filePath) : 'absent';
+    if (known !== 'absent') { return known; }
+    const found = await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true });
+    return found ? `elsewhere:${await this.readRollingRevision(found.filePath)}` : 'absent';
+  }
+
   /** Whether a named session's file holds exactly the bytes this view last wrote or accepted for it: no decode. */
   async namedBytesUnchanged(sessionId: string): Promise<boolean> {
     const paths = this.availability();
@@ -550,7 +568,12 @@ export class WorkshopSessionStore {
     if (!cached || decoded.sessionId !== sessionId) { throw new WorkshopNamedSessionChangedError(); }
     if (await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true })) { throw new WorkshopNamedSessionChangedError(); }
     await this.ensureStorageDirectory(paths);
-    const written = await this.named.recreate({ sessionId, filePath: cached.filePath, readExact: () => this.readSessionFileExact(cached.filePath, cached.fileName), session: decoded });
+    const written = await this.named.recreate({
+      sessionId, filePath: cached.filePath, session: decoded,
+      readExact: () => this.readSessionFileExact(cached.filePath, cached.fileName),
+      // Read again under the session's own lock: another window may remember another name for this id.
+      absentById: async () => !(await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true }))
+    });
     this.writtenNamedRevisions.set(cached.filePath, rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, cached.fileName, decoded);
     return workshopStoredSessionSummary(decoded, cached.fileName);
