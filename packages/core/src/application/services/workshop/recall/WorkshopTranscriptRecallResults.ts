@@ -9,6 +9,8 @@ import type {
   WorkshopSessionScope
 } from '@messages';
 import type {
+  WorkshopRecallSessionCursor,
+  WorkshopRecallSessionKey,
   WorkshopTodoCursor,
   WorkshopLiveSearchHit,
   WorkshopRecallReadDetail,
@@ -87,13 +89,40 @@ export type WorkshopRecallCatalogResult =
       readonly personaId?: WorkshopPersonaId;
       /** `<match>` on title and excerpt label (D8), and how sessions matched. */
       readonly match?: WorkshopRecallSessionMatchResult;
-      /** Newest first, at most `sessionWindow`. */
+      /** Newest first, at most `sessionWindow`, from the cursor on. */
       readonly sessions: readonly WorkshopRecallCatalogSession[];
       /** Recallable sessions matching every filter, shown or not. */
       readonly matchingSessions: number;
+      /** This page's place in the walk; `keys` pairs with `sessions` (amendment 2026-12-09). */
+      readonly walk: WorkshopRecallCatalogWalk;
       /** The store's directory listing stopped at its own file bound. */
       readonly listingTruncated: boolean;
     };
+
+/** Where a catalog page stands, so the operation can write the next call after the rows it fits. */
+export interface WorkshopRecallCatalogWalk {
+  readonly start: number;
+  readonly matchMode?: WorkshopRecallSessionCursor['matchMode'];
+  readonly keys: readonly WorkshopRecallSessionKey[];
+  /** The first row's position in the fresh listing; 0 with no row. */
+  readonly from: number;
+  /** Sessions from this page's first row to the end of the walk. */
+  readonly remaining: number;
+  readonly savedSince: number;
+  /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+  readonly openRoom: 0 | 1;
+}
+
+/** A paged saved-session search's coverage (amendment 2026-12-09); positions are the fresh listing's. */
+export interface WorkshopRecallSearchPageInfo {
+  readonly from: number;
+  readonly through: number;
+  readonly stop: 'end' | 'bytes' | 'window';
+  readonly savedSince: number;
+  /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+  readonly openRoom: 0 | 1;
+  readonly next?: WorkshopRecallSessionCursor;
+}
 
 /** What reading many sessions cost a call, and what it could not read. */
 export interface WorkshopRecallScanBounds {
@@ -117,7 +146,9 @@ export interface WorkshopRecallSearchBounds extends WorkshopRecallScanBounds {
   /** Recallable sessions the filters admitted. */
   readonly corpusSessions: number;
   readonly sessionsSearched: number;
+  /** Older sessions past this page's window: the next page's. */
   readonly notSearchedBySessionLimit: number;
+  /** Sessions in this page's window its reading budget did not open: the next page's. */
   readonly notSearchedByByteBudget: number;
 }
 
@@ -129,6 +160,8 @@ export interface WorkshopRecallRoomSearchPage {
   readonly next?: number;
   readonly total: number;
   readonly continuation?: string;
+  /** On the last room page, the saved-only call for older saved sessions. */
+  readonly olderSaved?: string;
   readonly liveTotal: number;
   readonly liveAvailable: boolean;
   readonly liveHits: readonly WorkshopLiveSearchHit[];
@@ -149,6 +182,8 @@ export type WorkshopRecallSearchResult =
       readonly sessionId?: string;
       readonly search: WorkshopRecallSearchOutcome;
       readonly roomPage?: WorkshopRecallRoomSearchPage;
+      readonly page: WorkshopRecallSearchPageInfo;
+      readonly match?: string;
       readonly bounds: WorkshopRecallSearchBounds;
     };
 
@@ -257,6 +292,10 @@ export interface WorkshopRecallTodosBounds extends WorkshopRecallScanBounds {
   /** Files without usable metadata, omitted before their id or filters could be checked. */
   readonly unidentifiedByBudget?: number;
   readonly unidentifiedUnreadable?: number;
+  /** Files past the listing without a trusted index, never decoded (amendment 2026-12-09 B6). */
+  readonly unindexedBeyondListing?: number;
+  /** What the index backfill is doing about them (B3): still indexing, or only unreadable files left. */
+  readonly indexing?: 'continuing' | 'unreadable';
   /** Recallable sessions the session filters admitted: persona, match, or the one named. */
   readonly corpusSessions: number;
   /** The most sessions this call scans: `recent`, else `sessionWindow`. */
@@ -291,6 +330,8 @@ export type WorkshopRecallTodosResult =
         readonly stop: 'end' | 'bytes' | 'window' | 'items' | 'space' | 'discovery' | 'resaved';
         readonly omittedForSpace: number;
         readonly savedSince: number;
+        /** The open room, when it is a session this walk would still have covered (#418 P3-3). */
+        readonly openRoom: 0 | 1;
         readonly restarted: boolean;
         readonly next?: WorkshopTodoCursor;
       };

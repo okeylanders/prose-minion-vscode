@@ -17,6 +17,7 @@
  */
 
 import { parseWorkshopSavedTurnRef, workshopSavedMessageRef } from '@shared/utils/workshopSavedTurnRef';
+import { workshopSearchNextCall } from './WorkshopRecallPagedCursors';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { WORKSHOP_TRANSCRIPT_WRITER_LABEL } from '@/application/services/workshop/transcript/WorkshopTranscript';
@@ -25,7 +26,6 @@ import { WORKSHOP_RECALL_BLOCK_SEPARATOR } from '@/application/services/workshop
 import { allocateWorkshopReadShares } from '@/application/services/workshop/reads/WorkshopReadShares';
 import {
   prepareWorkshopRecallReadSection,
-  RECALL_PARTICIPANT_CHARACTERS,
   workshopRecallMinimumReadCharacters,
   WorkshopRecallRenderedSection
 } from '@/application/services/workshop/recall/WorkshopRecallReadSection';
@@ -37,10 +37,8 @@ import {
   recallBody,
   recallCount,
   recallListingNote,
-  recallMatchWords,
   recallQuoted,
   recallSavedAt,
-  recallScopeLine,
   recallUnavailable,
   recallUnknownSession,
   recallUnknownSessionLine,
@@ -51,8 +49,6 @@ import type {
   WorkshopRecallSessionHits
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallSearch';
 import type {
-  WorkshopRecallCatalogResult,
-  WorkshopRecallCatalogSession,
   WorkshopRecallReadResult,
   WorkshopRecallRoomSearchPage,
   WorkshopRecallSearchResult,
@@ -100,39 +96,7 @@ export interface WorkshopRecallRenderedRead {
   readonly sessions: readonly WorkshopRecallRenderedSession[];
 }
 
-export function renderWorkshopRecallCatalog(
-  result: WorkshopRecallCatalogResult,
-  options: WorkshopRecallRenderOptions
-): string {
-  if (!result.available) {
-    return recallUnavailable(result);
-  }
-  const which = [
-    ...(result.personaId ? [` that include ${workshopPersonaLabel(result.personaId)}`] : []),
-    ...(result.match ? [` with a ${recallMatchWords(result.match)}`] : [])
-  ].join(',');
-  const listingNote = result.listingTruncated
-    ? ['Some workspace session files were not listed. The count covers the listed files only.']
-    : [];
-  if (result.matchingSessions === 0) {
-    const location = result.listingTruncated ? 'among the listed files' : 'in this workspace';
-    return recallBody([`No other saved Workshop sessions ${location}${which}.`, ...listingNote]);
-  }
-  const shown = result.sessions.length;
-  return recallBody([
-    `Saved Workshop sessions in this workspace${which}, newest first. ` +
-      `The current session is never listed.`,
-    '',
-    ...result.sessions.flatMap((session, index) => [
-      ...(index > 0 ? [''] : []),
-      ...catalogEntry(session, index + 1, options.now)
-    ]),
-    ...(shown < result.matchingSessions
-      ? ['', `Showing ${shown} of ${result.matchingSessions} ${result.match ? 'matching ' : ''}sessions. ${result.matchingSessions - shown} omitted.`]
-      : []),
-    ...listingNote
-  ]);
-}
+export { renderWorkshopRecallCatalog } from './WorkshopRecallCatalogList';
 
 export function renderWorkshopRecallSearch(
   result: WorkshopRecallSearchResult,
@@ -165,7 +129,7 @@ export function renderWorkshopRecallSearch(
           ? 'Nothing was searched.'
           : 'No visible turn or session label matched.'
     );
-    return recallBody(lines);
+    return recallBody([...lines, ...searchNext(result)]);
   }
   lines.push(
     search.mode === 'all-terms'
@@ -196,7 +160,12 @@ export function renderWorkshopRecallSearch(
         `<turns>${Math.max(1, example.position - 2)}-${example.position + 3}</turns>.`
     );
   }
-  return recallBody(lines);
+  return recallBody([...lines, ...searchNext(result)]);
+}
+
+function searchNext(result: Extract<WorkshopRecallSearchResult, { outcome: 'searched' }>): string[] {
+  const next = workshopRecallSearchNextCall(result);
+  return next ? ['', 'To search older sessions, follow this call exactly as written:', next] : [];
 }
 
 /** Render complete hit rows and provide the exact live-text span displayed by the card. */
@@ -235,6 +204,7 @@ export function renderWorkshopRoomSearchPage(
     tail.push(`${recallCount(omitted, 'hit')} on this page omitted for context space. Retry page ${page.page} with more room or narrow the query.`);
   }
   if (page.continuation) { tail.push(`Continue with ${page.continuation}`); }
+  if (page.olderSaved) { tail.push('Older saved sessions were not searched. To search them, follow this call exactly as written:', page.olderSaved); }
   return {
     content: [body, ...tail].join('\n'), liveHits,
     savedHits: page.scope === 'all' && !page.savedUnavailable ? workshopRecallSavedHits(savedRows) : [],
@@ -321,40 +291,34 @@ function sessionIdOf(read: WorkshopRecallSessionRead): string {
 
 // ── Catalog and search ───────────────────────────────────────────────────────
 
-function catalogEntry(session: WorkshopRecallCatalogSession, ordinal: number, now: number): string[] {
-  return [
-    `${ordinal}. ${recallQuoted(session.title)} · id ${recallLabel(session.sessionId)}`,
-    `   Saved ${recallSavedAt(session.savedAt, session.timezone, now)}`,
-    `   Host ${recallLabel(session.host)} · participants ${recallLabelList(session.participants, RECALL_PARTICIPANT_CHARACTERS)}`,
-    `   ${[...recallScopeLine(session.scope, session.excerptLabel), `last turn ${session.lastTurn}`].join(' · ')}`,
-    // Shown whole (design Q7): the topics' own bound, never a label's.
-    ...(session.topics ? [`   Summary: ${recallQuoted(recallLabel(session.topics, PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters))}`] : [])
-  ];
-}
-
 function searchedLine(result: Extract<WorkshopRecallSearchResult, { outcome: 'searched' }>, includeRoom = false): string {
-  const { bounds } = result;
+  const { bounds, page } = result;
   const filter = [
     ...(result.sessionId ? [`session ${recallLabel(result.sessionId)}`] : []),
     ...(result.personaId ? [`sessions that include ${workshopPersonaLabel(result.personaId)}`] : [])
   ];
-  const notSearched = [
-    ...(bounds.notSearchedBySessionLimit > 0
-      ? [`${bounds.notSearchedBySessionLimit} older past the session limit`]
-      : []),
-    ...(bounds.notSearchedByByteBudget > 0
-      ? [`${bounds.notSearchedByByteBudget} past this search's reading budget`]
-      : [])
-  ];
+  const stop = { end: '', bytes: ' Stopped at the reading budget.', window: ' Stopped at the session window.' }[page.stop];
+  const covered = page.from
+    ? `Searched sessions ${page.from}–${page.through} of ${bounds.corpusSessions} saved, newest first`
+    : `Searched none of ${recallCount(bounds.corpusSessions, 'saved session')}`;
   return [
-    `Searched ${bounds.sessionsSearched} of ${recallCount(bounds.corpusSessions, 'saved session')}` +
-      (filter.length > 0 ? ` (${filter.join(', ')})` : '') +
-      (includeRoom ? '.' : '; the current session is never searched.'),
-    ...(notSearched.length > 0 ? [`Not searched: ${notSearched.join('; ')}.`] : []),
+    covered + (filter.length > 0 ? ` (${filter.join(', ')})` : '') +
+      (includeRoom ? '.' : '; the current session is never searched.') + stop,
+    ...(page.savedSince > 0
+      ? [`${recallCount(page.savedSince, 'session')} ${page.savedSince === 1 ? 'was' : 'were'} saved after this search began; ask again from the start to include ${page.savedSince === 1 ? 'it' : 'them'}.`]
+      : []),
+    ...(page.openRoom ? ['The session open as this room is never listed; it is the conversation you are in.'] : []),
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]
       : [])
   ].join(' ');
+}
+
+/** The saved-only next page, written whole, when older sessions remain (amendment 2026-12-09). */
+export function workshopRecallSearchNextCall(result: Extract<WorkshopRecallSearchResult, { outcome: 'searched' }>): string | undefined {
+  return result.page.next && workshopSearchNextCall(result.page.next, {
+    query: result.queryText, sessionId: result.sessionId, personaId: result.personaId, match: result.match
+  });
 }
 
 function sessionHits(session: WorkshopRecallSessionHits, now: number): string[] {

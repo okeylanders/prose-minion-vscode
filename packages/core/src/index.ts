@@ -195,6 +195,7 @@ export {
   WorkshopNamedSessionNotFoundError,
   WorkshopNamedSessionIdentityConflictError
 } from '@/infrastructure/storage/WorkshopSessionStore';
+export { WorkshopSessionIndexBackfill } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
 export type {
   WorkshopSessionStoreAvailability,
   WorkshopSessionStoreUnavailableReason,
