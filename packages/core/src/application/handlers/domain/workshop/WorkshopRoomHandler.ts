@@ -563,6 +563,7 @@ export class WorkshopRoomHandler {
       passageSearch: (reply, signal) => this.sliceComposition.replyPassageSearch(reply, signal),
       categorySearch: (reply, signal) => this.sliceComposition.replyCategorySearch(reply, signal),
       reactionsOpen: () => this.conversationSettingsService.personaReactionsOpen(),
+      nextPromptOpen: () => this.conversationSettingsService.nextPromptOpen(),
       settled: (requestId) => this.settleActiveRun(requestId)
     });
   }
@@ -958,6 +959,7 @@ export class WorkshopRoomHandler {
             refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) }),
           reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
+          nextPromptOpen: this.conversationSettingsService.nextPromptOpen(),
           session: this.session,
           requestId,
           label: workshopPersonaLabel(personaId),
@@ -1598,6 +1600,7 @@ export class WorkshopRoomHandler {
         ...delivery?.completion(),
         ...(retry ? { notAdopted: 'rollback' as const, trailerRetryAnswer: { sourceTurnId: retry.sourceTurnId } } : {}),
         reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
+        nextPromptOpen: this.conversationSettingsService.nextPromptOpen(),
         session: this.session,
         requestId,
         label,
@@ -1952,6 +1955,7 @@ export class WorkshopRoomHandler {
   private editOfferRoomView(): WorkshopEditOfferRoomView {
     return {
       fileEditsOpen: this.conversationSettingsService.getFileEditsMode() === 'ask',
+      nextPromptOpen: this.conversationSettingsService.nextPromptOpen(),
       runActive: this.activeRun !== undefined,
       pendingSentAttachmentTurnId: this.session.pendingSentAttachmentTurnId(),
       ledger: () => this.session.readRoomLedger(),

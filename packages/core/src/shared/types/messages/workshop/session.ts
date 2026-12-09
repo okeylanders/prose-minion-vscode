@@ -576,6 +576,13 @@ export interface WorkshopTurn {
    * only; ids, never a title. The writer opens it in a tab (D13).
    */
   goToSavedSession?: { sessionId: string; turnId?: string };
+  /**
+   * A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09,
+   * N4): the decoded text, within `PROMPT_BUDGETS.workshopNextPrompt`. Host
+   * and guest replies only; written in the reply's own commit. The webview
+   * receives it neutralized, and only while suggestions are on (N6).
+   */
+  nextPrompt?: { text: string };
   /** Host-owned redraw data. The webview receives only highlightSummary. */
   highlights?: {
     source: { sourceUri: string; relativePath: string };

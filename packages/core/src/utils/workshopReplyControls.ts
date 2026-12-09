@@ -1,6 +1,14 @@
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG, type WorkshopReplyGoToControl } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_ONLY_REPLY_LINE, WORKSHOP_CATEGORY_SEARCH_REDACTION, WORKSHOP_CATEGORY_SEARCH_TAG, type WorkshopReplyCategorySearchControl } from '@/utils/workshopReplyCategorySearch';
 import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
+import {
+  judgeWorkshopReplyNextPrompt,
+  WORKSHOP_NEXT_PROMPT_ONLY_REPLY_LINE,
+  WORKSHOP_NEXT_PROMPT_REDACTION,
+  WORKSHOP_NEXT_PROMPT_TAG,
+  type WorkshopReplyNextPromptControl,
+  type WorkshopReplyNextPromptOptions
+} from '@/utils/workshopReplyNextPrompt';
 /**
  * The one owner of a Workshop reply's tail (ADR 2026-11-04 D6; PR #192
  * F-01). Pure. It runs first on every persona or tool reply, before any other
@@ -67,6 +75,11 @@ import { parseWorkshopReplyParts } from '@/utils/workshopReplyParts';
  *   `rest`, redacted as `[passage search request removed]`, and judged by
  *   `workshopReplyPassageSearch` into `passageSearch`, absent when the reply
  *   held none. One a reply; a later frame is `extra`.
+ * - **A suggested next message** (ADR 2026-12-04, addendum 2026-12-09, N1):
+ *   `<prose-minion-next-prompt>` frames join the same pass, removed from
+ *   `rest`, redacted as `[next prompt removed]`, and judged by
+ *   `workshopReplyNextPrompt` into `nextPrompt`, absent when the reply held
+ *   none. One a reply; a later frame is `duplicate`.
  */
 
 import {
@@ -176,6 +189,8 @@ export interface WorkshopTrailerKinds {
   readonly goTo?: boolean;
   /** The go-to link that landed names a saved session (ADR 2026-12-04 D12). */
   readonly goToSaved?: boolean;
+  /** Whether it held (or, for the ledger, kept) a suggested next message (addendum 2026-12-09, N5). */
+  readonly nextPrompt?: boolean;
 }
 
 /** The same, for a reply that was only a context-paths proposal (ADR 2026-11-19 D27). */
@@ -191,6 +206,10 @@ const REACTION_OBJECT = "the writer's message";
  * nothing to name, it is `WORKSHOP_NO_MESSAGE_REPLY_LINE`.
  */
 export function workshopTrailersOnlyReplyLine(kinds: WorkshopTrailerKinds): string {
+  if (kinds.nextPrompt) {
+    const others = workshopTrailersOnlyReplyLine({ ...kinds, nextPrompt: false });
+    return others === WORKSHOP_NO_MESSAGE_REPLY_LINE ? WORKSHOP_NEXT_PROMPT_ONLY_REPLY_LINE : `${others.slice(0, -1)}, and suggested a next message.`;
+  }
   if (kinds.goTo) {
     const others = workshopTrailersOnlyReplyLine({ ...kinds, goTo: false, goToSaved: false });
     const pointed = kinds.goToSaved ? 'pointed to a saved session' : 'pointed to a message';
@@ -278,6 +297,8 @@ export interface WorkshopReplyControls {
   readonly categorySearch?: WorkshopReplyCategorySearchControl;
   readonly goTo?: WorkshopReplyGoToControl;
   readonly highlights?: WorkshopReplyHighlightsControl;
+  /** The reply's next-prompt frames, judged (addendum 2026-12-09, N1); absent when it held none. */
+  readonly nextPrompt?: WorkshopReplyNextPromptControl;
   /** The trailer kinds it held, for the host's line (R1). */
   readonly trailers: WorkshopTrailerKinds;
   /** Every trailer frame found, in reply order, with whether it stands at the tail (ADR 2026-12-04 D4). Absent with none. */
@@ -293,6 +314,8 @@ export interface WorkshopReplyControlsOptions {
   readonly reactions?: WorkshopReplyReactionOptions;
   /** Which ids name the open room, so a to-do status frame naming one reads as `current` (ADR 2026-11-19 D2). */
   readonly todoStatus?: WorkshopReplyTodoStatusOptions;
+  /** Whether suggestions are on and this run may carry one (addendum 2026-12-09, N2, N3). Absent reads as off. */
+  readonly nextPrompt?: WorkshopReplyNextPromptOptions;
 }
 
 /** Every trailer kind the tail holds, found in one pass. */
@@ -307,7 +330,8 @@ const TRAILER_TAGS = [
   WORKSHOP_PASSAGE_SEARCH_TAG,
   WORKSHOP_CATEGORY_SEARCH_TAG,
   WORKSHOP_HIGHLIGHTS_TAG,
-  WORKSHOP_GO_TO_TAG
+  WORKSHOP_GO_TO_TAG,
+  WORKSHOP_NEXT_PROMPT_TAG
 ] as const;
 
 const NO_TRAILERS: WorkshopTrailerKinds = { memory: false, fileEdits: false };
@@ -323,7 +347,8 @@ const REDACTIONS: Readonly<Record<string, string>> = {
   [WORKSHOP_CATEGORY_SEARCH_TAG]: WORKSHOP_CATEGORY_SEARCH_REDACTION,
   [WORKSHOP_PASSAGE_SEARCH_TAG]: WORKSHOP_PASSAGE_SEARCH_REDACTION,
   [WORKSHOP_GO_TO_TAG]: '[go-to message removed]',
-  [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION
+  [WORKSHOP_HIGHLIGHTS_TAG]: WORKSHOP_HIGHLIGHTS_REDACTION,
+  [WORKSHOP_NEXT_PROMPT_TAG]: WORKSHOP_NEXT_PROMPT_REDACTION
 };
 
 type Frame = WorkshopReplyTrailerFrame;
@@ -357,6 +382,7 @@ export function extractWorkshopReplyControls(
   }
   const goToFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_GO_TO_TAG);
   const highlightsFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_HIGHLIGHTS_TAG);
+  const nextPromptFrames = placed.filter(({ frame }) => frame.tag === WORKSHOP_NEXT_PROMPT_TAG);
   // The first well-formed known id: the one the judge keeps whenever it keeps one, read from the text alone.
   const named = reactionFrames
     .map(({ frame, atTail: tail }) => workshopReplyTrailerStructureRejection(frame, tail) || frame.inner === undefined
@@ -389,6 +415,9 @@ export function extractWorkshopReplyControls(
     ...(passageSearchFrames.length > 0 ? { passageSearch: judgeWorkshopReplyPassageSearch(passageSearchFrames) } : {}),
     ...(goToFrames.length > 0 ? { goTo: judgeWorkshopReplyGoTo(goToFrames) } : {}),
     ...(highlightsFrames.length > 0 ? { highlights: judgeWorkshopReplyHighlights(highlightsFrames) } : {}),
+    ...(nextPromptFrames.length > 0
+      ? { nextPrompt: judgeWorkshopReplyNextPrompt(nextPromptFrames, options.nextPrompt ?? { open: false, allowedRun: false }) }
+      : {}),
     trailerFrames: placed,
     trailers: {
       memory: memoryFrames.length > 0,
@@ -399,7 +428,8 @@ export function extractWorkshopReplyControls(
       ...(passageSearchFrames.length > 0 ? { passageSearch: true } : {}),
       ...(categorySearchFrames.length && { categorySearch: true }),
       ...(goToFrames.length > 0 ? { goTo: true } : {}),
-      ...(highlightsFrames.length > 0 ? { highlights: true } : {})
+      ...(highlightsFrames.length > 0 ? { highlights: true } : {}),
+      ...(nextPromptFrames.length > 0 ? { nextPrompt: true } : {})
     }
   };
 }
@@ -447,7 +477,7 @@ function retainedWithoutTrailers(reply: string): { readonly text: string; readon
   const { trailers } = controls;
   // An offer-only reply names nothing, so its line is "Replied without a message." (ADR 2026-11-10 addendum).
   if ((trailers.memory || trailers.fileEdits || trailers.reaction !== undefined || controls.editOffers !== undefined || trailers.todos
-    || trailers.locations || trailers.passageSearch || trailers.categorySearch || controls.goTo || controls.highlights)
+    || trailers.locations || trailers.passageSearch || trailers.categorySearch || controls.goTo || controls.highlights || controls.nextPrompt)
     && controls.rest.trim().length === 0) {
     return { text: workshopTrailersOnlyReplyLine(trailers), hostLine: true };
   }

@@ -1,7 +1,8 @@
 /**
  * Which optional trailer grammars the persona prompts were last built with
  * (project memory, ADR 2026-11-04 D8; file edits, ADR 2026-11-05 D9; persona
- * reactions, ADR 2026-11-07 Q8; each optional instruction set, ADR 2026-12-09 D8).
+ * reactions, ADR 2026-11-07 Q8; suggested next messages, ADR 2026-12-04,
+ * addendum 2026-12-09, N3; each optional instruction set, ADR 2026-12-09 D8).
  * Each is read live from its setting; a
  * change between off and on rebuilds the prompts, as every settings change
  * does, and only then is the new state recorded.
@@ -22,14 +23,15 @@ import {
   type WorkshopOptionalInstructionStates
 } from '@shared/constants/workshopOptionalInstructions';
 
-/** The trailer grammars, then each optional instruction set by id (ADR 2026-12-09 D8). */
-export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | WorkshopOptionalInstructionId;
+/** The trailer grammars, Next Prompt, then each optional instruction set by id (ADR 2026-12-09 D8). */
+export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | 'nextPrompt' | WorkshopOptionalInstructionId;
 
 /** A grammar's name, as its log line says it. */
 const LABELS: Readonly<Record<WorkshopPromptGrammar, string>> = {
   projectMemory: 'Project memory',
   fileEdits: 'File edits',
   personaReactions: 'Persona reactions',
+  nextPrompt: 'Next prompt suggestions',
   ...Object.fromEntries(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, entry.label])) as Record<WorkshopOptionalInstructionId, string>
 };
 
