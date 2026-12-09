@@ -1,10 +1,17 @@
 # Release dependency audit follow-up
 
 **Date Identified**: 2026-10-02
-**Reviewed**: 2026-11-02
+**Reviewed**: 2026-11-02; rechecked 2026-12-09 for v2.18.0
 **Status**: Deferred — no applicable runtime exploit identified; renewed tooling audit findings recorded below
 **Priority**: Medium
 **Estimated Effort**: Small, focused dependency maintenance
+
+## Rechecked for v2.18.0 — 2026-12-09
+
+From the 2.18.0 installed-smoke record (`.memory-bank/20261209-1320-release-v2.18.0-installed-smoke.md`):
+
+- **`npm audit --omit=dev`:** one high advisory, DOMPurify < 3.5.0 (GHSA-hrxw-jjj6-2g2j, a `SAFE_FOR_TEMPLATES` bypass). It doesn't apply: `sanitizeMarkdownHtml` doesn't use `SAFE_FOR_TEMPLATES` and forbids `form`. It was accepted for 2.18.0 with no dependency change. `packages/core/package.json` asks for `^3.4.18`, and the lockfile resolves 3.4.18. **For 2.19:** move to 3.5.x, then run the sanitizer's tests and the drawings (Mermaid) export path, which sanitizes again on the host.
+- **`npm audit` on the full tree:** 43 entries (34 moderate, 8 high, 1 critical in `cross-spawn`), up from 13 at 2.17.0. Not yet triaged for which are development-only. This note's 2026-11-02 count was 45, so the 2.17 figure may have been the low point rather than the 2.18 one being a jump.
 
 ## Rechecked for v2.12.0 publication — 2026-11-02
 
