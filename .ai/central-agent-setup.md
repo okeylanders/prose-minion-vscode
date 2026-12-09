@@ -196,6 +196,7 @@ packages/core/src/
                 ├── lightboxTiles.ts
                 ├── selectedText.ts
                 ├── pastedText.ts
+                ├── images.ts            # An image attachment's meta: the stored file's address, format and size (ADR 2026-12-09)
                 ├── todoBrowser.ts
                 ├── reactionBrowser.ts
                 ├── todoStatus.ts
@@ -1374,7 +1375,8 @@ Workshop:
   has one owner, a widget commit or a message attachment, and each owner's
   kind is checked (PR #151 F-05).
 - **Attachment identity.** A tile is its board and tile ids. A selection is
-  its snapshot id (`selected-text:<snapshotId>`). Staging,
+  its snapshot id (`selected-text:<snapshotId>`). An image is its stored
+  file's digest (`image.asset`; ADR 2026-12-09 D1). Staging,
   Rewind's restage and hydration all ask `WorkshopMessageAttachmentIdentity`
   whether two attachments are one source, so no whole-room operation puts a
   tile or a selection above the composer twice (PR #151 F-01).
@@ -1466,6 +1468,60 @@ toggle, or how the editor's selection reaches a message:
   text, the path or the lines (D16). A test pins the projection.
 - **Logs** carry the kind, ids and counts (words, cut or not), never the
   text, a path or lines.
+
+### Workshop Image Attachments
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-image-attachments.md)
+(#78, lane E of 2.19) when touching an image on a Workshop message, the
+image files beside the sessions, or the `image` attachment kind:
+
+- **`image` is an attachment kind** in `workshopThreadArtifactKinds`, read
+  from the attachment's `image` key. Its label is the constant `Image`;
+  `words` is 0 and `content` is empty: it has no text body and no file
+  provenance. **No file name is kept anywhere** (P2).
+- **Identity is the asset** (`sameWorkshopMessageAttachmentSource`): the
+  same picture staged twice is one pill, and a Rewind never restages it
+  beside itself.
+- **Bounds are `PROMPT_BUDGETS.workshopImages`.** An image takes one of a
+  message's 7 slots, and at most `perMessage` (4) are images; Rewind's
+  restage holds both.
+- **The meta is a reference, never bytes** (`WorkshopImageAttachmentMeta`:
+  asset, format, width, height, bytes, optional `scaledFrom`). It rides a
+  pending attachment, a turn's reference and the thread artifact, all read by
+  `assertOptionalWorkshopImageMeta` (`WorkshopImageAttachment.ts`): optional,
+  exact, forward-only, no `schemaVersion` bump. The codec checks shape, never
+  a bound a release may change. An image artifact's meta equals its
+  reference's, its `content` is empty, and only an image artifact carries
+  one. `workshop-session-v2-before-image-attachments{,-rolling}.json` must
+  keep reading.
+- **The frame holds a marker, not a body:** `<workshop-image ref="ta-N"/>`,
+  written only by `buildWorkshopThreadArtifactFrame`. `workshop-image` is in
+  `RESERVED_PERSONA_FRAME`, so no writer, file or model text can write or
+  close one. The marker names the artifact, never the file.
+- **The files** (`WorkshopImageAssetStore`, built once in `extension.ts`, in
+  `CoreServices.workshopImageAssets`) live in `prose-minion/sessions/assets/`,
+  content-addressed: `<sha256>.<ext>` and `<sha256>.thumb.webp`. Its folder
+  comes from `WorkshopSessionStore.imageAssetsFolder()`, so the session store
+  stays the only module that builds the sessions folder's path; the asset
+  store imports no session module (`boundaries.test.ts`).
+  - A write stages privately and renames without overwriting; a file already
+    under the name is verified and reused (`created: false`).
+  - **Every read re-proves the reference:** a name built only from a 64-hex
+    asset and a format in the table, a regular file (never a link) directly
+    in the folder, its size checked before it is read, its bytes hashing to
+    its name. Otherwise `missing` or `damaged`, never bytes.
+  - **A sent image is never deleted** (P10). Only a pill removed before it
+    was ever sent, whose stage created the file and which nothing else in the
+    window holds, takes its file with it.
+  - **Without exactly one workspace folder there is no folder** (P11).
+  - **Asset files are not session files:** no named-session lock, and a
+    watcher or listing of sessions passes over `assets/`.
+- **The host trusts nothing it is handed** (`shared/utils/workshopImageHeader.ts`,
+  pure): leading bytes prove the format; the header's size equals the claim;
+  the long edge is within `longEdge` (a GIF aside); a thumbnail is WebP within
+  its bounds.
+- **Logs** carry formats, byte sizes, dimensions and outcomes; never a name,
+  a path, an asset's hash or pixels.
 
 ### Workshop Transcript Export
 

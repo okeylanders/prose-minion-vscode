@@ -8,8 +8,8 @@
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
 | D | Design: the pill, the bubble's thumbnail, the viewer, the refusals (HTML in the feature folder; Okey approves) | `design/workshop-image-attachments` (`.todo` only, lands on `main`) | [#78 note](../../features/feature-workshop-image-attachments/README.md) | **Approved** (Okey, 2026-12-09): [design.html](../../features/feature-workshop-image-attachments/design.html), [design-notes.md](../../features/feature-workshop-image-attachments/design-notes.md), [screenshots](../../features/feature-workshop-image-attachments/screenshots/). Frames 6 and 7 redrawn for the ADR's P14 |
-| 0 | ADR: attachment kind, storage, engine wire seam, session fields, model gate | `sprint/workshop-image-attachments-00-adr` | the note, the design, the [Multimodal Composer draft](../epic-workshop-multimodal-composer-2026-09-03/epic-workshop-multimodal-composer.md) | **PR open, with the orchestrator** (2026-12-09): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md). P1–P6 decided (Okey, 2026-12-09); P7–P15 are the ADR's choices |
-| 1 | Host: the asset store, thumbnails and scaling, the attachment kind and session fields | `sprint/workshop-image-attachments-01-store` | the ADR | Not started |
+| 0 | ADR: attachment kind, storage, engine wire seam, session fields, model gate | `sprint/workshop-image-attachments-00-adr` | the note, the design, the [Multimodal Composer draft](../epic-workshop-multimodal-composer-2026-09-03/epic-workshop-multimodal-composer.md) | **Merged** (PR #429, `cde0c59`): [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md). P1–P6 decided (Okey, 2026-12-09); P7–P15 are the ADR's choices |
+| 1 | Host: the asset store, thumbnails and scaling, the attachment kind and session fields | `sprint/workshop-image-attachments-01-store` | the ADR | **PR open** (2026-12-09) |
 | 2 | Engine: the image resolver seam, `image_url` blocks, the model gate, text-only later turns | `sprint/workshop-image-attachments-02-wire` | the ADR | Not started |
 | 3 | Composer: paste, drop, Attach image…, the pill, refusals (after lane C's slice 2) | `sprint/workshop-image-attachments-03-composer` | the ADR, the design | Not started |
 | 4 | Bubble and viewer; export, recall and transcript labels; help (after lane D's slice 1) | `sprint/workshop-image-attachments-04-bubble` | the ADR, the design | Not started |
@@ -31,3 +31,7 @@
 | Slice 0 | A message to an analysis tool that carries an image | Refused before dispatch (P12) |
 | Slice 0 | Whether an image takes an attachment slot | Yes: one of the message's 7, at most 4 images (P13). Changes design-notes point 6 |
 | Slice 0 | The image-only bubble | Today's "Shared N attachments" (P14). Withdraws design C18 |
+| Slice 1 | Which bounds the session codec enforces | Shape only (64-hex asset, a known format, whole positive sizes, `scaledFrom` larger). The long edge and the bytes are the stage's: a session saved under one release's bounds keeps reading under another's |
+| Slice 1 | A file under an asset's name whose bytes fail its digest | Replaced by the next write of that picture (the name says what its bytes must be), and reported as reused, never created, so removing a pill never deletes it |
+| Slice 1 | Where the meta and the marker live | `shared/types/messages/workshop/images.ts` (the meta); `shared/constants/workshopImages.ts` (formats table, label, marker, byte words); `application/services/workshop/WorkshopImageAttachment.ts` (validator, clone, staged input) |
+| Slice 1 | File sizes under 1 MB | "0.4 MB", as the ADR's D2 says ("the same way, to one decimal"); under 0.1 MB in whole KB. Design C22's "412 KB" yields to the ADR |

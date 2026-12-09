@@ -3380,6 +3380,7 @@ describe('architectural boundaries', () => {
       'findInChat.ts',
       'gesturePlayground.ts',
       'highlights.ts',
+      'images.ts',
       'index.ts',
       'lexicalGravity.ts',
       'lightboxTiles.ts',
@@ -3595,6 +3596,9 @@ describe('Workshop named-session storage (ADR 2026-11-19 D6a, D6e)', () => {
       `${STORAGE}/RejectedModelResponseRecoveryStore.ts`,
       `${STORAGE}/StoredFileClaims.ts`,
       `${STORAGE}/StoredFileRewrite.ts`,
+      // Image files beside the sessions (ADR 2026-12-09 D5): created once, never rewritten, never session files.
+      // Its folder comes from the store's `imageAssetsFolder`; it reaches no session module (checked below).
+      `${STORAGE}/WorkshopImageAssetStore.ts`,
       LOCK,
       RECOVERY,
       `${STORAGE}/WorkshopPinnedContextLock.ts`,
@@ -3645,5 +3649,20 @@ describe('Workshop named-session storage (ADR 2026-11-19 D6a, D6e)', () => {
     expect(snapshotWrites.filter((args) => !/paths\.currentPath\b/.test(args) && !/,\s*false\s*$/.test(args.trim()))).toEqual([]);
     expect(store).toMatch(/\bthis\.named\.replace\(/);
     expect(store).toMatch(/\bthis\.named\.remove\(/);
+  });
+
+  it('keeps image files apart from session files: the asset store names only content-addressed files in its folder (ADR 2026-12-09 D5)', () => {
+    const ASSETS = 'infrastructure/storage/WorkshopImageAssetStore.ts';
+    const source = fs.readFileSync(path.join(SRC_ROOT, ASSETS), 'utf8');
+    // Its folder is the session store's answer, through a port it defines; it imports no session module.
+    expect(moduleImports(ASSETS, source).map(({ module }) => module)
+      .filter((module) => /Workshop(?:Session|NamedSession)|services\/workshop\//.test(module))).toEqual([]);
+    expect(source).not.toMatch(/['"`]sessions['"`]|\.json['"`]|\.lock['"`]/);
+    // Every name it builds is `<asset>.<ext>`, `<asset>.thumb.webp` or a staging name, inside the folder.
+    expect([...source.matchAll(/path\.join\((.*)\);?$/gm)].map((match) => match[1].trim()).sort()).toEqual([
+      'directory, `${asset}.${WORKSHOP_IMAGE_FORMAT_TABLE[format].extension}`',
+      'directory, `${asset}.thumb.webp`',
+      'directory, `.staging-${this.mintStagingId()}`'
+    ].sort());
   });
 });
