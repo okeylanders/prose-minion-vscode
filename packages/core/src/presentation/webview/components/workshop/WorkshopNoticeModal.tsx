@@ -124,8 +124,349 @@ const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
   {
-    title: 'New: Work in several Workshop tabs',
+    title: 'New: Hear how a passage moves with Cadence',
     tag: 'new',
+    body: (
+      <>
+        Open <b>Metrics → Cadence</b> in the sidebar, choose <b>Selection</b> or{' '}
+        <b>Active File</b>, and press <b>Measure</b>. Prose Minion counts syllables and maps
+        stress on your machine, for free. Each sentence shows its beats, and the key switches on
+        overlays for sags, consonant pileups, breaths, and twin sentences.
+      </>
+    ),
+    note: (
+      <>
+        Jump from a measured sentence to its place in the editor. When a word&rsquo;s stress is
+        unknown or wrong, say how it&rsquo;s stressed once and Cadence uses that for the whole
+        project. Stress is how a word is said alone, so speech can shift it.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'cadence-measured',
+        alt: 'The Cadence tab after measuring seven lines of tea-party.md: Measure again, Listen, and Scansion Report above the Measured tab, a key of overlays, and three sentences with stress marks under each word',
+        maxWidthPx: 240,
+        ratio: '888 / 1698',
+        callouts: [
+          { label: '1', leftPercent: 5.4, topPercent: 15.8, widthPercent: 43.7, heightPercent: 4.2 },
+          { label: '2', leftPercent: 5.2, topPercent: 53.7, widthPercent: 89.6, heightPercent: 11.5 },
+          { label: '3', leftPercent: 5.2, topPercent: 66.8, widthPercent: 89.6, heightPercent: 31.6 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Measure', detail: 'counts syllables and maps stress, with no model.' },
+      { label: '2', term: 'Key', detail: 'switch overlays for sags, pileups, breaths, and twins.' },
+      { label: '3', term: 'Sentences', detail: 'each word’s beats, with a count and how the line ends.' }
+    ]
+  },
+  {
+    title: 'New: Listen, and a Scansion Report',
+    tag: 'new',
+    body: (
+      <>
+        On a measured passage, <b>Listen</b> shows an estimated price, then asks a model whether
+        the rhythm serves the moment. Each claim names the sentences it is about, and Cadence
+        checks every claim against the measured sentences before showing it.{' '}
+        <b>Cadence model (Listen)</b> follows the Workshop model until you choose one.
+      </>
+    ),
+    note: (
+      <>
+        <b>Scansion Report</b> measures the passage before any model call. The report opens with
+        a <b>Quick Diagnostic</b> and ends with a measured table, and suggested revisions are
+        measured too. Find it on the Cadence tab, under <b>Craft &amp; Voice → Scansion</b> in
+        Writing Tools, and in the Workshop&rsquo;s <b>Tools</b> picker. Listen and the report
+        each make one model call.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'cadence-reading',
+        alt: 'A Listen reading of four claims. The first serves the moment and names sentences S1 and S2. The third works against the moment and offers one way the sentence could go, with its measured beats',
+        maxWidthPx: 250,
+        ratio: '888 / 1336',
+        callouts: [
+          { label: '1', leftPercent: 5.2, topPercent: 11.1, widthPercent: 89.6, heightPercent: 21.9 },
+          { label: '2', leftPercent: 8.1, topPercent: 73.2, widthPercent: 84.2, heightPercent: 24.1 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'A claim', detail: 'says what the rhythm does, for the sentences it names.' },
+      { label: '2', term: 'One way it could go', detail: 'a suggested line, measured like your own.' }
+    ]
+  },
+  {
+    title: 'New: Personas measure your prose',
+    tag: 'new',
+    body: (
+      <>
+        Ask a host or guest how often you use a word, where your sentences run long, or whether
+        lines end on the same beat. A persona can run prose statistics, style flags, word
+        frequency, word search, and cadence on the excerpt, Selected Text, your configured
+        groups, and files in them.
+      </>
+    ),
+    note: (
+      <>
+        These measures run on your machine, with no separate model call. A card in the thread
+        names the measure, and opening it shows the counts the persona answered from.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'persona-measure-card',
+        alt: 'A Prose Measures card for a Word search requested by Jill, opened to its rows: four occurrences of suddenly in chapter one, each with its line and the words around it',
+        maxWidthPx: 480,
+        ratio: '1328 / 1028',
+        callouts: [
+          { label: '1', leftPercent: 2.7, topPercent: 9.9, widthPercent: 94.6, heightPercent: 7.6 },
+          { label: '2', leftPercent: 2.6, topPercent: 17.5, widthPercent: 94.9, heightPercent: 61.5 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'The measure', detail: 'which one ran, and who asked for it.' },
+      { label: '2', term: 'The counts', detail: 'every figure comes from your own text.' }
+    ]
+  },
+  {
+    title: 'New: Session names and summaries',
+    tag: 'new',
+    body: (
+      <>
+        <b>Save session</b> starts with a name built from the excerpt&rsquo;s file, the host
+        persona, and the day the room started, such as &ldquo;alice-ch3.md - Jill - Nov 4,
+        2026&rdquo;. In an unnamed room, the helper can suggest a few words for the middle and
+        draft <b>Topics discussed</b>. It never replaces what you typed.
+      </>
+    ),
+    note: (
+      <>
+        <b>Changes performed</b> lists the session&rsquo;s file edits, to-dos, notes, and
+        searches from its own records. Session browser search matches summaries, and personas
+        see them when they look through past sessions. Each suggestion is a small call on the
+        helper model. Turn them off with <b>Workshop › Helper Drafts</b> in Settings.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'session-save-summary',
+        alt: 'The Save session sheet: a session name suggested by the helper, a Topics discussed box drafted by the helper with Draft again beside it, and Changes performed listing file edits, to-dos, memory notes, and a passage search',
+        maxWidthPx: 480,
+        ratio: '1620 / 945',
+        callouts: [
+          { label: '1', leftPercent: 1.4, topPercent: 5.9, widthPercent: 97.3, heightPercent: 10.2 },
+          { label: '2', leftPercent: 3.3, topPercent: 47.3, widthPercent: 93.3, heightPercent: 16.2 },
+          { label: '3', leftPercent: 3.3, topPercent: 73.5, widthPercent: 93.3, heightPercent: 24.5 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Session name', detail: 'file, a few words, and the day the room started.' },
+      { label: '2', term: 'Topics discussed', detail: 'yours to edit, and searchable in the session browser.' },
+      { label: '3', term: 'Changes performed', detail: 'listed from the session’s records.' }
+    ]
+  },
+  {
+    title: 'New: To-dos, Reactions, and Bookmarks on one screen',
+    tag: 'new',
+    body: (
+      <>
+        <b>Sessions → To-dos…</b> lists every to-do in this conversation and your saved
+        sessions. <b>Complete</b>, <b>Dismiss</b>, or <b>Reopen</b> one where it is listed, and{' '}
+        <b>Undo</b> the change. <b>Sessions → Reactions…</b> lists every message with a
+        reaction, filtered by reaction and by who reacted.
+      </>
+    ),
+    note: (
+      <>
+        Bookmarks, To-dos, and Reactions share one screen with a tab for each.{' '}
+        <b>Open at message</b> opens a saved session in the tab that already has it, or in a new
+        tab, so the room you are in stays put. Personas can list reacted messages too.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'saved-screen-todos',
+        alt: 'The To-dos screen with tabs for Bookmarks, To-dos, and Reactions, a Show filter for Open, Completed, Dismissed, and All, and an open to-do with Complete, Dismiss, and Show in thread',
+        maxWidthPx: 440,
+        ratio: '1456 / 786',
+        callouts: [
+          { label: '1', leftPercent: 1, topPercent: 1.8, widthPercent: 35, heightPercent: 10.4 },
+          { label: '2', leftPercent: 5.7, topPercent: 38, widthPercent: 46, heightPercent: 8.4 },
+          { label: '3', leftPercent: 10.5, topPercent: 84.2, widthPercent: 23.5, heightPercent: 11.2 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'saved-screen-reactions',
+        alt: 'The Reactions tab: a row of reaction filters with counts, a By row for Anyone, You, or A persona, and a reacted message from this conversation with Preview and Show in thread',
+        maxWidthPx: 440,
+        ratio: '1456 / 610',
+        callouts: [
+          { label: '4', leftPercent: 10.6, topPercent: 2, widthPercent: 65.7, heightPercent: 10.5 },
+          { label: '5', leftPercent: 10.6, topPercent: 13.4, widthPercent: 34, heightPercent: 10.2 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Tabs', detail: 'Bookmarks, To-dos, and Reactions on one screen.' },
+      { label: '2', term: 'Show', detail: 'open, completed, dismissed, or all.' },
+      { label: '3', term: 'Complete · Dismiss', detail: 'change a to-do where it is listed, then Undo if you need to.' },
+      { label: '4', term: 'Reaction', detail: 'show one reaction, or several.' },
+      { label: '5', term: 'By', detail: 'anyone, you, or a persona.' }
+    ]
+  },
+  {
+    title: 'New: See a request that didn’t go through',
+    tag: 'new',
+    body: (
+      <>
+        When a persona&rsquo;s search, suggested edit, memory note, to-do change, link, or
+        highlights can&rsquo;t be used, a warning under the reply says what kind of request it
+        was and why. <b>Dismiss</b> removes it. <b>Try again</b>, on the latest reply, asks the
+        persona to send the request again.
+      </>
+    ),
+    note: (
+      <>
+        For a passage or category search, the helper can suggest a corrected request. It sees
+        only the request&rsquo;s shape, and Prose Minion checks the correction before the
+        persona sees it. Turn that off with <b>Workshop › Tool Call Repair</b>. A persona can
+        also link to a saved session or a message it found. The link under the reply opens it in
+        a new tab, or brings forward the tab that already has it.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'trailer-warning',
+        alt: 'Under Jill’s reply, a warning reads Jill’s passage search couldn’t run: it named a group that isn’t one of your context groups, with Try again and Dismiss',
+        maxWidthPx: 440,
+        ratio: '1376 / 634',
+        callouts: [
+          { label: '1', leftPercent: 38.2, topPercent: 81.5, widthPercent: 12.5, heightPercent: 11.8 },
+          { label: '2', leftPercent: 50.9, topPercent: 81.5, widthPercent: 10.8, heightPercent: 11.8 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'saved-session-link',
+        alt: 'Jill’s reply about an earlier decision, with a link under it that opens a saved session in a new tab at this message',
+        maxWidthPx: 440,
+        ratio: '1376 / 746',
+        callouts: [
+          { label: '3', leftPercent: 3.6, topPercent: 84, widthPercent: 77.4, heightPercent: 10 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Try again', detail: 'asks the persona to send the request again.' },
+      { label: '2', term: 'Dismiss', detail: 'removes the warning.' },
+      { label: '3', term: 'Open … in a new tab', detail: 'goes to the saved session, at the message when the persona names one.' }
+    ]
+  },
+  {
+    title: 'New: Find in chat, and a Searched list',
+    tag: 'new',
+    body: (
+      <>
+        Press <b>Ctrl+F</b> (<b>⌘F</b> on macOS) in a Workshop tab to find a message anywhere
+        in the open conversation, earlier turns included. You can also ask a persona to find a
+        message in this conversation, or in this conversation and your saved sessions, then
+        choose a result to go to it.
+      </>
+    ),
+    note: (
+      <>
+        On the <b>Material</b> tab, <b>Searched</b> sits under <b>Read in</b>. It lists the
+        passage, category, and session searches personas ran in this conversation. Press a row
+        to go to its card.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'find-in-chat',
+        alt: 'The Find in chat bar above the thread with watch typed in it, reading 2 of 5 results, and the word marked in a message below',
+        maxWidthPx: 440,
+        ratio: '1456 / 660',
+        callouts: [
+          { label: '1', leftPercent: 4.4, topPercent: 10.9, widthPercent: 91.2, heightPercent: 15.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'searched-well',
+        alt: 'The Searched list under Read in: a Passage Search and a session search, each with what it found, when, and who ran it',
+        maxWidthPx: 220,
+        ratio: '710 / 650',
+        callouts: [
+          { label: '2', leftPercent: 5.9, topPercent: 40.3, widthPercent: 88.2, heightPercent: 27.4 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Find in chat', detail: 'type a word, then step through the results.' },
+      { label: '2', term: 'A search', detail: 'press it to go to its card in the thread.' }
+    ]
+  },
+  {
+    title: 'New: Rooms keep your work, and the Assistant takes a file',
+    tag: 'new',
+    body: (
+      <>
+        Opening a saved session never loses an unsaved room. An Open from <b>Sessions</b>, the
+        session browser, or the Bookmarks, To-dos, or Reactions tab replaces the room only when
+        there is nothing to lose. Otherwise the session opens in the tab that already has it, or
+        in a new tab. <b>Branch from here</b> now works from any room, saved or unsaved, and
+        Rewind&rsquo;s and Edit&rsquo;s confirmations offer <b>Branch in new tab instead</b>.
+      </>
+    ),
+    note: (
+      <>
+        In the sidebar&rsquo;s Assistant, <b>Choose file</b> beside <b>Paste</b> takes a whole
+        project file as the excerpt. When pasted text matches a place in your Chapters or
+        Manuscript files, the source line names the file and its lines. If several places match,{' '}
+        <b>Choose…</b> lists them. That search runs on your machine.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'assistant-excerpt-source',
+        alt: 'The Assistant’s excerpt box with Choose file beside the paste button. Under it, the source line reads chapters/alice-ch1.md, line 9, found, above the pasted sentence',
+        maxWidthPx: 400,
+        ratio: '856 / 526',
+        callouts: [
+          { label: '1', leftPercent: 67, topPercent: 5.5, widthPercent: 21, heightPercent: 12.5 },
+          { label: '2', leftPercent: 2, topPercent: 20.5, widthPercent: 64, heightPercent: 10.5 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Choose file', detail: 'take a whole project file as the excerpt.' },
+      { label: '2', term: 'Source', detail: 'the file and lines a pasted excerpt was found at.' }
+    ]
+  },
+  {
+    title: 'Work in several Workshop tabs',
+    tag: 'primer',
     body: (
       <>
         Keep two chapters and two conversations side by side. In the sidebar, <b>Workshop</b>{' '}
@@ -165,8 +506,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Pin a model to a session',
-    tag: 'new',
+    title: 'Pin a model to a session',
+    tag: 'primer',
     body: (
       <>
         Open the model chip in the Workshop header and select a model. Under the selected card,{' '}
@@ -215,8 +556,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: See what a reply used and cost',
-    tag: 'new',
+    title: 'See what a reply used and cost',
+    tag: 'primer',
     body: (
       <>
         A reply&rsquo;s usage line shows the speed tier OpenRouter served, the cost it billed,
@@ -267,8 +608,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Highlight passages from the Workshop',
-    tag: 'new',
+    title: 'Highlight passages from the Workshop',
+    tag: 'primer',
     body: (
       <>
         Name a configured project file or use your pinned excerpt. Ask a persona to
@@ -316,8 +657,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Ask a persona for a Category Search',
-    tag: 'new',
+    title: 'Ask a persona for a Category Search',
+    tag: 'primer',
     body: (
       <>
         Ask a host or guest which words carry a category, such as verbs that convey hesitation.
@@ -363,8 +704,8 @@ const PAGES: readonly NoticePage[] = [
     ]
   },
   {
-    title: 'New: Pasted text, and replies in parts',
-    tag: 'new',
+    title: 'Pasted text, and replies in parts',
+    tag: 'primer',
     body: (
       <>
         Paste 500 characters or more into the composer and the text becomes a{' '}
