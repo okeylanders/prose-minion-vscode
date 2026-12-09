@@ -27,6 +27,15 @@ Each room owns an independent coordinator, operation queue, active run and its a
 
 **Witness.** A starts a delayed turn or file read. The writer focuses B and starts or cancels work there. A's completion updates A, B keeps its own history, and a replacement or close of A invalidates A's stale work. Rewind uses its existing revision rules. [Room replacement contract](../../packages/core/src/application/services/workshop/WorkshopOpenRoomInstance.ts) · [Workshop teardown order](../../packages/core/src/application/handlers/domain/workshop/WorkshopSliceComposition.ts)
 
+**D2a (addendum 2026-12-09) · An install records the writer profile its prompts hold.** Open, Rewind, Branch and checkpoint hydration rebuild each imported persona prompt from the profile they read before the import's await. A settings apply in that window rebuilt only the conversations being replaced, then recorded the new profile as the room's. A bio switched off during an Open stayed in the installed prompts and rode every later send, unnoticed by the send's own check. [Tabs follow-ups, item 0](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md)
+
+- As the install binds its conversations, before anything can send to them, it records the profile their prompts hold (`adoptInstalledPrompts`) and rebuilds them when the setting moved.
+- An apply that captured its targets before an install, or before a rollback that followed one, records nothing: it rebuilt conversations the room no longer holds (`WorkshopPromptedProfile`'s generation).
+- A rollback after an install leaves the restored prompts unknown, so the next send rebuilds them.
+- A failed rebuild keeps the record. The send's check tries again and refuses the send while it fails.
+
+**Witness.** [About you off during an install](../../packages/core/src/__tests__/application/services/workshop/WorkshopAboutYouOffDuringInstall.test.ts) holds the import's prompt build, turns About you off, and sends through the room's assistant over a real conversation store, for Open, Rewind, a failing rebuild and a rolled-back Rewind.
+
 ### D3. Give every scratch room a durable address
 
 Reserve the host slot id `legacy` for the existing `current.json` so an upgrade and an old serialized panel can reopen genuine writer data through the existing decoder. Other slots get host-generated UUIDs with private rolling checkpoint locations. Use a dedicated scratch storage namespace or explicitly exclude rolling files and their sidecars from named-session scans. Keep the persisted conversation format and existing recovery/atomic-write rules. Validate serialized slot identifiers before resolving them to host-controlled paths. A malformed or duplicate restore cannot take possession of another panel's scratch checkpoint.
@@ -81,4 +90,5 @@ Before this addendum, the session browser's **Open** and the saved-item screens'
 - Start a Lightbox handoff to A, hold the source reread, focus B and put the same tile in B. Lose the acknowledgement with A still open, A reset, and A closed. Only the original result decides success. The visible tray and its Open action identify the same room.
 - Start synthetic differently priced runs in A and B, complete B then A, and open a third view. Each turn receives its original usage and delivery. All global views report both completions and the latest cost, including the late subscriber.
 - In an unsaved room with a conversation, press **Open at message** on each saved-item tab and **Open** in the session browser. The session opens in another tab (at the message, and at a split reply's part from Reactions), and the unsaved room stays as it was. Fail the displaced-room write and check that the Open stops. Then force a replacement and reopen the kept room from **Unsaved Sessions** (#74).
+- Turn About you off while an Open or a Rewind is still loading. The first message after it carries no bio, and a rebuild that fails refuses the message (D2a).
 - Exercise the installed extension's menu commands and help entry. Sprints record the smoke actions actually exercised and distinguish fixture checks from real Extension Development Host runs.
