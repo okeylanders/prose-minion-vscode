@@ -40,6 +40,7 @@ export * from './lexicalGravity';
 export * from './lightboxTiles';
 export * from './selectedText';
 export * from './pastedText';
+export * from './images';
 export * from './seedDelivery';
 export * from './showVsTell';
 export * from './standingDirectives';

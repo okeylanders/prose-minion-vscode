@@ -34,6 +34,7 @@ const WORKSHOP_STYLE_IMPORTS = [
   './styles/workshop/editOffers.css',
   './styles/workshop/trailerWarning.css',
   './styles/workshop/drawings.css',
+  './styles/workshop/imageAttachments.css',
   './components/workshop/widgets/gesturePlayground/gesturePlayground.css',
   './components/workshop/widgets/lexicalGravity/lexicalGravity.css',
   './components/workshop/widgets/creativeVariations/creativeVariations.css',

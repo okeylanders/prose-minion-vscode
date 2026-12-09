@@ -69,6 +69,7 @@
  * Pure and deterministic: the caller supplies the turns and the clock.
  */
 
+import { workshopImageFormatAndSize } from '@shared/constants/workshopThreadArtifactKinds';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { workshopTodoReceiptHeading } from '@shared/constants/workshopTodoStatusWords';
 import { workshopPassageSearchCardTranscriptLine } from '@shared/constants/workshopPassageSearchWords';
@@ -379,7 +380,9 @@ function writerEntry(turn: WorkshopTurn): WorkshopTranscriptWriterEntry | undefi
     timestamp: turn.timestamp,
     content: turn.content,
     ...privateWith(turn),
-    attachmentLabels: (turn.messageAttachments ?? []).map((attachment) => attachment.label),
+    // An image is its label and what the session knows of it, "Image: PNG, 1200×800" (ADR 2026-12-09 D12, I8): never a picture.
+    attachmentLabels: (turn.messageAttachments ?? []).map((attachment) =>
+      attachment.image ? `${attachment.label}: ${workshopImageFormatAndSize(attachment.image)}` : attachment.label),
     ...(widgetCommit
       ? {
           widget: {

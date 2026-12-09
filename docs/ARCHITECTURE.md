@@ -325,6 +325,7 @@ workshop/
 ├── lightboxTiles.ts         # A Lightbox tile staged above the composer: item, bounds, offer/accept/staged
 ├── selectedText.ts          # The editor's selection as a one-shot attachment: seed offer/accept/staged, watch and current
 ├── pastedText.ts            # Correlated pending pasted-text stage, read, edit, take and remove
+├── images.ts                # An image attachment's meta, and the picker, stage, result and thumbnail messages (ADR 2026-12-09)
 ├── todoBrowser.ts           # The To-dos screen: saved sessions' pages, Complete/Dismiss/Reopen/Undo, a reveal in another tab (ADR 2026-12-04)
 ├── reactionBrowser.ts       # The Reactions tab: saved sessions' reacted messages a page at a time, the open room's (ADR 2026-12-04 D10)
 ├── todoStatus.ts            # A persona's to-do changes: closedBy, receipt rows, Undo (ADR 2026-11-19 D8, D9)

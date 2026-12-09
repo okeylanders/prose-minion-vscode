@@ -349,6 +349,16 @@ import {
   WorkshopStageSelectedTextMessage,
   WorkshopStageMessageTextMessage,
   WorkshopMessageTextResultMessage,
+  WorkshopPickImageMessage,
+  WorkshopPrepareImageMessage,
+  WorkshopStageImageMessage,
+  WorkshopImageResultMessage,
+  WorkshopRequestImageThumbnailsMessage,
+  WorkshopImageThumbnailsMessage,
+  WorkshopRequestImageMessage,
+  WorkshopImageContentMessage,
+  WorkshopOpenImageFileMessage,
+  WorkshopImageFileOpenedMessage,
   WorkshopSelectedTextOfferedMessage,
   WorkshopAcceptSelectedTextMessage,
   WorkshopSelectedTextStagedMessage,
@@ -550,6 +560,11 @@ export type WebviewToExtensionMessage =
   | WorkshopAcceptLightboxTileMessage
   | WorkshopStageSelectedTextMessage
   | WorkshopStageMessageTextMessage
+  | WorkshopPickImageMessage
+  | WorkshopStageImageMessage
+  | WorkshopRequestImageThumbnailsMessage
+  | WorkshopRequestImageMessage
+  | WorkshopOpenImageFileMessage
   | WorkshopAcceptSelectedTextMessage
   | WorkshopSelectedTextWatchMessage
   | WorkshopRequestWidgetConfigMessage
@@ -668,6 +683,11 @@ export type ExtensionToWebviewMessage =
   | WorkshopSelectedTextOfferedMessage
   | WorkshopSelectedTextStagedMessage
   | WorkshopMessageTextResultMessage
+  | WorkshopPrepareImageMessage
+  | WorkshopImageResultMessage
+  | WorkshopImageThumbnailsMessage
+  | WorkshopImageContentMessage
+  | WorkshopImageFileOpenedMessage
   | WorkshopSelectedTextCurrentMessage
   | WorkshopWidgetConfigDataMessage
   | WorkshopWidgetConfigRestoredMessage

@@ -43,7 +43,8 @@ import {
 } from '@orchestration/ContextSourceRecord';
 import type { ConversationContextAccount } from '@orchestration/ContextTallyRecord';
 import { measureConversationWindow } from '@orchestration/ConversationWindowMeasure';
-import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
+import { agentUserContentExtraTokens } from '@orchestration/AgentUserContent';
+import type { AgentUserContentResolver, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { findExecutableMarkerIndex } from './ResourceReadXmlCodec';
 import { wrapAgentFetchedArtifactEvidence } from '@/utils/workshopPromptFrames';
 import { coerceClaudeCacheTtl } from '@messages';
@@ -967,10 +968,11 @@ export class AgentRunEngine {
     return this.conversationManager.getContextSources(conversationId);
   }
 
-  /** The preflight estimate of held messages alone, including the system prompt. */
-  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
+  /** The preflight estimate of held messages alone, including the system prompt and what their parts cost. */
+  estimateConversationInputTokens(conversationId: string | undefined, userContent?: AgentUserContentResolver): number | undefined {
     if (!conversationId || !this.conversationManager.hasConversation(conversationId)) return undefined;
-    return estimateRequestTokens(this.conversationManager.getMessages(conversationId));
+    const messages = this.conversationManager.getMessages(conversationId);
+    return estimateRequestTokens(messages, undefined, agentUserContentExtraTokens(messages, userContent));
   }
 
   /** Host-side only: what was recorded when a file was read (Workshop Wayfinding D4). */
@@ -988,9 +990,14 @@ export class AgentRunEngine {
   }
 
   /** The room a held conversation's next request would have with `userMessage` added, by the preflight's rule; undefined when unknown. */
-  measureConversationWindow(conversationId: string, userMessage: string, options: Pick<AgentRunOptions, 'maxTokens' | 'tools' | 'model'> = {}): CapabilityContextWindow | undefined {
+  measureConversationWindow(
+    conversationId: string,
+    userMessage: string,
+    options: Pick<AgentRunOptions, 'maxTokens' | 'tools' | 'model' | 'userContent'> = {}
+  ): CapabilityContextWindow | undefined {
     return measureConversationWindow(() => this.conversationManager.getMessages(conversationId), {
-      model: options.model ?? this.openRouterClient?.getModel?.() ?? this.model, userMessage, maxTokens: options.maxTokens, tools: options.tools
+      model: options.model ?? this.openRouterClient?.getModel?.() ?? this.model, userMessage, maxTokens: options.maxTokens, tools: options.tools,
+      userContent: options.userContent
     });
   }
 
@@ -1076,7 +1083,10 @@ export class AgentRunEngine {
     options: AgentRunOptions
   ): Promise<CapabilityFulfillment> {
     const liveWindow = () => OpenRouterModels.getCachedContextLength(this.requestModel(options, provider));
-    const measure = (evidence: string, length: number) => measureContextWindow(messagesWith(evidence), length, options.maxTokens, options.tools);
+    const measure = (evidence: string, length: number) => {
+      const messages = messagesWith(evidence);
+      return measureContextWindow(messages, length, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent));
+    };
     const initialLength = liveWindow();
     const readWindow: [] | [CapabilityContextWindow] = initialLength === undefined ? [] : [measure('', initialLength)];
     const ready = capability.prepareEvidence
@@ -1155,7 +1165,7 @@ export class AgentRunEngine {
     if (contextLength !== undefined) {
       this.contextPreflightUnavailableModel = undefined;
       try {
-        assertRequestFitsContext(messages, contextLength, options.maxTokens, options.tools);
+        assertRequestFitsContext(messages, contextLength, options.maxTokens, options.tools, agentUserContentExtraTokens(messages, options.userContent));
       } catch (error) {
         this.outputChannel?.appendLine(`[AgentRunEngine] Context preflight refused request: ${error instanceof Error ? error.message : String(error)}`);
         if (error instanceof AgentContextWindowExceededError) {
@@ -1175,6 +1185,7 @@ export class AgentRunEngine {
       reasoning: options.reasoning,
       ...(options.serviceTier && { serviceTier: options.serviceTier }),
       ...(options.model ? { model: options.model } : {}),
+      ...(options.userContent ? { userContent: options.userContent } : {}),
       ...(routingKey ? {
         routingKey,
         claudeCacheTtl: coerceClaudeCacheTtl(this.settings?.get<unknown>('proseMinion', 'claudeCacheTtl'))

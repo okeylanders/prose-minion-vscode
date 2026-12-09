@@ -51,4 +51,17 @@ describe('host-supplied images', () => {
       'components/workshop/drawings/workshopSvgDrawing.ts'
     ]);
   });
+
+  it('builds a writer\'s image source only from the host\'s answers (ADR 2026-12-09 D10)', () => {
+    const builders = sources(WEBVIEW)
+      .filter((file) => /writerImageSource\(/.test(code(file)))
+      .map((file) => path.relative(WEBVIEW, file).split(path.sep).join('/'))
+      .sort();
+    expect(builders).toEqual([
+      'components/shared/hostImageSource.ts',
+      'components/workshop/WorkshopComposerImages.tsx',
+      'components/workshop/WorkshopImageViewer.tsx',
+      'components/workshop/WorkshopTurnImages.tsx'
+    ]);
+  });
 });

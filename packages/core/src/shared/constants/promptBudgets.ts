@@ -364,6 +364,38 @@ export interface PromptBudgets {
    * `pushIntervalMs`, trailing edge included.
    */
   readonly workshopPastedText: Readonly<{ thresholdCharacters: number; words: number; characters: number }>;
+  /**
+   * Images on a Workshop message (ADR 2026-12-09 D2). `intakeBytes` bounds a
+   * file as given, before any pixel work; `storedBytes` the file as stored and
+   * sent. An image takes one of a message's `workshopThreadArtifacts`
+   * `itemsPerMessage` slots, and at most `perMessage` of them are images;
+   * `perRoom` counts the image artifacts in the full ledger plus the images
+   * staged. A longer edge than `longEdge` pixels is scaled to it (a GIF is
+   * never scaled); a thumbnail is WebP within `thumbnailEdge` and
+   * `thumbnailBytes`. `tokensPerImage` caps one image's estimate (D7): at
+   * the long edge's square, so `ceil(width × height / 750)` stands for any
+   * image within it (P15, measured: 2,195 tokens billed for 1568×1045).
+   * `requestBytes` bounds the images one request carries, as base64; the
+   * newest images within it are sent and older ones as a host line (P15).
+   * `decodePixels` bounds a picture's width × height, read from its header
+   * before anything decodes it (PR #449 P3-3): a small, highly compressible
+   * file can name a size that would take gigabytes to decode. A 48-megapixel
+   * phone photo fits. `gifPixels` bounds a GIF, which is stored and sent as
+   * given: no more pixels than a still scaled to `longEdge` square.
+   */
+  readonly workshopImages: Readonly<{
+    intakeBytes: number;
+    storedBytes: number;
+    perMessage: number;
+    perRoom: number;
+    longEdge: number;
+    thumbnailEdge: number;
+    thumbnailBytes: number;
+    tokensPerImage: number;
+    requestBytes: number;
+    decodePixels: number;
+    gifPixels: number;
+  }>;
   readonly workshopSelectedText: Readonly<{
     words: number;
     characters: number;
@@ -1191,6 +1223,19 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     optionCharacters: 40
   },
   workshopPastedText: { thresholdCharacters: 500, words: 20_000, characters: 240_000 },
+  workshopImages: {
+    intakeBytes: 10 * 1024 * 1024,
+    storedBytes: 10 * 1024 * 1024,
+    perMessage: 4,
+    perRoom: 20,
+    longEdge: 1_568,
+    thumbnailEdge: 256,
+    thumbnailBytes: 32 * 1024,
+    tokensPerImage: 3_300,
+    requestBytes: 32 * 1024 * 1024,
+    decodePixels: 50_000_000,
+    gifPixels: 1_568 * 1_568
+  },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
   workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },
   workshopThread: { pageTurns: 100, pageBytes: 1024 * 1024, jumpPages: 3 },

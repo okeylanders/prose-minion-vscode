@@ -821,7 +821,9 @@ export class ScriptedWorkshopRoom {
             id: attachment.id,
             ...(kind ? { kind } : {}),
             name: attachment.label,
-            content: attachment.content
+            content: attachment.content,
+            // An image's artifact keeps its reference, as the room handler records it (ADR 2026-12-09 D6).
+            ...(attachment.image ? { image: { ...attachment.image } } : {})
           };
         })
       );

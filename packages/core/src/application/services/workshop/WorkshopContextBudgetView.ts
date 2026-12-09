@@ -13,6 +13,7 @@ import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { workshopToolLabel } from '@shared/constants/workshopTools';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
+import type { AgentUserContentResolver } from '@orchestration/AgentRunContracts';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { buildWorkshopContextBreakdown } from '@/application/services/workshop/WorkshopContextBreakdown';
 
@@ -75,7 +76,9 @@ export function projectWorkshopContextBudget(
   session: ContextBudgetSession,
   assistant: ContextBudgetAssistant,
   personaModelId?: string,
-  personaServiceTier?: ModelServiceTier
+  personaServiceTier?: ModelServiceTier,
+  /** A persona's images, counted in the held request's estimate (ADR 2026-12-09 D7); a tool has none. */
+  personaUserContent?: AgentUserContentResolver
 ): LabeledContextBudgetSnapshot {
   const target = session.getChatTarget();
   const { label, conversationId } = workshopChatTargetConversation(session);
@@ -89,7 +92,9 @@ export function projectWorkshopContextBudget(
   // reply. On restore the provider total is unavailable, but the full held
   // request can still be measured with the preflight estimate.
   const coldRead = estimate && priceColdRead(estimate.cacheRequestModelId, estimate.cacheRequestServiceTier ?? 'standard',
-    () => snapshot?.contextTokens ?? assistant.estimateConversationInputTokens(conversationId));
+    () => snapshot?.contextTokens ?? (target.kind !== 'tool' && personaUserContent
+      ? assistant.estimateConversationInputTokens(conversationId, personaUserContent)
+      : assistant.estimateConversationInputTokens(conversationId)));
   // Known parts show without a fresh total (after Open, Rewind or a behavior change); the webview
   // then withholds shares and Conversation's remainder (PR #285 F-01).
   const measure = target.kind !== 'tool' ? assistant.measureWorkshopConversation(conversationId) : undefined;

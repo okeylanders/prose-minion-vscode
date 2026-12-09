@@ -204,6 +204,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopEditOfferHandler'
   | 'WorkshopTrailerWarningHandler'
   | 'WorkshopTrailerRetryHandler'
+  | 'WorkshopImageAttachmentHandler'
   | 'WorkshopWidgetHostHandler';
 
 /**
@@ -291,6 +292,8 @@ export interface WorkshopSliceCompositionDependencies {
   sessionFiles?: { register(room: import('@/application/services/workshop/sessionSync/WorkshopSessionFileWatch').WorkshopSessionFileWatchRoom): () => void };
   /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
   closeWorkshopRoom?: (roomId: string) => boolean;
+  /** Images on a message (ADR 2026-12-09 D5): the window's image files and the record of which a removed pill may take. */
+  images?: import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImagePorts;
   outputChannel: LogSink;
 }
 

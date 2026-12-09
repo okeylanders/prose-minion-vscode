@@ -1202,6 +1202,12 @@ export interface WorkshopEffectiveModel extends ModelRunPreferences {
   settingLabel: string;
   /** Undefined until a live catalog establishes availability. */
   available?: boolean;
+  /**
+   * Whether the catalog says the model sees images (ADR 2026-12-09 D9);
+   * absent when it can't tell. It feeds the composer's line and note and
+   * decides nothing: the host's gate at the send is the authority.
+   */
+  seesImages?: boolean;
 }
 
 /** When the open room started, in the zone it recorded (#3's N2): the default session name ends with this day. */
@@ -1214,6 +1220,8 @@ export interface WorkshopRoomStart {
 
 export interface WorkshopSessionStatePayload {
   effectiveModel?: WorkshopEffectiveModel;
+  /** How many images the open room has sent (ADR 2026-12-09 C26, P13), from its ledger; absent when none. */
+  sentImages?: number;
   /**
    * The open room's start (#3's N2), outside the snapshot like the settings
    * beside it. The host always sends it; absent, the default name uses now.

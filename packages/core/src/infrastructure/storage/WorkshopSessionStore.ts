@@ -29,6 +29,7 @@ import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { formatByteLimit, WorkshopNamedSessionBusyError, WorkshopNamedSessionLock, WorkshopNamedSessionRecoveryRequiredError } from '@/infrastructure/storage/WorkshopNamedSessionLock';
 import { recoverWorkshopNamedSession, type WorkshopNamedSessionRecoveryOutcome } from '@/infrastructure/storage/WorkshopNamedSessionRecovery';
 import { withWorkshopNamedSessionLocks } from '@/infrastructure/storage/WorkshopNamedSessionLockRows';
+import { WORKSHOP_IMAGE_ASSETS_FOLDER, type WorkshopImageAssetsFolder } from '@/infrastructure/storage/WorkshopImageAssetStore';
 import { isRecord } from '@/application/services/workshop/persistedValidation';
 import {
   assertPersistedJsonNestingDepth
@@ -618,6 +619,19 @@ export class WorkshopSessionStore {
       sessionsDirectory,
       currentPath: path.join(sessionsDirectory, this.currentFileName)
     };
+  }
+
+  /**
+   * The image assets folder beside the sessions (ADR 2026-12-09 D5), live:
+   * this store stays the only module that builds the sessions folder's path,
+   * and `WorkshopImageAssetStore` reads its folder from here. Without exactly
+   * one workspace folder there is none, as there are no saved sessions.
+   */
+  imageAssetsFolder(): WorkshopImageAssetsFolder {
+    const paths = this.availability();
+    return paths.available
+      ? { available: true, directory: path.join(paths.sessionsDirectory, WORKSHOP_IMAGE_ASSETS_FOLDER), root: paths.rootPath }
+      : { available: false, reason: paths.reason };
   }
 
   async readCurrent(): Promise<WorkshopPersistedSessionV2 | undefined> {

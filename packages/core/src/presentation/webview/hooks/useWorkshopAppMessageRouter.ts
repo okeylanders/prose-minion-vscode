@@ -23,6 +23,8 @@ import {
 } from '@hooks/fulltab/useFullTabChrome';
 import type { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHighlightPrompt';
 import type { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
+import type { UseWorkshopImagesReturn } from '@hooks/domain/workshop/useWorkshopImages';
+import type { UseWorkshopImageViewerReturn } from '@hooks/domain/workshop/useWorkshopImageViewer';
 import type { UseWorkshopRoomReturn } from '@hooks/domain/workshop/useWorkshopRoom';
 import type { UseWorkshopSessionsReturn } from '@hooks/domain/workshop/useWorkshopSessions';
 import type { useWorkshopSentAttachments } from '@hooks/domain/workshop/useWorkshopSentAttachments';
@@ -97,6 +99,11 @@ export interface WorkshopAppMessageRouterDeps {
   readIn: UseWorkshopReadInReturn;
   highlightPrompts: Pick<ReturnType<typeof useWorkshopHighlightPrompt>, 'handleSessionState'>;
   pastedText?: Pick<ReturnType<typeof useWorkshopPastedText>, 'handleResult' | 'handleSessionState'>;
+  /** Images on the next message (ADR 2026-12-09 D3, D10): the picker's bytes, the stage's answer, thumbnails, a refused send. */
+  images?: Pick<UseWorkshopImagesReturn,
+    'handleSessionState' | 'handlePrepare' | 'handleResult' | 'handleThumbnails' | 'handleSendAcknowledged'>;
+  /** The image viewer (ADR 2026-12-09 D11): its image, Open in editor tab's answer, and a new room. */
+  imageViewer?: Pick<UseWorkshopImageViewerReturn, 'handleContent' | 'handleFileOpened' | 'handleSessionState'>;
   /** Bookmarks and the turn preview (Wayfinding Slice 5). */
   bookmarks: UseWorkshopBookmarksReturn;
   /** Message reactions (ADR 2026-11-07 D8): the snapshot's summaries. */
@@ -170,6 +177,8 @@ export function buildWorkshopAppMessageRoutes(
     sessionDraft,
     highlightPrompts,
     pastedText,
+    images,
+    imageViewer,
     sentAttachments,
     readIn,
     bookmarks,
@@ -215,6 +224,8 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SESSION_STATE]: (message) => {
       highlightPrompts.handleSessionState(message);
       pastedText?.handleSessionState(message);
+      images?.handleSessionState(message);
+      imageViewer?.handleSessionState(message);
       roomSearch?.handleSessionState(message);
       workshopRoom.handleSessionState(message);
       bookmarks.handleSessionState(message);
@@ -239,7 +250,10 @@ export function buildWorkshopAppMessageRoutes(
     },
     [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: message => {
       roomSearch?.handleAcknowledged(message);
-      workshopRoom.handleSendAcknowledged(message);
+      // The image line takes only the answer to the send still pending, by its submission id (PR #449 P3-6).
+      if (workshopRoom.handleSendAcknowledged(message)) {
+        images?.handleSendAcknowledged(message);
+      }
     },
     [MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED]:
       workshopRoom.handleComposerDraftRestored,
@@ -263,6 +277,11 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_CONTEXT_CATALOG]: workshopRoom.handleContextCatalog,
     [MessageType.WORKSHOP_CONTEXT_ATTACHMENT_CONTENT]: workshopRoom.handleContextAttachmentContent,
     [MessageType.WORKSHOP_MESSAGE_TEXT_RESULT]: (message) => pastedText?.handleResult(message),
+    [MessageType.WORKSHOP_PREPARE_IMAGE]: (message) => images?.handlePrepare(message),
+    [MessageType.WORKSHOP_IMAGE_RESULT]: (message) => images?.handleResult(message),
+    [MessageType.WORKSHOP_IMAGE_THUMBNAILS]: (message) => images?.handleThumbnails(message),
+    [MessageType.WORKSHOP_IMAGE_CONTENT]: (message) => imageViewer?.handleContent(message),
+    [MessageType.WORKSHOP_IMAGE_FILE_OPENED]: (message) => imageViewer?.handleFileOpened(message),
     [MessageType.WORKSHOP_MESSAGE_ATTACHMENT_CONTENT]: sentAttachments.receive,
     [MessageType.WORKSHOP_READ_IN_RESOURCE_CONTENT]: readIn.handleReadInResourceContent,
     // The reader's preview, and a memory sheet prefilled from a bookmark outside the window; each takes only its own requests.

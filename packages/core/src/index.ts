@@ -126,6 +126,8 @@ export { WorkshopSessionFileWatch } from '@/application/services/workshop/sessio
 export { ProjectMemoryLibrary } from '@/application/services/workshop/memory/ProjectMemoryLibrary';
 export { ProjectMemoryStore } from '@/infrastructure/storage/ProjectMemoryStore';
 export { WorkshopPinnedContextStore } from '@/infrastructure/storage/WorkshopPinnedContextStore';
+export { WorkshopImageAssetStore } from '@/infrastructure/storage/WorkshopImageAssetStore';
+export { WorkshopImageStagedFiles } from '@/application/services/workshop/images/WorkshopImageStagedFiles';
 export { WorkshopPinnedContextLibrary } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextLibrary';
 export { WorkshopPinnedContextRoomSeed } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextRoomSeed';
 export { workshopPinnedContextPlatformOf } from '@shared/types/workshopPinnedContext';

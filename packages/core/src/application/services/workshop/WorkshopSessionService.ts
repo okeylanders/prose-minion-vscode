@@ -29,6 +29,7 @@ import {
   workshopExcerptSourcePath,
   workshopExcerptTitle,
   WorkshopMessageAttachmentSnapshot,
+  WorkshopImageAttachmentMeta,
   WorkshopPersonaId,
   WorkshopSelectableSessionScope,
   WorkshopSessionScope,
@@ -113,6 +114,7 @@ import {
 } from '@/application/services/workshop/WorkshopSessionCheckpointNormalization';
 import type { WorkshopStageMessageTextPayload } from '@messages';
 import { workshopPastedTextInput } from './WorkshopPastedText';
+import { cloneWorkshopImageMeta, sameWorkshopImageMeta } from './WorkshopImageAttachment';
 import { sameWorkshopMessageAttachmentSource } from '@/application/services/workshop/WorkshopMessageAttachmentIdentity';
 import type {
   WorkshopThreadArtifact,
@@ -962,6 +964,13 @@ export class WorkshopSessionService {
           `Message attachment ${artifact.id} carries the wrong attachment kind on ${turnId}`
         );
       }
+      // An image artifact names the picture its reference names, and nothing else carries one (ADR 2026-12-09 D6).
+      if ((attachment?.image !== undefined || artifact.image !== undefined)
+        && !(attachment?.image && artifact.image && sameWorkshopImageMeta(attachment.image, artifact.image) && artifact.content === '')) {
+        throw new Error(
+          `Image attachment ${artifact.id} does not match its reference on ${turnId}`
+        );
+      }
     }
     if (suppliedIds.size !== referencedIds.size) {
       const missingIds = [...referencedIds].filter((id) => !suppliedIds.has(id));
@@ -990,11 +999,22 @@ export class WorkshopSessionService {
     if (workshopTurnAudience(turn).kind !== 'room') {
       return { error: 'This was a private instrument message. Its attachment text was not kept in the room.' } as const;
     }
+    if (ref.image) {
+      // An image has no text to show; its viewer reads the stored file (ADR 2026-12-09 D10).
+      return { error: 'That attachment is an image.' } as const;
+    }
     const body = this.threadArtifacts.find(item => item.turnId === turnId && item.id === artifactId);
     if (!body || body.kind !== workshopMessageAttachmentKind(ref)) {
       return { error: 'No sent copy is available for this message.' } as const;
     }
     return { attachment: cloneMessageAttachmentSnapshot(ref), content: body.content } as const;
+  }
+
+  /** Every image this room was sent, oldest first, by artifact (ADR 2026-12-09 P15: the request's byte bound counts newest first). */
+  readRoomImageArtifacts(): Array<{ artifactId: string; image: WorkshopImageAttachmentMeta }> {
+    return this.threadArtifacts.flatMap((artifact) => artifact.kind === 'image' && artifact.image
+      ? [{ artifactId: artifact.id, image: cloneWorkshopImageMeta(artifact.image) }]
+      : []);
   }
 
   /** Host-private artifact projection for room catch-up and guest join only. */

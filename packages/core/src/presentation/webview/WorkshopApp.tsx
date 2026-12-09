@@ -55,6 +55,7 @@ import { useWorkshopSearched } from '@hooks/domain/workshop/useWorkshopSearched'
 import { useWorkshopBookmarks } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import { useWorkshopReactions } from '@hooks/domain/workshop/useWorkshopReactions';
 import { NO_TURN_REACTIONS, type WorkshopReactionControls } from '@components/workshop/reactions/WorkshopTurnReactions';
+import type { WorkshopTurnImageControls } from '@components/workshop/WorkshopTurnImages';
 import { useWorkshopProjectMemory } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import { useWorkshopMemoryManager } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import { useWorkshopFileEdits } from '@hooks/domain/workshop/useWorkshopFileEdits';
@@ -102,6 +103,9 @@ import { useWorkshopSavedScreenReveal, type WorkshopSavedScreenRevealTarget } fr
 import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWorkshopSavedScreen';
 import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
 import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
+import { useWorkshopImages } from '@hooks/domain/workshop/useWorkshopImages';
+import { useWorkshopImageViewer } from '@hooks/domain/workshop/useWorkshopImageViewer';
+import { WorkshopImageViewer } from '@components/workshop/WorkshopImageViewer';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
 import { WorkshopComposer } from './components/workshop/WorkshopComposer';
@@ -249,6 +253,7 @@ import './styles/workshop/reactions.css';
 import './styles/workshop/editOffers.css';
 import './styles/workshop/trailerWarning.css';
 import './styles/workshop/drawings.css';
+import './styles/workshop/imageAttachments.css';
 import './components/workshop/widgets/gesturePlayground/gesturePlayground.css';
 import './components/workshop/widgets/lexicalGravity/lexicalGravity.css';
 import './components/workshop/widgets/creativeVariations/creativeVariations.css';
@@ -324,6 +329,10 @@ export const WorkshopApp: React.FC = () => {
   const searchedTurnIds = React.useMemo(() => searched.rows.map((row) => row.turnId), [searched.rows]);
   const highlightPrompts = useWorkshopHighlightPrompt();
   const pastedText = useWorkshopPastedText();
+  // Images on the next message (ADR 2026-12-09): the stage, its answers and thumbnails; nothing persisted.
+  const images = useWorkshopImages();
+  // The image viewer (ADR 2026-12-09 D11): a staged or sent image, fitted to the sheet; nothing persisted.
+  const imageViewer = useWorkshopImageViewer();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
   const bookmarks = useWorkshopBookmarks({ onBeforeChange: workshop.clearError });
   const reactions = useWorkshopReactions({ onBeforeChange: workshop.clearError });
@@ -595,6 +604,8 @@ export const WorkshopApp: React.FC = () => {
     sessionDraft,
     highlightPrompts,
     pastedText,
+    images,
+    imageViewer,
     sentAttachments,
     readIn,
     bookmarks,
@@ -788,6 +799,12 @@ export const WorkshopApp: React.FC = () => {
   const locationsProposalControls = useWorkshopLocationsProposalControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   const onHighlightAction = useWorkshopHighlightAction(workshop.sessionReady ? workshop.roomRevision : undefined);
   const passageSearchControls = useWorkshopPassageSearchControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
+  // A new object each render would re-render every memoized bubble on each streamed token (PR #449 P2-2).
+  const turnImageControls = React.useMemo<WorkshopTurnImageControls>(() => ({
+    thumbnails: images.thumbnails,
+    ensureThumbnails: images.ensureThumbnails,
+    openViewer: imageViewer.open
+  }), [images.thumbnails, images.ensureThumbnails, imageViewer.open]);
   const reactionControls = React.useMemo<WorkshopReactionControls>(() => ({
     reactionsOf: (turnId) => reactions.reactionsByTurn.get(turnId) ?? NO_TURN_REACTIONS,
     disabled: roomMutationLocked,
@@ -1503,7 +1520,7 @@ export const WorkshopApp: React.FC = () => {
   // keyboard and pointer in the sheet. The banner wrapper is always there,
   // laid out with `display: contents`, so opening a sheet never remounts a
   // banner.
-  const behindTextSheet = textSheet || pastedText.sheet ? { inert: '' } : {};
+  const behindTextSheet = textSheet || pastedText.sheet || imageViewer.viewer ? { inert: '' } : {};
   const banners = (
     <div className="pm-ws-banners" {...behindTextSheet}>
       {sessionFileBanner && (
@@ -1790,6 +1807,7 @@ export const WorkshopApp: React.FC = () => {
             todoReceipt={todoReceiptControls}
             locationsProposal={locationsProposalControls}
             onOpenSentAttachment={contextSheet.openSentAttachmentSheet}
+            turnImages={turnImageControls}
             onHighlightAction={onHighlightAction}
             passageSearch={passageSearchControls}
             reactions={reactionControls}
@@ -1932,6 +1950,17 @@ export const WorkshopApp: React.FC = () => {
           writerProfileShared={isWorkshopWriterProfileActive(workshop.writerProfile)}
           messageAttachments={workshop.pendingMessageAttachments}
           pastedText={pastedText.composer}
+          images={{
+            ...images,
+            model: workshop.effectiveModel && { label: workshop.effectiveModel.label, seesImages: workshop.effectiveModel.seesImages },
+            // "Choose a model…" (C14) presses the header's own model trigger, which opens the browser.
+            onChooseModel: () => document.querySelector<HTMLButtonElement>('.pm-ws-model-pin-group .model-selector-trigger')?.click(),
+            onView: (id) => {
+              const staged = workshop.pendingMessageAttachments.flatMap((attachment) =>
+                attachment.image ? [{ ref: { attachmentId: attachment.id }, image: attachment.image }] : []);
+              imageViewer.open(staged, staged.findIndex((entry) => 'attachmentId' in entry.ref && entry.ref.attachmentId === id), 'staged');
+            }
+          }}
           selectedText={{
             includeSelectedText: selectedText.includeSelectedText,
             onIncludeSelectedTextChange: selectedText.setIncludeSelectedText,
@@ -1984,7 +2013,7 @@ export const WorkshopApp: React.FC = () => {
       }}
       main={{ label: 'Session thread', content: mainContent }}
       onBoundaryError={handleBoundaryError}
-      inertBehindOverlay={textSheet !== null || pastedText.sheet !== null}
+      inertBehindOverlay={textSheet !== null || pastedText.sheet !== null || imageViewer.viewer !== undefined}
     >
       {/* Before the text sheet, so a bookmark's preview stacks above the screen. */}
       <WorkshopBookmarkBrowserMount
@@ -2052,6 +2081,7 @@ export const WorkshopApp: React.FC = () => {
         />
       )}
       <WorkshopPastedTextSheet pasted={pastedText} locked={roomMutationLocked} />
+      <WorkshopImageViewer viewer={imageViewer} />
       <WorkshopToolsModal
         open={toolsModalOpen}
         activeToolId={workshop.selectedToolId}

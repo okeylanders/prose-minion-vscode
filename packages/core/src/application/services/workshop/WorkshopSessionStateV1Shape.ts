@@ -41,6 +41,7 @@ import { assertWorkshopFileEditProposalShape } from '@/application/services/work
 import { assertWorkshopEditOfferPressShape, assertWorkshopEditOfferShape } from '@/application/services/workshop/session/WorkshopEditOfferRecords';
 import { assertWorkshopMemoryReceiptShape } from '@/application/services/workshop/session/WorkshopMemoryReceiptRecords';
 import { assertWorkshopPastedTextRecord } from './WorkshopPastedText';
+import { assertOptionalWorkshopImageMeta, assertWorkshopImageRecord } from './WorkshopImageAttachment';
 import { assertOptionalWorkshopSelectedTextMeta } from '@/application/services/workshop/selection/WorkshopSelectedTextAttachment';
 import {
   isLiveWorkshopWidgetId,
@@ -281,7 +282,7 @@ function assertThreadArtifact(value: unknown, path: string): void {
     value,
     path,
     ['id', 'turnId', 'name', 'content'],
-    ['kind', 'sourcePath', 'truncation']
+    ['kind', 'sourcePath', 'truncation', 'image']
   );
   stringAt(artifact.id, `${path}.id`);
   stringAt(artifact.turnId, `${path}.turnId`);
@@ -296,6 +297,12 @@ function assertThreadArtifact(value: unknown, path: string): void {
     )
   ) {
     shapeError(`${path}.kind`, WORKSHOP_THREAD_ARTIFACT_KIND_EXPECTED);
+  }
+  // An image artifact carries its reference and nothing of a file (ADR 2026-12-09 D6); no other artifact carries one.
+  assertOptionalWorkshopImageMeta(artifact.image, `${path}.image`);
+  if ((artifact.image !== undefined) !== (artifact.kind === 'image')
+    || (artifact.image !== undefined && (artifact.content !== '' || artifact.sourcePath !== undefined || artifact.truncation !== undefined))) {
+    shapeError(path, 'an image reference exactly on an image artifact, with no body and no file provenance');
   }
   if (artifact.truncation !== undefined) {
     const truncation = exactObject(
@@ -388,7 +395,7 @@ function assertMessageAttachment(value: unknown, path: string): void {
     value,
     path,
     ['id', 'label', 'words', 'content'],
-    ['relativePath', 'configuredResource', 'truncation', 'sourceUri', 'lightboxTile', 'selectedText', 'pastedText']
+    ['relativePath', 'configuredResource', 'truncation', 'sourceUri', 'lightboxTile', 'selectedText', 'pastedText', 'image']
   );
   stringAt(attachment.id, `${path}.id`);
   stringAt(attachment.label, `${path}.label`);
@@ -402,6 +409,7 @@ function assertMessageAttachment(value: unknown, path: string): void {
   }
   assertOptionalLightboxTileMeta(attachment.lightboxTile, `${path}.lightboxTile`);
   assertWorkshopPastedTextRecord(attachment, path);
+  assertWorkshopImageRecord(attachment, path);
   assertOptionalWorkshopSelectedTextMeta(attachment.selectedText, `${path}.selectedText`);
 }
 
@@ -1002,7 +1010,7 @@ function assertMessageAttachmentSnapshot(value: unknown, path: string): void {
     value,
     path,
     ['id', 'label', 'words'],
-    ['relativePath', 'configuredResource', 'truncation', 'lightboxTile', 'selectedText', 'pastedText']
+    ['relativePath', 'configuredResource', 'truncation', 'lightboxTile', 'selectedText', 'pastedText', 'image']
   );
   stringAt(attachment.id, `${path}.id`);
   stringAt(attachment.label, `${path}.label`);
@@ -1014,6 +1022,7 @@ function assertMessageAttachmentSnapshot(value: unknown, path: string): void {
   }
   assertOptionalLightboxTileMeta(attachment.lightboxTile, `${path}.lightboxTile`);
   assertWorkshopPastedTextRecord(attachment, path);
+  assertWorkshopImageRecord(attachment, path);
   assertOptionalWorkshopSelectedTextMeta(attachment.selectedText, `${path}.selectedText`);
 }
 

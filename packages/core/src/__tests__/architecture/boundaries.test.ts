@@ -113,6 +113,8 @@ const WORKSHOP_TRAILER_RETRY_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopTrailerRetryHandler.ts';
 const WORKSHOP_SAVED_SESSION_OPEN_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSavedSessionOpenHandler.ts';
+const WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER =
+  'application/handlers/domain/workshop/WorkshopImageAttachmentHandler.ts';
 const WORKSHOP_SESSION_FILE_SYNC_HANDLER_OWNER =
   'application/handlers/domain/workshop/WorkshopSessionFileSyncHandler.ts';
 const WORKSHOP_CONTEXT_HANDLER_OWNER =
@@ -405,6 +407,17 @@ const WORKSHOP_ROUTE_OWNERS = [
     registration: 'direct',
     messageTypes: ['WORKSHOP_OPEN_SAVED_SESSION']
   },
+  // Images on a message (ADR 2026-12-09 D3, D10): the picker and thumbnails are reads; the stage is behind the gate.
+  {
+    owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
+    registration: 'direct',
+    messageTypes: ['WORKSHOP_PICK_IMAGE', 'WORKSHOP_REQUEST_IMAGE_THUMBNAILS', 'WORKSHOP_REQUEST_IMAGE', 'WORKSHOP_OPEN_IMAGE_FILE']
+  },
+  {
+    owner: WORKSHOP_IMAGE_ATTACHMENT_HANDLER_OWNER,
+    registration: 'mutation',
+    messageTypes: ['WORKSHOP_STAGE_IMAGE']
+  },
   {
     owner: WORKSHOP_SESSION_HANDLER_OWNER,
     registration: 'mutation',
@@ -596,6 +609,7 @@ const WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES = [
   'WorkshopGesturePlaygroundHandler',
   'WorkshopHighlightHandler',
   'WorkshopLexicalGravityHandler',
+  'WorkshopImageAttachmentHandler',
   'WorkshopLightboxTileHandler',
   'WorkshopLocationsProposalHandler',
   'WorkshopMemoryDraftHandler',
@@ -2700,11 +2714,13 @@ describe('architectural boundaries', () => {
     // Trailer Repair slice 4 adds opening a persona's saved-session link (direct).
     // Workshop tab sync slice 4 adds a session file's banner choice (mutation).
     // Workshop Drawings slice 2 adds the HTML export's diagram answers (direct).
-    expect(expectedOwnerPairs).toHaveLength(133);
+    // Image Attachments slice 3 adds Attach image… and thumbnails (direct), and the stage (mutation).
+    // Image Attachments slice 4 adds the viewer's image and Open in editor tab (direct).
+    expect(expectedOwnerPairs).toHaveLength(138);
     expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'mutation'))
-      .toHaveLength(66);
-    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
       .toHaveLength(67);
+    expect(expectedOwnerPairs.filter(([, , registration]) => registration === 'direct'))
+      .toHaveLength(71);
     expect(duplicateLedgerEntries).toEqual([]);
     expect(toOwnerRecord(actualOwnerPairs)).toEqual(toOwnerRecord(expectedOwnerPairs));
   });
@@ -3079,6 +3095,30 @@ describe('architectural boundaries', () => {
     expect(importers).toEqual(['application/services/workshop/WorkshopPersonaCapability.ts']);
   });
 
+  it('keeps the image content seam feature-neutral, and every persona run carries the admitted choice that holds it (ADR 2026-12-09 D7)', () => {
+    const api = path.join(SRC_ROOT, 'infrastructure', 'api');
+    const read = (...segments: string[]): string => fs.readFileSync(path.join(api, ...segments), 'utf8');
+    // The engine, its sum and the wire builder name no feature and read no marker.
+    for (const segments of [['orchestration', 'AgentRunEngine.ts'], ['orchestration', 'AgentUserContent.ts'], ['providers', 'OpenRouterUserContentBlocks.ts']]) {
+      const source = read(...segments);
+      expect([segments.join('/'), /workshop-image|WorkshopImage|thread-artifact/.test(source)]).toEqual([segments.join('/'), false]);
+      expect(moduleImports(segments.join('/'), source).map(({ module }) => module).filter((module) => module.startsWith('@/application')))
+        .toEqual([]);
+    }
+    expect(read('orchestration', 'AgentRunEngine.ts')).toMatch(/userContent: options\.userContent/);
+    // Every call that runs a persona's conversation spreads the admitted choice, which carries the resolver.
+    const callers = ['application/handlers/domain/workshop/WorkshopRoomHandler.ts', 'application/services/workshop/RunWorkshopToolSidePass.ts'];
+    const calls = callers.flatMap((file) => {
+      const source = fs.readFileSync(path.join(SRC_ROOT, file), 'utf8');
+      return [...source.matchAll(/assistantToolService\.(startWorkshopPersonaConversation|startWorkshopGuestConversation|continueConversation)\(/g)]
+        .map((match) => ({ file, method: match[1], spreadsChoice: /\.\.\.choice\b/.test(source.slice(match.index, source.indexOf(');', match.index))) }));
+    });
+    expect(calls.length).toBe(5);
+    expect(calls.filter((call) => !call.spreadsChoice)).toEqual([]);
+    expect(fs.readFileSync(path.join(SRC_ROOT, 'application/services/workshop/WorkshopEffectiveModel.ts'), 'utf8'))
+      .toMatch(/userContent && \{ userContent: userContent\(model\) \}/);
+  });
+
   it('keeps the helper agent apart: it imports no Workshop, Lightbox or Draft Edit module, and only the composition root builds it (ADR 2026-11-05 D2, D4)', () => {
     const helper = path.join(SRC_ROOT, 'infrastructure', 'api', 'services', 'helper');
     const files = collectSourceFiles(helper);
@@ -3420,6 +3460,7 @@ describe('architectural boundaries', () => {
       'findInChat.ts',
       'gesturePlayground.ts',
       'highlights.ts',
+      'images.ts',
       'index.ts',
       'lexicalGravity.ts',
       'lightboxTiles.ts',
@@ -3636,6 +3677,9 @@ describe('Workshop named-session storage (ADR 2026-11-19 D6a, D6e)', () => {
       `${STORAGE}/RejectedModelResponseRecoveryStore.ts`,
       `${STORAGE}/StoredFileClaims.ts`,
       `${STORAGE}/StoredFileRewrite.ts`,
+      // Image files beside the sessions (ADR 2026-12-09 D5): created once, never rewritten, never session files.
+      // Its folder comes from the store's `imageAssetsFolder`; it reaches no session module (checked below).
+      `${STORAGE}/WorkshopImageAssetStore.ts`,
       LOCK,
       RECOVERY,
       `${STORAGE}/WorkshopPinnedContextLock.ts`,
@@ -3686,5 +3730,24 @@ describe('Workshop named-session storage (ADR 2026-11-19 D6a, D6e)', () => {
     expect(snapshotWrites.filter((args) => !/paths\.currentPath\b/.test(args) && !/,\s*false\s*$/.test(args.trim()))).toEqual([]);
     expect(store).toMatch(/\bthis\.named\.replace\(/);
     expect(store).toMatch(/\bthis\.named\.remove\(/);
+  });
+
+  it('keeps image files apart from session files: the asset store names only content-addressed files in its folder (ADR 2026-12-09 D5)', () => {
+    const ASSETS = 'infrastructure/storage/WorkshopImageAssetStore.ts';
+    const source = fs.readFileSync(path.join(SRC_ROOT, ASSETS), 'utf8');
+    // Its folder is the session store's answer, through a port it defines; it imports no session module.
+    expect(moduleImports(ASSETS, source).map(({ module }) => module)
+      .filter((module) => /Workshop(?:Session|NamedSession)|services\/workshop\//.test(module))).toEqual([]);
+    expect(source).not.toMatch(/['"`]sessions['"`]|\.json['"`]|\.lock['"`]/);
+    // Every name it builds is `<asset>.<ext>`, `<asset>.thumb.webp` or a staging name, inside the folder, but for the
+    // walk that checks no link stands between the workspace root and the folder (PR #449 P3-6): it joins only the
+    // segments of `path.relative(root, directory)`, so it names the folder's own ancestors and never a file.
+    expect([...source.matchAll(/path\.join\((.*)\);?$/gm)].map((match) => match[1].trim()).sort()).toEqual([
+      'directory, `${asset}.${WORKSHOP_IMAGE_FORMAT_TABLE[format].extension}`',
+      'directory, `${asset}.thumb.webp`',
+      'directory, `.staging-${this.mintStagingId()}`',
+      'current, segment'
+    ].sort());
+    expect(source).toMatch(/for \(const segment of path\.relative\(folder\.root, folder\.directory\)\.split\(path\.sep\)/);
   });
 });

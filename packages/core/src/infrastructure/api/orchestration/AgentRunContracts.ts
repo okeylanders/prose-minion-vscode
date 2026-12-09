@@ -3,6 +3,7 @@ import type {
   OpenRouterReasoningOptions,
   OpenRouterWebSearchTool
 } from '@providers/OpenRouterClient';
+import type { OpenRouterContentPart, OpenRouterUserContentParts } from '@providers/OpenRouterChatContracts';
 import type { InferenceCallEvidence, InferenceReplySource, InferenceRunModels, InferenceServiceTiers, ModelServiceTier, UrlCitation } from '@messages';
 
 /** The caller-selected capability surface available to one agent turn. */
@@ -314,6 +315,23 @@ export interface AgentRunOptions {
    * preflight measures against it too. Absent, the engine's own model.
    */
   readonly model?: string;
+  /**
+   * The parts each retained user message is sent as (ADR 2026-12-09 D7):
+   * handed to the client with the round's other completion options, and
+   * counted wherever the engine estimates a request (`extraTokens`). The
+   * engine names no feature and reads no part; the retained message stays a
+   * string. Absent, every message is sent as its text.
+   */
+  readonly userContent?: AgentUserContentResolver;
+}
+
+/** One part of a user message as a request sends it: text, or an image's bytes in base64. */
+export type AgentContentPart = OpenRouterContentPart;
+
+/** A run's owner's resolver of what its retained user messages are sent as. */
+export interface AgentUserContentResolver extends OpenRouterUserContentParts {
+  /** What a message's parts cost beyond its text, for the preflight and the estimates. */
+  extraTokens(content: string): number;
 }
 
 export interface InitialRunRequest {

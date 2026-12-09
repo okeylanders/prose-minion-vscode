@@ -176,6 +176,9 @@ export interface WorkshopRouteTestHarnessOptions {
   openSavedWorkshopSession?: import('@handlers/MessageHandlerContracts').WorkshopUiActions['openSavedWorkshopSession'];
   /** The window's watch on the sessions folder (ADR 2026-12-09 D2); absent by default, so a run never checks its file. */
   sessionFiles?: { register(room: import('@/application/services/workshop/sessionSync/WorkshopSessionFileWatch').WorkshopSessionFileWatchRoom): () => void };
+  /** The window's image files (ADR 2026-12-09 D5); absent by default, so every staged image reads as missing. */
+  imageAssets?: Partial<import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImageAssets>;
+  imageStagedFiles?: import('@/application/services/workshop/images/WorkshopImageStagedFiles').WorkshopImageStagedFiles;
   /** Members of a real coordinator to use in place of the mock's, when a test shares the aggregate with one. */
   persistence?: Partial<Pick<WorkshopSessionPersistenceCoordinator, 'openRoomInstance' | 'onRoomReplaced' | 'isSessionOperationPending'>>;
 }
@@ -450,7 +453,12 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     options.readModelPreferences,
     options.prepareModel,
     options.openSavedWorkshopSession,
-    options.sessionFiles
+    options.sessionFiles,
+    undefined,
+    options.imageAssets && {
+      assets: options.imageAssets as import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImageAssets,
+      stagedFiles: options.imageStagedFiles
+    }
   );
   const router = new MessageRouter();
   handler.registerRoutes(router);

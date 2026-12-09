@@ -1,9 +1,17 @@
 # Design notes: Attach Images to a Workshop Message (#78, slice D)
 
 **Date:** 2026-12-09
-**Status:** For Okey's approval. Slices 3 and 4 build against it once approved.
+**Status:** **Approved** (Okey, 2026-12-09). Slices 3 and 4 build against it and the ADR.
 **Design:** [design.html](design.html) (with [design.css](design.css): the proposed rules, then the mock's page).
 **Screenshots:** [screenshots/](screenshots/), `<theme>-<width>-<frame>.png`, at `deviceScaleFactor` 2.
+
+## Changed by the ADR (2026-12-09)
+
+**Approved** (Okey, 2026-12-09: "78 decisions approved": the design and the ADR's P1–P6). [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md) took these notes' leans, with two changes and two additions. Slices 3 and 4 follow the ADR.
+
+- **C18 changed, and frames 6 and 7 are redrawn.** A message of images alone already has a rule: the bubble says "Shared N attachments" (ADR D11, P14).
+- **Point 6 is reversed.** An image takes one of the message's 7 attachment slots, and at most 4 of them are images (ADR D2, P13). No frame changes: frame 3's four images and a file are five of the seven.
+- **Two refusals the frames don't show:** no project folder open, or several (ADR D5, P11), and a message addressed to an analysis tool (ADR D9, P12). Both draw as frame 4's line.
 
 ## How it was made
 
@@ -63,7 +71,7 @@ Each is mine to defend and Okey's to overrule.
 **Sent**
 
 - **C17. Thumbnails above the bubble, right-aligned, 96 px tall,** before the message's other attachment chips. Each is a button that opens the viewer. No caption; the tooltip and the accessible name carry format and size.
-- **C18. A message of images alone keeps its bubble,** with the host's muted line "Sent without a message." (the writer's side of "Replied without a message."). The bubble is where the time, reactions and Rewind live. The model is sent no invented words.
+- **C18. A message of images alone keeps its bubble,** with today's line for an attachment-only message, "Shared N attachments" (`workshopTurnForWebview`; images count in N). The bubble is where the time, reactions and Rewind live. The model is sent no invented words. *(Changed by the ADR, P14: this first read "Sent without a message.")*
 
 **The viewer**
 
@@ -107,7 +115,7 @@ Each is mine to defend and Okey's to overrule.
 | Viewer, sent | The image as it was sent with this message. |
 | Viewer, staged | The image that will go with your next message. |
 | Viewer, loading | Loading the image… |
-| Image-only bubble | Sent without a message. |
+| Image-only bubble | Shared 3 attachments (today's line; not new) |
 | To the model, text-only (I4) | An image the writer attached (PNG, 1200×800); this model can't see images. |
 | To the model, missing | An image the writer attached (PNG, 1200×800); its file is missing, so it can't be shown. |
 
@@ -122,13 +130,13 @@ The design assumes the first answer in each. Where the ADR chooses otherwise, th
 3. **How thumbnails reach the webview.** Assumed: by attachment id on request, held in memory, never in `setState` and never in the session file. Twenty `data:` thumbnails in every session-state post would be the wrong default.
 4. **How the full image reaches the viewer.** Assumed: a `data:` URL on request, by id, correlated, never persisted (the policy already allows `data:` images). The alternative is a webview URI with the assets folder in `localResourceRoots`, which puts a path in the webview.
 5. **Whether the webview learns which models see images.** C13's first layer, C15 and C26 need a per-model flag in `MODEL_DATA` (yes, no, unknown). Without it, those three go and the host's refusal at the send stands alone (frame 5's second and third rows).
-6. **What counts toward each bound.** Assumed: images have their own per-message bound (4) and take none of the 7 attachment slots; the conversation's 20 counts images in the ledger plus staged ones, so a Rewind lowers it and a Branch copies it.
+6. **What counts toward each bound.** *(Settled otherwise by the ADR, P13: an image takes one of the 7 slots, at most 4 images.)* Assumed here: images have their own per-message bound (4) and take none of the 7 attachment slots; the conversation's 20 counts images in the ledger plus staged ones, so a Rewind lowers it and a Branch copies it.
 7. **A missing image on later turns.** Assumed: a host line in its place, as I4 does for a text-only model, never a refused send (C25). Also when "missing" is learned: at open, or when a thumbnail is asked for.
 8. **GIFs.** What is sent (the first frame, or the file), whether the thumbnail and viewer animate, and how Q3's "keeping the original's format" holds for an animated one. Assumed for the design: a still thumbnail, and the label `GIF · 480×270`.
 9. **A paste that holds both text and an image** (a spreadsheet range, a web page). Assumed: text wins and the paste behaves as today; an image is staged only when the clipboard holds an image and no text.
 10. **Dropping in a VS Code webview.** Files from the system's file manager arrive as drop events. A drag from VS Code's own Explorer may need Shift held (VS Code's rule for dropping into a webview). Confirm in the Extension Development Host; if so, the help says it and C7 stands.
 11. **"Open in editor tab".** It opens the stored asset through `ShellService`, so the writer sees a path under `prose-minion/sessions/assets/`. Their own file, but say yes or no (C20). Without it the viewer has no zoom.
-12. **An image-only message.** What the retained user message holds (no invented words) and whether the bubble's "Sent without a message." matches what a file-only message draws today.
+12. **An image-only message.** What the retained user message holds (no invented words) and what the bubble says. *(Settled by the ADR, P14: an empty body, and today's "Shared N attachments".)*
 13. **Units.** The bound is 10 MiB; the words say "10 MB". Pick the unit the writer reads and round the same way everywhere.
 14. **Before the reply commits.** Thumbnails draw at once. Whether the viewer opens while `sentAttachmentsPending` holds, or says "Available after the reply" as the chips do.
 15. **The refusal line as a shared rule.** `.pm-ws-comp-attachment-line` could also carry Pasted text's refusal, which today is a capsule. Not required by this lane.

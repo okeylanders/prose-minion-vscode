@@ -13,6 +13,7 @@ import { WorkshopSessionService } from '@/application/services/workshop/Workshop
 import {
   buildWorkshopRoomCatchUp,
   formatWorkshopRoomTurn,
+  WorkshopRoomCatchUpFrame,
   WorkshopRoomFrameRenderOptions
 } from '@/application/services/workshop/WorkshopRoomFrameRenderer';
 import {
@@ -27,7 +28,7 @@ export interface WorkshopPreparedRoomDelivery {
   reader: WorkshopCapabilityPrincipal;
   startingOffset?: string;
   turns: WorkshopTurn[];
-  frame?: string;
+  frame?: WorkshopRoomCatchUpFrame;
   deliveredTurnIds: string[];
   deferredTurns: number;
   /** Classification of the complete eligible backlog, before runaway shaping. */

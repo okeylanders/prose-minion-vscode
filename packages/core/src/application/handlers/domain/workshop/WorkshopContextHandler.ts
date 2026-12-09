@@ -8,6 +8,7 @@ import {
 import type {
   WorkshopContextAttachmentInput,
   WorkshopContextFileRefreshInput,
+  WorkshopMessageAttachment,
   WorkshopMessageAttachmentInput
 } from '@/application/services/workshop/WorkshopSessionRecords';
 import {
@@ -97,6 +98,8 @@ type WorkshopContextEffects = Pick<
   runRoomOperation: (work: () => Promise<void>) => Promise<void>;
   /** The wizard's run settled and freed its slot: a session-file change noted during it is checked now (ADR 2026-12-09 D6). */
   afterRunSettled?: () => void;
+  /** A pill the writer removed: an unsent image may take its file with it (ADR 2026-12-09 P10). */
+  messageAttachmentRemoved?: (removed: WorkshopMessageAttachment) => void;
 };
 
 /**
@@ -647,6 +650,11 @@ export class WorkshopContextHandler {
     return this.messageAttachmentReads.pending(room);
   }
 
+  /** Another way in to the next message tracks its read here too (an image's stage, ADR 2026-12-09 D3). */
+  trackMessageAttachmentRead(room: number, read: Promise<string | undefined>): Promise<string | undefined> {
+    return this.messageAttachmentReads.track(room, read);
+  }
+
   /** What the reads ahead of a send came to; the send waits here before it collects its attachments. */
   settleMessageAttachmentReads(room: number): Promise<WorkshopMessageAttachmentReadsOutcome> {
     return this.messageAttachmentReads.settle(room);
@@ -799,6 +807,7 @@ export class WorkshopContextHandler {
     );
     this.effects.markDirty('message attachment removed');
     this.effects.postSessionState();
+    this.effects.messageAttachmentRemoved?.(removed);
   }
 
   async handleRunContextWizard(_message: WorkshopRunContextWizardMessage): Promise<void> {

@@ -9,6 +9,7 @@ import type {
 } from '../configuredResources';
 import type { WorkshopLightboxTileAttachmentMeta } from './lightboxTiles';
 import type { WorkshopSelectedTextAttachmentMeta } from './selectedText';
+import type { WorkshopImageAttachmentMeta } from './images';
 // The canonical configured-resource key (`ConfiguredResourceRef`) is stamped
 // during source resolution so model-requested reads can cite `{ group, path }`
 // instead of reconstructing a path (Sprint 12). It and the catalog shapes the
@@ -55,6 +56,8 @@ export interface WorkshopMessageAttachmentSnapshot {
   /** The editor's selection when the message was sent (ADR 2026-11-14 D13), rather than a file. */
   selectedText?: WorkshopSelectedTextAttachmentMeta;
   pastedText?: WorkshopPastedTextMeta;
+  /** An image the writer attached (ADR 2026-12-09 D1): a reference to the stored file, never its bytes. */
+  image?: WorkshopImageAttachmentMeta;
 }
 
 export interface WorkshopSentAttachmentRequest {

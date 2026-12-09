@@ -8,6 +8,8 @@
  * - the editor's selection (Selected Text, ADR 2026-11-14 D13) is its
  *   snapshot id (`selectedText`), durable the same way: one selection has one
  *   id, so the same selection cannot wait twice;
+ * - an image (ADR 2026-12-09 D1) is its stored file's digest (`image.asset`):
+ *   the same picture staged twice on one message is one pill;
  * - a configured resource is its group and path;
  * - any other file is its host-private source key (`sourceUri`), when it has
  *   one. A file restaged by Rewind has lost that key (it never leaves the
@@ -21,6 +23,7 @@
 
 import type {
   ConfiguredResourceRef,
+  WorkshopImageAttachmentMeta,
   WorkshopLightboxTileAttachmentMeta,
   WorkshopSelectedTextAttachmentMeta
 } from '@messages';
@@ -37,6 +40,7 @@ export interface WorkshopMessageAttachmentSource {
   configuredResource?: ConfiguredResourceRef;
   lightboxTile?: Pick<WorkshopLightboxTileAttachmentMeta, 'boardId' | 'tileId'>;
   selectedText?: Pick<WorkshopSelectedTextAttachmentMeta, 'snapshotId'>;
+  image?: Pick<WorkshopImageAttachmentMeta, 'asset'>;
 }
 
 /** The host-private duplicate key of a Selected Text attachment: its snapshot id. */
@@ -54,6 +58,9 @@ export function sameWorkshopMessageAttachmentSource(
   candidate: WorkshopMessageAttachmentSource,
   existing: WorkshopMessageAttachmentSource
 ): boolean {
+  if (candidate.image || existing.image) {
+    return candidate.image !== undefined && existing.image !== undefined && candidate.image.asset === existing.image.asset;
+  }
   if (candidate.pastedText || existing.pastedText) {
     return !!candidate.pastedText && !!existing.pastedText && candidate.id !== undefined && candidate.id === existing.id;
   }
