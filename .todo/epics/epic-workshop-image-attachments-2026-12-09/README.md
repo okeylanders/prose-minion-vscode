@@ -53,5 +53,8 @@
 | Slice 4 | The viewer: the text sheet itself, or its chrome | Its chrome: a separate `WorkshopImageViewer` on `WorkshopModalShell` with the sheet's head and foot classes, so the text sheet's modes stay as they were |
 | Slice 4 | Whether the viewer opens before the reply commits (design point 14) | It opens: the image is the stored file, read by the turn's reference, which is in the ledger once sent |
 | Slice 4 | How a bubble outside the snapshot window gets thumbnails | It asks for its own when it draws (`ensureThumbnails`); thumbnails are keyed by reference, staged or sent |
-| Slice 4 | Open in editor tab when the file is gone | The host's answer `opened: false` turns the viewer to the missing words; the path never reaches the webview or a log |
+| Slice 4 | Open in editor tab when the file is gone | The host's answer `opened: false` keeps the image and the button, with a status line ("The image couldn't be opened in an editor tab. Try again."); the path never reaches the webview or a log. (Was the missing words, which dropped the focus: PR #449 review P3-6) |
 | Slice 4 | `help/index.json` | Nothing new: the lane adds no command or setting; the section is `workshop#images-on-a-message` |
+| Review (#449) | The pixel bounds (P3-3) | `decodePixels` 50 million (a 48-megapixel phone photo fits) and `gifPixels` `longEdge` squared, about 2.5 million; words "Not attached. That image is over 50 megapixels, the most an image can be." and "Not attached. A GIF is sent as it is, and that one is over 2.5 megapixels, the most a GIF can be." |
+| Review (#449) | A paste of images on a locked composer (P3-6) | Said in the host's words for a busy room ("Not attached. Wait for the reply to finish, then attach the image again."), nothing staged |
+| Review (#449) | Which acknowledgement the image line takes (P3-6) | Only the one answering the send still pending: the room hook says so by submission id |

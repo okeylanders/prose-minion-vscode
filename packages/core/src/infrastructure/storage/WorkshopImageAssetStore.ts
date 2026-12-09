@@ -20,6 +20,10 @@
  *   folder (never a link), its size checked before it is read, its bytes
  *   hashing to its name, its leading bytes matching its format. Otherwise
  *   the answer is `missing` or `damaged`, never bytes.
+ * - **The folder is the project's own** (PR #449 P3-6): no symbolic link
+ *   stands between the workspace folder and it, checked before every read,
+ *   write and removal, so a linked `sessions/assets` (or a linked parent)
+ *   never sends one outside the project.
  * - **Removal** is the caller's decision (P10): only a pill removed before
  *   it was ever sent, whose stage created the file and which nothing else
  *   holds. A sent image is never deleted by Prose Minion.
@@ -57,7 +61,8 @@ export const WORKSHOP_IMAGE_ASSETS_FOLDER = 'assets';
 export type WorkshopImageAssetsUnavailableReason = 'no-workspace' | 'multi-root';
 
 export type WorkshopImageAssetsFolder =
-  | { available: true; directory: string }
+  /** `root` is the workspace folder `directory` lies under: no link may stand between them (PR #449 P3-6). */
+  | { available: true; directory: string; root: string }
   | { available: false; reason: WorkshopImageAssetsUnavailableReason };
 
 /** Where the assets folder is; `WorkshopSessionStore` answers, live. */
@@ -136,7 +141,14 @@ export class WorkshopImageAssetStore {
     const imagePath = this.imagePath(folder.directory, asset, input.format);
     const thumbnailPath = this.thumbnailPath(folder.directory, asset);
     try {
+      // Before the folder is made, and again once it is: nothing is created through a link.
+      if (!(await this.ownFolder(folder))) {
+        return this.refuseWrite(input, 'failed');
+      }
       await this.fileSystem.createDirectory(folder.directory);
+      if (!(await this.ownFolder(folder))) {
+        return this.refuseWrite(input, 'failed');
+      }
       const created = await this.commitImage(folder.directory, imagePath, asset, input);
       if (created === undefined) {
         return { ok: false, fault: 'failed' };
@@ -170,7 +182,8 @@ export class WorkshopImageAssetStore {
     } catch {
       return this.refusePick('unreadable');
     }
-    if (stat.type !== FileType.File) {
+    // The writer chose this file through the host's picker: a link to a file reads as that file (PR #449 P3-6).
+    if ((stat.type & ~FileType.SymbolicLink) !== FileType.File) {
       return this.refusePick('unreadable');
     }
     if (stat.size > limit) {
@@ -202,6 +215,9 @@ export class WorkshopImageAssetStore {
     }
     if (!isWorkshopImageAssetId(asset) || !isWorkshopImageFormat(format)) {
       return { ok: false, fault: 'missing' };
+    }
+    if (!(await this.ownFolder(folder))) {
+      return { ok: false, fault: 'damaged' };
     }
     const read = await this.readRegularFile(folder.directory, this.imagePath(folder.directory, asset, format), this.bounds.storedBytes);
     if (read === 'missing' || read === 'damaged') {
@@ -236,6 +252,9 @@ export class WorkshopImageAssetStore {
     if (!isWorkshopImageAssetId(asset)) {
       return { ok: false, fault: 'missing' };
     }
+    if (!(await this.ownFolder(folder))) {
+      return { ok: false, fault: 'damaged' };
+    }
     const read = await this.readRegularFile(folder.directory, this.thumbnailPath(folder.directory, asset), this.bounds.thumbnailBytes);
     if (read === 'missing' || read === 'damaged') {
       return { ok: false, fault: read };
@@ -256,6 +275,10 @@ export class WorkshopImageAssetStore {
     if (!isWorkshopImageAssetId(asset) || !isWorkshopImageFormat(format)) {
       return 'missing';
     }
+    if (!(await this.ownFolder(folder))) {
+      this.log.appendLine(`${LOG} An unsent image was not removed: its folder is not the project's own (format=${format})`);
+      return 'failed';
+    }
     const image = await this.deleteFile(this.imagePath(folder.directory, asset, format));
     const thumbnail = await this.deleteFile(this.thumbnailPath(folder.directory, asset));
     const outcome: WorkshopImageAssetRemoval = image === 'failed' || thumbnail === 'failed'
@@ -263,6 +286,30 @@ export class WorkshopImageAssetStore {
       : image === 'missing' ? 'missing' : 'removed';
     this.log.appendLine(`${LOG} Removed an unsent image (format=${format}, outcome=${outcome})`);
     return outcome;
+  }
+
+  /**
+   * Whether the folder is the project's own (PR #449 P3-6): inside its
+   * workspace folder, with no symbolic link on the way down from it. A
+   * segment not there yet holds no link; one that can't be read is not
+   * trusted.
+   */
+  private async ownFolder(folder: { directory: string; root: string }): Promise<boolean> {
+    if (!isPathWithinRoot(folder.root, folder.directory)) {
+      return false;
+    }
+    let current = folder.root;
+    for (const segment of path.relative(folder.root, folder.directory).split(path.sep).filter(Boolean)) {
+      current = path.join(current, segment);
+      try {
+        if (((await this.fileSystem.stat(current)).type & FileType.SymbolicLink) !== 0) {
+          return false;
+        }
+      } catch (error) {
+        return isConfirmedMissingPathError(error);
+      }
+    }
+    return true;
   }
 
   private imagePath(directory: string, asset: string, format: WorkshopImageFormat): string {
@@ -273,7 +320,7 @@ export class WorkshopImageAssetStore {
     return path.join(directory, `${asset}.thumb.webp`);
   }
 
-  private refuseWrite(input: WorkshopImageAssetWrite, fault: 'unreadable' | 'too-large'): WorkshopImageAssetWriteResult {
+  private refuseWrite(input: WorkshopImageAssetWrite, fault: 'unreadable' | 'too-large' | 'failed'): WorkshopImageAssetWriteResult {
     this.log.appendLine(`${LOG} An image was refused (format=${String(input.format)}, bytes=${input.bytes.length}, fault=${fault})`);
     return { ok: false, fault };
   }

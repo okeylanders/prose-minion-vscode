@@ -56,6 +56,7 @@ import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
 import { projectContextSource } from '@orchestration/ContextSourceRecord';
 import { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
+import type { WorkshopMessageAttachment } from '@/application/services/workshop/WorkshopSessionRecords';
 import { cloneWorkshopImageMeta } from '@/application/services/workshop/WorkshopImageAttachment';
 import { workshopImageContentResolver, type WorkshopRoomImage } from '@/application/services/workshop/images/WorkshopImageContentParts';
 import {
@@ -109,7 +110,8 @@ import {
   buildWorkshopThreadArtifactFrame,
   buildWorkshopTodoEvidence,
   describeWorkshopPendingHostUpdates,
-  type WorkshopGuestJoinInput
+  type WorkshopGuestJoinInput,
+  type WorkshopRoomCatchUpFrame
 } from '@/application/services/workshop/WorkshopPromptBuilder';
 import {
   completeWorkshopRun,
@@ -239,7 +241,7 @@ interface WorkshopTargetTurnInput {
   editOfferRequest?: WorkshopDirectedRun['editOfferRequest'];
   /** A host-directed run: it carries no reaction invite (ADR 2026-11-10 addendum; ADR 2026-11-20 D18). */
   directed?: boolean;
-  roomCatchUp?: string;
+  roomCatchUp?: WorkshopRoomCatchUpFrame;
   hasConversationalCatchUp: boolean;
   todoEvidence?: WorkshopTodoEvidenceFrame;
   hostUpdateFrame?: string;
@@ -286,6 +288,11 @@ export const isWorkshopHostReturnShortcut = (text: string, personaLabel: string)
     `^(?:hey|hi|hello)(?:\\s+|,\\s*)${escapeRegExp(personaLabel)}(?:\\b|(?=\\s*[,!:?—-]))`,
     'i'
   ).test(text.trim());
+
+/** A send's staged images, from the attachments it captured (PR #449 P3-5). */
+function stagedRoomImages(attachments: readonly WorkshopMessageAttachment[]): WorkshopRoomImage[] {
+  return attachments.flatMap((attachment) => attachment.image ? [{ artifactId: attachment.id, image: attachment.image }] : []);
+}
 
 export class WorkshopRoomHandler {
   /** The single in-flight run — at most one; a new run preempts it. */
@@ -1487,7 +1494,7 @@ export class WorkshopRoomHandler {
     const retry = directedRun?.trailerRetry;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
       [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model?.model,
-      model && this.imageContentFor(model.model, carriesStaged)));
+      model && this.imageContentFor(model.model, stagedRoomImages(messageAttachments))));
     if (delivery && resultsFrame === undefined) {
       // Not even its summary fits: nothing is recorded or sent, and the results stay with their card (PR #296 F4).
       return { committed: false, refusalReason: 'results-do-not-fit' };
@@ -1557,7 +1564,7 @@ export class WorkshopRoomHandler {
       reactions: reactionPlan?.frame, behavior: conversationId ? personaBehaviorFrames : undefined });
     // The pictures this message sends (ADR 2026-12-09 D7): their estimate, under its own piece.
     if (contextTally && model) {
-      contextTally.addTokens('room.images', this.imageContentFor(model.model, carriesStaged).extraTokens(modelMessage));
+      contextTally.addTokens('room.images', this.imageContentFor(model.model, stagedRoomImages(messageAttachments)).extraTokens(modelMessage));
     }
     if (roomReader && reactionPlan) {
       stageWorkshopReactionDelivery(this.session, requestId, roomReader, reactionPlan, this.logLine);
@@ -2092,14 +2099,17 @@ export class WorkshopRoomHandler {
       this.sendError(source, 'Choose a Workshop model before sending.');
       return undefined;
     }
+    // A send's images as it captures its attachments, in the same synchronous stretch (PR #449 P3-5): the
+    // resolver reads them at dispatch, after an await, and a pill removed meanwhile still goes as its picture.
+    const staged = carriesStaged ? stagedRoomImages(this.session.collectMessageAttachments()) : [];
     return workshopPersonaAdmission(modelId, pin !== undefined, pin ?? saved, this.prepareModel?.(modelId),
-      (admitted) => this.imageContentFor(admitted, carriesStaged));
+      (admitted) => this.imageContentFor(admitted, staged));
   }
 
   /** What a persona run's messages are sent as for `model` (ADR 2026-12-09 D7): each image marker as the picture or a line. */
-  private imageContentFor(model: string, carriesStaged = false): AgentUserContentResolver {
+  private imageContentFor(model: string, staged: readonly WorkshopRoomImage[] = []): AgentUserContentResolver {
     return workshopImageContentResolver({
-      images: () => this.roomImagesForRun(carriesStaged),
+      images: () => this.roomImagesForRun(staged),
       ...(this.images && { readImage: (asset, format) => this.images!.assets.read(asset, format) }),
       log: this.outputChannel
     }, OpenRouterModels.getCachedSeesImages(model));
@@ -2107,19 +2117,12 @@ export class WorkshopRoomHandler {
 
   /**
    * Every image a run's markers may name, oldest first: the room's sent images, then, for a send that carries the
-   * staged attachments, those images, whose artifacts are recorded only once its run completes (ADR 2026-12-09 D6).
-   * A run that carries none never counts them against the request's bytes.
+   * staged attachments, those images as the send captured them, whose artifacts are recorded only once its run
+   * completes (ADR 2026-12-09 D6; PR #449 P3-5). A run that carries none never counts them against the request's bytes.
    */
-  private roomImagesForRun(carriesStaged: boolean): WorkshopRoomImage[] {
+  private roomImagesForRun(staged: readonly WorkshopRoomImage[]): WorkshopRoomImage[] {
     const sent = this.session.readRoomImageArtifacts();
-    if (!carriesStaged) {
-      return sent;
-    }
-    const staged = this.session.collectMessageAttachments()
-      .flatMap((attachment) => attachment.image && !sent.some((image) => image.artifactId === attachment.id)
-        ? [{ artifactId: attachment.id, image: attachment.image }]
-        : []);
-    return [...sent, ...staged];
+    return [...sent, ...staged.filter((image) => !sent.some((recorded) => recorded.artifactId === image.artifactId))];
   }
 
   /** The images staged for the next send (ADR 2026-12-09 D1). */

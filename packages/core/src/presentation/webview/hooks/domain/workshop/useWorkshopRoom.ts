@@ -262,7 +262,8 @@ export interface WorkshopRoomActions {
   /** `selectedText`: the snapshot the composer's live Selected Text pill showed and the room it was drawn in, when it rides this send. */
   submissionPending: boolean;
   sendMessage: (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number, onSubmitted?: (id: string, roomRevision: number) => void) => boolean;
-  handleSendAcknowledged: (message: WorkshopSendAcknowledgedMessage) => void;
+  /** True when it answers the send still pending: the only answer a line under the composer may take (PR #449 P3-6). */
+  handleSendAcknowledged: (message: WorkshopSendAcknowledgedMessage) => boolean;
   seedComposerDraft: (text: string, keepDraft?: boolean) => void;
   selectPersona: (personaId: WorkshopPersonaId) => void;
   inviteGuest: (personaId: WorkshopPersonaId, openingMessage: string) => void;
@@ -660,16 +661,18 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const handleSendAcknowledged = React.useCallback(({ payload }: WorkshopSendAcknowledgedMessage) => {
     const submission = submittedDrafts.current.get(payload.submissionId);
     if (!submission || payload.roomRevision !== submission.room) {
-      return;
+      return false;
     }
     submittedDrafts.current.delete(payload.submissionId);
-    if (activeSubmissionId.current === payload.submissionId) {
+    const pending = activeSubmissionId.current === payload.submissionId;
+    if (pending) {
       activeSubmissionId.current = undefined;
       setSubmissionPending(false);
     }
     if (!payload.accepted && submission.text) {
       seedComposerDraft(submission.text, true);
     }
+    return pending;
   }, [seedComposerDraft]);
 
   const selectPersona = React.useCallback(

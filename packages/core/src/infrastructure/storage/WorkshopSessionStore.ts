@@ -630,7 +630,7 @@ export class WorkshopSessionStore {
   imageAssetsFolder(): WorkshopImageAssetsFolder {
     const paths = this.availability();
     return paths.available
-      ? { available: true, directory: path.join(paths.sessionsDirectory, WORKSHOP_IMAGE_ASSETS_FOLDER) }
+      ? { available: true, directory: path.join(paths.sessionsDirectory, WORKSHOP_IMAGE_ASSETS_FOLDER), root: paths.rootPath }
       : { available: false, reason: paths.reason };
   }
 

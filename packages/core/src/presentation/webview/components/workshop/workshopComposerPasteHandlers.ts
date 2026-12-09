@@ -13,14 +13,17 @@ export function workshopComposerPasteHandlers(
   textareaRef: React.RefObject<HTMLTextAreaElement>,
   applyEdit: (edit: { text: string; caret: number }) => void,
   enabled: boolean,
-  addImages?: (files: File[]) => void
+  images?: { add: (files: File[]) => void; refuseLocked: (count: number) => void }
 ) {
   const paste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const images = addImages ? workshopPastedImageFiles(event.clipboardData) : [];
-    if (images.length > 0) {
+    const files = images ? workshopPastedImageFiles(event.clipboardData) : [];
+    if (files.length > 0) {
       event.preventDefault();
+      // A locked composer says why it took nothing, never drops the paste silently (PR #449 P3-6).
       if (enabled) {
-        addImages?.(images);
+        images?.add(files);
+      } else {
+        images?.refuseLocked(files.length);
       }
       return;
     }

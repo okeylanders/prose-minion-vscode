@@ -26,7 +26,7 @@ import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { workshopImageIntakeWords } from '@shared/constants/workshopImageWords';
 import { workshopImageAdmission } from '@shared/utils/workshopImageAdmission';
-import { checkWorkshopImageFile } from '@utils/workshop/workshopImageIntake';
+import { checkWorkshopImageBytes, checkWorkshopImageFile } from '@utils/workshop/workshopImageIntake';
 import { browserWorkshopImagePixels, type WorkshopImagePixels } from '@utils/workshop/workshopImagePixels';
 import {
   MessageType,
@@ -59,6 +59,8 @@ export interface WorkshopImagesState {
 
 export interface WorkshopImagesActions {
   addFiles: (files: readonly File[]) => void;
+  /** A paste of images while the composer is locked: said in the host's own words for a busy room, nothing staged (PR #449 P3-6). */
+  refuseLocked: (count: number) => void;
   /** A sent image's bubble asks for its thumbnails; each is asked for once a room. */
   ensureThumbnails: (refs: readonly WorkshopImageRef[]) => void;
   pick: () => void;
@@ -141,7 +143,7 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
       for (const file of admitted) {
         const checked = file instanceof Blob
           ? await checkWorkshopImageFile(file, PROMPT_BUDGETS.workshopImages.intakeBytes)
-          : { ok: true as const, ...file };
+          : checkWorkshopImageBytes(file.bytes, file.format);
         if (!checked.ok) {
           add(refused, checked.reason);
           tooLargeBytes = checked.bytes ?? tooLargeBytes;
@@ -155,7 +157,10 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
         }
       }
     } finally {
-      setAdding((count) => Math.max(0, count - admitted.length));
+      // A room replaced meanwhile reset the count to its own; this gesture's share left with the old room (PR #449 P3-4).
+      if (room.current.revision === revision) {
+        setAdding((count) => Math.max(0, count - admitted.length));
+      }
     }
     if (room.current.revision !== revision) {
       return;
@@ -277,9 +282,15 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
 
   const dismissLine = React.useCallback(() => setLine(undefined), []);
 
+  const refuseLocked = React.useCallback((count: number) => {
+    const refused: WorkshopImageRefusalCounts = {};
+    add(refused, 'room-busy', count);
+    say(count, refused);
+  }, [say]);
+
   return {
     adding, line, thumbnails, sentImages,
-    addFiles, ensureThumbnails, pick, dismissLine,
+    addFiles, ensureThumbnails, pick, dismissLine, refuseLocked,
     handleSessionState, handlePrepare, handleResult, handleThumbnails, handleSendAcknowledged,
     persistedState: {}
   };
@@ -287,4 +298,4 @@ export function useWorkshopImages(options: { pixels?: WorkshopImagePixels } = {}
 
 /** What the composer reads and does with images. */
 export type WorkshopComposerImages = Pick<UseWorkshopImagesReturn,
-  'adding' | 'line' | 'thumbnails' | 'sentImages' | 'addFiles' | 'pick' | 'dismissLine'>;
+  'adding' | 'line' | 'thumbnails' | 'sentImages' | 'addFiles' | 'pick' | 'dismissLine' | 'refuseLocked'>;

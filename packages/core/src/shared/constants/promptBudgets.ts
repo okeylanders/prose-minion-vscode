@@ -377,6 +377,11 @@ export interface PromptBudgets {
    * image within it (P15, measured: 2,195 tokens billed for 1568×1045).
    * `requestBytes` bounds the images one request carries, as base64; the
    * newest images within it are sent and older ones as a host line (P15).
+   * `decodePixels` bounds a picture's width × height, read from its header
+   * before anything decodes it (PR #449 P3-3): a small, highly compressible
+   * file can name a size that would take gigabytes to decode. A 48-megapixel
+   * phone photo fits. `gifPixels` bounds a GIF, which is stored and sent as
+   * given: no more pixels than a still scaled to `longEdge` square.
    */
   readonly workshopImages: Readonly<{
     intakeBytes: number;
@@ -388,6 +393,8 @@ export interface PromptBudgets {
     thumbnailBytes: number;
     tokensPerImage: number;
     requestBytes: number;
+    decodePixels: number;
+    gifPixels: number;
   }>;
   readonly workshopSelectedText: Readonly<{
     words: number;
@@ -1225,7 +1232,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     thumbnailEdge: 256,
     thumbnailBytes: 32 * 1024,
     tokensPerImage: 3_300,
-    requestBytes: 32 * 1024 * 1024
+    requestBytes: 32 * 1024 * 1024,
+    decodePixels: 50_000_000,
+    gifPixels: 1_568 * 1_568
   },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
   workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },

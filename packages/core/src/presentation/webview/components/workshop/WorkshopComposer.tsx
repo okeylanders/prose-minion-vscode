@@ -225,7 +225,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   const canSend = canMessage && !submissionPending && !pastedText?.mutating() && !images?.adding
     && (trimmed.length > 0 || messageAttachments.length > 0 || !!liveSelection);
 
-  const { paste, insertPaste } = workshopComposerPasteHandlers(pastedText, textareaRef, applyComposerEdit, canMessage && sessionReady, images?.addFiles);
+  const { paste, insertPaste } = workshopComposerPasteHandlers(pastedText, textareaRef, applyComposerEdit, canMessage && sessionReady,
+    images && { add: images.addFiles, refuseLocked: images.refuseLocked });
   const drop = useWorkshopComposerImageDrop(images?.addFiles, canMessage && sessionReady);
   const removeAttachment = (id: string) => {
     images?.dismissLine();
@@ -464,7 +465,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
               // Off for a model that can't see the images, but focusable and described by its line (C13).
               disabled={!canSend && !blind}
               aria-disabled={blind ? true : undefined}
-              aria-describedby={blind && !images?.line ? blindLineId : undefined}
+              aria-describedby={blind ? blindLineId : undefined}
               title={
                 hasConversation
                   ? `Continue with ${recipientLabel}`

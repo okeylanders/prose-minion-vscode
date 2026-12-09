@@ -167,6 +167,20 @@ describe('WorkshopImageViewer', () => {
     expect(within(dialog).queryByRole('button', { name: 'Previous image' })).toBeNull();
   });
 
+  it('keeps the image and the button that has the focus when Open in editor tab could not open it (PR #449 P3-6)', () => {
+    const shown = { images: two.slice(0, 1), index: 0, origin: 'sent' as const, content: { dataUrl: 'data:image/png;base64,AAAA' } };
+    const { rerender } = render(<WorkshopImageViewer viewer={controls(shown)} />);
+    const open = screen.getByRole('button', { name: /Open in editor tab/ });
+    open.focus();
+    rerender(<WorkshopImageViewer viewer={controls({ ...shown, openFailed: true })} />);
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('img')).toBeTruthy();
+    expect(within(dialog).getByText('The image as it was sent with this message.')).toBeTruthy();
+    expect(within(dialog).getByRole('status').textContent).toContain('The image couldn’t be opened in an editor tab. Try again.');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: /Open in editor tab/ }));
+  });
+
   it('names a staged image as the message\'s, and draws nothing from anything but a raster data URL', () => {
     render(<WorkshopImageViewer viewer={controls({ images: two.slice(0, 1), index: 0, origin: 'staged', content: { dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' } })} />);
     const dialog = screen.getByRole('dialog');

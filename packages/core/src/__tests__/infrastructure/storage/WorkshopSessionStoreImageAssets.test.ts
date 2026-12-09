@@ -24,7 +24,7 @@ function storeWith(folders: Array<{ name: string; path: string }>) {
 describe('the image assets folder (ADR 2026-12-09 D5)', () => {
   it('is `assets` inside the sessions folder, and none without exactly one workspace folder (P11)', () => {
     expect(storeWith([{ name: 'novel', path: HARNESS_ROOT }]).store.imageAssetsFolder())
-      .toEqual({ available: true, directory: path.join(HARNESS_ROOT, 'prose-minion', 'sessions', 'assets') });
+      .toEqual({ available: true, directory: path.join(HARNESS_ROOT, 'prose-minion', 'sessions', 'assets'), root: HARNESS_ROOT });
     expect(storeWith([]).store.imageAssetsFolder()).toEqual({ available: false, reason: 'no-workspace' });
     expect(storeWith([{ name: 'a', path: '/a' }, { name: 'b', path: '/b' }]).store.imageAssetsFolder())
       .toEqual({ available: false, reason: 'multi-root' });

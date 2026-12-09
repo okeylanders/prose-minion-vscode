@@ -19,7 +19,7 @@ const IMAGE = pngBytes(1200, 800);
 
 async function storeWithImage() {
   const fs = new MemoryFileSystem();
-  const store = new WorkshopImageAssetStore(fs, { imageAssetsFolder: () => ({ available: true, directory: FOLDER }) },
+  const store = new WorkshopImageAssetStore(fs, { imageAssetsFolder: () => ({ available: true, directory: FOLDER, root: '/workspace/alice' }) },
     { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() });
   const written = await store.write({ format: 'png', bytes: IMAGE, thumbnail: webpBytes(256, 171) });
   if (!written.ok) { throw new Error(written.fault); }
@@ -148,6 +148,24 @@ describe('the picture riding this send (ADR 2026-12-09 D6, D7)', () => {
   });
 });
 
+describe('the images a send captured (PR #449 P3-5)', () => {
+  it('sends a pill removed while the send was prepared as its picture, never an unknown reference', async () => {
+    await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
+    const h = await room();
+    let during: readonly { type: string; text?: string }[] | undefined;
+    const reply = h.service.startWorkshopPersonaConversation.getMockImplementation();
+    h.service.startWorkshopPersonaConversation.mockImplementationOnce(async (input, options) => {
+      // The writer's × lands after the send captured its attachments and before the resolver first reads.
+      h.session.removeMessageAttachment(h.attachmentId);
+      during = await options.userContent!.parts(input.message);
+      return reply!(input, options);
+    });
+    await h.send();
+    expect(during!.filter((part) => part.type === 'image')).toHaveLength(1);
+    expect(during!.some((part) => part.text?.includes('can\'t be shown'))).toBe(false);
+  });
+});
+
 describe('a run that carries no staged attachments (ADR 2026-12-09 P15)', () => {
   it('never counts the staged images, so they take nothing from the request\'s bytes', async () => {
     await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
@@ -186,5 +204,55 @@ describe('every run over a persona\'s conversation carries the resolver (ADR 202
     expect([h.service.startWorkshopPersonaConversation.mock.calls.length, h.service.startWorkshopGuestConversation.mock.calls.length, options.length]).toEqual([1, 1, 5]);
     expect(options.every((streaming) => typeof streaming?.userContent?.parts === 'function')).toBe(true);
     expect(h.service.analyzeProse.mock.calls.every((call) => !JSON.stringify(call).includes('userContent'))).toBe(true);
+  });
+});
+
+describe('an image reaches the other participant through room catch-up (PR #449 P2-3)', () => {
+  const invite = (h: Awaited<ReturnType<typeof room>>) => h.router.route({ type: MessageType.WORKSHOP_INVITE_GUEST, source: 'webview.workshop', timestamp: 1,
+    payload: { personaId: 'margot', openingMessage: 'Margot, join us.' } } as never);
+  /** Every persona run's message and resolver, in order. */
+  const runs = (h: Awaited<ReturnType<typeof room>>) => [
+    ...h.service.startWorkshopPersonaConversation.mock.calls.map(([input, streaming]) => ({ message: input.message as string, streaming })),
+    ...h.service.startWorkshopGuestConversation.mock.calls.map(([input, streaming]) => ({ message: (input as { message: string }).message, streaming })),
+    ...h.service.continueConversation.mock.calls.map(([, message, streaming]) => ({ message: message as string, streaming }))
+  ];
+
+  /** The run that asked `ask`, its catch-up, and the parts its resolver sends. */
+  const catchUpRun = async (h: Awaited<ReturnType<typeof room>>, ask: string) => {
+    const run = runs(h).find(({ message }) => message.includes(ask) && message.includes('<workshop-room-catch-up>'));
+    expect(run).toBeDefined();
+    const catchUp = run!.message.slice(run!.message.indexOf('<workshop-room-catch-up>'), run!.message.indexOf('</workshop-room-catch-up>'));
+    return { catchUp, parts: (await run!.streaming!.userContent!.parts(run!.message))! };
+  };
+
+  it('shows the host the picture the writer showed a guest', async () => {
+    await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
+    const h = await room();
+    await invite(h);
+    h.session.setChatTarget({ kind: 'personaGuest', personaId: 'margot' });
+    await h.send('Margot, look at the map.');
+    h.session.setChatTarget({ kind: 'host' });
+    await h.send('Jill, and you?');
+    const { catchUp, parts } = await catchUpRun(h, 'Jill, and you?');
+    expect(catchUp).toContain(`<workshop-image ref="${h.attachmentId}"/>`);
+    expect(catchUp).not.toContain('&lt;workshop-image');
+    expect(parts.filter((part) => part.type === 'image')).toEqual([
+      { type: 'image', mediaType: 'image/png', base64: Buffer.from(IMAGE).toString('base64') }
+    ]);
+  });
+
+  it('shows a joined guest the picture the writer showed the host', async () => {
+    await seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true });
+    const h = await room();
+    await invite(h);
+    // The invite turns the composer to the guest; the writer turns it back.
+    h.session.setChatTarget({ kind: 'host' });
+    await h.send('Jill, look at the map.');
+    h.session.setChatTarget({ kind: 'personaGuest', personaId: 'margot' });
+    await h.send('Margot, and you?');
+    const { catchUp, parts } = await catchUpRun(h, 'Margot, and you?');
+    expect(catchUp).toContain(`<workshop-image ref="${h.attachmentId}"/>`);
+    expect(catchUp).not.toContain('&lt;workshop-image');
+    expect(parts.filter((part) => part.type === 'image')).toHaveLength(1);
   });
 });

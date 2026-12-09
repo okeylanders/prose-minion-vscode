@@ -1518,6 +1518,12 @@ image files beside the sessions, or the `image` attachment kind:
   written only by `buildWorkshopThreadArtifactFrame`. `workshop-image` is in
   `RESERVED_PERSONA_FRAME`, so no writer, file or model text can write or
   close one. The marker names the artifact, never the file.
+  - **A room catch-up embeds as the renderer wrote it** (PR #449 P2-3).
+    `buildWorkshopRoomCatchUp` returns a `WorkshopRoomCatchUpFrame` (a
+    branded string): every quoted turn neutralized where it was written, every
+    artifact frame the host's. The host's and the guest's builders take only
+    that type and add no second pass, which would encode the host's own
+    marker; a raw string does not compile there.
 - **The files** (`WorkshopImageAssetStore`, built once in `extension.ts`, in
   `CoreServices.workshopImageAssets`) live in `prose-minion/sessions/assets/`,
   content-addressed: `<sha256>.<ext>` and `<sha256>.thumb.webp`. Its folder
@@ -1534,12 +1540,22 @@ image files beside the sessions, or the `image` attachment kind:
     was ever sent, whose stage created the file and which nothing else in the
     window holds, takes its file with it.
   - **Without exactly one workspace folder there is no folder** (P11).
+  - **The folder is the project's own** (PR #449 P3-6): the folder answer
+    carries its workspace `root`, and every read, write and removal first
+    checks that no symbolic link stands between the root and
+    `sessions/assets`.
   - **Asset files are not session files:** no named-session lock, and a
     watcher or listing of sessions passes over `assets/`.
 - **The host trusts nothing it is handed** (`shared/utils/workshopImageHeader.ts`,
   pure): leading bytes prove the format; the header's size equals the claim;
-  the long edge is within `longEdge` (a GIF aside); a thumbnail is WebP within
-  its bounds.
+  the long edge is within `longEdge` (a GIF aside, held to `gifPixels`
+  instead); a thumbnail is WebP within its bounds.
+- **Pixels are bounded from the header, before anything decodes**
+  (`workshopImagePixelFault`, PR #449 P3-3): `decodePixels` for a picture the
+  canvas will decode, `gifPixels` for a GIF, which is sent as given. The
+  webview checks a file's and a picked file's bytes, and the pixel port checks
+  again before `createImageBitmap`; refused as `too-many-pixels` or
+  `gif-too-many-pixels`.
 - **The engine has a seam, never a branch** (D7).
   `AgentRunOptions.userContent` (`AgentUserContentResolver`: `parts` and
   `extraTokens`) goes to the client with the round's options; the engine adds
@@ -1576,7 +1592,13 @@ image files beside the sessions, or the `image` attachment kind:
 - **One request carries at most `requestBytes` of images** (P15, measured):
   the newest first, by base64 size, over the room's sent and staged images;
   an older one past it is sent as a host line. A run's set is read once, at
-  its first use, so every round agrees.
+  its first use, so every round agrees. A file whose size is not its
+  reference's `bytes` goes as D8's missing line, so the budget counted what
+  is sent (PR #449 P3-6).
+  - **A send's staged images are the ones it captured** (PR #449 P3-5):
+    `stagedRoomImages` from the attachments the send collected, taken in the
+    same synchronous stretch, never a live read at dispatch; a pill removed
+    meanwhile still goes as its picture.
 - **Three ways in, one stage** (D3, slice 3). Attach image… (the `+` menu's
   second item), a paste of image files with no non-empty `text/plain` (P6),
   or a drop anywhere on the composer hand files to `useWorkshopImages`.
@@ -1614,11 +1636,19 @@ image files beside the sessions, or the `image` attachment kind:
     answered as `data:image/webp` URLs or `missing`. The webview holds them
     in memory, never in `setState`.
 - **A removed pill's file** (P10). `WorkshopImageStagedFiles` (one per
-  window, built in `extension.ts`, in `CoreServices`) records the files this
-  window's stages created and each open room's holdings; the room handler
-  marks a send's images sent at dispatch, before any reply. Only a file
-  created here, never sent and held by no open room is removed, after the
-  context handler's removal (`messageAttachmentRemoved`).
+  window, built in `extension.ts`, in `CoreServices`) records each open
+  room's holdings and every image sent; the room handler marks a send's
+  images sent at dispatch, before any reply.
+  - **A created file belongs to the stage that created it** (PR #449 P2-1):
+    the stage takes a claim (`noteCreated`), the handler keeps it by pending
+    attachment id and room revision, and only that pill's removal presents
+    it. A stage that found the file already there takes none.
+  - **A claim ends when its pill leaves the room any other way:** a room
+    replaced (its revision moved) or closed (`dispose`) keeps its unsent pill
+    in a saved session, so its file is no one's to delete.
+  - Only a claimed file, never sent and held by no open room, is removed,
+    after the context handler's removal (`messageAttachmentRemoved`); a stage
+    refused for any reason, slots included, takes its new file with it.
 - **The webview is told which models see images** (D9, P1):
   `ModelOption.seesImages` (`ConfigurationHandler`, from
   `OpenRouterModels.seesImagesOf`) badges the model browser's cards, and

@@ -237,6 +237,18 @@ The design decides the look; these are the rules under it.
 - **Typed arrays over `postMessage`** (D3): confirmed in the Development Host in slice 3. The fallback is base64 in the same message, at a third more bytes.
 - **A drag from VS Code's Explorer** may need Shift held. A live-pass check; help says what is found.
 
+## Amendment 2026-12-09: the release review (PR #449)
+
+The release review held the four security asks and found three things the decisions above left open. Each is settled here; the smaller fixes are in the PR, and three items are tech debt.
+
+- **P10's "created here" is per stage, not per window** (review P2-1). A pill removed before it was sent takes its file only when *its own stage*, in the room it was staged in, created the file. The window's record keeps a claim per stage; the room's image handler keeps it by pending attachment id and room revision. A claim ends when its pill leaves the room any way but a removal: New, Open, a restore or a reload (the room revision moves), or the tab closing. That room's unsent pill lives on in a saved session, so its file is no one's to delete. Before, a window-wide record let a second room's removal of the same picture delete a file a closed room's saved pill still named.
+- **A room catch-up is embedded as the renderer wrote it** (review P2-3, D6). The catch-up neutralizes each quoted turn where it renders it, and its artifact frames are the host's. The prompt builders' second pass over the whole frame encoded the host's own `<workshop-image>` marker, so a picture shown to one participant reached the other as escaped text. The frame is now a branded type (`WorkshopRoomCatchUpFrame`) that only the renderer makes, and the builders embed it as is.
+- **Pixels are bounded before anything decodes** (review P3-3, D2, D4, P9). Two keys join D2: `decodePixels` (50 million), the most a picture may hold for the canvas to decode, read from its header, so a small, highly compressible file can't ask for gigabytes; and `gifPixels` (`longEdge` squared), the most a GIF may hold, since a GIF is stored and sent as given. Both refuse at the door in their own words (`too-many-pixels`, `gif-too-many-pixels`), and the host holds a staged GIF to `gifPixels` too.
+- **A send's images are the ones it captured** (review P3-5, D7). The run's resolver reads the staged images the send collected with its attachments, not the pending list at dispatch, so a pill removed while the send is prepared still goes as its picture.
+- **The assets folder is the project's own** (review P3-6, D5). The folder answer carries its workspace root, and no read, write or removal goes through a symbolic link between the root and `sessions/assets`.
+
+Tech debt, deliberately: a thumbnail tied to its image by name only ([note](../../.todo/tech-debt/2026-12-09-workshop-image-thumbnail-tied-by-name.md)); a file removed between the send's check and dispatch going as D8's line ([note](../../.todo/tech-debt/2026-12-09-workshop-image-file-gone-before-dispatch.md)); and **Choose a model…** opening the header's picker through a DOM query ([note](../../.todo/tech-debt/2026-12-09-workshop-choose-a-model-dom-query.md)).
+
 ## Alternatives rejected
 
 - **Base64 in the session file.** A third larger than the image, in every checkpoint, past the store's bounded reads, and through search, diff and fixtures.

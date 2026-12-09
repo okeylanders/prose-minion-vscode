@@ -78,6 +78,13 @@ describe('useWorkshopImages', () => {
     expect(result.current.line).toEqual({ text: 'Not attached. A message can carry 4 images. Remove one to attach another.' });
   });
 
+  it('says a paste the locked composer could not take in the host\'s words for a busy room (PR #449 P3-6)', () => {
+    const { result } = mount();
+    act(() => result.current.refuseLocked(1));
+    expect(result.current.line).toEqual({ text: 'Not attached. Wait for the reply to finish, then attach the image again.' });
+    expect(posts(MessageType.WORKSHOP_STAGE_IMAGE)).toEqual([]);
+  });
+
   it('says a too-large file\'s size, read from the file before anything else', async () => {
     const { result } = mount();
     const huge = new File([new Uint8Array(11 * 1024 * 1024)], 'huge.png', { type: 'image/png' });
@@ -145,6 +152,31 @@ describe('useWorkshopImages', () => {
     expect(result.current.line).toMatchObject({ chooseModel: true });
     act(() => result.current.handleSendAcknowledged(ack({ submissionId: 's-2', roomRevision: 3, accepted: true })));
     expect(result.current.line).toBeUndefined();
+  });
+
+  it('keeps a new room\'s images in its count when an old room\'s preparation ends late (PR #449 P3-4)', async () => {
+    let finish!: () => void;
+    const held: WorkshopImagePixels = {
+      prepare: jest.fn(async (bytes, format) => {
+        if (!finish) {
+          await new Promise<void>((resolve) => { finish = resolve; });
+        }
+        return pixels.prepare(bytes, format);
+      })
+    };
+    const hook = renderHook(() => useWorkshopImages({ pixels: held }));
+    act(() => hook.result.current.handleSessionState(state(3)));
+    act(() => hook.result.current.addFiles([png(1)]));
+    await waitFor(() => expect(held.prepare).toHaveBeenCalledTimes(1));
+    // New, Open or a reload: the room changes while the old gesture still prepares.
+    act(() => hook.result.current.handleSessionState(state(4)));
+    act(() => hook.result.current.addFiles([png(2)]));
+    await waitFor(() => expect(posts(MessageType.WORKSHOP_STAGE_IMAGE)).toHaveLength(1));
+    expect(hook.result.current.adding).toBe(1);
+    await act(async () => { finish(); });
+    // The old gesture's end leaves the new room's image counted, so Send stays held for it.
+    expect(hook.result.current.adding).toBe(1);
+    expect(posts(MessageType.WORKSHOP_STAGE_IMAGE)).toHaveLength(1);
   });
 
   it('drops a new room\'s predecessor: its answers, its line and its thumbnails', async () => {

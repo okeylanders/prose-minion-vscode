@@ -17,7 +17,7 @@ import { writerImageSource } from '@components/shared/hostImageSource';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
 import { workshopImageFacts, workshopImageSaid } from '@components/workshop/workshopAttachmentPills';
 import type { UseWorkshopImageViewerReturn } from '@hooks/domain/workshop/useWorkshopImageViewer';
-import { WORKSHOP_IMAGE_FOLDER_WORDS, workshopImageMissingWords } from '@shared/constants/workshopImageWords';
+import { WORKSHOP_IMAGE_FOLDER_WORDS, WORKSHOP_IMAGE_OPEN_FAILED_WORDS, workshopImageMissingWords } from '@shared/constants/workshopImageWords';
 import { workshopImageByteWords } from '@shared/constants/workshopImages';
 
 const TITLE_ID = 'workshop-image-viewer-title';
@@ -37,7 +37,8 @@ export const WorkshopImageViewer: React.FC<{ viewer: UseWorkshopImageViewerRetur
   const staged = viewer.origin === 'staged';
   const many = viewer.images.length > 1;
   const source = viewer.content && 'dataUrl' in viewer.content ? writerImageSource(viewer.content.dataUrl) : undefined;
-  const missing = (viewer.content && 'missing' in viewer.content) || viewer.openFailed || (viewer.content && !source);
+  // A failed Open in editor tab is not a missing file: the image, and the button that has the focus, stay (PR #449 P3-6).
+  const missing = (viewer.content && 'missing' in viewer.content) || (viewer.content && !source);
   const loading = !viewer.content;
   const sub = missing
     ? 'This image’s file isn’t on this machine.'
@@ -67,7 +68,7 @@ export const WorkshopImageViewer: React.FC<{ viewer: UseWorkshopImageViewerRetur
           <WorkshopModalShell.CloseButton />
         </div>
         <div className="pm-ws-text-sheet-body pm-ws-image-viewer-body">
-          {loading && !viewer.openFailed ? (
+          {loading ? (
             <div className="pm-ws-text-sheet-notice" role="status"><Icon name="history" size={14} /> Loading the image…</div>
           ) : missing || !source ? (
             <div className="pm-ws-text-sheet-notice" role="alert">
@@ -79,6 +80,9 @@ export const WorkshopImageViewer: React.FC<{ viewer: UseWorkshopImageViewerRetur
               source={source}
               alt={`${staged ? 'The image for your next message' : 'The image sent with this message'}: ${workshopImageSaid(image)}`}
             />
+          )}
+          {viewer.openFailed && !missing && (
+            <div className="pm-ws-text-sheet-notice" role="status"><Icon name="alert" size={14} /> {WORKSHOP_IMAGE_OPEN_FAILED_WORDS}</div>
           )}
         </div>
         <footer className="pm-ws-session-sheet-foot">

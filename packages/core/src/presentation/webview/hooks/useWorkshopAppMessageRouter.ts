@@ -250,8 +250,10 @@ export function buildWorkshopAppMessageRoutes(
     },
     [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: message => {
       roomSearch?.handleAcknowledged(message);
-      workshopRoom.handleSendAcknowledged(message);
-      images?.handleSendAcknowledged(message);
+      // The image line takes only the answer to the send still pending, by its submission id (PR #449 P3-6).
+      if (workshopRoom.handleSendAcknowledged(message)) {
+        images?.handleSendAcknowledged(message);
+      }
     },
     [MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED]:
       workshopRoom.handleComposerDraftRestored,

@@ -61,6 +61,14 @@ describe('the Workshop\'s image content parts (ADR 2026-12-09 D7, D8)', () => {
     expect(texts(parts)).toContain('An image the writer attached; it can\'t be shown.');
   });
 
+  it('sends a line for a file whose size is not the one its reference counted (PR #449 P3-6)', async () => {
+    // A session file can say anything; the request's budget counted 4 bytes, so 40 MB never goes.
+    const { ports } = setup({ 'ta-1': map }, { [map.asset]: new Uint8Array(5) });
+    const parts = await workshopImageContentResolver(ports, true).parts(frame('ta-1', map));
+    expect(parts!.filter((part) => part.type === 'image')).toEqual([]);
+    expect(texts(parts)).toContain('An image the writer attached (PNG, 1200×800); its file is missing, so it can\'t be shown.');
+  });
+
   it('answers nothing for a message without a marker the host wrote, a neutralized one included', async () => {
     const { ports, readImage } = setup();
     const resolver = workshopImageContentResolver(ports, true);
@@ -89,12 +97,12 @@ describe('the Workshop\'s image content parts (ADR 2026-12-09 D7, D8)', () => {
   });
 
   it('logs counts, formats and reasons once per run, never a hash or a path (I9)', async () => {
-    const { ports, lines } = setup({ 'ta-1': map }, { [map.asset]: new Uint8Array([1, 2]) });
+    const { ports, lines } = setup({ 'ta-1': map }, { [map.asset]: new Uint8Array([1, 2, 3, 4]) });
     const resolver = workshopImageContentResolver(ports, true);
     await resolver.parts(message);
     await resolver.parts(message);
     expect(lines).toEqual([
-      '[WorkshopImageContent] An image is sent with this run (format=png, bytes=2, width=1200, height=800)',
+      '[WorkshopImageContent] An image is sent with this run (format=png, bytes=4, width=1200, height=800)',
       '[WorkshopImageContent] An image is sent as a line this run (reason=unknown-ref)'
     ]);
   });
@@ -102,7 +110,7 @@ describe('the Workshop\'s image content parts (ADR 2026-12-09 D7, D8)', () => {
   it('carries the newest images within the request\'s bytes and sends an older one as a line (P15)', async () => {
     const big = (asset: string): WorkshopImageAttachmentMeta => ({ asset: asset.repeat(64), format: 'gif', width: 480, height: 270, bytes: 9 * 1024 * 1024 });
     const images = { 'ta-1': big('1'), 'ta-2': big('2'), 'ta-3': big('3'), 'ta-4': big('4') };
-    const files = Object.fromEntries(Object.values(images).map((image) => [image.asset, new Uint8Array([0x47])]));
+    const files = Object.fromEntries(Object.values(images).map((image) => [image.asset, new Uint8Array(image.bytes)]));
     const { ports } = setup(images, files);
     // Each is 12 MiB as base64: the newest two fit 32 MiB, the older two do not.
     expect([...workshopImagesWithinRequest(ports.images(), PROMPT_BUDGETS.workshopImages.requestBytes)]).toEqual(['ta-4', 'ta-3']);

@@ -68,14 +68,16 @@ export function workshopImageSendRefusalWords(code: WorkshopImageSendRefusalCode
 
 /**
  * Why an image was not staged (D3, D5, D2). Some are found in the webview
- * before anything is posted (`format`, `unreadable`, `too-large`), the rest
- * on the host; one answer counts both. The order is the order a line names
- * them in.
+ * before anything is posted (`format`, `unreadable`, `too-large`, and the
+ * two pixel bounds), the rest on the host; one answer counts both. The order
+ * is the order a line names them in.
  */
 export const WORKSHOP_IMAGE_INTAKE_REFUSALS = [
   'format',
   'unreadable',
   'too-large',
+  'too-many-pixels',
+  'gif-too-many-pixels',
   'failed',
   'per-message',
   'slots',
@@ -97,14 +99,24 @@ interface WorkshopImageIntakeBounds {
   perMessage: number;
   perRoom: number;
   attachmentsPerMessage: number;
+  decodePixels: number;
+  gifPixels: number;
 }
 
 const INTAKE_BOUNDS: WorkshopImageIntakeBounds = {
   intakeBytes: PROMPT_BUDGETS.workshopImages.intakeBytes,
   perMessage: PROMPT_BUDGETS.workshopImages.perMessage,
   perRoom: PROMPT_BUDGETS.workshopImages.perRoom,
-  attachmentsPerMessage: PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage
+  attachmentsPerMessage: PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage,
+  decodePixels: PROMPT_BUDGETS.workshopImages.decodePixels,
+  gifPixels: PROMPT_BUDGETS.workshopImages.gifPixels
 };
+
+/** "50 megapixels", "2.5 megapixels": a pixel bound in the writer's words. */
+export function workshopImagePixelWords(pixels: number): string {
+  const megapixels = Math.round(pixels / 100_000) / 10;
+  return `${Number.isInteger(megapixels) ? megapixels.toFixed(0) : megapixels.toFixed(1)} megapixels`;
+}
 
 /** "PNG, JPEG, WebP or GIF", from the format table. */
 const FORMAT_NAMES = (() => {
@@ -128,6 +140,10 @@ export function workshopImageIntakeRefusalWords(
       return facts.bytes !== undefined && facts.bytes > bounds.intakeBytes
         ? `Not attached. That image is ${workshopImageByteWords(facts.bytes)}, and an image can be at most ${most}.`
         : `Not attached. That image is over ${most}, the most an image can be.`;
+    case 'too-many-pixels':
+      return `Not attached. That image is over ${workshopImagePixelWords(bounds.decodePixels)}, the most an image can be.`;
+    case 'gif-too-many-pixels':
+      return `Not attached. A GIF is sent as it is, and that one is over ${workshopImagePixelWords(bounds.gifPixels)}, the most a GIF can be.`;
     case 'failed':
       return 'Not attached. The image couldn\'t be saved in the project\'s folder. Try again.';
     case 'per-message':
@@ -157,6 +173,10 @@ function intakeClause(reason: WorkshopImageIntakeRefusal, count: number, bounds:
       return `${count} couldn't be read`;
     case 'too-large':
       return `${count} ${one ? 'was' : 'were'} over ${workshopImageByteWords(bounds.intakeBytes)}`;
+    case 'too-many-pixels':
+      return `${count} ${one ? 'was' : 'were'} over ${workshopImagePixelWords(bounds.decodePixels)}`;
+    case 'gif-too-many-pixels':
+      return `${count} ${one ? 'GIF was' : 'GIFs were'} over ${workshopImagePixelWords(bounds.gifPixels)}`;
     case 'failed':
       return `${count} couldn't be saved`;
     case 'per-message':
@@ -241,6 +261,9 @@ export const WORKSHOP_IMAGE_FOLDER_WORDS = 'prose-minion/sessions/assets/';
  * still knows, where the file would be, and what happens meanwhile. A sent
  * image is told to the model as attached; a staged one refuses its send.
  */
+/** Open in editor tab did not open the file (D11): the image itself is still here (PR #449 P3-6). */
+export const WORKSHOP_IMAGE_OPEN_FAILED_WORDS = 'The image couldn\u2019t be opened in an editor tab. Try again.';
+
 export function workshopImageMissingWords(image: ImageFacts, staged: boolean): string {
   const facts = workshopImageFormatAndSize(image).replace(', ', ' image, ');
   const where = `Images are kept beside the sessions, in ${WORKSHOP_IMAGE_FOLDER_WORDS}.`;

@@ -5,12 +5,15 @@ import {
   workshopImageAssetId,
   type WorkshopImageAssetsFolder
 } from '@/infrastructure/storage/WorkshopImageAssetStore';
+import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { MemoryFileSystem } from '../../mocks/MemoryFileSystem';
 import { gifBytes, jpegBytes, pngBytes, webpBytes } from '../../mocks/workshopImageBytes';
 
 const FOLDER = '/workspace/alice/prose-minion/sessions/assets';
 
-function setup(folder: WorkshopImageAssetsFolder = { available: true, directory: FOLDER }) {
+const ROOT = '/workspace/alice';
+
+function setup(folder: WorkshopImageAssetsFolder = { available: true, directory: FOLDER, root: ROOT }) {
   const fs = new MemoryFileSystem();
   const lines: string[] = [];
   const log = { appendLine: (line: string) => lines.push(line), clear: jest.fn(), show: jest.fn() };
@@ -102,18 +105,44 @@ describe('WorkshopImageAssetStore (ADR 2026-12-09 D5)', () => {
     fs.files.set(path.join(FOLDER, `${asset}.png`), changed);
     await expect(store.read(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
 
-    fs.files.set(path.join(FOLDER, `${asset}.png`), new Uint8Array(image));
+    const imagePath = path.join(FOLDER, `${asset}.png`);
+    fs.files.set(imagePath, new Uint8Array(image));
     const stat = fs.stat.bind(fs);
-    jest.spyOn(fs, 'stat').mockImplementationOnce(async (filePath): Promise<FileStat> =>
-      ({ ...(await stat(filePath)), type: FileType.File | FileType.SymbolicLink }));
+    const statOfImage = (change: Partial<FileStat>) => jest.spyOn(fs, 'stat').mockImplementation(async (filePath): Promise<FileStat> =>
+      ({ ...(await stat(filePath)), ...(filePath === imagePath ? change : {}) }));
+    statOfImage({ type: FileType.File | FileType.SymbolicLink });
     await expect(store.read(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
 
-    jest.spyOn(fs, 'stat').mockImplementationOnce(async (filePath): Promise<FileStat> =>
-      ({ ...(await stat(filePath)), size: 10 * 1024 * 1024 + 1 }));
+    statOfImage({ size: 10 * 1024 * 1024 + 1 });
     const reads = fs.readFileCalls.length;
     await expect(store.read(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
     // Its size is checked before it is read.
     expect(fs.readFileCalls.length).toBe(reads);
+  });
+
+  it('never reads, writes or removes through a linked folder on the way down from the workspace (PR #449 P3-6)', async () => {
+    for (const linked of [FOLDER, path.join(ROOT, 'prose-minion')]) {
+      const { fs, store } = setup();
+      await store.write({ format: 'png', bytes: image, thumbnail });
+      const stat = fs.stat.bind(fs);
+      // A folder on the way down is a link to somewhere outside the project.
+      jest.spyOn(fs, 'stat').mockImplementation(async (filePath): Promise<FileStat> => {
+        if (filePath === linked) {
+          return { type: FileType.Directory | FileType.SymbolicLink, ctime: 0, mtime: 0, size: 0 };
+        }
+        if (isPathWithinRoot(filePath, FOLDER) && filePath !== FOLDER) {
+          return { type: FileType.Directory, ctime: 0, mtime: 0, size: 0 };
+        }
+        return stat(filePath);
+      });
+      const files = [...fs.files.keys()];
+      await expect(store.read(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
+      await expect(store.readThumbnail(asset)).resolves.toEqual({ ok: false, fault: 'damaged' });
+      await expect(store.locate(asset, 'png')).resolves.toEqual({ ok: false, fault: 'damaged' });
+      await expect(store.write({ format: 'png', bytes: pngBytes(1200, 800, 3), thumbnail })).resolves.toEqual({ ok: false, fault: 'failed' });
+      await expect(store.remove(asset, 'png')).resolves.toBe('failed');
+      expect([...fs.files.keys()]).toEqual(files);
+    }
   });
 
   it('builds names only from a 64-hex asset and a format in the table', async () => {
@@ -175,6 +204,15 @@ describe('WorkshopImageAssetStore.readPicked: Attach image…\'s file (ADR 2026-
     fs.files.set(PICKED, new TextEncoder().encode('not an image at all'));
     await expect(store.readPicked(PICKED)).resolves.toEqual({ ok: false, fault: 'format' });
     await expect(store.readPicked('/home/alice/Pictures/missing.png')).resolves.toEqual({ ok: false, fault: 'unreadable' });
+  });
+
+  it('reads a picked link to a file as that file: the writer chose it (PR #449 P3-6)', async () => {
+    const { fs, store } = setup();
+    fs.files.set(PICKED, image);
+    const stat = fs.stat.bind(fs);
+    jest.spyOn(fs, 'stat').mockImplementation(async (filePath): Promise<FileStat> =>
+      ({ ...(await stat(filePath)), type: FileType.File | FileType.SymbolicLink }));
+    await expect(store.readPicked(PICKED)).resolves.toEqual({ ok: true, format: 'png', bytes: image });
   });
 
   it('reads a picked file even without a project folder: the stage is what refuses that', async () => {

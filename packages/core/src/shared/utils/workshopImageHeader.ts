@@ -163,7 +163,7 @@ function readJpegSize(bytes: Uint8Array): Size | undefined {
 }
 
 /** Why a stored image or thumbnail fails the host's check. */
-export type WorkshopImageCheckFault = 'unreadable' | 'too-large';
+export type WorkshopImageCheckFault = 'unreadable' | 'too-large' | 'gif-too-many-pixels';
 
 export type WorkshopImageCheck = { ok: true; header: WorkshopImageHeader } | { ok: false; fault: WorkshopImageCheckFault };
 
@@ -172,13 +172,26 @@ export interface WorkshopImageCheckBounds {
   longEdge: number;
   thumbnailEdge: number;
   thumbnailBytes: number;
+  gifPixels: number;
+}
+
+/** A picture's size against its pixel bounds, from its header alone (PR #449 P3-3): before any decode, and for a GIF, what is sent. */
+export function workshopImagePixelFault(
+  header: Pick<WorkshopImageHeader, 'format' | 'width' | 'height'>,
+  bounds: { decodePixels: number; gifPixels: number }
+): 'too-many-pixels' | 'gif-too-many-pixels' | undefined {
+  const pixels = header.width * header.height;
+  if (header.format === 'gif' && pixels > bounds.gifPixels) {
+    return 'gif-too-many-pixels';
+  }
+  return pixels > bounds.decodePixels ? 'too-many-pixels' : undefined;
 }
 
 /**
  * An image as it will be stored and sent (ADR 2026-12-09 D4): its leading
  * bytes prove the claimed format, its header's size equals the claim, its
- * long edge is within `longEdge` (a GIF is never scaled, so it is exempt),
- * and its bytes fit `storedBytes`.
+ * long edge is within `longEdge` (a GIF is never scaled, so it is exempt,
+ * and is held to `gifPixels` instead), and its bytes fit `storedBytes`.
  */
 export function checkWorkshopStoredImage(
   bytes: Uint8Array,
@@ -192,6 +205,9 @@ export function checkWorkshopStoredImage(
   if (!header || header.format !== claim.format || header.width !== claim.width || header.height !== claim.height
     || (header.format !== 'gif' && Math.max(header.width, header.height) > bounds.longEdge)) {
     return { ok: false, fault: 'unreadable' };
+  }
+  if (header.format === 'gif' && header.width * header.height > bounds.gifPixels) {
+    return { ok: false, fault: 'gif-too-many-pixels' };
   }
   return { ok: true, header };
 }

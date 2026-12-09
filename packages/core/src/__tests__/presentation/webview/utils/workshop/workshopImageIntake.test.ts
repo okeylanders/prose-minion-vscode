@@ -2,10 +2,15 @@
  * @jest-environment jsdom
  */
 
-import { checkWorkshopImageFile, workshopDragHoldsFiles, workshopPastedImageFiles } from '@utils/workshop/workshopImageIntake';
-import { workshopImageFittedSize } from '@utils/workshop/workshopImagePixels';
+import {
+  checkWorkshopImageBytes,
+  checkWorkshopImageFile,
+  workshopDragHoldsFiles,
+  workshopPastedImageFiles
+} from '@utils/workshop/workshopImageIntake';
+import { browserWorkshopImagePixels, workshopImageFittedSize } from '@utils/workshop/workshopImagePixels';
 import { writerImageSource } from '@components/shared/hostImageSource';
-import { pngBytes } from '../../../../mocks/workshopImageBytes';
+import { gifBytes, pngBytes } from '../../../../mocks/workshopImageBytes';
 
 const file = (bytes: Uint8Array | string, type: string, name = 'map.png') => new File([bytes as BlobPart], name, { type });
 
@@ -31,6 +36,28 @@ describe('how an image gets into the composer (ADR 2026-12-09 D3, P6)', () => {
     await expect(checkWorkshopImageFile(file('not a picture', 'image/png'), 1024)).resolves.toEqual({ ok: false, reason: 'unreadable' });
     await expect(checkWorkshopImageFile(file('<svg/>', 'image/svg+xml', 'map.svg'), 1024)).resolves.toEqual({ ok: false, reason: 'format' });
     await expect(checkWorkshopImageFile(file('# notes', 'text/markdown', 'notes.md'), 1024)).resolves.toEqual({ ok: false, reason: 'format' });
+  });
+
+  it('refuses a picture whose header names more pixels than can be held, before anything decodes it (PR #449 P3-3)', async () => {
+    // A few hundred bytes that would decode to 400 MB.
+    await expect(checkWorkshopImageFile(file(pngBytes(10_000, 10_000), 'image/png'), 1024))
+      .resolves.toEqual({ ok: false, reason: 'too-many-pixels' });
+    await expect(checkWorkshopImageFile(file(gifBytes(65_535, 65_535), 'image/gif', 'map.gif'), 1024))
+      .resolves.toEqual({ ok: false, reason: 'gif-too-many-pixels' });
+    // A picked file's bytes, read on the host, are held to the same bounds.
+    expect(checkWorkshopImageBytes(pngBytes(10_000, 10_000), 'png')).toEqual({ ok: false, reason: 'too-many-pixels' });
+    expect(checkWorkshopImageBytes(pngBytes(1200, 800), 'png')).toMatchObject({ ok: true, format: 'png' });
+    expect(checkWorkshopImageBytes(pngBytes(1200, 800), 'gif')).toEqual({ ok: false, reason: 'unreadable' });
+
+    const decode = jest.fn();
+    (globalThis as { createImageBitmap?: unknown }).createImageBitmap = decode;
+    try {
+      await expect(browserWorkshopImagePixels().prepare(pngBytes(10_000, 10_000), 'png')).resolves.toEqual({ ok: false, fault: 'too-many-pixels' });
+      await expect(browserWorkshopImagePixels().prepare(gifBytes(2000, 1300), 'gif')).resolves.toEqual({ ok: false, fault: 'gif-too-many-pixels' });
+      expect(decode).not.toHaveBeenCalled();
+    } finally {
+      delete (globalThis as { createImageBitmap?: unknown }).createImageBitmap;
+    }
   });
 });
 

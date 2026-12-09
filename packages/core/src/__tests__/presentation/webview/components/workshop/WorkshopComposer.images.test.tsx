@@ -21,10 +21,14 @@ const image = (id: string, extra: Partial<NonNullable<WorkshopMessageAttachmentS
   image: { asset: 'a'.repeat(64), format: 'png', width: 1200, height: 800, bytes: 1_887_437, ...extra }
 });
 
-function renderComposer(images: Partial<WorkshopComposerImageControls> = {}, attachments: WorkshopMessageAttachmentSnapshot[] = []) {
+function renderComposer(
+  images: Partial<WorkshopComposerImageControls> = {},
+  attachments: WorkshopMessageAttachmentSnapshot[] = [],
+  overrides: { canMessage?: boolean } = {}
+) {
   const controls: WorkshopComposerImageControls = {
     adding: 0, thumbnails: {}, sentImages: 0,
-    addFiles: jest.fn(), pick: jest.fn(), dismissLine: jest.fn(), onChooseModel: jest.fn(),
+    addFiles: jest.fn(), pick: jest.fn(), dismissLine: jest.fn(), refuseLocked: jest.fn(), onChooseModel: jest.fn(),
     model: { label: 'Claude Sonnet 5.5', seesImages: true },
     ...images
   };
@@ -35,7 +39,8 @@ function renderComposer(images: Partial<WorkshopComposerImageControls> = {}, att
     conversationBehavior: { ...DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR }, writerProfileShared: false,
     messageAttachments: attachments, images: controls,
     onSend: jest.fn(), onCancel: jest.fn(), onOpenContext: jest.fn(), onAttachToMessage: jest.fn(),
-    onRemoveMessageAttachment: jest.fn(), onOpenTools: jest.fn(), onOpenWidgets: jest.fn(), onOpenConversationSettings: jest.fn()
+    onRemoveMessageAttachment: jest.fn(), onOpenTools: jest.fn(), onOpenWidgets: jest.fn(), onOpenConversationSettings: jest.fn(),
+    ...overrides
   };
   render(<WorkshopComposer {...props} />);
   return { ...props, controls };
@@ -111,6 +116,17 @@ describe('images above the Workshop composer', () => {
     expect(controls.onChooseModel).toHaveBeenCalled();
   });
 
+  it('keeps Send described by why it won\'t send while another line takes the place under the pills (PR #449 P3-6)', () => {
+    renderComposer({
+      model: { label: 'Llama 3.3 70B', seesImages: false },
+      line: { text: 'Not attached. That image is over 10 MB, the most an image can be.' }
+    }, [image('ta-1')]);
+    expect(screen.getByRole('alert').textContent).toContain('over 10 MB');
+    const send = screen.getByRole('button', { name: 'Send message to Jill' });
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(send.getAttribute('aria-describedby')!)!.textContent).toContain('Llama 3.3 70B can\'t see images.');
+  });
+
   it('says nothing before the send when the catalog can\'t tell: the host decides', () => {
     renderComposer({ model: { label: 'Custom model' } }, [image('ta-1')]);
     expect(trayStatuses()).toEqual([]);
@@ -144,6 +160,15 @@ describe('images above the Workshop composer', () => {
     (controls.addFiles as jest.Mock).mockClear();
     fireEvent.paste(textarea, { clipboardData: { getData: () => 'A1\tB1', files: [png] } });
     expect(controls.addFiles).not.toHaveBeenCalled();
+  });
+
+  it('says why a paste of images took nothing while the composer is locked (PR #449 P3-6)', () => {
+    const { controls } = renderComposer({}, [], { canMessage: false });
+    const textarea = screen.getByRole('textbox', { name: 'Message Jill' });
+    const png = new File([new Uint8Array([0x89, 0x50])], 'image.png', { type: 'image/png' });
+    fireEvent.paste(textarea, { clipboardData: { getData: () => '', files: [png, png] } });
+    expect(controls.addFiles).not.toHaveBeenCalled();
+    expect(controls.refuseLocked).toHaveBeenCalledWith(2);
   });
 
   it('becomes a drop target while files are held over it, and hands the dropped files in', () => {

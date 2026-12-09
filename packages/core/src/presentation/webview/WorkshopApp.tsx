@@ -55,6 +55,7 @@ import { useWorkshopSearched } from '@hooks/domain/workshop/useWorkshopSearched'
 import { useWorkshopBookmarks } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import { useWorkshopReactions } from '@hooks/domain/workshop/useWorkshopReactions';
 import { NO_TURN_REACTIONS, type WorkshopReactionControls } from '@components/workshop/reactions/WorkshopTurnReactions';
+import type { WorkshopTurnImageControls } from '@components/workshop/WorkshopTurnImages';
 import { useWorkshopProjectMemory } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import { useWorkshopMemoryManager } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import { useWorkshopFileEdits } from '@hooks/domain/workshop/useWorkshopFileEdits';
@@ -798,6 +799,12 @@ export const WorkshopApp: React.FC = () => {
   const locationsProposalControls = useWorkshopLocationsProposalControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
   const onHighlightAction = useWorkshopHighlightAction(workshop.sessionReady ? workshop.roomRevision : undefined);
   const passageSearchControls = useWorkshopPassageSearchControls({ roomKey, ...(workshop.sessionReady ? { roomRevision: workshop.roomRevision } : {}), locked: roomMutationLocked });
+  // A new object each render would re-render every memoized bubble on each streamed token (PR #449 P2-2).
+  const turnImageControls = React.useMemo<WorkshopTurnImageControls>(() => ({
+    thumbnails: images.thumbnails,
+    ensureThumbnails: images.ensureThumbnails,
+    openViewer: imageViewer.open
+  }), [images.thumbnails, images.ensureThumbnails, imageViewer.open]);
   const reactionControls = React.useMemo<WorkshopReactionControls>(() => ({
     reactionsOf: (turnId) => reactions.reactionsByTurn.get(turnId) ?? NO_TURN_REACTIONS,
     disabled: roomMutationLocked,
@@ -1800,7 +1807,7 @@ export const WorkshopApp: React.FC = () => {
             todoReceipt={todoReceiptControls}
             locationsProposal={locationsProposalControls}
             onOpenSentAttachment={contextSheet.openSentAttachmentSheet}
-            turnImages={{ thumbnails: images.thumbnails, ensureThumbnails: images.ensureThumbnails, openViewer: imageViewer.open }}
+            turnImages={turnImageControls}
             onHighlightAction={onHighlightAction}
             passageSearch={passageSearchControls}
             reactions={reactionControls}

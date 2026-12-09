@@ -4,7 +4,8 @@ import {
   checkWorkshopImageThumbnail,
   checkWorkshopStoredImage,
   readWorkshopImageHeader,
-  workshopImageFormatOf
+  workshopImageFormatOf,
+  workshopImagePixelFault
 } from '@shared/utils/workshopImageHeader';
 import { gifBytes, jpegBytes, pngBytes, webpBytes } from '../../mocks/workshopImageBytes';
 
@@ -81,6 +82,21 @@ describe('the host\'s checks of a staged image and its thumbnail (ADR 2026-12-09
     expect(checkWorkshopStoredImage(gifBytes(3000, 200), { format: 'gif', width: 3000, height: 200 }, bounds).ok).toBe(true);
     expect(checkWorkshopStoredImage(gifBytes(30, 20), { format: 'gif', width: 30, height: 20 }, { ...bounds, storedBytes: 10 }))
       .toEqual({ ok: false, fault: 'too-large' });
+  });
+
+  it('holds a GIF, sent as it is, to a scaled still\'s pixels (PR #449 P3-3)', () => {
+    expect(checkWorkshopStoredImage(gifBytes(1568, 1568), { format: 'gif', width: 1568, height: 1568 }, bounds).ok).toBe(true);
+    expect(checkWorkshopStoredImage(gifBytes(1569, 1568), { format: 'gif', width: 1569, height: 1568 }, bounds))
+      .toEqual({ ok: false, fault: 'gif-too-many-pixels' });
+    expect(checkWorkshopStoredImage(gifBytes(65_535, 65_535), { format: 'gif', width: 65_535, height: 65_535 }, bounds))
+      .toEqual({ ok: false, fault: 'gif-too-many-pixels' });
+  });
+
+  it('says from the header alone when a picture holds too many pixels to decode (PR #449 P3-3)', () => {
+    expect(workshopImagePixelFault({ format: 'jpeg', width: 8064, height: 6048 }, bounds)).toBeUndefined();
+    expect(workshopImagePixelFault({ format: 'png', width: 10_000, height: 5_001 }, bounds)).toBe('too-many-pixels');
+    expect(workshopImagePixelFault({ format: 'gif', width: 1568, height: 1568 }, bounds)).toBeUndefined();
+    expect(workshopImagePixelFault({ format: 'gif', width: 2000, height: 1300 }, bounds)).toBe('gif-too-many-pixels');
   });
 
   it('takes a thumbnail only as WebP within its edge and bytes', () => {

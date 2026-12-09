@@ -17,7 +17,7 @@
 
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_IMAGE_FORMAT_TABLE, type WorkshopImageFormat } from '@shared/constants/workshopImages';
-import { readWorkshopImageHeader } from '@shared/utils/workshopImageHeader';
+import { readWorkshopImageHeader, workshopImagePixelFault } from '@shared/utils/workshopImageHeader';
 import type { WorkshopStageImageItem } from '@messages';
 
 /** JPEG's and WebP's re-encoding quality: high enough that a page of text stays legible. */
@@ -25,7 +25,7 @@ export const WORKSHOP_IMAGE_ENCODE_QUALITY = 0.9;
 /** The thumbnail's qualities, tried in turn until one fits `thumbnailBytes`. */
 export const WORKSHOP_THUMBNAIL_QUALITIES = [0.8, 0.6, 0.4, 0.25] as const;
 
-export type WorkshopImagePrepareFault = 'unreadable' | 'too-large';
+export type WorkshopImagePrepareFault = 'unreadable' | 'too-large' | 'too-many-pixels' | 'gif-too-many-pixels';
 
 export type WorkshopImagePrepared = { ok: true; image: WorkshopStageImageItem } | { ok: false; fault: WorkshopImagePrepareFault };
 
@@ -49,6 +49,8 @@ interface PixelBounds {
   longEdge: number;
   thumbnailEdge: number;
   thumbnailBytes: number;
+  decodePixels: number;
+  gifPixels: number;
 }
 
 async function encode(source: ImageBitmap, size: { width: number; height: number }, type: string, quality?: number): Promise<Uint8Array> {
@@ -81,6 +83,15 @@ export function browserWorkshopImagePixels(bounds: PixelBounds = PROMPT_BUDGETS.
   return {
     async prepare(bytes, format) {
       const mediaType = WORKSHOP_IMAGE_FORMAT_TABLE[format].mediaType;
+      // Nothing decodes a picture its header says is too large to hold (PR #449 P3-3).
+      const header = readWorkshopImageHeader(bytes);
+      if (!header || header.format !== format) {
+        return { ok: false, fault: 'unreadable' };
+      }
+      const tooMany = workshopImagePixelFault(header, bounds);
+      if (tooMany) {
+        return { ok: false, fault: tooMany };
+      }
       let bitmap: ImageBitmap;
       try {
         bitmap = await createImageBitmap(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }));
@@ -93,10 +104,6 @@ export function browserWorkshopImagePixels(bounds: PixelBounds = PROMPT_BUDGETS.
         let size = original;
         if (format === 'gif') {
           // Stored as given (P9): the size is its header's, the one the host checks.
-          const header = readWorkshopImageHeader(bytes);
-          if (!header) {
-            return { ok: false, fault: 'unreadable' };
-          }
           size = { width: header.width, height: header.height };
         } else {
           size = workshopImageFittedSize(original.width, original.height, bounds.longEdge);

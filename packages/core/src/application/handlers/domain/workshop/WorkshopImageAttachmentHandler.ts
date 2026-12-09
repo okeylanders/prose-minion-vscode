@@ -21,8 +21,11 @@
  *   request, by the same references, as a `data:` URL or `missing`.
  * - **Open in editor tab** (`WORKSHOP_OPEN_IMAGE_FILE`, a read): the stored
  *   file, once it re-proves its reference, through the host's shell (P3).
- * - **A removed pill** takes its file only when the window's record says
- *   it may (`WorkshopImageStagedFiles`, P10).
+ * - **A removed pill** takes its file only when its own stage, in this
+ *   room, created it and the window's record says it may
+ *   (`WorkshopImageStagedFiles`, P10; PR #449 P2-1). A stage's claim ends
+ *   when its pill leaves the room any other way: a room replaced or closed
+ *   keeps its unsent pill in a saved session, so its file is kept.
  *
  * Logs carry formats, counts, byte sizes and outcomes: never an asset's
  * hash, a name or a path.
@@ -34,15 +37,26 @@ import type { MessageRouter } from '@handlers/MessageRouter';
 import type { MessageTransport } from '@handlers/MessageHandlerContracts';
 import type { WorkshopMutationRouteRegistrar } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
-import type { WorkshopImageStagedFiles } from '@/application/services/workshop/images/WorkshopImageStagedFiles';
+import type {
+  WorkshopImageCreatedClaim,
+  WorkshopImageStagedFiles
+} from '@/application/services/workshop/images/WorkshopImageStagedFiles';
 import { workshopImageAttachmentInput } from '@/application/services/workshop/WorkshopImageAttachment';
 import type { WorkshopMessageAttachment } from '@/application/services/workshop/WorkshopSessionRecords';
 import type { WorkshopImageAssetStore } from '@/infrastructure/storage/WorkshopImageAssetStore';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { WORKSHOP_IMAGE_FORMAT_TABLE, isWorkshopImageFormat } from '@shared/constants/workshopImages';
-import { isWorkshopImageIntakeRefusal, type WorkshopImageIntakeRefusal } from '@shared/constants/workshopImageWords';
+import { WORKSHOP_IMAGE_FORMAT_TABLE } from '@shared/constants/workshopImages';
+import type { WorkshopImageIntakeRefusal } from '@shared/constants/workshopImageWords';
 import { checkWorkshopImageThumbnail, checkWorkshopStoredImage } from '@shared/utils/workshopImageHeader';
 import { workshopImageAdmission, type WorkshopImageRoomCounts } from '@shared/utils/workshopImageAdmission';
+import {
+  addWorkshopImageRefusal,
+  isWorkshopImageRequestId,
+  readWorkshopImageStageItem,
+  readWorkshopImageWebviewRefusals,
+  workshopImageRefusalTotal,
+  type WorkshopImageRefusalTally
+} from '@handlers/domain/workshop/WorkshopImageStagePayload';
 import {
   MessageType,
   type WorkshopImageAttachmentMeta,
@@ -53,12 +67,10 @@ import {
   type WorkshopPickImageMessage,
   type WorkshopRequestImageMessage,
   type WorkshopRequestImageThumbnailsMessage,
-  type WorkshopStageImageItem,
   type WorkshopStageImageMessage
 } from '@messages';
 
 const LOG = '[WorkshopImageAttachmentHandler]';
-const REQUEST_ID_CHARACTERS = 128;
 
 export type WorkshopImageAssets = Pick<WorkshopImageAssetStore,
   'availability' | 'write' | 'read' | 'readThumbnail' | 'remove' | 'readPicked' | 'locate'>;
@@ -80,56 +92,17 @@ export interface WorkshopImageAttachmentEffects {
   trackStage: (room: number, stage: Promise<string | undefined>) => Promise<string | undefined>;
 }
 
-type Counts = Partial<Record<WorkshopImageIntakeRefusal, number>>;
-
-function add(counts: Counts, reason: WorkshopImageIntakeRefusal, count = 1): void {
-  if (count > 0) {
-    counts[reason] = (counts[reason] ?? 0) + count;
-  }
-}
-
-function total(counts: Counts): number {
-  return Object.values(counts).reduce((sum, count) => sum + (count ?? 0), 0);
-}
-
-const isRequestId = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0 && value.length <= REQUEST_ID_CHARACTERS;
-
-const isDimension = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
-
-/** The webview's own refusals, as sent: known reasons and whole counts, never more than a gesture's images could be. */
-function readWebviewRefusals(value: unknown): Counts {
-  const counts: Counts = {};
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return counts;
-  }
-  for (const [reason, count] of Object.entries(value as Record<string, unknown>)) {
-    if (isWorkshopImageIntakeRefusal(reason) && Number.isSafeInteger(count) && (count as number) > 0 && (count as number) <= 1_000) {
-      add(counts, reason, count as number);
-    }
-  }
-  return counts;
-}
-
-/** One prepared image's shape: a known format, typed bytes, whole sizes, the original no smaller than the image. */
-function readStageItem(value: unknown): WorkshopStageImageItem | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const item = value as Partial<WorkshopStageImageItem>;
-  const original = item.original;
-  if (!isWorkshopImageFormat(item.format) || !(item.bytes instanceof Uint8Array) || !(item.thumbnail instanceof Uint8Array)
-    || !isDimension(item.width) || !isDimension(item.height) || typeof original !== 'object' || original === null
-    || !isDimension(original.width) || !isDimension(original.height)
-    || original.width < item.width || original.height < item.height) {
-    return undefined;
-  }
-  return item as WorkshopStageImageItem;
+/** A pill this room's stage created a file for: the room it was staged in, and its stage's claim. */
+interface StagedClaim {
+  room: number;
+  claim: WorkshopImageCreatedClaim;
 }
 
 export class WorkshopImageAttachmentHandler {
   private disposed = false;
   private readonly releaseHolder: () => void;
+  /** By pending attachment id: the claims of this room's own stages (PR #449 P2-1). */
+  private readonly claims = new Map<string, StagedClaim>();
 
   constructor(
     private readonly session: ImageSession,
@@ -160,13 +133,18 @@ export class WorkshopImageAttachmentHandler {
 
   dispose(): void {
     this.disposed = true;
+    // The room closes: its unsent pills live on in its saved session, so their files are no one's to delete.
+    for (const { claim } of this.claims.values()) {
+      this.images.stagedFiles?.relinquish(claim);
+    }
+    this.claims.clear();
     this.releaseHolder();
   }
 
   /** Attach image… (D3): the picker, the bounded read, then the bytes to the webview for the pixel work. */
   async handlePick(message: WorkshopPickImageMessage): Promise<void> {
     const request = message.payload;
-    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)) {
+    if (!request || !isWorkshopImageRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)) {
       return;
     }
     const { requestId, roomRevision } = request;
@@ -205,15 +183,15 @@ export class WorkshopImageAttachmentHandler {
   /** The one stage (D3): tracked before anything awaits, so a send waits for it. */
   async handleStage(message: WorkshopStageImageMessage, blocked?: WorkshopImageIntakeRefusal): Promise<void> {
     const request = message.payload;
-    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision) || !Array.isArray(request.images)) {
+    if (!request || !isWorkshopImageRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision) || !Array.isArray(request.images)) {
       return;
     }
-    const counts = readWebviewRefusals(request.refused);
+    const counts = readWorkshopImageWebviewRefusals(request.refused);
     const items = request.images.slice(0, PROMPT_BUDGETS.workshopImages.perMessage);
-    add(counts, 'per-message', request.images.length - items.length);
+    addWorkshopImageRefusal(counts, 'per-message', request.images.length - items.length);
     const refusal = blocked ?? this.roomRefusal(request.roomRevision);
     if (refusal) {
-      add(counts, refusal, items.length);
+      addWorkshopImageRefusal(counts, refusal, items.length);
       return this.answerStage(request.requestId, request.roomRevision, 0, counts);
     }
     const room = request.roomRevision;
@@ -230,26 +208,26 @@ export class WorkshopImageAttachmentHandler {
   }
 
   /** Each admitted image in order: checked, written, then staged while the room is still the one that asked. */
-  private async stageItems(room: number, items: readonly unknown[], counts: Counts): Promise<number> {
+  private async stageItems(room: number, items: readonly unknown[], counts: WorkshopImageRefusalTally): Promise<number> {
     const admission = workshopImageAdmission(items.length, this.roomCounts());
     for (const [reason, count] of Object.entries(admission.refused)) {
-      add(counts, reason as WorkshopImageIntakeRefusal, count);
+      addWorkshopImageRefusal(counts, reason as WorkshopImageIntakeRefusal, count);
     }
     let staged = 0;
     for (const value of items.slice(0, admission.admitted)) {
       const reason = await this.stageItem(room, value);
       if (reason) {
-        add(counts, reason);
+        addWorkshopImageRefusal(counts, reason);
       } else {
         staged += 1;
       }
     }
-    this.log.appendLine(`${LOG} Images staged (staged=${staged}, refused=${total(counts)}, offered=${items.length})`);
+    this.log.appendLine(`${LOG} Images staged (staged=${staged}, refused=${workshopImageRefusalTotal(counts)}, offered=${items.length})`);
     return staged;
   }
 
   private async stageItem(room: number, value: unknown): Promise<WorkshopImageIntakeRefusal | undefined> {
-    const item = readStageItem(value);
+    const item = readWorkshopImageStageItem(value);
     if (!item) {
       return 'unreadable';
     }
@@ -267,9 +245,7 @@ export class WorkshopImageAttachmentHandler {
     if (!written.ok) {
       return written.fault;
     }
-    if (written.created) {
-      this.images.stagedFiles?.noteCreated(written.asset);
-    }
+    const claim = written.created ? this.images.stagedFiles?.noteCreated(written.asset) : undefined;
     const meta: WorkshopImageAttachmentMeta = {
       asset: written.asset,
       format: item.format,
@@ -281,18 +257,33 @@ export class WorkshopImageAttachmentHandler {
     // Nothing is awaited from here to the stage: the room, the run and the bounds are read as they stand.
     const reason = this.disposed ? 'room-changed' : this.roomRefusal(room) ?? this.boundRefusal(meta.asset);
     if (reason) {
-      await this.release(meta);
+      await this.release(claim, meta.format);
       return reason;
     }
     const result = this.session.addMessageAttachment(workshopImageAttachmentInput(meta));
-    // The same picture already staged is one pill (ADR 2026-12-09 D1): the message carries it.
-    return result.ok || result.reason === 'duplicate' ? undefined : 'slots';
+    if (result.ok) {
+      this.pruneClaims();
+      if (claim) {
+        this.claims.set(result.attachment.id, { room, claim });
+      }
+      return undefined;
+    }
+    if (result.reason === 'duplicate') {
+      // The same picture already staged is one pill (ADR 2026-12-09 D1): the message carries it, and that pill keeps its own claim or none.
+      if (claim) {
+        this.images.stagedFiles?.relinquish(claim);
+      }
+      return undefined;
+    }
+    // No slot left (PR #449 P3-1): the file this stage created goes with it.
+    await this.release(claim, meta.format);
+    return 'slots';
   }
 
   /** Thumbnails (D10): resolved against this room only, read, and answered as `data:` URLs or `missing`. */
   async handleThumbnails(message: WorkshopRequestImageThumbnailsMessage): Promise<void> {
     const request = message.payload;
-    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision) || !Array.isArray(request.images)
+    if (!request || !isWorkshopImageRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision) || !Array.isArray(request.images)
       || request.roomRevision !== this.session.readRoomRevision()) {
       return;
     }
@@ -328,7 +319,7 @@ export class WorkshopImageAttachmentHandler {
   /** The viewer's image (D10): this room's, read and re-proved, answered whole as a `data:` URL, or `missing`. */
   async handleImage(message: WorkshopRequestImageMessage): Promise<void> {
     const request = message.payload;
-    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
+    if (!request || !isWorkshopImageRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
       || request.roomRevision !== this.session.readRoomRevision()) {
       return;
     }
@@ -352,7 +343,7 @@ export class WorkshopImageAttachmentHandler {
   /** Open in editor tab (D11, P3): the stored file, re-proved, in VS Code's own image preview. */
   async handleOpenFile(message: WorkshopOpenImageFileMessage): Promise<void> {
     const request = message.payload;
-    if (!request || !isRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
+    if (!request || !isWorkshopImageRequestId(request.requestId) || !Number.isSafeInteger(request.roomRevision)
       || request.roomRevision !== this.session.readRoomRevision()) {
       return;
     }
@@ -381,25 +372,50 @@ export class WorkshopImageAttachmentHandler {
 
   /**
    * A pill removed before it was ever sent takes its file (P10): only when
-   * this window's stage created it, it was never sent, and no open room
-   * holds it. The context handler calls this once the pill is gone.
+   * its own stage, in this room, created it, it was never sent, and no open
+   * room holds it. The context handler calls this once the pill is gone.
    */
   async releaseRemoved(attachment: WorkshopMessageAttachment): Promise<void> {
-    if (attachment.image) {
-      await this.release(attachment.image);
-    }
-  }
-
-  private async release(image: Pick<WorkshopImageAttachmentMeta, 'asset' | 'format'>): Promise<void> {
-    const files = this.images.stagedFiles;
-    if (!files?.removable(image.asset)) {
+    this.pruneClaims();
+    const staged = this.claims.get(attachment.id);
+    if (!attachment.image || !staged) {
       return;
     }
-    const outcome = await this.images.assets.remove(image.asset, image.format);
-    if (outcome === 'removed' || outcome === 'missing') {
-      files.forget(image.asset);
+    this.claims.delete(attachment.id);
+    if (staged.claim.asset !== attachment.image.asset) {
+      this.images.stagedFiles?.relinquish(staged.claim);
+      return;
     }
-    this.log.appendLine(`${LOG} An unsent image's file was released (format=${image.format}, outcome=${outcome})`);
+    await this.release(staged.claim, attachment.image.format);
+  }
+
+  private async release(claim: WorkshopImageCreatedClaim | undefined, format: WorkshopImageAttachmentMeta['format']): Promise<void> {
+    const files = this.images.stagedFiles;
+    if (!claim || !files) {
+      return;
+    }
+    if (!files.removable(claim)) {
+      files.relinquish(claim);
+      return;
+    }
+    const outcome = await this.images.assets.remove(claim.asset, format);
+    files.relinquish(claim);
+    this.log.appendLine(`${LOG} An unsent image's file was released (format=${format}, outcome=${outcome})`);
+  }
+
+  /**
+   * Claims staged in an earlier room end (PR #449 P2-1): New, Open, a
+   * restore or a reload replaced it, and its unsent pills live on in its
+   * saved session, so their files are kept.
+   */
+  private pruneClaims(): void {
+    const room = this.session.readRoomRevision();
+    for (const [id, staged] of this.claims) {
+      if (staged.room !== room) {
+        this.images.stagedFiles?.relinquish(staged.claim);
+        this.claims.delete(id);
+      }
+    }
   }
 
   /** Why nothing may be staged in this room now: another room, a reply running, or no folder for the files (P11). */
@@ -470,7 +486,7 @@ export class WorkshopImageAttachmentHandler {
     });
   }
 
-  private async answerStage(requestId: string, roomRevision: number, staged: number, refused: Counts): Promise<void> {
+  private async answerStage(requestId: string, roomRevision: number, staged: number, refused: WorkshopImageRefusalTally): Promise<void> {
     if (this.disposed) {
       return;
     }

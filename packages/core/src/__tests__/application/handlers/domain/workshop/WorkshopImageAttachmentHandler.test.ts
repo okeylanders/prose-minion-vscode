@@ -8,7 +8,7 @@ import { WORKSHOP_TEST_MODEL, seedImageCatalog } from '../../../../mocks/worksho
 import { gifBytes, pngBytes, webpBytes } from '../../../../mocks/workshopImageBytes';
 
 /** A store that keeps files in memory, by the same names the real one would give them. */
-function fakeAssets(folder: WorkshopImageAssetsFolder = { available: true, directory: '/workspace/alice/prose-minion/sessions/assets' }) {
+function fakeAssets(folder: WorkshopImageAssetsFolder = { available: true, directory: '/workspace/alice/prose-minion/sessions/assets', root: '/workspace/alice' }) {
   const files = new Map<string, { bytes: Uint8Array; thumbnail: Uint8Array }>();
   let holdWrite: Promise<void> | undefined;
   const assets = {
@@ -45,9 +45,10 @@ function item(width = 1200, height = 800, filler = 1, original = { width, height
   return { format: 'png', bytes: pngBytes(width, height, filler), thumbnail: webpBytes(256, 171), width, height, original };
 }
 
-function room(folder?: WorkshopImageAssetsFolder) {
-  const assets = fakeAssets(folder);
-  const stagedFiles = new WorkshopImageStagedFiles();
+/** One room; rooms of one window share its image files and its record of them. */
+function room(folder?: WorkshopImageAssetsFolder, window?: { assets: ReturnType<typeof fakeAssets>; stagedFiles: WorkshopImageStagedFiles }) {
+  const assets = window?.assets ?? fakeAssets(folder);
+  const stagedFiles = window?.stagedFiles ?? new WorkshopImageStagedFiles();
   const h = createWorkshopRouteTestHarness({ imageAssets: assets, imageStagedFiles: stagedFiles });
   let sequence = 0;
   const stage = (images: unknown[], extra: Record<string, unknown> = {}) => h.router.route(message(MessageType.WORKSHOP_STAGE_IMAGE, {
@@ -92,6 +93,15 @@ describe('WorkshopImageAttachmentHandler: the stage (ADR 2026-12-09 D3, D5)', ()
     expect(h.result()).toMatchObject({ staged: 1, refused: { 'per-room': 1 } });
   });
 
+  it('takes the file a stage created with it when the message has no slot left (PR #449 P3-1)', async () => {
+    const h = room();
+    jest.spyOn(h.session, 'addMessageAttachment').mockReturnValue({ ok: false, reason: 'limit' });
+    await h.stage([item()]);
+    expect(h.result()).toMatchObject({ staged: 0, refused: { slots: 1 } });
+    expect(h.assets.remove).toHaveBeenCalledWith(workshopImageAssetId(item().bytes), 'png');
+    expect(h.assets.files.size).toBe(0);
+  });
+
   it('is one pill for the same picture staged twice', async () => {
     const h = room();
     await h.stage([item()]);
@@ -111,6 +121,14 @@ describe('WorkshopImageAttachmentHandler: the stage (ADR 2026-12-09 D3, D5)', ()
     ]);
     expect(h.pending()).toEqual([]);
     expect(h.result()).toMatchObject({ staged: 0, refused: { unreadable: 4 } });
+    expect(h.assets.write).not.toHaveBeenCalled();
+  });
+
+  it('refuses a GIF, sent as it is, that holds more pixels than a scaled still (PR #449 P3-3)', async () => {
+    const h = room();
+    const size = { width: 2000, height: 1300 };
+    await h.stage([{ format: 'gif', bytes: gifBytes(2000, 1300), thumbnail: webpBytes(256, 166), ...size, original: size }]);
+    expect(h.result()).toMatchObject({ staged: 0, refused: { 'gif-too-many-pixels': 1 } });
     expect(h.assets.write).not.toHaveBeenCalled();
   });
 
@@ -224,7 +242,51 @@ describe('WorkshopImageAttachmentHandler: a removed pill\'s file (ADR 2026-12-09
       type: MessageType.WORKSHOP_SEND_MESSAGE, source: 'webview.workshop', timestamp: 1,
       payload: { text: 'Look at this.', roomRevision: h.session.readRoomRevision() }
     });
-    expect(h.stagedFiles.removable(workshopImageAssetId(item().bytes))).toBe(false);
+    expect(h.stagedFiles.noteCreated(workshopImageAssetId(item().bytes))).toBeUndefined();
+  });
+
+  describe('a stage\'s file belongs to its own pill, in its own room (PR #449 P2-1)', () => {
+    const asset = workshopImageAssetId(item().bytes);
+
+    it('keeps the file of a closed room\'s unsent pill when another room stages and removes the same picture', async () => {
+      const first = room();
+      await first.stage([item()]);
+      // The tab closes with the pill unsent: its saved session keeps the pill, and no open room holds it.
+      first.handler.dispose();
+      const second = room(undefined, first);
+      await second.stage([item()]);
+      await remove(second, second.pending()[0].id);
+      await flush();
+      expect(first.assets.remove).not.toHaveBeenCalled();
+      expect(first.assets.files.has(asset)).toBe(true);
+    });
+
+    it('keeps it when the same tab opens another session and stages the picture again', async () => {
+      const h = room();
+      await h.stage([item()]);
+      // New, Open or a reload replaces the room; the unsent pill lives on in the saved session.
+      h.session.reset();
+      await h.stage([item()]);
+      await remove(h, h.pending()[0].id);
+      await flush();
+      expect(h.assets.remove).not.toHaveBeenCalled();
+      expect(h.assets.files.has(asset)).toBe(true);
+    });
+
+    it('keeps a file another open room holds, and never lets a room that found it there take it', async () => {
+      const first = room();
+      await first.stage([item()]);
+      const second = room(undefined, first);
+      await second.stage([item()]);
+      // The other open room holds it: kept.
+      await remove(first, first.pending()[0].id);
+      await flush();
+      expect(first.assets.files.has(asset)).toBe(true);
+      // The second room's stage found it there: never its to take.
+      await remove(second, second.pending()[0].id);
+      await flush();
+      expect(first.assets.remove).not.toHaveBeenCalled();
+    });
   });
 });
 

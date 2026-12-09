@@ -147,6 +147,8 @@ export const WorkshopComposerImageLines: React.FC<{ images: WorkshopComposerImag
         />
       )}
       {blind && !images.line && <WorkshopComposerAttachmentLine id={blindId} text={blind} status action={chooseModel} />}
+      {/* One line shows at a time; Send still says why it won't send (PR #449 P3-6). */}
+      {blind && images.line && <span id={blindId} hidden>{blind}</span>}
       {note && <WorkshopComposerAttachmentLine text={note} quiet />}
     </>
   );

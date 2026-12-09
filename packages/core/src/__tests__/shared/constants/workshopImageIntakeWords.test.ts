@@ -15,6 +15,9 @@ describe('the words for an image refused at the door (ADR 2026-12-09 D3; design 
     expect(workshopImageIntakeRefusalWords('too-large', { bytes: 14.2 * 1024 * 1024 }))
       .toBe('Not attached. That image is 14.2 MB, and an image can be at most 10 MB.');
     expect(workshopImageIntakeRefusalWords('too-large')).toBe('Not attached. That image is over 10 MB, the most an image can be.');
+    expect(workshopImageIntakeRefusalWords('too-many-pixels')).toBe('Not attached. That image is over 50 megapixels, the most an image can be.');
+    expect(workshopImageIntakeRefusalWords('gif-too-many-pixels'))
+      .toBe('Not attached. A GIF is sent as it is, and that one is over 2.5 megapixels, the most a GIF can be.');
     expect(workshopImageIntakeRefusalWords('per-message')).toBe('Not attached. A message can carry 4 images. Remove one to attach another.');
     expect(workshopImageIntakeRefusalWords('slots')).toBe('Not attached. A message can carry 7 attachments. Remove one to attach another.');
     expect(workshopImageIntakeRefusalWords('per-room')).toBe('Not attached. This conversation already holds 20 images, the most it can.');

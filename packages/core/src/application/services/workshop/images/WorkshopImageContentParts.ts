@@ -169,7 +169,8 @@ class WorkshopImageContentParts implements AgentUserContentResolver {
     }
     const read = this.read(image);
     const result = await read;
-    if (!result.ok) {
+    // The budget counted the reference's `bytes` (P15): a file of another size is not the image it names (PR #449 P3-6).
+    if (!result.ok || result.bytes.length !== image.bytes) {
       return this.line('missing', image);
     }
     this.note(`sent:${image.asset}`, `${LOG} An image is sent with this run (format=${image.format}, bytes=${result.bytes.length}, `

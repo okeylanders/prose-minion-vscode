@@ -5,8 +5,9 @@
  * file read; the host checks everything again.
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WORKSHOP_IMAGE_FORMATS, WORKSHOP_IMAGE_FORMAT_TABLE, type WorkshopImageFormat } from '@shared/constants/workshopImages';
-import { readWorkshopImageHeader, workshopImageFormatOf } from '@shared/utils/workshopImageHeader';
+import { readWorkshopImageHeader, workshopImageFormatOf, workshopImagePixelFault } from '@shared/utils/workshopImageHeader';
 
 /**
  * The image files a paste offers (P6): only when the clipboard holds an
@@ -29,7 +30,7 @@ const MEDIA_TYPES: ReadonlySet<string> = new Set(WORKSHOP_IMAGE_FORMATS.map((for
 
 export type WorkshopImageFileCheck =
   | { ok: true; format: WorkshopImageFormat; bytes: Uint8Array }
-  | { ok: false; reason: 'format' | 'unreadable' | 'too-large'; bytes?: number };
+  | { ok: false; reason: 'format' | 'unreadable' | 'too-large' | 'too-many-pixels' | 'gif-too-many-pixels'; bytes?: number };
 
 function readBytes(file: Blob): Promise<Uint8Array> {
   if (typeof file.arrayBuffer === 'function') {
@@ -45,10 +46,16 @@ function readBytes(file: Blob): Promise<Uint8Array> {
 
 /**
  * A file's size against the intake bound before it is read, then the format
- * its leading bytes prove. One that names itself one of the four but reads
- * as none is unreadable; any other is the wrong format.
+ * its leading bytes prove, then its header's width × height against the
+ * pixel bounds, so nothing decodes a picture too large to hold (PR #449
+ * P3-3). One that names itself one of the four but reads as none is
+ * unreadable; any other is the wrong format.
  */
-export async function checkWorkshopImageFile(file: Blob, intakeBytes: number): Promise<WorkshopImageFileCheck> {
+export async function checkWorkshopImageFile(
+  file: Blob,
+  intakeBytes: number,
+  pixels: { decodePixels: number; gifPixels: number } = PROMPT_BUDGETS.workshopImages
+): Promise<WorkshopImageFileCheck> {
   if (file.size > intakeBytes) {
     return { ok: false, reason: 'too-large', bytes: file.size };
   }
@@ -63,5 +70,19 @@ export async function checkWorkshopImageFile(file: Blob, intakeBytes: number): P
   if (!format) {
     return { ok: false, reason: claimsImage ? 'unreadable' : 'format' };
   }
-  return readWorkshopImageHeader(bytes) ? { ok: true, format, bytes } : { ok: false, reason: 'unreadable' };
+  return checkWorkshopImageBytes(bytes, format, pixels);
+}
+
+/** Bytes already read (a picked file the host sent): the header, then the pixel bounds, before any decode. */
+export function checkWorkshopImageBytes(
+  bytes: Uint8Array,
+  format: WorkshopImageFormat,
+  pixels: { decodePixels: number; gifPixels: number } = PROMPT_BUDGETS.workshopImages
+): WorkshopImageFileCheck {
+  const header = readWorkshopImageHeader(bytes);
+  if (!header || header.format !== format) {
+    return { ok: false, reason: 'unreadable' };
+  }
+  const tooMany = workshopImagePixelFault(header, pixels);
+  return tooMany ? { ok: false, reason: tooMany } : { ok: true, format, bytes };
 }
