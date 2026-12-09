@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-12-08
 **Reviewed**: 2026-12-08
-**Status**: Identified
+**Status**: Archived 2026-12-09. P3-1–P3-3 resolved in 2.19 lane A slice 4 (`sprint/recall-paging-04-todo-paging-p3s`); P3-4 goes with the [legacy-overflow backfill](2026-12-04-workshop-todo-legacy-overflow-identities.md) (slice 3, ADR 2026-10-05 amendment 2026-12-09 B5)
 **Priority**: Low (P3-2 first: it's the one a writer could notice)
 **Estimated Effort**: Small (each is a few lines plus a test)
 
@@ -43,7 +43,7 @@ When identifying session files without a search index uses most of the budget, t
 
 ## Completion Criteria
 
-- [ ] A first session that grows mid-read still yields a continuation that makes progress (test).
-- [ ] The cursor's checksum is keyed, or the ADR says what it does and doesn't detect.
-- [ ] A session excluded as the open room mid-walk is counted and said (test).
-- [ ] P3-4 is closed with the legacy-overflow note.
+- [x] A first session that grows mid-read still yields a continuation that makes progress (test). No code change was needed: a fresh page's first read has the whole allowance less discovery, so growth reads as unreadable and the page continues after it.
+- [x] The ADR says what the cursor's checksum does and doesn't detect (wording, as leaned).
+- [x] A session excluded as the open room mid-walk is counted and said (tests: to-dos, search, catalog).
+- [x] P3-4 is closed with the legacy-overflow note: the session index backfill (slice 3) removes the discovery cost, and the discovery stop now says indexing is under way.
