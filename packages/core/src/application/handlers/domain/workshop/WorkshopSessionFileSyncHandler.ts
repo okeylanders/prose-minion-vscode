@@ -15,7 +15,11 @@
  * - **A writer-started run checks first** (`checkBeforeRun`, D6): a reload or
  *   a banner refuses the run, and the caller gives the draft back.
  * - **The run-settled path** (`afterRoomRunSettled`) checks a change noted
- *   during a run (D6).
+ *   during a run (D6), and again while a held reload waits.
+ * - **A held reload** (D6): a paid search, running or holding a result not yet
+ *   sent, holds a clean room's reload in the coordinator (`reloadHeld`,
+ *   registered by this handler). A held check shows the `waiting` line, which
+ *   offers no choice; a banner's Reload answers `run-active` while it holds.
  * - Logs are the sync service's and the coordinator's: ids, kinds and closed
  *   outcomes only.
  */
@@ -51,6 +55,9 @@ const REFUSES_RUN: ReadonlySet<WorkshopSessionFileSyncOutcome> = new Set(['reloa
 /** The coordinator's port. A room without these (a test double of an older shape) follows no file. */
 export interface WorkshopSessionFileSyncHandlerRoom extends WorkshopSessionFileSyncRoom {
   sessionFileBanner?(): WorkshopSessionFileBanner | undefined;
+  /** D6: whether the last check found the file changed under a clean room whose reload is held. */
+  sessionFileWaiting?(): boolean;
+  addReloadHold?(hold: () => boolean): () => void;
   resolveSessionFileBanner?(choice: WorkshopSessionFileSyncChoice, beforeReload?: () => void): Promise<WorkshopSessionFileSyncChoiceOutcome>;
   addSessionFileSuspectListener?(listener: () => void): () => void;
 }
@@ -60,7 +67,10 @@ export interface WorkshopSessionFileSyncHandlerPorts {
   /** The window's watch, when the host has one. */
   watch?: { register(room: WorkshopSessionFileWatchRoom): () => void };
   session: { readRoomRevision(): number };
+  /** A run in flight (a reply, the Context wizard, a running search): the check waits for it to settle. */
   runActive(): boolean;
+  /** A reload would drop something (a paid search, running or holding a result not yet sent): a clean room waits (D6). */
+  reloadHeld?(): boolean;
   postSessionState(): void;
   /** Closes this room's tab (D7 Close), when the host can. */
   closeRoom?: () => boolean;
@@ -68,16 +78,20 @@ export interface WorkshopSessionFileSyncHandlerPorts {
   postRecoveryNotices(): void;
 }
 
-const sameBanner = (a: WorkshopSessionFileBanner, b: WorkshopSessionFileBanner): boolean =>
-  a.state === b.state && a.evidence === b.evidence
-  && (a.state !== 'changed' || (b.state === 'changed' && a.recoveryTitle === b.recoveryTitle));
+/** What the tab is shown: the coordinator's banner, or the waiting line (D6), which offers no choice. */
+type ShownBanner = WorkshopSessionFileBanner | { state: 'waiting' };
+
+const sameBanner = (a: ShownBanner, b: ShownBanner): boolean =>
+  a.state === b.state && (a.state === 'waiting' || (b.state !== 'waiting' && a.evidence === b.evidence
+    && (a.state !== 'changed' || (b.state === 'changed' && a.recoveryTitle === b.recoveryTitle))));
 
 export class WorkshopSessionFileSyncHandler {
   private readonly sync?: WorkshopSessionFileSync;
   private readonly unsubscribeSuspect: () => void;
+  private readonly releaseHold: () => void;
   private nextSyncId = 0;
   /** The banner on screen, by sync id: a choice names it. */
-  private shown?: { syncId: string; number: number; banner: WorkshopSessionFileBanner };
+  private shown?: { syncId: string; number: number; banner: ShownBanner };
 
   constructor(
     private readonly ports: WorkshopSessionFileSyncHandlerPorts,
@@ -95,6 +109,7 @@ export class WorkshopSessionFileSyncHandler {
       });
     }
     this.unsubscribeSuspect = ports.room.addSessionFileSuspectListener?.(() => this.sync?.changed('changed')) ?? (() => undefined);
+    this.releaseHold = ports.reloadHeld && ports.room.addReloadHold?.(ports.reloadHeld) || (() => undefined);
   }
 
   registerRoutes(registerMutation: WorkshopMutationRouteRegistrar): void {
@@ -104,12 +119,17 @@ export class WorkshopSessionFileSyncHandler {
 
   /** The room's run settled (D6): a change noted during it is checked now. */
   afterRoomRunSettled(): void {
-    this.sync?.afterRun();
+    this.sync?.afterRun(this.ports.room.sessionFileWaiting?.() ?? false);
   }
 
   /** A webview load ran its check (D6): the tab hears the banner it left, or that none is left. */
   postCurrentBanner(): void {
-    this.showBanner(this.ports.room.sessionFileBanner?.());
+    this.showBanner(this.currentBanner());
+  }
+
+  /** The coordinator's banner, else the waiting line while a held reload waits (D6). */
+  private currentBanner(): ShownBanner | undefined {
+    return this.ports.room.sessionFileBanner?.() ?? (this.ports.room.sessionFileWaiting?.() ? { state: 'waiting' } : undefined);
   }
 
   /**
@@ -155,6 +175,7 @@ export class WorkshopSessionFileSyncHandler {
   dispose(): void {
     this.sync?.dispose();
     this.unsubscribeSuspect();
+    this.releaseHold();
   }
 
   private settled(outcome: WorkshopSessionFileSyncOutcome): void {
@@ -166,12 +187,12 @@ export class WorkshopSessionFileSyncHandler {
       this.post('reloaded', this.nextSyncId);
       return;
     }
-    if (outcome === 'unchanged' || outcome === 'dirty' || outcome === 'removed') {
-      this.showBanner(this.ports.room.sessionFileBanner?.());
+    if (outcome === 'unchanged' || outcome === 'dirty' || outcome === 'removed' || outcome === 'held') {
+      this.showBanner(this.currentBanner());
     }
   }
 
-  private showBanner(banner: WorkshopSessionFileBanner | undefined): void {
+  private showBanner(banner: ShownBanner | undefined): void {
     if (!banner) {
       if (this.shown) {
         this.post('settled', ++this.nextSyncId);
@@ -198,7 +219,8 @@ export class WorkshopSessionFileSyncHandler {
       answer('failed');
       return;
     }
-    if (this.ports.runActive()) { answer('run-active'); return; }
+    // A Reload would drop a held search's result (D6): it waits like the check does. The other choices replace nothing.
+    if (this.ports.runActive() || (payload.choice === 'reload' && this.ports.reloadHeld?.())) { answer('run-active'); return; }
     if (payload.roomRevision !== this.ports.session.readRoomRevision()) { answer('room-changed'); return; }
     if (payload.syncId !== this.shown?.syncId) { answer('stale'); this.postCurrentBanner(); return; }
     const choice = payload.choice;

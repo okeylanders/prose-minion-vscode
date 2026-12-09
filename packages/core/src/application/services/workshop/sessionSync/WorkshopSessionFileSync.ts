@@ -70,9 +70,12 @@ export class WorkshopSessionFileSync {
     void this.check('watch');
   }
 
-  /** The room's run settled: a change noted during it is checked now. */
-  afterRun(): void {
-    if (!this.deferred || this.disposed || this.options.runActive()) {
+  /**
+   * The room's run settled: a change noted during it is checked now. `waiting`: the last check found the reload
+   * held on a search result (D6), so this settle (a Send or Discard) checks again too.
+   */
+  afterRun(waiting = false): void {
+    if ((!this.deferred && !waiting) || this.disposed || this.options.runActive()) {
       return;
     }
     this.deferred = false;

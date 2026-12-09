@@ -37,7 +37,7 @@ export const WorkshopSessionFileBanner: React.FC<WorkshopSessionFileBannerProps>
       data-state={banner.state}
       aria-busy={pendingChoice !== undefined}
     >
-      <Icon name={banner.state === 'changed' ? 'refresh' : 'alert'} size={14} />
+      <Icon name={banner.state === 'removed' ? 'alert' : 'refresh'} size={14} />
       <span>
         <span role="alert">
           <strong>{line.lead}</strong>
@@ -45,7 +45,7 @@ export const WorkshopSessionFileBanner: React.FC<WorkshopSessionFileBannerProps>
         </span>
         <span className="pm-ws-session-file-banner-error" role="status">{choiceError ?? ''}</span>
       </span>
-      <span className="pm-ws-session-file-banner-actions">
+      {WORKSHOP_SESSION_FILE_CHOICES[banner.state].length > 0 && <span className="pm-ws-session-file-banner-actions">
         {WORKSHOP_SESSION_FILE_CHOICES[banner.state].map((choice) => {
           const labels = WORKSHOP_SESSION_FILE_CHOICE_LABELS[choice];
           return (
@@ -59,7 +59,7 @@ export const WorkshopSessionFileBanner: React.FC<WorkshopSessionFileBannerProps>
             </button>
           );
         })}
-      </span>
+      </span>}
     </div>
   );
 };

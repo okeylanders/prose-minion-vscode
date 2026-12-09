@@ -321,6 +321,9 @@ export class WorkshopSessionPersistenceCoordinator {
   /** #72 D5, D7: the banner a check of the followed file left (changed under kept work, or removed). */
   private fileBanner?: WorkshopSessionFileBanner;
   private readonly sessionFileSuspectListeners = new Set<() => void>();
+  /** #72 D6: holds on a clean room's reload, and whether the last check found one waiting on them. */
+  private readonly reloadHolds = new Set<() => boolean>();
+  private reloadWaiting = false;
   private dirtyRevision = 0;
   private writtenRevision = 0;
   /** The Sessions browser reads the live cut here until its first edit or rolling write. */
@@ -1075,6 +1078,20 @@ export class WorkshopSessionPersistenceCoordinator {
     return outcome === 'reloaded';
   }
 
+  /**
+   * D6: a hold on a clean room's reload, while it returns true (a persona's paid search, running or holding a result
+   * not yet sent: a reload would drop it). A held check reads `held`, replaces nothing, and the room says it waits.
+   */
+  addReloadHold(hold: () => boolean): () => void {
+    this.reloadHolds.add(hold);
+    return () => this.reloadHolds.delete(hold);
+  }
+
+  /** D6: the last check found the file changed under a clean room whose reload is held. Cleared by any other outcome or replacement. */
+  sessionFileWaiting(): boolean {
+    return this.reloadWaiting;
+  }
+
   /** A save failed (D5): the handler checks the followed file, since another writer may have changed it. */
   addSessionFileSuspectListener(listener: () => void): () => void {
     this.sessionFileSuspectListeners.add(listener);
@@ -1145,6 +1162,8 @@ export class WorkshopSessionPersistenceCoordinator {
       return 'failed';
     }
     if (outcome === 'unchanged' || outcome === 'reloaded') { this.fileBanner = undefined; }
+    // What the check found decides whether the room waits; a check that couldn't read leaves it as it was.
+    if (!['busy', 'unreadable', 'unavailable', 'failed'].includes(outcome)) { this.reloadWaiting = outcome === 'held'; }
     if (outcome === 'removed') { this.fileBanner = { state: 'removed', evidence: await this.followedFileEvidence() }; }
     if (outcome === 'dirty') {
       try {
@@ -1179,6 +1198,10 @@ export class WorkshopSessionPersistenceCoordinator {
     }
   }
 
+  private reloadHeld(): boolean {
+    return [...this.reloadHolds].some((hold) => hold());
+  }
+
   /** D4: everything the room holds is in the file it follows (not `localWorkPending`, set on any unnamed room). */
   private followsItsFile(): boolean {
     return this.writtenRevision >= this.dirtyRevision && !this.unwrittenBranch() && !this.currentCheckpointError;
@@ -1199,6 +1222,7 @@ export class WorkshopSessionPersistenceCoordinator {
       return 'unchanged';
     }
     if (!force && !this.followsItsFile()) { return 'dirty'; }
+    if (!force && this.reloadHeld()) { return 'held'; }
     beforeReload();
     await this.promoteNamedSession(read.checkpoint);
     this.store.acceptNamedRevision(sessionId, read.revision);
@@ -1210,6 +1234,7 @@ export class WorkshopSessionPersistenceCoordinator {
     const read = await this.store.readRollingForSync();
     if (read.state !== 'changed') { return read.state; }
     if (!force && !this.followsItsFile()) { return 'dirty'; }
+    if (!force && this.reloadHeld()) { return 'held'; }
     const incoming = read.checkpoint;
     // An inconclusive named lookup restores the slot only, as activation does.
     const named = await this.readNamedCheckpoint(incoming.session.sessionId).catch(() => undefined);
@@ -2224,6 +2249,7 @@ export class WorkshopSessionPersistenceCoordinator {
     }
     // #72: a session-file banner names the room it was raised for; the next check raises one for this room.
     this.fileBanner = undefined;
+    this.reloadWaiting = false;
     replaced.discardedConversationIds.forEach((conversationId) =>
       this.assistantToolService.discardConversation(conversationId)
     );

@@ -141,7 +141,7 @@ export class WorkshopPassageSearchHandler {
   }
 
   /** A paid search runs, or its result waits to be sent: a session-file reload waits for both (ADR 2026-12-09 D6). */
-  holdsWork(): boolean { return this.slot.live() !== undefined || this.results.holdsUndelivered(); }
+  searchState(): 'running' | 'held' | undefined { return this.slot.live() ? 'running' : this.results.holdsUndelivered() ? 'held' : undefined; }
 
   /** The listing a reply's request is settled against (D17). */
   listing(): WorkshopPassageSearchListing | undefined {

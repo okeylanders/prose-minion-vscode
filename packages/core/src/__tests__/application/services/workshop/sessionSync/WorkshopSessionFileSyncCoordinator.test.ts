@@ -97,6 +97,44 @@ describe('the coordinator follows the file its tab follows (ADR 2026-12-09)', ()
     await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('unchanged');
   });
 
+  it('holds a clean reload while a hold stands, the load check\'s too, and loads once it lets go (D6)', async () => {
+    const { coordinator, session, otherWindow } = await openedAlice();
+    let held = true;
+    coordinator.addReloadHold(() => held);
+    const onDisk = (await otherWindow.readNamed('alice-session'))!;
+    await otherWindow.updateNamed('alice-session', editedElsewhere(onDisk), onDisk);
+    const revisionBefore = session.readRoomRevision();
+
+    await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('held');
+    await expect(coordinator.refreshNamedSession()).resolves.toBe(false);
+    expect(session.readRoomRevision()).toBe(revisionBefore);
+    expect(coordinator.openRoomIdentity().title).not.toBe('Alice at the tea party');
+    expect(coordinator.sessionFileWaiting()).toBe(true);
+    expect(coordinator.sessionFileBanner()).toBeUndefined();
+
+    held = false;
+    await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('reloaded');
+    expect(coordinator.openRoomIdentity().title).toBe('Alice at the tea party');
+    expect(coordinator.sessionFileWaiting()).toBe(false);
+  });
+
+  it('holds a clean rolling slot\'s reload too, and lets it go when the hold is released (D6)', async () => {
+    const room = setupCoordinator();
+    await room.coordinator.initialize();
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    const release = room.coordinator.addReloadHold(() => true);
+    const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
+    await otherWindow.writeCurrent(editedElsewhere((await otherWindow.readCurrent())!));
+
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('held');
+    expect(room.coordinator.sessionFileWaiting()).toBe(true);
+    release();
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('reloaded');
+    expect(room.coordinator.sessionFileWaiting()).toBe(false);
+  });
+
   it('reads the tab\'s own autosave as unchanged, a write still in flight included', async () => {
     const { coordinator, session } = await openedAlice();
     session.setExcerpt({ text: 'Alice followed the rabbit.', source: { kind: 'manual' } });
