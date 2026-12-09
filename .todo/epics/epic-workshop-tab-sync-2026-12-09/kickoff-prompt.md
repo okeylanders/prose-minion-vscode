@@ -22,7 +22,7 @@ Read **Workshop tab ownership**, **Workshop Rewind and Branch** (room replacemen
 
 ## Slice 5: #420's P3s
 
-The [note](../../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md)'s recommendations for P3-2 (held-promise test on the screens' reveal route), P3-3 (`workshopOpenReplacesRoom` checks the status's session id and reads a missing status as not saved) and D6a's clause (make it in slice 2's ADR edit if you amend ADR 2026-11-25 there). Archive the note. This slice is small and touches the webview's Open view; it may run any time after slice 1.
+The [note](../../archive/tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md)'s recommendations for P3-2 (held-promise test on the screens' reveal route), P3-3 (`workshopOpenReplacesRoom` checks the status's session id and reads a missing status as not saved) and D6a's clause (make it in slice 2's ADR edit if you amend ADR 2026-11-25 there). Archive the note. This slice is small and touches the webview's Open view; it may run any time after slice 1.
 
 ## Done
 

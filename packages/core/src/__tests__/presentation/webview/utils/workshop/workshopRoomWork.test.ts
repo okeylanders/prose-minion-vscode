@@ -41,18 +41,27 @@ describe('workshopRoomWork', () => {
 });
 
 describe('workshopOpenReplacesRoom', () => {
+  const saved = (sessionId: string) => ({ sessionId, status: 'saved' as const });
+
   it('replaces the room only when there is nothing to lose', () => {
-    expect(workshopOpenReplacesRoom({ holdsWork: false }, { named: false })).toBe(true);
-    expect(workshopOpenReplacesRoom({ holdsWork: true }, { named: false })).toBe(false);
-    expect(workshopOpenReplacesRoom({ holdsWork: true }, { named: false, saveStatus: 'saved' })).toBe(false);
+    expect(workshopOpenReplacesRoom({ holdsWork: false }, {})).toBe(true);
+    expect(workshopOpenReplacesRoom({ holdsWork: true }, {})).toBe(false);
+    expect(workshopOpenReplacesRoom({ holdsWork: true }, { saveStatus: saved('alice-room') })).toBe(false);
   });
 
-  it('treats a named session with nothing unsaved as nothing to lose, and anything else as work', () => {
-    expect(workshopOpenReplacesRoom({ holdsWork: true }, { named: true, saveStatus: 'saved' })).toBe(true);
-    expect(workshopOpenReplacesRoom({ holdsWork: true }, { named: true })).toBe(true);
-    for (const saveStatus of ['unsaved', 'saving', 'error'] as const) {
-      expect(workshopOpenReplacesRoom({ holdsWork: true }, { named: true, saveStatus })).toBe(false);
+  it('treats a named session whose own status reads Saved as nothing to lose, and anything else as work', () => {
+    expect(workshopOpenReplacesRoom({ holdsWork: true }, { namedSessionId: 'alice', saveStatus: saved('alice') })).toBe(true);
+    for (const status of ['unsaved', 'saving', 'error'] as const) {
+      expect(workshopOpenReplacesRoom({ holdsWork: true }, { namedSessionId: 'alice', saveStatus: { sessionId: 'alice', status } })).toBe(false);
     }
+  });
+
+  it('reads a Saved status for another session as not saved (PR #420 P3-3)', () => {
+    expect(workshopOpenReplacesRoom({ holdsWork: true }, { namedSessionId: 'alice', saveStatus: saved('rabbit') })).toBe(false);
+  });
+
+  it('reads a named session with no status yet as not saved, so the Open goes to another tab (PR #420 P3-3)', () => {
+    expect(workshopOpenReplacesRoom({ holdsWork: true }, { namedSessionId: 'alice' })).toBe(false);
   });
 });
 
