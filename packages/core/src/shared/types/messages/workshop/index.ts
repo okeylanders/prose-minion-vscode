@@ -30,6 +30,7 @@ export * from './fileEdits';
 export * from './editOffers';
 export * from './trailerWarning';
 export * from './savedSessionOpen';
+export * from './sessionFileSync';
 export * from './pinnedContext';
 export * from './settings';
 export * from './context';

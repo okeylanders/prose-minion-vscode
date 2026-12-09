@@ -337,6 +337,118 @@ describe('WorkshopApp', () => {
       .toBe('Keep this draft safe.');
   });
 
+  it('says a reload from disk in one quiet line and leaves the composer as the writer left it (ADR 2026-12-09 D4)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const sync = (state: 'reloading' | 'reloaded', roomRevision: number) => publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-1', roomRevision, kind: 'named', state }
+    });
+    publish(readySession());
+    const composer = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(composer, { target: { value: 'Alice, half a thought.' } });
+
+    sync('reloading', 1);
+    const reloaded = readySession();
+    publish({ ...reloaded, payload: { ...reloaded.payload, session: { ...reloaded.payload.session, roomRevision: 2 } } });
+    sync('reloaded', 2);
+
+    expect(screen.getByText('Reloaded: this session changed on disk.')).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Alice, half a thought.');
+  });
+
+  it('returns to the turn the thread showed at its top once the reloaded room holds it (ADR 2026-12-09 D4; PR #445 P3-8)', () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const sync = (state: 'reloading' | 'reloaded', roomRevision: number) => publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-1', roomRevision, kind: 'named', state }
+    });
+    const asked: WorkshopTurn = {
+      id: 'turn-2', role: 'user', kind: 'message', participant: 'writer', artifact: 'persona_message',
+      content: 'Where does Alice go next?', timestamp: 2, excerptVersion: 0
+    };
+    const withTurns = (roomRevision: number) => {
+      const state = readySession();
+      return { ...state, payload: { ...state.payload, session: { ...state.payload.session, roomRevision, turns: [existingTurn, asked], totalTurns: 2 } } };
+    };
+    publish(withTurns(1));
+    // The thread shows turn-2 at its top.
+    const scroller = document.querySelector('.pm-ws-thread') as HTMLElement;
+    const bubble = () => document.querySelector('[data-turn-id="turn-2"]') as HTMLElement;
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 400 } as DOMRect);
+    bubble().getBoundingClientRect = () => ({ top: -20, bottom: 80 } as DOMRect);
+
+    sync('reloading', 1);
+    publish(withTurns(2));
+    sync('reloaded', 2);
+
+    expect(scrollIntoView.mock.contexts).toContain(bubble());
+  });
+
+  it('shows the changed-file banner for the room on screen, sends its choice by ids, and says Save mine as a copy (ADR 2026-12-09 D5)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    const kept = 'Alice at the tea party (local recovery)';
+    publish(readySession());
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'changed', recoveryTitle: kept }
+    });
+
+    // Only the line is an alert (PR #445 P3-6): the choices and the error region sit outside it.
+    const line = screen.getByText('This session changed on disk.').closest('[role="alert"]') as HTMLElement;
+    expect(line.textContent).toBe(`This session changed on disk. Your unsaved changes are kept as “${kept}”.`);
+    const keepMine = screen.getByRole('button', { name: 'Save mine as a copy' });
+    keepMine.focus();
+    fireEvent.click(keepMine);
+    const choices = () => vscode.postMessage.mock.calls.map(([message]) => message)
+      .filter((message) => message.type === MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE);
+    const choice = choices()[0];
+    expect(choice?.payload).toMatchObject({ syncId: 'session-file-sync-2', roomRevision: 1, choice: 'keep-mine' });
+    // In flight: focusable, aria-disabled, focus kept where it was, and another press sends nothing.
+    const working = screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement;
+    expect(working.getAttribute('aria-disabled')).toBe('true');
+    expect(working.disabled).toBe(false);
+    expect(document.activeElement).toBe(working);
+    expect(screen.getByRole('button', { name: 'Reload' }).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(choices()).toHaveLength(1);
+    const errorRegion = line.closest('.pm-ws-session-file-banner')!.querySelector('.pm-ws-session-file-banner-error');
+    expect(errorRegion?.getAttribute('role')).toBe('status');
+    expect(errorRegion?.textContent).toBe('');
+
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE_RESULT, source: 'extension.workshop', timestamp: 3,
+      payload: { requestId: choice?.payload.requestId, outcome: 'done' }
+    });
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 4,
+      payload: { syncId: 'session-file-sync-3', roomRevision: 1, kind: 'named', state: 'settled' }
+    });
+    expect(screen.queryByText('This session changed on disk.')).toBeNull();
+    expect(screen.getByText(`This tab now works in “${kept}”.`)).toBeTruthy();
+  });
+
+  it('hides a session-file banner raised for another room (ADR 2026-12-09 D7)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    publish(readySession());
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'removed' }
+    });
+    expect(screen.getByText('This session’s file was removed on disk.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+
+    const next = readySession();
+    publish({ ...next, payload: { ...next.payload, session: { ...next.payload.session, roomRevision: 2 } } });
+    expect(screen.queryByText('This session’s file was removed on disk.')).toBeNull();
+  });
+
   describe('Rewind and Branch (ADR 2026-09-30)', () => {
     const message = (id: string, role: 'user' | 'assistant', content: string): WorkshopTurn => ({
       id,

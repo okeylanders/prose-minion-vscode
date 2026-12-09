@@ -65,6 +65,7 @@ import {
   WorkshopNamedSessionOwners,
   WorkshopOpenRoomTodos,
   WorkshopSavedScreenPager,
+  WorkshopSessionFileWatch,
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
@@ -135,6 +136,7 @@ import {
 // VS Code adapters (app-local; the composition root wires them into the ports)
 import { VsCodeSettingsStore } from './platform/vscode/VsCodeSettingsStore';
 import { VsCodeFileSystem } from './platform/vscode/VsCodeFileSystem';
+import { VsCodeFileWatcher } from './platform/vscode/VsCodeFileWatcher';
 import { VsCodeWorkspace } from './platform/vscode/VsCodeWorkspace';
 import { VsCodeShellService } from './platform/vscode/VsCodeShellService';
 import { VsCodeFileHistory } from './platform/vscode/VsCodeFileHistory';
@@ -244,6 +246,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     settings: new VsCodeSettingsStore(),
     globalState: context.globalState,
     fileSystem: new VsCodeFileSystem(),
+    // A Workshop tab follows its session file on disk (ADR 2026-12-09 D1).
+    fileWatcher: new VsCodeFileWatcher(),
     workspace: new VsCodeWorkspace(context.extensionUri),
     shell: new VsCodeShellService(),
     editor: editorContext,
@@ -391,6 +395,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const sessionIndexBackfill = new WorkshopSessionIndexBackfill(sessionStore.indexBackfillPort(), sessionLog);
   sessionStore.attachIndexBackfill(sessionIndexBackfill);
   sessionIndexBackfillForShutdown = sessionIndexBackfill;
+  // One watch per window on the sessions folder; each tab follows its own file through it (ADR 2026-12-09 D2).
+  const workshopSessionFiles = new WorkshopSessionFileWatch(platform.fileWatcher, () => {
+    const availability = sessionStore.availability();
+    return availability.available ? availability.sessionsDirectory : undefined;
+  }, outputChannel);
+  workshopSessionFiles.start();
+  context.subscriptions.push(workshopSessionFiles);
   const projectMemoryStore = new ProjectMemoryStore(
     platform.fileSystem,
     platform.workspace,
@@ -872,6 +883,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopTranscriptRecallService,
       workshopSavedSessionTodos,
       workshopSavedScreens,
+      workshopSessionFiles,
       contextPathProposals: { checker: contextPathChecker, settings: contextPathSettings },
       // A persona's passage-search card (ADR 2026-11-20 D20): the same engine, the resolver's authoritative
       // listing a request is settled against, and the shared report export the sidebar's Save uses.
@@ -937,6 +949,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform,
     {
       revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      // A removed session file's Close (ADR 2026-12-09 D7): the tab closes as its X closes it.
+      closeWorkshopRoom: (roomId) => workshopPanelProvider?.closeRoom(roomId) ?? false,
       // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.
       openSavedWorkshopSession: (sessionId, turnId, part) => workshopPanelProvider
         ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity, part)

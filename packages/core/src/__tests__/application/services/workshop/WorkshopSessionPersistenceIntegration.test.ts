@@ -566,7 +566,12 @@ describe('Workshop persistence with the real store', () => {
     await coordinator.flush();
     const local = await store.readCurrent();
     if (action === 'reveal') {
-      await coordinator.refreshNamedSession();
+      // #72 (ADR 2026-12-09 D5): the reveal asks instead of loading; the work is kept first, and Reload loads.
+      expect(await coordinator.refreshNamedSession()).toBe(false);
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'named (local recovery)', evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(session.getExcerpt()?.text).toBe('Local work');
+      await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
+      expect(coordinator.sessionFileBanner()).toBeUndefined();
     } else {
       await coordinator.openNamed('named');
     }
@@ -601,11 +606,14 @@ describe('Workshop persistence with the real store', () => {
       expect(coordinator.isCurrentCheckpointProtected()).toBe(true);
     } else {
       // ADR 2026-11-19 D6c: the refused flush already kept the local work in its own recovery session,
-      // so the reveal needs no second copy and promotes.
+      // so the reveal's banner (#72 D5) updates that copy, never a second, and Reload loads.
       const kept = (await store.list()).sessions.find((entry) => entry.sessionId !== 'named')!;
       expect((await store.readNamed(kept.sessionId))?.workshop.excerpt?.text).toBe('Local work');
-      expect(await coordinator.refreshNamedSession()).toBe(true);
+      expect(await coordinator.refreshNamedSession()).toBe(false);
+      expect(coordinator.sessionFileBanner()?.state).toBe('changed');
+      await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
       expect(session.getExcerpt()?.text).toBe('Incoming');
+      expect((await store.list()).sessions).toHaveLength(2);
       return;
     }
     await coordinator.flush();
@@ -661,7 +669,11 @@ describe('Workshop persistence with the real store', () => {
     expect(coordinator.hasPendingWrite()).toBe(true);
     expect(await store.readCurrent()).toMatchObject({ workshop: { excerpt: { text: 'After deletion' } } });
     if (action === 'reveal') {
+      // #72 (ADR 2026-12-09 D7): the reveal asks; Close ends the room's link to the gone file, never recreating it.
       await coordinator.refreshNamedSession();
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed', evidence: 'absent' });
+      expect(fs.files.has(`${directory}/${saved.fileName}`)).toBe(false);
+      await expect(coordinator.resolveSessionFileBanner('close')).resolves.toBe('done');
     } else {
       await coordinator.deleteNamed(saved.sessionId);
     }

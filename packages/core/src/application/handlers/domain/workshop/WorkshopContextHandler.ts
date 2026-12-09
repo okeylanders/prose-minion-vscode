@@ -95,6 +95,8 @@ type WorkshopContextEffects = Pick<
 > & {
   findReadInRecord: WorkshopReadInRecordLookup;
   runRoomOperation: (work: () => Promise<void>) => Promise<void>;
+  /** The wizard's run settled and freed its slot: a session-file change noted during it is checked now (ADR 2026-12-09 D6). */
+  afterRunSettled?: () => void;
 };
 
 /**
@@ -869,6 +871,9 @@ export class WorkshopContextHandler {
     } finally {
       if (this.wizardRun?.requestId === requestId) {
         this.wizardRun = undefined;
+      }
+      if (!this.wizardRun && !this.disposed) {
+        this.effects.afterRunSettled?.();
       }
       const complete: StreamCompleteMessage = {
         type: MessageType.STREAM_COMPLETE,

@@ -180,6 +180,7 @@ export type WorkshopMutationRouteRegistrar = (
 /** The route owner used when the shared mutation gate reports a refusal. */
 export type WorkshopMutationRouteOwner =
   | 'WorkshopContextHandler'
+  | 'WorkshopSessionFileSyncHandler'
   | 'WorkshopExcerptScopeHandler'
   | 'WorkshopLexicalGravityHandler'
   | 'WorkshopLightboxTileHandler'
@@ -286,6 +287,10 @@ export interface WorkshopSliceCompositionDependencies {
   revealWorkshopRoom?: (roomId: string) => boolean;
   /** A persona's saved-session link opened in a tab (ADR 2026-12-04 D13): the Workshop panel's port. */
   openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'];
+  /** The window's watch on the sessions folder (ADR 2026-12-09 D2): a tab follows its session file. */
+  sessionFiles?: { register(room: import('@/application/services/workshop/sessionSync/WorkshopSessionFileWatch').WorkshopSessionFileWatchRoom): () => void };
+  /** Closes a room's tab by its slot id (ADR 2026-12-09 D7 Close): the Workshop panel's port. */
+  closeWorkshopRoom?: (roomId: string) => boolean;
   outputChannel: LogSink;
 }
 

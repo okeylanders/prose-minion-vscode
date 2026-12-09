@@ -3641,3 +3641,39 @@
   outline: 2px solid var(--pm-accent-hi);
   outline-offset: 2px;
 }
+
+/* A tab's session file changed under kept work, or is gone (ADR 2026-12-09 D5, D7): the banner's two choices. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner > span:first-of-type {
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-session-file-banner-error {
+  display: block;
+  margin-top: 2px;
+  color: var(--pm-amber);
+}
+/* Always mounted, so a choice's error is announced; empty, it takes no room. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner-error:empty {
+  display: none;
+}
+/* The frame's banner rule gives every direct span flex: 1; the choices keep their own width, at the end. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner > .pm-ws-session-file-banner-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-session-file-banner button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.65;
+}
+@media (max-width: 900px) {
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner {
+    flex-wrap: wrap;
+  }
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner > span:first-of-type {
+    flex-basis: calc(100% - 24px);
+  }
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner > .pm-ws-session-file-banner-actions {
+    margin-left: 22px;
+  }
+}

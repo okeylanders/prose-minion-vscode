@@ -131,9 +131,11 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_DISMISS_TRAILER_WARNING)).toBe(true);
     // Trailer Repair slice 4 added opening a persona's saved-session link (ADR 2026-12-04 D13).
     expect(router.hasHandler(MessageType.WORKSHOP_OPEN_SAVED_SESSION)).toBe(true);
+    // A tab follows its session file (ADR 2026-12-09 D5, D7): the banner's choice.
+    expect(router.hasHandler(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE)).toBe(true);
     // Workshop Drawings slice 2 added the HTML export's diagram answers (ADR 2026-12-09 D7).
     expect(router.hasHandler(MessageType.WORKSHOP_EXPORT_DIAGRAMS_RESULT)).toBe(true);
-    expect(router.handlerCount).toBe(132);
+    expect(router.handlerCount).toBe(133);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {

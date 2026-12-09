@@ -21,6 +21,7 @@ import {
 } from '@messages';
 import {
   LogSink,
+  NO_FILE_WATCHER,
   Platform,
   SecretStore
 } from '@/platform';
@@ -88,6 +89,7 @@ function createTestAssembly(): TestAssembly {
     settings: createFakeSettings(),
     globalState: createFakeGlobalState(),
     fileSystem: createFakeFileSystem(),
+    fileWatcher: NO_FILE_WATCHER,
     workspace: createFakeWorkspace(),
     shell: createFakeShellService(),
     editor: createFakeEditorContext(),
