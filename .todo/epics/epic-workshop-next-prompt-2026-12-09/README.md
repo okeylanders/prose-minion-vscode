@@ -25,4 +25,7 @@
 | N5 | Try again on a `wrong-run` drop | Offered by the usual rules (a retry's answer may carry a suggestion) |
 | N5 | The landed line after a trailer-only retry | "Jill's suggested next message is ready in the composer." (it never draws under the reply) |
 | N4 | The pre-field fixture | `workshop-session-v2-before-next-prompt.json` is the latest released (v2.18) shape, copied from `…-before-description.json` |
+| N7 | Which turn is "latest" | The last turn that is neither a divider nor a session line (a session-resumed line doesn't hide the ghost; a context change or any message does) |
+| N7 | A locked composer | No ghost while the composer can't send (a run, a mutation in flight) |
+| N8 | The hint's look | The composer hint's own style, one line above "Enter to send" |
 

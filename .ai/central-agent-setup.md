@@ -2133,6 +2133,17 @@ next message, its trailer, or the composer's ghost:
   out, reserved markers encoded) and clipped again; the tag is reserved.
 - **Export and recall omit it** (`projectWorkshopTranscriptTurn`, pinned
   by a test). **Logs** carry the turn id, counts and reasons, never the text.
+- **The ghost is derived, never an event** (N7). `workshopComposerGhostSource`
+  (`utils/workshop/workshopComposerGhost.ts`, pure) reads the latest turn
+  (dividers and session lines aside) and the chat target; the composer adds
+  an empty draft and a dismissal by turn id (component state, never
+  persisted). The placeholder and hint live in that util, so a pill above
+  the composer changes nothing in them.
+- **Keys keep their old rules first** (N9): IME, then the `@` list, then the
+  ghost. Plain Tab on a showing ghost makes it the draft, caret at its end;
+  Escape dismisses it for that reply; Shift+Tab, Tab with a draft and Enter
+  in an empty composer are untouched. Accepting writes the draft directly,
+  never through `seedComposerDraft`.
 
 ### Workshop help reference
 

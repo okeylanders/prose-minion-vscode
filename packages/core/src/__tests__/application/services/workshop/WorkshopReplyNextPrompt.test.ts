@@ -254,3 +254,12 @@ describe('what the webview sees (N6) and the transcript (N11)', () => {
     expect(entry).not.toHaveProperty('nextPrompt');
   });
 });
+
+describe('the ghost\'s inputs from a real room (N7)', () => {
+  it('a guest reply names its persona, so the chat target can be matched', () => {
+    const { session, finish } = setup();
+    session.beginPersonaGuestJoin('cliff', 'join', 'Welcome.');
+    const joined = finish('join', `Hello.\n${frame(SUGGESTION)}`)!;
+    expect(joined).toMatchObject({ participant: 'guest', personaId: 'cliff', nextPrompt: { text: SUGGESTION } });
+  });
+});
