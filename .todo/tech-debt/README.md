@@ -136,7 +136,6 @@ elsewhere.
 | Low | [To-do paging: four edges the release review left open](2026-12-08-todo-paging-review-p3s.md) (PR #418 P3-1–P3-4) | Identified |
 | Low | [Open keeps an unsaved room: three edges the release review left open](2026-12-08-open-keeps-unsaved-room-review-p3s.md) (PR #420 P3-1–P3-3, and #421's D6a clause) | P3-1 fixed (#421); the rest open |
 | Low | [A file-edit card's reason after an applied or partial line](2026-12-08-file-edit-card-reason-after-applied.md) (found building #76, PR #422) | Identified |
-| Low | [Next Prompt suggestions as the optional instructions' second entry](2026-12-09-next-prompt-as-optional-instruction.md) (2.19 merge of #435 and #442) | Proposed (Okey decides) |
 
 ## Review Guidance
 
