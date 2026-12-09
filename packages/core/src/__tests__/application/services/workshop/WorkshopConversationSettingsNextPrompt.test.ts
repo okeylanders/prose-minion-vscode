@@ -1,6 +1,7 @@
 /**
  * The next-prompt setting in the live room (ADR 2026-12-04, addendum
- * 2026-12-09, N3): read live, on unless explicitly false, and a change
+ * 2026-12-09, N3; N13: the optional instructions' `nextPrompt` entry, ADR
+ * 2026-12-09 D9): read live, on unless explicitly false, and a change
  * rebuilds every retained persona prompt, so the section arrives or leaves
  * with the writer's next message. No change rebuilds nothing.
  */
@@ -37,7 +38,7 @@ function room(initial: unknown) {
         case 'workshop.projectMemory': return 'off';
         case 'workshop.fileEdits': return 'ask';
         case 'workshop.reactions.personas': return true;
-        case 'workshop.nextPrompt.suggestions': return state.suggestions;
+        case 'workshop.instructions.nextPrompt': return state.suggestions;
         default: return behavior;
       }
     }),
@@ -54,11 +55,11 @@ function room(initial: unknown) {
 describe('the next-prompt setting in the live room', () => {
   it('is read live: unset and anything but false are on', () => {
     const { state, service } = room(undefined);
-    expect(service.nextPromptOpen()).toBe(true);
+    expect(service.optionalInstructions().nextPrompt).toBe(true);
     state.suggestions = false;
-    expect(service.nextPromptOpen()).toBe(false);
+    expect(service.optionalInstructions().nextPrompt).toBe(false);
     state.suggestions = 'no';
-    expect(service.nextPromptOpen()).toBe(true);
+    expect(service.optionalInstructions().nextPrompt).toBe(true);
   });
 
   it('rebuilds the persona prompts when it turns off, and again when it turns on', async () => {

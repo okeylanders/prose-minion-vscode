@@ -164,21 +164,6 @@ export const WORKSHOP_PERSONA_REACTIONS_SETTING = Object.freeze({
   key: 'workshop.reactions.personas'
 });
 
-/**
- * Whether personas may suggest the writer's next message (ADR 2026-12-04,
- * addendum 2026-12-09, N3): on by default. Off omits the prompt section,
- * drops any next-prompt trailer as `off`, and hides the composer's ghost.
- */
-export const WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING = Object.freeze({
-  section: 'proseMinion',
-  key: 'workshop.nextPrompt.suggestions'
-});
-
-/** Only an explicit `false` turns suggested next messages off; anything else reads as the default, on. */
-export function coerceWorkshopNextPromptSuggestions(raw: unknown): boolean {
-  return raw !== false;
-}
-
 /** Only an explicit `false` turns persona reactions off; anything else reads as the default, on. */
 export function coerceWorkshopPersonaReactions(raw: unknown): boolean {
   return raw !== false;

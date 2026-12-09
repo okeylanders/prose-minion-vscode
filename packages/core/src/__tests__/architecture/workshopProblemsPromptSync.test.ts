@@ -46,7 +46,7 @@ describe('the File Problems prompt', () => {
       persona: getWorkshopPersona(role === 'host' ? 'jill' : 'wren')!,
       behavior: DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR,
       writerProfile: DEFAULT_WORKSHOP_WRITER_PROFILE,
-      grammars: { projectMemory: false, memorySuggestions: 'sparingly', fileEdits: false, personaReactions: false, nextPrompt: false },
+      grammars: { projectMemory: false, memorySuggestions: 'sparingly', fileEdits: false, personaReactions: false, optionalInstructions: { nextPrompt: false } },
       widgetRecommendationInstruction: 'Widget instructions.'
     });
     expect(assembled.text.split(prompt)).toHaveLength(2);

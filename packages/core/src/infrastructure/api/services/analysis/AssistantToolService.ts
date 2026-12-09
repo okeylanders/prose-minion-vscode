@@ -276,7 +276,6 @@ export class AssistantToolService {
   private workshopReactionsGrammar: () => boolean = () => false;
   /** Which optional instruction sets persona prompts teach (ADR 2026-12-09 D8); each default until bound. */
   private workshopOptionalInstructions: () => WorkshopOptionalInstructionStates = () => coerceWorkshopOptionalInstructions(() => undefined);
-  private workshopNextPromptGrammar: () => boolean = () => false;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
   /** Each assembled persona prompt's sections, by its text (ADR 2026-11-18 D4). */
@@ -347,11 +346,6 @@ export class AssistantToolService {
   /** Bind the optional instruction sets' states (ADR 2026-12-09 D8); called once, in `extension.ts`. */
   setWorkshopOptionalInstructions(states: () => WorkshopOptionalInstructionStates): void {
     this.workshopOptionalInstructions = states;
-  }
-
-  /** Bind the suggested-next-message switch (ADR 2026-12-04, addendum 2026-12-09, N3); called once, in `extension.ts`. */
-  setWorkshopNextPromptGrammar(teachesGrammar: () => boolean): void {
-    this.workshopNextPromptGrammar = teachesGrammar;
   }
 
   /** Bind the memory-suggestion level, read when a persona prompt is built; called once, in `extension.ts`. */
@@ -1095,8 +1089,7 @@ export class AssistantToolService {
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
         personaReactions: this.workshopReactionsGrammar(),
-        optionalInstructions: this.workshopOptionalInstructions(),
-        nextPrompt: this.workshopNextPromptGrammar()
+        optionalInstructions: this.workshopOptionalInstructions()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction
     });

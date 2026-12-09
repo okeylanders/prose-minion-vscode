@@ -23,15 +23,14 @@ import {
   type WorkshopOptionalInstructionStates
 } from '@shared/constants/workshopOptionalInstructions';
 
-/** The trailer grammars, Next Prompt, then each optional instruction set by id (ADR 2026-12-09 D8). */
-export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | 'nextPrompt' | WorkshopOptionalInstructionId;
+/** The trailer grammars, then each optional instruction set by id (ADR 2026-12-09 D8, D9). */
+export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | WorkshopOptionalInstructionId;
 
 /** A grammar's name, as its log line says it. */
 const LABELS: Readonly<Record<WorkshopPromptGrammar, string>> = {
   projectMemory: 'Project memory',
   fileEdits: 'File edits',
   personaReactions: 'Persona reactions',
-  nextPrompt: 'Next prompt suggestions',
   ...Object.fromEntries(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, entry.label])) as Record<WorkshopOptionalInstructionId, string>
 };
 

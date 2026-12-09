@@ -2414,11 +2414,17 @@ next message, its trailer, or the composer's ghost:
 - **Host and guest replies only** (a Try again's answer included). A
   pressed edit offer's answer, a search-results delivery and a tool sidecar
   drop it as `wrong-run`; completion decides from the run, never the frame.
-- **The setting gates three things.** `proseMinion.workshop.nextPrompt.suggestions`
-  (on by default, only `false` is off) adds `workshop-personas/next-prompt.md`
-  through the system-message rebuild (`WorkshopPromptGrammar`'s
-  `nextPrompt`), drops a stray frame as `off`, and hides the ghost: the room
-  view's `nextPromptOpen` leaves `nextPrompt` out of `workshopTurnForWebview`.
+- **The setting is an optional instruction set** (ADR 2026-12-09 D9,
+  ADR 2026-12-04 N13): the `nextPrompt` entry of
+  `WORKSHOP_OPTIONAL_INSTRUCTIONS`, `proseMinion.workshop.instructions.nextPrompt`,
+  on by default, its row under Conversation settings → Advanced. The table
+  adds `next-prompt.md` while on and `next-prompt-off.md`'s one line while
+  off, and rebuilds the system message on a change.
+  - **The table's state gates the rest:** completion drops a stray frame as
+    `off`, and the room view (`nextPromptOpen`, from
+    `optionalInstructions().nextPrompt`) leaves `nextPrompt` out of
+    `workshopTurnForWebview`. Nothing else reads a setting for it;
+    `nextPromptPromptSync.test.ts` greps for a seam of its own.
 - **The field** `nextPrompt: { text }` is optional, exact and forward-only,
   on host and guest replies, written in the reply's own commit
   (`recordNextPrompt`); `workshop-session-v2-before-next-prompt.json` must
@@ -2916,7 +2922,9 @@ instructions the writer can turn off to save context:
 - **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS`
   (`shared/constants/workshopOptionalInstructions.ts`): id, label, default,
   files on, one line off, help section. A new optional set is a new entry,
-  never a second path.
+  never a second path. Drawings is the first; Next prompt suggestions the
+  second (D9), which needed no new field. An entry that needs more extends
+  the table generally, with its sync test.
 - **One boolean each,** `proseMinion.workshop.instructions.<id>`. The entry's
   `default` is the only default; the manifest repeats it.
 - **One reader each:** the prompt assembly (`workshopOptionalInstructionPaths`,
