@@ -97,6 +97,7 @@ import { useWorkshopSavedScreenReveal, type WorkshopSavedScreenRevealTarget } fr
 import { useWorkshopSavedScreen } from '@hooks/domain/workshop/controllers/useWorkshopSavedScreen';
 import { WorkshopSavedScreenTabs } from '@components/workshop/savedScreens/WorkshopSavedScreenTabs';
 import { WorkshopReactionBrowserMount } from '@components/workshop/reactions/WorkshopReactionBrowserMount';
+import { useWorkshopImages } from '@hooks/domain/workshop/useWorkshopImages';
 import { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopPastedTextSheet } from './components/workshop/WorkshopPastedTextSheet';
 import { WorkshopComposer } from './components/workshop/WorkshopComposer';
@@ -243,6 +244,7 @@ import './styles/workshop/pinnedContext.css';
 import './styles/workshop/reactions.css';
 import './styles/workshop/editOffers.css';
 import './styles/workshop/trailerWarning.css';
+import './styles/workshop/imageAttachments.css';
 import './components/workshop/widgets/gesturePlayground/gesturePlayground.css';
 import './components/workshop/widgets/lexicalGravity/lexicalGravity.css';
 import './components/workshop/widgets/creativeVariations/creativeVariations.css';
@@ -318,6 +320,8 @@ export const WorkshopApp: React.FC = () => {
   const searchedTurnIds = React.useMemo(() => searched.rows.map((row) => row.turnId), [searched.rows]);
   const highlightPrompts = useWorkshopHighlightPrompt();
   const pastedText = useWorkshopPastedText();
+  // Images on the next message (ADR 2026-12-09): the stage, its answers and thumbnails; nothing persisted.
+  const images = useWorkshopImages();
   const sentAttachments = useWorkshopSentAttachments(workshop.sessionReady ? workshop.roomRevision : undefined);
   const bookmarks = useWorkshopBookmarks({ onBeforeChange: workshop.clearError });
   const reactions = useWorkshopReactions({ onBeforeChange: workshop.clearError });
@@ -587,6 +591,7 @@ export const WorkshopApp: React.FC = () => {
     sessionDraft,
     highlightPrompts,
     pastedText,
+    images,
     sentAttachments,
     readIn,
     bookmarks,
@@ -1888,6 +1893,12 @@ export const WorkshopApp: React.FC = () => {
           writerProfileShared={isWorkshopWriterProfileActive(workshop.writerProfile)}
           messageAttachments={workshop.pendingMessageAttachments}
           pastedText={pastedText.composer}
+          images={{
+            ...images,
+            model: workshop.effectiveModel && { label: workshop.effectiveModel.label, seesImages: workshop.effectiveModel.seesImages },
+            // "Choose a model…" (C14) presses the header's own model trigger, which opens the browser.
+            onChooseModel: () => document.querySelector<HTMLButtonElement>('.pm-ws-model-pin-group .model-selector-trigger')?.click()
+          }}
           selectedText={{
             includeSelectedText: selectedText.includeSelectedText,
             onIncludeSelectedTextChange: selectedText.setIncludeSelectedText,
