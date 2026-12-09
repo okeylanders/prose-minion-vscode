@@ -38,11 +38,26 @@ They would move into one collaborator beside the coordinator. The coordinator
 keeps the persistence transaction itself: queue ordering, named authority, the
 mirror and recovery notices. Handlers keep depending on the coordinator only.
 
+## Update 2026-12-09: session-file following (#72)
+
+Workshop tab sync slices 3 and 4 ([ADR 2026-12-09](../../docs/adr/2026-12-09-workshop-session-file-sync.md))
+added about 140 lines to the coordinator (2,360 to 2,500): the followed
+file's check (`syncFollowedSessionFile`, `syncNamedSessionFile`,
+`syncRollingSlotFile`), the banner (`sessionFileBanner`, `keepForFileSync`)
+and its four choices (`reloadOverKeptWork`, `keepMineAsCopy`,
+`saveRemovedAgain`, `prepareRemovedClose`). They read and write only
+through the store and the replacement transaction, so they are a clean
+second extraction: a `WorkshopSessionFileFollowing` collaborator behind the
+coordinator, beside the room-replacement one above. The same slices took
+`WorkshopNamedSessionLock.ts` from 507 to 533 lines (`recreate`) and
+`WorkshopSessionStore.ts` from 1,640 to 1,701.
+
 ## Related Files
 
 - `packages/core/src/application/services/workshop/WorkshopSessionPersistenceCoordinator.ts`
 - `packages/core/src/application/services/workshop/WorkshopSessionBranch.ts`
 - `packages/core/src/application/services/workshop/session/WorkshopSessionRewind.ts`
+- `packages/core/src/infrastructure/storage/WorkshopNamedSessionLock.ts`
 
 ## Completion Criteria
 
