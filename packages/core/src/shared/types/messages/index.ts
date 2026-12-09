@@ -229,6 +229,7 @@ import {
   WorkshopSavedSessionOpenWebviewMessage,
   WorkshopSavedSessionOpenExtensionMessage,
   WorkshopSessionFileSyncExtensionMessage,
+  WorkshopSessionFileSyncWebviewMessage,
   WorkshopSaveTurnToMemoryMessage,
   WorkshopSaveSavedTurnToMemoryMessage,
   WorkshopMemoryCreateMessage,
@@ -473,6 +474,7 @@ export type WebviewToExtensionMessage =
   | WorkshopEditOfferWebviewMessage
   | WorkshopTrailerWarningWebviewMessage
   | WorkshopSavedSessionOpenWebviewMessage
+  | WorkshopSessionFileSyncWebviewMessage
   | WorkshopSaveTurnToMemoryMessage
   | WorkshopSaveSavedTurnToMemoryMessage
   | WorkshopMemoryCreateMessage

@@ -100,7 +100,8 @@ import type {
 import type { WorkshopSessionStart, WorkshopTurn } from '@messages';
 import { WorkshopOpenRoomInstance, type WorkshopOpenRoomInstancePort } from '@/application/services/workshop/WorkshopOpenRoomInstance';
 import { workshopBranchCheckpoint } from '@/application/services/workshop/WorkshopSessionBranch';
-import { workshopSessionFileReadRefusal, type WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
+import { workshopSessionFileReadRefusal, type WorkshopSessionFileBanner, type WorkshopSessionFileSyncOutcome } from '@/application/services/workshop/sessionSync/WorkshopSessionFileSyncOutcome';
+import type { WorkshopSessionFileSyncChoice, WorkshopSessionFileSyncChoiceOutcome } from '@messages';
 import {
   requireWorkshopSessionTitle,
   workshopBranchTitle
@@ -317,6 +318,9 @@ export class WorkshopSessionPersistenceCoordinator {
     candidates: ReturnType<WorkshopSessionService['readHighlightPromptCandidates']>;
   };
   private localWorkPending = false;
+  /** #72 D5, D7: the banner a check of the followed file left (changed under kept work, or removed). */
+  private fileBanner?: WorkshopSessionFileBanner;
+  private readonly sessionFileSuspectListeners = new Set<() => void>();
   private dirtyRevision = 0;
   private writtenRevision = 0;
   /** The Sessions browser reads the live cut here until its first edit or rolling write. */
@@ -835,13 +839,13 @@ export class WorkshopSessionPersistenceCoordinator {
           `[WorkshopSessionPersistence] Autosave failed ` +
           `(id=${sessionId}, revision=${revision}, reason=${reason}): ${this.errorMessage(error)}`
         );
+        // While the changed-file banner shows, the room's work is in its kept session: the banner says so (D5).
         if (revision >= this.dirtyRevision) {
-          this.emitSessionSaveStatus({
-            sessionId,
-            status: 'error',
-            error: this.errorMessage(error)
-          });
+          this.emitSessionSaveStatus(this.fileBanner?.state === 'changed'
+            ? { sessionId, status: 'unsaved' }
+            : { sessionId, status: 'error', error: this.errorMessage(error) });
         }
+        this.sessionFileSuspectListeners.forEach((listener) => listener());
       }
     });
     void this.autosaveQueue;
@@ -1059,24 +1063,22 @@ export class WorkshopSessionPersistenceCoordinator {
     });
   }
 
+  /**
+   * A webview load checks the followed file as the watch does (ADR 2026-12-09 D6), named and rolling alike:
+   * a clean room reloads; a dirty one keeps its work and raises the banner; a known file gone raises its banner.
+   */
   private async refreshAssociatedNamedSession(): Promise<boolean> {
-    // Discovery happens at startup or explicit Open. A deliberately detached
-    // room must not be reattached just because Git restores its old file.
-    if (!this.activeNamedSessionId) {
-      return false;
+    const outcome = await this.syncFollowedSessionFileNow(() => undefined);
+    if (outcome === 'unchanged' && this.activeNamedSessionId) {
+      await this.retryRollingMirror();
     }
-    const persisted = await this.readNamedCheckpoint(this.activeNamedSessionId);
-    if (!persisted) {
-      await this.detachMissingNamedSession();
-      return false;
-    }
-    if (!this.acceptedNamedCheckpoint ||
-        !hasSameWorkshopCheckpoint(persisted.session, this.acceptedNamedCheckpoint)) {
-      await this.promoteNamedSession(persisted);
-      return true;
-    }
-    await this.retryRollingMirror();
-    return false;
+    return outcome === 'reloaded';
+  }
+
+  /** A save failed (D5): the handler checks the followed file, since another writer may have changed it. */
+  addSessionFileSuspectListener(listener: () => void): () => void {
+    this.sessionFileSuspectListeners.add(listener);
+    return () => this.sessionFileSuspectListeners.delete(listener);
   }
 
   /** #72 (ADR 2026-12-09 D2): the file this room follows on disk, by name: its named session's, else its rolling slot. */
@@ -1085,23 +1087,79 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.activeNamedSessionId ? this.store.namedFileNameOf(this.activeNamedSessionId) : this.store.rollingFileName();
   }
 
+  /** This room's durable slot id: a removed file's Close closes the tab that holds it (D7). */
+  roomSlotId(): string {
+    return this.roomId;
+  }
+
+  /** D5, D7: the banner the last check left, if any: the file changed under kept work, or a known file is gone. */
+  sessionFileBanner(): WorkshopSessionFileBanner | undefined {
+    return this.fileBanner && { ...this.fileBanner };
+  }
+
   /**
-   * #72 D3–D4: read the followed file once this room's own writes have drained, on the session-operation
-   * queue, so the room's own write never reads as a change; a clean room loads what is on disk.
+   * #72 D3–D7: read the followed file once this room's own writes have drained, on the session-operation
+   * queue, so the room's own write never reads as a change. A clean room loads what is on disk; a dirty one
+   * keeps its work in its recovery session first and raises the banner; a known file gone raises its banner.
    */
   syncFollowedSessionFile(beforeReload: () => void = () => undefined): Promise<WorkshopSessionFileSyncOutcome> {
+    return this.serializeNamedOperation(() => this.syncFollowedSessionFileNow(beforeReload));
+  }
+
+  /**
+   * The banner's choice (D5, D7), on the same queue. Each first reads the file again: a file that no longer
+   * differs, or now reads otherwise, answers `stale` and leaves the banner as the read finds it.
+   */
+  resolveSessionFileBanner(choice: WorkshopSessionFileSyncChoice, beforeReload: () => void = () => undefined): Promise<WorkshopSessionFileSyncChoiceOutcome> {
     return this.serializeNamedOperation(async () => {
       await this.autosaveQueue;
-      if (!this.initialized || !this.store.availability().available || this.workspaceChangedSinceLoad()) { return 'unavailable'; }
+      const banner = this.fileBanner;
+      if (!banner || (banner.state === 'changed') !== (choice === 'reload' || choice === 'keep-mine')) { return 'stale'; }
       try {
-        return this.activeNamedSessionId
-          ? await this.syncNamedSessionFile(this.activeNamedSessionId, beforeReload)
-          : await this.syncRollingSlotFile(beforeReload);
+        switch (choice) {
+          case 'reload': return await this.reloadOverKeptWork(beforeReload);
+          case 'keep-mine': return await this.keepMineAsCopy();
+          case 'save-again': return await this.saveRemovedAgain();
+          case 'close': return await this.prepareRemovedClose();
+        }
       } catch (error) {
-        this.outputChannel.appendLine(`[WorkshopSessionPersistence] Session file reload rolled back (id=${this.identity.sessionId}, ${error instanceof Error ? error.name : 'error'})`);
-        return 'failed';
+        this.outputChannel.appendLine(`[WorkshopSessionPersistence] Session file choice failed (id=${this.identity.sessionId}, choice=${choice}, ${error instanceof Error ? error.name : 'error'})`);
+        return workshopSessionFileReadRefusal(error) === 'busy' ? 'busy' : error instanceof WorkshopNamedSessionChangedError || error instanceof WorkshopRollingCheckpointConflictError ? 'stale' : 'failed';
       }
     });
+  }
+
+  private async syncFollowedSessionFileNow(beforeReload: () => void, force = false): Promise<WorkshopSessionFileSyncOutcome> {
+    await this.autosaveQueue;
+    if (!this.initialized || !this.store.availability().available || this.workspaceChangedSinceLoad()) { return 'unavailable'; }
+    let outcome: WorkshopSessionFileSyncOutcome;
+    try {
+      outcome = this.activeNamedSessionId
+        ? await this.syncNamedSessionFile(this.activeNamedSessionId, beforeReload, force)
+        : await this.syncRollingSlotFile(beforeReload, force);
+    } catch (error) {
+      this.outputChannel.appendLine(`[WorkshopSessionPersistence] Session file reload rolled back (id=${this.identity.sessionId}, ${error instanceof Error ? error.name : 'error'})`);
+      return 'failed';
+    }
+    if (outcome === 'unchanged' || outcome === 'reloaded') { this.fileBanner = undefined; }
+    if (outcome === 'removed') { this.fileBanner = { state: 'removed' }; }
+    if (outcome === 'dirty') {
+      try {
+        await this.keepForFileSync();
+      } catch (error) {
+        this.outputChannel.appendLine(`[WorkshopSessionPersistence] Changed session file: the room's work could not be kept first (id=${this.identity.sessionId}, ${error instanceof Error ? error.name : 'error'})`);
+        return 'failed';
+      }
+    }
+    return outcome;
+  }
+
+  /** D5: the room's checkpoint goes to its episode's recovery session (D6c) before the banner shows, updated by every later keep. */
+  private async keepForFileSync(): Promise<WorkshopPersistedSessionV2> {
+    const snapshot = await this.capture(this.identity);
+    const kept = await this.recoveryCopy.keep(snapshot, snapshot.title, this.activeNamedSessionId ? 'named' : 'rolling');
+    this.fileBanner = { state: 'changed', recoveryTitle: kept.title };
+    return kept;
   }
 
   /** D4: everything the room holds is in the file it follows (not `localWorkPending`, set on any unnamed room). */
@@ -1109,26 +1167,32 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.writtenRevision >= this.dirtyRevision && !this.unwrittenBranch() && !this.currentCheckpointError;
   }
 
-  private async syncNamedSessionFile(sessionId: string, beforeReload: () => void): Promise<WorkshopSessionFileSyncOutcome> {
-    let persisted: WorkshopPersistedSessionCheckpointDecodeResult | undefined;
+  private async syncNamedSessionFile(sessionId: string, beforeReload: () => void, force: boolean): Promise<WorkshopSessionFileSyncOutcome> {
+    // D3's fast path: the bytes this view wrote or accepted, compared without a decode.
+    if (await this.store.namedBytesUnchanged(sessionId)) { return 'unchanged'; }
+    let read: Awaited<ReturnType<WorkshopSessionStore['readNamedWithRevision']>>;
     try {
-      persisted = await this.readNamedCheckpoint(sessionId);
+      read = await this.store.readNamedWithRevision(sessionId);
     } catch (error) {
       return workshopSessionFileReadRefusal(error);
     }
-    if (!persisted) { return this.acceptedNamedCheckpoint?.sessionId === sessionId ? 'removed' : 'unchanged'; }
-    if (this.acceptedNamedCheckpoint && hasSameWorkshopCheckpoint(persisted.session, this.acceptedNamedCheckpoint)) { return 'unchanged'; }
-    if (!this.followsItsFile()) { return 'dirty'; }
+    if (!read) { return this.acceptedNamedCheckpoint?.sessionId === sessionId ? 'removed' : 'unchanged'; }
+    if (this.acceptedNamedCheckpoint && hasSameWorkshopCheckpoint(read.checkpoint.session, this.acceptedNamedCheckpoint)) {
+      this.store.acceptNamedRevision(sessionId, read.revision);
+      return 'unchanged';
+    }
+    if (!force && !this.followsItsFile()) { return 'dirty'; }
     beforeReload();
-    await this.promoteNamedSession(persisted);
+    await this.promoteNamedSession(read.checkpoint);
+    this.store.acceptNamedRevision(sessionId, read.revision);
     return 'reloaded';
   }
 
   /** The slot reloads by activation's rule: it locates the session, and its named checkpoint, when there is one, owns the truth. */
-  private async syncRollingSlotFile(beforeReload: () => void): Promise<WorkshopSessionFileSyncOutcome> {
+  private async syncRollingSlotFile(beforeReload: () => void, force: boolean): Promise<WorkshopSessionFileSyncOutcome> {
     const read = await this.store.readRollingForSync();
     if (read.state !== 'changed') { return read.state; }
-    if (!this.followsItsFile()) { return 'dirty'; }
+    if (!force && !this.followsItsFile()) { return 'dirty'; }
     const incoming = read.checkpoint;
     // An inconclusive named lookup restores the slot only, as activation does.
     const named = await this.readNamedCheckpoint(incoming.session.sessionId).catch(() => undefined);
@@ -1162,6 +1226,72 @@ export class WorkshopSessionPersistenceCoordinator {
       return result;
     });
     return 'reloaded';
+  }
+
+  /** D5 Reload: the latest work goes to the kept session first, then the file on disk loads whatever the room held. */
+  private async reloadOverKeptWork(beforeReload: () => void): Promise<WorkshopSessionFileSyncChoiceOutcome> {
+    await this.keepForFileSync();
+    const outcome = await this.syncFollowedSessionFileNow(beforeReload, true);
+    return outcome === 'reloaded' ? 'done' : outcome === 'busy' ? 'busy' : outcome === 'failed' ? 'failed' : 'stale';
+  }
+
+  /** D5 Save mine as a copy: the tab goes on as its recovery session; the synced file is never written. */
+  private async keepMineAsCopy(): Promise<WorkshopSessionFileSyncChoiceOutcome> {
+    const kept = await this.keepForFileSync();
+    if (!this.activeNamedSessionId) {
+      // The slot is the tab's address and its mirror writes there next: the synced version is kept whole first.
+      const read = await this.store.readRollingForSync();
+      if (read.state === 'busy' || read.state === 'unreadable') { return 'busy'; }
+      if (read.state === 'changed') {
+        await this.store.keepClosedRoom(withoutRollingProvenance(read.checkpoint.session));
+        this.store.acceptRollingRevision(read.revision);
+      } else if (read.state === 'removed') {
+        this.store.acceptRollingRevision('absent');
+      }
+    }
+    this.activeNamedSessionId = kept.sessionId;
+    this.recoveryCopy.end();
+    this.fileBanner = undefined;
+    await this.acceptNamedWrite(kept, this.dirtyRevision);
+    this.outputChannel.appendLine(`[WorkshopSessionPersistence] Changed session file: the tab continues as its kept copy (id=${kept.sessionId})`);
+    return 'done';
+  }
+
+  /** D7 Save again: the room written back as the same session, at its own file's place only. */
+  private async saveRemovedAgain(): Promise<WorkshopSessionFileSyncChoiceOutcome> {
+    const snapshot = await this.capture(this.identity);
+    if (this.activeNamedSessionId) {
+      const checkpoint = { ...snapshot, savedAt: normalizedIso(this.now()) };
+      await this.store.recreateNamed(this.activeNamedSessionId, checkpoint);
+      this.fileBanner = undefined;
+      await this.acceptNamedWrite(checkpoint, this.dirtyRevision);
+      return 'done';
+    }
+    const previous = this.store.acceptRollingRevision('absent');
+    try {
+      await this.store.writeCurrent(snapshot);
+    } catch (error) {
+      this.store.acceptRollingRevision(previous);
+      throw error;
+    }
+    this.writtenRevision = Math.max(this.writtenRevision, this.dirtyRevision);
+    this.fileBanner = undefined;
+    this.emitSessionSaveStatus({ sessionId: this.identity.sessionId, status: 'saved' });
+    return 'done';
+  }
+
+  /**
+   * D7 Close: the room is never lost. A named room's link to its gone file ends and it writes its own slot; an
+   * unnamed room's closing flush writes its slot again, where it lists under Unsaved Sessions.
+   */
+  private async prepareRemovedClose(): Promise<WorkshopSessionFileSyncChoiceOutcome> {
+    if (this.activeNamedSessionId) {
+      await this.detachMissingNamedSession();
+    } else {
+      this.store.acceptRollingRevision('absent');
+    }
+    this.fileBanner = undefined;
+    return 'done';
   }
 
   async openNamed(

@@ -139,14 +139,14 @@ export class WorkshopNamedSessionLock {
     private readonly hooks: WorkshopNamedSessionLockHooks = {}
   ) {}
 
-  /** Replace the named file with `session`, only while it still equals `expected`, under its lock. */
+  /** Replace the named file with `session`, only while it still equals `expected`, under its lock; returns the bytes written. */
   async replace(target: {
     sessionId: string;
     filePath: string;
     readExact: () => Promise<WorkshopPersistedSessionCheckpointDecodeResult | undefined>;
     session: WorkshopPersistedSessionV2;
     expected: WorkshopPersistedSessionV2;
-  }): Promise<void> {
+  }): Promise<Uint8Array> {
     const written = this.encode(target.session, 'Workshop session');
     await this.holding(target.filePath, target.sessionId, async (held) => {
       const staged = path.join(held.own, 'next.json');
@@ -167,6 +167,32 @@ export class WorkshopNamedSessionLock {
         throw error instanceof Error ? error : new Error('The saved Workshop session could not be written.');
       }
     });
+    return written;
+  }
+
+  /**
+   * Publish a removed named session again at its own file name (ADR 2026-12-09 D7, Save again): under that
+   * name's lock, absence read again there, and a rename that never overwrites, so of two windows choosing
+   * it at once one file is left for the id. A file found there is `changed`. Returns the bytes written.
+   */
+  async recreate(target: {
+    sessionId: string;
+    filePath: string;
+    readExact: () => Promise<WorkshopPersistedSessionCheckpointDecodeResult | undefined>;
+    session: WorkshopPersistedSessionV2;
+  }): Promise<Uint8Array> {
+    const written = this.encode(target.session, 'Workshop session');
+    await this.holding(target.filePath, target.sessionId, async (held) => {
+      const staged = path.join(held.own, 'next.json');
+      await this.fileSystem.writeFile(staged, written);
+      if (await target.readExact()) {
+        throw this.errors.changed();
+      }
+      await this.fileSystem.rename(staged, target.filePath, { overwrite: false }).catch(() => {
+        throw this.errors.changed();
+      });
+    });
+    return written;
   }
 
   /** Delete the named file under its lock: the claimed file goes with the owner's folder at release. */

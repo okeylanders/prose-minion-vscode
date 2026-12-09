@@ -23,6 +23,9 @@ export type WorkshopSessionFileSyncOutcome =
   /** A reload began and was rolled back. */
   | 'failed';
 
+/** The banner a check leaves (D5, D7): the file changed under the tab's work, kept first in `recoveryTitle`; or a known file is gone. */
+export type WorkshopSessionFileBanner = { state: 'changed'; recoveryTitle: string } | { state: 'removed' };
+
 /** A named read's refusal as a check outcome: another writer's lock is busy, anything else unreadable. */
 export function workshopSessionFileReadRefusal(error: unknown): Extract<WorkshopSessionFileSyncOutcome, 'busy' | 'unreadable'> {
   const name = error instanceof Error ? error.name : '';

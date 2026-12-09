@@ -231,6 +231,8 @@ export class WorkshopSessionStore {
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
+  /** A named file's bytes this view wrote, or its coordinator accepted (ADR 2026-12-09 D3): a check's fast path. */
+  private readonly namedRevisions = new Map<string, string>();
   constructor(
     private readonly fileSystem: FileSystem,
     private readonly workspace: Workspace,
@@ -485,8 +487,9 @@ export class WorkshopSessionStore {
     const paths = this.requireAvailability();
     const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
     try {
-      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
+      // Unchanged bytes need nothing else: no claim listing, no decode.
       if (await this.readRollingRevision(paths.currentPath) === expected) { return { state: 'unchanged' }; }
+      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
       let revision = 'absent';
       const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => { revision = rollingRevision(bytes); });
       if (revision === expected) { return { state: 'unchanged' }; }
@@ -495,6 +498,53 @@ export class WorkshopSessionStore {
     } catch {
       return { state: 'unreadable' };
     }
+  }
+
+  /** Whether a named session's file holds exactly the bytes this view last wrote or accepted for it: no decode. */
+  async namedBytesUnchanged(sessionId: string): Promise<boolean> {
+    const paths = this.availability();
+    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
+    const expected = cached && this.namedRevisions.get(cached.filePath);
+    if (!cached || !expected) { return false; }
+    return this.readRollingRevision(cached.filePath).then((revision) => revision === expected, () => false);
+  }
+
+  /** A named read with the revision of the bytes it decoded, when they came from the session's known file. */
+  async readNamedWithRevision(sessionId: string): Promise<{ checkpoint: WorkshopPersistedSessionCheckpointDecodeResult; revision?: string } | undefined> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    if (cached) {
+      let revision: string | undefined;
+      const decoded = await this.readSessionFileExact(cached.filePath, cached.fileName, bytes => { revision = bytes ? rollingRevision(bytes) : undefined; });
+      if (decoded?.session.sessionId === sessionId) { return { checkpoint: decoded, ...(revision ? { revision } : {}) }; }
+    }
+    const checkpoint = await this.readNamedWithRecovery(sessionId);
+    return checkpoint && { checkpoint };
+  }
+
+  /** The coordinator accepted the bytes a `readNamedWithRevision` decoded as what the tab holds. */
+  acceptNamedRevision(sessionId: string, revision: string | undefined): void {
+    const paths = this.availability();
+    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
+    if (!cached) { return; }
+    if (revision) { this.namedRevisions.set(cached.filePath, revision); } else { this.namedRevisions.delete(cached.filePath); }
+  }
+
+  /**
+   * Save again for a removed named session (ADR 2026-12-09 D7): at its own recorded file name only, under that
+   * name's lock, never over anything and never under another name. Found anywhere already, it is `changed`.
+   */
+  async recreateNamed(sessionId: string, session: WorkshopPersistedSessionV2): Promise<WorkshopStoredSessionSummary> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    const decoded = this.validateSessionForWrite(withoutRollingProvenance(session));
+    if (!cached || decoded.sessionId !== sessionId) { throw new WorkshopNamedSessionChangedError(); }
+    if (await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true })) { throw new WorkshopNamedSessionChangedError(); }
+    await this.ensureStorageDirectory(paths);
+    const written = await this.named.recreate({ sessionId, filePath: cached.filePath, readExact: () => this.readSessionFileExact(cached.filePath, cached.fileName), session: decoded });
+    this.namedRevisions.set(cached.filePath, rollingRevision(written));
+    await this.writeSearchIndexAfterCommit(paths, cached.fileName, decoded);
+    return workshopStoredSessionSummary(decoded, cached.fileName);
   }
 
   /** Adopt the slot's bytes a reload installed as this view's expected revision; returns the one it replaced. */
@@ -606,7 +656,8 @@ export class WorkshopSessionStore {
       const fileName = this.namedFileName(initialSlug, attempt);
       const filePath = this.namedPath(paths, fileName);
       try {
-        await this.writeSnapshotWithSearchIndex(paths, filePath, fileName, decoded, false);
+        const written = await this.writeSnapshotWithSearchIndex(paths, filePath, fileName, decoded, false);
+        this.namedRevisions.set(filePath, rollingRevision(written));
         this.rememberNamedSessionPath(paths, decoded.sessionId, fileName, filePath);
         return workshopStoredSessionSummary(decoded, fileName);
       } catch (error) {
@@ -633,7 +684,8 @@ export class WorkshopSessionStore {
     if (decoded.sessionId !== sessionId) {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
-    await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
+    const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
+    this.namedRevisions.set(found.filePath, rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded);
     this.rememberNamedSessionPath(
       paths,
