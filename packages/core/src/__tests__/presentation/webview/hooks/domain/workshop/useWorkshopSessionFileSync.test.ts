@@ -124,7 +124,7 @@ describe('useWorkshopSessionFileSync', () => {
   it.each([
     ['stale', 'The file changed again. This shows what’s on disk now.'],
     ['room-changed', 'This tab moved to another session, so nothing was changed.'],
-    ['run-active', 'A reply is running. Choose again when it finishes.'],
+    ['run-active', 'A reply or search is still going. Choose again once it’s done and any search results are sent or discarded.'],
     ['busy', 'Another window is saving this session. Try again in a moment.'],
     ['failed', `That didn’t work. Your changes are still kept as “${KEPT}” in Sessions.`]
   ] as const)('says a choice that came to %s under the banner, and the next press clears it', (outcome, words) => {
@@ -182,6 +182,17 @@ describe('useWorkshopSessionFileSync', () => {
     expect(result.current.choiceError).toBeDefined();
     send('changed', 'session-file-sync-3', { roomRevision: 4, recoveryTitle: KEPT });
     expect(result.current.choiceError).toBeUndefined();
+  });
+
+  it('shows the waiting banner while a held search holds the reload, and the reload clears it (D6)', () => {
+    const onReloaded = jest.fn();
+    const { result } = renderHook(() => useWorkshopSessionFileSync({ onReloaded }));
+    send('waiting', 'session-file-sync-2');
+    expect(result.current.banner).toMatchObject({ syncId: 'session-file-sync-2', state: 'waiting', roomRevision: 3 });
+    send('reloading', 'session-file-sync-3');
+    send('reloaded', 'session-file-sync-3');
+    expect(result.current.banner).toBeUndefined();
+    expect(onReloaded).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing with no banner up', () => {

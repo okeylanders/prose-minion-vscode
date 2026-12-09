@@ -366,8 +366,10 @@ export class WorkshopSliceComposition {
       room: sessionPersistence,
       ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
       session,
-      // A reply, the Context wizard, a paid search or its result not yet sent: a reload never replaces the room under any (ADR 2026-12-09 D6).
-      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.holdsWork(),
+      // A reply, the Context wizard or a running paid search defers the check (ADR 2026-12-09 D6). A paid search,
+      // running or holding a result not yet sent, holds a clean reload: the tab says it waits for Send or Discard.
+      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running',
+      reloadHeld: () => this.passageSearchHandler.searchState() !== undefined,
       postSessionState: host.postSessionState,
       postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
       ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})

@@ -316,6 +316,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
     sessionFileBanner: jest.fn().mockReturnValue(undefined),
     resolveSessionFileBanner: jest.fn().mockResolvedValue('stale'),
     addSessionFileSuspectListener: jest.fn().mockReturnValue(() => undefined),
+    addReloadHold: jest.fn().mockReturnValue(() => undefined),
+    sessionFileWaiting: jest.fn().mockReturnValue(false),
     refreshNamedSession: jest.fn(async (afterLoad?: (changed: boolean) => Promise<void>) => { await afterLoad?.(false); return false; }),
     runContextRefresh: jest.fn(async (refresh: () => Promise<void>) => { await refresh(); }),
     beginInteraction: jest.fn(),

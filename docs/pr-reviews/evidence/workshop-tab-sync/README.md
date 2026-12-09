@@ -40,3 +40,17 @@ npm ci && npm run build   # apps/vscode-extension/dist/webview.js
 node docs/pr-reviews/evidence/workshop-tab-sync/slice-4-harness.js \
   apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-tab-sync
 ```
+
+## A held reload's waiting line (ADR 2026-12-09 D6; the follow-up to PR #445)
+
+Harness: [`held-search-waiting-harness.js`](held-search-waiting-harness.js). The writer types a draft. The harness then replays what the host posts when the session file changed while a persona's search result waits to be sent (`waiting`).
+
+| File | Shows |
+|---|---|
+| `held-search-waiting-{dark,light}-{1240,760}.png` | The banner's one line, "This session changed on disk. Send or discard the search results to follow it.", with no choice to press: the search card's Send or Discard ends it. The composer keeps its draft. No sideways scroll at either width. |
+
+```bash
+npm run build
+node docs/pr-reviews/evidence/workshop-tab-sync/held-search-waiting-harness.js \
+  apps/vscode-extension/dist/webview.js docs/pr-reviews/evidence/workshop-tab-sync
+```

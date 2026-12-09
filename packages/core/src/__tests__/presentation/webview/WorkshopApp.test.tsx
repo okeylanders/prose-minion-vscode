@@ -432,6 +432,27 @@ describe('WorkshopApp', () => {
     expect(screen.getByText(`This tab now works in “${kept}”.`)).toBeTruthy();
   });
 
+  it('says a reload waits on the search results, with no choice to press (ADR 2026-12-09 D6)', () => {
+    render(<WorkshopApp />);
+    const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
+    publish(readySession());
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 2,
+      payload: { syncId: 'session-file-sync-2', roomRevision: 1, kind: 'named', state: 'waiting' }
+    });
+
+    const line = screen.getByText('This session changed on disk.').closest('[role="alert"]') as HTMLElement;
+    expect(line.textContent).toBe('This session changed on disk. Send or discard the search results to follow it.');
+    const banner = line.closest('.pm-ws-session-file-banner') as HTMLElement;
+    expect(banner.querySelectorAll('button')).toHaveLength(0);
+
+    publish({
+      type: MessageType.WORKSHOP_SESSION_FILE_SYNC, source: 'extension.workshop', timestamp: 3,
+      payload: { syncId: 'session-file-sync-3', roomRevision: 1, kind: 'named', state: 'settled' }
+    });
+    expect(screen.queryByText('Send or discard the search results to follow it.', { exact: false })).toBeNull();
+  });
+
   it('hides a session-file banner raised for another room (ADR 2026-12-09 D7)', () => {
     render(<WorkshopApp />);
     const publish = (data: unknown) => act(() => { window.dispatchEvent(new MessageEvent('message', { data })); });
