@@ -1,6 +1,6 @@
 # Epic: Personas Draw in Their Replies (2.19, lane D, #45)
 
-**Status:** Started 2026-12-09. **Branch:** `epic/workshop-drawings`, cut from `release/v2.19.0`. **Orchestrator:** `session_01UrwceuUECA9pfdWfkDKDBK`.
+**Status:** Slices 0–2 merged 2026-12-09; release PR into `release/v2.19.0` open. **Branch:** `epic/workshop-drawings`, cut from `release/v2.19.0`. **Orchestrator:** `session_01UrwceuUECA9pfdWfkDKDBK`.
 **Kickoff:** [kickoff-prompt.md](kickoff-prompt.md) (what the release reviewer reviews against).
 
 ## Slices
@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | 0 | ADR: the drawing path past the bubble's no-images rule, the setting, the export | `sprint/workshop-drawings-00-adr` | [#45 note](../../features/feature-workshop-drawings-in-replies/README.md) D1–D7 → [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md) | Merged (#424) |
 | 1 | SVG: sanitize, draw as a `data:` image, bounds, the optional-instructions table (D8) with drawings as its first entry, the export | `sprint/workshop-drawings-01-svg` | the ADR | Merged (#432; D6 in #436) |
-| 2 | Mermaid: strict security, loaded on demand, bundle size recorded, rendered to SVG in the export | `sprint/workshop-drawings-02-mermaid` | the ADR | In review |
+| 2 | Mermaid: strict security, loaded on demand, bundle size recorded, rendered to SVG in the export | `sprint/workshop-drawings-02-mermaid` | the ADR | Merged (#440) |
 
 ## Defaults taken
 
