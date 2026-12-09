@@ -16,7 +16,7 @@ Read **Workshop Session Recall**, **Workshop To-do Status** (the named-session l
 
 ## Slice 2: the backfill's ADR slice
 
-- Write the ADR amendment the [legacy-overflow note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) asks for: the background index writer (trigger, per-run budget, resume, cancellation, drain at shutdown through `shutDownExtension`), its freshness under `WorkshopNamedSessionLock`, and the product rule for "while the backfill runs". **Lean for that rule:** recall stays read-only and says coverage is incomplete; a copied id stays refused; unrelated listed to-dos stay available.
+- Write the ADR amendment the [legacy-overflow note](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) asks for: the background index writer (trigger, per-run budget, resume, cancellation, drain at shutdown through `shutDownExtension`), its freshness under `WorkshopNamedSessionLock`, and the product rule for "while the backfill runs". **Lean for that rule:** recall stays read-only and says coverage is incomplete; a copied id stays refused; unrelated listed to-dos stay available.
 - **Coordinate with lane B:** #72 adds a watcher on `prose-minion/sessions/*.json` and a host-started reload. Read lane B's ADR (`epic/workshop-tab-sync`, its slice 2) if it has landed, and say in yours that the backfill's index writes don't trigger a tab reload. If it hasn't, ask the orchestrator before merging the ADR.
 - **Send the orchestrator the ADR PR before merging it.** It's the bundle's subtlest new concurrency; the orchestrator may ask for a review session.
 
@@ -26,7 +26,7 @@ Build to the slice 2 ADR, with the note's three tests plus backfill and lock tes
 
 ## Slice 4: #418's P3s
 
-The [note](../../tech-debt/2026-12-08-todo-paging-review-p3s.md)'s recommendations: P3-2 first (a continuation that makes progress, with the grow-between-stat-and-read test), P3-1 by the wording lean, P3-3 counted and said. Archive the note. This slice touches only recall's to-do page and cursor, so it may run before slice 3 if slice 2's ADR waits on lane B.
+The [note](../../archive/tech-debt/2026-12-08-todo-paging-review-p3s.md)'s recommendations: P3-2 first (a continuation that makes progress, with the grow-between-stat-and-read test), P3-1 by the wording lean, P3-3 counted and said. Archive the note. This slice touches only recall's to-do page and cursor, so it may run before slice 3 if slice 2's ADR waits on lane B.
 
 ## Done
 
