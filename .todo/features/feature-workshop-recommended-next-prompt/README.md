@@ -1,7 +1,8 @@
 # Feature #75: Recommended Next Prompt
 
 **Date Identified:** 2026-12-08
-**Status:** **Decided for 2.19** (Okey, 2026-12-08: ghost text that Tab accepts, one suggestion, 2.19). Not started. Small to medium; an addendum to [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) (the trailer family), no new ADR. Leans R1–R7, revised for ghost text, are **confirmed as written** (Okey, 2026-12-08: "keep the leans as written, confirmed").
+**Status:** **Built for 2.19** (2026-12-09, epic `epic/workshop-next-prompt`: [ADR addendum](../../../docs/adr/2026-12-04-workshop-trailer-repair.md#addendum-2026-12-09--recommended-next-prompt-75) #423, host #425, composer #428); release PR [#435](https://github.com/okeylanders/prose-minion-vscode/pull/435) approved and merged into `release/v2.19.0` 2026-12-09 (`7e9b142`); awaiting Okey's [live pass](../../epics/epic-workshop-next-prompt-2026-12-09/live-pass.md). Decided for 2.19 (Okey, 2026-12-08: ghost text that Tab accepts, one suggestion, 2.19). Small to medium; an addendum to [ADR 2026-12-04](../../../docs/adr/2026-12-04-workshop-trailer-repair.md) (the trailer family), no new ADR. Leans R1–R7, revised for ghost text, are **confirmed as written** (Okey, 2026-12-08: "keep the leans as written, confirmed").
+**Follow-up (Okey, 2026-12-09):** once the rest of 2.19 has merged, this feature's setting and prompt section become the second entry of #45's optional-instructions table ([drawings D9](../feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09)).
 **Priority:** Medium
 **Origin:** Okey, 2026-12-08: "Recommended Next Prompt: if the model wants to pre-populate the suggested text in the compose box it can choose to."
 
@@ -56,16 +57,16 @@ A keyboard user who tabs through an empty composer while a ghost is showing acce
 
 ## Completion criteria
 
-- [ ] A persona reply can end with one `<prose-minion-next-prompt>`, bounded, from host or guest (tests: kept, over-bound, empty, second frame, wrong run).
-- [ ] The ghost shows exactly while R2's conditions hold: after a reload and a Rewind; not after the writer sends, while the draft holds text, or while another participant is the chat target (tests).
-- [ ] Tab accepts into an empty composer; an active `@` option still takes Tab; with a draft or no ghost, Tab moves focus; Escape dismisses for that reply; IME and Enter behave as now (tests).
-- [ ] The placeholder and the hint are read by a screen reader (test of the accessible name or description).
-- [ ] `proseMinion.workshop.nextPrompt.suggestions` gates the prompt section and the ghost; the manifest and help tables are regenerated.
-- [ ] `nextPrompt` on a turn is optional and exact; a pre-feature session fixture keeps reading.
-- [ ] `trailerOutcomes` counts the kind; retained history, transcript export and recall leave the text out (tests).
-- [ ] The prompt section's sync test holds its bounds and tag to the codec.
-- [ ] The help section explains it (`packages/core/resources/help/workshop.md`, mapped in `help/index.json`), and AGENTS.md gets a short section.
-- [ ] Logs carry ids, counts and reasons only.
+- [x] A persona reply can end with one `<prose-minion-next-prompt>`, bounded, from host or guest (tests: kept, over-bound, empty, second frame, wrong run).
+- [x] The ghost shows exactly while R2's conditions hold: after a reload and a Rewind; not after the writer sends, while the draft holds text, or while another participant is the chat target (tests).
+- [x] Tab accepts into an empty composer; an active `@` option still takes Tab; with a draft or no ghost, Tab moves focus; Escape dismisses for that reply; IME and Enter behave as now (tests).
+- [x] The placeholder and the hint are read by a screen reader (test of the accessible name or description).
+- [x] `proseMinion.workshop.nextPrompt.suggestions` gates the prompt section and the ghost; the manifest and help tables are regenerated.
+- [x] `nextPrompt` on a turn is optional and exact; a pre-feature session fixture keeps reading.
+- [x] `trailerOutcomes` counts the kind; retained history, transcript export and recall leave the text out (tests).
+- [x] The prompt section's sync test holds its bounds and tag to the codec.
+- [x] The help section explains it (`packages/core/resources/help/workshop.md`, mapped in `help/index.json`), and AGENTS.md gets a short section.
+- [x] Logs carry ids, counts and reasons only.
 
 ## Related files
 
