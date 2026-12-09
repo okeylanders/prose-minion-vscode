@@ -7,8 +7,8 @@
 
 | # | Slice | Branch | Spec | State |
 |---|---|---|---|---|
-| 0 | ADR addenda: Next Prompt as the table's second entry | `sprint/optional-instructions-d9-00-adr` | [#45 D9](../../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09), [the seams note](../../archive/tech-debt/2026-12-09-next-prompt-as-optional-instruction.md) | In review: [ADR 2026-12-09 D9](../../../docs/adr/2026-12-09-workshop-drawings.md#d9-amendment-okey-2026-12-09-next-prompt-is-the-tables-second-entry), [ADR 2026-12-04 N13](../../../docs/adr/2026-12-04-workshop-trailer-repair.md#n13-amendment-2026-12-09-the-setting-is-an-optional-instruction-set) |
-| 1 | The fold: one entry, the four seams removed, the row under Advanced | `sprint/optional-instructions-d9-01-fold` | the addenda | In review |
+| 0 | ADR addenda: Next Prompt as the table's second entry | `sprint/optional-instructions-d9-00-adr` | [#45 D9](../../features/feature-workshop-drawings-in-replies/README.md#d9-next-prompt-becomes-the-tables-second-entry-okey-2026-12-09), [the seams note](../../archive/tech-debt/2026-12-09-next-prompt-as-optional-instruction.md) | Merged: #450 (`77ecb42`); [ADR 2026-12-09 D9](../../../docs/adr/2026-12-09-workshop-drawings.md#d9-amendment-okey-2026-12-09-next-prompt-is-the-tables-second-entry), [ADR 2026-12-04 N13](../../../docs/adr/2026-12-04-workshop-trailer-repair.md#n13-amendment-2026-12-09-the-setting-is-an-optional-instruction-set) |
+| 1 | The fold: one entry, the four seams removed, the row under Advanced | `sprint/optional-instructions-d9-01-fold` | the addenda | Merged: #451 (`a779d73`) |
 
 ## Defaults taken
 
