@@ -30,7 +30,7 @@ import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/Work
 import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
-import type { WorkshopHelperPorts, WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type { WorkshopHelperPorts, WorkshopProjectMemoryPort, WorkshopSliceCompositionDependencies } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -370,7 +370,9 @@ export class WorkshopRoomHandler {
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
     private readonly prepareModel?: (id: string) => Promise<void> | undefined,
-    openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession']
+    openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'],
+    /** The window's watch on the sessions folder (ADR 2026-12-09 D2), built in `extension.ts`. */
+    sessionFiles?: WorkshopSliceCompositionDependencies['sessionFiles']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -408,6 +410,7 @@ export class WorkshopRoomHandler {
         fileEditApply,
         memoryDrafts,
         selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
+        ...(sessionFiles ? { sessionFiles } : {}),
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },
@@ -1894,6 +1897,8 @@ export class WorkshopRoomHandler {
     // "Streaming…" status mid-stream.
     if (!this.activeRun) {
       this.sendStatus('');
+      // A change to the tab's session file noted during the run is checked now (ADR 2026-12-09 D6).
+      this.sliceComposition.afterRoomRunSettled();
       void this.flushDeferredConversationSettings().then((result) => {
         if (result?.changed) {
           if (!result.profileDisplayOnly) this.sessionPersistence.markDirty('deferred conversation settings applied');
