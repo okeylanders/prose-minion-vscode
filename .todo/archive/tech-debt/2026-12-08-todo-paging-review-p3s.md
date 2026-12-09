@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-12-08
 **Reviewed**: 2026-12-08
-**Status**: Archived 2026-12-09. P3-1–P3-3 resolved in 2.19 lane A slice 4 (`sprint/recall-paging-04-todo-paging-p3s`); P3-4 goes with the [legacy-overflow backfill](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) (slice 3, ADR 2026-10-05 amendment 2026-12-09 B5)
+**Status**: Archived 2026-12-09. P3-1–P3-3 resolved in 2.19 lane A slice 4 (`sprint/recall-paging-04-todo-paging-p3s`); P3-4 goes with the [legacy-overflow backfill](2026-12-04-workshop-todo-legacy-overflow-identities.md) (slice 3, ADR 2026-10-05 amendment 2026-12-09 B5)
 **Priority**: Low (P3-2 first: it's the one a writer could notice)
 **Estimated Effort**: Small (each is a few lines plus a test)
 
