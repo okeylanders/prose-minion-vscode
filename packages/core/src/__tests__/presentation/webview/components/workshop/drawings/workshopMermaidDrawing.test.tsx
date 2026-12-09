@@ -20,7 +20,7 @@ jest.mock('mermaid', () => ({ __esModule: true, default: mermaid }));
 
 import { MarkdownRenderer } from '@components/shared/MarkdownRenderer';
 import { WORKSHOP_REPLY_FENCED_BLOCKS } from '@components/workshop/drawings/workshopReplyFencedBlocks';
-import { drawWorkshopMermaid, renderWorkshopMermaid } from '@components/workshop/drawings/workshopMermaidDrawing';
+import { drawWorkshopMermaid, renderWorkshopMermaid, WORKSHOP_MERMAID_LOCKED_KEYS } from '@components/workshop/drawings/workshopMermaidDrawing';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
 const HOSTILE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" id="m" width="100%" viewBox="0 0 120 40" style="max-width: 120px;">' +
@@ -40,7 +40,29 @@ describe('renderWorkshopMermaid', () => {
     expect(mermaid.initialize).toHaveBeenCalledTimes(1);
     const config = mermaid.initialize.mock.calls[0][0];
     expect(config).toMatchObject({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false, flowchart: { htmlLabels: false } });
+    expect(config.secure).toBe(WORKSHOP_MERMAID_LOCKED_KEYS);
     expect(config.secure).toEqual(expect.arrayContaining(['securityLevel', 'htmlLabels', 'flowchart', 'themeCSS', 'theme']));
+  });
+
+  it('locks the label sanitizer\'s config and every writer type\'s block, where a per-type htmlLabels lives (release review P3-4)', () => {
+    expect(WORKSHOP_MERMAID_LOCKED_KEYS).toEqual(expect.arrayContaining([
+      'dompurifyConfig', 'flowchart', 'sequence', 'state', 'timeline', 'mindmap', 'quadrantChart', 'journey'
+    ]));
+  });
+
+  it('falls back after the render wait when Mermaid never answers (release review P3-6)', async () => {
+    jest.useFakeTimers();
+    try {
+      mermaid.render.mockReturnValue(new Promise(() => undefined));
+      const settled = jest.fn();
+      void renderWorkshopMermaid('flowchart LR\n A --> B').then(settled);
+      await jest.advanceTimersByTimeAsync(PROMPT_BUDGETS.workshopDrawings.renderWaitMs - 1);
+      expect(settled).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(settled).toHaveBeenCalledWith({ kind: 'not-drawn', reason: 'not-rendered' });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('refuses a block over the character bound before loading anything', async () => {
@@ -74,6 +96,14 @@ describe('drawWorkshopMermaid', () => {
     expect(svg).toContain('<style>#m .node rect { fill: #eee; }</style>');
     expect(svg).toContain('width="120"');
     expect(svg).not.toContain('100%');
+  });
+
+  it('draws a label with a non-breaking space, which Mermaid writes as an HTML entity (release review P3-8)', async () => {
+    mermaid.render.mockResolvedValue({ svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 20"><text>Mad&nbsp;Hatter</text></svg>' });
+    const drawing = await drawWorkshopMermaid('flowchart LR\n A["Mad Hatter"]');
+    expect(drawing.kind).toBe('drawn');
+    if (drawing.kind !== 'drawn') return;
+    expect(decodeURIComponent(drawing.image.uri.split(',')[1])).toMatch(/Mad(\u00a0|&#160;|&#xa0;)Hatter/i);
   });
 });
 

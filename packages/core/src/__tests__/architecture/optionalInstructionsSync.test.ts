@@ -94,12 +94,17 @@ describe.each(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, entry] as
 });
 
 describe('optional instruction states', () => {
+  // Every entry, from the table: a new entry needs no edit here (release review P3-1).
+  const every = (state: (entry: (typeof WORKSHOP_OPTIONAL_INSTRUCTIONS)[number]) => boolean): Record<string, boolean> =>
+    Object.fromEntries(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, state(entry)]));
+
   it('reads a boolean as written and anything else as the entry default', () => {
-    const drawings = workshopOptionalInstruction('drawings');
-    expect(coerceWorkshopOptionalInstructions(() => false)).toEqual({ drawings: false });
-    expect(coerceWorkshopOptionalInstructions(() => 'off')).toEqual({ drawings: drawings.default });
-    expect(workshopOptionalInstructionsFrom(undefined)).toEqual({ drawings: drawings.default });
-    expect(workshopOptionalInstructionsFrom({ drawings: false, toString: true })).toEqual({ drawings: false });
+    expect(coerceWorkshopOptionalInstructions(() => false)).toEqual(every(() => false));
+    expect(coerceWorkshopOptionalInstructions(() => true)).toEqual(every(() => true));
+    expect(coerceWorkshopOptionalInstructions(() => 'off')).toEqual(every((entry) => entry.default));
+    expect(workshopOptionalInstructionsFrom(undefined)).toEqual(every((entry) => entry.default));
+    expect(workshopOptionalInstructionsFrom({ ...every((entry) => !entry.default), toString: true }))
+      .toEqual(every((entry) => !entry.default));
   });
 });
 

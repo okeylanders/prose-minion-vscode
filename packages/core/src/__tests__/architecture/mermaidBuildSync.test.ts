@@ -45,12 +45,34 @@ describe('the Mermaid build trim', () => {
   });
 
   it('stubs every other diagram chunk, and KaTeX', () => {
-    const others = files.filter((file) => /^([A-Za-z0-9]+(?:-v2)?(?:Diagram|-definition)|diagram)-[A-Z0-9]{8}\.mjs$/.test(file)
+    const others = files.filter((file) => /^([A-Za-z0-9]+(?:Diagram|-definition)(?:-v2)?|diagram)-[A-Z0-9]{8}\.mjs$/.test(file)
       && !build.WRITER_DIAGRAM_CHUNKS.some((name) => file.startsWith(`${name}-`) && /^[A-Z0-9]{8}\.mjs$/.test(file.slice(name.length + 1))));
     expect(others.length).toBeGreaterThan(10);
     for (const file of others) expect(build.trimmedMermaidRequest(`./chunks/mermaid.core/${file}`)).toBe(build.STUB);
     expect(others.some((file) => file.startsWith('pieDiagram-'))).toBe(true);
     expect(build.trimmedMermaidRequest('katex')).toBe(build.STUB);
+  });
+
+  it("classifies every diagram loader Mermaid's core has, whatever its name (release review P3-2)", () => {
+    // The trim's own name pattern can't find a loader named outside it, so read Mermaid's loaders directly.
+    const core = fs.readFileSync(path.join(ROOT, 'node_modules', 'mermaid', 'dist', 'mermaid.core.mjs'), 'utf8');
+    const loaders = [...core.matchAll(/import\("(\.\/chunks\/mermaid\.core\/[^"]+\.mjs)"\)/g)].map((match) => match[1]);
+    expect(loaders.length).toBeGreaterThan(20);
+    const kept = (request: string): boolean => build.WRITER_DIAGRAM_CHUNKS.some((name) =>
+      new RegExp(`/${name}-[A-Z0-9]{8}\\.mjs$`).test(request));
+    const unclassified = loaders.filter((request) => !kept(request) && build.trimmedMermaidRequest(request) !== build.STUB);
+    expect(unclassified).toEqual([]);
+    expect(new Set(loaders.filter(kept)).size).toBe(build.WRITER_DIAGRAM_CHUNKS.length);
+  });
+
+  it("knows every chunk Mermaid's chunks load on demand", () => {
+    // Shared layouts and helpers, kept; anything new here is a chunk to classify on purpose.
+    const KNOWN = ['dagre', 'cose-bilkent', 'sizeCapture', 'swimlanes'];
+    const requests = files.flatMap((file) => [...fs.readFileSync(path.join(CHUNKS, file), 'utf8')
+      .matchAll(/import\("([^"]+)"\)/g)].map((match) => match[1]));
+    const unknown = requests.filter((request) => request !== 'katex'
+      && !KNOWN.some((name) => new RegExp(`^\\./${name}-[A-Z0-9]{8}\\.mjs$`).test(request)));
+    expect(unknown).toEqual([]);
   });
 
   it('leaves layout and shared chunks alone', () => {

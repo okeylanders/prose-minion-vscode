@@ -39,13 +39,22 @@ interface MarkdownRendererProps {
 }
 
 /**
+ * The Markdown sanitizer's own DOMPurify, never the shared default: a library
+ * that adds hooks to the default (Mermaid does, for its labels) cannot change
+ * what this keeps (ADR 2026-12-09 release review P3-3). Made on first use.
+ */
+let markdownInstance: ReturnType<typeof DOMPurify> | undefined;
+const markdownPurifier = (): ReturnType<typeof DOMPurify> =>
+  (markdownInstance ??= typeof window === 'undefined' ? DOMPurify : DOMPurify(window));
+
+/**
  * Model output and workspace-derived evidence are untrusted HTML inputs.
  * Images are deliberately forbidden: even a harmless-looking Markdown image
  * can become an automatic network beacon carrying prompt-injected data. A
  * persona's drawing is not a Markdown image: it is drawn by a registered
  * fence renderer through `HostSuppliedImage` (ADR 2026-12-09 D3).
  */
-export const sanitizeMarkdownHtml = (html: string): string => DOMPurify.sanitize(html, {
+export const sanitizeMarkdownHtml = (html: string): string => markdownPurifier().sanitize(html, {
   USE_PROFILES: { html: true },
   FORBID_TAGS: ['base', 'embed', 'form', 'iframe', 'img', 'input', 'link', 'meta', 'object', 'script', 'style'],
   FORBID_ATTR: ['style']

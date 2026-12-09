@@ -18,9 +18,9 @@ const WRITER_DIAGRAM_CHUNKS = [
   'journeyDiagram'
 ];
 
-// A diagram chunk Mermaid's build names `<name>-<8-character hash>.mjs`: a `…Diagram`,
+// A diagram chunk Mermaid's build names `<name>-<8-character hash>.mjs`: a `…Diagram` (or `…Diagram-v2`),
 // a `…-definition`, or a bare `diagram`. Layout chunks (dagre, cose-bilkent) are not matched.
-const DIAGRAM_CHUNK = /(?:^|[\\/])([A-Za-z0-9]+(?:-v2)?(?:Diagram|-definition)|diagram)-[A-Z0-9]{8}\.mjs$/;
+const DIAGRAM_CHUNK = /(?:^|[\\/])([A-Za-z0-9]+(?:Diagram|-definition)(?:-v2)?|diagram)-[A-Z0-9]{8}\.mjs$/;
 const STUB = path.resolve(__dirname, 'webpack', 'mermaidRefusedModule.js');
 
 /** The request a module resolves to: the stub for a diagram or library the build leaves out. */

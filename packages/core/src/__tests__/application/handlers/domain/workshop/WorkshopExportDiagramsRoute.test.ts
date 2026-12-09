@@ -9,13 +9,13 @@ import { WorkshopSessionExportHandler } from '@handlers/domain/workshop/Workshop
 import { MessageType, type WorkshopExportDiagramsRequestMessage } from '@messages';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
-const setup = () => {
+const setup = (post?: () => Promise<boolean | void>) => {
   const posted: unknown[] = [];
   const log: string[] = [];
   const handler = new WorkshopSessionExportHandler(
     { export: jest.fn() }, { isSessionOperationPending: () => false },
     { openFileInDefaultApp: jest.fn(), openFileInEditor: jest.fn() } as never,
-    async (message) => { posted.push(message); },
+    async (message) => { posted.push(message); return post?.(); },
     { appendLine: (line: string) => log.push(line) } as never
   );
   const router = new MessageRouter();
@@ -52,6 +52,24 @@ describe('the export diagrams route', () => {
       const pending = handler.renderDiagrams(['flowchart LR\n A']);
       jest.advanceTimersByTime(PROMPT_BUDGETS.workshopDrawings.exportWaitMs);
       expect((await pending).size).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['not delivered', async () => false],
+    ['post failed', async () => { throw new Error('webview disposed'); }]
+  ])('answers at once with nothing drawn when the request is %s (release review P3-5)', async (why, post) => {
+    jest.useFakeTimers();
+    try {
+      const { handler, log } = setup(post as () => Promise<boolean | void>);
+      const settled = jest.fn();
+      void handler.renderDiagrams(['flowchart LR\n A']).then(settled);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(settled).toHaveBeenCalledWith(new Map());
+      expect(log.join('\n')).toContain(`Diagrams not rendered (${why}) count=1`);
+      expect(log.join('\n')).not.toContain('flowchart');
     } finally {
       jest.useRealTimers();
     }

@@ -71,17 +71,25 @@ export class WorkshopSessionExportHandler {
     router.register(MessageType.WORKSHOP_EXPORT_DIAGRAMS_RESULT, this.handleDiagramsResult.bind(this));
   }
 
-  /** Ask this panel's webview to render diagrams; resolves with what came back in time (never rejects). */
+  /**
+   * Ask this panel's webview to render diagrams; resolves with what came back
+   * in time, and never rejects. A post the panel didn't take (a closed or
+   * disposed panel: rejected, or answered `false`) settles at once with
+   * nothing drawn, rather than waiting out `exportWaitMs` (release review P3-5).
+   */
   renderDiagrams(sources: string[]): Promise<ReadonlyMap<string, WorkshopExportDiagram>> {
     this.diagramRequests += 1;
     const requestId = `export-diagrams-${Date.now()}-${this.diagramRequests}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        if (this.pendingDiagrams.delete(requestId)) {
-          this.outputChannel.appendLine(`[WorkshopSessionExportHandler] Diagrams not rendered in time count=${sources.length}`);
-          resolve(new Map());
-        }
-      }, PROMPT_BUDGETS.workshopDrawings.exportWaitMs);
+      const giveUp = (why: string): void => {
+        const pending = this.pendingDiagrams.get(requestId);
+        if (!pending) return;
+        this.pendingDiagrams.delete(requestId);
+        clearTimeout(pending.timer);
+        this.outputChannel.appendLine(`[WorkshopSessionExportHandler] Diagrams not rendered (${why}) count=${sources.length}`);
+        resolve(new Map());
+      };
+      const timer = setTimeout(() => giveUp('timeout'), PROMPT_BUDGETS.workshopDrawings.exportWaitMs);
       this.pendingDiagrams.set(requestId, { sources, resolve, timer });
       const request: WorkshopExportDiagramsRequestMessage = {
         type: MessageType.WORKSHOP_EXPORT_DIAGRAMS_REQUEST,
@@ -89,7 +97,14 @@ export class WorkshopSessionExportHandler {
         payload: { requestId, sources },
         timestamp: Date.now()
       };
-      void this.postMessage(request);
+      try {
+        Promise.resolve(this.postMessage(request)).then(
+          (delivered) => { if (delivered === false) giveUp('not delivered'); },
+          () => giveUp('post failed')
+        );
+      } catch {
+        giveUp('post failed');
+      }
     });
   }
 

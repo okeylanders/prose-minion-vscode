@@ -19,4 +19,4 @@
 | webview.js, loaded up front | 2,643,615 B | 2,650,761 B (+7,146) |
 | First diagram (a flowchart) | n/a | 707,477 B in 4 chunks |
 | All seven writer types | n/a | 1,529,536 B in 12 chunks |
-| Added to the package | n/a | 1,710,151 B in 18 chunk files (untrimmed: about 3.4 MB in about 107) |
+| Added to the package | n/a | 1,658,477 B in 17 chunk files (untrimmed: about 3.4 MB in about 107); 1,710,151 B in 18 before the release review found `classDiagram-v2` slipping the trim (P3-2) |

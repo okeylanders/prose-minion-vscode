@@ -2547,15 +2547,21 @@ image a reply's content shows:
   was with the host line (`workshopDrawingNotDrawnLine`).
 - **Mermaid is loaded on demand and trimmed** (D7). `workshopMermaidDrawing`
   imports it as its own chunk on the first diagram (`publicPath: 'auto'`),
-  strict, plain-text labels, every loosening key in `secure`. Its SVG goes
-  through the drawing sanitizer, never into the DOM. The build ships only
+  strict, plain-text labels, every loosening key in `secure`
+  (`WORKSHOP_MERMAID_LOCKED_KEYS`: each writer type's block and
+  `dompurifyConfig` too), and a render past `renderWaitMs` is code. Its SVG
+  goes through the drawing sanitizer, never into the DOM. The Markdown
+  sanitizer keeps its own DOMPurify instance, so no hook Mermaid adds to the
+  default one reaches it. The build ships only
   `WORKSHOP_MERMAID_DIAGRAM_TYPES`: `scripts/mermaidDiagrams.js` stubs every
   other diagram chunk and KaTeX, held by `mermaidBuildSync.test.ts`. A new
   type joins both, and the PR records the bytes it adds.
 - **The HTML export asks the webview for its diagrams** (D7):
   `WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT` by request id, bounded by
-  `exportDiagrams` and `exportWaitMs`. The host sanitizes each SVG again; an
-  answer missing, late or malformed leaves the diagram code.
+  `exportDiagrams` and `exportWaitMs`. Each diagram answers for itself, and
+  the webview answers before the host's wait ends; a request the panel
+  cannot take (hidden, disposed) is given up at once. The host sanitizes each
+  SVG again; an answer missing, late or malformed leaves the diagram code.
 - **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
   is the first entry of the optional instructions (below); a block written
   while it is off still draws.

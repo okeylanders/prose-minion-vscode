@@ -14,10 +14,15 @@ import { drawWorkshopSvg, type WorkshopSvgDrawing } from './workshopSvgDrawing';
 
 type MermaidApi = typeof import('mermaid')['default'];
 
-/** Mermaid's own keys a diagram's `%%{init}%%` directive may never change. */
-const LOCKED_KEYS = [
-  'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'maxEdges', 'suppressErrorRendering',
-  'htmlLabels', 'flowchart', 'journey', 'timeline', 'theme', 'themeCSS', 'themeVariables', 'fontFamily', 'darkMode'
+/**
+ * Mermaid's own keys a diagram's `%%{init}%%` directive may never change:
+ * its security settings, its label sanitizer's config, the look, and every
+ * writer type's own block (where a per-type `htmlLabels` lives).
+ */
+export const WORKSHOP_MERMAID_LOCKED_KEYS = [
+  'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'maxEdges', 'suppressErrorRendering', 'dompurifyConfig',
+  'htmlLabels', 'theme', 'themeCSS', 'themeVariables', 'fontFamily', 'darkMode',
+  'flowchart', 'sequence', 'state', 'timeline', 'mindmap', 'quadrantChart', 'journey'
 ];
 
 let loading: Promise<MermaidApi> | undefined;
@@ -40,7 +45,7 @@ function loadMermaid(): Promise<MermaidApi> {
       maxTextSize: PROMPT_BUDGETS.workshopDrawings.mermaidCharacters,
       maxEdges: 200,
       suppressErrorRendering: true,
-      secure: LOCKED_KEYS
+      secure: WORKSHOP_MERMAID_LOCKED_KEYS
     });
     return mermaid;
   }).catch((error: unknown) => {
@@ -78,13 +83,29 @@ export async function renderWorkshopMermaid(source: string): Promise<WorkshopMer
   }
   try {
     renders += 1;
-    const { svg } = await mermaid.render(`pm-ws-mermaid-${renders}`, source);
+    const rendered = await withinRenderWait(mermaid.render(`pm-ws-mermaid-${renders}`, source));
+    if (!rendered) {
+      return { kind: 'not-drawn', reason: 'not-rendered' };
+    }
+    // Mermaid serializes through innerHTML, which writes a non-breaking space as `&nbsp;`: no entity XML knows.
+    const svg = rendered.svg.replace(/&nbsp;/g, '&#160;');
     return workshopDrawingTooLarge(svg, PROMPT_BUDGETS.workshopDrawings.mermaidSvgBytes)
       ? { kind: 'not-drawn', reason: 'not-rendered' }
       : { kind: 'rendered', svg };
   } catch {
     return { kind: 'not-drawn', reason: 'not-rendered' };
   }
+}
+
+/** A render that never settles falls back to the code block after `renderWaitMs`, in the bubble and the export alike. */
+function withinRenderWait<T>(render: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), PROMPT_BUDGETS.workshopDrawings.renderWaitMs);
+    render.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error: unknown) => { clearTimeout(timer); reject(error); }
+    );
+  });
 }
 
 /** A block drawn for the bubble: rendered, then held to the drawing policy like any SVG. */

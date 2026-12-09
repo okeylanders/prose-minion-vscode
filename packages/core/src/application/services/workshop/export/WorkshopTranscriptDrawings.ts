@@ -177,15 +177,21 @@ function diagramDrawing(source: string, diagrams?: ReadonlyMap<string, WorkshopE
   return drawing.kind === 'drawn' ? drawing : { kind: 'not-drawn', reason: 'not-rendered' };
 }
 
-/** Every top-level ` ```mermaid ` source in these texts, distinct, in order: what an export asks the webview to render. */
+/**
+ * Every ` ```mermaid ` source these texts draw, distinct, in order: what an
+ * export asks the webview to render. It walks the tokens as the renderer
+ * does, a drawing fence's remainder read again, so a diagram after a missed
+ * closing delimiter is asked for too (release review P3-7).
+ */
 export function workshopTranscriptDiagramSources(markdown: Marked, texts: readonly string[]): string[] {
   const sources: string[] = [];
   for (const text of texts) {
-    for (const token of markdown.lexer(text)) {
-      if (isDrawingFence(token) && fenceLanguage(token) === 'mermaid') {
-        const body = fenceBody(token.text).body;
-        if (!sources.includes(body)) sources.push(body);
-      }
+    const pending: Token[] = [...markdown.lexer(text)];
+    for (let token = pending.shift(); token; token = pending.shift()) {
+      if (!isDrawingFence(token)) continue;
+      const { body, remainder } = fenceBody(token.text);
+      if (fenceLanguage(token) === 'mermaid' && !sources.includes(body)) sources.push(body);
+      if (remainder !== undefined) pending.unshift(...markdown.lexer(remainder));
     }
   }
   return sources;

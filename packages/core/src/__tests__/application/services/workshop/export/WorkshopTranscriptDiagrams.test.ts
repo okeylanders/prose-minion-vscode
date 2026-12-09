@@ -5,7 +5,7 @@
  */
 
 import { WorkshopTranscriptExportService } from '@/application/services/workshop/export/WorkshopTranscriptExportService';
-import { renderWorkshopTranscriptDrawing } from '@/application/services/workshop/export/WorkshopTranscriptDrawings';
+import { renderWorkshopTranscriptDrawing, workshopTranscriptDiagramSources } from '@/application/services/workshop/export/WorkshopTranscriptDrawings';
 import { renderWorkshopTranscriptMarkdownHtml } from '@/application/services/workshop/export/WorkshopTranscriptHtml';
 import { FIXTURE_EPOCH, fixtureTurn, writerTurn } from '@/__tests__/application/services/workshop/transcript/workshopTranscriptFixtures';
 import type { WorkshopExportDiagram } from '@messages';
@@ -88,5 +88,13 @@ describe('renderWorkshopTranscriptDrawing for a diagram', () => {
 
   it('leaves an SVG fence to the SVG path', () => {
     expect(renderWorkshopTranscriptMarkdownHtml('```svg\n<svg xmlns="http://www.w3.org/2000/svg"/>\n```')).toContain('data-pm-drawing="svg"');
+  });
+});
+
+describe('the diagram sources an export asks for', () => {
+  it('reads a drawing fence\'s remainder again, so a diagram after a missed closing delimiter is asked for (release review P3-7)', () => {
+    const { Marked } = jest.requireActual('marked') as typeof import('marked');
+    const text = '```svg\n<svg xmlns="http://www.w3.org/2000/svg"/>\n## Next\n\n```mermaid\nflowchart LR\n  A --> B\n```';
+    expect(workshopTranscriptDiagramSources(new Marked(), [text])).toEqual([FLOW]);
   });
 });
