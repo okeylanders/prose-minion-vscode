@@ -1,6 +1,6 @@
 # Feature Ideas: Status Index
 
-**As of:** 2026-12-08. `release/v2.18.0` holds everything planned for 2.18: Persona Measures, Cadence (with Listen and the Scansion Report), all sixteen slices of Everyday Conveniences round three (PR #379), the six lanes of the 2.18 bundle, #55's to-dos paging (#418), #74's fix (#420) and its toast words (#421), and #76's save wording (#422). Nothing is building. Next: Okey's live passes, then release prep. 2.17.0 is released, Marketplace included (Okey, 2026-12-07).
+**As of:** 2026-12-09. `release/v2.18.0` holds everything planned for 2.18: Persona Measures, Cadence (with Listen and the Scansion Report), all sixteen slices of Everyday Conveniences round three (PR #379), the six lanes of the 2.18 bundle, #55's to-dos paging (#418), #74's fix (#420) and its toast words (#421), and #76's save wording (#422). Next for 2.18: Okey's live passes, then release prep. **`release/v2.19.0` was cut from 2.18 on 2026-12-09** (Okey), and a 2.19 orchestrator is starting on its scope (below). 2.17.0 is released, Marketplace included (Okey, 2026-12-07).
 
 Numbers come from Okey's idea inbox. Each row links to a note. The note
 holds the problem, Okey's decisions, the open questions and the completion
@@ -116,27 +116,30 @@ Several of these notes still carry their build-time status line (for example
 |---|---|
 | **`release/v2.18.0`**, the next release | Cut from `main` on 2026-12-01. Work merges here, not into `main`. 2.17.0 is released, Marketplace included (Okey, 2026-12-07). |
 | **The 2.18 bundle orchestrator** | Started 2026-12-04 (Okey): Opus 5.5 high, `session_01UrwcerfegzHTUfjFVh8pGJ`. Six lanes, each an epic cut from `release/v2.18.0`, reaching it through the release reviewer. **All six lanes are in the release** (lane B's #417 last, 2026-12-05, `4cf5e96`); D2's optional slice moved to 2.19. Next: Okey's live passes. Ground rules: [`v2.18.0-bundle-ground-rules.md`](../releases/v2.18.0-bundle-ground-rules.md). Designs for #69, #70 and #71: Fable, `design/v2.18-bundle`. |
+| **`release/v2.19.0`**, the release after | Cut from `release/v2.18.0` at `952b4d0` on 2026-12-09 (Okey), before 2.18 shipped. Ada merges `release/v2.18.0` forward into it whenever something lands there. Review queue: [`v2.19.0-review-queue.md`](../releases/v2.19.0-review-queue.md). |
+| **The 2.19 orchestrator** | Starting 2026-12-09 (Okey). Kickoff: [`v2.19.0-bundle-orchestrator-kickoff.md`](../releases/v2.19.0-bundle-orchestrator-kickoff.md). Scope: the About you fix, #55 (rest), the legacy-overflow backfill, #418's and #420's P3s, #72, #75, #45 and #78. |
 | **Next for 2.18** | Nothing is building. Okey's live passes (round three's [checklist](../epics/epic-everyday-conveniences-round-three-2026-12-03/live-pass.md) and the bundle's), then release prep: the version bump, `generate-help-tables.js`, `helpReferenceSync.test.ts`, the release PR into `main`, and the publish. |
 
 ## 📦 Planned
 
-### For 2.19, the next round (decided or leaning)
+### In 2.19, with the 2.19 orchestrator (Okey, 2026-12-09)
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| — | **High, first:** turning About you off during an import can keep sending the writer bio (tabs review, item 0) | **High** | Small. Was proposed as a 2.17.x patch; now in 2.19 (Okey, 2026-12-09). Item 0 only. | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
+| 55 (rest) | Session recall (search, to-dos, catalog) continues past its limits | **High** | Small to medium; SP1–SP5 decided. The one 200-session window shipped in round three (slice 9). **To-dos paging is in 2.18** ([#418](https://github.com/okeylanders/prose-minion-vscode/pull/418), merged 2026-12-08). What's left: search and catalog paging, for the next round, on the same rule (each page starts at the first session the last one didn't open, with a cursor by last save). | [session search pages](feature-workshop-session-search-pages/README.md) |
 | 72 | A Workshop tab reloads when its session file changes on disk (a git sync), instead of forking a "(local recovery)" copy on its next save | Medium | Medium; short ADR (a watcher port, a host-started reload). **Decided, for the next round** (Okey, 2026-12-07, W1–W9 as leaned): a file watcher plus a check at send time, no poll; a clean tab reloads on its own; a dirty one asks. | [tab reloads changed session](feature-workshop-tab-reloads-changed-session/README.md) |
 | 75 | Recommended Next Prompt: a persona may end a reply with a suggested next message, shown as ghost text in the empty composer; Tab makes it the draft | Medium | Small to medium; an addendum to ADR 2026-12-04 (the trailer family). **Decided for 2.19** (Okey, 2026-12-08): ghost text that Tab accepts, one suggestion per reply. Leans R1–R7 revised to match: one bounded trailer; the ghost shows while the composer is empty after that persona's reply; Escape dismisses; an on/off setting. | [recommended next prompt](feature-workshop-recommended-next-prompt/README.md) |
-| 55 (rest) | Session recall (search, to-dos, catalog) continues past its limits | **High** | Small to medium; SP1–SP5 decided. The one 200-session window shipped in round three (slice 9). **To-dos paging is in 2.18** ([#418](https://github.com/okeylanders/prose-minion-vscode/pull/418), merged 2026-12-08). What's left: search and catalog paging, for the next round, on the same rule (each page starts at the first session the last one didn't open, with a cursor by last save). | [session search pages](feature-workshop-session-search-pages/README.md) |
-| 73 | A persona's to-do read reaches every saved session: each session's search index carries its to-dos, so the read stops opening whole session files under a 64 MiB budget (Okey's read covered 57 of 147 sessions) | Low | Small to medium. **Paging (#55, SP5) is the fix for now** (Okey, 2026-12-07); this index is the later speed-up, with the legacy-identities backfill. T1–T5 leans. The To-dos screen already shows everything. | [persona to-dos reach every session](feature-workshop-persona-todos-reach-every-session/README.md) |
-| — | Tech debt deferred to 2.19: the to-do search's legacy overflow (lane D2's optional slice 2: an ADR slice and a background index writer), and the release-review P3s left from #418 (to-dos paging) and #420 (#74; P3-1 is fixed by #421) | Low | Small each. | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) · [#418 P3s](../tech-debt/2026-12-08-todo-paging-review-p3s.md) · [#420 P3s](../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) |
+| 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. **D2 amended** (Okey, 2026-12-09, D4): a **Drawings in replies** row under Advanced; when it's off, the prompts carry no drawing instructions, and one line tells the persona the writer can turn it on. D6 (the default) open. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
+| 78 | Attach images to a Workshop message: paste, drop or pick; a persona on a model that can see images sees it | Medium | Large: a design pass and an ADR (an attachment kind, storage, an engine wire seam, a model gate). New (Okey, 2026-12-09). Builds on the September Multimodal Composer draft, images only. Leans I1–I9; Q1–Q3 open (thumbnails, where images live, scaling). | [image attachments](feature-workshop-image-attachments/README.md) |
+| — | Tech debt: the to-do search's legacy overflow (lane D2's optional slice 2: an ADR slice and a background index writer), and the release-review P3s left from #418 (to-dos paging) and #420 (#74; P3-1 is fixed by #421) | Low | Small each. | [legacy overflow](../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) · [#418 P3s](../tech-debt/2026-12-08-todo-paging-review-p3s.md) · [#420 P3s](../tech-debt/2026-12-08-open-keeps-unsaved-room-review-p3s.md) |
 
 ### Proposed bundles, waiting on Okey's go-ahead
 
-Each runs on its own epic branch, cut from the open release branch, and reaches it through the release reviewer. They were proposed for 2.18 (Okey, 2026-12-03); with 2.18 at release prep, they now land in 2.19 or later unless Okey says otherwise.
+Each runs on its own epic branch, cut from the open release branch, and reaches it through the release reviewer. They were proposed for 2.18 (Okey, 2026-12-03); they aren't in the 2.19 orchestrator's scope, so they wait for Okey's go-ahead.
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
-| — | **A 2.17.x patch:** turning About you off during an import can keep sending the writer bio (tabs review, item 0) | **High** | Small. Proposed as the first patch; not started. | [tabs epic-review follow-ups](../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) |
 | 67 | The Learner widgets: Learner: English and Learner: The Storytelling Craft, one shared shell (Learn, Inspect, Practice, Bring) | Medium | **Proposed as a Claude-side epic** (Okey, 2026-12-03: Fable and Opus, in parallel). Large. Designs pulled from Claude Design into `docs/design/` (Spreads 05 and 06); L1–L5 open. | [learner widgets](feature-learner-widgets/README.md) |
 | 49 | The helper reviews project memory: merges, tighter wording, notes to drop | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-workshop-memory-maintenance/design.md); Fable, 2026-12-03; Okey confirmed #49). A merge is one new memory (superseded is derived from `supersedes`); Tighten and Retitle can be undone only while the review is open. Medium; one more helper task. MM1–MM4 open, with leans. | [memory maintenance](feature-workshop-memory-maintenance/README.md) |
 | 63 | A Memory board tab: sticky notes grouped by memory kind | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-memory-board-tab/design.md); Fable, 2026-12-03). On screen they're "memories", and pinned reads "Always load in full". Medium. M1–M4 open; a short Fable design pass first. Pairs with #49. | [memory board](feature-memory-board-tab/README.md) |
@@ -145,8 +148,8 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| 73 | A persona's to-do read reaches every saved session: each session's search index carries its to-dos, so the read stops opening whole session files under a 64 MiB budget (Okey's read covered 57 of 147 sessions) | Low | Small to medium. Not in the 2.19 scope. **Paging (#55, SP5) is the fix for now** (Okey, 2026-12-07); this index is the later speed-up, with the legacy-identities backfill. T1–T5 leans. The To-dos screen already shows everything. | [persona to-dos reach every session](feature-workshop-persona-todos-reach-every-session/README.md) |
 | 61 | A voice model reads the passage aloud: Cadence's Read aloud, a persona's card with Play, optional rhythm guidance | Medium | **Designed and approved, ready to build** (Okey, 2026-12-03) ([design](feature-read-aloud-voice/design.md); Fable, 2026-12-03): Cadence's "Listen" plays no sound, so "Read aloud" beside it misleads (Q1); a 1,500-word bound, lower than V3's lean (Q5). Medium. V1–V5 open; depends on an audio-output model (OpenRouter first, else #5). Revisits #31's R6. | [read aloud voice](feature-read-aloud-voice/README.md) |
-| 45 | Personas draw in their replies (SVG, then Mermaid) | Medium | Medium; short ADR. D1–D3 decided. | [drawings in replies](feature-workshop-drawings-in-replies/README.md) |
 
 ## ⏳ Not bundled yet
 
@@ -195,18 +198,18 @@ The full list is in [`.todo/tech-debt/`](../tech-debt/README.md).
 ## Suggested next rounds
 
 1. **Finish 2.18:** Okey's live passes, then release prep and the publish.
-   #420's P3-1, a refused Open's toast naming a reply, is fixed
-   ([#421](https://github.com/okeylanders/prose-minion-vscode/pull/421)).
-2. **A 2.17.x patch: the High follow-up.** Turning About you off during an
-   import can keep sending the writer bio (tabs review, item 0).
-3. **2.19, the next round:** #72 the tab reloads on a sync (decided), #75
-   Recommended Next Prompt (decided), #55's search and catalog paging, then
-   #73's indexes as the speed-up, with the legacy-identities backfill.
-4. **Proposed Claude-side bundles, each waiting on Okey's go-ahead:** the
+   Ada merges anything that lands in `release/v2.18.0` forward into
+   `release/v2.19.0`.
+2. **2.19, with its orchestrator:** the About you import fix first (High),
+   #55's search and catalog paging (High), the legacy-overflow backfill,
+   #418's and #420's P3s, #72 the tab reloads on a sync, #75 Recommended
+   Next Prompt, #45 drawings (with its Advanced setting) and #78 images.
+3. **Proposed Claude-side bundles, each waiting on Okey's go-ahead:** the
    Learners (#67: Fable's runway and ADR, then Opus builds; L1–L5 open) and
    Memory (#49 + #63, designed and approved, as a pair).
-5. **Then:** #61 read aloud (designed and approved; V1, the provider check,
-   still open), #45 drawings in replies.
+4. **Then:** #73's indexes as the to-do speed-up, #77 line numbers on
+   `resource.read`, #61 read aloud (designed and approved; V1, the provider
+   check, still open).
 
 **Larger, when the time is right:** a context and memory epic (19, 17),
 other providers (5), Lightbox tabs (9's other half), the Markdown editor
