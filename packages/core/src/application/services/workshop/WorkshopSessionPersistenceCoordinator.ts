@@ -2429,6 +2429,8 @@ export class WorkshopSessionPersistenceCoordinator {
     savedRevision: number
   ): Promise<void> {
     this.acceptedNamedCheckpoint = checkpoint;
+    // The bytes just written are what the tab holds: the followed file's fast path (ADR 2026-12-09 D3).
+    this.store.acceptNamedRevision?.(checkpoint.sessionId, this.store.writtenNamedRevisionOf?.(checkpoint.sessionId));
     this.recoveryCopy.end();
     this.writtenRevision = Math.max(this.writtenRevision, savedRevision);
     if (this.dirtyRevision <= savedRevision) {

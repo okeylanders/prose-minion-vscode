@@ -94,7 +94,10 @@ describe('a refused room keeps its work in its own recovery session (D6c)', () =
     const third = window(fs, 'third');
     await third.store.readCurrent();
     await third.store.writeCurrent({ ...polish(), sessionId: 'someone-else', title: 'Elsewhere' });
-    await expect(a.coordinator.refreshNamedSession()).rejects.toMatchObject({ name: 'WorkshopRollingCheckpointConflictError' });
+    // A's reveal asks (#72, ADR 2026-12-09 D5) and its Reload's mirror can't overwrite the third writer's file.
+    expect(await a.coordinator.refreshNamedSession()).toBe(false);
+    expect(a.coordinator.sessionFileBanner()?.state).toBe('changed');
+    await expect(a.coordinator.resolveSessionFileBanner('reload')).resolves.not.toBe('done');
     expect((await third.store.readCurrent())?.title).toBe('Elsewhere');
 
     const reloaded = window(fs, 'reloaded');

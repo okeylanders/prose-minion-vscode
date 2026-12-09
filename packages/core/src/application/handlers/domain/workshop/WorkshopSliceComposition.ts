@@ -203,6 +203,8 @@ export class WorkshopSliceComposition {
         postSessionState: () => { host.postSessionState(); void this.todoHandler.reconcileTodoStatus(); },
         refreshContextFiles: (origin) => this.contextHandler.refreshChangedContextFiles(origin),
         flushDeferredConversationSettings: host.flushDeferredConversationSettings,
+        // A load's check of the followed file (ADR 2026-12-09 D6) leaves a banner, or clears one.
+        postSessionFileBanner: () => this.sessionFileSyncHandler.postCurrentBanner(),
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopSessionMessageHandler'),
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
@@ -364,7 +366,8 @@ export class WorkshopSliceComposition {
       ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
       session,
       runActive: () => host.isRoomRunActive(),
-      postSessionState: host.postSessionState
+      postSessionState: host.postSessionState,
+      ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
     }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
     this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
@@ -589,6 +592,7 @@ export class WorkshopSliceComposition {
     this.reactionBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
+    this.sessionFileSyncHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopSessionFileSyncHandler'));
     this.trailerRetryHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerRetryHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
@@ -675,6 +679,11 @@ export class WorkshopSliceComposition {
   /** The room's run settled: a change to its session file noted during the run is checked now (ADR 2026-12-09 D6). */
   afterRoomRunSettled(): void {
     this.sessionFileSyncHandler.afterRoomRunSettled();
+  }
+
+  /** Before a writer-started run stages anything (ADR 2026-12-09 D6): false refuses it, and the caller gives the draft back. */
+  sessionFileAllowsRun(): true | Promise<boolean> {
+    return this.sessionFileSyncHandler.checkBeforeRun();
   }
 
   cancelContextRun(requestId: string): boolean {

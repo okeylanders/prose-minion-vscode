@@ -231,8 +231,10 @@ export class WorkshopSessionStore {
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
-  /** A named file's bytes this view wrote, or its coordinator accepted (ADR 2026-12-09 D3): a check's fast path. */
+  /** A named file's bytes the coordinator accepted as what its tab holds (ADR 2026-12-09 D3): a check's fast path. */
   private readonly namedRevisions = new Map<string, string>();
+  /** A named file's bytes this view last wrote, whoever asked: accepted only by the coordinator that asked. */
+  private readonly writtenNamedRevisions = new Map<string, string>();
   constructor(
     private readonly fileSystem: FileSystem,
     private readonly workspace: Workspace,
@@ -522,7 +524,14 @@ export class WorkshopSessionStore {
     return checkpoint && { checkpoint };
   }
 
-  /** The coordinator accepted the bytes a `readNamedWithRevision` decoded as what the tab holds. */
+  /** The revision of the bytes this view last wrote for a named session, right after the caller's own write. */
+  writtenNamedRevisionOf(sessionId: string): string | undefined {
+    const paths = this.availability();
+    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
+    return cached && this.writtenNamedRevisions.get(cached.filePath);
+  }
+
+  /** The coordinator accepted bytes (a compared read, or its own write) as what its tab holds. */
   acceptNamedRevision(sessionId: string, revision: string | undefined): void {
     const paths = this.availability();
     const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
@@ -542,7 +551,7 @@ export class WorkshopSessionStore {
     if (await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true })) { throw new WorkshopNamedSessionChangedError(); }
     await this.ensureStorageDirectory(paths);
     const written = await this.named.recreate({ sessionId, filePath: cached.filePath, readExact: () => this.readSessionFileExact(cached.filePath, cached.fileName), session: decoded });
-    this.namedRevisions.set(cached.filePath, rollingRevision(written));
+    this.writtenNamedRevisions.set(cached.filePath, rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, cached.fileName, decoded);
     return workshopStoredSessionSummary(decoded, cached.fileName);
   }
@@ -657,7 +666,7 @@ export class WorkshopSessionStore {
       const filePath = this.namedPath(paths, fileName);
       try {
         const written = await this.writeSnapshotWithSearchIndex(paths, filePath, fileName, decoded, false);
-        this.namedRevisions.set(filePath, rollingRevision(written));
+        this.writtenNamedRevisions.set(filePath, rollingRevision(written));
         this.rememberNamedSessionPath(paths, decoded.sessionId, fileName, filePath);
         return workshopStoredSessionSummary(decoded, fileName);
       } catch (error) {
@@ -685,7 +694,7 @@ export class WorkshopSessionStore {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
     const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
-    this.namedRevisions.set(found.filePath, rollingRevision(written));
+    this.writtenNamedRevisions.set(found.filePath, rollingRevision(written));
     await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded);
     this.rememberNamedSessionPath(
       paths,

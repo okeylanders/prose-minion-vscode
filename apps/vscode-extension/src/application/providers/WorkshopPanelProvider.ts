@@ -145,6 +145,16 @@ export class WorkshopPanelProvider implements vscode.Disposable, vscode.WebviewP
     return true;
   }
 
+  /** Close a room's tab as its X does (ADR 2026-12-09 D7 Close): the close flush and release follow. */
+  public closeRoom(roomId: string): boolean {
+    const tab = this.tabs.get(roomId);
+    if (!tab) {
+      return false;
+    }
+    tab.panel.dispose();
+    return true;
+  }
+
   /** The tab that holds a named session now, if any (ADR 2026-12-04 D13). */
   public namedSessionTab(sessionId: string): WorkshopPanelTab | undefined {
     return [...this.tabs.values()].find(tab => tab.ownsNamedSession(sessionId));

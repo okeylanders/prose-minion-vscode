@@ -25,9 +25,13 @@ function setup(options: { followed?: string; outcomes?: WorkshopSessionFileSyncO
   let runActive = false;
   const outcomes = [...(options.outcomes ?? ['reloaded'])];
   const pending: Array<() => void> = [];
+  let banner: { state: 'changed'; recoveryTitle: string } | { state: 'removed' } | undefined;
   const room = {
     followedSessionFileName: () => options.followed ?? 'alice-tea-party.json',
     openRoomIdentity: () => ({ sessionId: 'alice-live' }),
+    sessionFileBanner: jest.fn(() => banner),
+    resolveSessionFileBanner: jest.fn(async () => 'done' as const),
+    addSessionFileSuspectListener: jest.fn(() => () => undefined),
     syncFollowedSessionFile: jest.fn(async (beforeReload?: () => void) => {
       events.push('check');
       const outcome = outcomes.shift() ?? 'unchanged';

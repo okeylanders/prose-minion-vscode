@@ -23,6 +23,9 @@ export type WorkshopSessionFileSyncOutcome =
   /** A reload began and was rolled back. */
   | 'failed';
 
+/** A writer-started run refused by the followed file's check (ADR 2026-12-09 D6); the banner or the reload says why. */
+export const WORKSHOP_SESSION_FILE_CHANGED_REFUSAL = 'This session’s file changed on disk, so nothing was sent.';
+
 /** The banner a check leaves (D5, D7): the file changed under the tab's work, kept first in `recoveryTitle`; or a known file is gone. */
 export type WorkshopSessionFileBanner = { state: 'changed'; recoveryTitle: string } | { state: 'removed' };
 
