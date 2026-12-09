@@ -171,3 +171,36 @@ describe('the keys (N9)', () => {
     expect(props.onSend).not.toHaveBeenCalled();
   });
 });
+
+describe('review fixes (PR #435)', () => {
+  it('P2-1: no ghost between Send and the writer\'s turn arriving, so Tab cannot refill the draft', () => {
+    const onSend = jest.fn(() => true);
+    const { input, type, rerender, props } = renderComposer({ ghostSource: GHOST, onSend });
+    type('My own question');
+    press(input, { key: 'Enter' });
+    expect(onSend).toHaveBeenCalledWith('My own question');
+    // The send is posted and unacknowledged: the latest turn is still the reply.
+    rerender(<WorkshopComposer {...props} onSend={onSend} submissionPending />);
+    expect(input.value).toBe('');
+    expect(input.placeholder).not.toBe(SUGGESTION);
+    expect(hint()).toBeNull();
+    expect(press(input, { key: 'Tab' }).defaultPrevented).toBe(false);
+    expect(input.value).toBe('');
+  });
+
+  it('P3-2: the ghost\'s Escape does not reach a document listener such as the find bar', () => {
+    const seen = jest.fn();
+    document.addEventListener('keydown', seen);
+    try {
+      const { input } = renderComposer({ ghostSource: GHOST });
+      press(input, { key: 'Escape' });
+      expect(seen).not.toHaveBeenCalled();
+      // With no ghost showing, Escape travels on as before.
+      press(input, { key: 'Escape' });
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', seen);
+    }
+  });
+});
+

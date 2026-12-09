@@ -58,6 +58,8 @@ describe('next-prompt prompt ↔ the code', () => {
     expect(prose).toContain('any frame marker or tag');
     expect(prose).toContain('At most one a reply');
     expect(prose).toContain('It is never sent for them');
+    // N2, as the persona hears it (PR #435 P3-1).
+    expect(prose).toContain('Never write one when answering a pressed edit offer or a delivery of search results');
   });
 });
 

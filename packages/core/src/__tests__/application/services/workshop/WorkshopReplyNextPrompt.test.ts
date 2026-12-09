@@ -217,6 +217,16 @@ describe('outcomes, the warning and the words (N5)', () => {
     expect(off.retry).toBe('turned-off');
     expect(workshopTrailerWarningText(off, 'Jill').note).toBe('Turn them on in Settings (Workshop › Next Prompt: Suggestions), then ask Jill again.');
     expect(workshopTrailerWarningView({ ...base, trailerOutcomes: { nextPrompt: { kept: 1, dropped: [] } } })).toBeUndefined();
+    // A fixed-format run's drop is told to the persona only (PR #435 P3-1).
+    expect(workshopTrailerWarningView({ ...base, trailerOutcomes: { nextPrompt: { kept: 0, dropped: [{ reason: 'wrong-run', count: 1 }] } } })).toBeUndefined();
+    // Mixed turned-off rows name both places (PR #435 P3-3).
+    const mixed = workshopTrailerWarningView({ ...base, trailerOutcomes: {
+      nextPrompt: { kept: 0, dropped: [{ reason: 'off', count: 1 }] },
+      memory: { cards: 0, dropped: [{ reason: 'off', count: 1 }] }
+    } })!;
+    expect(mixed.retry).toBe('turned-off');
+    expect(workshopTrailerWarningText(mixed, 'Jill').note)
+      .toBe('Turn them on under Conversation behavior and in Settings (Workshop › Next Prompt: Suggestions), then ask Jill again.');
   });
 
   it('keeps a dropped frame for Try again, but never the one kept', () => {

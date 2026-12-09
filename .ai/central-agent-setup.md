@@ -2129,7 +2129,9 @@ next message, its trailer, or the composer's ghost:
 - **Outcomes are a side like any other:** `trailerOutcomes.nextPrompt`,
   its reasons in `WORKSHOP_NEXT_PROMPT_DROP_REASONS`, each with a persona
   phrase and a writer phrase, so the warning, the kept frames and Try
-  again cover it. The persona is never told whether the writer used it.
+  again cover it. `wrong-run` never warns the writer: a fixed-format answer
+  keeps no frames to ask for again. The persona is never told whether the
+  writer used it.
 - **Untrusted text.** The webview gets it neutralized (control characters
   out, reserved markers encoded) and clipped again; the tag is reserved.
 - **Export and recall omit it** (`projectWorkshopTranscriptTurn`, pinned
@@ -2141,8 +2143,10 @@ next message, its trailer, or the composer's ghost:
   persisted). The placeholder and hint live in that util, so a pill above
   the composer changes nothing in them.
 - **Keys keep their old rules first** (N9): IME, then the `@` list, then the
-  ghost. Plain Tab on a showing ghost makes it the draft, caret at its end;
-  Escape dismisses it for that reply; Shift+Tab, Tab with a draft and Enter
+  ghost. No ghost while a send awaits its acknowledgement
+  (`submissionPending`). Plain Tab on a showing ghost makes it the draft,
+  caret at its end; Escape dismisses it for that reply and stops there (the
+  find bar keeps its own); Shift+Tab, Tab with a draft and Enter
   in an empty composer are untouched. Accepting writes the draft directly,
   never through `seedComposerDraft`.
 

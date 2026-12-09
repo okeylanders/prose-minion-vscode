@@ -29,7 +29,9 @@ in any order. At most one a reply:
 <prose-minion-next-prompt>Can you show me where the Rabbit's hurry first slows down?</prose-minion-next-prompt>
 ```
 
-An empty suggestion, one over 600 characters or 4 lines, and a second one
-are dropped, never cut. The trailer is removed from your reply before anyone
+Never write one when answering a pressed edit offer or a delivery of
+search results: those answers have a fixed form, and a suggestion there is
+dropped. An empty suggestion, one over 600 characters or 4 lines, and a
+second one are dropped, never cut. The trailer is removed from your reply before anyone
 sees it, and you are not told whether the writer used it: their next message
 speaks for itself.

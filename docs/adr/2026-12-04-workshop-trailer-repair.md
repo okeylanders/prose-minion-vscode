@@ -1026,8 +1026,12 @@ message speaks for itself.
   words (`workshopTrailerOutcomeWords`) and the writer's
   (`workshopTrailerWarningWords`) each give it a phrase.
 - **The warning** (D1) shows every reason but `duplicate`, as for every
-  side; a one-card kind, so its kept frames (D4) are every frame but the
-  one kept, and Try again (D5) is offered by the usual rules.
+  side, and but `wrong-run` (PR #435 review): a fixed-format answer keeps
+  no frames, so the writer could ask for nothing again, and only the
+  persona is told. A one-card kind, so its kept frames (D4) are every frame
+  but the one kept, and Try again (D5) is offered by the usual rules. A
+  turned-off note names Settings for suggestions, and Conversation behavior
+  too when other kinds were off beside them.
 - **The host line:** a reply of nothing else reads "Suggested a next
   message.", and joins other kinds' lines as they join ("…, and suggested a
   next message."). It names only a suggestion that landed (#71 H7).
@@ -1045,7 +1049,10 @@ hand). The webview treats it as display text only.
 
 The webview shows it while all hold:
 
-1. the composer's text is empty (staged attachments do not count);
+1. the composer's text is empty (staged attachments do not count), and no
+   send is waiting on its acknowledgement (`submissionPending`; PR #435
+   review: until the writer's turn arrives, the latest turn is still the
+   reply);
 2. the room's latest turn is a host or guest reply holding `nextPrompt`;
 3. the message would go to that participant (the composer's chat target
    is the suggester);
@@ -1073,7 +1080,8 @@ suggestion's text.
   no ghost it moves focus as the browser does.
 - **Escape** with a ghost showing (and no `@` list open) dismisses it for
   that reply: webview state, by turn id, never persisted; the next Tab
-  moves focus. An open `@` list keeps Escape, as today.
+  moves focus. An open `@` list keeps Escape, as today. The ghost's key
+  stops there, so one Escape never also closes the find bar.
 - **Nothing acts during an IME composition.**
 - **Enter** in an empty composer sends nothing, as now: the ghost is never
   sent.
@@ -1085,7 +1093,8 @@ in play.
 
 ### N10. The prompt (R7)
 
-`workshop-personas/next-prompt.md` teaches: suggest **only** when there is
+`workshop-personas/next-prompt.md` teaches (and names the runs that can't
+carry one: a pressed edit offer's answer and a results delivery's): suggest **only** when there is
 a clear next step the writer is likely to want, never as a habit; write it
 as the writer would send it, first person, addressed to the persona or the
 room; never instructions to yourself, never frame markers; at most one, at

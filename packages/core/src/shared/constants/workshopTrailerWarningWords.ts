@@ -148,11 +148,7 @@ export interface WorkshopTrailerWarningText {
 export function workshopTrailerWarningText(view: WorkshopTrailerWarningView, persona: string): WorkshopTrailerWarningText {
   const dropped = view.rows.reduce((sum, row) => sum + droppedOf(row), 0);
   // Suggested next messages are switched in Settings, not on the Conversation behavior tab (addendum 2026-12-09, N3).
-  const note = view.retry === 'offered'
-    ? undefined
-    : view.retry === 'turned-off' && view.rows.every((row) => row.kind === 'next-prompt')
-      ? `Turn them on in Settings (Workshop › Next Prompt: Suggestions), then ask ${persona} again.`
-      : RETRY_NOTES[view.retry](persona) || undefined;
+  const note = view.retry === 'offered' ? undefined : turnedOffNote(view, persona) ?? (RETRY_NOTES[view.retry](persona) || undefined);
   const label = `${dropped === 1 ? 'A request' : 'Requests'} in ${persona}'s reply didn't go through`;
   if (view.rows.length === 1) {
     const [row] = view.rows;
@@ -168,6 +164,17 @@ export function workshopTrailerWarningText(view: WorkshopTrailerWarningView, per
     ...(note ? { note } : {}),
     label
   };
+}
+
+/** Where a turned-off kind is turned back on: Settings for suggestions, Conversation behavior for the rest, or both (PR #435 P3-3). */
+function turnedOffNote(view: WorkshopTrailerWarningView, persona: string): string | undefined {
+  if (view.retry !== 'turned-off' || !view.rows.some((row) => row.kind === 'next-prompt')) {
+    return undefined;
+  }
+  const settings = 'in Settings (Workshop › Next Prompt: Suggestions)';
+  return view.rows.every((row) => row.kind === 'next-prompt')
+    ? `Turn them on ${settings}, then ask ${persona} again.`
+    : `Turn them on under Conversation behavior and ${settings}, then ask ${persona} again.`;
 }
 
 /** "Jill's passage search couldn't run", "2 of Jill's 3 suggested edits couldn't be shown"; with no owner, "passage search couldn't run". */

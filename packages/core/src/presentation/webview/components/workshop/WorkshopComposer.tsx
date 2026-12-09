@@ -205,7 +205,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   };
 
   const trimmed = draft.trim();
-  const ghost = canMessage ? workshopComposerGhost(ghostSource, draft, dismissedGhostTurnId) : undefined;
+  // Not between Send and the writer's turn arriving, while the latest turn is still the reply (PR #435 P2-1).
+  const ghost = canMessage && !submissionPending ? workshopComposerGhost(ghostSource, draft, dismissedGhostTurnId) : undefined;
   const liveSelection = selectedText?.includeSelectedText && selectedText.livePill && !selectedText.livePill.disabledReason;
   const canSend = canMessage && !submissionPending && !pastedText?.mutating()
     && (trimmed.length > 0 || messageAttachments.length > 0 || !!liveSelection);
@@ -248,7 +249,9 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
     // A showing ghost: Tab makes it the draft, caret at its end; Escape dismisses it for that reply (N9).
     const ghostKey = workshopComposerGhostKey(event, ghost);
     if (ghost && ghostKey) {
+      // The ghost's key is its own: an open find bar keeps its Escape for the next press (PR #435 P3-2).
       event.preventDefault();
+      event.stopPropagation();
       applyComposerEdit(ghostKey === 'accept' ? { text: ghost.text, caret: ghost.text.length } : undefined);
       setDismissedGhostTurnId(ghostKey === 'dismiss' ? ghost.turnId : dismissedGhostTurnId);
       return;
