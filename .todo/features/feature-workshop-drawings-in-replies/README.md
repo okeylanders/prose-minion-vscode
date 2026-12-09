@@ -80,7 +80,7 @@ both, SVG first because it's small (D1).
 |---|---|---|
 | D4 | Where does the setting live, and what does off do? | **Decided:** a **Drawings in replies** row under Conversation settings → **Advanced**. When it's off, the persona prompts carry none of the drawing instructions. **Lean:** one short line stays, telling the persona that drawings exist and the writer can turn them on under Advanced, so it can offer when a picture would help. A change mid-room applies from the next turn through the system-message rebuild, as the memory suggestion level does. |
 | D5 | When it's off and a reply writes an `svg` block anyway (the writer asked for one), does it draw? | **Lean: yes.** Drawing is safe either way; the setting controls what the prompt teaches and costs, not the renderer. |
-| D6 | Default | D2 said on. **Open for Okey:** keep it on (easier to discover), or default to off to save context, as his words lean? |
+| D6 | Default | **Decided (Okey, 2026-12-09): off.** "45: default to off". The off-state line tells the persona drawings exist and where to turn them on. |
 | D7 | 2.19 scope | **Lean:** SVG (step 1) and Mermaid (step 2) both. Step 2 records Mermaid's bundle size; if it's too heavy, step 2 moves to the next round. |
 
 ### D8: the on/off flag is the first of a family (Okey, 2026-12-09)
