@@ -3651,7 +3651,8 @@
   margin-top: 2px;
   color: var(--pm-amber);
 }
-[data-pm-surface="workshop"] .pm-ws-session-file-banner-actions {
+/* The frame's banner rule gives every direct span flex: 1; the choices keep their own width, at the end. */
+[data-pm-surface="workshop"] .pm-ws-session-file-banner > .pm-ws-session-file-banner-actions {
   display: inline-flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
@@ -3668,7 +3669,7 @@
   [data-pm-surface="workshop"] .pm-ws-session-file-banner > span:first-of-type {
     flex-basis: calc(100% - 24px);
   }
-  [data-pm-surface="workshop"] .pm-ws-session-file-banner-actions {
+  [data-pm-surface="workshop"] .pm-ws-session-file-banner > .pm-ws-session-file-banner-actions {
     margin-left: 22px;
   }
 }

@@ -1286,13 +1286,20 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   /**
-   * D7 Close: the room is never lost. A named room's link to its gone file ends and it writes its own slot; an
-   * unnamed room's closing flush writes its slot again, where it lists under Unsaved Sessions.
+   * D7 Close: the room is never lost, and the gone file is never written back. A named room's link to its gone
+   * file ends; its own slot already holds its mirror. An unnamed room with work is first kept whole as an Unsaved
+   * Session in a fresh slot (`keepClosedRoom`, never over anything), since its closing flush has nothing left to
+   * write.
    */
   private async prepareRemovedClose(): Promise<WorkshopSessionFileSyncChoiceOutcome> {
     if (this.activeNamedSessionId) {
       await this.detachMissingNamedSession();
     } else {
+      const snapshot = await this.capture(this.identity);
+      if (hasWorkshopRoomWork(snapshot)) {
+        await this.store.keepClosedRoom(snapshot);
+        this.outputChannel.appendLine(`[WorkshopSessionPersistence] Removed rolling slot: the room was kept as an Unsaved Session before Close (id=${this.identity.sessionId})`);
+      }
       this.store.acceptRollingRevision('absent');
     }
     this.fileBanner = undefined;

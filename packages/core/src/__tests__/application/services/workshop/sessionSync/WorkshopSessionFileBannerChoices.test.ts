@@ -158,6 +158,31 @@ describe('a dirty tab asks, and its work is already safe (ADR 2026-12-09 D5)', (
     expect(files.find((file) => file.name === 'current.json')?.session.workshop.excerpt?.text).toBe('Alice wrote a note.');
   });
 
+  it('starts a check on a refused save, and reads the save status as unsaved, not an error, while the banner shows', async () => {
+    const { coordinator, session, otherWindow } = await openedAlice();
+    const suspect = jest.fn();
+    coordinator.addSessionFileSuspectListener(suspect);
+    const statuses: string[] = [];
+    coordinator.addSessionSaveStatusListener((event) => statuses.push(event.status));
+    const onDisk = (await otherWindow.readNamed('alice-session'))!;
+    await otherWindow.updateNamed('alice-session', editedElsewhere(onDisk), onDisk);
+
+    session.setExcerpt({ text: 'Alice wrote a note.', source: { kind: 'manual' } });
+    coordinator.markDirty('writer excerpt');
+    await coordinator.flush();
+    // Each refusal tells the sync, which runs one check for however many it hears.
+    expect(suspect).toHaveBeenCalled();
+    expect(statuses.at(-1)).toBe('error');
+    const heard = suspect.mock.calls.length;
+
+    await expect(coordinator.syncFollowedSessionFile()).resolves.toBe('dirty');
+    session.setExcerpt({ text: 'Alice wrote a second note.', source: { kind: 'manual' } });
+    coordinator.markDirty('writer excerpt');
+    await coordinator.flush();
+    expect(suspect.mock.calls.length).toBeGreaterThan(heard);
+    expect(statuses.at(-1)).toBe('unsaved');
+  });
+
   it('answers stale for a choice the banner does not offer, or with no banner up', async () => {
     const { coordinator } = await dirtyAlice();
     await expect(coordinator.resolveSessionFileBanner('save-again')).resolves.toBe('stale');
@@ -216,6 +241,23 @@ describe('a removed file asks (ADR 2026-12-09 D7)', () => {
     expect(sessionFiles(fs).filter((file) => file.session.sessionId === 'alice-session').map((file) => file.name)).toEqual(['current.json']);
   });
 
+  it('Close keeps an unnamed room with work as an Unsaved Session in a fresh slot, never writing the gone slot back', async () => {
+    const room = setupCoordinator();
+    await room.coordinator.initialize();
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    await room.fs.delete(`${SESSIONS}/current.json`);
+    await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('removed');
+
+    await expect(room.coordinator.resolveSessionFileBanner('close')).resolves.toBe('done');
+    await room.coordinator.flushForClose();
+    const files = sessionFiles(room.fs);
+    expect(files.some((file) => file.name === 'current.json')).toBe(false);
+    expect(files.filter((file) => /^current-.+\.json$/.test(file.name)).map((file) => file.session.workshop.excerpt?.text))
+      .toEqual(['The rabbit checked its watch.']);
+  });
+
   it('Save again writes a removed rolling slot back expecting it absent', async () => {
     const room = setupCoordinator();
     await room.coordinator.initialize();
@@ -229,5 +271,25 @@ describe('a removed file asks (ADR 2026-12-09 D7)', () => {
     expect(sessionFiles(room.fs).find((file) => file.name === 'current.json')?.session.workshop.excerpt?.text)
       .toBe('The rabbit checked its watch.');
     await expect(room.coordinator.syncFollowedSessionFile()).resolves.toBe('unchanged');
+  });
+});
+
+describe('the load check (ADR 2026-12-09 D6)', () => {
+  it('reloads a clean unnamed tab whose slot changed while no watch reached it, and raises the banner for a dirty one', async () => {
+    const room = setupCoordinator();
+    await room.coordinator.initialize();
+    room.session.setExcerpt({ text: 'The rabbit checked its watch.', source: { kind: 'manual' } });
+    room.coordinator.markDirty('writer excerpt');
+    await room.coordinator.flush();
+    const otherWindow = new WorkshopSessionStore(room.fs, room.workspace, room.log, harnessNow);
+    await otherWindow.writeCurrent(editedElsewhere((await otherWindow.readCurrent())!));
+
+    await expect(room.coordinator.refreshNamedSession()).resolves.toBe(true);
+    expect(room.coordinator.openRoomIdentity().title).toBe('Alice at the tea party');
+
+    const dirty = await dirtySlot();
+    await dirty.otherWindow.writeCurrent(editedElsewhere((await dirty.otherWindow.readCurrent())!));
+    await dirty.coordinator.refreshNamedSession();
+    expect(dirty.coordinator.sessionFileBanner()?.state).toBe('changed');
   });
 });

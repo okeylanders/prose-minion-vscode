@@ -69,7 +69,8 @@ export interface FileWatcher {
 ### D6. A running reply waits; the send and the load check too (W5, W2's backstop)
 
 - **A change during a run is noted, never acted on.** The room's sync records it, and the room handler's run-settled path, where deferred settings flush, runs the check. The run's commit makes the tab dirty, so D5's banner follows. Nothing interrupts or cancels the run.
-- **The send check.** Before a writer-started run stages anything (a send, a guest invite, a directed run's press, at the room handler's admission), the sync compares the tab's file once (D3). If it changed, the run is refused, the draft goes back through the shared restore (`WORKSHOP_COMPOSER_DRAFT_RESTORED`, `keepDraft`), and the tab reloads (D4) or asks (D5). Watchers miss events (excluded folders, network drives, Linux watch limits). The send already waits on the host, and an unchanged file costs one read and a hash.
+- **The send check.** Before a writer-started run stages anything (a send or a guest invite, at the room handler's admission), the sync compares the tab's file once (D3). If it changed, the run is refused, the draft goes back through the shared restore (`WORKSHOP_COMPOSER_DRAFT_RESTORED`, `keepDraft`), and the tab reloads (D4) or asks (D5). Watchers miss events (excluded folders, network drives, Linux watch limits). The send already waits on the host, and an unchanged file costs one read and a hash.
+- **A directed run's press is not checked** (as built, slice 4). An edit offer's press, a passage search's Send and Try again each check their room and dispatch with nothing awaited between (ADR 2026-11-20 D19a), so an await here would let the room move under them. The run's commit makes the tab dirty; its save is refused against the changed file, and that refusal starts a check (D5's way in), so the banner follows with the work kept.
 - **The load check.** A webview load (`handleRequestSession`) runs the same check for named and rolling slots alike. It covers a tab that was hidden or detached when the change came: the watch reaches only rooms with an attached handler.
 
 ### D7. A removed file asks (W7)
@@ -80,7 +81,7 @@ The banner reads "This session's file was removed on disk." Two choices:
   - **A named session** is published at its own recorded file name (the store's immutable path for the id) under `WorkshopNamedSessionLock` on that name. Absence is checked again under the lock (`decideMissing`), and the publish is a rename that never overwrites. There is no collision fallback to another name: `saveNamed`'s slug-and-retry would let two windows create two files for one id, which lookup then refuses as ambiguous.
   - **A rolling slot** is written expecting absence, under the slot's claim (D3c's write).
   - **The window that loses either race** finds the file present and reads it as D4 or D5, never as a second copy.
-- **Close** closes the tab through a close port the panel provider hands the room's handler (new, as `openSavedWorkshopSession` is handed in). A named room's rolling slot already holds its mirror. An unnamed room is first kept as an Unsaved Session (`keepClosedRoom`). The room is never lost.
+- **Close** closes the tab through a close port the panel provider hands the room's handler (new, as `openSavedWorkshopSession` is handed in). A named room's link to its gone file ends (`detachMissingNamedSession`); its rolling slot already holds its mirror. An unnamed room with work is first kept whole as an Unsaved Session in a fresh slot (`keepClosedRoom`, never over anything), and the gone slot is not written back. The room is never lost.
 
 Nothing recreates the file or closes the tab on its own. A delete followed by a recreate within the debounce reads as D4 or D5, never as removed.
 
