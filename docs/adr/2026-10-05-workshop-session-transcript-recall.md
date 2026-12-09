@@ -1241,6 +1241,73 @@ Feature #55's rest (SP1, SP4, SP5): `transcript.search` and `transcript.catalog`
 
 Card metadata gains `coveredFrom`, `coveredThrough`, `stopReason` and `savedSince` for both. Logs gain the covered range, stop reason and saved-since count; never a query, title, id or match text.
 
+## Amendment 2026-12-09 — the session index backfill
+
+The [legacy-overflow note](../../.todo/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) and #418's P3-4. A named session saved before the search index (2026-07) has no `<name>.summary.json` until it is saved again. To-do recall must know every listed id is unique, because a copied file shares its session's id. So `openWorkshopTodoCorpus` decodes an unindexed file just to read its identity, against the to-do call's `readSourceBytes`. That includes files past the 500-file listing, which are never candidates. This amendment moves that work out of the read-only recall call, into a background writer of index files, and sets what recall says while it runs.
+
+### B1. A background index writer, outside recall
+
+`WorkshopSessionIndexBackfill` (`infrastructure/storage/`) writes the missing search index of named session files. Recall never constructs it, calls it or imports it. It is built once per window in `extension.ts` over the store, beside `CoreServices`.
+
+- **What it indexes:** named session files (`isNamedSessionFileName`) with no index that reads (`parseWorkshopSessionSearchIndexV1`). Never a rolling slot or `current.json`. Never a file that already has a valid index: it never replaces an index, stale or not.
+- **What it writes:** only `<name>.summary.json`, through the store's own index writer, built from the session it decoded under the lock (B3). It never writes, renames or deletes a session file, and so never changes `updatedAt`.
+
+### B2. Trigger, per-run budget, resume, cancellation
+
+- **Trigger.** A listing that meets an unindexed named file asks for a run. That means the to-do corpus, the session browser's listing, or recall's listing. The listing itself stays read-only, and the ask is a fire-and-forget signal through a port. A workspace with no legacy file never starts one. Asks are debounced (`WORKSHOP_SESSION_INDEX_BACKFILL_LIMITS.debounceMs`, 2 s) and coalesce: one run at a time per window.
+- **Per-run budget.** A run indexes at most `filesPerRun` (25) files and reads at most `bytesPerRun` (32 MiB) of session bytes, whichever comes first. A file larger than `maximumExactFileBytes` is not indexed (B5). Runs are sequential, one file at a time, and yield between files.
+- **Resume.** Stateless, like recall's pages. Each run lists the folder afresh and takes the unindexed files newest file name first: in-listing files cost the to-do budget, so they come first. A file a run indexed is no longer unindexed. A run that stops at its budget with files left schedules the next run after `pauseMs` (5 s). The window keeps a bounded in-memory set of files that failed (by name, size and modified time), so a malformed file is not retried in a loop. A changed file leaves the set because its size or time moved.
+- **Cancellation.** One `AbortController` per backfill. It is checked before each lock, after each read, and before each write. It aborts on shutdown (B4) and when the store's workspace changes: availability's root differs from the run's, or the folder is no longer single-root.
+
+### B3. Freshness under the named-session lock
+
+An index must describe the bytes beside it. For each file, the backfill:
+
+1. takes `WorkshopNamedSessionLock` for that file (a new lock operation, `withHeldLock(filePath, work)`: claim, run, release, publishing nothing). A lock within its lease is busy and one past it is recovery-required. Either way the file is skipped for this run, never taken over (D6e);
+2. under the lock, checks the index is still absent (a save may have written one);
+3. reads the session file whole within `maximumExactFileBytes`, decodes it with the store's decoder, and checks that its file name still holds that session;
+4. writes the index only if it is still absent (no overwrite), then releases.
+
+**Why this stays fresh.** A save holds the same lock while it commits its file, and writes its index after the commit, outside the lock.
+
+- If the save commits first, the backfill reads the new bytes. Both then write an index of those same bytes, and the backfill's write yields to any index already present.
+- If the backfill holds the lock first, the save is refused as busy for one bounded read and write. That is the existing answer for another window's write: autosave retries, and a manual save says so.
+
+A file the backfill indexes is by definition one this build has not saved since the index existed, so that collision needs a save of that very file at that moment. Two windows backfilling the same folder serialize on the lock, and the second finds the index present.
+
+### B4. Drain at shutdown
+
+`shutDownExtension` gains `sessionIndexBackfill: { shutDown(): Promise<void> }`. Its `shutDown` aborts at once, then waits for the file in hand to settle: its lock released, its index written or not. It is awaited **before** the Workshop's flush, so the flush's checkpoint writes never meet the backfill's lock. The wait is bounded by one file's read and index write. Nothing the backfill owes survives shutdown: an unfinished run is simply the next window's work.
+
+### B5. What recall does while the backfill runs (the product rule)
+
+- **Recall stays read-only.** It writes no index and starts nothing but the B2 ask.
+- **No file past the listing is decoded by to-do recall.** Past the 500-file listing, the to-do corpus reads identities from valid indexes only. An unindexed file there is counted as `unindexedBeyondListing` and its bytes are never read. Unindexed files inside the listing are still decoded to list them, as before. The backfill removes that cost over time.
+- **A copied id stays refused** whenever its duplicate is known: a second file's index, or an in-listing file decoded. Nothing about the backfill makes a known duplicate readable.
+- **Unrelated listed to-dos stay available.** A listed id is shown while unindexed files past the listing exist. It is not marked unconfirmed, and the list is not hidden. The result says that coverage is incomplete: "N older session files aren't indexed yet, so a copy of a listed session among them can't be detected; indexing continues in the background." That count is in the card's metadata.
+- **Why showing is no new risk.** Recall's to-do list has never gated a write. The persona's to-do status change, Undo and an open from a link each resolve the session through the store's exact read. That read refuses a conflicting id it can see (`WorkshopNamedSessionIdentityConflictError`): a scan of every named file the first time a window resolves that id, then the path the window remembered. The backfill changes none of that. An undetected copy therefore changes only what one to-do page displays, and the page says its coverage is incomplete. The exact read's remembered path (a copy made after a window resolved the id goes unseen until reload) is a stated limit of the store, older than this amendment and outside it.
+- **Discovery stops (#418 P3-4).** A page can still stop because identifying in-listing legacy files spent its budget. It then says that indexing is under way, and to ask again shortly. It writes no next call, because a next call must make progress and an identical one would not. Once the backfill reaches those files, the same call costs nothing for them.
+
+### B6. Lane B's watcher (#72)
+
+Lane B's [ADR 2026-12-09 (session file sync)](2026-12-09-workshop-session-file-sync.md) D9 (on `sprint/workshop-tab-sync-02-adr` until it lands) records how its watcher treats this backfill. Its rooms ask only for their own session files, and `*.summary.json` fails both name rules (`isNamedSessionFileName`, `roomIdFromWorkshopFile`). A room that finds its file locked reads `busy` and tries again. It never reads the lock as a change. **This amendment states the converse:**
+
+- the backfill writes no session file, and so no index write reloads a tab;
+- it takes no lock it doesn't release: `withHeldLock` releases on every path, a throw included, by the lock's own three-step release;
+- a backfill lock reads, to a tab's check, exactly as another window's write.
+
+A test in the build slice pins `isNamedSessionFileName` to false for every name the backfill writes.
+
+### B7. Tests and logs
+
+- **The note's three tests:**
+  - a cache-warmed id duplicated by an unindexed file past the listing: before the backfill, recall decodes nothing past the listing and discloses the coverage; after it, the id is refused;
+  - an unrelated old save: listed to-dos stay available;
+  - a mixed indexed and legacy folder: the backfill indexes only the legacy files, newest first, within its budget.
+- **Backfill tests:** budget and resume across runs; a malformed file is skipped once and not retried; cancellation between files; a workspace change; the shutdown drain before the flush.
+- **Lock tests:** busy and recovery-required skip without touching the lock; a save racing the backfill in both orders ends with an index of the committed bytes; the backfill never overwrites an index.
+- **Logs** carry counts, closed outcomes and milliseconds. Never a file name: it carries a title slug.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**
