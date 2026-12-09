@@ -274,6 +274,8 @@ describe('AssistantToolService — manager-owned generation binding', () => {
       'workshop-personas/reactions.md',
       'workshop-personas/reply-split.md',
       'workshop-personas/drawings-off.md',
+      // Next prompt suggestions are on by default (the optional instructions' nextPrompt entry, ADR 2026-12-09 D9).
+      'workshop-personas/next-prompt.md',
       'workshop-personas/expression-profiles/quinn.md',
       'workshop-personas/expression-calibrations/quinn.md'
     ]);
@@ -378,7 +380,8 @@ describe('AssistantToolService — manager-owned generation binding', () => {
       'workshop-personas/relational-depth/attuned.md',
       'workshop-personas/reactions.md',
       'workshop-personas/reply-split.md',
-      'workshop-personas/drawings-off.md'
+      'workshop-personas/drawings-off.md',
+      'workshop-personas/next-prompt.md'
     ]);
     expect(engine.runInitial).toHaveBeenCalledWith(expect.objectContaining({
       toolName: 'workshop_guest_margot',
