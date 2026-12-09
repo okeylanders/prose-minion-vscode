@@ -29,6 +29,7 @@ import {
   workshopExcerptSourcePath,
   workshopExcerptTitle,
   WorkshopMessageAttachmentSnapshot,
+  WorkshopImageAttachmentMeta,
   WorkshopPersonaId,
   WorkshopSelectableSessionScope,
   WorkshopSessionScope,
@@ -113,7 +114,7 @@ import {
 } from '@/application/services/workshop/WorkshopSessionCheckpointNormalization';
 import type { WorkshopStageMessageTextPayload } from '@messages';
 import { workshopPastedTextInput } from './WorkshopPastedText';
-import { sameWorkshopImageMeta } from './WorkshopImageAttachment';
+import { cloneWorkshopImageMeta, sameWorkshopImageMeta } from './WorkshopImageAttachment';
 import { sameWorkshopMessageAttachmentSource } from '@/application/services/workshop/WorkshopMessageAttachmentIdentity';
 import type {
   WorkshopThreadArtifact,
@@ -1007,6 +1008,16 @@ export class WorkshopSessionService {
       return { error: 'No sent copy is available for this message.' } as const;
     }
     return { attachment: cloneMessageAttachmentSnapshot(ref), content: body.content } as const;
+  }
+
+  /**
+   * The image a room artifact names (ADR 2026-12-09 D6), from the room's own
+   * ledger; undefined for any artifact that is not a room image. A marker can
+   * only ever mean an image this room was sent.
+   */
+  readRoomImageArtifact(artifactId: string): WorkshopImageAttachmentMeta | undefined {
+    const artifact = this.threadArtifacts.find((candidate) => candidate.id === artifactId);
+    return artifact?.kind === 'image' && artifact.image ? cloneWorkshopImageMeta(artifact.image) : undefined;
   }
 
   /** Host-private artifact projection for room catch-up and guest join only. */

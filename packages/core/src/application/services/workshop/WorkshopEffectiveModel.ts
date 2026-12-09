@@ -3,9 +3,9 @@ import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { ensureModelRunCapabilities, getCachedModelRunCapabilities } from '@providers/ModelRunCapabilities';
 import { effectiveModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { AgentRunUnavailableError } from '@orchestration/AgentRunEngine';
-import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
+import type { AgentRunOptions, AgentUserContentResolver } from '@orchestration/AgentRunContracts';
 
-export type WorkshopPersonaRunChoice = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> & {
+export type WorkshopPersonaRunChoice = Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> & {
   model: string;
 };
 
@@ -17,7 +17,13 @@ export interface WorkshopPersonaAdmission {
 
 /** Capture the choice now, including a model's saved preference during an endpoint read. */
 export function workshopPersonaAdmission(
-  model: string, pinned: boolean, saved: ModelRunPreferences, pending?: Promise<void>
+  model: string, pinned: boolean, saved: ModelRunPreferences, pending?: Promise<void>,
+  /**
+   * What the run's user messages are sent as, for the admitted model (ADR
+   * 2026-12-09 D7): every run over a persona's conversation spreads this
+   * choice, so every one of them carries it.
+   */
+  userContent?: (model: string) => AgentUserContentResolver
 ): WorkshopPersonaAdmission {
   const choose = (): WorkshopPersonaRunChoice => {
     const capabilities = getCachedModelRunCapabilities(model);
@@ -27,7 +33,8 @@ export function workshopPersonaAdmission(
     return {
       model, serviceTier,
       ...(capabilities && requested !== serviceTier && { requestedServiceTier: requested }),
-      reasoning: effective.reasoningEffort ? { effort: effective.reasoningEffort } : undefined
+      reasoning: effective.reasoningEffort ? { effort: effective.reasoningEffort } : undefined,
+      ...(userContent && { userContent: userContent(model) })
     };
   };
   return { model, pinned, options: pending ? pending.then(choose) : choose() };

@@ -9,13 +9,20 @@ import { buildWorkshopThreadArtifactFrame } from '@/application/services/worksho
 import { neutralizeReservedPersonaPromptDelimiters } from '@/utils/workshopPromptFrames';
 import { WORKSHOP_IMAGE_MARKER_PATTERN, workshopImageMarker } from '@shared/constants/workshopImages';
 import { HARNESS_ROOT, setupCoordinator } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
+import { OpenRouterModels } from '@providers/OpenRouterModels';
+import { WORKSHOP_TEST_MODEL, seedImageCatalog } from '../../../../mocks/workshopImageCatalog';
 
 const ASSET = 'a'.repeat(64);
 const meta = (asset = ASSET, extra: Partial<WorkshopImageAttachmentMeta> = {}): WorkshopImageAttachmentMeta =>
   ({ asset, format: 'png', width: 1200, height: 800, bytes: 412_000, ...extra });
 
+/** Every staged picture's file reads (the store's own checks are its tests'); the model sees images. */
+const readableImages = { read: async () => ({ ok: true as const, bytes: new Uint8Array([1]) }) };
+beforeEach(() => seedImageCatalog({ [WORKSHOP_TEST_MODEL]: true }));
+afterEach(() => OpenRouterModels.clearCache());
+
 function room() {
-  const h = createWorkshopRouteTestHarness();
+  const h = createWorkshopRouteTestHarness({ imageAssets: readableImages });
   const stage = (image = meta()) => {
     const staged = h.session.addMessageAttachment(workshopImageAttachmentInput(image));
     if (!staged.ok) { throw new Error(staged.reason); }
