@@ -19,7 +19,8 @@ import {
   RECALL_SENTINELS,
   RECALL_WORKSPACE,
   recallLog,
-  saveSentinelCorpus
+  saveSentinelCorpus,
+  stripSearchIndexSource
 } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   BOOKMARK_LABEL,
@@ -126,6 +127,7 @@ describe('saved sessions, a page at a time (PR #214 F-02)', () => {
     const full = files.filter((key) => !key.endsWith('.summary.json')).sort();
     // alice-2's full file is corrupt, but its search index still names it.
     const second = full.find((key) => room.fs.files.get(key)!.length > 0 && new TextDecoder().decode(room.fs.files.get(key)!).includes('"alice-2"'))!;
+    stripSearchIndexSource(room.fs, second);
     room.fs.files.set(second, new TextEncoder().encode('{ not json'));
     // A stray file with no index and no readable body.
     room.fs.files.set('/workspace/novel/prose-minion/sessions/9999-stray.json', new TextEncoder().encode('{ nope'));

@@ -1607,6 +1607,78 @@ sessions:
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
   truncated source listing separately.
+- **Search and the catalog page too** (ADR 2026-10-05, amendment
+  2026-12-09; #55). One walk and one cursor for all three reads:
+  `WorkshopRecallSessionCursor` (`walkRecallSessions`, the keyset token,
+  the next call). A page is the next run of sessions after the cursor, to
+  the window or the byte budget, so a page that stopped at the budget
+  never skips to the next window.
+  - **Search** opens a page with the loader's `prefix` read, so what it
+    covered is a run its cursor can resume after. Hits stay ranked within
+    the page; lineage de-duplication is the page's.
+  - **The catalog's** operation fits rows to the room, then writes the
+    cursor after the last row that fit (`walk.keys`).
+  - **One next call at a time.** `<cursor>` goes with saved-only search;
+    `current` and `all` refuse it (`conflicting-scope`). An `all` search's
+    last room page hands older saved sessions to the saved-only call
+    (`olderSaved`).
+  - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
+    or catalog cursor elsewhere, or beside an edited filter, is
+    `invalid-continuation`. To-dos' tokens are unchanged.
+  - **The checksum is unkeyed** (#418 P3-1): it catches edits and copy
+    mistakes, not forgery. A forged cursor reads nothing a fresh call
+    couldn't; don't treat it as a secret.
+  - **A continued page names the open room it leaves out**
+    (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
+    the walk would still have covered, or the one a to-do cursor still owes
+    items from, the page says it is never listed.
+  - **A page's numbers count the listing it reads** (PR #443 review P3-2): a
+    session saved or deleted between pages can shift them; the cursor still
+    skips and repeats nothing, and the grammar says so.
+  - **A catalog page that fits no row is refused** and writes no cursor.
+- **Session indexes name their source** (ADR 2026-10-05, amendment
+  2026-12-09; the legacy-overflow backfill). A `<name>.summary.json` records
+  `source: { bytes, sha256 }` of the session file it was built from: saves
+  write it from the bytes they committed, the backfill from the bytes it read.
+  - **Five states.** Missing, unreadable and stale read as no index;
+    unverified (no `source`, an older build's) is trusted as before; fresh
+    is trusted. The store's `readSearchIndex` refuses one whose length
+    differs, so every reader gets that check; only the backfill checks the
+    digest (PR #443 review P3-4).
+  - **An index never alone makes "missing".** An exact read of a known id
+    decodes the files an unverified index ruled out before it answers
+    missing. Existence probes (`ignoreUnreadable`: a fresh id, a room's
+    classification) keep the index's word.
+  - **The residue is a same-length replacement:** the size check can't see
+    it. It's caught by any reader that decodes the file, by the backfill's
+    once-per-window verification pass (it hashes files that look fresh by
+    size; it runs only when a listing asks, so an all-fresh folder is never
+    verified), and by the negative-verdict rule. Until then a same-length
+    swap that also changes the id can hide a duplicate: the stated limit.
+- **The backfill writes indexes only, and takes no lock**
+  (`WorkshopSessionIndexBackfill`, `infrastructure/storage/`; built once per
+  window in `extension.ts`, drained by `shutDownExtension`). Recall never
+  reaches it.
+  - **No `WorkshopNamedSessionLock`:** a named autosave never meets it, so
+    it never takes the recovery-copy fork. Freshness comes from `source` and
+    a re-stat before each write. Never add a lock to it.
+  - **Asked by listings** that meet a missing, unreadable, stale or
+    unverified index (`noteIndexNeeded`), debounced; one run at a time,
+    `filesPerRun` and `bytesPerRun` a run, newest file name first, then
+    upgrades, then verification.
+  - **Every case ends:** an unindexable session file is terminal for its
+    revision (name, size, mtime) and counted in `status()`, which the to-do
+    corpus reads to label coverage. So is one whose read, stat or index
+    write throws; a thrown write also ends the run, and a run never rejects
+    (PR #443 review P2-1). `status().pending` is what the last run left,
+    never an ask, so "couldn't be read to index" can show (P2-2).
+  - **The to-do corpus decodes nothing past the 500-file listing.** An
+    unindexed file there is `unindexedBeyondListing`, and the page says a
+    copy among them can't be detected yet. Writes never relied on recall's
+    listing.
+  - **Lane B's watcher ignores it** (ADR 2026-12-09 session file sync D9):
+    `*.summary.json` fails `isNamedSessionFileName`, so no index write
+    reloads a tab.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`

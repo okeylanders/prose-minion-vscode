@@ -46,6 +46,14 @@ it('charges an unindexed session once across discovery and the persona to-do res
   const decoded = new WorkshopCapabilityXmlCodec().inspect(next);
   if (decoded.kind !== 'request' || decoded.request.capability !== 'transcript.todos') { throw new Error('Expected a continuation'); }
   const last = await capability.fulfill(decoded.request);
-  expect(last.content).toContain('Identifying session files left too little reading budget to continue.');
+  expect(last.content).toContain('Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.');
   expect(last.content).not.toContain('<cursor>');
+
+  // Once the backfill has only files it can't index left, the stop says asking again won't help (PR #443 review P3-4).
+  store.attachIndexBackfill({ ask: () => undefined, status: () => ({ pending: false, unindexable: 1 }) });
+  const stuck = await capability.fulfill(decoded.request);
+  expect(stuck.content).toContain(
+    "Identifying older session files left too little reading budget to continue. Some of them couldn't be read to index, so asking again won't help until they are fixed or removed."
+  );
+  expect(stuck.content).not.toContain('ask again shortly');
 });

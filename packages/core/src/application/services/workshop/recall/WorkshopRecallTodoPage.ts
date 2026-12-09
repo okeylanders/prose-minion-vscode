@@ -1,7 +1,7 @@
 /** One read-only page, with one fresh listing and source-byte allowance. */
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopTodoCursor } from '@shared/types/workshopCapabilities';
-import { recallableSessions, todoCandidates } from './WorkshopRecallCorpusSelection';
+import { openRoomLeftOutOfWalk, recallableSessions, todoCandidates } from './WorkshopRecallCorpusSelection';
 import { loadWorkshopTodoDocument, type WorkshopRecallTodoCorpus } from './WorkshopRecallTodoCorpus';
 import { fitWorkshopTodoSession, todoPageTextRoom } from './WorkshopRecallTodoList';
 import type { WorkshopRecallDocumentCache } from './WorkshopRecallDocumentCache';
@@ -45,6 +45,9 @@ export async function readWorkshopTodoPage(
     const resume = request.cursor?.partial && request.cursor.after.id === row.key.id ? request.cursor : undefined;
     const after = resume?.after ?? row.key;
     const read = await loadWorkshopTodoDocument(corpus, row.summary, cache, scope, check);
+    // A page's first cold read always has the whole allowance less legacy discovery: a file that
+    // grew past it reads as unreadable and the page continues after it (#418 P3-2). Only discovery
+    // can leave a first read short, which is the 'discovery' stop (the index backfill's to fix).
     if (read.kind === 'budget') {
       notScannedByByteBudget = scanned.length - covered;
       stop = covered === 0 && discoveryBytes > 0 ? 'discovery' : 'bytes';
@@ -104,15 +107,23 @@ export async function readWorkshopTodoPage(
     listingTruncated: corpus.truncated, omittedByItemLimit, notShownByStatus, notShownBySource, sessionsWithoutMatchingTodos,
     ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
     ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
+    ...(corpus.unindexedBeyondListing && { unindexedBeyondListing: corpus.unindexedBeyondListing }),
+    // Said beside unindexed files past the listing and beside a discovery stop (PR #443 review P2-2, P3-4).
+    ...((corpus.unindexedBeyondListing || stop === 'discovery') && {
+      indexing: !corpus.indexing.pending && corpus.indexing.unindexable > 0 ? 'unreadable' as const : 'continuing' as const
+    }),
     parsedBytes: corpus.parsedBytes, unreadableBytesCharged: corpus.unreadableBytesCharged, unreadableSessions, cacheHits
   };
   const page = {
     from: covered ? scanned[0].position : 0, through, stop, savedSince: chosen.savedSince,
-    restarted: chosen.restarted, omittedForSpace, ...(hasMore && boundary && { next: boundary })
+    restarted: chosen.restarted, omittedForSpace,
+    openRoom: openRoomLeftOutOfWalk(corpus.sessions.find(session => session.sessionId === scope.liveSessionId),
+      { sessionId: request.sessionId, personaId: request.personaId, match: request.match }, request.cursor, end),
+    ...(hasMore && boundary && { next: boundary })
   };
   log(`todos status=${status} sessions=${sessionsScanned}/${bounds.corpusSessions} stop=${stop} ` +
     `unreadable=${unreadableSessions} parsedBytes=${bounds.parsedBytes} cacheHits=${cacheHits} ` +
-    `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} failedBytes=${bounds.unreadableBytesCharged} ` +
+    `unidentified=${corpus.unidentifiedByBudget}+${corpus.unidentifiedUnreadable} unindexedBeyond=${corpus.unindexedBeyondListing} failedBytes=${bounds.unreadableBytesCharged} ` +
     `shown=${kept} omitted=${omittedByItemLimit + omittedForSpace}`);
   return {
     available: true, outcome: 'todos', status, recent: request.recent, sessionId: request.sessionId,

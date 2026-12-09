@@ -304,3 +304,17 @@ export function recallSession(input: RecallSessionInput): WorkshopPersistedSessi
     conversations: []
   };
 }
+
+/**
+ * Make a saved session's index read as one written before it named its
+ * source (unverified, ADR 2026-10-05 amendment 2026-12-09 B2), so a test can
+ * corrupt the session file and still have the index list it, as an index
+ * from an older build would.
+ */
+export function stripSearchIndexSource(fs: MemoryFileSystem, sessionFile: string): void {
+  const indexFile = sessionFile.replace(/\.json$/, '.summary.json');
+  const bytes = fs.files.get(indexFile);
+  if (!bytes) { throw new Error('No index beside this session file.'); }
+  const { source: _source, ...index } = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  fs.files.set(indexFile, new TextEncoder().encode(JSON.stringify(index)));
+}

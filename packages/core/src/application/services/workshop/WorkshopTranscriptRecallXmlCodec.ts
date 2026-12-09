@@ -32,6 +32,7 @@
  */
 
 import { inspectWorkshopTranscriptTodosCall } from './recall/WorkshopTranscriptTodosXmlCodec';
+import { decodeWorkshopCatalogCursor, decodeWorkshopSearchCursor } from './recall/WorkshopRecallPagedCursors';
 import { personaId, Refusal, TranscriptFields } from './WorkshopTranscriptRecallFields';
 import { workshopCapabilityPage } from '@/application/services/workshop/WorkshopCapabilityPaging';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
@@ -127,15 +128,18 @@ export function inspectWorkshopTranscriptRecallCall(
 
 class TranscriptRequestValidator extends TranscriptFields {
   catalog(): WorkshopTranscriptRecallInspection {
-    return this.validated(['persona', 'match'], [], () => ({
-      capability: 'transcript.catalog',
-      ...this.optional('persona', (value) => ({ personaId: personaId(value) })),
-      ...this.optional('match', (value) => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) }))
-    }));
+    return this.validated(['persona', 'match', 'cursor'], [], () => {
+      const request = {
+        capability: 'transcript.catalog' as const,
+        ...this.optional('persona', (value) => ({ personaId: personaId(value) })),
+        ...this.optional('match', (value) => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) }))
+      };
+      return { ...request, ...this.optional('cursor', (token) => ({ cursor: this.cursor(decodeWorkshopCatalogCursor(token, request)) })) };
+    });
   }
 
   search(): WorkshopTranscriptRecallInspection {
-    return this.validated(['query', 'session', 'persona', 'match', 'scope', 'page'], ['query'], () => {
+    return this.validated(['query', 'session', 'persona', 'match', 'scope', 'page', 'cursor'], ['query'], () => {
       const scope = this.optional('scope', value => ({ scope: recallScope(value) }));
       if (scope.scope === 'current') {
         const chooser = this.call.elements.find(element => SAVED_SESSION_CHOOSERS.includes(element.name));
@@ -147,14 +151,25 @@ class TranscriptRequestValidator extends TranscriptFields {
         if (parsed.kind === 'invalid') { throw new Refusal('invalid-page', 'page'); }
         return { page: parsed.page };
       });
-      return {
-        capability: 'transcript.search', ...scope, ...page,
+      // The saved walk's cursor continues saved sessions only; room pages take `<page>` (amendment 2026-12-09).
+      if (this.call.fields.has('cursor') && (scope.scope === 'current' || scope.scope === 'all')) {
+        throw new Refusal('conflicting-scope', 'cursor');
+      }
+      const request = {
+        capability: 'transcript.search' as const, ...scope, ...page,
         query: this.bounded(this.call.fields.get('query')!, 'query', this.budgets.queryCharacters),
         ...this.optional('session', value => ({ sessionId: this.sessionId(value) })),
         ...this.optional('persona', value => ({ personaId: personaId(value) })),
         ...this.optional('match', value => ({ match: this.bounded(value, 'match', this.budgets.todoMatchCharacters) }))
       };
+      return { ...request, ...this.optional('cursor', (token) => ({ cursor: this.cursor(decodeWorkshopSearchCursor(token, request)) })) };
     });
+  }
+
+  /** A cursor the host wrote for exactly this call, or the refusal every edited one gets. */
+  private cursor<T>(decoded: T | undefined): T {
+    if (!decoded) { throw new Refusal('invalid-continuation', 'cursor'); }
+    return decoded;
   }
 
   read(): WorkshopTranscriptRecallInspection {

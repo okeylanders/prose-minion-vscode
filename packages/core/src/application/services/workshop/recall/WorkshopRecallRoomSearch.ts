@@ -1,6 +1,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopCapabilityPrincipal, WorkshopTranscriptRecallRequest } from '@shared/types/workshopCapabilities';
 import { workshopCapabilityPageOf } from '../WorkshopCapabilityPaging';
+import { workshopSearchNextCall } from './WorkshopRecallPagedCursors';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
 import { throwIfRecallAborted } from './WorkshopRecallDocumentLoader';
 import type { WorkshopRecallSearchResult } from './WorkshopTranscriptRecallResults';
@@ -33,6 +34,7 @@ function emptySavedSearch(queryText: string): Searched {
     search: searchWorkshopRecallDocuments([], query, {
       hits: budgets.searchHits, hitsPerSession: budgets.searchHitsPerSession, snippetCharacters: budgets.snippetCharacters
     }),
+    page: { from: 0, through: 0, stop: 'end', savedSince: 0, openRoom: 0 },
     bounds: {
       corpusSessions: 0, sessionsSearched: 0, notSearchedBySessionLimit: 0, notSearchedByByteBudget: 0,
       listingTruncated: false, parsedBytes: 0, unreadableBytesCharged: 0, unreadableSessions: 0, cacheHits: 0
@@ -74,6 +76,10 @@ export async function searchWorkshopRoom(
     roomPage: {
       scope, page, pages: paged.pages, pastEnd: paged.pastEnd, next: paged.next, total,
       ...(paged.next ? { continuation: workshopRoomSearchContinuation(request, paged.next) } : {}),
+      // One next call at a time: room pages first, then the saved-only walk past the first window.
+      ...(!paged.next && !paged.pastEnd && searched.page.next ? { olderSaved: workshopSearchNextCall(searched.page.next, {
+        query: request.query, sessionId: request.sessionId, personaId: request.personaId, match: request.match
+      }) } : {}),
       liveTotal: live.total, liveAvailable: room !== undefined, liveHits: live.hits,
       savedRows: savedRows.slice(Math.max(0, paged.start - live.total), Math.max(0, paged.end - live.total)),
       ...(saved && (!saved.available || saved.outcome === 'unknown-session') ? { savedUnavailable: saved } : {})

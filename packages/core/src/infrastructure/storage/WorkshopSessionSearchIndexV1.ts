@@ -5,6 +5,7 @@
  * read model used to list and identify saved rooms without parsing transcripts.
  */
 
+import { createHash } from 'crypto';
 import {
   WorkshopPersistedSessionV2,
   WorkshopPersistedSummaryV1
@@ -72,6 +73,23 @@ export interface WorkshopSessionSearchIndexV1 {
   /** Optional (D4): an index written before these keys reads as a row with neither; the next write rebuilds it. */
   description?: WorkshopSessionDescription;
   changes?: WorkshopSessionChanges;
+  /**
+   * The session file's byte length and SHA-256 when this index was built
+   * (ADR 2026-10-05, amendment 2026-12-09 B2). Optional and forward-only: an
+   * index without it reads as unverified; one whose length or digest no
+   * longer matches its file is stale, read as no index.
+   */
+  source?: WorkshopSessionSearchIndexSource;
+}
+
+export interface WorkshopSessionSearchIndexSource {
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** The record an index keeps of the bytes it was built from. */
+export function workshopSessionSearchIndexSource(bytes: Uint8Array): WorkshopSessionSearchIndexSource {
+  return { bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
 
 export function workshopStoredSessionSummary(
@@ -83,7 +101,8 @@ export function workshopStoredSessionSummary(
 
 export function buildWorkshopSessionSearchIndexV1(
   session: WorkshopPersistedSessionV2,
-  fileName: string
+  fileName: string,
+  source?: WorkshopSessionSearchIndexSource
 ): WorkshopSessionSearchIndexV1 {
   return {
     schemaVersion: 1,
@@ -110,7 +129,8 @@ export function buildWorkshopSessionSearchIndexV1(
       turns: session.workshop.turns,
       todos: session.workshop.todos,
       startedAt: Date.parse(session.temporal.startedAt)
-    })
+    }),
+    ...(source ? { source: { bytes: source.bytes, sha256: source.sha256 } } : {})
   };
 }
 
@@ -167,7 +187,7 @@ export function parseWorkshopSessionSearchIndexV1(
       'timezone',
       'summary'
     ],
-    ['savedAt', 'description', 'changes']
+    ['savedAt', 'description', 'changes', 'source']
   );
   if (value.schemaVersion !== 1) {
     throw new Error(
@@ -211,8 +231,20 @@ export function parseWorkshopSessionSearchIndexV1(
     timezone,
     summary,
     ...(value.description !== undefined ? { description: parseWorkshopSessionDescription(value.description) } : {}),
-    ...(value.changes !== undefined ? { changes: parseWorkshopSessionChanges(value.changes) } : {})
+    ...(value.changes !== undefined ? { changes: parseWorkshopSessionChanges(value.changes) } : {}),
+    ...(value.source !== undefined ? { source: parseWorkshopSessionSearchIndexSource(value.source) } : {})
   };
+}
+
+function parseWorkshopSessionSearchIndexSource(value: unknown): WorkshopSessionSearchIndexSource {
+  if (!isRecord(value)) {
+    throw new Error('Workshop session search index has an invalid source.');
+  }
+  exactKeys(value, 'Workshop session search index source', ['bytes', 'sha256'], []);
+  if (!isNonNegativeInteger(value.bytes) || typeof value.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(value.sha256)) {
+    throw new Error('Workshop session search index has an invalid source.');
+  }
+  return { bytes: value.bytes, sha256: value.sha256 };
 }
 
 const INDEX_CHANGES = 'Workshop session search index changes';

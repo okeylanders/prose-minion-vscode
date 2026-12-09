@@ -126,7 +126,8 @@ const BOUNDS: WorkshopRecallSearchBounds = {
 const searched = (
   documents: WorkshopRecallDocument[],
   queryText: string,
-  bounds: Partial<WorkshopRecallSearchBounds> = {}
+  bounds: Partial<WorkshopRecallSearchBounds> = {},
+  page: Partial<Extract<WorkshopRecallSearchResult, { outcome: 'searched' }>['page']> = {}
 ): WorkshopRecallSearchResult => {
   const query = parseWorkshopRecallQuery(queryText);
   return {
@@ -135,14 +136,21 @@ const searched = (
     queryText,
     query,
     search: searchWorkshopRecallDocuments(documents, query, { hits: 20, hitsPerSession: 5, snippetCharacters: 280 }),
+    page: { from: documents.length ? 1 : 0, through: documents.length, stop: 'end', savedSince: 0, openRoom: 0, ...page },
     bounds: { ...BOUNDS, ...bounds }
   };
 };
 
+/** A catalog page's walk: `rows` rows from position `from`, `remaining` from the first row on. */
+const walkOf = (rows: number, remaining = rows, from = rows ? 1 : 0, savedSince = 0) => ({
+  start: Date.parse('2026-10-05T00:00:00.000Z'), from, remaining, savedSince, openRoom: 0 as const,
+  keys: Array.from({ length: rows }, (_, index) => ({ time: Date.parse('2026-10-04T00:00:00.000Z') - index, id: `room-${index}` }))
+});
+
 describe('session-recall framing', () => {
   const document = doc('s-1', [writerTurn('t-1', { content: 'Hello.' })]);
   const catalog: WorkshopRecallCatalogResult = {
-    available: true, outcome: 'catalog', sessions: [], matchingSessions: 0, listingTruncated: false
+    available: true, outcome: 'catalog', sessions: [], matchingSessions: 0, walk: walkOf(0), listingTruncated: false
   };
 
   it.each([
@@ -369,6 +377,7 @@ describe('renderWorkshopRecallCatalog', () => {
         }
       ],
       matchingSessions: 7,
+      walk: walkOf(2, 7),
       listingTruncated: true
     }, { now: NOW });
 
@@ -385,24 +394,27 @@ describe('renderWorkshopRecallCatalog', () => {
       '   Host Cliff · participants Cliff',
       '   open conversation · last turn 9',
       '',
-      'Showing 2 of 7 sessions. 5 omitted.',
-      'Some workspace session files were not listed. The count covers the listed files only.'
+      'Sessions 1–2 of 7, newest first. Stopped at the session window.',
+      'Some workspace session files were not listed. The count covers the listed files only.',
+      'To list older sessions, follow this call exactly as written:',
+      expect.stringMatching(/^<prose-minion-tool-call name="transcript.catalog"><cursor>[^<]+<\/cursor><\/prose-minion-tool-call>$/)
     ]);
   });
 
-  it('distinguishes zero rows fitting from zero known matches in an incomplete listing', () => {
+  it('distinguishes an empty page after earlier ones from zero known matches in an incomplete listing', () => {
     const emptyPage = { available: true, outcome: 'catalog', sessions: [], listingTruncated: true } as const;
-    const omitted = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 4 }, { now: NOW });
-    expect(omitted).toContain('Showing 0 of 4 sessions. 4 omitted.');
-    expect(omitted).not.toContain('No other saved Workshop sessions');
-    const empty = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 0 }, { now: NOW });
+    const after = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 4, walk: walkOf(0, 0, 0, 1) }, { now: NOW });
+    expect(after).toContain('No older saved sessions remain after the previous page.');
+    expect(after).toContain('1 session was saved after this list began.');
+    expect(after).not.toContain('No other saved Workshop sessions');
+    const empty = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 0, walk: walkOf(0) }, { now: NOW });
     expect(empty).toContain('No other saved Workshop sessions among the listed files.');
     expect(empty).toContain('The count covers the listed files only.');
   });
 
   it('says plainly when no session qualifies', () => {
     expect(renderWorkshopRecallCatalog({
-      available: true, outcome: 'catalog', personaId: 'cliff', sessions: [], matchingSessions: 0, listingTruncated: false
+      available: true, outcome: 'catalog', personaId: 'cliff', sessions: [], matchingSessions: 0, walk: walkOf(0), listingTruncated: false
     }, { now: NOW })).toContain('No other saved Workshop sessions in this workspace that include Cliff.');
   });
 });
@@ -416,10 +428,11 @@ describe('renderWorkshopRecallSearch', () => {
   const source = doc('source', shared, { title: 'Chapter 6-7', contextLabels: ['lighthouse.md'] });
 
   it('groups hits by session, names shared copies, and points at a read', () => {
-    const content = renderWorkshopRecallSearch(searched([branch, source], 'lighthouse'), { now: NOW });
+    const content = renderWorkshopRecallSearch(searched([branch, source], 'lighthouse', { corpusSessions: 3 }, { through: 3 }), { now: NOW });
 
     expect(content).toContain('Search: “lighthouse” · terms: lighthouse');
-    expect(content).toContain('Searched 3 of 3 saved sessions; the current session is never searched.');
+    expect(content).toContain('Searched sessions 1–3 of 3 saved, newest first; the current session is never searched.');
+    expect(content).not.toContain('<cursor>');
     expect(content).toContain('Every hit matches every term.');
     expect(content).toContain('“Chapter 6-7 branch” · id branch · saved ');
     // Each message hit names its message ref, for a go-to link to copy (ADR 2026-12-04 D12).
@@ -436,22 +449,30 @@ describe('renderWorkshopRecallSearch', () => {
     expect(content).toContain('Read around a hit with transcript.read, for example <session>branch</session> <turns>1-4</turns>.');
   });
 
-  it('discloses every bound that left sessions unsearched', () => {
-    const content = renderWorkshopRecallSearch(searched([branch], 'lighthouse', {
-      corpusSessions: 60,
-      sessionsSearched: 45,
-      notSearchedBySessionLimit: 10,
-      notSearchedByByteBudget: 4,
-      unreadableSessions: 1,
-      listingTruncated: true
-    }), { now: NOW });
+  it('says what the page covered, why it stopped, and writes the next page whole', () => {
+    const next = { matchMode: 'any-term', start: Date.parse('2026-10-05T00:00:00.000Z'), after: { time: Date.parse('2026-10-04T00:00:00.000Z'), id: 'branch' } } as const;
+    const content = renderWorkshopRecallSearch({
+      ...searched([branch], 'lighthouse', { corpusSessions: 60, sessionsSearched: 45, unreadableSessions: 1, listingTruncated: true },
+        { from: 3, through: 49, stop: 'bytes', savedSince: 2, next }),
+      personaId: 'jill', match: 'Alice & Rabbit'
+    } as WorkshopRecallSearchResult, { now: NOW });
 
     expect(content).toContain(
-      'Searched 45 of 60 saved sessions; the current session is never searched. ' +
-        'Not searched: 10 older past the session limit; 4 past this search\'s reading budget. ' +
+      'Searched sessions 3–49 of 60 saved, newest first (sessions that include Jill); the current session is never searched. ' +
+        'Stopped at the reading budget. 2 sessions were saved after this search began; ask again from the start to include them. ' +
         '1 session could not be read and was skipped.'
     );
     expect(content).toContain('the oldest were not listed');
+    const lines = content.split('\n');
+    expect(lines.at(-2)).toBe('To search older sessions, follow this call exactly as written:');
+    expect(lines.at(-1)).toMatch(
+      /^<prose-minion-tool-call name="transcript.search"><query>lighthouse<\/query><persona>jill<\/persona><match>Alice &amp; Rabbit<\/match><cursor>\d+\/\d+\/branch\/\/\/\/\/any-term\/[0-9a-f]{16}<\/cursor><\/prose-minion-tool-call>$/
+    );
+  });
+
+  it('says when a window held nothing to search', () => {
+    expect(renderWorkshopRecallSearch(searched([], 'lighthouse', { corpusSessions: 4 }), { now: NOW }))
+      .toContain('Searched none of 4 saved sessions; the current session is never searched.');
   });
 
   it('says which mode matched, and when nothing did', () => {
