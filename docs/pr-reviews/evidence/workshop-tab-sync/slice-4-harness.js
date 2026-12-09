@@ -11,7 +11,8 @@
  *   slice-4-changed-{dark,light}-{1240,760}.png  the changed banner: the line
  *       naming the kept copy, Reload and Save mine as a copy
  *   slice-4-pending-{dark,light}-{1240,760}.png  Save mine as a copy pressed:
- *       both choices disabled, the pressed one reading "Saving…"
+ *       both choices aria-disabled and still focusable (PR #445 P3-6), the
+ *       pressed one reading "Saving…"
  *   slice-4-removed-{dark,light}-{1240,760}.png  the removed banner after a
  *       Save again that met another window's save (busy): Save again and
  *       Close, with the line under the banner
@@ -116,7 +117,7 @@ const choiceResult = (requestId, outcome) => ({
           pageScrollsSideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
           bannerScrollsSideways: banner ? banner.scrollWidth > banner.clientWidth : null,
           banner: banner?.textContent,
-          buttons: banner ? [...banner.querySelectorAll('button')].map((button) => `${button.textContent}${button.disabled ? ' (disabled)' : ''}`) : [],
+          buttons: banner ? [...banner.querySelectorAll('button')].map((button) => `${button.textContent}${button.getAttribute('aria-disabled') === 'true' ? ' (aria-disabled)' : ''}`) : [],
           choice: choice && Object.keys(choice.payload).sort().join(','),
           composer: document.querySelector('textarea').value
         };
