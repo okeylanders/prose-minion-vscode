@@ -133,6 +133,9 @@ Session search, the session catalog and open to-do lookups each consider the new
 
 Transcript exports include visible reactions. HTML places them on the message bubble, Markdown lists them under the message, and JSON includes them with the turn. Exports label your messages with your preferred name. JSON exports are format version 2, which adds your name, the reactions and a split reply’s parts. That number belongs to exported transcripts; it is not the saved-session format.
 
+
+## Saved sessions across versions and windows
+
 Prose Minion 2.17.0 opens sessions from earlier versions. If you sync or share sessions, update every installation that opens them. A session with a model pin, turn billing or tier details, split replies, Category Search, highlights, a File Problems read, or a pasted-text attachment can require 2.17.0 or later. A session with a summary, or with a persona's link to a saved session, requires 2.18.0 or later.
 
 Before downgrading, back up the project’s `prose-minion/sessions/` folder, including rolling checkpoints. Use a pre-upgrade copy when returning to 2.16.0. Keep newer files separately and use 2.17.0 or later to resume those sessions or reopen a secondary Workshop room. An older reader may omit a newer session from the browser or pause rolling autosave if it cannot read its checkpoint.
