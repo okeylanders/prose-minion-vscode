@@ -1,7 +1,7 @@
 # Feature #78: Attach Images to a Workshop Message
 
 **Date Identified:** 2026-12-09
-**Status:** **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). **Decided** (Okey, 2026-12-09: "I agree with your leans on 78"): I1–I9 and Q1–Q3 as written. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
+**Status:** **Design approved** (Okey, 2026-12-09: "78 decisions approved": the design and the ADR's P1–P6). **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). **Decided** (Okey, 2026-12-09: "I agree with your leans on 78"): I1–I9 and Q1–Q3 as written. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-09: "#? attach images to messages."
 
