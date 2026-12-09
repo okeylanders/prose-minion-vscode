@@ -43,6 +43,12 @@ The writer attaches an image to a message, and a persona that can see images see
 | Q2 | Where do images live: in the project beside the sessions (synced by git, larger repo), or in the extension's own storage (not synced; another machine shows "image missing")? | **Beside the sessions**, in `prose-minion/sessions/assets/` as the draft planned, so a synced session keeps its pictures. |
 | Q3 | Shrink large images before sending? | **Yes:** scale the long edge to 1,568 px (larger images cost tokens and are scaled down by providers anyway), keeping the original's format. |
 
+## Design (slice D, 2026-12-09; awaiting Okey's approval)
+
+- [design.html](design.html): the staged pill, the three ways in, each refusal, the model gate, the sent bubble, the viewer, a missing image. It links the webview's own stylesheets; [design.css](design.css) holds the proposed rules.
+- [design-notes.md](design-notes.md): the choices made, the words, and what the ADR must settle.
+- [screenshots/](screenshots/): every frame, dark and light, at 1240 and 760 px. `node .todo/features/feature-workshop-image-attachments/render.js` makes them.
+
 ## Completion Criteria
 
 - [ ] An ADR (or an amendment of ADR 2026-11-27) records the attachment kind, the storage, the engine seam, the session fields and the model gate, before code.
