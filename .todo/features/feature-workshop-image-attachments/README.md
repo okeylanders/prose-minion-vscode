@@ -1,7 +1,7 @@
 # Feature #78: Attach Images to a Workshop Message
 
 **Date Identified:** 2026-12-09
-**Status:** **Design approved** (Okey, 2026-12-09: "78 decisions approved": the design and the ADR's P1–P6). **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). **Decided** (Okey, 2026-12-09: "I agree with your leans on 78"): I1–I9 and Q1–Q3 as written. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
+**Status:** **Built** (lane E slices 1–4 merged into `epic/workshop-image-attachments`, 2026-12-09; the release PR into `release/v2.19.0` follows). **Design approved** (Okey, 2026-12-09: "78 decisions approved": the design and the ADR's P1–P6). **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). **Decided** (Okey, 2026-12-09: "I agree with your leans on 78"): I1–I9 and Q1–Q3 as written. Needs a design pass (the pill, the bubble, the viewer, the refusals) and an ADR before code.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-09: "#? attach images to messages."
 
@@ -43,7 +43,7 @@ The writer attaches an image to a message, and a persona that can see images see
 | Q2 | Where do images live: in the project beside the sessions (synced by git, larger repo), or in the extension's own storage (not synced; another machine shows "image missing")? | **Beside the sessions**, in `prose-minion/sessions/assets/` as the draft planned, so a synced session keeps its pictures. |
 | Q3 | Shrink large images before sending? | **Yes:** scale the long edge to 1,568 px (larger images cost tokens and are scaled down by providers anyway), keeping the original's format. |
 
-## Design (slice D, 2026-12-09; awaiting Okey's approval)
+## Design (slice D, 2026-12-09; approved by Okey)
 
 - [design.html](design.html): the staged pill, the three ways in, each refusal, the model gate, the sent bubble, the viewer, a missing image. It links the webview's own stylesheets; [design.css](design.css) holds the proposed rules.
 - [design-notes.md](design-notes.md): the choices made, the words, and what the ADR must settle.
@@ -51,16 +51,16 @@ The writer attaches an image to a message, and a persona that can see images see
 
 ## Completion Criteria
 
-- [ ] An ADR (or an amendment of ADR 2026-11-27) records the attachment kind, the storage, the engine seam, the session fields and the model gate, before code.
-- [ ] Paste, drop and the picker stage an image pill; a bound or format refusal keeps the rest of the draft (tests).
-- [ ] A send to a model without image input is refused before dispatch, and the draft and pills come back (test).
-- [ ] The request carries `image_url` blocks built from the store; retained history and session files hold references only; logs carry no name, path or pixels (tests).
-- [ ] A session from before the field still reads (authentic fixture, ADR 2026-07-30).
-- [ ] Later turns on a text-only model say what was attached (test).
-- [ ] Export, recall and the transcript show the label only (test).
-- [ ] The bubble's no-images rule for Markdown in replies still holds (the existing test).
-- [ ] Screenshots, dark and light, of the pill, the bubble, the viewer and each refusal.
-- [ ] A help section explains attaching images and which models can see them.
+- [x] An ADR (or an amendment of ADR 2026-11-27) records the attachment kind, the storage, the engine seam, the session fields and the model gate, before code. ([ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-image-attachments.md), proposed; P1–P6 decided by Okey, P7–P15 the ADR's choices.)
+- [x] Paste, drop and the picker stage an image pill; a bound or format refusal keeps the rest of the draft (tests). (Slice 3: `WorkshopImageAttachmentHandler.test.ts`, `WorkshopComposer.images.test.tsx`, `useWorkshopImages.test.ts`.)
+- [x] A send to a model without image input is refused before dispatch, and the draft and pills come back (test). (Slice 2: `WorkshopImageSendGate.test.ts`.)
+- [x] The request carries `image_url` blocks built from the store; retained history and session files hold references only; logs carry no name, path or pixels (tests). (Slice 2: `OpenRouterUserContentBlocks.test.ts`, `OpenRouterClient.userContent.test.ts`, `WorkshopImageContentParts.test.ts`; slices 1–4 assert the logs.)
+- [x] A session from before the field still reads (authentic fixture, ADR 2026-07-30). (Slice 1: `workshop-session-v2-before-image-attachments{,-rolling}.json`.)
+- [x] Later turns on a text-only model say what was attached (test). (Slice 2: `WorkshopImageContentParts.test.ts`; slice 3's composer note, C26.)
+- [x] Export, recall and the transcript show the label only (test). (Slice 4: `WorkshopTranscript.test.ts`, "Image: PNG, 1200×800".)
+- [x] The bubble's no-images rule for Markdown in replies still holds (the existing test). (Every image draws through lane D's `HostSuppliedImage`; `hostSuppliedImages.test.ts` lists who builds one.)
+- [x] Screenshots, dark and light, of the pill, the bubble, the viewer and each refusal. ([evidence](../../../docs/pr-reviews/evidence/workshop-image-attachments/README.md), slices 3 and 4.)
+- [x] A help section explains attaching images and which models can see them. (`packages/core/resources/help/workshop.md#images-on-a-message`.)
 
 ## Related Files
 
