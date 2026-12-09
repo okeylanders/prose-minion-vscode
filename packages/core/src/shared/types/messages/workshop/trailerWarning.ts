@@ -23,6 +23,7 @@ export const WORKSHOP_TRAILER_WARNING_KINDS = [
   'locations',
   'todos',
   'go-to',
+  'next-prompt',
   'highlights'
 ] as const;
 export type WorkshopTrailerWarningKind = (typeof WORKSHOP_TRAILER_WARNING_KINDS)[number];

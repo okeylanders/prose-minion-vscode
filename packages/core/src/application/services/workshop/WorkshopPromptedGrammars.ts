@@ -1,7 +1,8 @@
 /**
  * Which optional trailer grammars the persona prompts were last built with
  * (project memory, ADR 2026-11-04 D8; file edits, ADR 2026-11-05 D9; persona
- * reactions, ADR 2026-11-07 Q8). Each is read live from its setting; a
+ * reactions, ADR 2026-11-07 Q8; suggested next messages, ADR 2026-12-04,
+ * addendum 2026-12-09, N3). Each is read live from its setting; a
  * change between off and on rebuilds the prompts, as every settings change
  * does, and only then is the new state recorded.
  */
@@ -13,13 +14,14 @@ import {
   type WorkshopMemorySuggestionLevel
 } from '@shared/constants/workshopMemorySuggestions';
 
-export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions';
+export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | 'nextPrompt';
 
 /** A grammar's name, as its log line says it. */
 const LABELS: Readonly<Record<WorkshopPromptGrammar, string>> = {
   projectMemory: 'Project memory',
   fileEdits: 'File edits',
-  personaReactions: 'Persona reactions'
+  personaReactions: 'Persona reactions',
+  nextPrompt: 'Next prompt suggestions'
 };
 
 export interface WorkshopPromptGrammarChange {
