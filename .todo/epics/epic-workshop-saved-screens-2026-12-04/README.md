@@ -43,4 +43,4 @@
 
 ## Decisions added by the orchestrator
 
-- **E1.** The optional fold-in ([to-do legacy overflow identities](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md)) is not in this epic; lane D2 may take it after slice 1 merges.
+- **E1.** The optional fold-in ([to-do legacy overflow identities](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md)) is not in this epic; lane D2 may take it after slice 1 merges.

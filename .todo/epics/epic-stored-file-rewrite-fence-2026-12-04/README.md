@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | 0 | Runway and ADR amendment | [note](../../tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md); [runway](runway.md) | `sprint/fence-00-runway` | — | Merged: #388 (`931a070`) |
 | 1 | The fence for Lightbox boards and project memory | same | `sprint/fence-01-fence` | slice 0 | Merged: #391 (`c5456b8`) |
-| 2 | Optional: bound legacy identity reads in to-do discovery | [note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | `sprint/fence-02-todo-legacy-identities` | slice 1; the orchestrator's go (lane A1's slice 1 merged) | Deferred to 2.19 (2026-12-05) |
+| 2 | Optional: bound legacy identity reads in to-do discovery | [note](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) | `sprint/fence-02-todo-legacy-identities` | slice 1; the orchestrator's go (lane A1's slice 1 merged) | Deferred to 2.19 (2026-12-05) |
 
 ## Defaults taken
 

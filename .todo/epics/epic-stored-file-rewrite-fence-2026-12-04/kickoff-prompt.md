@@ -24,7 +24,7 @@ Apply it to Lightbox boards and project memory. Tests hold promises at: a writer
 
 ### 2. Optional: to-do legacy identities
 
-Only when the orchestrator says lane A1's slice 1 has merged into `release/v2.18.0` (it reads the same corpus). Then take [the R9-1 note](../../tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) as written: a bounded, resumable way to learn legacy saves' identities outside the read-only recall call, with the three tests it names.
+Only when the orchestrator says lane A1's slice 1 has merged into `release/v2.18.0` (it reads the same corpus). Then take [the R9-1 note](../../archive/tech-debt/2026-12-04-workshop-todo-legacy-overflow-identities.md) as written: a bounded, resumable way to learn legacy saves' identities outside the read-only recall call, with the three tests it names.
 
 ## Done
 
