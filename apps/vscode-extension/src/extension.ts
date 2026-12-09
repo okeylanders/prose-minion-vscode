@@ -747,6 +747,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // The file-edit trailer is taught only while `workshop.fileEdits` is `ask` (ADR 2026-11-05 D9).
     assistantToolService.setWorkshopFileEditsGrammar(() => workshopConversationSettingsService.fileEditsOpen());
     assistantToolService.setWorkshopReactionsGrammar(() => workshopConversationSettingsService.personaReactionsOpen());
+    assistantToolService.setWorkshopNextPromptGrammar(() => workshopConversationSettingsService.nextPromptOpen());
     // How readily personas suggest notes picks the proposals prompt (`workshop.memory.suggestions`), read at each build.
     assistantToolService.setWorkshopMemorySuggestionLevel(() => workshopConversationSettingsService.memorySuggestionLevel());
     // A file's git history for personas (ADR 2026-11-19 D11): the host's history port, the saved

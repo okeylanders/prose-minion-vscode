@@ -273,6 +273,7 @@ export class AssistantToolService {
   private workshopFileEditsGrammar: () => boolean = () => false;
   private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
+  private workshopNextPromptGrammar: () => boolean = () => false;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
   /** Each assembled persona prompt's sections, by its text (ADR 2026-11-18 D4). */
@@ -338,6 +339,11 @@ export class AssistantToolService {
   /** Bind the persona-reaction permission check (ADR 2026-11-07 Q8); called once, in `extension.ts`. */
   setWorkshopReactionsGrammar(teachesGrammar: () => boolean): void {
     this.workshopReactionsGrammar = teachesGrammar;
+  }
+
+  /** Bind the suggested-next-message switch (ADR 2026-12-04, addendum 2026-12-09, N3); called once, in `extension.ts`. */
+  setWorkshopNextPromptGrammar(teachesGrammar: () => boolean): void {
+    this.workshopNextPromptGrammar = teachesGrammar;
   }
 
   /** Bind the memory-suggestion level, read when a persona prompt is built; called once, in `extension.ts`. */
@@ -1080,7 +1086,8 @@ export class AssistantToolService {
         projectMemory: this.workshopProjectMemoryGrammar(),
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
-        personaReactions: this.workshopReactionsGrammar()
+        personaReactions: this.workshopReactionsGrammar(),
+        nextPrompt: this.workshopNextPromptGrammar()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction
     });

@@ -13,6 +13,8 @@ import {
   coerceWorkshopProjectMemoryMode,
   coerceWorkshopFileEditsMode,
   coerceWorkshopPersonaReactions,
+  coerceWorkshopNextPromptSuggestions,
+  WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
   WorkshopFileEditsMode,
   WorkshopConversationBehavior,
@@ -107,7 +109,8 @@ export class WorkshopConversationSettingsService {
     this.prompted = new WorkshopPromptedGrammars({
       projectMemory: () => this.projectMemoryOn(),
       fileEdits: () => this.fileEditsOpen(),
-      personaReactions: () => this.personaReactionsOpen()
+      personaReactions: () => this.personaReactionsOpen(),
+      nextPrompt: () => this.nextPromptOpen()
     });
     this.promptedSuggestions = new WorkshopPromptedLevel('Memory suggestions', () => this.memorySuggestionLevel(), () => this.projectMemoryOn());
   }
@@ -412,6 +415,13 @@ export class WorkshopConversationSettingsService {
   personaReactionsOpen(): boolean {
     return coerceWorkshopPersonaReactions(
       this.settings.get<unknown>(WORKSHOP_PERSONA_REACTIONS_SETTING.section, WORKSHOP_PERSONA_REACTIONS_SETTING.key)
+    );
+  }
+
+  /** `proseMinion.workshop.nextPrompt.suggestions` (ADR 2026-12-04, addendum 2026-12-09, N3), read live: only an explicit `false` is off. */
+  nextPromptOpen(): boolean {
+    return coerceWorkshopNextPromptSuggestions(
+      this.settings.get<unknown>(WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.section, WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.key)
     );
   }
 

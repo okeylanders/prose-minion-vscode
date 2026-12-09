@@ -938,3 +938,207 @@ designs'.
   trailer:** a third saved form, the same shape as a message ref, told
   apart only by provenance; the note's two forms are enough once recall
   prints the message ref.
+
+## Addendum 2026-12-09 · Recommended Next Prompt (#75)
+
+**Status:** Accepted 2026-12-09, before code (slice 0 of
+[the epic](../../.todo/epics/epic-workshop-next-prompt-2026-12-09/README.md)).
+Q1–Q3 and R1–R7 are Okey's (2026-12-08), as
+[#75's note](../../.todo/features/feature-workshop-recommended-next-prompt/README.md)
+writes them. N1–N12 below say how they land; where one goes past the note,
+it is the build session's default, listed in the epic README's **Defaults
+taken** table, and Okey's to overturn.
+
+A persona that sees an obvious next step may end its reply with one
+suggested next message. The empty composer shows it as ghost text; **Tab**
+makes it the draft. Ghost text is never sent: only what the writer accepted
+or typed is. This addendum joins it to the trailer family this ADR already
+governs, so the warning (D1), Dismiss (D2), misspelled tags (D3), the kept
+frames (D4) and Try again (D5) cover it with no new mechanism.
+
+**Amends, beside this ADR:** ADR 2026-11-17 D13–D15 (`trailerOutcomes`
+gains a `nextPrompt` side); ADR 2026-10-05 (the transcript projection makes
+an explicit omit decision); ADR 2026-07-30 (one optional, exact turn field).
+
+### N1. The trailer (R1)
+
+`<prose-minion-next-prompt>` holds plain text: the message as the writer
+would send it. It joins `extractWorkshopReplyControls`' one pass
+(`core/utils/workshopReplyNextPrompt.ts` judges it), is removed from `rest`,
+redacted as `[next prompt removed]`, stripped from retained history, and
+folds from misspelled tags like every trailer (D3).
+
+- **One a reply.** The first frame that passes holds the slot; a later
+  frame that passes is `duplicate`.
+- **Decoding.** The inside, with `\r\n` read as `\n`, trimmed. Nothing else
+  is changed: no markup is read, no entity decoded.
+- **Bounds:** `PROMPT_BUDGETS.workshopNextPrompt`: `characters` (600) and
+  `lines` (4), both on the decoded text. Empty is `empty`; over either
+  bound is `oversized`. **Dropped and counted, never cut.**
+
+### N2. Which runs may carry it
+
+Host and guest replies, the guest's join and the host's tool-run synthesis
+included, and a Try again's answer (so a dropped suggestion can be sent
+again: D5). **Never** a pressed edit offer's answer, a search-results
+delivery's answer, or a tool sidecar's message: those runs have fixed
+formats. A frame there is stripped and dropped as `wrong-run`. Completion
+decides it from the run (`isPersonaReplyRun`, and no delivery receipt being
+stamped), never from the frame.
+
+### N3. The setting (R5)
+
+`proseMinion.workshop.nextPrompt.suggestions`, a boolean, **on by
+default**. Only an explicit `false` is off, read live, as
+`workshop.reactions.personas` is.
+
+- **The prompt section** `workshop-personas/next-prompt.md` is added to host
+  and guest prompts by `workshopPersonaSystemPromptPaths` only while it is
+  on. A mid-room change takes effect from the next turn, through the
+  system-message rebuild (`WorkshopPromptGrammar` gains `nextPrompt`), as
+  the memory suggestion level and persona reactions do.
+- **Off drops a stray frame** as `off`, counted.
+- **Off hides the ghost** too: the webview view leaves `nextPrompt` out
+  while it is off (N6), so a reply that suggested before the change does
+  not show one after it. The stored field is untouched; turning it back on
+  shows it again.
+
+### N4. The turn field (R6)
+
+`nextPrompt?: { text: string }` on a host or guest reply turn: the decoded
+text, already within N1's bounds. Optional and exact, written in the
+reply's own commit (`recordNextPrompt`, beside `recordDroppedTrailerFrames`),
+never updated after. No `schemaVersion` bump (ADR 2026-07-30); refused on
+any other turn, refused when empty or past the bounds, and tested against
+`workshop-session-v2-before-next-prompt.json`, an authentic session saved
+before the field. An older build's strict reader refuses a session that
+holds it: the stated limit.
+
+The persona is never told whether the writer used it. The writer's next
+message speaks for itself.
+
+### N5. Trailer outcomes, the warning and the host line (R6)
+
+- `trailerOutcomes.nextPrompt: { kept, dropped }`, as the go-to side.
+  `WORKSHOP_NEXT_PROMPT_DROP_REASONS`: `malformed`, `misplaced`,
+  `duplicate`, `empty`, `oversized`, `off`, `wrong-run`. A new reason does
+  not compile until `WorkshopTrailerDropReasons` maps it, the persona's
+  words (`workshopTrailerOutcomeWords`) and the writer's
+  (`workshopTrailerWarningWords`) each give it a phrase.
+- **The warning** (D1) shows every reason but `duplicate`, as for every
+  side, and but `wrong-run` (PR #435 review): a fixed-format answer keeps
+  no frames, so the writer could ask for nothing again, and only the
+  persona is told. A one-card kind, so its kept frames (D4) are every frame
+  but the one kept, and Try again (D5) is offered by the usual rules. A
+  turned-off note names Settings for suggestions, and Conversation behavior
+  too when other kinds were off beside them.
+- **The host line:** a reply of nothing else reads "Suggested a next
+  message.", and joins other kinds' lines as they join ("…, and suggested a
+  next message."). It names only a suggestion that landed (#71 H7).
+
+### N6. What the webview sees (the note's Safety section)
+
+`workshopTurnForWebview` passes `nextPrompt` only while the setting is on
+(the room view's `nextPromptOpen`, as `fileEditsOpen` gates edit offers),
+and only **neutralized**: control characters but the line break removed,
+reserved frame markers encoded (`neutralizeReservedPersonaPromptDelimiters`),
+and clipped to N1's bounds again as defense in depth (a file edited by
+hand). The webview treats it as display text only.
+
+### N7. The ghost is derived, never an event (R2)
+
+The webview shows it while all hold:
+
+1. the composer's text is empty (staged attachments do not count), and no
+   send is waiting on its acknowledgement (`submissionPending`; PR #435
+   review: until the writer's turn arrives, the latest turn is still the
+   reply);
+2. the room's latest turn is a host or guest reply holding `nextPrompt`;
+3. the message would go to that participant (the composer's chat target
+   is the suggester);
+4. the writer has not pressed Escape on it (N9).
+
+So it survives a reload, follows Rewind, comes back if the writer empties
+the draft again, and goes once the writer sends anything. The derivation is
+a pure function (`utils/workshop/workshopComposerGhost.ts`), with the
+placeholder and the hint (N8), so a later pill above the composer (lane E's
+images) changes nothing in it.
+
+### N8. How it draws (R3)
+
+As the composer textarea's `placeholder`, in place of the usual one, so a
+screen reader reads it as a placeholder. A slim hint beneath, tied to the
+textarea by `aria-describedby`: "Tab to use Jill's suggestion · Esc to
+dismiss", with the suggester's display name. The hint never holds the
+suggestion's text.
+
+### N9. The keys (R4)
+
+- **Tab** in an empty composer with a ghost showing makes the suggestion the
+  draft, caret at its end, and nothing else. Anywhere else Tab is
+  unchanged: an active `@` option still takes it first, and with a draft or
+  no ghost it moves focus as the browser does.
+- **Escape** with a ghost showing (and no `@` list open) dismisses it for
+  that reply: webview state, by turn id, never persisted; the next Tab
+  moves focus. An open `@` list keeps Escape, as today. The ghost's key
+  stops there, so one Escape never also closes the find bar.
+- **Nothing acts during an IME composition.**
+- **Enter** in an empty composer sends nothing, as now: the ghost is never
+  sent.
+
+Accepting writes the draft through the composer's own state, never
+`seedComposerDraft`: Tab acts only on an empty composer, so the draft
+simply becomes the suggestion, and the restore rule (PR #264 P2-1) is not
+in play.
+
+### N10. The prompt (R7)
+
+`workshop-personas/next-prompt.md` teaches (and names the runs that can't
+carry one: a pressed edit offer's answer and a results delivery's): suggest **only** when there is
+a clear next step the writer is likely to want, never as a habit; write it
+as the writer would send it, first person, addressed to the persona or the
+room; never instructions to yourself, never frame markers; at most one, at
+the reply's tail. `nextPromptPromptSync.test.ts` holds its numbers to
+`PROMPT_BUDGETS.workshopNextPrompt`, its tag to the codec's, and decodes its
+worked example through the extractor.
+
+### N11. Export and recall leave it out
+
+`projectWorkshopTranscriptTurn` omits `nextPrompt`: an explicit omit
+decision, with a test, since it is a UI aid and not part of the
+conversation. Recall reads that projection, so it never sees it. The
+transcript's catch-up and the persona's frames carry nothing of it.
+
+### N12. Logs
+
+The reply's turn id, the side's counts and closed reasons
+(`Workshop next prompt: {"kept":1,"dropped":[]}`), never the suggestion's
+text. The webview logs nothing of it.
+
+### Slices
+
+| # | Slice | Decisions |
+|---|---|---|
+| 1 | Host: trailer, bounds, turn field, outcomes, prompt section, setting, webview view | N1–N6, N10–N12 |
+| 2 | Composer: the ghost, the hint, Tab and Escape; help | N7–N9 |
+
+### Tests each decision owes
+
+- **N1:** kept; empty; over each bound; a second frame; misplaced and
+  malformed; a misspelled tag folds; retained history and streaming strip it.
+- **N2:** an edit offer's answer and a delivery's answer drop it as
+  `wrong-run`; a guest reply and a retry's answer keep it.
+- **N3:** the path list holds the section only while on; a rebuild follows
+  a change; off drops a frame as `off` and hides the view.
+- **N4:** round-trip; refused on a writer turn, empty, past the bounds,
+  with an unknown key; the fixture reads.
+- **N5:** conservation; each reason's phrases (persona and writer); the
+  host line alone and joined.
+- **N6:** control characters and frame markers neutralized; clipped; absent
+  while off.
+- **N7–N9:** the note's completion criteria, case by case: reload, Rewind,
+  after a send, with a draft, another chat target; Tab, the `@` list, Tab
+  with a draft, Escape, IME, Enter; the placeholder and the hint's
+  accessible description.
+- **N10:** the sync test.
+- **N11:** export and recall projections omit it.

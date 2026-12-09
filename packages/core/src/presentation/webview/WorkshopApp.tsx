@@ -20,6 +20,7 @@
  */
 
 import * as React from 'react';
+import { workshopComposerGhostSource } from '@utils/workshop/workshopComposerGhost';
 import { Icon, IconName } from './components/shared/Icon';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { TabErrorFallback } from './components/shared/TabErrorFallback';
@@ -1897,6 +1898,7 @@ export const WorkshopApp: React.FC = () => {
             onRequestCatalog: workshop.requestContextCatalog,
             onAttach: workshop.attachMessageResources
           }}
+          ghostSource={workshopComposerGhostSource(workshop.turns, workshop.chatTarget)}
           submissionPending={workshop.submissionPending}
           onSend={(text) => workshop.sendMessage(text, selectedText.sendSelection,
             !text || workshop.pendingMessageAttachments.some((item) => item.pastedText) ? workshop.roomRevision : undefined,

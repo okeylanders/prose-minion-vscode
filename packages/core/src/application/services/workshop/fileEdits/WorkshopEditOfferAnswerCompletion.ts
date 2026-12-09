@@ -63,7 +63,7 @@ import { readWorkshopEditOfferAnswer, type WorkshopEditOfferAnswerDropped } from
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import { settleWorkshopMemoryProposals, WORKSHOP_REPLY_MEMORY_CLOSED } from '@/application/services/workshop/memory/WorkshopReplyMemory';
 import type { WorkshopFileEditProposalDrop } from '@/application/services/workshop/fileEdits/WorkshopReplyFileEditProposals';
-import { buildWorkshopTrailerOutcomes } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
+import { buildWorkshopTrailerOutcomes, type WorkshopTrailerOutcomesInput } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesRecord';
 
 /** The reason a card for another file than the offer's carries (D5). */
 export const WORKSHOP_FILE_EDIT_NOT_THE_OFFERED_FILE = 'not-the-offered-file';
@@ -215,7 +215,9 @@ export function completeWorkshopEditOfferRun(input: WorkshopRunCompletionInput, 
     // its dropped frames, and any memory frame, which an answer always reads as closed.
     buildWorkshopTrailerOutcomes({
       memory: { cards: 0, drops: read.dropped.memory > 0 ? closedMemoryDrops(result.content) : [] },
-      fileEdits: { proposals: cards, drops: fileEditDrops }
+      fileEdits: { proposals: cards, drops: fileEditDrops },
+      // An answer carries no suggestion (ADR 2026-12-04, addendum 2026-12-09, N2): any frame is `wrong-run`, or `off`.
+      ...nextPromptDrops(result.content, input.nextPromptOpen === true)
     }),
     undefined, undefined, undefined, undefined, result.serviceTiers, result.inferenceCalls
   );
@@ -262,4 +264,10 @@ function closedMemoryDrops(reply: string) {
 function droppedLine(dropped: WorkshopEditOfferAnswerDropped): string {
   return `dropped: fileEdits=${dropped.fileEdits} memory=${dropped.memory} editOffers=${dropped.editOffers} ` +
     `noFileEdit=${dropped.noFileEdit} strayCharacters=${dropped.strayCharacters}`;
+}
+
+/** A pressed offer's answer never keeps a suggestion: its frames, counted as dropped (N2). */
+function nextPromptDrops(content: string, open: boolean): Pick<WorkshopTrailerOutcomesInput, 'nextPrompt'> {
+  const control = extractWorkshopReplyControls(content, { memoryOpen: false, nextPrompt: { open, allowedRun: false } }).nextPrompt;
+  return control ? { nextPrompt: { kept: 0, drops: control.rejections } } : {};
 }

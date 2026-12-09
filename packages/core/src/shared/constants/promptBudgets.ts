@@ -461,6 +461,15 @@ export interface PromptBudgets {
     /** A value the skeleton shows (a group, a path, a closed word) is at most this long, else a placeholder. */
     visibleValueCharacters: number;
   }>;
+  /**
+   * A persona's suggested next message, `<prose-minion-next-prompt>` (ADR
+   * 2026-12-04, addendum 2026-12-09, N1): bounds on the decoded text. A frame
+   * past either is dropped and counted, never cut.
+   */
+  readonly workshopNextPrompt: Readonly<{
+    characters: number;
+    lines: number;
+  }>;
   readonly guestJoinSnapshot: Readonly<{
     turns: number;
     characters: number;
@@ -1199,6 +1208,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopReplySplit: WORKSHOP_REPLY_SPLIT_SHAPE,
   workshopSessionDescription: { topicsCharacters: 600 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
+  workshopNextPrompt: { characters: 600, lines: 4 },
   workshopTrailerRepair: { framesPerReply: 8, frameCharacters: 4_000, suggestedNames: 3, nameDistance: 4, visibleValueCharacters: 200 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },
