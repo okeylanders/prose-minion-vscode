@@ -18,6 +18,7 @@ describe('agent-run caller-to-policy matrix', () => {
       'ContextAssistantService',
       'ProofreadService chunks',
       'CraftFlagsService categories',
+      'CadenceListenService reading',
       'HelperAgentService tasks',
       'PassageSearchService chunk reads',
       'PassageSearchModelOrganizer organizing pass'
@@ -37,6 +38,10 @@ describe('agent-run caller-to-policy matrix', () => {
     expect(AGENT_RUN_POLICIES.context).toMatchObject({ capabilityCatalog: 'projectContext', retention: 'discard', onCapabilityLimit: 'forceFinalResponse' });
     expect(AGENT_RUN_POLICIES.proofread).toMatchObject({ capabilityCatalog: 'none', retention: 'discard', maxCapabilityRounds: 0, cleanupOwner: 'engine' });
     expect(AGENT_RUN_POLICIES.craftFlags).toMatchObject({ capabilityCatalog: 'none', retention: 'discard', maxCapabilityRounds: 0, cleanupOwner: 'engine' });
+    expect(AGENT_RUN_POLICIES.cadenceListen).toMatchObject({
+      id: 'cadence-listen', capabilityCatalog: 'none', retention: 'discard', maxCapabilityRounds: 0,
+      maxCorrectionTurns: 0, cleanupOwner: 'engine', onCapabilityLimit: 'returnLastResponse'
+    });
     expect(AGENT_RUN_POLICIES.passageSearch).toMatchObject({ capabilityCatalog: 'none', retention: 'discard', maxCapabilityRounds: 0, maxCorrectionTurns: 0, cleanupOwner: 'engine' });
     for (const route of AGENT_RUN_ROUTE_MATRIX) {
       expect(route.policy.visibleArtifact).toBe('final-response');

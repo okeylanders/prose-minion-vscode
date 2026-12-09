@@ -64,6 +64,8 @@ export interface WorkshopBookmarkBrowserModalProps extends WorkshopBookmarkBrows
   openDisabled: boolean;
   /** The clock the date groups read; now by default. */
   now?: Date;
+  /** The saved-item screen's tab row (ADR 2026-12-04 D9); absent, the screen draws as it did. */
+  tabs?: React.ReactNode;
   onQueryChange: (query: string) => void;
   onLoadMore: () => void;
   onClose: () => void;
@@ -101,6 +103,7 @@ export const WorkshopBookmarkBrowserModal: React.FC<WorkshopBookmarkBrowserModal
   query,
   openDisabled,
   now,
+  tabs,
   onQueryChange,
   onLoadMore,
   onClose,
@@ -130,6 +133,7 @@ export const WorkshopBookmarkBrowserModal: React.FC<WorkshopBookmarkBrowserModal
       closeLabel="Close bookmarks"
       className="pm-ws-session-browser-modal pm-ws-bookmark-browser-modal"
       eyebrow="Workshop · Bookmarks"
+      headerAction={tabs}
       title="Bookmarks"
       description="Every message you bookmarked, in this conversation and in your saved sessions. Preview one, open its session, or open the session at the bookmark."
       search={{

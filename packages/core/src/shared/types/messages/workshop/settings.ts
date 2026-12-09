@@ -113,17 +113,45 @@ export const WORKSHOP_PROJECT_MEMORY_SETTING = Object.freeze({
 });
 
 /**
- * The helper's draft of a memory's title, summary and kind when the sheet
- * opens from a turn (ADR 2026-11-05 D5.7): on by default.
+ * Every automatic helper draft in the Workshop (ADR 2026-11-05 D5.7, and
+ * its amendment of 2026-12-04, D8): a memory's title, summary and kind when
+ * the memory sheet opens from a turn, and a session's name and topics when
+ * Save session or Export opens. On by default. A press (Draft again,
+ * Suggest a draft) still drafts with it off.
  */
-export const WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING = Object.freeze({
+export const WORKSHOP_HELPER_DRAFTS_SETTING = Object.freeze({
   section: 'proseMinion',
-  key: 'workshop.memory.helperDrafts'
+  key: 'workshop.helperDrafts'
 });
 
+/**
+ * The key it was renamed from (#3's N3): read by the app's migration, and by
+ * `workshopHelperDraftsEnabled` while a copy is unfinished (PR #399 review).
+ */
+export const WORKSHOP_HELPER_DRAFTS_LEGACY_KEY = 'workshop.memory.helperDrafts';
+
 /** Only an explicit `false` turns drafting off; anything else reads as the default, on. */
-export function coerceWorkshopMemoryHelperDrafts(raw: unknown): boolean {
+export function coerceWorkshopHelperDrafts(raw: unknown): boolean {
   return raw !== false;
+}
+
+/**
+ * Whether Try again asks the helper for a corrected request (ADR 2026-12-04
+ * D8, H6): `auto`, the default, asks; `off` asks nothing, and Try again still
+ * runs with the reason and the host's names. `auto` never means the host
+ * sends anything.
+ */
+export const WORKSHOP_TOOL_CALL_REPAIR_SETTING = Object.freeze({
+  section: 'proseMinion',
+  key: 'workshop.toolCallRepair'
+});
+
+export const WORKSHOP_TOOL_CALL_REPAIR_MODES = ['auto', 'off'] as const;
+export type WorkshopToolCallRepairMode = typeof WORKSHOP_TOOL_CALL_REPAIR_MODES[number];
+
+/** Only an explicit `off` turns it off; anything else reads as the default, `auto`. */
+export function coerceWorkshopToolCallRepair(raw: unknown): WorkshopToolCallRepairMode {
+  return raw === 'off' ? 'off' : 'auto';
 }
 
 /**

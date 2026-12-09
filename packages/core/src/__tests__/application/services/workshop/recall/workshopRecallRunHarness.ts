@@ -43,8 +43,9 @@ export function createRecallRunHarness(options: {
   help?: (log: LogSink) => WorkshopHelpReferencePort;
   history?: WorkshopHistoryPorts;
   problems?: WorkshopProblemsPorts;
+  room?: Parameters<typeof setupCoordinator>[0];
 } = {}) {
-  const harness = setupCoordinator();
+  const harness = setupCoordinator(options.room);
   const { session, manager, coordinator, store, log, time } = harness;
   const client = { createChatCompletion: jest.fn(), createStreamingChatCompletion: jest.fn() };
   const engine = new AgentRunEngine(client as never, manager);

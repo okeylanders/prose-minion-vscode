@@ -81,10 +81,13 @@ export interface WorkshopEarlierTurnsThreadView extends WorkshopEarlierTurnsThre
   readonly onShowEarlier: () => void;
 }
 
-/** A turn to load the earlier turns back through, and the bookmark label it is known by. */
+/** A turn to load the earlier turns back through, and the label it is known by. */
 export interface WorkshopEarlierTurnsJumpTarget {
+  readonly source?: 'find' | 'room-search';
   readonly turnId: string;
   readonly label?: string;
+  /** What the label names in the announcement: a bookmark by default, or a Searched row (ADR 2026-11-03 D11). */
+  readonly labels?: 'bookmark' | 'search';
 }
 
 /** How a jump ended; `serial` moves with each, so the caller acts on each once. */
@@ -233,7 +236,7 @@ export function useWorkshopEarlierTurns({
   const startJump = React.useCallback((target: WorkshopEarlierTurnsJumpTarget) => {
     if (workshopEarlierRunHolds(runRef.current, target.turnId)) {
       walkRef.current = undefined;
-      announce(workshopEarlierJumpAnnouncement(0, target.label));
+      announce(workshopEarlierJumpAnnouncement(0, target.label, target.labels));
       settleJump(target, 'landed');
       return;
     }
@@ -404,7 +407,7 @@ export function useWorkshopEarlierTurns({
       }
       walkRef.current = undefined;
       if (jump.kind === 'landed') {
-        announce(workshopEarlierJumpAnnouncement(jump.loaded, walk.target.label));
+        announce(workshopEarlierJumpAnnouncement(jump.loaded, walk.target.label, walk.target.labels));
         settleJump(walk.target, 'landed');
       } else {
         // Past `jumpPages` pages (byte-bounded pages can hold fewer turns), or the walk lost its way.

@@ -309,13 +309,13 @@ describe('AIResourceManager, the lightbox scope (Slice 4L)', () => {
 
   it('retires every disposable engine\'s transport when its bundle is rebuilt, so a held engine starts no new call (PR #169 F-01)', async () => {
     const manager = await managerWith({ assistantModel: WORKSHOP });
-    const retired = (['lightbox', 'dictionary', 'context', 'category', 'widget', 'proofread'] as const)
+    const retired = (['lightbox', 'dictionary', 'context', 'category', 'widget', 'proofread', 'cadence'] as const)
       .map((scope) => manager.getEngine(scope));
     expect(retired.every((engine) => engine?.isProviderAvailable())).toBe(true);
 
     await manager.refreshConfiguration();
 
-    expect(retired.map((engine) => engine?.isProviderAvailable())).toEqual([false, false, false, false, false, false]);
+    expect(retired.map((engine) => engine?.isProviderAvailable())).toEqual([false, false, false, false, false, false, false]);
     await expect(retired[0]!.runInitial({} as never)).rejects.toMatchObject({ reason: 'missing-credentials' });
     expect(manager.getEngine('lightbox')).not.toBe(retired[0]);
     expect(manager.getEngine('lightbox')?.isProviderAvailable()).toBe(true);

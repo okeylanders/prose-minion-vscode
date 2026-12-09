@@ -51,9 +51,11 @@ export type WorkshopRecallLoadedDocument =
   /**
    * `missing`: the store found no such session; `conflict`: more than one
    * file claims its id, so the store refused to choose (PR #216 F-04);
-   * `unreadable`: it could not read one.
+   * `busy` / `recovery-required`: the file is locked, within its lease or
+   * past it (D6e; only a go-to link's read tells them apart, ADR
+   * 2026-12-04 D13); `unreadable`: it could not read one.
    */
-  | { readonly document?: undefined; readonly reason: 'missing' | 'conflict' | 'unreadable' };
+  | { readonly document?: undefined; readonly reason: 'missing' | 'conflict' | 'busy' | 'recovery-required' | 'unreadable' };
 
 export class WorkshopRecallDocumentLoader {
   constructor(
@@ -85,7 +87,10 @@ export class WorkshopRecallDocumentLoader {
     let cacheHits = 0;
     for (const summary of sessions) {
       throwIfRecallAborted(signal);
-      const cached = this.cache.get(summary.sessionId, summary.updatedAt, this.sourceOf(summary.sessionId));
+      const source = this.sourceOf(summary.sessionId);
+      const cached = source === undefined
+        ? this.cache.getForExactRead(summary.sessionId, summary.updatedAt)
+        : this.cache.get(summary.sessionId, summary.updatedAt, source);
       if (cached) {
         outcomes.push({ kind: 'loaded', document: cached, cacheHit: true });
         documents.push(cached);
@@ -138,7 +143,10 @@ export class WorkshopRecallDocumentLoader {
       this.log(`Skipped unreadable session ${sessionId}: ${errorMessage(error)}`);
       // Matched by name: recall knows the store only as a type. Not found and not locked (D6e) reads as missing: recall only reads.
       const name = error instanceof Error ? error.name : '';
-      return { reason: name === IDENTITY_CONFLICT ? 'conflict' : name === UNCONFIRMED ? 'missing' : 'unreadable' };
+      return {
+        reason: name === IDENTITY_CONFLICT ? 'conflict' : name === UNCONFIRMED ? 'missing'
+          : name === LOCK_BUSY ? 'busy' : name === LOCK_RECOVERY ? 'recovery-required' : 'unreadable'
+      };
     }
     throwIfRecallAborted(signal);
     scope.assertHolds();
@@ -156,6 +164,9 @@ export class WorkshopRecallDocumentLoader {
 const IDENTITY_CONFLICT = 'WorkshopNamedSessionIdentityConflictError';
 /** The store's answer for a session not found where no lock could confirm it gone (D6e). */
 const UNCONFIRMED = 'WorkshopNamedSessionUnconfirmedError';
+/** The store's answers for a locked file: within its lease, and past it (D6e). */
+const LOCK_BUSY = 'WorkshopNamedSessionBusyError';
+const LOCK_RECOVERY = 'WorkshopNamedSessionRecoveryRequiredError';
 
 export function throwIfRecallAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {

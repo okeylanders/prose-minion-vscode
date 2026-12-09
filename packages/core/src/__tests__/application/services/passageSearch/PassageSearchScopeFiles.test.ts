@@ -5,12 +5,13 @@
  * *Alice*.
  */
 /* eslint-disable @typescript-eslint/naming-convention -- files keyed by their made-up paths. */
+import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import type { ContextResourceCandidate } from '@/domain/models/ContextGeneration';
 import type { ActiveSelectionInfo } from '@/platform';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { ContextPathGroup } from '@shared/types/context';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
-import type { PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
 
 const bounds = PROMPT_BUDGETS.passageSearch;
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -55,7 +56,8 @@ function createHost(options: HostOptions = {}) {
   const stat = jest.fn(async () => ({ type: 1, ctime: 0, mtime: 0, size: options.statSize ?? 10 }));
   let current = options.editor;
   const editor = { currentSelection: jest.fn(() => current), getActiveSelection: jest.fn(() => options.remembered ?? current) };
-  const scopeFiles = new PassageSearchScopeFiles({
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: { listGroupFiles, listPatternFiles, matchPatterns: jest.fn(async () => undefined) },
     fileSystem: { readFile, stat },
     workspace: { workspaceFolders: () => options.roots ?? [{ path: '/book', name: 'book' }] },
@@ -64,7 +66,7 @@ function createHost(options: HostOptions = {}) {
   return { scopeFiles, listGroupFiles, listPatternFiles, readFile, stat, editor, setEditor: (next: ActiveSelectionInfo | undefined) => { current = next; } };
 }
 
-async function filesOf(host: ReturnType<typeof createHost>, scopes: PassageSearchScope[]) {
+async function filesOf(host: ReturnType<typeof createHost>, scopes: ProjectScope[]) {
   const outcome = await host.scopeFiles.resolve(scopes, host.scopeFiles.editorNow());
   if (outcome.kind !== 'files') {
     throw new Error(`expected files, got ${outcome.refusal.reason}`);
@@ -72,9 +74,9 @@ async function filesOf(host: ReturnType<typeof createHost>, scopes: PassageSearc
   return outcome;
 }
 
-async function refusalOf(host: ReturnType<typeof createHost>, scopes: PassageSearchScope[]) {
+async function refusalOf(host: ReturnType<typeof createHost>, scopes: ProjectScope[]) {
   const outcome = await host.scopeFiles.resolve(scopes, host.scopeFiles.editorNow());
-  return outcome.kind === 'refused' ? outcome.refusal : undefined;
+  return outcome.kind === 'refused' ? passageSearchRefusal(outcome.refusal.reason, outcome.refusal.count) : undefined;
 }
 
 const editorOn = (fsPath: string, overrides: Partial<ActiveSelectionInfo> = {}): ActiveSelectionInfo => ({
@@ -86,7 +88,7 @@ const editorOn = (fsPath: string, overrides: Partial<ActiveSelectionInfo> = {}):
   ...overrides
 });
 
-describe('PassageSearchScopeFiles', () => {
+describe('ProjectScopeFiles', () => {
   describe('groups and files', () => {
     const listed = [
       candidate('chapters', 'chapters/6.10.md'),
@@ -96,6 +98,22 @@ describe('PassageSearchScopeFiles', () => {
       candidate('manuscript', 'front/title.md'),
       candidate('characters', 'cast/alice.md')
     ];
+
+    it('checks current scope membership and size before rereading only the requested identities', async () => {
+      const files = [
+        candidate('chapters', 'unchanged.md'), candidate('chapters', 'complete.md'),
+        candidate('chapters', 'grown.md', '/book', bounds.fileBytes + 1)
+      ];
+      const host = createHost({ listed: files });
+      const wanted = new Set(['/book/unchanged.md', '/book/grown.md', '/book/removed.md']);
+      const result = await host.scopeFiles.resolve([
+        { kind: 'file', file: { group: 'chapters', path: 'removed.md' } }, { kind: 'group', group: 'chapters' }
+      ], host.scopeFiles.editorNow(), bounds, wanted);
+      expect(result).toMatchObject({
+        kind: 'files', files: [{ identity: '/book/unchanged.md' }], leftOut: [{ identity: '/book/grown.md', reason: 'unreadable' }]
+      });
+      expect(host.readFile.mock.calls).toEqual([['/book/unchanged.md']]);
+    });
 
     it('asks for one listing per plan, naming every group a scope needs', async () => {
       const host = createHost({ listed });

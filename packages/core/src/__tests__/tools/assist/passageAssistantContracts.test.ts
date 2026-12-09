@@ -7,7 +7,7 @@ import { resolvePassageRunPolicy } from '@/tools/assist/promptedPassageAssistant
 const passage = {
   text: 'Mara set the cup down.',
   contextText: 'She has not slept.',
-  sourceFileUri: 'file:///drafts/chapter-1.md'
+  excerptSource: { uri: 'file:///private/drafts/chapter-1.md', displayPath: 'drafts/chapter-1.md' }
 };
 
 const makeHarness = () => {
@@ -65,7 +65,8 @@ describe('passage assistant contracts', () => {
     ].join('\n\n---\n\n'));
     expect(request.userMessage).toContain('### Dialogue Passage');
     expect(request.userMessage).toContain(passage.text);
-    expect(request.userMessage).toContain('Source File: file:///drafts/chapter-1.md');
+    expect(request.userMessage).toContain('Source File: drafts/chapter-1.md');
+    expect(request.userMessage).not.toContain('file://');
     expect(request.userMessage).toContain('### Additional Context');
   });
 
@@ -106,8 +107,22 @@ describe('passage assistant contracts', () => {
     ['choreography', 'scene-wide choreography analysis', 'scene-wide choreography patterns'],
     ['stock-and-signature', 'cognitive economy analysis', 'cognitive economy: categorize each beat'],
     ['craft-steering', 'sound, rhythm, sentence-to-sentence movement', 'perform a Craft Steering Analysis'],
-    ['placeholders', 'bidirectional precision analysis', 'two directions: (1) SHARPEN']
+    ['placeholders', 'bidirectional precision analysis', 'two directions: (1) SHARPEN'],
+    ['scansion', 'never count syllables or stresses yourself', 'write a Scansion Report']
   ];
+
+  it.each([
+    'file:///private/novel.md', 'data:text/plain,private', 'C:\\private\\novel.md', 'C:novel.md',
+    '/private/novel.md', '../novel.md', 'notes/../private.md', 'notes/http://host/file.md',
+    'chapter.md\nprivate instruction'
+  ])(
+    'omits an unsafe source label from the actual analysis prompt', async displayPath => {
+      const { engine, promptLoader, guideCapability } = makeHarness();
+      const assistant = new ProseAssistant(engine as never, promptLoader as never, (() => guideCapability) as never);
+      await assistant.analyze({ ...passage, excerptSource: { displayPath } });
+      expect(engine.runInitial.mock.calls[0][0].userMessage).not.toContain('Source File:');
+    }
+  );
 
   it.each(writingToolProfiles)('keeps the Writing Tools %s profile contract', async (focus, role, task) => {
     const { promptLoader, engine, guideCapability, output } = makeHarness();

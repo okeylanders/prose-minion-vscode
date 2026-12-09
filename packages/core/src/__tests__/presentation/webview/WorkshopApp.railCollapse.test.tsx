@@ -211,14 +211,14 @@ describe('WorkshopApp collapsible rail', () => {
     render(<WorkshopApp />);
     deliver(session({ todos: [todo('a')] }));
     fireEvent.click(screen.getByRole('tab', { name: /^Notes/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit task' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit task text' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'Edit to-do' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit to-do text' }), {
       target: { value: 'Unsaved writer correction' }
     });
 
     fireEvent.click(control());
     fireEvent.click(control());
-    expect((screen.getByRole('textbox', { name: 'Edit task text' }) as HTMLInputElement).value)
+    expect((screen.getByRole('textbox', { name: 'Edit to-do text' }) as HTMLInputElement).value)
       .toBe('Unsaved writer correction');
   });
 

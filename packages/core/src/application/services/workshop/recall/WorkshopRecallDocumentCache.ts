@@ -5,9 +5,9 @@
  * Its bounds are module-local memory limits no prompt sees.
  *
  * An entry may name the file it was read from (`source`, the Bookmarks
- * screen's page cache, PR #216 F-05): a lookup naming another file misses,
+ * screen's page cache and named recall listing, PR #216 F-05): a lookup naming another file misses,
  * so a document read from one of two files claiming an id is never served
- * for the other. The persona recall cache names none.
+ * for the other. An ordinary exact read carries no file name.
  *
  * Generations keep a changed scope out: `invalidate()` empties the cache
  * and starts a new generation, and a document read under an older one is
@@ -59,8 +59,13 @@ export class WorkshopRecallDocumentCache {
     if (cached.updatedAt !== updatedAt || cachedSource !== source) {
       return undefined;
     }
-    this.remember(cached, this.currentGeneration, source);
+    this.remember(cached, this.currentGeneration, cachedSource);
     return cached;
+  }
+
+  /** An ordinary by-id read accepts either an exact read or a previously verified to-do document. */
+  getForExactRead(sessionId: string, updatedAt: string): WorkshopRecallDocument | undefined {
+    return this.get(sessionId, updatedAt, this.sources.get(sessionId));
   }
 
   /** Forget this session's document, whatever file it came from (an id found ambiguous). */

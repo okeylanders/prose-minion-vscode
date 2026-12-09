@@ -138,7 +138,7 @@ describe('part-level reactions across Workshop session operations', () => {
     await coordinator.initialize();
     await coordinator.openNamed('split');
     const branch = await coordinator.branchFrom({ kind: 'afterTurn', turnId: second.id });
-    const branchState = (await store.readNamed(branch.branch.sessionId))!.workshop;
+    const branchState = branch.branch.workshop;
     const outstanding = (turns: typeof branchState.turns, reactions = branchState.reactions ?? []) =>
       planWorkshopReactionDelivery({ turns, reactions, reader: { kind: 'host' }, hostPersonaId: 'jill', kind: 'update', holds: () => true });
     expect(outstanding(branchState.turns).record?.reactions.map(row => row.part)).toEqual([0]);

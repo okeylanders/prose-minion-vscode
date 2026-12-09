@@ -17,7 +17,7 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
   const [editingId, setEditingId] = React.useState<string>();
   const [draft, setDraft] = React.useState('');
 
-  // A draft belongs to its task: once that task leaves the list, drop the
+  // A draft belongs to its to-do: once that to-do leaves the list, drop the
   // draft rather than let it reappear on a later list (PR #184 F-01).
   const clearDraftWhenTaskGone = React.useCallback(() => {
     if (editingId !== undefined && !todos.some((todo) => todo.id === editingId)) {
@@ -64,8 +64,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                 <button
                   className="pm-ws-todo-toggle"
                   type="button"
-                  title={todo.status === 'open' ? 'Mark complete' : 'Reopen task'}
-                  aria-label={todo.status === 'open' ? 'Mark task complete' : 'Reopen task'}
+                  title={todo.status === 'open' ? 'Mark complete' : 'Reopen to-do'}
+                  aria-label={todo.status === 'open' ? 'Mark to-do complete' : 'Reopen to-do'}
                   onClick={() => onAction({
                     action: todo.status === 'open' ? 'complete' : 'reopen',
                     todoId: todo.id
@@ -80,7 +80,7 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                         value={draft}
                         maxLength={500}
                         autoFocus
-                        aria-label="Edit task text"
+                        aria-label="Edit to-do text"
                         onChange={(event) => setDraft(event.target.value)}
                         onKeyDown={(event) => {
                           if (event.key === 'Escape') setEditingId(undefined);
@@ -122,8 +122,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                   <button
                     type="button"
                     onClick={() => saveEdit(todo.id)}
-                    title="Save task"
-                    aria-label="Save task"
+                    title="Save to-do"
+                    aria-label="Save to-do"
                   >
                     <Icon name="check" size={12} />
                   </button>
@@ -131,8 +131,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                   <button
                     type="button"
                     onClick={() => beginEdit(todo)}
-                    title="Edit task"
-                    aria-label="Edit task"
+                    title="Edit to-do"
+                    aria-label="Edit to-do"
                   >
                     <Icon name="pen" size={12} />
                   </button>
@@ -141,8 +141,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                   type="button"
                   disabled={index === 0}
                   onClick={() => onAction({ action: 'reorder', todoId: todo.id, direction: 'up' })}
-                  title="Move task up"
-                  aria-label="Move task up"
+                  title="Move to-do up"
+                  aria-label="Move to-do up"
                 >
                   <Icon name="chevDown" className="pm-ws-icon-up" size={12} />
                 </button>
@@ -150,8 +150,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                   type="button"
                   disabled={index === todos.length - 1}
                   onClick={() => onAction({ action: 'reorder', todoId: todo.id, direction: 'down' })}
-                  title="Move task down"
-                  aria-label="Move task down"
+                  title="Move to-do down"
+                  aria-label="Move to-do down"
                 >
                   <Icon name="chevDown" size={12} />
                 </button>
@@ -159,8 +159,8 @@ export const WorkshopTodoList: React.FC<WorkshopTodoListProps> = ({
                   <button
                     type="button"
                     onClick={() => onAction({ action: 'dismiss', todoId: todo.id })}
-                    title="Dismiss task"
-                    aria-label="Dismiss task"
+                    title="Dismiss to-do"
+                    aria-label="Dismiss to-do"
                   >
                     <Icon name="x" size={12} />
                   </button>

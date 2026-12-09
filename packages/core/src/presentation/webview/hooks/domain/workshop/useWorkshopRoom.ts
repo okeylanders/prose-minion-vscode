@@ -37,6 +37,7 @@ import {
   StreamStartedMessage,
   ConfiguredResourceRef,
   WorkshopContextAttachmentContentMessage,
+  WorkshopRemoveAllContextAttachmentsResultMessage,
   WorkshopContextAttachmentSnapshot,
   ConfiguredResourceEntry,
   WorkshopContextCatalogMessage,
@@ -70,6 +71,8 @@ import {
   WorkshopProjectMemoryMode,
   coerceWorkshopProjectMemoryMode,
   WorkshopFileEditsMode,
+  WorkshopRoomStart,
+  WorkshopSessionDescriptionView,
   coerceWorkshopFileEditsMode,
   WorkshopStandingDirectiveSummary,
   coerceWorkshopConversationBehavior,
@@ -129,6 +132,10 @@ export interface WorkshopRoomState {
   /** Attachment bodies fetched on demand for the Edit/Preview sheet. */
   attachmentContent: WorkshopAttachmentContentState | null;
   contextAttachments: WorkshopContextAttachmentSnapshot[];
+  /** Only a host snapshot of the whole ledger may offer bulk removal. */
+  freshContext: boolean;
+  removingAllContext: boolean;
+  removeAllContextNotice: string;
   /** Host identity of this room generation; changes when the room is replaced. */
   roomRevision: number;
   /** Host count of prompt-bearing context changes in this room; never content. */
@@ -177,6 +184,10 @@ export interface WorkshopRoomState {
   projectMemoryMode: WorkshopProjectMemoryMode;
   /** The global suggested-file-edits mode (ADR 2026-11-05 D11): the Behavior tab's draft starts from it. */
   fileEditsMode: WorkshopFileEditsMode;
+  /** When the open room started, in its own zone (#3's N2); absent until the host's first state. */
+  roomStart?: WorkshopRoomStart;
+  /** The open room's topics and changes, as the host derived them (ADR 2026-12-04 D3); the Save sheet reads it. */
+  roomDescription?: WorkshopSessionDescriptionView;
   /** Public metadata for the latest retained sidecar per tool. */
   toolSidecars: WorkshopToolSidecarSnapshot[];
   /** Explicitly invited persona guests, including disposed history markers. */
@@ -220,6 +231,8 @@ export interface WorkshopRoomActions {
   addContextFile: () => void;
   refreshContextFiles: () => void;
   removeContextAttachment: (id: string) => void;
+  removeAllContextAttachments: () => void;
+  handleRemoveAllContextResult: (message: WorkshopRemoveAllContextAttachmentsResultMessage) => void;
   updateContextText: (id: string, text: string) => void;
   requestContextAttachment: (id: string) => void;
   openContextAttachmentFile: (id: string) => void;
@@ -248,7 +261,7 @@ export interface WorkshopRoomActions {
   quickAction: (toolId: WorkshopToolId, reportTurnId: string, label: string) => void;
   /** `selectedText`: the snapshot the composer's live Selected Text pill showed and the room it was drawn in, when it rides this send. */
   submissionPending: boolean;
-  sendMessage: (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number) => boolean;
+  sendMessage: (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number, onSubmitted?: (id: string, roomRevision: number) => void) => boolean;
   handleSendAcknowledged: (message: WorkshopSendAcknowledgedMessage) => void;
   seedComposerDraft: (text: string, keepDraft?: boolean) => void;
   selectPersona: (personaId: WorkshopPersonaId) => void;
@@ -265,7 +278,7 @@ export interface WorkshopRoomActions {
   todoAction: (action: WorkshopTodoAction) => void;
   cancelRun: () => void;
   requestSession: () => void;
-  setModelPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode) => void;
+  setModelPinned: (pinned: boolean, unpinMode?: WorkshopUnpinMode, pick?: WorkshopSetModelPinMessage['payload']['pick']) => void;
   clearError: () => void;
   handleSessionState: (message: WorkshopSessionStateMessage) => void;
   handleTurn: (message: WorkshopTurnMessage) => void;
@@ -326,6 +339,11 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const [attachmentContent, setAttachmentContent] =
     React.useState<WorkshopAttachmentContentState | null>(null);
   const [contextAttachments, setContextAttachments] = React.useState<WorkshopContextAttachmentSnapshot[]>([]);
+  const [freshContext, setFreshContext] = React.useState(false);
+  const [removeAllContextNotice, setRemoveAllContextNotice] = React.useState('');
+  const [removingAllContext, setRemovingAllContext] = React.useState(false);
+  const pendingRemoveAll = React.useRef<string>();
+  const removeAllIds = React.useRef({ prefix: `remove-context-${Math.random().toString(36).slice(2)}`, next: 0 });
   const [roomRevision, setRoomRevision] = React.useState(0);
   const [contextRevision, setContextRevision] = React.useState(0);
   const [pendingMessageAttachments, setPendingMessageAttachments] = React.useState<WorkshopMessageAttachmentSnapshot[]>([]);
@@ -352,6 +370,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     React.useState<WorkshopWebResearchSettings>({ ...DEFAULT_WORKSHOP_WEB_RESEARCH_SETTINGS });
   const [projectMemoryMode, setProjectMemoryMode] = React.useState<WorkshopProjectMemoryMode>('off');
   const [fileEditsMode, setFileEditsMode] = React.useState<WorkshopFileEditsMode>(coerceWorkshopFileEditsMode(undefined));
+  const [roomStart, setRoomStart] = React.useState<WorkshopRoomStart>();
+  const [roomDescription, setRoomDescription] = React.useState<WorkshopSessionDescriptionView>();
   const [toolSidecars, setToolSidecars] = React.useState<WorkshopToolSidecarSnapshot[]>([]);
   const [personaGuests, setPersonaGuests] = React.useState<WorkshopPersonaGuestSnapshot[]>([]);
   const [effectiveModel, setEffectiveModel] = React.useState<WorkshopEffectiveModel>();
@@ -400,15 +420,20 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     [vscode]
   );
 
-  const setModelPinned = React.useCallback((pinned: boolean, unpinMode?: WorkshopUnpinMode) => {
-    if (!effectiveModel || effectiveModel.pinned === pinned) {
+  const setModelPinned = React.useCallback((
+    pinned: boolean, unpinMode?: WorkshopUnpinMode, pick?: WorkshopSetModelPinMessage['payload']['pick']
+  ) => {
+    if (!effectiveModel || (pick ? !effectiveModel.pinned : effectiveModel.pinned === pinned)) {
       return;
     }
     const { modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort } = effectiveModel;
-    modelPinIntent.current = { pinned, effectiveModelId: pinned ? modelId : settingModelId };
+    modelPinIntent.current = pick?.preferences ? undefined : {
+      pinned, effectiveModelId: pick?.modelId ?? (pinned ? modelId : settingModelId)
+    };
     setModelPinAnnouncement('');
     const payload: WorkshopSetModelPinMessage['payload'] = {
       roomRevision, pinned, modelId, settingModelId, serviceTier, reasoningEffort, settingServiceTier, settingReasoningEffort,
+      ...(pick && { pick }),
       ...(!pinned && unpinMode && { unpinMode })
     };
     post(MessageType.WORKSHOP_SET_MODEL_PIN, payload);
@@ -446,6 +471,32 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   const removeContextAttachment = React.useCallback((id: string) => {
     post(MessageType.WORKSHOP_REMOVE_CONTEXT_ATTACHMENT, { id });
   }, [post]);
+
+  const removeAllContextAttachments = () => {
+    if (!freshContext || !contextAttachments.length || currentRoom.current !== roomRevision || pendingRemoveAll.current) {
+      return;
+    }
+    const requestId = `${removeAllIds.current.prefix}-${++removeAllIds.current.next}`;
+    pendingRemoveAll.current = requestId;
+    setRemovingAllContext(true);
+    setRemoveAllContextNotice('');
+    try {
+      post(MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS, { requestId, roomRevision, contextRevision });
+    } catch {
+      pendingRemoveAll.current = undefined;
+      setRemovingAllContext(false);
+      setRemoveAllContextNotice("Couldn't send the request. Try Remove all again.");
+    }
+  };
+
+  const handleRemoveAllContextResult = ({ payload }: WorkshopRemoveAllContextAttachmentsResultMessage) => {
+    if (!pendingRemoveAll.current || payload.roomRevision !== currentRoom.current || pendingRemoveAll.current !== payload.requestId) {
+      return;
+    }
+    pendingRemoveAll.current = undefined;
+    setRemovingAllContext(false);
+    setRemoveAllContextNotice(payload.message);
+  };
 
   const updateContextText = React.useCallback((id: string, text: string) => {
     post(MessageType.WORKSHOP_UPDATE_CONTEXT_TEXT, { id, text });
@@ -572,7 +623,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   );
 
   const sendMessage = React.useCallback(
-    (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number) => {
+    (text: string, selectedText?: { snapshotId: string; roomRevision: number }, attachmentRoomRevision?: number,
+      onSubmitted?: (id: string, roomRevision: number) => void) => {
       // The ref closes the gap before React rerenders or the host announces the running turn.
       if (activeSubmissionId.current || liveRunRef.current?.phase === 'streaming') {
         return false;
@@ -587,6 +639,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
         post(MessageType.WORKSHOP_SEND_MESSAGE, {
           text, roomRevision: room, submissionId: id, ...(selectedText && { selectedTextSnapshotId: selectedText.snapshotId })
         });
+        onSubmitted?.(id, room);
         return true;
       } catch {
         submittedDrafts.current.delete(id);
@@ -757,9 +810,13 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
       setParticipantSubjectReady(session.participantSubjectReady);
       setShelvedExcerpt(session.shelvedExcerpt ?? null);
       setRoomHasMemory(session.roomHasMemory);
+      setFreshContext(session.hasMessages === false);
       setContextAttachments(session.contextAttachments ?? []);
       const nextRoom = session.roomRevision ?? 0;
       if (currentRoom.current !== nextRoom) {
+        pendingRemoveAll.current = undefined;
+        setRemovingAllContext(false);
+        setRemoveAllContextNotice('');
         activeSubmissionId.current = undefined;
         setSubmissionPending(false);
         modelPinIntent.current = undefined;
@@ -791,6 +848,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
       setWebResearch(coerceWorkshopWebResearchSettings(message.payload.webResearch));
       setProjectMemoryMode(coerceWorkshopProjectMemoryMode(message.payload.projectMemory));
       setFileEditsMode(coerceWorkshopFileEditsMode(message.payload.fileEdits));
+      setRoomStart(message.payload.roomStart);
+      setRoomDescription(message.payload.description);
       setToolSidecars(session.participants.toolSidecars);
       setPersonaGuests(session.participants.personaGuests);
       setContextBudget(session.contextBudget);
@@ -832,6 +891,9 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
   // must not inflate the hidden-turns math.
   const handleTurn = React.useCallback((message: WorkshopTurnMessage) => {
     const { turn } = message.payload;
+    if (turn.kind !== 'divider') {
+      setFreshContext(false);
+    }
     setTurns((prev) => (prev.some((t) => t.id === turn.id) ? prev : [...prev, turn]));
   }, []);
 
@@ -948,6 +1010,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     roomHasMemory,
     attachmentContent,
     contextAttachments,
+    freshContext, removingAllContext, removeAllContextNotice,
     roomRevision,
     contextRevision,
     pendingMessageAttachments,
@@ -968,6 +1031,8 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     webResearch,
     projectMemoryMode,
     fileEditsMode,
+    roomStart,
+    roomDescription,
     toolSidecars,
     personaGuests,
     effectiveModel,
@@ -1000,6 +1065,7 @@ export const useWorkshopRoom = (): UseWorkshopRoomReturn => {
     addContextFile,
     refreshContextFiles,
     removeContextAttachment,
+    removeAllContextAttachments, handleRemoveAllContextResult,
     updateContextText,
     requestContextAttachment,
     openContextAttachmentFile,

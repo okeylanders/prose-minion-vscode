@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ModelOption, ModelParameterConfidence, ModelScope } from '@shared/types';
 import { Icon } from '@components/shared/Icon';
 import { useOverlayDismiss } from '@hooks/useOverlayDismiss';
-import { ModelBrowserOptions } from './ModelBrowserOptions';
+import { ModelBrowserOptions, type ModelBrowserRunControls } from './ModelBrowserOptions';
 
 type ModelBrowserPivot = 'provider' | 'family' | 'release-date';
 
@@ -30,6 +30,7 @@ interface ModelBrowserModalProps {
   onSelect: (scope: ModelScope, modelId: string) => void;
   follow?: ModelBrowserFollow;
   notice?: string;
+  runControls?: ModelBrowserRunControls;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -184,6 +185,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   onSelect,
   follow,
   notice,
+  runControls,
 }) => {
   const noticeId = React.useId();
   const [query, setQuery] = React.useState('');
@@ -239,7 +241,10 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
   const visibleGroups = effectiveActiveGroup === 'All' ? groups : groups.filter(group => group === effectiveActiveGroup);
 
   const selectModel = (modelId: string) => {
-    setPicked({ previous: value, modelId });
+    // A caller that owns a session confirms the selected card and its controls together.
+    if (!runControls) {
+      setPicked({ previous: value, modelId });
+    }
     onSelect(scope, modelId);
   };
 
@@ -430,6 +435,7 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
             scope={scope}
             modelId={selectedId}
             modelLabel={modelLabel}
+            runControls={runControls}
             changedTier={changedTier}
             onTierChanged={noteTierChange}
           />

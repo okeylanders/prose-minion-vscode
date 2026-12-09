@@ -8,6 +8,7 @@ import {
 import {
   describeWorkshopInheritedContext,
   describeWorkshopInheritedExcerpt,
+  workshopScansionSource,
   WorkshopPersonaAnalysisRunInputs
 } from '@/application/services/workshop/WorkshopAnalysisInputs';
 import type { WorkshopToolReportCompletion } from '@/application/services/workshop/WorkshopSessionRecords';
@@ -80,10 +81,11 @@ export class WorkshopAnalysisSidePass {
         workshopSource: excerpt.source.kind !== 'manual'
           ? excerpt.source.configuredResource
           : undefined
-      }
+      },
+      workshopScansionSource(excerpt.source)
     );
     return {
-      ...this.withDeliveredContextProvenance(result),
+      ...result,
       inputProvenance: {
         excerpt: {
           mode: 'inherit',
@@ -117,10 +119,11 @@ export class WorkshopAnalysisSidePass {
       toolId,
       inputs.excerptText,
       context,
-      { ...streamingOptions, workshopSource: inputs.workshopSource }
+      { ...streamingOptions, workshopSource: inputs.workshopSource },
+      inputs.scansionSource
     );
     return {
-      ...this.withDeliveredContextProvenance(result),
+      ...result,
       inputProvenance: inputs.provenance
     };
   }
@@ -129,7 +132,8 @@ export class WorkshopAnalysisSidePass {
     toolId: WorkshopToolId,
     excerptText: string,
     context: string | undefined,
-    options: AnalysisStreamingOptions
+    options: AnalysisStreamingOptions,
+    scansionSource?: WorkshopPersonaAnalysisRunInputs['scansionSource']
   ): Promise<AnalysisResult> {
     const result = toolId === 'dialogue'
       ? await this.assistantToolService.analyzeDialogue(
@@ -149,11 +153,12 @@ export class WorkshopAnalysisSidePass {
         : await this.assistantToolService.analyzeWritingTools(
             excerptText,
             context,
-            undefined,
+            toolId === 'scansion' ? scansionSource : undefined,
             toolId,
-            options
+            toolId === 'scansion' ? { ...options, scansionDeliveredContext: this.deliveredContextFooter } : options
           );
-    return result;
+    const footer = toolId === 'scansion' ? undefined : this.deliveredContextFooter(result);
+    return footer ? { ...result, content: `${result.content}\n\n${footer}` } : result;
   }
 
   /**
@@ -162,18 +167,17 @@ export class WorkshopAnalysisSidePass {
    * host, never claimed by the model. The footer opens with its own heading
    * so the strict `### Next steps` section scan is terminated, not polluted.
    */
-  private withDeliveredContextProvenance(result: AnalysisResult): AnalysisResult {
+  private deliveredContextFooter(result: Pick<AnalysisResult, 'requestedResources' | 'usedGuides'>): string | undefined {
     const resources = result.requestedResources ?? [];
     const guides = result.usedGuides ?? [];
     if (resources.length === 0 && guides.length === 0) {
-      return result;
+      return undefined;
     }
-    const footer = [
+    return [
       '### Context delivered to this run',
       ...(resources.length > 0 ? [`- Project resources: ${resources.join(', ')}`] : []),
       ...(guides.length > 0 ? [`- Craft guides: ${guides.join(', ')}`] : [])
     ].join('\n');
-    return { ...result, content: `${result.content}\n\n${footer}` };
   }
 
   adoptWriterReport(input: {

@@ -7,23 +7,13 @@
  * fields outward itself.
  */
 
+import type { PassageSearchFound } from '@services/search/passage/PassageSearchInstances';
 import type { PassageSearchCompletion } from '@services/search/passage/PassageSearchPrices';
+import type { PassageSearchUnsearchedReason, PassageSearchUnsearchedReasons } from '@shared/types/messages/passageSearch';
 import type { TokenUsage } from '@messages';
+import type { ProjectScopeFile } from '@shared/types/projectScopeFile';
 
-/** A text to search, already in hand: a file as read, a selection, or a text given by value. */
-export interface PassageSearchSourceFile {
-  /** The host's identity for de-duplication (D3a): an absolute path, or a scope's own identity. */
-  readonly identity: string;
-  /** What a result shows for it: a workspace-relative path, or a text scope's label. */
-  readonly displayPath: string;
-  /** Where to open it; absent for a text with nothing to open. */
-  readonly absolutePath?: string;
-  readonly text: string;
-  /** Lines of the document before the text's first line: a selection's start, else 0. */
-  readonly lineOffset: number;
-  /** Whether an instance's line is the document's, or counted within the text alone (D3). */
-  readonly lines: 'document' | 'text';
-}
+export type PassageSearchSourceFile = ProjectScopeFile;
 
 /** A file in a plan: frozen as read, with the key a result names it by. */
 export interface PassageSearchPlanFile extends PassageSearchSourceFile {
@@ -65,6 +55,8 @@ export interface PassageSearchPricing {
  * for, is an allowance, since what it will read does not exist yet.
  */
 export interface PassageSearchEstimate {
+  /** Display-safe labels of files a recovery could no longer verify. */
+  readonly changedFiles?: readonly string[];
   readonly model: string;
   readonly files: number;
   /** Every call: the reads, plus one when the plan organizes. */
@@ -80,7 +72,17 @@ export interface PassageSearchEstimate {
 }
 
 /** What was priced, and exactly what a run searches and sends (D2). */
+/** Host-only inputs to merging an explicitly priced recovery. */
+export interface PassageSearchRetry {
+  readonly original: PassageSearchPlan;
+  readonly previous: PassageSearchResult;
+  /** The original chunk index at each position in the retry plan. */
+  readonly indices: readonly number[];
+  readonly changedFiles: readonly string[];
+}
+
 export interface PassageSearchPlan {
+  readonly retry?: PassageSearchRetry;
   /** Captured for every read and the inline organizing pass when the search is priced. */
   readonly completion?: PassageSearchCompletion;
   /** A digest of everything shown and everything that decides what is sent (D2a). */
@@ -106,6 +108,9 @@ export const PASSAGE_SEARCH_REFUSALS = [
   'no-question',
   'no-scope',
   'no-files',
+  'source-changed',
+  'nothing-to-retry',
+  'instance-limit-reached',
   'too-many-files',
   'too-many-calls',
   'file-too-large',
@@ -178,6 +183,14 @@ export interface PassageSearchLabel {
 /** How much of a planned file a run searched: every chunk answered, some, or none. */
 export type PassageSearchFileSearched = 'full' | 'partial' | 'none';
 
+export interface PassageSearchChunkOutcome {
+  readonly outcome: 'answered' | 'failed' | 'cancelled' | 'unsent' | 'tooLarge';
+  readonly reason?: PassageSearchUnsearchedReason;
+  /** At least one attempt reached the provider. */
+  readonly admitted: boolean;
+  readonly cut: boolean;
+}
+
 /** A planned file in a result, as the host holds it, with what the run did of it. */
 export interface PassageSearchResultFile {
   readonly key: string;
@@ -189,6 +202,7 @@ export interface PassageSearchResultFile {
   readonly chunks: { readonly planned: number; readonly admitted: number; readonly answered: number };
   /** `full` only when every chunk was answered, hits or none; a file with no hit and `none` was never searched. */
   readonly searched: PassageSearchFileSearched;
+  readonly reasons?: PassageSearchUnsearchedReasons;
 }
 
 /** The organizing pass's checked output (D12, D13): what the host kept of the reply. */
@@ -237,6 +251,12 @@ export type PassageSearchAnalysisMissing = (typeof PASSAGE_SEARCH_ANALYSIS_MISSI
 
 /** Typed, and honest about what is missing (D11). Nothing here is a model's count. */
 export interface PassageSearchResult {
+  /**
+   * Live recovery evidence, retained only while another read can be made. Each original chunk contributes
+   * at most one accepted reply, bounded by responseCharacters. Repeated failures add no candidates.
+   * Keep the original ranges and their tie order, including overlaps filtered from the numbered result.
+   */
+  readonly recovery?: { readonly plan: PassageSearchPlan; readonly candidates: readonly PassageSearchFound[] };
   readonly question: string;
   readonly model: string;
   readonly instances: readonly PassageSearchInstance[];
@@ -251,12 +271,10 @@ export interface PassageSearchResult {
    * Read calls. `answered`, `failed`, `cancelled`, `unsent` and `tooLarge`
    * add up to `planned`; `cut` counts answered calls whose reply was cut
    * off. `cancelled` calls were dispatched and stopped in flight, and may
-   * have been charged. `unsent` calls never started (Stop, a key change, a
-   * run of provider failures, the instance limit). `tooLarge` calls were
-   * refused by the engine's own preflight before dispatch: the request did
-   * not fit the model's window as measured then, so nothing was sent.
-   * `dispatched` is how many went out (`answered`, `failed` and `cancelled`
-   * together): exactly the usage entries the reads recorded, known or not.
+   * have been charged. `unsent` includes a retry waiting when admission
+   * closed. `tooLarge` means the terminal attempt failed preflight.
+   * `dispatched` counts all read attempts that reached the provider,
+   * including retries and attempts with unknown usage.
    */
   readonly calls: {
     readonly planned: number;
@@ -275,6 +293,8 @@ export interface PassageSearchResult {
     readonly searched: Readonly<Record<PassageSearchFileSearched, number>>;
     readonly leftOut: PassageSearchLeftOut;
   };
+  /** Host-only terminal outcomes in plan chunk order, retained for recovery. */
+  readonly reads?: readonly PassageSearchChunkOutcome[];
   readonly ended: PassageSearchEnded;
   /**
    * Every model call dispatched for this result so far, metered or not: the

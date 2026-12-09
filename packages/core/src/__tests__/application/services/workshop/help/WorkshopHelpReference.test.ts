@@ -59,6 +59,50 @@ describe('the shipped help reference', () => {
     expect(result.content!.indexOf(sections[0])).toBeLessThan(result.content!.indexOf(sections[2]));
   });
 
+  it.each(['Claude account', 'OpenAI key', 'BYOK'])('finds the OpenRouter BYOK guide through help.search for %s', async (query) => {
+    const { capability } = await realReference();
+    const result = await capability.fulfill({ capability: 'help.search', query });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('- overview#using-your-openai-or-claude-account · Using your OpenAI or Claude account');
+  });
+
+  it('finds and reads the measure instructions by their stable section id', async () => {
+    const { reference, capability } = await realReference();
+    const index = (await reference.load())!.sections;
+    const id = 'workshop#measuring-prose';
+    expect(searchWorkshopHelp(index, 'Measuring prose').hits[0].id).toBe(id);
+    const result = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(result.status).toBe('success');
+    expect(result.content).toContain('publishing standard in Settings');
+    expect(result.content).toContain('pause lengths in words');
+    expect(result.content).toContain('Phrases and clusters stay within their source');
+    expect(result.content).toContain('Each page uses the original measurement');
+    expect(result.content).toContain('Those counts cover the retained portion');
+    expect(result.content).toContain('catalog path in place of the excerpt');
+    expect(result.content).toContain('the shared words count again');
+    expect(result.content).toContain("Once the persona's reply commits");
+  });
+
+  it('finds the cadence measures and reads their units and pronunciation limits', async () => {
+    const { capability } = await realReference();
+    const id = 'workshop#measuring-prose';
+    const search = await capability.fulfill({ capability: 'help.search', query: 'cadence stress pileup' });
+    expect(search.status).toBe('success');
+    expect(search.content).toContain(`- ${id} · Measuring prose`);
+    const { status, content } = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(status).toBe('success');
+    for (const phrase of ['**summary** first', '**sentences**, the default view', 'Ask for **words**',
+      'same sources in the same order', 'median and longest breath', 'one chapter or a shorter passage',
+      '*Jones’s*', '*Dinah’s*', '*tea-cup*']) {
+      expect(content).toContain(phrase);
+    }
+    for (const word of ['measure.cadence', 'source-local ID', '**twin**', '**sag**', '**Terminal stress**',
+      '**Breaths**', '**pileup**', 'fallback count with unknown stress', 'proseMinion.cadence.pronunciations',
+      'part-of-speech', 'words spoken in isolation', 'Dialect']) {
+      expect(content).toContain(word);
+    }
+  });
+
   it('finds the instructions for asking a Workshop persona to highlight passages', async () => {
     const { reference, capability } = await realReference();
     const loaded = await reference.load();
@@ -85,6 +129,19 @@ describe('the shipped help reference', () => {
     expect(result.content).toContain('**Don’t ask again for these highlights** to skip future prompts for the offered sets');
     expect(result.content).toContain('New sets you keep can still appear in a future restore prompt.');
     expect(result.content).toContain('**Show** remains available on each saved reply.');
+  });
+
+  it('finds help on choosing a configured highlight target and showing its saved marks', async () => {
+    const { capability } = await realReference();
+    const id = 'workshop#highlight-passages-in-a-configured-file';
+    const search = await capability.fulfill({ capability: 'help.search', query: 'highlight passages in a configured file' });
+    expect(search.content).toContain(id);
+    const read = await capability.fulfill({ capability: 'help.read', sections: [id] });
+    expect(read.status).toBe('success');
+    expect(read.content).toContain('even when the file is closed or the room has no excerpt');
+    expect(read.content).toContain('A **Selected Text** pill can show the persona *what* to look for');
+    expect(read.content).toContain('**Show** opens the file if needed');
+    expect(read.content).toContain('**Clear** removes that set’s marks');
   });
 
   it('finds and reads how to ask a Workshop persona about current file Problems', async () => {

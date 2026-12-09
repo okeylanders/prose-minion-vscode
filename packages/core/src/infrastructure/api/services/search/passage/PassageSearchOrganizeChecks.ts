@@ -37,7 +37,7 @@
  *   the text. When the stack empties, the whole outermost quotation is one
  *   span. So `"She said "meet me" before leaving"` is checked as one span,
  *   and `"a" and "b"` as two.
- * - **Single marks** (`'`, `‘`, `’`), read across the whole text:
+ * - **Single marks by default** (`'`, `‘`, `’`), read across the whole text:
  *   - An opening mark is `‘` wherever it stands, or `'` or `’` with no
  *     letter or digit before it. Any other single mark, one after a letter
  *     or digit, is an apostrophe (it’s, the Queen’s, the sailors’) while no
@@ -62,6 +62,9 @@
  *     quotation, a bare possessive or an elision after one, and two
  *     single-quoted quotations in one text, inside double marks or not.
  *     The prompt asks for double marks, which have none of these.
+ *   Cadence report sections can opt in to separate single-quoted spans
+ *   outside double marks. Each needs an opener at a quotation boundary and
+ *   a closer of the matching shape. Apostrophes inside words may be kept.
  * - **Marks the check does not read** (« », ‹ ›, „, ‚, ‛, ‟, the corner
  *   marks 「」『』, the fullwidth marks, a grave or acute accent standing
  *   alone, any other Unicode quotation punctuation) fail the text wherever
@@ -113,7 +116,7 @@ export function passageSearchQuotationText(text: string): string {
 }
 
 /**
- * A straight double mark's role from its neighbours; undefined when it fits
+ * A straight mark's role from its neighbours; undefined when it fits
  * both roles or neither. `afterOpener`: the mark before it was read as an
  * opening mark.
  */
@@ -125,21 +128,25 @@ function straightRole(before: string | undefined, after: string | undefined, aft
 
 /**
  * The spans `text` puts in quotation marks, without their marks: every
- * outermost double-quoted span, whole, and the one single-quoted span a
- * text may hold outside double marks (see the module comment). Undefined
- * when the marks cannot be read as exactly that, so the text fails. One
- * pass over the text, by code point.
+ * outermost double-quoted span, whole, and the single-quoted spans it
+ * may hold outside double marks (one by default). Undefined when the
+ * marks cannot be read as exactly that. One pass by code point.
  */
-export function passageSearchQuotedSpans(text: string): string[] | undefined {
+export function passageSearchQuotedSpans(text: string, options?: {
+  allowWordApostrophes?: boolean;
+  /** Cadence report comparisons can quote distinct phrases using matched single marks. */
+  allowMultipleSingleQuotedSpans?: boolean;
+}): string[] | undefined {
   const characters = Array.from(passageSearchQuotationText(text));
   const spans: string[] = [];
   // The double marks open now, innermost last, each as the mark that closes it; and where the outermost one opened.
   const doubles: string[] = [];
   let outermost = -1;
-  // Before the one single-quoted quotation a text may hold, inside it (opened at `single`, `singleDepth` doubles deep), or after it.
+  // Before a single-quoted span, inside it (with its content starting at `single`), or after its closing mark.
   let quotation: 'none' | 'open' | 'closed' = 'none';
   let single = -1;
   let singleDepth = 0;
+  let possiblePossessive = false;
   let lastOpener = -1;
   for (let index = 0; index < characters.length; index += 1) {
     const mark = characters[index];
@@ -157,6 +164,7 @@ export function passageSearchQuotedSpans(text: string): string[] | undefined {
         }
         if (doubles.length === 0) {
           outermost = index + 1;
+          possiblePossessive = false;
         }
         doubles.push(mark === OPENING ? CLOSING : STRAIGHT);
         lastOpener = index;
@@ -180,10 +188,25 @@ export function passageSearchQuotedSpans(text: string): string[] | undefined {
       continue;
     }
     if (SINGLE_MARKS.has(mark)) {
+      const separate = options?.allowMultipleSingleQuotedSpans && doubles.length === 0;
       if (quotation === 'open') {
-        // The very next single mark closes the quotation, unambiguously, or the text fails.
+        // In Cadence, an apostrophe between two word characters belongs to the quoted word.
+        if (options?.allowWordApostrophes && mark !== SINGLE_OPENING && isWordCharacter(before) && isWordCharacter(after)) {
+          continue;
+        }
+        // The next remaining single mark must close the quotation unambiguously.
         if (mark === SINGLE_OPENING || before === ' ' || isWordCharacter(after)) {
           return undefined;
+        }
+        if (separate) {
+          const matchingClose = characters[single - 1] === SINGLE_OPENING ? '’' : "'";
+          if (mark !== matchingClose || index === single || straightRole(before, after, false) !== 'close') {
+            return undefined;
+          }
+          // A straight mark in sailors' map could belong to the noun. A later
+          // straight opener could be an elision inside the same quotation.
+          possiblePossessive = mark === "'" && before?.toLowerCase() === 's' && after === ' ' &&
+            isWordCharacter(characters[index + 2]);
         }
         if (singleDepth === 0) {
           spans.push(characters.slice(single, index).join(''));
@@ -191,7 +214,13 @@ export function passageSearchQuotedSpans(text: string): string[] | undefined {
         quotation = 'closed';
       } else if (mark !== SINGLE_OPENING && isWordCharacter(before) && (quotation === 'none' || isWordCharacter(after))) {
         // An apostrophe: inside a word, or after one while no quotation has opened (the sailors’).
-      } else if (quotation === 'none') {
+      } else if (quotation === 'none' || separate) {
+        // A new outside span needs a genuine opener. A stray closer or bare possessive
+        // after a quotation cannot silently start another span.
+        if (separate && (mark === '’' || (mark === "'" && possiblePossessive) ||
+            straightRole(before, after, lastOpener === index - 1) !== 'open')) {
+          return undefined;
+        }
         quotation = 'open';
         single = index + 1;
         singleDepth = doubles.length;

@@ -21,6 +21,8 @@
 export interface WorkspaceFolderInfo {
   /** Absolute filesystem path of the folder. */
   path: string;
+  /** A non-file URI cannot identify a local Assistant source by its filesystem path. */
+  nonLocal?: true;
   /** Display name. */
   name: string;
 }
@@ -40,5 +42,5 @@ export interface Workspace {
    * Glob-find files within one workspace folder. Returns matched ABSOLUTE paths.
    * Mirrors `findFiles(new RelativePattern(folderPath, includeGlob), excludeGlob)`.
    */
-  findFiles(folderPath: string, includeGlob: string, excludeGlob?: string): Promise<string[]>;
+  findFiles(folderPath: string, includeGlob: string, excludeGlob?: string, maximum?: number, signal?: AbortSignal): Promise<string[]>;
 }

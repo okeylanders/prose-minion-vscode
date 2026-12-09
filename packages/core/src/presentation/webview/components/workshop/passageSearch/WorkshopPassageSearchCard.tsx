@@ -30,6 +30,7 @@ import type {
   WorkshopPassageSearchScope,
   WorkshopTurn
 } from '@messages';
+import { PASSAGE_SEARCH_RETRY_COST_NOTE, passageSearchChangedFilesLine, passageSearchRetryLabel, passageSearchUnsearchedLines } from '@shared/utils/passageSearchWords';
 import { workshopCategorySearchCountsWords } from '@shared/constants/workshopCategorySearchWords';
 import { workshopPassageSearchPlaceWords } from '@shared/utils/workshopPassageSearchPlaces';
 import {
@@ -52,8 +53,8 @@ export interface WorkshopPassageSearchControls {
   stopping?: ReadonlySet<string>;
   /** True while the room's mutation lock is held. */
   locked: boolean;
-  onEstimate: (turnId: string, again?: boolean) => void;
-  onRun: (turnId: string) => void;
+  onEstimate: (turnId: string, again?: boolean, retryFailed?: true) => void;
+  onRun: (turnId: string, retryFailed?: true) => void;
   onStop: (turnId: string) => void;
   onCancel: (turnId: string) => void;
   onSend: (turnId: string) => void;
@@ -101,7 +102,13 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
   const summarize = (counts: WorkshopCategorySearchCounts | WorkshopPassageSearchCounts) =>
     'words' in counts ? workshopCategorySearchCountsWords(counts) : workshopPassageSearchCountsWords(counts);
   const completedWords = view.status === 'ready' || view.status === 'delivered' ? summarize(view.counts) : undefined;
-  const estimate = controls.estimates.get(turn.id);
+  const price = controls.estimates.get(turn.id);
+  const estimate = price?.retryFailed ? undefined : price;
+  const retryPrice = price?.retryFailed ? price : undefined;
+  const passageView = category ? undefined : turn.passageSearchRequest?.view;
+  const unsearched = passageView?.status === 'ready' || passageView?.status === 'delivered' ? passageView.unsearched : undefined;
+  const missing = unsearched?.reduce((sum, file) => sum + file.chunks.planned - file.chunks.answered, 0) ?? 0;
+  const missingLines = passageSearchUnsearchedLines(unsearched).map(line => <div key={line} className="pm-cps-applied">{line}</div>);
   const waiting = controls.busy.get(turn.id);
   const disabled = controls.locked || waiting !== undefined;
   const note = controls.feedback.get(turn.id);
@@ -135,6 +142,13 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
         return (
           <>
             <div className="pm-cps-applied">{completedWords}</div>
+            {missingLines}
+            {retryPrice?.loading && <div className="pm-cps-applied">Working out the price for the missing reads…</div>}
+            {retryPrice?.refusal && <div className="pm-cps-applied">{retryPrice.refusal}</div>}
+            {retryPrice?.estimate && <div className="pm-cps-applied">
+              {workshopPassageSearchEstimateLine(retryPrice.estimate)}. {PASSAGE_SEARCH_RETRY_COST_NOTE}
+              {retryPrice.estimate.changedFiles && <div>{passageSearchChangedFilesLine(retryPrice.estimate.changedFiles)}</div>}
+            </div>}
             {view.sending
               ? <div className="pm-cps-applied">Sending the results to {persona}…</div>
               : (
@@ -142,6 +156,11 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
                   {view.authorLeft
                     ? <span className="pm-cps-status">{WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS['author-left']}</span>
                     : button(view.partial ? `Send partial results to ${persona}` : `Send to ${persona}`, () => controls.onSend(turn.id))}
+                  {missing > 0 && !view.authorLeft && button(
+                    passageSearchRetryLabel(missing, retryPrice?.estimate),
+                    () => retryPrice?.estimate ? controls.onRun(turn.id, true) : controls.onEstimate(turn.id, true, true),
+                    disabled || retryPrice?.loading === true
+                  )}
                   {button('Open report', () => controls.onOpenReport(turn.id))}
                   {button('Discard', () => controls.onDiscard(turn.id))}
                 </div>
@@ -158,6 +177,7 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
                 ? `${persona} was sent ${view.shown} of ${found} ${category ? 'matching terms' : 'instances'}; the report has them all.`
                 : `Sent to ${persona}.`}
             </div>
+            {missingLines}
             <div className="pm-cps-actions">
               {view.reportHeld
                 ? button('Open report', () => controls.onOpenReport(turn.id))
@@ -180,7 +200,10 @@ export const WorkshopPaidSearchCard: React.FC<{ turn: WorkshopTurn; controls: Wo
                   {estimate.estimate.organizes ? `${WORKSHOP_PASSAGE_SEARCH_ORGANIZE_NOTE} ` : ''}
                   {workshopPassageSearchPriceScope(persona)}
                 </div>
-                <div>{WORKSHOP_PASSAGE_SEARCH_RUN_NOTE}</div>
+                {category ? <div>{WORKSHOP_PASSAGE_SEARCH_RUN_NOTE}</div> : <>
+                  <div>{PASSAGE_SEARCH_RETRY_COST_NOTE}</div>
+                  <div>Closing the window releases its held results.</div>
+                </>}
               </div>
             )}
             <div className="pm-cps-actions">

@@ -219,6 +219,14 @@ the pull` is one explicit fast-tier request cached by that four-value config;
 writer selection. Neither action touches standing state; only Install/Apply
 commits the directive.
 
+#### 2026-12-03 amendment · Gesture Playground alternatives only
+
+“Write the Gesture Dictionary first” is a window preference, initially on. Generate alternatives and Regenerate all capture it at the start of a run. With it off, a separate menu-only prompt produces the existing validated menu with its own output ceiling and worked production-codec example. Its progress covers preparing, generating alternatives and checking the alternatives. Stage announcements exclude streaming character and token counts.
+
+More gestures extends the menu currently shown. It uses a dictionary when the visible result has one and can extend an alternatives-only result. Commit requires a valid selection. The host always writes `dictionaryMarkdown`, using the empty string for an alternatives-only result. Such a result always commits with `includeDictionaryInCommit: false`. A request to include an absent dictionary is invalid. Reopen uses the stored result and the current window preference independently.
+
+This expands the valid values of an existing required field. Existing session fixtures remain readable with the same schema version. An older build may refuse a session containing an empty dictionary. Its named-file refusal and rolling-checkpoint protection apply. [Session codec evolution](2026-07-30-workshop-session-codec-evolution.md) · [States and decisions Q1–Q9](../../.todo/features/feature-gesture-playground-dictionary-toggle/design.md)
+
 ### 9. Core stays host-agnostic; handlers stay out of the god files
 
 The widget registry, host contract, session state, prompt frames, and every

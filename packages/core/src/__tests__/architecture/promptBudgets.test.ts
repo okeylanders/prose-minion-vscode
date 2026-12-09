@@ -216,23 +216,23 @@ describe('prompt budgets', () => {
     });
   });
 
-  it('pins the Session Recall starting budgets (ADR 2026-10-05 §5; to-dos and reads, D11; bookmarks, ADR 2026-11-05 D3)', () => {
+  it('pins the Session Recall budgets (ADR 2026-10-05 §5; to-dos and reads, D11; bookmarks, ADR 2026-11-05 D3)', () => {
     expect(PROMPT_BUDGETS.workshopTranscriptRecall).toEqual({
       queryCharacters: 200,
       sessionIdCharacters: 100,
       turnSelectionCharacters: 200,
       turnRanges: 10,
-      catalogSessions: 50,
-      searchSessions: 50,
-      searchSourceBytes: 64 * 1024 * 1024,
+      sessionWindow: 200,
+      searchSourceBytes: 256 * 1024 * 1024,
+      readSourceBytes: 64 * 1024 * 1024,
       searchHits: 20,
       searchHitsPerSession: 5,
       snippetCharacters: 280,
+      summarySnippetCharacters: 240,
       readCharacters: 150_000,
       readSessions: 10,
       readCharactersPerTurn: 300_000,
       readsPerTurn: 10,
-      todoSessions: 50,
       todoItems: 60,
       todoCharacters: 16_000,
       todoMatchCharacters: 200,
@@ -242,7 +242,13 @@ describe('prompt budgets', () => {
       bookmarkCharacters: 24_000,
       bookmarkMessageCharacters: 4_000,
       bookmarkQueryCharacters: 200,
-      bookmarkFromMax: 999_999
+      bookmarkFromMax: 999_999,
+      // transcript.reactions (ADR 2026-12-04 D11, D12).
+      reactionSessions: 50,
+      reactionRows: 25,
+      reactionFilters: 5,
+      reactionCharacters: 16_000,
+      reactionSnippetCharacters: 280
     });
     // A bookmarked message is read in windows no larger than the list it came from.
     expect(PROMPT_BUDGETS.workshopTranscriptRecall.bookmarkMessageCharacters)
@@ -303,6 +309,7 @@ describe('prompt budgets', () => {
       gestureSourceReferenceCharacters: 500,
       gestureReferencedSourceCharacters: PROMPT_BUDGETS.contextAttachments.characters + PROMPT_BUDGETS.personaExcerpt.characters,
       gestureOutputTokens: 50_000,
+      gestureMenuOnlyOutputTokens: 8_000,
       gestureMoreOutputTokens: 8_000,
       gestureRecommendationFrameAllowanceCharacters: 2_000,
       gestureDictionaryCharacters: 64_000,

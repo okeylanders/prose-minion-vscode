@@ -6,9 +6,10 @@
  * host-held result. Paths are made up, after *Alice*.
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { passageSearchResultView } from '@/application/handlers/domain/PassageSearchViews';
-import { PassageSearchScopeFiles, passageSearchDisplayLabel } from '@/application/services/passageSearch/PassageSearchScopeFiles';
-import type { PassageSearchScope } from '@/application/services/passageSearch/PassageSearchRequest';
+import { ProjectScopeFiles, projectScopeDisplayLabel } from '@/application/services/projectScopes/ProjectScopeFiles';
+import type { ProjectScope } from '@/application/services/projectScopes/ProjectScope';
 import type { ActiveSelectionInfo } from '@/platform';
 import type { PassageSearchResult, PassageSearchSourceFile } from '@services/search/passage/PassageSearchContracts';
 import { formatPassageSearchReport } from '@shared/utils/passageSearchReport';
@@ -27,8 +28,9 @@ const exteriorEditor = (fsPath: string, overrides: Partial<ActiveSelectionInfo> 
   ...overrides
 });
 
-async function resolved(editor: ActiveSelectionInfo, scope: PassageSearchScope): Promise<PassageSearchSourceFile> {
-  const scopeFiles = new PassageSearchScopeFiles({
+async function resolved(editor: ActiveSelectionInfo, scope: ProjectScope): Promise<PassageSearchSourceFile> {
+  const scopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: { listGroupFiles: jest.fn(async () => []), listPatternFiles: jest.fn(async () => []) } as never,
     fileSystem: {
       readFile: jest.fn(async () => new TextEncoder().encode('Alice stepped through the glass.')),
@@ -114,14 +116,18 @@ describe('a file outside the workspace', () => {
     ['chapters/alice-ch1.md', '', 'chapters/alice-ch1.md'],
     ['book/chapters/alice-ch1.md', '/work/book/chapters/alice-ch1.md', 'book/chapters/alice-ch1.md'],
     ['Selected text', '', 'Selected text'],
+    ['vscode-remote://ssh-remote+book/private/looking-glass.md?x=secret#fragment', '', 'looking-glass.md'],
+    ['file:///private/looking-glass.md', '', 'looking-glass.md'],
     [POSIX, POSIX, 'looking-glass.md'],
     [WINDOWS, WINDOWS, 'looking-glass.md'],
+    [String.raw`C:\Books\chapter #2.md`, '', 'chapter #2.md'],
+    ['', 'C:/Books/chapter #2.md', 'chapter #2.md'],
     ['\\\\server\\share\\tea-party.md', '', 'tea-party.md'],
     ['~/drafts/tea-party.md', '', 'tea-party.md'],
     ['../outside/tea-party.md', '/home/dodgson/outside/tea-party.md', 'tea-party.md'],
     ['', POSIX, 'looking-glass.md'],
     ['', '', 'Untitled']
   ])('labels %p (file %p) as %p', (label, fsPath, shown) => {
-    expect(passageSearchDisplayLabel(label, fsPath)).toBe(shown);
+    expect(projectScopeDisplayLabel(label, fsPath)).toBe(shown);
   });
 });

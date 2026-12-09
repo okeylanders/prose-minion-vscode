@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { usePersistedState } from '@hooks/usePersistence';
 import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
 import {
   createWorkshopWidgetActionRequestToken
@@ -22,12 +23,14 @@ import {
 } from '@messages';
 
 export interface GesturePlaygroundState {
+  writeDictionaryFirst: boolean;
   widgetMenuResult: WorkshopGesturePlaygroundMenuResultPayload | null;
   widgetGenerationProgress: WorkshopGesturePlaygroundGenerationProgressPayload | null;
   widgetActionResult: WorkshopWidgetActionResultPayload | null;
 }
 
 export interface GesturePlaygroundActions {
+  setWriteDictionaryFirst: (enabled: boolean) => void;
   generateWidgetMenu: (payload: WorkshopGesturePlaygroundGeneratePayload) => void;
   cancelWidgetGenerate: (requestId: string) => void;
   commitWidget: (payload: Omit<WorkshopGesturePlaygroundCommitPayload, 'requestToken'>) => void;
@@ -40,7 +43,7 @@ export interface GesturePlaygroundActions {
 }
 
 export interface GesturePlaygroundPersistence {
-  // Host/session storage owns every durable value in this domain.
+  writeDictionaryFirst: boolean;
 }
 
 export type UseGesturePlaygroundReturn = GesturePlaygroundState &
@@ -50,6 +53,8 @@ export type UseGesturePlaygroundReturn = GesturePlaygroundState &
 
 export function useGesturePlayground(): UseGesturePlaygroundReturn {
   const vscode = useVSCodeApi();
+  const persisted = usePersistedState<Partial<GesturePlaygroundPersistence>>();
+  const [writeDictionaryFirst, setWriteDictionaryFirst] = React.useState(persisted?.writeDictionaryFirst !== false);
   const latestCommitRequestTokenRef = React.useRef<string>();
   const [widgetMenuResult, setWidgetMenuResult] =
     React.useState<WorkshopGesturePlaygroundMenuResultPayload | null>(null);
@@ -147,6 +152,8 @@ export function useGesturePlayground(): UseGesturePlaygroundReturn {
   );
 
   return {
+    writeDictionaryFirst,
+    setWriteDictionaryFirst,
     widgetMenuResult,
     widgetGenerationProgress,
     widgetActionResult,
@@ -157,6 +164,6 @@ export function useGesturePlayground(): UseGesturePlaygroundReturn {
     handleWidgetGenerationProgress,
     handleWidgetActionResult,
     consumeWidgetActionResult,
-    persistedState: {}
+    persistedState: { writeDictionaryFirst }
   };
 }

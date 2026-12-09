@@ -15,6 +15,7 @@ import {
   WORKSHOP_FILE_EDIT_STATE_WORDS,
   workshopFileEditCardWords,
   workshopFileEditReasonWords,
+  workshopFileEditStateWords,
   type WorkshopFileEditReasonKind
 } from '@shared/constants/workshopFileEditWords';
 import { WORKSHOP_FILE_EDIT_REOPENED_APPLYING_REASON, WORKSHOP_FILE_EDIT_STATES, WORKSHOP_FILE_EDIT_UNPERSISTABLE_IDENTITY_REASON } from '@messages';
@@ -107,12 +108,47 @@ describe('workshopFileEditWords', () => {
     expect(workshopFileEditCardWords('partial', undefined, mixed)).toBe(WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS);
     expect(WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS).not.toMatch(/the rest were not/);
     expect(WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS).toMatch(/not known/);
-    expect(workshopFileEditCardWords('partial', 'changed', mixed)).toMatch(/^Some of the changes were applied; for the others, it is not known/);
+    expect(workshopFileEditCardWords('partial', 'changed', mixed)).toMatch(/^Some of the changes were applied in the editor; for the others, it is not known/);
     // Control: a partial card whose others were not applied says so.
     expect(workshopFileEditCardWords('partial', undefined, ['landed', 'not-applied'])).toBe(WORKSHOP_FILE_EDIT_STATE_WORDS.partial);
     // The gateway's message reads the same table, outcomes and all.
     expect(fileEditOutcomeMessage('partial', undefined, mixed)).toBe(WORKSHOP_FILE_EDIT_PARTIAL_UNCERTAIN_WORDS);
     expect(fileEditOutcomeMessage('partial', undefined, ['landed', 'not-applied'])).toBe(WORKSHOP_FILE_EDIT_STATE_WORDS.partial);
     expect(fileEditOutcomeMessage('applied')).toBe(WORKSHOP_FILE_EDIT_STATE_WORDS.applied);
+  });
+
+  describe('an applied or partial card asks the writer to save, never says the file is unsaved (feature #76)', () => {
+    // Apply never saves and the card never hears a save, so no line may describe the file's save state.
+    const APPLIED = 'Applied in the editor. Save the file to keep the change.';
+    const PARTIAL = 'Some of the changes were applied in the editor; the rest were not. Save the file to keep them.';
+    const UNCERTAIN = 'Some of the changes were applied in the editor; for the others, it is not known whether they landed. '
+      + 'Check the file before asking again, and save it to keep what landed.';
+
+    it('reads each line exactly, from the state and its outcomes', () => {
+      expect(workshopFileEditStateWords('applied')).toBe(APPLIED);
+      expect(workshopFileEditStateWords('applied', ['landed', 'landed'])).toBe(APPLIED);
+      expect(workshopFileEditStateWords('partial', ['landed', 'not-applied'])).toBe(PARTIAL);
+      expect(workshopFileEditStateWords('partial', ['landed', 'unknown'])).toBe(UNCERTAIN);
+      expect(workshopFileEditCardWords('applied', undefined, ['landed'])).toBe(APPLIED);
+      expect(workshopFileEditCardWords('partial', undefined, ['landed', 'not-applied'])).toBe(PARTIAL);
+      expect(workshopFileEditCardWords('partial', undefined, ['landed', 'not-applied', 'unknown'])).toBe(UNCERTAIN);
+    });
+
+    it('leads a reason with the line, and the host\'s message is the card\'s', () => {
+      expect(workshopFileEditCardWords('partial', 'changed', ['landed', 'not-applied']))
+        .toBe(`${PARTIAL} The text changed as the edit went out, so nothing more was changed.`);
+      expect(workshopFileEditCardWords('partial', 'changed', ['landed', 'unknown']))
+        .toBe(`${UNCERTAIN} The text changed as the edit went out, so nothing more was changed.`);
+      expect(fileEditOutcomeMessage('applied')).toBe(APPLIED);
+      expect(fileEditOutcomeMessage('partial', undefined, ['landed', 'not-applied'])).toBe(PARTIAL);
+      expect(fileEditOutcomeMessage('partial', undefined, ['landed', 'unknown'])).toBe(UNCERTAIN);
+    });
+
+    it('no state\'s line says the file is or is not saved', () => {
+      const lines = [...WORKSHOP_FILE_EDIT_STATES.map((state) => workshopFileEditStateWords(state)), UNCERTAIN];
+      for (const line of lines) {
+        expect(line).not.toMatch(/not saved|unsaved|is saved/i);
+      }
+    });
   });
 });

@@ -30,7 +30,8 @@ const unusedRecall: WorkshopTranscriptRecallPort = {
   search: () => Promise.reject(new Error('recall is not under test here')),
   read: () => Promise.reject(new Error('recall is not under test here')),
   todos: () => Promise.reject(new Error('recall is not under test here')),
-  bookmarks: () => Promise.reject(new Error('recall is not under test here'))
+  bookmarks: () => Promise.reject(new Error('recall is not under test here')),
+  reactions: () => Promise.reject(new Error('recall is not under test here'))
 };
 
 const usage = { promptTokens: 4, completionTokens: 6, totalTokens: 10, costUsd: 0.001 };
@@ -108,7 +109,7 @@ describe('WorkshopPersonaCapability', () => {
     };
   });
 
-  const capability = (help: WorkshopHelpReferencePort = unavailableHelpReference) => new WorkshopPersonaCapabilityFactory(
+  const capability = (help: WorkshopHelpReferencePort = unavailableHelpReference, scansionFiles?: { resolve: jest.Mock }) => new WorkshopPersonaCapabilityFactory(
     dictionary,
     analysis,
     resourceProviderFactory,
@@ -119,7 +120,7 @@ describe('WorkshopPersonaCapability', () => {
     noProjectLenses,
     help,
     unavailableFileHistory,
-    unavailableProjectLocations
+    unavailableProjectLocations, undefined, undefined, scansionFiles
   ).create({
     requestId: 'host-request',
     excerptVersion: session.getExcerptVersion(),
@@ -295,7 +296,7 @@ describe('WorkshopPersonaCapability', () => {
     }
   });
 
-  it('does not claim that other mixed content contains multiple calls', () => {
+  it('does not claim that other mixed content contains multiple calls', async () => {
     const adapter = capability();
     const response = '<prose-minion-tool-call name="transcript.catalog"></prose-minion-tool-call> Done.';
     const inspection = adapter.inspectRequest(response);
@@ -303,7 +304,7 @@ describe('WorkshopPersonaCapability', () => {
     if (inspection.kind !== 'invalid') {
       throw new Error('Expected a rejected call');
     }
-    expect(adapter.invalidRequestInstruction(inspection)).not.toContain('opening tags');
+    expect(await adapter.invalidRequestInstruction(inspection)).not.toContain('opening tags');
   });
 
   it('runs persona-supplied excerpt text in an open conversation', async () => {
@@ -333,6 +334,81 @@ describe('WorkshopPersonaCapability', () => {
       expect.objectContaining({ signal: controller.signal, retainConversation: false })
     );
     expect(result.deliveredItems).toEqual(['analysis.run:success']);
+  });
+
+  it('records a tool run the host refused as failed, with the host\'s words, never as a report', async () => {
+    const refusal = '**Scansion didn\'t run.** There is nothing to scan here: no sentences were found. Nothing was sent to a model.';
+    analysis.runWithInputs.mockResolvedValueOnce({ toolName: 'writing_tools_scansion', content: refusal, timestamp: new Date(), hostRefusal: true } as never);
+    const result = await openChatCapability().fulfill({
+      capability: 'analysis.run',
+      toolId: 'scansion',
+      excerpt: { mode: 'replace', text: '…' },
+      context: { mode: 'omit' }
+    });
+    expect(result.deliveredItems).toEqual(['analysis.run:failed']);
+    expect(result.evidence).toContain('no sentences were found');
+  });
+
+  const scansion = {
+    capability: 'analysis.run' as const, toolId: 'scansion' as const, excerpt: { mode: 'inherit' as const },
+    context: { mode: 'omit' as const }, path: { group: 'chapters' as const, path: 'chapters/one.md' }
+  };
+  const roomFile = (text = 'Alice counted the jars.') => ({
+    kind: 'files', leftOut: [], files: [{ displayPath: 'novel/chapters/one.md', text }]
+  });
+
+  it('runs the configured file in isolation with line one, its catalog key and its actual display label', async () => {
+    const pinned = session.getExcerpt();
+    const resolve = jest.fn().mockResolvedValue(roomFile());
+    await capability(undefined, { resolve }).fulfill(scansion);
+    expect(resolve).toHaveBeenCalledWith([{ kind: 'file', file: scansion.path }], { editor: undefined },
+      { scopes: 1, files: 1, fileBytes: PROMPT_BUDGETS.workshopMeasure.cadenceBytes });
+    expect(analysis.runWithInputs).toHaveBeenCalledWith('scansion', expect.objectContaining({
+      excerptText: 'Alice counted the jars.', excerptSourceFrame: undefined, workshopSource: scansion.path,
+      scansionSource: { displayPath: 'novel/chapters/one.md', startLine: 1 }
+    }), expect.objectContaining({ retainConversation: false }));
+    expect(session.getExcerpt()).toEqual(pinned);
+  });
+
+  it.each([
+    ['unknown-file', { kind: 'refused', refusal: { reason: 'unknown-file' } }],
+    ['ambiguous-file', { kind: 'refused', refusal: { reason: 'ambiguous-file' } }],
+    ['file-too-large', { kind: 'refused', refusal: { reason: 'file-too-large' } }],
+    ['unreadable', { kind: 'files', files: [], leftOut: [{ reason: 'unreadable' }] }],
+    ['grew during read', roomFile('A'.repeat(PROMPT_BUDGETS.workshopMeasure.cadenceBytes + 1))],
+    ['exceeds word limit', roomFile('A '.repeat(PROMPT_BUDGETS.cadence.scansion.passageWords + 1))],
+    ['blank', roomFile('   ')]
+  ])('refuses %s without falling back to the pinned excerpt', async (_reason, read) => {
+    const resolve = jest.fn().mockResolvedValue(read);
+    const result = await capability(undefined, { resolve }).fulfill(scansion);
+    expect(result.deliveredItems).toEqual(['analysis.run:rejected']);
+    expect(analysis.runWithInputs).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid selectors before reading and avoids charging a report for a refusal', async () => {
+    const resolve = jest.fn().mockResolvedValue(roomFile());
+    const adapter = capability(undefined, { resolve });
+    for (const request of [
+      { ...scansion, toolId: 'editor' as const },
+      { ...scansion, excerpt: { mode: 'replace' as const, text: 'forged source' } },
+      { ...scansion, path: { group: 'chapters' as const, path: '../other.md' } },
+      { ...scansion, path: { group: 'chapters' as const, path: 'a'.repeat(PROMPT_BUDGETS.workshopResource.pathCharacters + 1) } }
+    ]) {
+      expect((await adapter.fulfill(request)).deliveredItems).toEqual(['analysis.run:rejected']);
+    }
+    expect(resolve).not.toHaveBeenCalled();
+    expect((await adapter.fulfill(scansion)).deliveredItems).toEqual(['analysis.run:success']);
+  });
+
+  it('rechecks the run after a delayed file read before dispatching paid work', async () => {
+    let finish!: (file: ReturnType<typeof roomFile>) => void;
+    const resolve = jest.fn(() => new Promise(done => { finish = done; }));
+    const pending = capability(undefined, { resolve }).fulfill(scansion);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    session.abandonRun('host-request');
+    finish(roomFile());
+    await pending;
+    expect(analysis.runWithInputs).not.toHaveBeenCalled();
   });
 
   it('rejects prepend against absent inherited material without running a tool', async () => {

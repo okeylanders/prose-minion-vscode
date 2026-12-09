@@ -41,6 +41,8 @@ export interface ModelsSettingsState {
   categoryModelOptions: ModelOption[];                  // Category models (curated list)
   categoryOptionsReady: boolean;                        // True once live category options have arrived
   modelSelections: Partial<Record<ModelScope, string>>; // Current selections by scope
+  /** Latest host-confirmed Listen model used to price its next reading. */
+  confirmedCadenceModel?: string;
   /**
    * Following scopes with no model of their own (Lightbox Slice 4L): each
    * one's `modelSelections` entry is the model of the scope it follows.
@@ -163,6 +165,7 @@ export const useModelsSettings = (): UseModelsSettingsReturn => {
     }))
   );
   const [liveCategoryModelOptions, setLiveCategoryModelOptions] = React.useState<ModelOption[]>([]);
+  const [confirmedCadenceModel, setConfirmedCadenceModel] = React.useState<string>();
   const [modelSelections, setModelSelections] = React.useState<Partial<Record<ModelScope, string>>>(
     persisted?.modelSelections ?? {}
   );
@@ -234,6 +237,9 @@ export const useModelsSettings = (): UseModelsSettingsReturn => {
       }
 
       if (selections) {
+        if (typeof selections.cadence === 'string') {
+          setConfirmedCadenceModel(selections.cadence);
+        }
         setModelSelections(prev => {
           const next = {
             ...prev,
@@ -330,6 +336,7 @@ export const useModelsSettings = (): UseModelsSettingsReturn => {
     modelOptions,
     categoryModelOptions: liveCategoryModelOptions.length > 0 ? liveCategoryModelOptions : categoryModelOptions,
     categoryOptionsReady: liveCategoryModelOptions.length > 0,
+    confirmedCadenceModel,
     modelSelections,
     followingModelScopes,
     updateSetting,

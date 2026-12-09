@@ -14,6 +14,7 @@ const UNDISCLOSED_PARAMETER_COUNT: ModelParameterCount = {
  * benchmark behavior.
  */
 export const MODEL_PARAMETER_METADATA: Readonly<Record<string, ModelParameterCount>> = {
+  'amazon/ergo-1.0': { label: '1.1T params · 55B active', confidence: 'published' },
   'anthropic/claude-haiku-5.5': UNDISCLOSED_PARAMETER_COUNT,
   'anthropic/claude-sonnet-5.5': UNDISCLOSED_PARAMETER_COUNT,
   'openai/gpt-6.2-sol': UNDISCLOSED_PARAMETER_COUNT,
@@ -38,6 +39,7 @@ export const MODEL_PARAMETER_METADATA: Readonly<Record<string, ModelParameterCou
   'z-ai/glm-5.3-prime': { label: '≈753B params', confidence: 'estimated' },
   'z-ai/glm-5.3-flash': { label: '≈321B params', confidence: 'estimated' },
   'z-ai/glm-5.3-flashx': { label: '≈321B params', confidence: 'estimated' },
+  'z-ai/glm-5.4': { label: '≈750B params', confidence: 'estimated' },
   'openai/gpt-oss-120b:nitro': { label: '117B params · 5.1B active', confidence: 'published' },
   'upstage/solar-mini4': { label: '35B params · 3B active', confidence: 'published' },
   'moonshotai/kimi-k2-0905': { label: '1T params · 32B active', confidence: 'published' },
@@ -51,6 +53,7 @@ export const MODEL_PARAMETER_METADATA: Readonly<Record<string, ModelParameterCou
   'mistralai/mistral-large-2407': { label: '123B params', confidence: 'published' },
   'mistralai/mistral-medium-3-5': { label: '128B params', confidence: 'published' },
   'mistralai/mistral-small-2603': { label: '119B params', confidence: 'published' },
+  'minimax/minimax-m4': { label: '2.74T params · 66B active', confidence: 'published' },
   'nousresearch/hermes-4-405b': { label: '405B params', confidence: 'published' },
   'xiaomi/mimo-v2.6-flash': { label: '309B params · 15B active', confidence: 'published' },
   'xiaomi/mimo-v2.6-pro': { label: '>1T params', confidence: 'published' },

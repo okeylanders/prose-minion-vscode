@@ -27,7 +27,7 @@ export interface FullTabModelChipProps {
   >;
   /** The Workshop's assistant model unless named. */
   modelScope?: FullTabModelScope;
-  selectorOverrides?: Pick<React.ComponentProps<typeof ModelSelector>, 'value' | 'trigger' | 'browserNotice'>;
+  selectorOverrides?: Partial<Pick<React.ComponentProps<typeof ModelSelector>, 'value' | 'trigger' | 'browserNotice' | 'onChange' | 'runControls' | 'disabled'>>;
 }
 
 export interface FullTabHeaderStatusProps extends Omit<FullTabModelChipProps, 'selectorOverrides'> {

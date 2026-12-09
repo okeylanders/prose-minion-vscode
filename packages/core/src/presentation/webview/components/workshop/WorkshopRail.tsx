@@ -18,6 +18,7 @@ import type { IconName } from '@components/shared/Icon';
 import { ExcerptPanel } from '@components/workshop/ExcerptPanel';
 import { ContextPanel } from '@components/workshop/ContextPanel';
 import { WorkshopReadInPanel } from '@components/workshop/WorkshopReadInPanel';
+import { WorkshopSearchedPanel } from '@components/workshop/WorkshopSearchedPanel';
 import { WorkshopTodoList } from '@components/workshop/WorkshopTodoList';
 import { WorkshopBookmarkList } from '@components/workshop/WorkshopBookmarkList';
 import {
@@ -33,6 +34,8 @@ export interface WorkshopRailProps {
   context: React.ComponentProps<typeof ContextPanel>;
   /** The chat target's read-in rows (ADR 2026-11-03 D2). */
   readIn: React.ComponentProps<typeof WorkshopReadInPanel>;
+  /** The searches personas ran, under Read in (ADR 2026-11-03 D11); absent draws no well. */
+  searched?: React.ComponentProps<typeof WorkshopSearchedPanel>;
   todos: React.ComponentProps<typeof WorkshopTodoList>;
   /** The writer's bookmarks, under the to-dos (ADR 2026-11-03 D5). */
   bookmarks: React.ComponentProps<typeof WorkshopBookmarkList>;
@@ -67,13 +70,14 @@ export function summarizeWorkshopRailTabs({
   excerpt,
   context,
   readIn,
+  searched,
   todos,
   bookmarks,
   unseenNotesCount,
   unseenMaterialCount
 }: Omit<WorkshopRailProps, 'tabs' | 'roomKey'> &
   Pick<WorkshopRailTabsState, 'unseenNotesCount' | 'unseenMaterialCount'>): Record<WorkshopRailTab, WorkshopRailTabSummary> {
-  const materialCount = (excerpt.excerpt ? 1 : 0) + context.attachments.length + readIn.entries.length;
+  const materialCount = (excerpt.excerpt ? 1 : 0) + context.attachments.length + readIn.entries.length + (searched?.rows.length ?? 0);
   const openTodos = todos.todos.filter((todo) => todo.status === 'open' && !todo.stale).length;
   const bookmarkCount = bookmarks.bookmarks.length;
   const bookmarkPart = bookmarkCount > 0
@@ -118,6 +122,7 @@ export const WorkshopRail: React.FC<WorkshopRailProps> = ({
   excerpt,
   context,
   readIn,
+  searched,
   todos,
   bookmarks,
   roomKey
@@ -128,6 +133,7 @@ export const WorkshopRail: React.FC<WorkshopRailProps> = ({
     excerpt,
     context,
     readIn,
+    searched,
     todos,
     bookmarks,
     unseenNotesCount,
@@ -192,6 +198,7 @@ export const WorkshopRail: React.FC<WorkshopRailProps> = ({
         <ExcerptPanel {...excerpt} />
         <ContextPanel {...context} />
         <WorkshopReadInPanel {...readIn} />
+        {searched ? <WorkshopSearchedPanel {...searched} /> : null}
       </div>
       <div
         className="pm-ws-rail-panel"

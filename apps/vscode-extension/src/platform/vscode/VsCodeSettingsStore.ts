@@ -7,8 +7,7 @@
  *     future `apps/vscode-extension`).
  *
  * Delegates to `vscode.workspace.getConfiguration(section)`, called fresh on each
- * method so snapshot semantics match the prior inline calls. All updates use
- * `ConfigurationTarget.Global` (the only target this app writes).
+ * method. A workspace update goes to the workspace configuration shared by all roots.
  */
 import * as vscode from 'vscode';
 import type { SettingsLevel, SettingsStore } from '@prose-minion/core';
@@ -39,5 +38,13 @@ export class VsCodeSettingsStore implements SettingsStore {
       return 'user';
     }
     return 'default';
+  }
+
+  getWorkspaceValue<T>(section: string, key: string): T | undefined {
+    return vscode.workspace.getConfiguration(section).inspect<T>(key)?.workspaceValue;
+  }
+
+  updateWorkspace(section: string, key: string, value: unknown): PromiseLike<void> {
+    return vscode.workspace.getConfiguration(section).update(key, value, vscode.ConfigurationTarget.Workspace);
   }
 }

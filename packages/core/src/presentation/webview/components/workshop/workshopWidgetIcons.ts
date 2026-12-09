@@ -28,7 +28,6 @@ export const WORKSHOP_WIDGET_ICONS: Readonly<Record<WorkshopWidgetId, IconName>>
   'lens-blending': 'scale',
   'learner-english': 'cap',
   'learner-craft': 'book',
-  decisions: 'stamp',
   'scratch-pad': 'doc'
 };
 

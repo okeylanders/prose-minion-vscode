@@ -114,7 +114,11 @@ describe('app-shell provider assembly', () => {
 
   it('binds the Workshop handler to services acquired for its attached room', () => {
     const source = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
-    expect(source).toMatch(/const \{ services, ready \} = this\.rooms\.acquire\(roomId\)/);
+    expect(source).toContain([
+      "const { services, ready } = opening?.purpose === 'branch'",
+      '      ? this.rooms.acquire(roomId, opening.checkpoint)',
+      '      : this.rooms.acquire(roomId);'
+    ].join('\n'));
     expect(source).toMatch(/new WorkshopPanelTab\(\s*roomId, panel, this\.extensionUri, services, ready/);
     const extension = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     expect(extension).toMatch(/new WorkshopPanelProvider\(\s*context\.extensionUri,\s*workshopRooms,/);
@@ -149,7 +153,7 @@ describe('app-shell provider assembly', () => {
     const providerSource = fs.readFileSync(path.join(PROVIDERS_ROOT, 'WorkshopPanelProvider.ts'), 'utf8');
     expect(providerSource).toContain('implements vscode.Disposable, vscode.WebviewPanelSerializer');
     expect(providerSource).toContain('return this.attachPanel(panel, roomId, panel.active).ready');
-    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, namedOpening)');
+    expect(providerSource).toContain('return this.attachPanel(panel, roomId, true, opening)');
 
     // VS Code may activate the extension from any of these saved editor types.
     // The activation integration test checks which provider actually receives each registration.
@@ -616,6 +620,40 @@ describe('app-shell provider assembly', () => {
     }
   });
 
+  it('builds one project measure adapter per window and shares it with each room (ADR 2026-11-30 D2)', () => {
+    const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
+    const construction = /\bnew ProjectWorkshopMeasures\s*\(/g;
+    expect(source.match(construction)).toHaveLength(1);
+    const room = source.indexOf('const createRoomServices');
+    const adapter = source.indexOf('const workshopMeasures = new ProjectWorkshopMeasures(');
+    const bundle = source.indexOf('const windowServices: WindowServices = {');
+    const cadence = source.indexOf('const cadence = new CadenceService(');
+    expect(source.match(/\bnew CadenceService\s*\(/g)).toHaveLength(1);
+    expect(source.match(/new CadencePronunciationWriter\(platform.settings, platform.workspace\)/g)).toHaveLength(1);
+    expect(source.match(/new CadenceSnapshots\(editorContext, cadence\)/g)).toHaveLength(1);
+    expect(source).toContain('context.subscriptions.push(cadenceSnapshots)');
+    expect(source.match(/new CadenceListenService\(/g)).toHaveLength(1);
+    expect(source).toMatch(/new CadenceListenService\(\s*cadenceSnapshots, aiResourceManager, resourceLoader\.getPromptLoader\(\),\s*liveCatalogFacts\(outputChannel, model => aiResourceManager\.captureRunPreferences\('cadence', model\)\)/);
+    expect(cadence).toBeGreaterThan(-1);
+    expect(adapter).toBeGreaterThan(cadence);
+    expect(source.slice(cadence, adapter)).toMatch(
+      /\(\) => platform\.fileSystem\.readFile\(path\.join\(context\.extensionPath, 'resources', 'cadence', 'pronunciations\.v2\.tsv\.gz'\)\),\s*\(\) => cadencePronunciations\.readRaw\(\)/
+    );
+    expect(bundle).toBeGreaterThan(adapter);
+    expect(source.slice(adapter, source.indexOf(');', adapter))).toMatch(
+      /projectScopeFiles,\s*proseStatsService,\s*styleFlagsService,\s*wordFrequencyService,\s*wordSearchService,\s*standardsService,\s*cadence\s*$/
+    );
+    expect(room).toBeGreaterThan(bundle);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*workshopMeasures,?$/m);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceSnapshots,?$/m);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadencePronunciations,?$/m);
+    expect(source.slice(bundle, source.indexOf('\n  };', bundle))).toMatch(/^\s*cadenceListen,?$/m);
+    expect(source.slice(room)).toMatch(/new WorkshopPersonaCapabilityFactory\([^;]*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*\)/);
+    expect(collectSourceFiles(APP_SRC_ROOT).filter(file =>
+      file !== EXTENSION_ENTRY && fs.readFileSync(file, 'utf8').match(construction)
+    )).toEqual([]);
+  });
+
   it('builds session recall from the store, coordinator and live-room port, before the factory that alone consumes it (ADR 2026-10-05 §9)', () => {
     const source = fs.readFileSync(EXTENSION_ENTRY, 'utf8');
     const at = (needle: string): number => {
@@ -632,11 +670,22 @@ describe('app-shell provider assembly', () => {
     // The open room's bookmarks reach recall only through its read-only port, built here over the
     // session's ledger and the room's own timezone (ADR 2026-11-05 D1).
     expect(recallArgs).toMatch(
-      /liveRoom: new WorkshopLiveRoomBookmarkReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
+      /liveRoom: new WorkshopLiveRoomBookmarkReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\),/
     );
     expect(source.match(/new WorkshopLiveRoomBookmarkReader\(/g)).toHaveLength(1);
+    // And its reactions the same way, last (ADR 2026-12-04 D11).
+    expect(recallArgs).toMatch(
+      /liveReactions: new WorkshopLiveRoomReactionReader\(\s*workshopSessionService,\s*\(\) => workshopSessionTimeService\.exportState\(\)\.timezone\s*\)\s*\}\s*$/
+    );
+    expect(source.match(/new WorkshopLiveRoomReactionReader\(/g)).toHaveLength(1);
+    expect(recallArgs).toMatch(/liveSearch: new WorkshopLiveRoomSearchReader\(\s*workshopSessionService,\s*\(\) => workshopSessionPersistenceCoordinator\.openRoomIdentity\(\)\.sessionId\s*\)/);
+    expect(source.match(/new WorkshopLiveRoomSearchReader\(/g)).toHaveLength(1);
+    expect(collectSourceFiles(APP_SRC_ROOT).filter(file => file !== EXTENSION_ENTRY
+      && /new WorkshopLiveRoomSearchReader\(/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
     // Both private read families receive their shared reader from the composition root.
-    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \}\s*$/);
+    expect(factoryArgs).toMatch(/workshopTranscriptRecallService,\s*projectMemoryLibrary,\s*lexicalGravityLensRepository,\s*workshopHelpReference,\s*workshopHistoryPorts,\s*\{ scan: projectFolderScan, checker: contextPathChecker \},\s*\{ intake: fileAuthority, reader: workshopProblemsReader \},\s*windowServices\.workshopMeasures,\s*projectScopeFiles,\s*workshopCapabilityRepair\s*$/);
+    // Try again's helper for a rejected call is the window's one helper agent (ADR 2026-12-04 D9).
+    expect(source).toMatch(/const workshopCapabilityRepair = \{\s*helper: helperAgentService,\s*settings: platform\.settings,/);
     // One scan, checker and writer serve Settings, a persona's calls and her card (ADR 2026-11-19 D18, D26, D27).
     expect(source.match(/new ContextPathProposalChecker\(/g)).toHaveLength(1);
     expect(source.match(/new ProjectFolderScan\(/g)).toHaveLength(1);
@@ -669,7 +718,7 @@ describe('app-shell provider assembly', () => {
     // through its one CoreServices field (ADR 2026-11-05 D8). Built once, here.
     expect(source.match(/workshopTranscriptRecallService/g)).toHaveLength(4);
     expect(source.match(/new WorkshopTranscriptRecallService\(/g)).toHaveLength(1);
-    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
+    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*workshopSavedScreens,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
     // A persona's passage search takes the one engine, the resolver's listing and the report file (ADR 2026-11-20 D20).
     expect(source).toMatch(/workshopPassageSearch: \{\s*engine: passageSearchEngine,\s*listing: contextResourceResolver,/);
     expect(source.match(/new PassageSearchReportExport\(/g)).toHaveLength(1);

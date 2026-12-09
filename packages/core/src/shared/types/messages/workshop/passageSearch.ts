@@ -20,6 +20,7 @@
  *   writer was shown. Nothing here carries a path, a quote or an analysis.
  */
 
+import type { PassageSearchUnsearchedFileView, PassageSearchUnsearchedReasons } from '../passageSearch';
 import { MessageEnvelope, MessageType } from '../base';
 import type { ContextPathGroup } from '../../context';
 
@@ -55,14 +56,16 @@ export interface WorkshopPassageSearchCounts {
   dropped: number;
   /**
    * `answered`, `failed`, `cancelled`, `unsent` and `tooLarge` add up to `planned`. A cancelled call was sent and
-   * stopped in flight, and may still have been charged; an unsent one never started; a `tooLarge` one did not fit the
-   * model's window and was not sent, so it used nothing. `dispatched` is how many were sent: `answered`, `failed` and
-   * `cancelled` together. `cancelled`, `tooLarge` and `dispatched` are absent only on a receipt written before they
+   * stopped in flight and may still have been charged. An unsent chunk had no final dispatch. A `tooLarge` chunk
+   * failed preflight. `dispatched` counts read attempts including retries. `cancelled`, `tooLarge` and
+   * `dispatched` are absent only on a receipt written before they
    * were kept.
    */
   calls: { planned: number; answered: number; failed: number; cut: number; unsent: number; cancelled?: number; tooLarge?: number; dispatched?: number };
   /** Every model call dispatched for the result: its reads that went out and any organizing pass. Absent only on an older receipt. */
   requests?: number;
+  /** Unanswered chunks by closed reason. Durable counts only. */
+  unsearchedReasons?: PassageSearchUnsearchedReasons;
   ended: WorkshopPassageSearchEnded;
   /** Whether the results hold an analysis. */
   organized: boolean;
@@ -73,8 +76,8 @@ export type WorkshopPassageSearchCardView = (
   | { status: 'pending' }
   | { status: 'running'; progress?: WorkshopPassageSearchProgress }
   /** This window holds the result, undelivered. `partial`: the search did not read everything. */
-  | { status: 'ready'; counts: WorkshopPassageSearchCounts; partial: boolean; sending?: true }
-  | { status: 'delivered'; counts: WorkshopPassageSearchCounts; shown: number; reportHeld: boolean }
+  | { status: 'ready'; counts: WorkshopPassageSearchCounts; partial: boolean; sending?: true; unsearched?: PassageSearchUnsearchedFileView[] }
+  | { status: 'delivered'; counts: WorkshopPassageSearchCounts; shown: number; reportHeld: boolean; unsearched?: PassageSearchUnsearchedFileView[] }
   | { status: 'cancelled' }
 ) & {
   /** The reply's author is no longer in the room: the results have no one to go to. */
@@ -96,6 +99,7 @@ export interface WorkshopPassageSearchRequest {
 /** On the writer-role turn a delivery records: the card it delivers. */
 export interface WorkshopPassageSearchResultsRequest {
   cardTurnId: string;
+  unsearchedReasons?: PassageSearchUnsearchedReasons;
 }
 
 /** On the persona's adopted reply to the results (D19a): the card's turn, and counts. */
@@ -123,6 +127,8 @@ export interface WorkshopPassageSearchEstimateView {
   leftOut?: string;
   /** Whether the price includes an allowance for organizing the results. */
   organizes: boolean;
+  /** Files excluded from this retry because the original offsets cannot be reused. */
+  changedFiles?: readonly string[];
 }
 
 export const WORKSHOP_PASSAGE_SEARCH_ACTIONS = ['estimate', 'run', 'stop', 'cancel', 'send', 'discard', 'open-report'] as const;
@@ -152,6 +158,8 @@ export const WORKSHOP_PASSAGE_SEARCH_REFUSALS = [
 export type WorkshopPassageSearchRefusal = typeof WORKSHOP_PASSAGE_SEARCH_REFUSALS[number];
 
 export interface WorkshopPassageSearchActionPayload {
+  /** Estimate or run the missing reads of this card's live Passage Search result. */
+  retryFailed?: true;
   requestId: string;
   roomRevision: number;
   /** The reply that holds the card. */

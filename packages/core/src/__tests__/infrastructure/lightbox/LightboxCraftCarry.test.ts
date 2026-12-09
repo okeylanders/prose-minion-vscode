@@ -37,7 +37,7 @@ type Body = Record<string, any>;
 function craftService(): LightboxService {
   let id = 0;
   return new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

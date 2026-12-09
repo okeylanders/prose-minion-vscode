@@ -44,6 +44,8 @@ import { useMessageRouter } from '@hooks/useMessageRouter';
 /** A card's price: asked for, shown, or refused in the host's words. */
 export interface WorkshopPassageSearchEstimateState {
   loading: boolean;
+  /** The price is for the missing reads of a result already held. */
+  retryFailed?: true;
   estimate?: WorkshopPassageSearchEstimateView;
   /** Why the search can't be priced, in the host's words. */
   refusal?: string;
@@ -66,8 +68,8 @@ export interface WorkshopPassageSearchState {
 
 export interface WorkshopPassageSearchActions {
   /** Ask the card's price, once: a card already asked for is left alone unless `again` asks afresh. */
-  requestEstimate: (turnId: string, again?: boolean) => void;
-  run: (turnId: string) => void;
+  requestEstimate: (turnId: string, again?: boolean, retryFailed?: true) => void;
+  run: (turnId: string, retryFailed?: true) => void;
   stop: (turnId: string) => void;
   cancel: (turnId: string) => void;
   send: (turnId: string) => void;
@@ -141,7 +143,7 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
   }
   /** The room on screen, for answers that arrive later; set before any effect below can post. */
   const shownRoom = React.useRef(roomKey);
-  const pending = React.useRef(new Map<string, { turnId: string; action: WorkshopPassageSearchAction; roomKey: string }>());
+  const pending = React.useRef(new Map<string, { turnId: string; action: WorkshopPassageSearchAction; roomKey: string; retryFailed?: true }>());
   const estimatesRef = React.useRef(estimates);
   estimatesRef.current = estimates;
   const busyRef = React.useRef(new Map<string, WorkshopPassageSearchAction>());
@@ -175,14 +177,14 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
    * Post one action by ids, under the room this render drew. An estimate and a Stop ride beside whatever the card
    * waits on; any other is one at a time.
    */
-  const post = React.useCallback((action: WorkshopPassageSearchAction, turnId: string, planKey?: string): boolean => {
+  const post = React.useCallback((action: WorkshopPassageSearchAction, turnId: string, planKey?: string, retryFailed?: true): boolean => {
     const beside = action === 'estimate' || action === 'stop';
     if (roomRevision === undefined || (!beside && busyRef.current.has(turnId))) {
       return false;
     }
     ids.current.count += 1;
     const requestId = `${ids.current.prefix}-${ids.current.count}`;
-    pending.current.set(requestId, { turnId, action, roomKey });
+    pending.current.set(requestId, { turnId, action, roomKey, retryFailed });
     if (!beside) {
       setCardBusy(turnId, action);
       setFeedback((current) => withEntry(current, turnId, undefined));
@@ -190,28 +192,29 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
     vscode.postMessage({
       type: ROUTES[action],
       source: SOURCE,
-      payload: { requestId, roomRevision, turnId, ...(planKey !== undefined ? { planKey } : {}) },
+      payload: { requestId, roomRevision, turnId, ...(retryFailed && { retryFailed }), ...(planKey !== undefined ? { planKey } : {}) },
       timestamp: Date.now()
     });
     return true;
   }, [roomKey, roomRevision, setCardBusy, vscode]);
 
-  const requestEstimate = React.useCallback((turnId: string, again = false) => {
+  const requestEstimate = React.useCallback((turnId: string, again = false, retryFailed?: true) => {
     const held = estimatesRef.current.get(turnId);
-    if (held && (!again || held.loading)) {
+    if (held && held.retryFailed === retryFailed && (!again || held.loading)) {
       return;
     }
-    if (post('estimate', turnId)) {
-      const next = withEntry(estimatesRef.current, turnId, { loading: true });
+    if (post('estimate', turnId, undefined, retryFailed)) {
+      const next = withEntry(estimatesRef.current, turnId, { loading: true, ...(retryFailed && { retryFailed }) });
       estimatesRef.current = next;
       setEstimates(next);
     }
   }, [post]);
 
-  const run = React.useCallback((turnId: string) => {
-    const planKey = estimatesRef.current.get(turnId)?.estimate?.planKey;
+  const run = React.useCallback((turnId: string, retryFailed?: true) => {
+    const price = estimatesRef.current.get(turnId);
+    const planKey = price?.retryFailed === retryFailed ? price?.estimate?.planKey : undefined;
     // A new search of this card starts with no Stop pressed.
-    if (planKey !== undefined && post('run', turnId, planKey)) {
+    if (planKey !== undefined && post('run', turnId, planKey, retryFailed)) {
       setCardStopping(turnId, false);
     }
   }, [post, setCardStopping]);
@@ -252,9 +255,17 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
     if (owner.roomKey !== shownRoom.current) {
       return;
     }
-    const { turnId, action } = owner;
+    const { turnId, action, retryFailed } = owner;
     if (action === 'estimate') {
-      const next = withEntry(estimatesRef.current, turnId, outcome === 'done' && estimate ? { loading: false, estimate } : { loading: false, refusal: words ?? '' });
+      // A discard can move the same card back to its original estimate while a retry price is in flight.
+      if (estimatesRef.current.get(turnId)?.retryFailed !== retryFailed) {
+        return;
+      }
+      const next = withEntry(estimatesRef.current, turnId, {
+        loading: false,
+        ...(retryFailed && { retryFailed }),
+        ...(outcome === 'done' && estimate ? { estimate } : { refusal: words ?? '' })
+      });
       estimatesRef.current = next;
       setEstimates(next);
       return;
@@ -270,6 +281,12 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
       return;
     }
     if (outcome === 'started') {
+      if (retryFailed) {
+        // Each retry creates a new result. Its next missing reads need a fresh estimate.
+        const next = withEntry(estimatesRef.current, turnId, undefined);
+        estimatesRef.current = next;
+        setEstimates(next);
+      }
       return;
     }
     setCardBusy(turnId, undefined);
@@ -278,10 +295,11 @@ export function useWorkshopPassageSearch({ roomKey, roomRevision }: UseWorkshopP
       setCardStopping(turnId, false);
     }
     if (outcome === 'price-changed' && estimate) {
-      const next = withEntry(estimatesRef.current, turnId, { loading: false, estimate });
+      const next = withEntry(estimatesRef.current, turnId, { loading: false, estimate, ...(retryFailed && { retryFailed }) });
       estimatesRef.current = next;
       setEstimates(next);
-      setFeedback((current) => withEntry(current, turnId, WORKSHOP_PASSAGE_SEARCH_PRICE_CHANGED));
+      setFeedback((current) => withEntry(current, turnId, retryFailed
+        ? 'The price changed. Check it, then press Retry failed reads again.' : WORKSHOP_PASSAGE_SEARCH_PRICE_CHANGED));
       return;
     }
     if (words) {

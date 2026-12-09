@@ -157,6 +157,8 @@ describe('overlapping named-session writers (D6a)', () => {
     const fresh = new WorkshopSessionStore(fs, workspace, log(), now);
     await expect(fresh.updateNamed('alice-polish', { ...expected, title: 'Polish, again' }, expected)).rejects.toBeInstanceOf(WorkshopNamedSessionRecoveryRequiredError);
     await expect(fresh.readNamedWithRecovery('alice-polish')).rejects.toBeInstanceOf(WorkshopNamedSessionRecoveryRequiredError);
+    // A to-do change reads it as needing recovery, never as busy (PR #405 review F4).
+    expect(await persona(fresh).read('alice-polish')).toEqual({ kind: 'refused', reason: 'session-needs-recovery' });
     expect(new Map([...fs.files].filter(([name]) => name.includes('.lock')))).toEqual(before);
     expect(fs.files.has(filePath)).toBe(false);
   });

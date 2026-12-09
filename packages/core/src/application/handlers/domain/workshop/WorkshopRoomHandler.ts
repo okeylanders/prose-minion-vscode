@@ -17,19 +17,20 @@
  * in-flight one, reset aborts, and zombie completions are refused + logged.
  */
 
+import { workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
 import type { WorkshopPassageSearchPorts } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import {
   resolveWorkshopReplyLocations,
   type WorkshopReplyLocationsContext
 } from '@/application/services/workshop/locations/WorkshopReplyLocations';
-import { authorizeWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
+import { settleWorkshopReplyHighlights } from '@/application/services/workshop/highlights/WorkshopReplyHighlights';
 import type { WorkshopSavedSessionTodos } from '@/application/services/workshop/todos/WorkshopSavedSessionTodos';
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 import type { WorkshopHighlightEditor } from '@/application/services/workshop/highlights/WorkshopHighlightEditor';
-import type { WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
+import type { WorkshopHelperPorts, WorkshopProjectMemoryPort } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopPinnedContextServices } from '@/application/services/workshop/pinnedContext/WorkshopPinnedContextPorts';
 import {
   hasWorkshopMemoryProposalText
@@ -108,7 +109,7 @@ import { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopContext
 import { tallyWorkshopGuestJoin, tallyWorkshopThreadFrames, tallyWorkshopTurnFrames } from '@/application/services/workshop/WorkshopTurnFrameTally';
 import { projectWorkshopContextBudget, workshopChatTargetConversation } from '@/application/services/workshop/WorkshopContextBudgetView';
 import type { ModelRunPreferences } from '@messages';
-import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
+import { assertWorkshopDispatchAvailable, resolveWorkshopEffectiveModel, workshopPickedModel, workshopPersonaAdmission, type WorkshopPersonaAdmission } from '@/application/services/workshop/WorkshopEffectiveModel';
 import { DEFAULT_MODEL_SELECTIONS } from '@shared/constants/defaultModelSelections';
 import { isWorkshopToolId, workshopToolLabel } from '@shared/constants/workshopTools';
 import {
@@ -137,6 +138,9 @@ import {
   WorkshopSetChatTargetMessage,
   WorkshopSetConversationSettingsMessage,
   WorkshopSessionStateMessage,
+  WorkshopRoomStart,
+  WorkshopSessionDescriptionView,
+  WorkshopSessionSnapshot,
   WorkshopSessionSaveStatusMessage,
   WorkshopToolId,
   WorkshopPersonaId,
@@ -349,21 +353,24 @@ export class WorkshopRoomHandler {
     private readonly fileEditStaging: FileEditStaging,
     /** Persona file edits' Apply and Preview (ADR 2026-11-05 D7–D9): the gateway, built in `extension.ts`. */
     fileEditApply: FileEditApplyPort,
-    memoryDrafts: WorkshopMemoryDraftPorts,
+    memoryDrafts: WorkshopHelperPorts,
     /** Selected Text's snapshots (ADR 2026-11-14 D11): `EditorSelectionSnapshots`, built in `extension.ts`. */
     selectedText: WorkshopSelectedTextSnapshotsPort,
     /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port, built in `extension.ts`. */
     savedSessionTodos?: WorkshopSavedSessionTodos,
+    /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms, built in `extension.ts`. */
+    savedScreens?: WorkshopSavedScreenPorts,
     /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings, built in `extension.ts`. */
     private readonly locationsProposals?: WorkshopLocationsProposalPorts,
     /** A persona's passage search (ADR 2026-11-20 D20): the engine, the listing and the report file, built in `extension.ts`. */
     passageSearch?: WorkshopPassageSearchPorts,
     revealWorkshopRoom?: (roomId: string) => boolean,
-    openWorkshopBranch?: WorkshopUiActions['openWorkshopBranch'],
+    reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'],
     private readonly workshopHighlights?: WorkshopHighlightEditor,
     private readonly readSettingModel: () => string = () => DEFAULT_MODEL_SELECTIONS.assistant,
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
-    private readonly prepareModel?: (id: string) => Promise<void> | undefined
+    private readonly prepareModel?: (id: string) => Promise<void> | undefined,
+    openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession']
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -400,7 +407,7 @@ export class WorkshopRoomHandler {
         bookmarkBrowser,
         fileEditApply,
         memoryDrafts,
-        selectedText, savedSessionTodos, locationsProposals, passageSearch, revealWorkshopRoom, openWorkshopBranch,
+        selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         workshopHighlights: this.workshopHighlights,
         outputChannel: this.outputChannel
       },
@@ -416,11 +423,15 @@ export class WorkshopRoomHandler {
           await this.flushDeferredConversationSettings();
         },
         activeRunLabel: () => this.activeRunLabel(),
-        prepareEffectiveModel: async () => {
+        prepareEffectiveModel: async pickedModelId => {
           const setting = this.readSettingModel();
           const pin = this.session.getPinnedModel();
-          await Promise.all([this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId)]);
+          await Promise.all([
+            this.prepareModel?.(setting), pin && this.prepareModel?.(pin.modelId),
+            pickedModelId && this.prepareModel?.(pickedModelId)
+          ]);
         },
+        readPickedModel: (pick, pin) => workshopPickedModel(pick, pin, this.readModelPreferences),
         readEffectiveModel: () => this.readEffectiveRoomModel(),
         sendRoomMessage: (text, displayText, executeOptions) =>
           this.executeMessage(text, displayText, undefined, executeOptions),
@@ -430,11 +441,13 @@ export class WorkshopRoomHandler {
           this.executeMessage(run.message, run.displayText, target, { directedRun: run }),
         hasExcerpt: () => (this.session.getExcerpt()?.text.trim().length ?? 0) > 0,
         editOfferRoomView: () => this.editOfferRoomView(),
+        readPersonaPrompt: (path) => this.assistantToolService.loadWorkshopPromptFile(path),
         formatTurnTime: (timestamp) => workshopEditRequestTime(timestamp, this.sessionTime.exportState().timezone),
         findReadInRecord: (identity) => this.assistantToolService.findConversationContextSourceRead(
           this.chatTargetConversation().conversationId,
           identity
         ),
+        roomStart: () => this.roomStart(),
         disposeRoomSubscriptions: () => {
           this.disposeStatusListener();
           this.disposeSessionSaveStatusListener();
@@ -637,7 +650,12 @@ export class WorkshopRoomHandler {
 
     try {
       if (blocked) {
+        // The session gate refused it before the handler ran (2.18 tech-debt sweep, slice 4). A correlated sender
+        // gets its draft back from the refused acknowledgement below; an uncorrelated one needs the shared restore.
         this.sendError('workshop.send_message', blocked);
+        if (!submissionId && typeof message.payload?.text === 'string') {
+          this.postComposerDraftRestored(message.payload.text.trim());
+        }
         return;
       }
       await this.submitComposerMessage(message, () => {
@@ -706,6 +724,9 @@ export class WorkshopRoomHandler {
     await this.executeMessage(text, text, undefined, {
       writerComposed: true,
       onComposerAccepted: accepted,
+      ...(typeof message.payload.submissionId === 'string' && typeof message.payload.roomRevision === 'number' && {
+        writerSubmission: { submissionId: message.payload.submissionId, roomRevision: message.payload.roomRevision }
+      }),
       onModelRefused: restoreOnRefusal,
       includeMessageAttachments: true,
       restoreDraftOnRollback: true
@@ -917,15 +938,24 @@ export class WorkshopRoomHandler {
         ]);
         const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
         const assistantTurn = completeWorkshopRun({
+          goTo: {
+            principal: { kind: 'personaGuest', personaId },
+            roomRevision: joinRoomRevision,
+            liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+            wasDelivered: ref => guestCapability.wasCurrentSearchRefDelivered(ref),
+            wasSavedDelivered: ref => guestCapability.wasSavedRefDelivered(ref),
+            saved: await this.sliceComposition.replySavedGoTo(result.content, ref => guestCapability.wasSavedRefDelivered(ref), controller.signal)
+          },
           memory: replyMemory,
           memoryAutoSave: memoryAutoSave.hand,
           memoryAutoSavesInRoom: memoryAutoSave.inRoom,
           fileEdits, todoStatus, locations,
           passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
           categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
-          highlights: await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
+          highlights: await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: joinRoomRevision,
             excerpt: joinStart.excerpt, persona: workshopPersonaLabel(personaId), intake: this.contextIntakeService, editor: this.workshopHighlights,
             signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) }),
           reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
           session: this.session,
@@ -1230,10 +1260,11 @@ export class WorkshopRoomHandler {
        * deterministic quick actions never consume them (Phase 6B).
        */
       includeMessageAttachments?: boolean;
-      /** A writer-authored message can ask a persona to highlight its own excerpt. */
+      /** A writer-authored message can receive a persona’s proposal to highlight a file. */
       writerComposed?: true;
       /** The running snapshot and stream start were posted; the composer can release its local send guard. */
       onComposerAccepted?: () => void;
+      writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission'];
       onModelRefused?: () => void;
       /** Restore writer-owned composer text if transient rollback removes its turn. */
       restoreDraftOnRollback?: boolean;
@@ -1370,6 +1401,8 @@ export class WorkshopRoomHandler {
     const directedRun = executeOptions?.directedRun;
     // A results delivery (ADR 2026-11-20 D18, D21): its frame is fitted to the room this message has left.
     const delivery = directedRun?.resultsDelivery;
+    // A Try again (ADR 2026-12-04 D5): its reply streams and settles as any reply's; not adopted, it is rolled back.
+    const retry = directedRun?.trailerRetry;
     const resultsFrame = delivery?.frame(this.assistantToolService.measureWorkshopReplyWindow(conversationId,
       [roomCatchUp, todoEvidence?.message, hostUpdateFrame, text].filter(Boolean).join('\n\n'), model?.model));
     if (delivery && resultsFrame === undefined) {
@@ -1434,14 +1467,15 @@ export class WorkshopRoomHandler {
       reactionsFrame: reactionPlan?.frame,
       contextTally
     });
-    const userTurn = delivery?.markRequestTurn(preparedTurn.id) ?? preparedTurn;
+    const userTurn = delivery?.markRequestTurn(preparedTurn.id)
+      ?? (retry && this.session.markTrailerRetryRequestTurn(preparedTurn.id, retry.sourceTurnId)) ?? preparedTurn;
     // A fresh host's envelope tallies its own behavior frames; every other persona message carries them here.
     tallyWorkshopTurnFrames(contextTally, { roomCatchUp, todoSnapshot: todoEvidence?.message, hostUpdate: hostUpdateFrame,
       reactions: reactionPlan?.frame, behavior: conversationId ? personaBehaviorFrames : undefined });
     if (roomReader && reactionPlan) {
       stageWorkshopReactionDelivery(this.session, requestId, roomReader, reactionPlan, this.logLine);
     }
-    this.activeRun = { requestId, label, toolId, guestPersonaId, controller, ...(directedRun ? { directed: true } : {}), ...(delivery ? { provisional: true } : {}) };
+    this.activeRun = { requestId, label, toolId, guestPersonaId, controller, ...(directedRun ? { directed: true } : {}), ...(delivery || retry ? { provisional: true } : {}) };
     // Sprint 13C: capabilities are participant-owned. Host and persona-guest
     // turns each mint one adapter with their own principal; direct-tool
     // sidecars stay capability-free instruments. Decide "which participant is
@@ -1457,6 +1491,9 @@ export class WorkshopRoomHandler {
           owner: participantOwner,
           conversationId,
           roomDeliveredThrough: workshopRoomDeliveredThrough(roomDelivery),
+          selectedTexts: messageAttachments.filter(attachment => attachment.selectedText).map(({ content, truncation }) => ({
+            content, ...(truncation ? { truncation } : {})
+          })),
           excerpt,
           excerptVersion: this.session.getExcerptVersion(),
           signal: controller.signal,
@@ -1490,7 +1527,7 @@ export class WorkshopRoomHandler {
     this.sendStatus(statusMessage);
 
     // A directed run's reply is never shown (ADR 2026-11-10 D5): its tokens go nowhere.
-    const onToken = directedRun && !delivery ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
+    const onToken = directedRun && !delivery && !retry ? () => undefined : (token: string) => this.sendStreamChunk(requestId, token);
     try {
       const choice = model?.options instanceof Promise ? await model.options : model?.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
@@ -1538,6 +1575,14 @@ export class WorkshopRoomHandler {
       ]);
       const memoryAutoSave = this.memoryAutoSaveFor(controller.signal);
       const assistantTurn = (directedRun?.complete ?? completeWorkshopRun)({
+        goTo: participantCapability && participantOwner ? {
+          principal: participantOwner,
+          roomRevision: messageRoomRevision,
+          liveSessionId: () => this.sessionPersistence.openRoomIdentity().sessionId,
+          wasDelivered: ref => participantCapability.wasCurrentSearchRefDelivered(ref),
+          wasSavedDelivered: ref => participantCapability.wasSavedRefDelivered(ref),
+          saved: await this.sliceComposition.replySavedGoTo(result.content, ref => participantCapability.wasSavedRefDelivered(ref), controller.signal)
+        } : undefined,
         memory: replyMemory,
         memoryAutoSave: memoryAutoSave.hand,
         memoryAutoSavesInRoom: memoryAutoSave.inRoom,
@@ -1545,11 +1590,13 @@ export class WorkshopRoomHandler {
         passageSearch: await this.sliceComposition.replyPassageSearch(result.content, controller.signal),
         categorySearch: await this.sliceComposition.replyCategorySearch(result.content, controller.signal),
         highlights: roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
-          ? await authorizeWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
+          ? await settleWorkshopReplyHighlights({ reply: result.content, requestId, roomRevision: messageRoomRevision, excerpt, persona: label,
             intake: this.contextIntakeService, editor: this.workshopHighlights, signal: controller.signal, session: this.session,
+            refuseApply: message => this.sendError('workshop', message),
             ask: (details, signal) => this.sliceComposition.askHighlightProposal(details, signal) })
           : undefined,
         ...delivery?.completion(),
+        ...(retry ? { notAdopted: 'rollback' as const, trailerRetryAnswer: { sourceTurnId: retry.sourceTurnId } } : {}),
         reactionsOpen: this.conversationSettingsService.personaReactionsOpen(),
         session: this.session,
         requestId,
@@ -1614,7 +1661,7 @@ export class WorkshopRoomHandler {
         events: {
           streamCompleted: (id, content, cancelled, usage, truncated) =>
             this.sendStreamComplete(id, content, cancelled, usage, truncated),
-          turnCompleted: (turn) => this.postTurn(turn),
+          turnCompleted: (turn) => this.postTurn(turn, executeOptions?.writerSubmission),
           status: (status) => this.sendStatus(status),
           error: (errorMessage, details) =>
             this.sendError('workshop.send_message', errorMessage, details),
@@ -1642,7 +1689,8 @@ export class WorkshopRoomHandler {
       }
       this.postSessionState();
       await Promise.all([memoryAutoSave.settled(), todoStatus?.settled?.()]);
-      return { committed: assistantTurn !== undefined };
+      // A Stop the engine answered with partial content rolls back here, not in the catch: say it was stopped.
+      return { committed: assistantTurn !== undefined, ...(assistantTurn === undefined && controller.signal.aborted ? { cancelled: true } : {}) };
     } catch (error) {
       const details = error instanceof Error ? error.message : String(error);
       if (error instanceof AgentRunUnavailableError) {
@@ -1890,11 +1938,11 @@ export class WorkshopRoomHandler {
 
   // Message helpers (domain owns its message lifecycle)
 
-  private postTurn(turn: WorkshopTurn): void {
+  private postTurn(turn: WorkshopTurn, writerSubmission?: WorkshopTurnMessage['payload']['writerSubmission']): void {
     const message: WorkshopTurnMessage = {
       type: MessageType.WORKSHOP_TURN,
       source: 'extension.workshop',
-      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()) },
+      payload: { turn: workshopTurnForWebview(turn, this.editOfferRoomView()), ...(writerSubmission && { writerSubmission }) },
       timestamp: Date.now()
     };
     void this.postMessage(message);
@@ -1958,7 +2006,7 @@ export class WorkshopRoomHandler {
     // A file-edit card's `documentUri` is host-only (ADR 2026-11-05 D4.3); an offer's status is derived here (ADR 2026-11-10 D3).
     const room = workshopEditOfferRoomViewOnce(this.editOfferRoomView());
     const activePersonaReply = snapshot.activeRequestId === this.activeRun?.requestId ? this.activeRun?.personaReply : undefined;
-    const session = { ...snapshot, ...(activePersonaReply && { activePersonaReply }),
+    const session = { ...snapshot, liveSessionId: this.sessionPersistence.openRoomIdentity().sessionId, ...(activePersonaReply && { activePersonaReply }),
       turns: snapshot.turns.map((turn) => workshopTurnForWebview(turn, room)) };
     const effectiveModel = this.readEffectiveRoomModel();
     // Warm the displayed models when the window catalog is ready. A cold-start
@@ -1975,6 +2023,8 @@ export class WorkshopRoomHandler {
       payload: {
         session,
         effectiveModel,
+        roomStart: this.roomStart(),
+        description: this.roomDescriptionView(snapshot.todos),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
         writerProfile: this.conversationSettingsService.getWriterProfile(),
         webResearch: this.conversationSettingsService.getWebResearch(),
@@ -1993,6 +2043,23 @@ export class WorkshopRoomHandler {
       timestamp: Date.now()
     };
     void this.postMessage(message);
+  }
+
+  /** The open room's topics and its changes, derived from the full ledger at every post (ADR 2026-12-04 D3). */
+  // Reads that never throw mid-run: the full ledger and the snapshot's to-dos, never the committed export.
+  private roomDescriptionView(todos: WorkshopSessionSnapshot['todos']): WorkshopSessionDescriptionView {
+    const topics = this.sessionPersistence.roomDescription()?.topics;
+    const changes = workshopSessionChanges({
+      turns: this.session.readRoomLedger(),
+      todos,
+      startedAt: this.roomStart().startedAt
+    });
+    return { ...(topics ? { topics: { ...topics } } : {}), changes };
+  }
+
+  private roomStart(): WorkshopRoomStart {
+    const { startedAt, timezone } = this.sessionTime.exportState();
+    return { startedAt: Date.parse(startedAt), timezone };
   }
 
   private chatTargetConversation(): { label: string; conversationId: string | undefined } {

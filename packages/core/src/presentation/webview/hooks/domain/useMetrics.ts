@@ -10,7 +10,7 @@ import { usePersistedState } from '../usePersistence';
 import { TextSourceMode } from '@shared/types';
 import { MetricsResultMessage, ActiveFileMessage, ManuscriptGlobsMessage, ChapterGlobsMessage } from '@messages';
 
-export type MetricsTool = 'prose_stats' | 'style_flags' | 'word_frequency';
+export type MetricsTool = 'prose_stats' | 'style_flags' | 'word_frequency' | 'cadence';
 
 export interface MetricsState {
   metricsByTool: Partial<Record<MetricsTool, any>>;

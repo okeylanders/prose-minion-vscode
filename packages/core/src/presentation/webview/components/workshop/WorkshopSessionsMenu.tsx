@@ -11,15 +11,17 @@
  */
 
 import * as React from 'react';
-import { WorkshopSessionSummary } from '@messages';
+import type { WorkshopSessionSaveStatusMessage, WorkshopSessionSummary } from '@messages';
 import { SavedItemsMenu } from '@components/fulltab/SavedItemsMenu';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import { relativeSessionTime } from '@utils/relativeSessionTime';
 
+type SessionSaveStatus = WorkshopSessionSaveStatusMessage['payload']['status'];
+
 interface WorkshopSessionsMenuProps {
   open: boolean;
   activeSessionTitle?: string;
-  saveStatus?: 'saving' | 'saved' | 'error';
+  saveStatus?: SessionSaveStatus;
   sessions: WorkshopSessionSummary[];
   disabled: boolean;
   newSessionDisabled: boolean;
@@ -48,6 +50,10 @@ interface WorkshopSessionsMenuProps {
   onBrowseSessions: () => void;
   /** Opens the Bookmarks screen (ADR 2026-11-05 D8), beside Browse all sessions. */
   onBrowseBookmarks?: () => void;
+  /** The To-dos screen (ADR 2026-12-04 D1); absent, no item. */
+  onBrowseTodos?: () => void;
+  /** The Reactions tab (ADR 2026-12-04 D10), under To-dos; absent, no item. */
+  onBrowseReactions?: () => void;
   /**
    * Opens the project memory manager straight from the menu, under Bookmarks,
    * so a look at saved memories needs no detour through Conversation settings.
@@ -56,7 +62,8 @@ interface WorkshopSessionsMenuProps {
   onOpenSession: (session: WorkshopSessionSummary) => void;
 }
 
-const SAVE_STATUS_TEXT: Readonly<Record<'saving' | 'saved' | 'error', string>> = {
+const SAVE_STATUS_TEXT: Readonly<Record<SessionSaveStatus, string>> = {
+  unsaved: 'Unsaved',
   saving: 'Saving…',
   saved: 'Saved',
   error: 'Save failed'
@@ -90,6 +97,8 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
   onExportSession,
   onBrowseSessions,
   onBrowseBookmarks,
+  onBrowseTodos,
+  onBrowseReactions,
   onBrowseMemory,
   onOpenSession
 }) => {
@@ -101,7 +110,7 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
     <SavedItemsMenu
       open={open}
       label={activeSessionTitle ?? 'Sessions'}
-      status={{ state, text: SAVE_STATUS_TEXT[state] }}
+      status={{ state: state === 'unsaved' ? 'session' : state, text: SAVE_STATUS_TEXT[state] }}
       menuId="pm-ws-sessions-menu"
       menuLabel="Workshop session commands"
       triggerTitle="Session commands and recent Workshop rooms"
@@ -162,6 +171,7 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
         <SavedItemsMenu.Recent
           key={session.sessionId}
           title={session.title}
+          {...(session.description ? { hint: workshopRecentTopicsHint(session.description.topics.text) } : {})}
           meta={<>{workshopPersonaLabel(session.hostPersonaId)} ·{' '}{relativeSessionTime(session.updatedAt)}</>}
           disabled={disabled}
           onSelect={() => onOpenSession(session)}
@@ -179,6 +189,16 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
           Bookmarks…
         </SavedItemsMenu.Item>
       )}
+      {onBrowseTodos && (
+        <SavedItemsMenu.Item icon="list" onSelect={onBrowseTodos}>
+          To-dos…
+        </SavedItemsMenu.Item>
+      )}
+      {onBrowseReactions && (
+        <SavedItemsMenu.Item icon="sparkle" onSelect={onBrowseReactions}>
+          Reactions…
+        </SavedItemsMenu.Item>
+      )}
       {onBrowseMemory && (
         <SavedItemsMenu.Item icon="book" onSelect={onBrowseMemory}>
           Memory…
@@ -187,3 +207,9 @@ export const WorkshopSessionsMenu: React.FC<WorkshopSessionsMenuProps> = ({
     </SavedItemsMenu>
   );
 };
+
+/** A Recent item's tooltip: the session's topics, cut at 200 characters (design "The sessions menu"). */
+export function workshopRecentTopicsHint(topics: string): string {
+  const line = topics.replace(/\s+/g, ' ').trim();
+  return line.length <= 200 ? line : `${line.slice(0, 199)}…`;
+}

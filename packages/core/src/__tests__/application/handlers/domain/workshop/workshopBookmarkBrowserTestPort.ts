@@ -6,7 +6,7 @@
  */
 
 import type { WorkshopBookmarkBrowserPort } from '@handlers/domain/workshop/WorkshopBookmarkBrowserHandler';
-import type { WorkshopMemoryDraftPorts } from '@handlers/domain/workshop/WorkshopMemoryDraftHandler';
+import type { WorkshopHelperPorts } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopSelectedTextSnapshotsPort } from '@handlers/domain/workshop/WorkshopSelectedTextHandler';
 
 export function unusedBookmarkBrowser(): WorkshopBookmarkBrowserPort {
@@ -20,15 +20,18 @@ export function unusedBookmarkBrowser(): WorkshopBookmarkBrowserPort {
   } as unknown as WorkshopBookmarkBrowserPort;
 }
 
-/** The helper's memory drafts for harnesses that never ask for one: drafting is off, and the helper refuses if reached. */
-export function unusedMemoryDrafts(): WorkshopMemoryDraftPorts {
+/** The helper for harnesses that never ask it: drafting and Try again's correction are off, and the helper refuses if reached. */
+export function unusedMemoryDrafts(): WorkshopHelperPorts {
   return {
     helper: {
       run: jest.fn(() => {
-        throw new Error('the helper\'s memory draft was not expected in this test');
-      })
+        throw new Error('the helper was not expected in this test');
+      }) as WorkshopHelperPorts['helper']['run']
     },
-    settings: { get: jest.fn(() => false) as WorkshopMemoryDraftPorts['settings']['get'] }
+    settings: {
+      get: jest.fn((_section: string, key: string) => (key === 'workshop.toolCallRepair' ? 'off' : false)) as WorkshopHelperPorts['settings']['get'],
+      levelOf: jest.fn(() => 'default' as const)
+    }
   };
 }
 

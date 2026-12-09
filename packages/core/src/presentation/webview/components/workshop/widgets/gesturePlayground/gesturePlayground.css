@@ -425,6 +425,7 @@
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-content .markdown-content h2 {
   font-size: 14px;
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle,
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share {
   display: flex;
   align-items: flex-start;
@@ -437,24 +438,82 @@
   color: var(--pm-text-2);
   cursor: pointer;
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle input,
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share input {
   flex: none;
   margin-top: 2px;
   accent-color: var(--pm-accent);
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle span,
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share span {
   display: grid;
   gap: 2px;
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle b,
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share b {
   font-size: 11.5px;
   font-weight: 650;
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle small,
 [data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share small {
   color: var(--pm-faint);
   font-size: 10.5px;
   line-height: 1.45;
 }
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle {
+  margin-top: 15px;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle input {
+  margin: 2px 0 0;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle > span {
+  min-width: 0;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle small {
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle:has(input:disabled) {
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle:has(input:disabled) b {
+  color: var(--pm-muted);
+}
+/* The button, or the progress panel, sits closer to its toggle. */
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-gen,
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-progress {
+  margin-top: 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle + .pm-ws-gesture-generation-actions {
+  margin-top: -3px;
+}
+/* The one line under the buttons when a menu-only result is on screen and
+   the toggle is on. */
+[data-pm-surface="workshop"] .pm-ws-gesture-seam-left {
+  text-align: left;
+}
+
+/* "Include the full Gesture Dictionary for the room", unavailable. The row
+   stays, the checkbox stays focusable, and the reason stays readable. */
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable input {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable b {
+  color: var(--pm-dim);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share-unavailable small {
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-toggle input:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-gesture-dictionary-share input:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+
 [data-pm-surface="workshop"] .pm-ws-gesture-mgh {
   display: flex;
   align-items: center;
@@ -571,4 +630,15 @@
   font-size: 10.5px;
   color: var(--pm-accent-hi);
   white-space: nowrap;
+}
+
+
+@media (max-width: 520px) {
+  [data-pm-surface="workshop"] .pm-ws-gesture-foot {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  [data-pm-surface="workshop"] .pm-ws-gesture-model {
+    flex-basis: 100%;
+  }
 }

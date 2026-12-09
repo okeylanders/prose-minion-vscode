@@ -375,6 +375,16 @@ it." This supersedes the bookmark half of the bullet above and the first
   was held.
 - **At the room's first turn** the control and the notice go.
 
+### Amendment 2026-12-03 — finding a message in the open room
+
+The writer can use Ctrl+F, or ⌘F on macOS, while the Workshop has focus. A find bar at the thread's top offers a query, a result count, previous and next controls, Enter and Shift+Enter. Escape closes it and restores focus. The query, results and current position belong to this open view and are transient.
+
+The host searches the full ledger after queued room replacements settle. This is a read route following D4. The request and answer both name the room revision and a webview-created request ID. A changed room or superseding query discards the old result. The route writes nothing. Logs report counts and outcomes only.
+
+One pure text projection sets the search boundary for this feature and persona room search. It follows the transcript's inclusion rules for the message bodies the writer and personas see. A split reply remains one turn, with its parts in reading order. Card bodies, attachments and host-only frames supply no searchable text. Substring matching uses the shared case- and accent-folding rules. The host sends only matching turn IDs, in thread order, and their occurrence counts. The query and maximum returned turns are bounded in PROMPT_BUDGETS; the initial limits are 200 characters and 200 matching turns. The count indicates when further matching turns were omitted.
+
+Moving to a match uses the Workshop's wrapped jump, cancelling any earlier jump already in flight. A drawn turn scrolls into view. An older turn loads through the existing page walk, with the existing three-page limit and read-only reader fallback. Matches in drawn message text are marked, and the current match is visibly distinct. This adds a use of the D6 jump without changing how ordinary turn links open.
+
 ### Item A: out of scope
 
 - Jumping to a to-do source's page in the thread. (A bookmark's: see the

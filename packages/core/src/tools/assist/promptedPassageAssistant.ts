@@ -1,3 +1,5 @@
+import type { AssistantExcerptSource } from '@messages';
+import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { LogSink } from '@/platform';
 import { PromptLoader } from '../shared/prompts';
 import {
@@ -13,7 +15,9 @@ import { AGENT_RUN_POLICIES } from '@orchestration/AgentRunPolicies';
 export interface PassageAssistantInput {
   readonly text: string;
   readonly contextText?: string;
-  readonly sourceFileUri?: string;
+  readonly excerptSource?: Omit<AssistantExcerptSource, 'uri'>;
+  /** Host-built sections placed after the passage, each under its own heading (for example, host measurements). */
+  readonly supplements?: readonly { readonly heading: string; readonly body: string }[];
 }
 
 export interface PassageAssistantOptions<Focus extends string> {
@@ -157,8 +161,12 @@ export class PromptedPassageAssistant {
       '```',
       ''
     ];
-    if (input.sourceFileUri) {
-      lines.push(`Source File: ${input.sourceFileUri}`, '');
+    const displayPath = assistantSourceDisplayPath(input.excerptSource?.displayPath);
+    if (displayPath) {
+      lines.push(`Source File: ${displayPath}`, '');
+    }
+    for (const supplement of input.supplements ?? []) {
+      lines.push(`### ${supplement.heading}`, supplement.body, '');
     }
     if (input.contextText?.trim()) {
       lines.push(`### ${profile.contextHeading}`, input.contextText.trim(), '');

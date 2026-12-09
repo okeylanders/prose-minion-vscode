@@ -23,6 +23,7 @@ function closedPanelRig() {
   const holdPlan = { on: false };
   const ports: WorkshopPassageSearchPorts = {
     engine: {
+      planRetry: jest.fn(),
       plan: jest.fn(async () => (holdPlan.on
         ? new Promise((resolve) => { late.plan = (plan) => resolve({ kind: 'planned', plan }); })
         : { kind: 'planned', plan: planOf('key-1') })) as never,

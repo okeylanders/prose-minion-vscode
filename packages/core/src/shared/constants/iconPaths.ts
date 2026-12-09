@@ -12,7 +12,7 @@ export type IconName =
   | 'clipboard' | 'save' | 'copy' | 'send' | 'sparkle' | 'plus' | 'check'
   | 'x' | 'bolt' | 'grid' | 'refresh' | 'pin' | 'doc' | 'panelRight' | 'cards'
   | 'dialogue' | 'pen' | 'hand' | 'repeat' | 'branch' | 'scale' | 'move'
-  | 'stamp' | 'palette' | 'link' | 'share' | 'sprout' | 'eye' | 'target' | 'list' | 'wave'
+  | 'stamp' | 'palette' | 'link' | 'share' | 'external' | 'sprout' | 'eye' | 'target' | 'list' | 'wave'
   | 'stop' | 'person' | 'trash' | 'alert' | 'info'
   | 'orbit' | 'sliders' | 'cap' | 'history' | 'clock' | 'bookmark' | 'chip'
   | 'archive' | 'circleSlash';
@@ -54,6 +54,8 @@ export const ICON_PATHS: Record<IconName, string> = {
   palette: '<circle cx="13.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r="1.3" fill="currentColor" stroke="none"/><path d="M12 2C6.5 2 2 6 2 11c0 4.4 3.6 8 8 8 1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.3c3.1 0 5.7-2.5 5.7-5.7C21 5.5 17 2 12 2z"/>',
   link: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/>',
   share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
+  // An arrow leaving a box: opens somewhere else (a saved session in a new tab; ADR 2026-12-04 D13).
+  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   sprout: '<path d="M7 20h10M12 20v-9"/><path d="M12 11c0-3-2-5-5-5-1 0-2 .3-2 .3S5 9 5 11c2.8 0 5-1.3 7 0zM12 11c0-2.5 2-4.5 4.5-4.5 1 0 1.8.3 1.8.3S18 9 18 11c-2.4 0-4.4-1-6 0z"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',

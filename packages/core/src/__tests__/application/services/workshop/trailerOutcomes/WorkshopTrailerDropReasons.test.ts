@@ -10,6 +10,7 @@
 
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
 import {
+  WORKSHOP_GO_TO_DROP_REASONS,
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
   WORKSHOP_MEMORY_TRAILER_DROP_REASONS,
   WORKSHOP_TODO_TRAILER_DROP_REASONS,
@@ -24,6 +25,7 @@ import {
 import { WORKSHOP_TRAILER_DROP_REASON_WORDS, workshopTrailerOutcomeLines } from '@shared/constants/workshopTrailerOutcomeWords';
 import {
   workshopFileEditTrailerDropReason,
+  workshopHighlightFrameReason,
   workshopMemoryTrailerDropReason,
   workshopTrailerDropReason
 } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerDropReasons';
@@ -180,8 +182,22 @@ describe('each recorded reason has one phrase (D14)', () => {
     ...WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
     ...WORKSHOP_TODO_TRAILER_DROP_REASONS,
     ...WORKSHOP_LOCATIONS_TRAILER_DROP_REASONS,
-    ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS
+    ...WORKSHOP_PASSAGE_SEARCH_TRAILER_DROP_REASONS,
+    ...WORKSHOP_GO_TO_DROP_REASONS
   ])];
+
+  it.each([
+    ['no-target', 'no file was named and the current excerpt has no source file'],
+    ['file-not-found', 'the named file is outside the configured group or could not be found'],
+    ['file-ambiguous', 'the named file matches more than one configured file'],
+    ['file-unverified', 'the configured file could not be verified']
+  ] as const)('renders the fixed words for the highlight frame reason %s', (code, phrase) => {
+    const reason = workshopHighlightFrameReason(code);
+    expect(reason).toBe(code);
+    expect(workshopTrailerOutcomeLines({
+      highlights: { placed: 0, closed: 0, dropped: [], rejected: [{ reason, count: 1 }] }
+    })).toEqual([`Your last reply's highlights: 0 placed, 1 set rejected (${phrase}).`]);
+  });
 
   it('the phrase table covers exactly the reasons, with no empty phrase and no two alike', () => {
     expect(Object.keys(WORKSHOP_TRAILER_DROP_REASON_WORDS).sort()).toEqual([...reasons].sort());

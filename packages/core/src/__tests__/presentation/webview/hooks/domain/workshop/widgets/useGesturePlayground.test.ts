@@ -3,8 +3,9 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
+import { usePersistence } from '@hooks/usePersistence';
 import { useGesturePlayground } from '@hooks/domain/workshop/widgets/useGesturePlayground';
-import { MessageType, WorkshopWidgetActionResultMessage } from '@messages';
+import { MessageType, WorkshopWidgetActionResultMessage, type WorkshopGesturePlaygroundMenuResultPayload } from '@messages';
 import { createMockVSCode } from '@/__tests__/mocks/vscode';
 
 jest.mock('@hooks/useVSCodeApi');
@@ -19,6 +20,41 @@ describe('useGesturePlayground', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.clearAllMocks();
+  });
+
+  it('restores the window preference independently of the displayed result and other windows', () => {
+    const windowApi = createMockVSCode();
+    windowApi.setState.mockImplementation(state => windowApi.getState.mockReturnValue(state));
+    (useVSCodeApi as jest.Mock).mockReturnValue(windowApi);
+    const usePersistedPlayground = () => {
+      const playground = useGesturePlayground();
+      usePersistence(playground.persistedState);
+      return playground;
+    };
+    const room = renderHook(usePersistedPlayground);
+    expect(room.result.current.writeDictionaryFirst).toBe(true);
+    const menu: WorkshopGesturePlaygroundMenuResultPayload = {
+      widgetId: 'gesture-playground', token: 'menu-only', mode: 'full', ok: true, dictionaryMarkdown: '',
+      menu: [{ heading: 'Listen', options: ['Hear the boat come in.'] }]
+    };
+    act(() => room.result.current.handleWidgetMenuResult({
+      type: MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT, source: 'extension.workshop',
+      payload: menu, timestamp: 1
+    }));
+    act(() => room.result.current.setWriteDictionaryFirst(false));
+    expect(room.result.current.widgetMenuResult).toEqual(menu);
+    expect(windowApi.getState()).toEqual({ writeDictionaryFirst: false });
+    expect(windowApi.postMessage).not.toHaveBeenCalled();
+    room.unmount();
+
+    const restored = renderHook(usePersistedPlayground);
+    expect(restored.result.current.writeDictionaryFirst).toBe(false);
+    expect(restored.result.current.widgetMenuResult).toBeNull();
+    restored.unmount();
+
+    (useVSCodeApi as jest.Mock).mockReturnValue(createMockVSCode());
+    const other = renderHook(usePersistedPlayground);
+    expect(other.result.current.writeDictionaryFirst).toBe(true);
   });
 
   it('owns Gesture commit acknowledgements until the modal consumes them', () => {

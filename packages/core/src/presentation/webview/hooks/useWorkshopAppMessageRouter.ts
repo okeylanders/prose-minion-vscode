@@ -6,13 +6,16 @@
  * Workshop's own messages on top of it.
  */
 
+import type { UseWorkshopSessionDraftReturn } from '@hooks/domain/workshop/useWorkshopSessionDraft';
 import { MessageType } from '@messages';
 import type {
+  WorkshopRevealTurnMessage,
   CopyResultSuccessMessage,
   ErrorMessage,
   SaveResultSuccessMessage,
   StatusMessage
 } from '@messages';
+import type { useWorkshopRoomSearchView } from '@hooks/domain/workshop/useWorkshopRoomSearchView';
 import type { UseStartupNoticeReturn } from '@hooks/domain/useStartupNotice';
 import {
   buildFullTabChromeRoutes,
@@ -27,6 +30,9 @@ import type { UseWorkshopReadInReturn } from '@hooks/domain/workshop/useWorkshop
 import type { UseWorkshopBookmarksReturn } from '@hooks/domain/workshop/useWorkshopBookmarks';
 import type { UseWorkshopReactionsReturn } from '@hooks/domain/workshop/useWorkshopReactions';
 import type { UseWorkshopBookmarkBrowserReturn } from '@hooks/domain/workshop/useWorkshopBookmarkBrowser';
+import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
+import type { UseWorkshopReactionBrowserReturn } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
+import type { UseWorkshopSavedScreenRevealReturn } from '@hooks/domain/workshop/useWorkshopSavedScreenReveal';
 import type {
   UseWorkshopExcerptVerifyReturn
 } from '@hooks/domain/useWorkshopExcerptVerify';
@@ -76,11 +82,14 @@ import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
+import type { useWorkshopFind } from '@hooks/domain/workshop/useWorkshopFind';
 import type { UseWorkshopEarlierTurnsReturn } from '@hooks/domain/workshop/useWorkshopEarlierTurns';
+import type { UseWorkshopSearchedReturn } from '@hooks/domain/workshop/useWorkshopSearched';
 
 export interface WorkshopAppMessageRouterDeps {
   workshopRoom: UseWorkshopRoomReturn;
   workshopSessions: UseWorkshopSessionsReturn;
+  sessionDraft: UseWorkshopSessionDraftReturn;
   /** The Read in reader's file content (Wayfinding Slice 2). */
   sentAttachments: Pick<ReturnType<typeof useWorkshopSentAttachments>, 'receive'>;
   readIn: UseWorkshopReadInReturn;
@@ -95,6 +104,13 @@ export interface WorkshopAppMessageRouterDeps {
     UseWorkshopBookmarkBrowserReturn,
     'handleSessionState' | 'handleBookmarkPage' | 'handleLiveBookmarks' | 'handleSavedTurnPreview'
   >;
+  /** The To-dos screen's answers, and a turn another tab's screen asked this tab to show (ADR 2026-12-04 D3–D6); absent reads as none. */
+  todoBrowser?: Pick<UseWorkshopTodoBrowserReturn, 'handleSessionState' | 'handleTodoPage' | 'handleTodoScreenResult'>;
+  revealTurn?: (turnId: string, part?: number) => void;
+  /** The Reactions tab's answers (ADR 2026-12-04 D10); absent reads as none. */
+  reactionBrowser?: Pick<UseWorkshopReactionBrowserReturn, 'handleSessionState' | 'handleReactionPage' | 'handleLiveReactions'>;
+  /** Whether another tab showed a saved session's message for the saved-item screen (D6); absent reads as none. */
+  savedScreenReveal?: Pick<UseWorkshopSavedScreenRevealReturn, 'handleRevealResult'>;
   /** Project memory's write answers and the sheet's reads (Project Memory Slice 3). */
   projectMemory: Pick<UseWorkshopProjectMemoryReturn, 'handleWriteResult' | 'handleEditData' | 'handleEstimateResult' | 'handleTurnPreview' | 'handleMemoryDraftResult' | 'handleMemoryDraftsSetting'>;
   /** The Memory tab's listing and the manager's answers (Project Memory Slice 4b). */
@@ -109,7 +125,11 @@ export interface WorkshopAppMessageRouterDeps {
   /** A pressed edit offer's answer (Reply Edit Actions Slice 3); absent reads as none. */
   editOffers?: Pick<UseWorkshopEditOffersReturn, 'handleResult' | 'noteSessionState'>;
   /** A long room's earlier turns (ADR 2026-11-17 D5); absent reads as none. */
+  roomSearch?: Pick<ReturnType<typeof useWorkshopRoomSearchView>, 'handleSessionState' | 'handleTurn' | 'handleAcknowledged' | 'handleStreamStarted' | 'handleStreamComplete'>;
+  find?: Pick<ReturnType<typeof useWorkshopFind>, 'handleResult' | 'handleRoomRevision'>;
   earlierTurns?: Pick<UseWorkshopEarlierTurnsReturn, 'handleEarlierTurns' | 'handleSessionState'>;
+  /** The Searched well's rows (ADR 2026-11-03 D11); absent reads as none. */
+  searched?: Pick<UseWorkshopSearchedReturn, 'handleSessionState'>;
   widgetHost: UseWorkshopWidgetHostReturn;
   gesturePlayground: UseGesturePlaygroundReturn;
   lexicalGravity: UseLexicalGravityReturn;
@@ -141,6 +161,7 @@ export function buildWorkshopAppMessageRoutes(
   const {
     workshopRoom,
     workshopSessions,
+    sessionDraft,
     highlightPrompts,
     pastedText,
     sentAttachments,
@@ -148,6 +169,10 @@ export function buildWorkshopAppMessageRoutes(
     bookmarks,
     reactions,
     bookmarkBrowser,
+    todoBrowser,
+    revealTurn,
+    reactionBrowser,
+    savedScreenReveal,
     projectMemory,
     memoryManager,
     memorySuggestions,
@@ -155,6 +180,9 @@ export function buildWorkshopAppMessageRoutes(
     fileEdits,
     editOffers,
     earlierTurns,
+    searched,
+    find,
+    roomSearch,
     widgetHost,
     gesturePlayground,
     lexicalGravity,
@@ -179,25 +207,35 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SESSION_STATE]: (message) => {
       highlightPrompts.handleSessionState(message);
       pastedText?.handleSessionState(message);
+      roomSearch?.handleSessionState(message);
       workshopRoom.handleSessionState(message);
       bookmarks.handleSessionState(message);
       reactions.handleSessionState(message);
       bookmarkBrowser.handleSessionState(message);
+      todoBrowser?.handleSessionState(message);
+      reactionBrowser?.handleSessionState(message);
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
       editOffers?.noteSessionState();
+      find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);
+      searched?.handleSessionState(message);
     },
     [MessageType.WORKSHOP_TURN]: (message) => {
+      roomSearch?.handleTurn(message);
       workshopRoom.handleTurn(message);
       reactions.noteLiveTurn(message);
     },
-    [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: workshopRoom.handleSendAcknowledged,
+    [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: message => {
+      roomSearch?.handleAcknowledged(message);
+      workshopRoom.handleSendAcknowledged(message);
+    },
     [MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED]:
       workshopRoom.handleComposerDraftRestored,
     [MessageType.WORKSHOP_SESSIONS_DATA]: workshopSessions.handleSessionsData,
     [MessageType.WORKSHOP_SESSION_ACTION_RESULT]: workshopSessions.handleSessionActionResult,
+    [MessageType.WORKSHOP_SESSION_DRAFT_RESULT]: sessionDraft.handleDraftResult,
     [MessageType.WORKSHOP_SESSION_CONTEXT_SCAN]: workshopSessions.handleSessionContextScan,
     [MessageType.WORKSHOP_SESSION_SAVE_STATUS]: workshopSessions.handleSessionSaveStatus,
     [MessageType.WORKSHOP_SESSION_RECOVERY_NOTICE]:
@@ -211,6 +249,7 @@ export function buildWorkshopAppMessageRoutes(
         handleShowVsTellPassage: showVsTellAuthoring.handlePassageSelection
       });
     },
+    [MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT]: workshopRoom.handleRemoveAllContextResult,
     [MessageType.WORKSHOP_CONTEXT_CATALOG]: workshopRoom.handleContextCatalog,
     [MessageType.WORKSHOP_CONTEXT_ATTACHMENT_CONTENT]: workshopRoom.handleContextAttachmentContent,
     [MessageType.WORKSHOP_MESSAGE_TEXT_RESULT]: (message) => pastedText?.handleResult(message),
@@ -225,6 +264,16 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_BOOKMARK_PAGE]: bookmarkBrowser.handleBookmarkPage,
     [MessageType.WORKSHOP_LIVE_BOOKMARKS]: bookmarkBrowser.handleLiveBookmarks,
     [MessageType.WORKSHOP_SAVED_TURN_PREVIEW]: bookmarkBrowser.handleSavedTurnPreview,
+    ...(todoBrowser ? {
+      [MessageType.WORKSHOP_TODO_PAGE]: todoBrowser.handleTodoPage,
+      [MessageType.WORKSHOP_TODO_SCREEN_RESULT]: todoBrowser.handleTodoScreenResult
+    } : {}),
+    ...(reactionBrowser ? {
+      [MessageType.WORKSHOP_REACTION_PAGE]: reactionBrowser.handleReactionPage,
+      [MessageType.WORKSHOP_LIVE_REACTIONS]: reactionBrowser.handleLiveReactions
+    } : {}),
+    ...(savedScreenReveal ? { [MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT]: savedScreenReveal.handleRevealResult } : {}),
+    ...(revealTurn ? { [MessageType.WORKSHOP_REVEAL_TURN]: (message: WorkshopRevealTurnMessage) => revealTurn(message.payload.turnId, message.payload.part) } : {}),
     // Slice 3's answers reach both hooks; each takes only its own requests.
     [MessageType.WORKSHOP_MEMORY_WRITE_RESULT]: (message) => {
       projectMemory.handleWriteResult(message);
@@ -242,10 +291,11 @@ export function buildWorkshopAppMessageRoutes(
       [MessageType.WORKSHOP_FILE_EDIT_PREVIEW_RESULT]: fileEdits.handlePreviewResult
     } : {}),
     ...(editOffers ? { [MessageType.WORKSHOP_EDIT_OFFER_RESULT]: editOffers.handleResult } : {}),
+    ...(find ? { [MessageType.WORKSHOP_FIND_IN_CHAT_RESULT]: find.handleResult } : {}),
     ...(earlierTurns ? { [MessageType.WORKSHOP_EARLIER_TURNS]: earlierTurns.handleEarlierTurns } : {}),
     [MessageType.WORKSHOP_MEMORY_ESTIMATE_RESULT]: projectMemory.handleEstimateResult,
     [MessageType.WORKSHOP_MEMORY_DRAFT_RESULT]: projectMemory.handleMemoryDraftResult,
-    [MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING]: projectMemory.handleMemoryDraftsSetting,
+    [MessageType.WORKSHOP_HELPER_DRAFTS_SETTING]: projectMemory.handleMemoryDraftsSetting,
     ...(memoryManager.noteListSizeSetting ? { [MessageType.WORKSHOP_MEMORY_LIST_SIZE_SETTING]: memoryManager.noteListSizeSetting } : {}),
     [MessageType.WORKSHOP_CONTEXT_SEARCH_RESULTS]: workshopRoom.handleContextSearchResults,
     [MessageType.WORKSHOP_GESTURE_PLAYGROUND_MENU_RESULT]:
@@ -291,9 +341,15 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SELECTED_TEXT_OFFERED]: selectedText.handleSelectedTextOffered,
     [MessageType.WORKSHOP_SELECTED_TEXT_STAGED]: selectedText.handleSelectedTextStaged,
     [MessageType.WORKSHOP_SELECTED_TEXT_CURRENT]: selectedText.handleSelectedTextCurrent,
-    [MessageType.STREAM_STARTED]: workshopRoom.handleStreamStarted,
+    [MessageType.STREAM_STARTED]: message => {
+      roomSearch?.handleStreamStarted(message);
+      workshopRoom.handleStreamStarted(message);
+    },
     [MessageType.STREAM_CHUNK]: workshopRoom.handleStreamChunk,
-    [MessageType.STREAM_COMPLETE]: workshopRoom.handleStreamComplete,
+    [MessageType.STREAM_COMPLETE]: message => {
+      roomSearch?.handleStreamComplete(message);
+      workshopRoom.handleStreamComplete(message);
+    },
     [MessageType.STATUS]: handleStatusMessage,
     [MessageType.ERROR]: handleErrorMessage,
     [MessageType.STARTUP_NOTICE_DATA]: startupNotice.handleStartupNoticeData,

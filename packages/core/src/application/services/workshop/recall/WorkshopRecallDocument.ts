@@ -24,6 +24,7 @@
  * Pure: the caller supplies an already-decoded session.
  */
 
+import { workshopRecallReactedMessages, type WorkshopRecallReactedMessage } from '@/application/services/workshop/recall/WorkshopRecallReactions';
 import { normalizeWorkshopText as normalizeWorkshopRecallText } from '@/application/services/workshop/WorkshopTextSearch';
 export { normalizeWorkshopText as normalizeWorkshopRecallText, workshopWords as workshopRecallWords, type WorkshopWord as WorkshopRecallWord } from '@/application/services/workshop/WorkshopTextSearch';
 import { isWorkshopBookmarkableTurn } from '@shared/constants/workshopBookmarks';
@@ -63,6 +64,8 @@ export interface WorkshopRecallHeader {
   readonly excerptLabel?: string;
   /** Labels only: attachment bodies never leave the session. */
   readonly contextLabels: readonly string[];
+  /** Topics discussed (ADR 2026-12-04 D6), searched as a session label. */
+  readonly topics?: string;
   /** Ledger length: the last position "turn N" can name. */
   readonly turnCount: number;
   /** The excerpt version the session ended on; a to-do promoted on another is stale. */
@@ -135,6 +138,8 @@ export interface WorkshopRecallDocument {
   readonly todos: readonly WorkshopRecallTodo[];
   /** The writer's bookmarks, in thread order. */
   readonly bookmarks: readonly WorkshopRecallBookmark[];
+  /** Reacted messages, one per message or part, in thread order (ADR 2026-12-04 D11). */
+  readonly reactions: readonly WorkshopRecallReactedMessage[];
   /**
    * An upper bound on the text this document retains, in UTF-16 code units
    * (cache bounding): every string it holds, citation URLs and labels
@@ -159,10 +164,13 @@ export function buildWorkshopRecallDocument(
   });
   const todos = session.workshop.todos.map((todo) => recallTodo(todo, positions, header.excerptVersion));
   const bookmarks = workshopRecallBookmarks(session.workshop.turns, session.workshop.bookmarks ?? []);
+  const reactions = workshopRecallReactedMessages(
+    session.workshop.turns, session.workshop.reactions ?? [], session.workshop.participants.host.personaId
+  );
   // Serializing counts every retained string, including fields added later;
   // its quotes and keys only make the bound more conservative.
-  const characters = JSON.stringify({ header, entries, todos, bookmarks }).length;
-  return { header, updatedAt: session.updatedAt, entries, todos, bookmarks, characters };
+  const characters = JSON.stringify({ header, entries, todos, bookmarks, reactions }).length;
+  return { header, updatedAt: session.updatedAt, entries, todos, bookmarks, reactions, characters };
 }
 
 /** Copies only what the writer sees in the sidebar, field by field (D5). */
@@ -256,6 +264,7 @@ function buildHeader(session: WorkshopPersistedSessionV2): WorkshopRecallHeader 
     ...(scope !== undefined ? { scope } : {}),
     ...(summary.excerptLabel ? { excerptLabel: summary.excerptLabel } : {}),
     contextLabels: workshop.contextAttachments.map((attachment) => attachment.label),
+    ...(session.description ? { topics: session.description.topics.text } : {}),
     turnCount: workshop.turns.length,
     excerptVersion: workshop.revisions.excerpt,
     openTodos: workshop.todos.filter((todo) => todo.status === 'open').length,

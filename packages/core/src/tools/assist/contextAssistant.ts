@@ -10,15 +10,24 @@ import { PromptLoader } from '../shared/prompts';
 import { ContextPathGroup } from '@shared/types';
 import { DEFAULT_CONTEXT_GROUPS } from '@/domain/models/ContextGeneration';
 import { TokenUsage } from '@shared/types';
+import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
+
+const SOURCE_UNAVAILABLE = {
+  'invalid-file-uri': 'the source does not identify a local file',
+  'outside-workspace': 'the source is outside the open workspace folders',
+  'unverified-file': 'the source could not be verified as a regular workspace file',
+  'too-large': 'the file exceeds the source-document byte limit',
+  'read-failed': 'the workspace file could not be opened'
+} as const;
 
 export interface ContextAssistantInput {
   excerpt: string;
   existingContext?: string;
-  sourceFileUri?: string;
+  sourceDisplayPath?: string;
   /** Full or pre-bounded source document; the caller owns the word cap. */
   sourceContent?: string;
   /** Why a configured source file could not be read — distinct from "no source". */
-  sourceUnavailableReason?: string;
+  sourceUnavailableReason?: keyof typeof SOURCE_UNAVAILABLE;
   requestedGroups?: ContextPathGroup[];
 }
 
@@ -56,7 +65,7 @@ export class ContextAssistant {
     const userMessage = this.buildUserMessage({
       excerpt: input.excerpt,
       existingContext: input.existingContext,
-      sourceFileUri: input.sourceFileUri,
+      sourceDisplayPath: assistantSourceDisplayPath(input.sourceDisplayPath),
       sourceContent: input.sourceContent,
       sourceUnavailableReason: input.sourceUnavailableReason,
       groups
@@ -102,12 +111,12 @@ export class ContextAssistant {
   private buildUserMessage(args: {
     excerpt: string;
     existingContext?: string;
-    sourceFileUri?: string;
+    sourceDisplayPath?: string;
     sourceContent?: string;
-    sourceUnavailableReason?: string;
+    sourceUnavailableReason?: keyof typeof SOURCE_UNAVAILABLE;
     groups: ContextPathGroup[];
   }): string {
-    const { excerpt, existingContext, sourceFileUri, sourceContent, sourceUnavailableReason, groups } = args;
+    const { excerpt, existingContext, sourceDisplayPath, sourceContent, sourceUnavailableReason, groups } = args;
     const lines: string[] = [];
 
     lines.push('# Excerpt');
@@ -122,20 +131,20 @@ export class ContextAssistant {
       lines.push('No extra context was supplied by the user.', '');
     }
 
-    if (sourceFileUri) {
+    if (sourceDisplayPath) {
       lines.push('## Excerpt Source');
-      lines.push(`The excerpt comes from: ${sourceFileUri}`, '');
+      lines.push(`The excerpt comes from: ${sourceDisplayPath}`, '');
     }
 
-    if (sourceContent !== undefined && sourceContent.length > 0) {
+    if (sourceContent !== undefined) {
       lines.push('## Source Document');
       lines.push('```markdown');
       lines.push(sourceContent);
       lines.push('```', '');
-    } else if (sourceFileUri && sourceUnavailableReason) {
+    } else if (sourceUnavailableReason) {
       lines.push('## Source Document');
       lines.push(
-        `The configured source file could not be read (${sourceUnavailableReason}). ` +
+        `The configured source file could not be read (${SOURCE_UNAVAILABLE[sourceUnavailableReason]}). ` +
         'Note this gap in the briefing and continue using the excerpt and other evidence.',
         ''
       );

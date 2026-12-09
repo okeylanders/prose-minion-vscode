@@ -87,6 +87,19 @@ export function aliceResult(instances = 3, overrides: Partial<PassageSearchResul
   };
 }
 
+export function aliceWithMissingRead(): PassageSearchResult {
+  const partial = aliceResult();
+  return {
+    ...partial,
+    calls: callsOf({ answered: 3, failed: 1 }),
+    files: { ...partial.files, planned: [{
+      ...partial.files.planned[0], searched: 'partial', chunks: { planned: 4, admitted: 4, answered: 3 },
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- the closed provider reason.
+      reasons: { 'rate-limited': 1 }
+    }], searched: { full: 0, partial: 1, none: 0 } }
+  };
+}
+
 /** `instances` in the first of `files` chapters, every one read whole in a call of its own: a match among many files searched. */
 export function aliceAcrossFiles(instances: number, files: number): PassageSearchResult {
   const base = aliceResult(instances);
@@ -122,6 +135,7 @@ export function planOf(planKey: string): PassageSearchPlan {
 export interface FakePassageSearch {
   readonly ports: WorkshopPassageSearchPorts;
   readonly plan: jest.Mock;
+  readonly planRetry: jest.Mock;
   readonly run: jest.Mock;
   readonly listGroupFiles: jest.Mock;
   readonly matchPatterns: jest.Mock;
@@ -145,6 +159,7 @@ export function fakePassageSearch(): FakePassageSearch {
     result: aliceResult(),
     hold: false,
     plan: jest.fn(async () => ({ kind: 'planned' as const, plan: planOf(fake.planKey) })),
+    planRetry: jest.fn(async () => ({ kind: 'planned' as const, plan: planOf(fake.planKey) })),
     run: jest.fn(async (_plan: PassageSearchPlan, options?: { signal?: AbortSignal; onProgress?: (progress: PassageSearchProgress) => void }) => {
       report = options?.onProgress;
       if (fake.hold) {
@@ -173,7 +188,7 @@ export function fakePassageSearch(): FakePassageSearch {
     ports: undefined as unknown as WorkshopPassageSearchPorts
   };
   (fake as { ports: WorkshopPassageSearchPorts }).ports = {
-    engine: { plan: fake.plan, run: fake.run },
+    engine: { plan: fake.plan, planRetry: fake.planRetry, run: fake.run },
     listing: { listGroupFiles: fake.listGroupFiles, matchPatterns: fake.matchPatterns },
     reports: { save: fake.save }
   };

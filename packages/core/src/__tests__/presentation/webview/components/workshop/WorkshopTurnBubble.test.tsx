@@ -1189,7 +1189,7 @@ describe('WorkshopTurnBubble Rewind action (ADR 2026-09-30 §4)', () => {
       const action = screen.getByRole('button', { name: /Branch from here/ });
       expect(action.parentElement).toBe(footer);
       expect(action.getAttribute('title'))
-        .toBe('Start a new session that ends with this reply; this one stays as it is');
+        .toBe('Open an unsaved tab ending with this reply');
       fireEvent.click(action);
       expect(onBranch).toHaveBeenCalledWith(hostReply);
     });
@@ -1206,7 +1206,7 @@ describe('WorkshopTurnBubble Rewind action (ADR 2026-09-30 §4)', () => {
       const footer = container.querySelector('.pm-ws-turn-actions-writer')!;
       expect(footer.querySelector('.pm-ws-rewind-action')).not.toBeNull();
       expect(footer.querySelector('.pm-ws-branch-action')?.getAttribute('title'))
-        .toBe('Start a new session from just before this message; its text returns to the composer there');
+        .toBe('Open an unsaved tab before this message and edit its text there');
       fireEvent.click(screen.getByRole('button', { name: /Branch from here/ }));
       expect(onBranch).toHaveBeenCalledWith(writerMessage);
     });
@@ -1236,16 +1236,16 @@ describe('WorkshopTurnBubble Rewind action (ADR 2026-09-30 §4)', () => {
       expect(onBranch).not.toHaveBeenCalled();
     });
 
-    it('pauses with the room-wide reason, including the D7 persistence reason', () => {
+    it('pauses with the room-wide reason during a session change', () => {
       renderBubble(hostReply, {
         branchability: { available: true },
-        branchPausedReason: 'Branch needs an open workspace folder',
+        branchPausedReason: 'Wait for the current session change to finish',
         onBranch: jest.fn()
       });
 
       const action = screen.getByRole('button', { name: /Branch from here/ }) as HTMLButtonElement;
       expect(action.disabled).toBe(true);
-      expect(action.getAttribute('title')).toBe('Branch needs an open workspace folder');
+      expect(action.getAttribute('title')).toBe('Wait for the current session change to finish');
     });
   });
 });

@@ -1,0 +1,267 @@
+/* Four Metrics tools do not fit one row of a narrow sidebar: two rows of two. */
+@media (max-width: 380px) {
+  .pm-seg.pm-metrics-tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
+
+/* The source box: what was read, said in one line. */
+.pm-cad-source-line {
+  margin: 10px 0 0;
+  font: 11.5px var(--pm-mono);
+  color: var(--pm-muted);
+  overflow-wrap: anywhere;
+}
+.pm-cad-source-line b { color: var(--pm-text); font-weight: 600; }
+.pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
+
+/* The free measure and the Listen disclosure share the source they act on. */
+.pm-cad-panel .pm-cad-source-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+.pm-cad-source-actions > .btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pm-cad-source-actions > .btn-secondary[aria-expanded="true"] {
+  border-color: var(--pm-primary);
+}
+.pm-cad-panel .pm-cad-estimate-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pm-border-2);
+  overflow-wrap: anywhere;
+}
+.pm-cad-estimate-panel .pm-cad-confirm-actions {
+  align-items: stretch;
+}
+.pm-cad-confirm-actions > .btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 12px;
+}
+
+/* These tabs navigate results below the source controls. */
+.pm-cad-panel .pm-cad-result-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  margin-bottom: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: transparent;
+}
+.pm-cad-result-tabs > .pm-seg-btn {
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--pm-muted);
+}
+.pm-cad-result-tabs > .pm-seg-btn[aria-selected="true"] {
+  border-bottom-color: var(--vscode-tab-activeBorder, var(--pm-primary));
+  color: var(--pm-text);
+  background: var(--pm-surface);
+  font-weight: 600;
+  box-shadow: none;
+}
+.pm-cad-source :focus-visible,
+.pm-cad-result-tabs > .pm-seg-btn:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder, var(--pm-primary));
+  outline-offset: 2px;
+}
+
+.pm-cad-quiet { padding: 18px 12px; text-align: center; font-size: 12.5px; line-height: 1.5; color: var(--pm-muted); }
+.pm-cad-quiet b { display: block; margin-bottom: 4px; color: var(--pm-text); font-size: 13px; }
+
+/* The measured view. Prose reads as prose, so the words are sans. */
+.result-box.pm-cad-view { padding: 14px; }
+.pm-cad-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pm-cad-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-head p { margin: 3px 0 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }
+
+.pm-cad-note {
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border: 1px dashed var(--pm-border-2);
+  border-radius: var(--pm-r-input);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--pm-text-2);
+}
+.pm-cad-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vscode-textLink-foreground, var(--pm-link));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The key: every mark with its word, and the four overlays as switches. */
+.pm-cad-key { margin-top: 10px; border-top: 1px solid var(--pm-border-soft); padding-top: 8px; }
+.pm-cad-key summary { cursor: pointer; font: 500 10.5px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-key ul { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--pm-text-2); }
+.pm-cad-key li, .pm-cad-key label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pm-cad-key input { margin: 0; accent-color: var(--pm-primary); }
+.pm-cad-key .pm-cad-limits { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--pm-muted); }
+.pm-cad-key .pm-cad-b { height: 14px; }
+
+/* Sentences. */
+.pm-cad-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.pm-cad-s {
+  position: relative;
+  padding: 8px 8px 6px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--pm-r-input) var(--pm-r-input) 0;
+}
+.pm-cad-s + .pm-cad-s { margin-top: 4px; }
+.pm-cad-s-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font: 11px var(--pm-mono); color: var(--pm-muted); }
+/* Keep claim tags beside the ID while native Tab reaches the words first. */
+.pm-cad-s-main > .pm-cad-line { order: 1; flex: 0 0 100%; min-width: 0; margin-top: 3px; }
+.pm-cad-id {
+  min-width: 26px;
+  padding: 1px 5px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 4px;
+  background: var(--pm-surface);
+  color: var(--pm-text);
+  font: 600 11px var(--pm-mono);
+  cursor: pointer;
+}
+.pm-cad-view :focus-visible, .pm-cad-sheet :focus-visible,
+.pm-cad-view [data-cadence-word][aria-current="true"] {
+  outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-ring));
+  outline-offset: 1px;
+}
+.pm-cad-end { display: inline-flex; align-items: center; gap: 4px; }
+.pm-cad-tag { padding: 0 5px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); color: var(--pm-text-2); white-space: nowrap; }
+
+/* A twin pair shares a double rule down its left edge, and each names the other. */
+.pm-cad-s.is-twin { border-left: 3px double var(--pm-text-2); border-radius: 0; }
+.pm-cad-s.is-twin + .pm-cad-s.is-twin { margin-top: 0; }
+
+/* The line: each word stands over its own beats, and words wrap as words. */
+.pm-cad-line { margin: 7px 0 0; font: 14px/1.2 var(--pm-sans); color: var(--pm-text); }
+.pm-cad-w { display: inline-flex; flex-direction: column; align-items: center; margin: 0 0 7px; max-width: 100%; vertical-align: top; }
+.pm-cad-wt { max-width: 100%; overflow-wrap: anywhere; }
+.pm-cad-word { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* Beats. Shape and size carry the meaning; colour only repeats it. */
+.pm-cad-b { display: inline-flex; align-items: stretch; justify-content: center; height: 16px; }
+.pm-cad-b u { display: inline-flex; align-items: center; justify-content: center; min-width: 11px; border-bottom: 2px solid transparent; text-decoration: none; }
+.pm-cad-b i { display: block; box-sizing: border-box; flex: none; }
+.pm-cad-b .b1 { width: 8px; height: 8px; border-radius: 50%; background: var(--pm-text); }
+.pm-cad-b .b2 { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--pm-text); }
+.pm-cad-b .b0 { width: 4px; height: 4px; border-radius: 50%; background: var(--pm-muted); }
+.pm-cad-b .bq { width: 10px; height: 12px; border: 1px dashed var(--pm-text-2); border-radius: 3px; color: var(--pm-text); font: 700 9px/10px var(--pm-mono); font-style: normal; text-align: center; }
+
+/* Unknown stress: the word is dotted, and its beats are question marks. */
+.pm-cad-w.is-unknown .pm-cad-wt { text-decoration: underline dotted; text-underline-offset: 3px; }
+/* From the project's list: a plain underline, and the key says so. */
+.pm-cad-w.is-project .pm-cad-wt { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* A sag: a rule under the run of weak beats, beat by beat. */
+.pm-cad-b u.in-sag { border-bottom-color: var(--pm-text); }
+
+/* A pileup: an undertie between the two words whose consonants meet. */
+.pm-cad-tie { display: inline-block; width: 12px; height: 6px; margin: 13px -0.34em 0; vertical-align: top; border: 1.5px solid var(--pm-text-2); border-top: 0; border-radius: 0 0 8px 8px; box-sizing: border-box; }
+.pm-cad-tie.heavy { border-width: 2.5px; border-color: var(--pm-text); }
+
+/* A breath ends: a short stroke after the last beat before the pause. */
+.pm-cad-w.breath-end .pm-cad-b::after { content: ""; margin: 2px 0 2px 4px; border-right: 1.5px solid var(--pm-muted); }
+/* Breath lengths, drawn to scale, for a sentence with more than one. */
+.pm-cad-breaths { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 2px; }
+.pm-cad-breaths span { min-width: 18px; padding: 1px 0; border: 1px solid var(--pm-border-2); border-radius: 3px; text-align: center; font: 10px var(--pm-mono); color: var(--pm-muted); }
+
+/* The pronunciation sheet, inline under the sentence that holds the word. */
+.pm-cad-sheet { margin: 4px 0 8px; padding: 10px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-card); background: var(--pm-surface); }
+.pm-cad-sheet h4 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-sheet p { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
+.pm-cad-sheet-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--pm-text-2); }
+.pm-cad-step { width: 24px; height: 24px; padding: 0; border: 1px solid var(--pm-border-2); border-radius: 4px; background: var(--pm-inset); color: var(--pm-text); font: 600 13px var(--pm-mono); cursor: pointer; }
+.pm-cad-syl { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-input); background: var(--pm-inset); color: var(--pm-text); font: 12px var(--pm-sans); cursor: pointer; }
+.pm-cad-sheet .pm-ps-actions .btn { padding: 7px 12px; }
+.pm-cad-names { margin: 10px 0 0; border-top: 1px solid var(--pm-border-soft); padding-top: 8px; font-size: 12px; color: var(--pm-text-2); }
+.pm-cad-names summary { cursor: pointer; font: 500 10.5px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-names ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.pm-cad-names li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
+.pm-cad-names li span:first-child { font-weight: 600; color: var(--pm-text); }
+
+.pm-cad-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-cad-w .pm-cad-b { max-width: 100%; height: auto; min-height: 16px; flex-wrap: wrap; }
+.pm-cad-w .pm-cad-b u { height: 16px; }
+.pm-cad-word { overflow-wrap: anywhere; }
+.pm-cad-head p, .pm-cad-note, .pm-cad-details { overflow-wrap: anywhere; }
+.pm-cad-details { margin-top: 6px; padding: 8px; border: 1px solid var(--pm-border-soft); font: 12px/1.45 var(--pm-sans); color: var(--pm-text-2); }
+.pm-cad-details p { margin: 4px 0; }
+.pm-cad-details label { display: block; margin-top: 6px; }
+.pm-cad-details select { max-width: 100%; }
+.pm-cad-details-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pm-cad-key-twin { border-left: 3px double var(--pm-text-2); height: 12px; }
+.pm-cad-key .pm-cad-tie { margin-top: 9px; }
+.pm-cad-key .pm-cad-breaths { margin: 0; }
+
+/* A sentence a claim cites, and the one lit now. */
+.pm-cad-ref { padding: 0 5px; border: 1px solid var(--pm-border-2); border-radius: var(--pm-r-pill); background: none; color: var(--pm-text-2); font: 11px var(--pm-mono); cursor: pointer; white-space: nowrap; }
+.pm-cad-s.is-lit { border-left: 3px solid var(--pm-primary); background: color-mix(in srgb, var(--pm-primary) 11%, transparent); }
+.pm-cad-s.is-lit .pm-cad-id, .pm-cad-claim.is-lit .pm-cad-id { background: var(--pm-primary); border-color: var(--pm-primary); color: var(--pm-primary-text); }
+
+/* Listen. */
+.pm-cad-listen .model-selector { margin: 10px 0 0; }
+.pm-cad-omissions { margin: 4px 0 10px; font: 12px/1.45 var(--pm-sans); color: var(--pm-muted); overflow-wrap: anywhere; }
+.pm-cad-omissions summary { cursor: pointer; color: var(--pm-text); }
+.pm-cad-omissions ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.pm-cad-omissions li + li, .pm-cad-omissions p { margin-top: 4px; }
+.pm-cad-omissions strong { display: block; color: var(--pm-text-2); }
+.pm-cad-report { overflow-wrap: anywhere; }
+.pm-cad-report-section + .pm-cad-report-section { margin-top: 14px; }
+.pm-cad-report-section h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-report-section p { margin: 4px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); white-space: pre-line; }
+.pm-cad-report-sentences { margin-top: 6px; }
+.pm-cad-report-evidence { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 0; margin: 6px 0 0; }
+.pm-cad-report-evidence li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-report + .pm-cad-claims-head { border-top: 1px solid var(--pm-border-2); padding-top: 12px; margin-top: 14px; }
+.pm-cad-finding-number { font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-claims-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.pm-cad-claims-head h3 { margin: 0; font: 600 13px var(--pm-sans); color: var(--pm-text); }
+.pm-cad-claims-head p { margin: 0; font: 11.5px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-claims { margin: 10px 0 0; padding: 0; list-style: none; }
+.pm-cad-claim { padding: 9px 10px; border: 1px solid var(--pm-border); border-left-width: 3px; border-radius: var(--pm-r-input); background: var(--pm-surface); }
+.pm-cad-claim + .pm-cad-claim { margin-top: 8px; }
+/* Stance: the words say it; the mark and the edge repeat it. Solid for serves, dashed for works against. */
+.pm-cad-claim.serves { border-left-style: solid; border-left-color: var(--vscode-testing-iconPassed, var(--pm-green)); }
+.pm-cad-claim.against { border-left-style: dashed; border-left-color: var(--vscode-editorWarning-foreground, var(--pm-amber)); }
+.pm-cad-claim.is-lit { box-shadow: 0 0 0 1px var(--pm-primary); }
+.pm-cad-claim-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.pm-cad-claim-show { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--pm-text); font: 600 12.5px var(--pm-sans); cursor: pointer; text-align: left; }
+.pm-cad-stance-mark { width: 9px; height: 9px; transform: rotate(45deg); box-sizing: border-box; flex: none; }
+.serves .pm-cad-stance-mark { background: var(--vscode-testing-iconPassed, var(--pm-green)); }
+.against .pm-cad-stance-mark { border: 2px solid var(--vscode-editorWarning-foreground, var(--pm-amber)); }
+.pm-cad-chips { display: inline-flex; gap: 4px; }
+.pm-cad-measure { margin: 7px 0 0; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-measure b { color: var(--pm-text-2); font-weight: 600; }
+.pm-cad-claim p.pm-cad-moment, .pm-cad-claim p.pm-cad-reading { margin: 6px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); }
+.pm-cad-moment b { color: var(--pm-text); }
+.pm-cad-reading { color: var(--pm-text) !important; }
+.pm-cad-suggest { margin: 8px 0 0; padding: 7px 9px; border-radius: var(--pm-r-input); background: var(--pm-inset); }
+.pm-cad-suggest > span { font: 500 10px var(--pm-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--pm-dim); }
+.pm-cad-suggest > p { margin: 4px 0 0; font: 12.5px/1.5 var(--pm-sans); color: var(--pm-text-2); }
+.pm-cad-suggest .pm-cad-line { margin-top: 8px; font-size: 13.5px; }
+.pm-cad-suggest .pm-cad-measured { margin: 0; font: 11px var(--pm-mono); color: var(--pm-muted); }
+.pm-cad-filter { margin-top: 10px; }
+.pm-cad-filter .pm-seg-btn { padding: 6px 4px; font-size: 12px; }
+.pm-cad-alert { border-left-color: var(--vscode-editorError-foreground, var(--pm-red)); }
+
+.pm-cad-panel .pm-cad-listen .pm-cad-hint { margin-top: 0; }
+.pm-cad-claim { overflow-wrap: anywhere; }
+.pm-cad-chips { flex-wrap: wrap; }
+.pm-cad-panel .pm-cad-live { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pm-cad-suggest .pm-cad-w { max-width: 100%; }

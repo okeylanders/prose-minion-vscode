@@ -61,6 +61,9 @@ export interface FileSystem {
 
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;
+  /** An optional bounded read. A supporting provider returns the whole file or 'too-large',
+   * never a truncated source. Returning undefined leaves the read to the ordinary provider. */
+  readFileBounded?(path: string, maximumBytes: number): Promise<Uint8Array | 'too-large'> | undefined;
   /** Write bytes, creating parent directories as needed (workspace.fs semantics). */
   writeFile(path: string, data: Uint8Array): Promise<void>;
   /**

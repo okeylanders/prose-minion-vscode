@@ -9,7 +9,7 @@ import { Icon } from '../shared/Icon';
 import { MessageType } from '@messages';
 import { MarkdownRenderer } from '../shared/MarkdownRenderer';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
-import { formatProseStatsAsMarkdown } from '@formatters';
+import { formatProseStatsAsMarkdown, metricsChapterLabel } from '@formatters';
 import { VSCodeAPI } from '../../types/vscode';
 import { UseMetricsReturn } from '@hooks/domain/useMetrics';
 import { TextSourceMode } from '@shared/types';
@@ -71,7 +71,7 @@ export const ProseStatsPanel: React.FC<ProseStatsPanelProps> = ({
         let groups = ['---', '', '## Chapter Details', ''].join('\n') + '\n';
         metricsSrc.perChapterStats.forEach((entry: any) => {
           const s = entry.stats || {};
-          const chapter = (entry.path || '').split(/\\|\//).pop() || entry.path;
+          const chapter = metricsChapterLabel(entry);
 
           const rows: Array<{ label: string; value: any; fmt?: (v: any) => string }> = [
             { label: '📝 Word Count', value: s.wordCount, fmt: (v) => (v ?? '').toLocaleString?.() ?? v },

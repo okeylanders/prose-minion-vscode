@@ -1,10 +1,29 @@
+/** @jest-environment jsdom */
 /**
  * useMetrics Contract Tests
  *
  * Validates Tripartite Interface pattern for metrics operations.
  */
 
-import { MetricsState, MetricsActions, MetricsPersistence } from '@/presentation/webview/hooks/domain/useMetrics';
+import { act, renderHook } from '@testing-library/react';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { useMetrics, MetricsState, MetricsActions, MetricsPersistence } from '@/presentation/webview/hooks/domain/useMetrics';
+
+jest.mock('@hooks/useVSCodeApi');
+
+it('keeps saved tool results and the shared scope when Cadence is selected', () => {
+  const vscode = createMockVSCode();
+  const saved = {
+    metricsResultsByTool: { word_frequency: { totalWords: 74 } },
+    metricsActiveTool: 'word_frequency', metricsSourceMode: 'chapters', metricsPathText: 'draft/**'
+  };
+  vscode.getState.mockReturnValue(saved);
+  (useVSCodeApi as jest.Mock).mockReturnValue(vscode);
+  const { result } = renderHook(useMetrics);
+  act(() => result.current.setActiveTool('cadence'));
+  expect(result.current.persistedState).toEqual({ ...saved, metricsActiveTool: 'cadence' });
+});
 
 describe('useMetrics - Type Contracts', () => {
   describe('Tripartite Interface Pattern', () => {

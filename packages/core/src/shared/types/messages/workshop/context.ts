@@ -158,6 +158,23 @@ export interface WorkshopRefreshContextFilesMessage extends MessageEnvelope<Reco
   type: MessageType.WORKSHOP_REFRESH_CONTEXT_FILES;
 }
 
+export interface WorkshopRemoveAllContextAttachmentsMessage extends MessageEnvelope<{
+  roomRevision: number;
+  contextRevision: number;
+  requestId: string;
+}> {
+  type: MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS;
+}
+
+export interface WorkshopRemoveAllContextAttachmentsResultMessage extends MessageEnvelope<{
+  roomRevision: number;
+  requestId: string;
+  ok: boolean;
+  message: string;
+}> {
+  type: MessageType.WORKSHOP_REMOVE_ALL_CONTEXT_ATTACHMENTS_RESULT;
+}
+
 export interface WorkshopRemoveContextAttachmentPayload {
   id: string;
 }

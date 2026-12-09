@@ -34,6 +34,32 @@ export interface PromptBudgets {
     fullEntriesPerTurn: number;
     analysisRunsPerTurn: number;
   }>;
+  /** Successful sidebar measurements retained in this extension window. */
+  readonly cadence: Readonly<{
+    snapshots: number;
+    listen: Readonly<{
+      claimSentences: number; momentWords: number; whoWords: number; readingWords: number;
+      suggestionWords: number; lineWords: number; safetyMultiple: number; claimsCeiling: number;
+      sectionWords: number; passageWords: number; outputTokens: number; minimumReplyTokens: number;
+      estimate: { baseTokens: number; perWord: number; perSentence: number; maxTokens: number };
+    }>;
+    /** The Scansion writing tool: what one report reads, and how its host-written section is drawn. */
+    scansion: Readonly<{ passageWords: number; opensWords: number; revisions: number; revisionWords: number }>;
+  }>;
+  readonly workshopMeasure: Readonly<{
+    scopes: number;
+    files: number;
+    fileBytes: number;
+    cadenceBytes: number;
+    cadenceSentences: number;
+    /** Minimum consonant count for a boundary to flag its sentence in the summary. */
+    summaryPileupConsonants: number;
+    targets: number;
+    targetCharacters: number;
+    rows: number;
+    unknownWindowTokens: number;
+    textCharacters: number;
+  }>;
   readonly workshopResource: Readonly<{
     queryCharacters: number;
     pathCharacters: number;
@@ -63,13 +89,17 @@ export interface PromptBudgets {
     sessionIdCharacters: number;
     turnSelectionCharacters: number;
     turnRanges: number;
-    catalogSessions: number;
-    searchSessions: number;
-    /** Cold parsing per call; cached documents cost nothing. */
+    /** Newest eligible saved sessions for catalog, search and to-dos; also the largest to-do `<recent>`. */
+    sessionWindow: number;
+    /** Cold parsing for transcript.search. Cached documents cost nothing. */
     searchSourceBytes: number;
+    /** Cold parsing for the other recall reads. */
+    readSourceBytes: number;
     searchHits: number;
     searchHitsPerSession: number;
     snippetCharacters: number;
+    /** A session-label hit on a session's summary shows this much of the topics around the match (ADR 2026-12-04 D6). */
+    summarySnippetCharacters: number;
     /**
      * One read's text, shared fairly among its sessions (D9, D11). The
      * renderer takes it as an option, so a caller may lower it (Slice 3's
@@ -85,8 +115,6 @@ export interface PromptBudgets {
      */
     readCharactersPerTurn: number;
     readsPerTurn: number;
-    /** `transcript.todos` (D6): the most sessions one call scans, and the largest `<recent>`. */
-    todoSessions: number;
     todoItems: number;
     /** The rendered list's hard cap; the renderer takes it as an overridable option. */
     todoCharacters: number;
@@ -105,6 +133,17 @@ export interface PromptBudgets {
     bookmarkMessageCharacters: number;
     bookmarkQueryCharacters: number;
     bookmarkFromMax: number;
+    /**
+     * `transcript.reactions` (ADR 2026-12-04 D11, D12): the saved sessions one
+     * call reads (newest first), the reacted messages one page shows, the
+     * `<reaction>` filters one call names, the list's hard cap (the
+     * context-window clamp may lower it), and each row's snippet.
+     */
+    reactionSessions: number;
+    reactionRows: number;
+    reactionFilters: number;
+    reactionCharacters: number;
+    reactionSnippetCharacters: number;
   }>;
   /**
    * Workshop Project Memory (ADR 2026-11-04 D11): the memory fields' bounds
@@ -332,6 +371,8 @@ export interface PromptBudgets {
     pageBytes: number;
     jumpPages: number;
   }>;
+  /** Find in Chat bounds raw query code points and matching turns returned from the full ledger. */
+  readonly workshopFindInChat: Readonly<{ queryCharacters: number; matchingTurns: number }>;
   readonly workshopTodos: Readonly<{
     items: number;
     characters: number;
@@ -363,6 +404,12 @@ export interface PromptBudgets {
     itemsPerBatch: Readonly<{ words: number; bigrams: number; trigrams: number }>;
   }>;
   readonly workshopReplySplit: Readonly<{ maxParts: number; minPartCharacters: number }>;
+  /**
+   * A session's summary (ADR 2026-12-04 D1; design Q7): Topics discussed
+   * holds at most `topicsCharacters` UTF-16 code units, the writer's typing
+   * and the helper's draft alike.
+   */
+  readonly workshopSessionDescription: Readonly<{ topicsCharacters: number }>;
 
   readonly workshopTodoStatus: Readonly<{
     /** Changes one reply may make; a frame past them is dropped as `over-cap`. */
@@ -371,6 +418,23 @@ export interface PromptBudgets {
     savedSessionsPerReply: number;
     /** An optional note's bound: one line. */
     noteCharacters: number;
+  }>;
+  /**
+   * A dropped trailer's Try again (ADR 2026-12-04 D4, D7, D8): the frames a
+   * reply keeps for it, the host's "Did you mean…" names, and what of a
+   * failed request's values the helper may see.
+   */
+  readonly workshopTrailerRepair: Readonly<{
+    /** Dropped frames one reply keeps for a retry; the rest go unkept. */
+    framesPerReply: number;
+    /** A kept frame's text is cut here and marked `cut`. */
+    frameCharacters: number;
+    /** Names offered per frame, nearest first. */
+    suggestedNames: number;
+    /** The largest case-folded edit distance a name may be from the one written. */
+    nameDistance: number;
+    /** A value the skeleton shows (a group, a path, a closed word) is at most this long, else a placeholder. */
+    visibleValueCharacters: number;
   }>;
   readonly guestJoinSnapshot: Readonly<{
     turns: number;
@@ -383,7 +447,10 @@ export interface PromptBudgets {
   readonly guestOpening: Readonly<{ characters: number }>;
   readonly contextFiles: Readonly<{ words: number; catalogItems: number }>;
   readonly guides: Readonly<{ words: number }>;
-  readonly sourceDocument: Readonly<{ words: number }>;
+  readonly assistantExcerptFind: Readonly<{
+    minimumWords: number; excerptCharacters: number; discoveryQueries: number; files: number; fileBytes: number; totalBytes: number; places: number;
+  }>;
+  readonly sourceDocument: Readonly<{ words: number; bytes: number }>;
   /**
    * Lightbox (ADR 2026-10-19 D4, D7, D8). `sourceWords` is the hard ceiling: a
    * longer source is refused, with its count, before anything is measured.
@@ -555,6 +622,7 @@ export interface PromptBudgets {
     gestureSourceReferenceCharacters: number;
     gestureReferencedSourceCharacters: number;
     gestureOutputTokens: number;
+    gestureMenuOnlyOutputTokens: number;
     gestureMoreOutputTokens: number;
     gestureRecommendationFrameAllowanceCharacters: number;
     gestureDictionaryCharacters: number;
@@ -762,6 +830,21 @@ export interface PromptBudgets {
       responseCharacters: number;
     }>;
     // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'session-draft': Readonly<{
+      /** A sampled message's text is cut to this (ADR 2026-11-05 amendment D7.2). */
+      turnCharacters: number;
+      /** Each of the latest three writer messages, sent beside the sample on a longer room, is cut shorter. */
+      recentWriterCharacters: number;
+      /** The messages and changes together, as JSON, are held within this by sending fewer messages. */
+      inputCharacters: number;
+      /** The name's middle: one line, 1–10 words, within this. */
+      nameSummaryCharacters: number;
+      /** Output ceiling; a reply that reaches it is rejected, never salvaged. */
+      outputTokens: number;
+      /** A reply longer than this is refused before it is read. */
+      responseCharacters: number;
+    }>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
     'project-locations': Readonly<{
       /** Folders of the scan sent at most; the rest are left out, and the request says so. */
       folders: number;
@@ -771,6 +854,23 @@ export interface PromptBudgets {
       outputTokens: number;
       /** A reply longer than this is refused before it is read. */
       responseCharacters: number;
+    }>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'tool-call-repair': Readonly<{
+      /** The request's data, as JSON, is held within this: the grammar's tail goes first, then names, then the attempt's tail. */
+      inputCharacters: number;
+      /** The failed request's skeleton is cut to this, never inside a placeholder. */
+      attemptCharacters: number;
+      /** The persona prompt's section for the request is cut to this. */
+      grammarCharacters: number;
+      /** The host's nearest configured names sent at most. */
+      names: number;
+      /** Output ceiling; a reply that reaches it is rejected, never salvaged. */
+      outputTokens: number;
+      /** A reply longer than this is refused before it is read; `corrected` is held to it too. */
+      responseCharacters: number;
+      /** `whatChanged`: one line, at most this long. */
+      whatChangedCharacters: number;
     }>;
   }>;
   /**
@@ -790,6 +890,10 @@ export interface PromptBudgets {
     concurrency: number;
     /** This many provider failures in a row, no call answered between them, stop a run starting calls (`provider-failed`). */
     failureStreak: number;
+    /** Maximum extra dispatches per read, before its terminal outcome counts. */
+    retryAttempts: number;
+    retryBaseMs: number;
+    retryMaxWaitMs: number;
     /** Scopes one request names. */
     scopes: number;
     /** Files one plan reads. */
@@ -816,6 +920,8 @@ export interface PromptBudgets {
     instancesPerCall: number;
     /** Instances one run keeps; past it the run stops starting calls (`instance-limit`). */
     instances: number;
+    /** Incomplete files named in a card, report or directive. */
+    unsearchedFilesShown: number;
     /** Source text shown either side of an instance's quote. */
     contextCharacters: number;
     /** A field over this many times its ask is past the safety ceiling. */
@@ -884,6 +990,21 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     fullEntriesPerTurn: 3,
     analysisRunsPerTurn: 2
   },
+  cadence: {
+    snapshots: 8,
+    listen: {
+      claimSentences: 4, momentWords: 25, whoWords: 8, readingWords: 45, suggestionWords: 25, lineWords: 40,
+      sectionWords: 80, safetyMultiple: 4, claimsCeiling: 48, passageWords: 1500, outputTokens: 8000, minimumReplyTokens: 128,
+      estimate: { baseTokens: 900, perWord: 2, perSentence: 55, maxTokens: 4200 }
+    },
+    scansion: { passageWords: 2000, opensWords: 6, revisions: 12, revisionWords: 400 }
+  },
+  workshopMeasure: {
+    scopes: 8, files: 100, fileBytes: 1024 * 1024,
+    targets: 8, targetCharacters: 120,
+    cadenceBytes: 64 * 1024, cadenceSentences: 8, summaryPileupConsonants: 5,
+    rows: 200, unknownWindowTokens: 1200, textCharacters: 160
+  },
   workshopResource: {
     queryCharacters: 200,
     pathCharacters: 500,
@@ -905,17 +1026,17 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sessionIdCharacters: 100,
     turnSelectionCharacters: 200,
     turnRanges: 10,
-    catalogSessions: 50,
-    searchSessions: 50,
-    searchSourceBytes: 64 * 1024 * 1024,
+    sessionWindow: 200,
+    searchSourceBytes: 256 * 1024 * 1024,
+    readSourceBytes: 64 * 1024 * 1024,
     searchHits: 20,
     searchHitsPerSession: 5,
     snippetCharacters: 280,
+    summarySnippetCharacters: 240,
     readCharacters: 150_000,
     readSessions: 10,
     readCharactersPerTurn: 300_000,
     readsPerTurn: 10,
-    todoSessions: 50,
     todoItems: 60,
     todoCharacters: 16_000,
     todoMatchCharacters: 200,
@@ -925,7 +1046,12 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     bookmarkCharacters: 24_000,
     bookmarkMessageCharacters: 4_000,
     bookmarkQueryCharacters: 200,
-    bookmarkFromMax: 999_999
+    bookmarkFromMax: 999_999,
+    reactionSessions: 50,
+    reactionRows: 25,
+    reactionFilters: 5,
+    reactionCharacters: 16_000,
+    reactionSnippetCharacters: 280
   },
   workshopProjectMemory: {
     titleCharacters: 120,
@@ -1028,13 +1154,16 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     optionsPerOffer: 4,
     optionCharacters: 40
   },
-  workshopPastedText: { thresholdCharacters: 500, words: 5_000, characters: 40_000 },
+  workshopPastedText: { thresholdCharacters: 500, words: 20_000, characters: 240_000 },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
+  workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },
   workshopThread: { pageTurns: 100, pageBytes: 1024 * 1024, jumpPages: 3 },
   workshopTodos: { items: 12, characters: 12_000, headerAllowanceCharacters: 600 },
   categorySearch: { outputTokensPerBatch: 7500, itemsPerBatch: { words: 400, bigrams: 200, trigrams: 150 } },
   workshopReplySplit: WORKSHOP_REPLY_SPLIT_SHAPE,
+  workshopSessionDescription: { topicsCharacters: 600 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
+  workshopTrailerRepair: { framesPerReply: 8, frameCharacters: 4_000, suggestedNames: 3, nameDistance: 4, visibleValueCharacters: 200 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },
   guestJoinSnapshot: {
@@ -1048,7 +1177,11 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   guestOpening: { characters: 2_000 },
   contextFiles: { words: 50_000, catalogItems: 100 },
   guides: { words: 50_000 },
-  sourceDocument: { words: 50_000 },
+  assistantExcerptFind: {
+    minimumWords: 4, excerptCharacters: 100_000, discoveryQueries: 100, files: 100, fileBytes: 1024 * 1024, totalBytes: 16 * 1024 * 1024, places: 20
+  },
+  // Full source priming always has a byte ceiling, including when optional word trimming is off.
+  sourceDocument: { words: 50_000, bytes: 1024 * 1024 },
   lightbox: {
     sourceWords: 50_000,
     chapterWords: 12_000,
@@ -1126,6 +1259,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     gestureSourceReferenceCharacters: 500,
     gestureReferencedSourceCharacters: CONTEXT_ATTACHMENTS.characters + PERSONA_EXCERPT.characters,
     gestureOutputTokens: 50_000,
+    gestureMenuOnlyOutputTokens: 8_000,
     gestureMoreOutputTokens: 8_000,
     gestureRecommendationFrameAllowanceCharacters: 2_000,
     gestureDictionaryCharacters: 64_000,
@@ -1280,11 +1414,35 @@ export const PROMPT_BUDGETS: PromptBudgets = {
       responseCharacters: 4_000
     },
     // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'session-draft': {
+      turnCharacters: 1_200,
+      recentWriterCharacters: 300,
+      inputCharacters: 8_000,
+      nameSummaryCharacters: 80,
+      outputTokens: 1_000,
+      responseCharacters: 4_000
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
     'project-locations': {
       folders: 200,
       inputCharacters: 16_000,
       outputTokens: 1_500,
       responseCharacters: 6_000
+    },
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the helper task's kebab-case name.
+    'tool-call-repair': {
+      inputCharacters: 6_000,
+      attemptCharacters: 2_400,
+      grammarCharacters: 2_400,
+      names: 5,
+      // The reply is the corrected skeleton, about the attempt's size, plus
+      // one line. Skeleton XML runs near three characters a token, so a
+      // corrected attempt at its bound is about 900 tokens; the ceiling
+      // leaves room, as the memory draft's live pass taught. The reply's
+      // characters sit above `attemptCharacters` for JSON's escapes.
+      outputTokens: 1_200,
+      responseCharacters: 4_000,
+      whatChangedCharacters: 160
     }
   },
   passageSearch: {
@@ -1293,6 +1451,9 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     overlapWords: 600,
     concurrency: 4,
     failureStreak: 5,
+    retryAttempts: 2,
+    retryBaseMs: 2_000,
+    retryMaxWaitMs: 30_000,
     scopes: 12,
     files: 200,
     calls: 300,
@@ -1307,6 +1468,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     labelCharacters: 40,
     instancesPerCall: 80,
     instances: 2_000,
+    unsearchedFilesShown: 12,
     contextCharacters: 160,
     safetyMultiple: 4,
     organize: {

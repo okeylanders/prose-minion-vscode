@@ -12,10 +12,14 @@
  *   operations between taking it and committing. A claim younger than the
  *   lease (`STORED_FILE_CLAIM_LEASE_MS`) is live and is never touched by
  *   anyone else; an older one was abandoned (its window closed mid-write).
- *   A writer stalled longer than the lease can lose its claim: then its
- *   commit finds the claim gone and writes nothing (`commitClaimedRewrite`).
- *   The one race left needs that stall *and* another window's recovery and
- *   delete inside the stalled writer's last file operation.
+ *   A writer stalled longer than the lease can lose its claim: then it
+ *   writes nothing (`commitStoredFileRewrite`'s `lost`).
+ * - **A claim's staging goes first** (ADR 2026-11-04, addendum of 2026-12-04):
+ *   a rewrite stages in `.<saved name>.staging-<writer's id>/` before it
+ *   claims. No one else moves or removes a claim (settling, setting aside, a
+ *   delete's retiring) without first clearing that directory, so a stalled
+ *   writer whose claim was recovered has no source to publish. A claim whose
+ *   staging stays is left, and is busy.
  * - **Settling a saved name** (on a listing that finds claims, and when a
  *   read, a rewrite or a delete finds the file gone):
  *   - a live claim with the saved name empty: the file is **busy**;
@@ -42,7 +46,7 @@
 
 import * as path from 'node:path';
 import type { FileSystem, LogSink } from '@/platform';
-import { isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
+import { isConfirmedMissingPathError, isMissingFileSystemPathError } from '@/infrastructure/storage/fileSystemErrors';
 
 /**
  * How long a claim is live. A rewrite holds its claim for a few file
@@ -75,6 +79,9 @@ export interface StoredFileDeleteCheck {
 
 /** Free names a refused delete tries, after its saved name, before it keeps its bytes under the claim. */
 const REFUSED_RELEASE_FALLBACKS = 3;
+
+/** Every claim `take` names: `.<saved name>.claim-<epoch ms>-<id>`. Group 1 is the saved name, group 2 the writer's id. */
+const CLAIM_PARTS = /^\.(.+)\.claim-\d{13}-([A-Za-z0-9-]+)$/;
 
 /**
  * What a delete under a claim did (`StoredFileClaims.deleteClaimed`):
@@ -155,6 +162,11 @@ export class StoredFileClaims {
     }
   }
 
+  /** Where the rewrite that claims `filePath` under `id` stages: `.<saved name>.staging-<id>/`, beside it. */
+  stagingDirectoryOf(filePath: string, id: string): string {
+    return path.join(path.dirname(filePath), `.${path.basename(filePath)}.staging-${id}`);
+  }
+
   /** Settle the claims of the saved file at `filePath`, and say what it is now. */
   async settle(filePath: string): Promise<StoredFileClaimState> {
     const folder = path.dirname(filePath);
@@ -220,6 +232,10 @@ export class StoredFileClaims {
     }
     for (const claim of others(entries)) {
       const claimPath = path.join(folder, claim.name);
+      // Its staging first (the fence): a claim whose staging stays is left, and the look below refuses the delete.
+      if (!(await this.clearStaging(folder, claim.name))) {
+        continue;
+      }
       if (ownBytes && !(await this.isLeftover(claimPath, ownBytes))) {
         await this.restoreSetAside(folder, saved, claimPath);
         continue;
@@ -342,6 +358,10 @@ export class StoredFileClaims {
         return { state: live.length > 0 ? 'busy' : 'absent', changed: false };
       }
       const [newest, ...older] = abandoned;
+      // Its staging first (the fence): a stalled writer whose claim goes back finds no source for its publish.
+      if (!(await this.clearStaging(folder, newest.name))) {
+        return { state: 'busy', changed: false };
+      }
       try {
         await this.fileSystem.rename(path.join(folder, newest.name), path.join(folder, saved), { overwrite: false });
       } catch {
@@ -365,6 +385,9 @@ export class StoredFileClaims {
     }
     for (const claim of leftovers) {
       const claimPath = path.join(folder, claim.name);
+      if (!(await this.clearStaging(folder, claim.name))) {
+        continue;
+      }
       if (standing && !(await this.isLeftover(claimPath, standing))) {
         removed = (await this.restoreSetAside(folder, saved, claimPath)) || removed;
         continue;
@@ -392,6 +415,28 @@ export class StoredFileClaims {
       return true;
     } catch (error) {
       this.log.appendLine(`${this.config.logPrefix} Bytes set aside beside ${this.logName(saved)} could not be restored yet (${this.formatError(error)}); they are kept.`);
+      return false;
+    }
+  }
+
+  /** Remove the claim `claimName`'s staging, as anyone but its writer must before moving the claim: whether it is gone. */
+  private async clearStaging(folder: string, claimName: string): Promise<boolean> {
+    const parts = CLAIM_PARTS.exec(claimName);
+    if (!parts) {
+      return true;
+    }
+    const staging = this.stagingDirectoryOf(path.join(folder, parts[1]), parts[2]);
+    try {
+      await this.fileSystem.delete(staging, { recursive: true });
+      return true;
+    } catch (error) {
+      // Gone only when confirmed missing, or listed as empty; an unlistable one must stat as confirmed missing. Unknown keeps the claim (#396).
+      const left = isConfirmedMissingPathError(error) ? [] : await this.fileSystem.readDirectory(staging).catch(() => this.fileSystem.stat(staging)
+        .then(() => undefined, (statError: unknown) => (isConfirmedMissingPathError(statError) ? [] : undefined)));
+      if (left?.length === 0) {
+        return true;
+      }
+      this.log.appendLine(`${this.config.logPrefix} A stalled rewrite's staging beside ${this.logName(parts[1])} could not be cleared (${this.formatError(error)}); its claim is left as it is.`);
       return false;
     }
   }

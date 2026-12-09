@@ -38,15 +38,15 @@ export interface WorkshopTurnJumpState {
 
 export interface WorkshopTurnJumpActions {
   /**
-   * Scrolls a turn into view and focuses it, or hands it to
-   * `onOutsideWindow`. Returns whether it took focus.
+   * Scrolls a rendered turn into view and normally focuses it. Find keeps keyboard focus
+   * in its input. Returns false when the turn was handed to `onOutsideWindow`.
    */
-  jumpToTurn: (turnId: string, label?: string) => boolean;
+  jumpToTurn: (turnId: string, label?: string, focusTurn?: boolean, part?: number) => boolean;
   /**
    * Closes the overlay, then jumps once the overlay has let focus go; a turn
    * outside the window goes to `onOutsideWindow` with the overlay still open.
    */
-  jumpAfterClosing: (turnId: string) => void;
+  jumpAfterClosing: (turnId: string, part?: number) => void;
 }
 
 export interface WorkshopTurnJumpPersistence {
@@ -63,27 +63,39 @@ const renderedTurn = (turnId: string): HTMLElement | undefined => Array.from(
   document.querySelectorAll<HTMLElement>(`[${WORKSHOP_TURN_ID_ATTRIBUTE}]`)
 ).find((element) => element.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE) === turnId);
 
+/** A split reply's part bubble, made focusable, when the reply drew it. */
+const renderedPart = (turn: HTMLElement, part: number): HTMLElement | undefined => {
+  const element = Array.from(turn.querySelectorAll<HTMLElement>('[data-pm-reply-part]'))
+    .find((candidate) => candidate.getAttribute('data-pm-reply-part') === String(part));
+  if (element && !element.hasAttribute('tabindex')) {
+    element.tabIndex = -1;
+  }
+  return element;
+};
+
 export function useWorkshopTurnJump({
   closeOverlay,
   onOutsideWindow
 }: UseWorkshopTurnJumpOptions): UseWorkshopTurnJumpReturn {
-  const jumpToTurn = React.useCallback((turnId: string, label?: string): boolean => {
+  const jumpToTurn = React.useCallback((turnId: string, label?: string, focusTurn = true, part?: number): boolean => {
     const turn = renderedTurn(turnId);
     if (!turn) {
       onOutsideWindow(turnId, label);
       return false;
     }
-    turn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    turn.focus({ preventScroll: true });
+    // One part of a split reply (ADR 2026-12-04 D10, R3): its own bubble takes the scroll and the focus.
+    const target = part === undefined ? turn : renderedPart(turn, part) ?? turn;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (focusTurn) { target.focus({ preventScroll: true }); }
     return true;
   }, [onOutsideWindow]);
 
-  const jumpAfterClosing = React.useCallback((turnId: string) => {
+  const jumpAfterClosing = React.useCallback((turnId: string, part?: number) => {
     if (!renderedTurn(turnId)) {
       onOutsideWindow(turnId);
       return;
     }
-    focusAfterOverlaysClose(() => jumpToTurn(turnId));
+    focusAfterOverlaysClose(() => jumpToTurn(turnId, undefined, true, part));
     closeOverlay();
   }, [closeOverlay, jumpToTurn, onOutsideWindow]);
 

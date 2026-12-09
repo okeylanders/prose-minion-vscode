@@ -299,6 +299,54 @@ headers name the model in the same form, built by the same shared function
 as the thread. JSON is unchanged: it already carries each turn's `model`.
 Recall and prompts still never carry a model.
 
+## Amendment 2026-12-04: a Searched well under Read in
+
+Feature #57 (decisions S1–S4, Okey, 2026-12-01), built in the
+[Searched well epic](../../.todo/epics/epic-workshop-searched-well-2026-12-04/README.md).
+
+**D11: the Material tab lists the searches personas ran, under Read in.**
+
+- **Kinds (S1).** Passage Search, Category Search and session search
+  (`transcript.search`). Never `resource.search` or `resource.catalog`.
+  Measures may join later, as their own decision.
+- **Only searches that ran (S3).** A Passage or Category Search card counts
+  once the ledger holds its delivery receipt (`passageSearchDelivery`,
+  `categorySearchDelivery`): the one durable proof it ran (ADR 2026-11-20
+  D19a). A card left un-run, cancelled, or run and held but never sent is
+  not listed. A session search counts when its card's `metadata.outcome` is
+  `searched`; a refused or unavailable one is not.
+- **Time order (S2),** by when it ran: the receipt reply's time for a paid
+  search, the card's time for a session search. Every row shows its kind.
+- **One line (S4).** The ask is the question, the category, or the session
+  search's request summary, cut by the host at `askCharacters` with an
+  ellipsis; the full text stays on the card.
+- **Derived host-side from the whole ledger, never stored.** The snapshot
+  gains an optional `searched: { rows, omitted }`, built by one pure
+  projection (`workshopSearchedRows`) beside the bookmarks' summaries. A
+  row carries its kind, the card's turn id, the ask, the time, the persona
+  and its label, the counts its kind keeps, and `inWindow`, exactly as a
+  bookmark's. It keeps the newest `rows` (`WORKSHOP_SEARCHED_LIMITS`) and
+  counts the rest. No session field changes, so an older session lists its
+  searches.
+- **A session search says where it looked** (PR #397 F1). Its row carries
+  the card's `metadata.scope`: saved sessions ("4 hits in 2 sessions"),
+  this conversation ("4 hits in this conversation"), or both ("6 hits in
+  this conversation and 1 saved session"). The card's session count is
+  saved sessions only, so a search of this conversation names none.
+- **A room search's continuation is not another search** (F3). Each page
+  is its own card; only page 1 (`metadata.page` absent or 1) is a row.
+- **Every participant's searches, each row naming who ran it.** The well is
+  a room record, unlike Read in, which is the chat target's.
+- **A row jumps to its card** on the bookmarks' path: in the window, the
+  wrapped turn jump; outside it, the earlier-turns jump (ADR 2026-11-17 D6
+  amendment). As a bookmark's row does, it is tagged "earlier in thread",
+  is busy while its earlier turns load, and Escape on it stops the load
+  (F4).
+- **A search that lands while Material is hidden badges it** (D1's rule,
+  F5), and the tab's count includes the well's rows. Only a new room
+  re-baselines it: the well is the room's, not the chat target's.
+- **Logs** carry nothing new; the projection logs nothing.
+
 ## Out of Scope (follow-ups)
 
 - A reader docked in the shell's trailing `aside` (option C in the feature note).

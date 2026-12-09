@@ -1,12 +1,24 @@
+import { parseWorkshopCurrentTurnRef } from '@shared/utils/workshopCurrentTurnRef';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { InferenceCallEvidence } from './messages/inferenceContext';
 import type { TokenUsage } from './messages/tokenUsage';
 import type {
+  ConfiguredResourceRef,
   WorkshopPersonaId,
   WorkshopTodoStatus,
   WorkshopToolId
 } from '@messages';
 import type { ContextPathGroup } from './context';
+import type { WorkshopReactionId } from '@shared/constants/workshopReactions';
 import type { ProjectMemoryKind } from './projectMemory';
+import type { WorkshopCadenceView } from './workshopCadence';
+export { workshopCadenceSentenceSelectionFault, type WorkshopCadenceView } from './workshopCadence';
+
+export const WORKSHOP_MEASURE_OPERATIONS = [
+  'measure.stats', 'measure.flags', 'measure.frequency', 'measure.search', 'measure.cadence'
+] as const;
+
+export type WorkshopMeasureOperation = typeof WORKSHOP_MEASURE_OPERATIONS[number];
 
 /**
  * The closed operation list. The union, the persisted codec's allowlist, and
@@ -26,6 +38,8 @@ export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'transcript.read',
   'transcript.todos',
   'transcript.bookmarks',
+  // ADR 2026-12-04 D11: reacted messages, the one door to reactions.
+  'transcript.reactions',
   'memory.catalog',
   'memory.search',
   'memory.read',
@@ -41,7 +55,8 @@ export const WORKSHOP_CAPABILITY_OPERATIONS = [
   'locations.current',
   'locations.folders',
   'locations.check',
-  'problems.read'
+  'problems.read',
+  ...WORKSHOP_MEASURE_OPERATIONS
 ] as const;
 
 export type WorkshopCapabilityOperation = typeof WORKSHOP_CAPABILITY_OPERATIONS[number];
@@ -58,7 +73,7 @@ export const isWorkshopCapabilityOperation = (value: unknown): value is Workshop
  */
 export type WorkshopCapabilityFamily =
   | 'dictionary' | 'analysis' | 'resource' | 'transcript' | 'memory' | 'lens' | 'help' | 'history'
-  | 'locations' | 'problems';
+  | 'locations' | 'problems' | 'measure';
 
 export function workshopCapabilityFamily(
   operation: WorkshopCapabilityOperation
@@ -78,6 +93,7 @@ export function workshopCapabilityFamily(
     case 'transcript.read':
     case 'transcript.todos':
     case 'transcript.bookmarks':
+    case 'transcript.reactions':
       return 'transcript';
     case 'memory.catalog':
     case 'memory.search':
@@ -98,6 +114,12 @@ export function workshopCapabilityFamily(
       return 'locations';
     case 'problems.read':
       return 'problems';
+    case 'measure.stats':
+    case 'measure.flags':
+    case 'measure.frequency':
+    case 'measure.search':
+    case 'measure.cadence':
+      return 'measure';
     default: {
       const unhandled: never = operation;
       throw new Error(`Unhandled Workshop capability operation: ${String(unhandled)}`);
@@ -122,7 +144,7 @@ export const WORKSHOP_RECALL_TODO_STATUS_FILTERS =
 export type WorkshopRecallTodoSourceId = WorkshopToolId | WorkshopPersonaId;
 
 /**
- * `<scope>` on `transcript.bookmarks` (ADR 2026-11-05 D2): the open room
+ * `<scope>` on transcript search and bookmark recall: the open room
  * only, saved sessions only, or both, the open room first.
  */
 export const WORKSHOP_RECALL_BOOKMARK_SCOPES = ['current', 'saved', 'all'] as const;
@@ -157,6 +179,27 @@ export function formatWorkshopRecallBookmarkRef(ref: WorkshopRecallBookmarkRef):
  * the reason, by id; the room's audience policy reads it.
  */
 export const WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD = 'publicationWithheld';
+
+/** One visible open-room message actually shown in a transcript search result. */
+export interface WorkshopLiveSearchHit {
+  readonly ref: string;
+  readonly turnId: string;
+  readonly speaker: string;
+  readonly timestamp: number;
+  readonly snippet: string;
+}
+
+export function isWorkshopLiveSearchHit(value: unknown): value is WorkshopLiveSearchHit {
+  if (!value || typeof value !== 'object') { return false; }
+  const hit = value as Partial<WorkshopLiveSearchHit>;
+  return typeof hit.ref === 'string' && typeof hit.turnId === 'string'
+    && parseWorkshopCurrentTurnRef(hit.ref)?.turnId === hit.turnId
+    && typeof hit.timestamp === 'number' && Number.isFinite(new Date(hit.timestamp).getTime())
+    && typeof hit.speaker === 'string' && hit.speaker.length > 0 && hit.speaker.length <= 200
+    && typeof hit.snippet === 'string' && hit.snippet.length > 0
+    && hit.snippet.length <= PROMPT_BUDGETS.workshopTranscriptRecall.snippetCharacters;
+}
+
 
 export type WorkshopAnalysisInputMode = 'inherit' | 'prepend' | 'replace' | 'omit';
 
@@ -195,6 +238,8 @@ export type WorkshopCapabilityRequest =
   | {
       capability: 'analysis.run';
       toolId: WorkshopToolId;
+      /** Scansion may read this one configured file in place of the room's excerpt. */
+      path?: ConfiguredResourceRef;
       excerpt: WorkshopAnalysisInputSelection;
       context: WorkshopAnalysisInputSelection;
     }
@@ -225,7 +270,26 @@ export type WorkshopCapabilityRequest =
   | WorkshopHelpRequest
   | WorkshopHistoryRequest
   | WorkshopLocationsRequest
-  | WorkshopProblemsRequest;
+  | WorkshopProblemsRequest
+  | WorkshopMeasureRequest;
+
+/** The only source references a persona can supply. The host owns their text. */
+export type WorkshopMeasureScope =
+  | { kind: 'excerpt' }
+  | { kind: 'selectedText' }
+  | { kind: 'group'; group: ContextPathGroup; match?: string[] }
+  | { kind: 'file'; file: ConfiguredResourceRef };
+
+export type WorkshopMeasureFirstRequest = { scopes: WorkshopMeasureScope[] } & (
+  | { capability: 'measure.stats'; view?: 'summary' | 'sentences' }
+  | { capability: 'measure.flags' | 'measure.frequency' }
+  | { capability: 'measure.cadence'; view?: WorkshopCadenceView; sentences?: string[] }
+  | { capability: 'measure.search'; targets: string[] }
+);
+
+export type WorkshopMeasureRequest =
+  | WorkshopMeasureFirstRequest
+  | { capability: WorkshopMeasureOperation; cursor: string };
 
 /** One `<pattern group="…">` of `locations.check`, as the codec read it. */
 export interface WorkshopLocationsCheckPattern {
@@ -345,11 +409,28 @@ export interface WorkshopTranscriptReadSession {
   turns?: WorkshopTranscriptTurnRange[];
 }
 
+export interface WorkshopTodoSessionKey {
+  readonly time: number;
+  readonly id: string;
+}
+
+export interface WorkshopTodoCursor {
+  /** Preserve the title matching rule selected by the first listing. */
+  readonly matchMode?: 'all-terms' | 'any-term';
+  readonly start: number;
+  readonly after: WorkshopTodoSessionKey;
+  /** Oldest session admitted by the original recent filter. */
+  readonly end?: WorkshopTodoSessionKey;
+  /** Version and matching-item offset when the boundary session is unfinished. */
+  readonly partial?: { readonly version: number; readonly offset: number };
+}
+
 /**
  * `transcript.todos` (D6). `<recent>` and `<session>` are exclusive, so the
  * type cannot hold both.
  */
 export type WorkshopTranscriptTodosRequest = {
+  cursor?: WorkshopTodoCursor;
   capability: 'transcript.todos';
   status?: WorkshopRecallTodoStatusFilter;
   match?: string;
@@ -389,6 +470,30 @@ export type WorkshopTranscriptBookmarksRequest =
       | { sessionIds: string[]; recent?: undefined }
     ));
 
+/** `<by>` on `transcript.reactions`: who reacted, the writer or any persona. */
+export const WORKSHOP_RECALL_REACTORS = ['writer', 'persona'] as const;
+export type WorkshopRecallReactorFilter = (typeof WORKSHOP_RECALL_REACTORS)[number];
+
+/**
+ * `transcript.reactions` (ADR 2026-12-04 D11): reacted messages from the open
+ * room, saved sessions, or both. `<reaction>` ids pick several (a message
+ * with any of them); `<by>` and `<reaction>` act on one reaction together.
+ * `<page>` pages the rows by the shared rule.
+ */
+export interface WorkshopTranscriptReactionsRequest {
+  capability: 'transcript.reactions';
+  scope?: WorkshopRecallBookmarkScope;
+  /** Registry ids, distinct, 1 to `reactionFilters`. */
+  reactions?: WorkshopReactionId[];
+  by?: WorkshopRecallReactorFilter;
+  /**
+   * The 1-based position of the first message to show (1 when absent). The
+   * list's continuation names the message after the last one it showed, so a
+   * list cut for space never skips a message (PR #411 review P2-2).
+   */
+  start?: number;
+}
+
 /**
  * Session recall's requests (ADR 2026-10-05 §1, D6, D8–D10), as the codec
  * validated them: every id has a safe shape, every persona is an id, and
@@ -403,6 +508,10 @@ export type WorkshopTranscriptRecallRequest =
   | {
       capability: 'transcript.search';
       query: string;
+      scope?: WorkshopRecallBookmarkScope;
+      match?: string;
+      /** Open-room result pages. Saved-only search keeps its original window. */
+      page?: number;
       sessionId?: string;
       personaId?: WorkshopPersonaId;
     }
@@ -413,7 +522,8 @@ export type WorkshopTranscriptRecallRequest =
       detail?: WorkshopRecallReadDetail;
     }
   | WorkshopTranscriptTodosRequest
-  | WorkshopTranscriptBookmarksRequest;
+  | WorkshopTranscriptBookmarksRequest
+  | WorkshopTranscriptReactionsRequest;
 
 export type WorkshopCapabilityStatus =
   | 'success'

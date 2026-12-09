@@ -42,6 +42,7 @@ describe('help requests through the persona XML codec', () => {
   });
 
   it('keeps help.catalog unknown', () => {
-    expect(inspect('help.catalog', '')).toEqual({ kind: 'invalid', reason: 'unknown-capability' });
+    // The name as written rides the rejection, for a trailer written as a call (ADR 2026-12-04 D10).
+    expect(inspect('help.catalog', '')).toEqual({ kind: 'invalid', reason: 'unknown-capability', operation: 'help.catalog' });
   });
 });

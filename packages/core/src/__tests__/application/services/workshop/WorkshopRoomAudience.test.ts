@@ -101,6 +101,32 @@ describe('workshopTurnAudience', () => {
     });
   });
 
+  it.each([
+    ['measure.stats', 'measure_stats', 'success', true],
+    ['measure.flags', 'measure_flags', 'success', true],
+    ['measure.frequency', 'measure_frequency', 'partial', true],
+    ['measure.search', 'measure_search', 'success', true],
+    ['measure.cadence', 'measure_cadence', 'success', true],
+    ['measure.cadence', 'measure_cadence', 'partial', true],
+    ['measure.cadence', 'measure_cadence', 'cancelled', false],
+    ['measure.stats', 'measure_stats', 'rejected', false],
+    ['measure.search', 'measure_search', 'cancelled', false],
+    ['measure.flags', 'measure_flags', 'failed', false]
+  ] as const)('shares %s/%s with outcome %s on commit: %s', (operation, artifact, status, shared) => {
+    const principal = { kind: 'personaGuest', personaId: 'felix' } as const;
+    const evidence = turn({
+      participant: 'tool', artifact,
+      capability: { operation, status, requestedByPersonaId: 'felix', invokedBy: principal, requestSummary: operation }
+    });
+    const host = { kind: 'host' } as const;
+    expect(isWorkshopTurnVisibleToParticipant(evidence, host)).toBe(false);
+    expect(isWorkshopTurnVisibleToParticipant(evidence, principal)).toBe(true);
+
+    const stamped = { ...evidence, capability: { ...evidence.capability!, publishedWithTurnId: 'reply' } };
+    expect(isWorkshopTurnVisibleToParticipant(stamped, host)).toBe(shared);
+    expect(isWorkshopTurnVisibleToParticipant(stamped, principal)).toBe(true);
+  });
+
   // Reads and to-do lists of saved sessions publish as resource.read does;
   // the catalog and search are private discovery (ADR 2026-10-05 §7, D6).
   it.each([

@@ -7,6 +7,7 @@
  */
 
 import { LogSink } from '@/platform';
+import type { ResolvedTextSource } from '@shared/types';
 import { isTextSourceValidationError, TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
 import { ProseStatsService } from '@services/measurement/ProseStatsService';
 import { StyleFlagsService } from '@services/measurement/StyleFlagsService';
@@ -24,8 +25,11 @@ import {
 } from '@messages';
 import { MessageTransport } from '@handlers/MessageHandlerContracts';
 import { MessageRouter } from '../MessageRouter';
+import { CadenceRoute, type CadenceRouteDeps } from './CadenceRoute';
 
 export class MetricsHandler {
+  private readonly cadence?: CadenceRoute;
+
   constructor(
     private readonly proseStatsService: ProseStatsService,
     private readonly styleFlagsService: StyleFlagsService,
@@ -33,8 +37,11 @@ export class MetricsHandler {
     private readonly standardsService: StandardsService,
     private readonly postMessage: MessageTransport,
     private readonly outputChannel: LogSink,
-    private readonly textSourceResolver: TextSourceResolver
-  ) {}
+    private readonly textSourceResolver: TextSourceResolver,
+    cadence?: CadenceRouteDeps
+  ) {
+    this.cadence = cadence && new CadenceRoute(cadence, postMessage);
+  }
 
   /**
    * Register message routes for metrics domain
@@ -43,6 +50,11 @@ export class MetricsHandler {
     router.register(MessageType.MEASURE_PROSE_STATS, this.handleMeasureProseStats.bind(this));
     router.register(MessageType.MEASURE_STYLE_FLAGS, this.handleMeasureStyleFlags.bind(this));
     router.register(MessageType.MEASURE_WORD_FREQUENCY, this.handleMeasureWordFrequency.bind(this));
+    this.cadence?.registerRoutes(router);
+  }
+
+  dispose(): void {
+    this.cadence?.dispose();
   }
 
   // Helper methods (domain owns its message lifecycle)
@@ -85,8 +97,8 @@ export class MetricsHandler {
       const stats = this.proseStatsService.analyze({ text: resolved.text });
 
       // Step 2: Multi-file aggregation (if manuscript/chapters mode)
-      if (resolved.paths && resolved.paths.length > 0 && (resolved.mode === 'manuscript' || resolved.mode === 'chapters')) {
-        const per = await this.proseStatsService.analyzeMultipleFiles(resolved.paths);
+      if (resolved.files && resolved.files.length > 0 && (resolved.mode === 'manuscript' || resolved.mode === 'chapters')) {
+        const per = this.proseStatsService.analyzeFiles(resolved.files);
         const chapterWordCounts = per.map(p => p.stats.wordCount);
         const chapterCount = chapterWordCounts.length;
         const totalWords = chapterWordCounts.reduce((a, b) => a + b, 0);
@@ -155,16 +167,17 @@ export class MetricsHandler {
     return text;
   }
 
-  private async resolveRichTextForMetrics(payload: { text?: string; source?: any }): Promise<{ text: string; paths?: string[]; mode?: string }> {
+  private async resolveRichTextForMetrics(payload: { text?: string; source?: any }): Promise<{ text: string; files?: ResolvedTextSource['files']; mode?: string }> {
     if (!payload.source) {
       const text = await this.resolveTextForMetrics(payload);
       return { text };
     }
-    const resolved = await this.textSourceResolver.resolve(payload.source);
+    // The files as read, so each chapter's figures come from its own file, never one found again by its name.
+    const resolved = await this.textSourceResolver.resolve(payload.source, true);
     const text = (resolved.text ?? '').trim();
     if (!text) throw new Error('Resolved source contains no text.');
     const mode = payload.source?.mode;
-    return { text, paths: resolved.relativePaths, mode };
+    return { text, files: resolved.files, mode };
   }
 
   private sendTextSourceError(source: ErrorSource, message: string): void {

@@ -18,8 +18,17 @@ const EXPECTED_ROUTES: MessageType[] = [
   MessageType.UNSAVED_WORKSHOP_SESSIONS_RESULT,
   MessageType.SELECTION_UPDATED,
   MessageType.SELECTION_DATA,
+  MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+  MessageType.ASSISTANT_EXCERPT_SOURCE_RESULT,
   MessageType.ANALYSIS_RESULT,
   MessageType.METRICS_RESULT,
+  MessageType.CADENCE_SCANSION_STARTED,
+  MessageType.CADENCE_SOURCE,
+  MessageType.CADENCE_MEASURE_RESULT,
+  MessageType.CADENCE_ACTION_RESULT,
+  MessageType.CADENCE_LISTEN_ESTIMATE,
+  MessageType.CADENCE_LISTEN_PROGRESS,
+  MessageType.CADENCE_LISTEN_RESULT,
   MessageType.SEARCH_RESULT,
   MessageType.CATEGORY_SEARCH_RESULT,
   MessageType.PASSAGE_SEARCH_PLAN,
@@ -65,6 +74,8 @@ const makeDeps = () => {
       handleStreamComplete: jest.fn(), handleStatusMessage: jest.fn(), setLoading: jest.fn(),
       handleClearTransientApiKeyWarning: jest.fn(),
     },
+    cadence: { handleSource: jest.fn(), handleMeasureResult: jest.fn(), handleActionResult: jest.fn(),
+      handleListenEstimate: jest.fn(), handleListenProgress: jest.fn(), handleListenResult: jest.fn() },
     metrics: {
       handleMetricsResult: jest.fn(), handleActiveFile: jest.fn(), handleManuscriptGlobs: jest.fn(),
       handleChapterGlobs: jest.fn(), setLoadingForTool: jest.fn(),
@@ -93,7 +104,7 @@ const makeDeps = () => {
       takeScopeSource: jest.fn(() => false), abandonScopeSource: jest.fn(),
     },
     settings: { handleSettingsData: jest.fn(), handleApiKeyStatus: jest.fn(), handleSupportCopySuccess: jest.fn(), handleSupportCopyError: jest.fn(), open: jest.fn(), toggle: jest.fn() },
-    selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn() },
+    selection: { handleSelectionUpdated: jest.fn(), handleSelectionData: jest.fn(), filePicker: {handleReply: jest.fn()} },
     publishingSettings: { handlePublishingStandardsData: jest.fn() },
     wordSearchSettings: { handleSettingsData: jest.fn() },
     wordFrequencySettings: { handleSettingsData: jest.fn() },
@@ -115,6 +126,28 @@ describe('buildAppMessageRoutes', () => {
   it('wires exactly the expected route set', () => {
     const routes = buildAppMessageRoutes(makeDeps());
     expect(Object.keys(routes).sort()).toEqual([...EXPECTED_ROUTES].sort());
+  });
+
+  it.each([
+    [MessageType.CADENCE_SOURCE, 'handleSource'],
+    [MessageType.CADENCE_MEASURE_RESULT, 'handleMeasureResult'],
+    [MessageType.CADENCE_ACTION_RESULT, 'handleActionResult'],
+    [MessageType.CADENCE_LISTEN_ESTIMATE, 'handleListenEstimate'],
+    [MessageType.CADENCE_LISTEN_PROGRESS, 'handleListenProgress'],
+    [MessageType.CADENCE_LISTEN_RESULT, 'handleListenResult'],
+  ] as const)('delivers %s to the Cadence hook', (type, handler) => {
+    const deps = makeDeps();
+    const message = { type, payload: { requestId: 'pending' } };
+    buildAppMessageRoutes(deps)[type]!(message as never);
+    expect(deps.cadence[handler]).toHaveBeenCalledWith(message);
+  });
+
+  it('delivers a correlated whole-file reply to the Assistant picker', () => {
+    const deps = makeDeps();
+    const message = { type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY, source: 'extension.ui',
+      timestamp: 1, payload: {requestId: 'pending', kind: 'cancelled'} } as const;
+    buildAppMessageRoutes(deps)[MessageType.ASSISTANT_EXCERPT_FILE_REPLY]!(message);
+    expect(deps.selection.filePicker.handleReply).toHaveBeenCalledWith(message);
   });
 
   it('ANALYSIS_RESULT delegates to analysis and clears the error', () => {

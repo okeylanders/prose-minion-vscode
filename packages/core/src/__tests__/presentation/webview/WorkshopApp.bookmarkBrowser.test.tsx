@@ -10,22 +10,18 @@
  *   bookmarks and the saved sessions', with search and groupings.
  * - Preview opens the read-only sheet over the screen, for a saved turn and
  *   for one of this conversation's; closing it returns focus to the row.
- * - Open session goes through Open's confirmation; declining it opens
- *   nothing.
- * - Open at bookmark opens the session and jumps to the turn, or previews it
- *   when it lies outside the loaded window; a refused Open jumps nowhere.
+ * - In a room with a conversation, Open session and Open at bookmark open
+ *   the session in another tab, unasked, and leave this room as it was
+ *   (#74); a session the read refuses opens no tab and says why.
  * - Closing the screen returns focus to its opener, and a late answer to an
  *   earlier request is dropped.
- * - A bookmark Open another action supersedes (the New shortcut over its
- *   confirmation) never jumps in a later, ordinary Open (PR #216 F-02).
  */
 
 import './support/jsdomTextEncoding';
 import * as React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR, MessageType } from '@messages';
+import { MessageType } from '@messages';
 import { WORKSHOP_TURN_ID_ATTRIBUTE } from '@components/workshop/WorkshopTurnBubble';
-import { WORKSHOP_SNAPSHOT_TURN_WINDOW } from '@/application/services/workshop/WorkshopSessionService';
 import { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import { WorkshopLiveRoomBookmarkReader } from '@/application/services/workshop/WorkshopLiveRoomBookmarkReader';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
@@ -69,7 +65,8 @@ const TO_HOST = new Set<MessageType>([
   MessageType.WORKSHOP_REQUEST_SAVED_TURN_PREVIEW,
   MessageType.WORKSHOP_REQUEST_TURN_PREVIEW,
   MessageType.WORKSHOP_OPEN_SESSION,
-  MessageType.WORKSHOP_RESET_SESSION
+  MessageType.WORKSHOP_RESET_SESSION,
+  MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_AT
 ]);
 const TO_WEBVIEW = new Set<MessageType>([
   MessageType.WORKSHOP_SESSION_STATE,
@@ -78,6 +75,7 @@ const TO_WEBVIEW = new Set<MessageType>([
   MessageType.WORKSHOP_LIVE_BOOKMARKS,
   MessageType.WORKSHOP_SAVED_TURN_PREVIEW,
   MessageType.WORKSHOP_TURN_PREVIEW,
+  MessageType.WORKSHOP_SAVED_SCREEN_REVEAL_RESULT,
   MessageType.ERROR
 ]);
 
@@ -98,6 +96,7 @@ function corpusOf(sessions: WorkshopPersistedSessionV2[]) {
     availability: () => ({ available: true as const }),
     list: jest.fn(async () => ({ sessions: sessions.map(summary), truncated: false })),
     readNamed: jest.fn(async (sessionId: string) => sessions.find((session) => session.sessionId === sessionId)),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string, sessionId: string) =>
       (cursor === sessionId ? sessions.find((session) => session.sessionId === sessionId) : undefined)),
     listPage: jest.fn(async (request: { after?: string; limit: number }) => {
@@ -133,6 +132,7 @@ function splitDuplicateCorpus(saved: WorkshopPersistedSessionV2[]): WorkshopReca
     readNamed: jest.fn(async (sessionId: string) => {
       throw new WorkshopNamedSessionIdentityConflictError(sessionId);
     }),
+    openTodoCorpus: jest.fn(() => { throw new Error('Bookmarks must not read to-do lists'); }),
     readPagedSession: jest.fn(async (cursor: string) => files.find((file) => file.cursor === cursor)?.session),
     listPage: jest.fn(async (request: { after?: string; limit: number }) => {
       const left = files.filter((file) => request.after === undefined || file.cursor < request.after);
@@ -163,7 +163,10 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
     jest.clearAllMocks();
   });
 
-  const bridged = async (makeCorpus: (saved: WorkshopPersistedSessionV2[]) => WorkshopRecallCorpusPort = corpusOf) => {
+  const bridged = async (
+    makeCorpus: (saved: WorkshopPersistedSessionV2[]) => WorkshopRecallCorpusPort = corpusOf,
+    openSavedWorkshopSession: jest.Mock = jest.fn(async () => 'opened')
+  ) => {
     let clock = 10_000;
     const saved = [bookmarkedCheckpoint('alice-1', 'Tea party'), bookmarkedCheckpoint('alice-2', 'The garden')];
     const harness = createWorkshopRouteTestHarness({
@@ -173,7 +176,8 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
         { recallScope: () => harness.persistence.recallScope() },
         recallLog(),
         { liveRoom: new WorkshopLiveRoomBookmarkReader(session, () => 'UTC') }
-      )
+      ),
+      openSavedWorkshopSession
     });
     await harness.pin();
     await harness.router.route(message(MessageType.WORKSHOP_SEND_MESSAGE, { text: 'What does the Hatter want?' }) as never);
@@ -202,7 +206,7 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
 
     render(<WorkshopApp />);
     await pump();
-    return { harness, reply, liveLabel, saved, pump };
+    return { harness, reply, liveLabel, saved, pump, openSavedWorkshopSession };
   };
 
   /** Let a closing overlay hand focus back: its restore runs after the closing commit. */
@@ -297,71 +301,36 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
     expect(document.activeElement?.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE)).toBe(reply.id);
   });
 
-  it('opens a session only through Open\'s confirmation, and a declined one opens nothing', async () => {
-    const { harness, pump } = await bridged();
+  it('opens a session in another tab, unasked, when this room has a conversation, and leaves the room as it was (#74 U2)', async () => {
+    const { harness, reply, pump, openSavedWorkshopSession } = await bridged();
+    const revisionBefore = harness.session.readRoomRevision();
     await openFromMenu(pump);
     fireEvent.click(within(screenDialog()).getByRole('button', { name: 'Open session Tea party' }));
-    await pump();
     expect(screen.queryByRole('dialog', { name: 'Bookmarks' })).toBeNull();
-    const confirm = screen.getByRole('dialog', { name: 'Open “Tea party”?' });
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: /^Open “/ })).toBeNull();
     await pump();
+    expect(openSavedWorkshopSession).toHaveBeenCalledWith('alice-1', undefined);
     expect(harness.persistence.openNamed).not.toHaveBeenCalled();
-
-    await openFromMenu(pump);
-    fireEvent.click(within(screenDialog()).getByRole('button', { name: 'Open session Tea party' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Open “Tea party”?' })).getByRole('button', { name: 'Open session' }));
-    await pump();
-    expect(harness.persistence.openNamed).toHaveBeenCalledWith('alice-1', expect.any(Function));
+    expect(harness.session.readRoomRevision()).toBe(revisionBefore);
+    expect(harness.session.readRoomLedger().some((turn) => turn.id === reply.id)).toBe(true);
   });
-
-  /** Open hydrates the saved room into the live session, as the coordinator would. */
-  const openHydrates = (harness: Awaited<ReturnType<typeof bridged>>['harness'], saved: WorkshopPersistedSessionV2, then?: () => void) => {
-    harness.persistence.openNamed.mockImplementation(async (sessionId: string) => {
-      expect(sessionId).toBe(saved.sessionId);
-      harness.session.hydrateCommittedState(saved.workshop, { host: 'host-conversation' }, DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR);
-      then?.();
-      return { restored: true, degradedConversationKeys: [] };
-    });
-  };
 
   const openAtBookmark = async (pump: () => Promise<void>, title: string) => {
     await openFromMenu(pump);
     const row = within(screenDialog()).getByText(title, { selector: '.pm-ws-session-row-meta span' }).closest('article')!;
     fireEvent.click(within(row as HTMLElement).getByRole('button', { name: `Open at bookmark ${BOOKMARK_LABEL}` }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: `Open “${title}”?` })).getByRole('button', { name: 'Open session' }));
+    expect(screen.queryByRole('dialog', { name: /^Open “/ })).toBeNull();
     await pump();
   };
 
-  it('opens the session at the bookmark: the opened room\'s bubble takes focus', async () => {
-    const { harness, saved, pump } = await bridged();
-    openHydrates(harness, saved[0]);
+  it('opens the session at the bookmark in another tab, never over this room (#74 U1)', async () => {
+    const { harness, reply, pump, openSavedWorkshopSession } = await bridged();
+    const revisionBefore = harness.session.readRoomRevision();
     await openAtBookmark(pump, 'Tea party');
-    const replyId = bookmarkedRoom().replyId;
-    expect(harness.session.readRoomLedger().some((turn) => turn.id === replyId)).toBe(true);
-    expect(document.activeElement?.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE)).toBe(replyId);
-  });
-
-  it('previews the turn instead when it lies outside the opened room\'s window', async () => {
-    const { harness, saved, pump } = await bridged();
-    openHydrates(harness, saved[0], () => {
-      for (let index = 0; index < WORKSHOP_SNAPSHOT_TURN_WINDOW; index += 1) {
-        harness.session.recordSessionMarker('resume', `Session resumed, pass ${index}`);
-      }
-    });
-    await openAtBookmark(pump, 'Tea party');
-    const sheet = screen.getAllByRole('dialog').at(-1)!;
-    expect(sheetText(sheet)).toBe(SAVED_REPLY);
-    expect(within(sheet).getByText('Outside the loaded window')).toBeTruthy();
-  });
-
-  it('jumps nowhere when Open is refused', async () => {
-    const { harness, reply, pump } = await bridged();
-    harness.persistence.openNamed.mockRejectedValue(new Error('The saved file changed on disk.'));
-    await openAtBookmark(pump, 'Tea party');
+    expect(openSavedWorkshopSession).toHaveBeenCalledWith('alice-1', bookmarkedRoom().replyId);
+    expect(harness.persistence.openNamed).not.toHaveBeenCalled();
+    expect(harness.session.readRoomRevision()).toBe(revisionBefore);
     expect(harness.session.readRoomLedger().some((turn) => turn.id === reply.id)).toBe(true);
-    expect(document.activeElement?.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE) ?? null).toBeNull();
-    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
   });
 
   it('drops a late answer to an earlier request', async () => {
@@ -383,38 +352,6 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
     await act(async () => { window.dispatchEvent(new MessageEvent('message', { data: late })); });
     expect(within(screenDialog()).getByText('Bookmarks from all 2 saved sessions.')).toBeTruthy();
   });
-  it('drops a bookmark Open the New shortcut supersedes, so a later ordinary Open does not jump (PR #216 F-02)', async () => {
-    const { harness, saved, pump } = await bridged();
-    await openFromMenu(pump);
-    const row = within(screenDialog()).getByText('Tea party', { selector: '.pm-ws-session-row-meta span' }).closest('article')!;
-    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: `Open at bookmark ${BOOKMARK_LABEL}` }));
-    const originalConfirm = screen.getByRole('dialog', { name: 'Open “Tea party”?' });
-    // The real session controller handles this shortcut while focus is on a confirmation button.
-    const cancel = within(originalConfirm).getByRole('button', { name: 'Cancel' });
-    cancel.focus();
-    fireEvent.keyDown(cancel, { key: 'N', ctrlKey: true, shiftKey: true });
-    expect(screen.queryByRole('dialog', { name: 'Open “Tea party”?' })).toBeNull();
-    const replacementConfirm = screen.getByRole('dialog');
-    fireEvent.click(within(replacementConfirm).getByRole('button', { name: 'New session' }));
-    await pump();
-    expect(harness.persistence.resetSession).toHaveBeenCalled();
-    expect(harness.persistence.openNamed).not.toHaveBeenCalled();
-
-    // Ordinary Open of a different saved room must not reuse Tea party's abandoned bookmark target.
-    openHydrates(harness, saved[1]);
-    await openFromMenu(pump);
-    (Element.prototype.scrollIntoView as jest.Mock).mockClear();
-    fireEvent.click(within(screenDialog()).getByRole('button', { name: 'Open session The garden' }));
-    const nextConfirm = screen.queryByRole('dialog', { name: 'Open “The garden”?' });
-    if (nextConfirm) {
-      fireEvent.click(within(nextConfirm).getByRole('button', { name: 'Open session' }));
-    }
-    await pump();
-    expect(harness.persistence.openNamed).toHaveBeenCalledWith('alice-2', expect.any(Function));
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-  });
-
-
   it('marks an earlier page\'s row once a later page finds its session id shared, and offers it no Open (PR #216 F-03)', async () => {
     const { pump } = await bridged(splitDuplicateCorpus);
     await openFromMenu(pump);
@@ -439,16 +376,17 @@ describe('WorkshopApp Bookmarks screen against the real host (ADR 2026-11-05 D8)
     expect(within(sheet).getByText(/More than one saved session file uses this session’s id/)).toBeTruthy();
   });
 
-  it('shows the host\'s reason when Open refuses a session id two files claim (PR #216 F-04)', async () => {
-    const { harness, pump } = await bridged();
-    harness.persistence.openNamed.mockRejectedValue(new WorkshopNamedSessionIdentityConflictError('alice-1'));
-    // The toast is short-lived: record what the page shows while the Open settles.
+  it('opens no tab for a session id two files claim, and says why (PR #216 F-04; #74)', async () => {
+    const { harness, pump, openSavedWorkshopSession } = await bridged(splitDuplicateCorpus);
+    // The toast is short-lived: record what the page shows while the open settles.
     const shown: string[] = [];
     const observer = new MutationObserver(() => shown.push(document.body.textContent ?? ''));
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     await openAtBookmark(pump, 'Tea party');
     observer.disconnect();
-    expect(shown.some((text) => text.includes('A named Workshop session already uses id alice-1.'))).toBe(true);
+    expect(openSavedWorkshopSession).not.toHaveBeenCalled();
+    expect(harness.persistence.openNamed).not.toHaveBeenCalled();
+    expect(shown.some((text) => text.includes('Another saved session file uses this session’s id'))).toBe(true);
     expect(document.activeElement?.getAttribute(WORKSHOP_TURN_ID_ATTRIBUTE) ?? null).toBeNull();
   });
 });

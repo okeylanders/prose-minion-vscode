@@ -271,6 +271,7 @@ export class AIResourceManager {
     const proofreadModel = selections.proofread;
     // Craft Flags' own engine (ADR 2026-10-21, Slice 3c): it follows the assistant model until picked, as the Lightbox's does.
     const craftModel = selections.craft;
+    const cadenceModel = selections.cadence;
     // The helper agent's own engine (ADR 2026-11-05 D3): it follows Proofread's model until picked.
     const helperModel = selections.helper;
     // Passage Search's own engine (ADR 2026-11-20 D14): it follows Category Search's model until picked.
@@ -293,6 +294,7 @@ export class AIResourceManager {
     const lightboxResources = this.createResourceBundle(apiKey!, 'lightbox', lightboxModel);
     const proofreadResources = this.createResourceBundle(apiKey!, 'proofread', proofreadModel);
     const craftResources = this.createResourceBundle(apiKey!, 'craft', craftModel);
+    const cadenceResources = this.createResourceBundle(apiKey!, 'cadence', cadenceModel);
     const helperResources = this.createResourceBundle(apiKey!, 'helper', helperModel);
     const passageSearchResources = this.createResourceBundle(apiKey!, 'passageSearch', passageSearchModel);
 
@@ -305,6 +307,7 @@ export class AIResourceManager {
       lightbox: lightboxResources,
       proofread: proofreadResources,
       craft: craftResources,
+      cadence: cadenceResources,
       helper: helperResources,
       passageSearch: passageSearchResources
     };
@@ -322,6 +325,7 @@ export class AIResourceManager {
       lightbox: lightboxModel,
       proofread: proofreadModel,
       craft: craftModel,
+      cadence: cadenceModel,
       helper: helperModel,
       passageSearch: passageSearchModel
     };
@@ -335,7 +339,7 @@ export class AIResourceManager {
   /**
    * Get the manager-owned agent-run engine for a specific model scope.
    *
-   * @param scope - The model scope ('assistant', 'dictionary', 'context', 'category', 'widget', 'lightbox', 'proofread', 'craft', 'helper', 'passageSearch')
+   * @param scope - The model scope ('assistant', 'dictionary', 'context', 'category', 'widget', 'lightbox', 'proofread', 'craft', 'cadence', 'helper', 'passageSearch')
    * @returns AgentRunEngine if available, undefined otherwise
    */
   getEngine(scope: ModelScope): AgentRunEngine | undefined {

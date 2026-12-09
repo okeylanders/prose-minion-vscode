@@ -239,7 +239,7 @@ export async function createLightboxReadingHost(options: LightboxReadingHostOpti
     outputChannel: log
   });
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

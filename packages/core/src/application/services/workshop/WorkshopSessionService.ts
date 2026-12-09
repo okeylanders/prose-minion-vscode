@@ -13,8 +13,11 @@
  * cross the extension/webview boundary.
  */
 
+import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
+import { workshopSearchedRows } from '@/application/services/workshop/session/WorkshopSearchedRows';
 import {
   ContextSourceEntry,
+  type PassageSearchUnsearchedReasons,
   WorkshopChatTarget,
   WorkshopActionableFinding,
   WorkshopConversationBehavior,
@@ -38,6 +41,8 @@ import {
   WorkshopTodoClosedBy,
   WorkshopEarlierTurnsPage,
   WorkshopTurn,
+  type WorkshopDroppedTrailerFrame,
+  type WorkshopTrailerRetryAnswer,
   WorkshopTurnModel,
   WorkshopTurnArtifact,
   WorkshopTurnWidgetCommit,
@@ -742,6 +747,29 @@ export class WorkshopSessionService {
   /** Record a file-refresh warning without claiming the prompt changed. */
   recordContextRefreshNotice(content: string): WorkshopTurn | undefined {
     return this.recordContextEvent(content);
+  }
+
+  private hasMessages(): boolean {
+    return this.turnLedger.some(turn => turn.kind !== 'divider');
+  }
+
+  /** Check the whole ledger and clear standing context in one synchronous room mutation. */
+  removeAllContextAttachments(roomRevision: number, contextRevision: number): number | 'room-changed' | 'has-messages' | 'context-changed' {
+    if (this.roomRevision !== roomRevision) {
+      return 'room-changed';
+    }
+    if (this.hasMessages()) {
+      return 'has-messages';
+    }
+    if (contextRevision !== this.contextRevision) {
+      return 'context-changed';
+    }
+    const removed = this.contextAttachments.length;
+    if (removed > 0) {
+      this.contextAttachments = [];
+      this.recordContextChange();
+    }
+    return removed;
   }
 
   removeContextAttachment(id: string): { removed?: WorkshopContextAttachment; eventTurn?: WorkshopTurn } {
@@ -1690,6 +1718,7 @@ export class WorkshopSessionService {
         case 'transcript.read': return 'transcript_read';
         case 'transcript.todos': return 'transcript_todos';
         case 'transcript.bookmarks': return 'transcript_bookmarks';
+        case 'transcript.reactions': return 'transcript_reactions';
         case 'memory.catalog': return 'memory_catalog';
         case 'memory.search': return 'memory_search';
         case 'memory.read': return 'memory_read';
@@ -1703,6 +1732,11 @@ export class WorkshopSessionService {
         case 'locations.folders': return 'locations_folders';
         case 'locations.check': return 'locations_check';
         case 'problems.read': return 'problems_read';
+        case 'measure.stats': return 'measure_stats';
+        case 'measure.flags': return 'measure_flags';
+        case 'measure.frequency': return 'measure_frequency';
+        case 'measure.search': return 'measure_search';
+        case 'measure.cadence': return 'measure_cadence';
         default: return assertNever(input.details.operation);
       }
     })();
@@ -1744,13 +1778,13 @@ export class WorkshopSessionService {
    * artifact would be accepted.
    */
   describeCapabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     return this.capabilityArtifactRefusal(input);
   }
 
   private capabilityArtifactRefusal(
-    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion' | 'details'>
+    input: Pick<WorkshopCapabilityArtifactInput, 'requestId' | 'excerptVersion'> & { details: { invokedBy: WorkshopCapabilityPrincipal } }
   ): string | undefined {
     const active = this.activeRun;
     if (!active) {
@@ -1904,7 +1938,9 @@ export class WorkshopSessionService {
     serviceTiers?: WorkshopTurn['serviceTiers'],
     inferenceCalls?: WorkshopTurn['inferenceCalls'],
     replyPartStarts?: readonly number[],
-    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit
+    categorySearch?: categorySearchRecords.WorkshopCategorySearchReplyCommit,
+    goToTurn?: WorkshopTurn['goToTurn'],
+    goToSavedSession?: WorkshopTurn['goToSavedSession']
   ): WorkshopTurn | undefined {
     if (this.activeRun?.requestId !== requestId) {
       return undefined;
@@ -2032,6 +2068,13 @@ export class WorkshopSessionService {
       turn.locationsProposal = cloneWorkshopLocationsProposal(locationsProposal);
     }
     // A passage-search card, and a delivery's receipt, ride the reply's own commit (ADR 2026-11-20 D17, D19a).
+    if ((isHost || isGuest) && goToTurn) {
+      turn.goToTurn = { ref: goToTurn.ref };
+    }
+    // A saved session's link (ADR 2026-12-04 D12): ids only, never a title.
+    if ((isHost || isGuest) && goToSavedSession) {
+      turn.goToSavedSession = { sessionId: goToSavedSession.sessionId, ...(goToSavedSession.turnId ? { turnId: goToSavedSession.turnId } : {}) };
+    }
     categorySearchRecords.stampWorkshopCategorySearchOnReply(turn, isHost || isGuest, categorySearch);
     passageSearchRecords.stampWorkshopPassageSearchOnReply(turn, isHost || isGuest, passageSearch);
     // A persona's to-do changes land in this one commit; its receipt rides the reply (ADR 2026-11-19 D5, D8).
@@ -2079,6 +2122,53 @@ export class WorkshopSessionService {
       };
     }
     return cloneTurn(turn);
+  }
+
+  /**
+   * The writer dismissed a reply's dropped-trailer warning (ADR 2026-12-04
+   * D2): kept on the turn, in the room it was shown in. Never told to the
+   * persona; nothing else changes.
+   */
+  dismissTrailerWarning(roomRevision: number, turnId: string): 'dismissed' | 'room-changed' | 'no-turn' | 'no-warning' {
+    if (roomRevision !== this.roomRevision) {
+      return 'room-changed';
+    }
+    const turn = this.turnLedger.find(turnId);
+    if (!turn) {
+      return 'no-turn';
+    }
+    if (!workshopTrailerWarningView(turn)) {
+      return 'no-warning';
+    }
+    this.turnLedger.update(turnId, (stored) => {
+      stored.trailerWarningDismissed = true;
+    });
+    return 'dismissed';
+  }
+
+  /** The reply's dropped frames, host-only, in its own commit (ADR 2026-12-04 D4); a host or guest reply only. */
+  recordDroppedTrailerFrames(turnId: string, frames: readonly WorkshopDroppedTrailerFrame[]): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest') && turn.trailerOutcomes) {
+        turn.droppedTrailerFrames = frames.map((frame) => ({ ...frame }));
+      }
+    });
+  }
+
+  /** A Try again's writer-role turn names the reply pressed (D5). */
+  markTrailerRetryRequestTurn(turnId: string, sourceTurnId: string): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      turn.trailerRetryRequest = { sourceTurnId };
+    });
+  }
+
+  /** The reply that answers a Try again names the reply pressed, and whether it held no prose (D5, D6). */
+  recordTrailerRetryAnswer(turnId: string, answer: WorkshopTrailerRetryAnswer): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest')) {
+        turn.trailerRetryAnswer = { ...answer };
+      }
+    });
   }
 
   /** Placement reads the live editor after adoption. Store its counts before the reply is announced or saved. */
@@ -2199,8 +2289,8 @@ export class WorkshopSessionService {
 
   cancelPassageSearch = (turnId: string): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, passageSearchRecords.cancelWorkshopPassageSearchOnTurn);
-  markPassageSearchResultsTurn = (turnId: string, cardTurnId: string): WorkshopTurn | undefined =>
-    this.turnLedger.update(turnId, (turn) => passageSearchRecords.markWorkshopPassageSearchResultsTurn(turn, cardTurnId));
+  markPassageSearchResultsTurn = (turnId: string, cardTurnId: string, reasons?: PassageSearchUnsearchedReasons): WorkshopTurn | undefined =>
+    this.turnLedger.update(turnId, (turn) => passageSearchRecords.markWorkshopPassageSearchResultsTurn(turn, cardTurnId, reasons));
 
   setTodoStatusChangeStates = (turnId: string, settle: todoRows.WorkshopTodoStatusChangeSettlement): WorkshopTurn | undefined =>
     this.turnLedger.update(turnId, (turn) => todoRows.settleWorkshopTodoStatusChanges(turn, settle));
@@ -2959,11 +3049,10 @@ export class WorkshopSessionService {
 
   getSnapshot(): WorkshopSessionSnapshot {
     const windowed = this.turnLedger.window(WORKSHOP_SNAPSHOT_TURN_WINDOW);
+    const ledger = this.turnLedger.project((turn) => turn);
+    const windowIds = new Set(windowed.map((turn) => turn.id));
     // The model-slice seed (ADR 2026-11-03 D8): undefined unless the window truncates.
-    const modelsBeforeWindow = workshopModelsBeforeWindow(
-      this.turnLedger.project((turn) => turn),
-      this.turnLedger.count() - windowed.length
-    );
+    const modelsBeforeWindow = workshopModelsBeforeWindow(ledger, this.turnLedger.count() - windowed.length);
     const passageState = this.passageScope.exportState();
     // One projection for the window and for an earlier page (ADR 2026-11-17 D2).
     const thread = this.threadTurnParts(
@@ -2992,16 +3081,15 @@ export class WorkshopSessionService {
           }
         : undefined,
       todos: this.todoLedger.list(passageState.excerptVersion),
-      bookmarks: this.bookmarkLedger.summaries(
-        this.turnLedger.project((turn) => turn),
-        new Set(windowed.map((turn) => turn.id))
-      ),
+      bookmarks: this.bookmarkLedger.summaries(ledger, windowIds),
+      searched: workshopSearchedRows(ledger, windowIds),
       reactions: thread.reactions,
       widgetConfigs: thread.widgetConfigs,
       standingDirectives: this.standingDirectiveSummaries(),
       turns: thread.turns,
       turnRewindability: thread.turnRewindability,
       totalTurns: this.turnLedger.count(),
+      hasMessages: this.hasMessages(),
       truncatedTurns: this.turnLedger.count() - windowed.length,
       ...(modelsBeforeWindow ? { modelsBeforeWindow } : {}),
       roomHasMemory: this.hasRoomMemory(),

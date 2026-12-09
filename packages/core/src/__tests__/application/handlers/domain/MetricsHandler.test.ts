@@ -23,7 +23,8 @@ describe('MetricsHandler', () => {
       {} as any, // standardsService
       postMessage as any, // postMessage
       outputChannel as any, // outputChannel
-      {} as any  // textSourceResolver
+      {} as any, // textSourceResolver
+      {} as any  // Cadence route dependencies are used when a request arrives
     );
     router = new MessageRouter();
   });
@@ -35,7 +36,15 @@ describe('MetricsHandler', () => {
       const expectedRoutes = [
         MessageType.MEASURE_PROSE_STATS,
         MessageType.MEASURE_STYLE_FLAGS,
-        MessageType.MEASURE_WORD_FREQUENCY
+        MessageType.MEASURE_WORD_FREQUENCY,
+        MessageType.CADENCE_SOURCE_REQUEST,
+        MessageType.CADENCE_MEASURE,
+        MessageType.CADENCE_COPY,
+        MessageType.CADENCE_SHOW_SENTENCE,
+        MessageType.CADENCE_EDIT_PRONUNCIATION,
+        MessageType.CADENCE_LISTEN_PLAN,
+        MessageType.CADENCE_LISTEN_RUN,
+        MessageType.CADENCE_LISTEN_STOP
       ];
 
       expectedRoutes.forEach(route => {
@@ -43,9 +52,9 @@ describe('MetricsHandler', () => {
       });
     });
 
-    it('should register exactly 3 metrics routes', () => {
+    it('should register exactly 11 metrics routes', () => {
       handler.registerRoutes(router);
-      expect(router.handlerCount).toBe(3);
+      expect(router.handlerCount).toBe(11);
     });
   });
 

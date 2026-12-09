@@ -23,7 +23,7 @@ import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop
 import { ScriptedWorkshopRoom } from '@/__tests__/application/services/workshop/session/ScriptedWorkshopRoom';
 import { scriptedCheckpoint, setupCoordinator } from '@/__tests__/application/services/workshop/session/WorkshopCoordinatorHarness';
 import { WORKSHOP_PASSAGE_SEARCH_REFUSAL_WORDS } from '@shared/constants/workshopPassageSearchWords';
-import { aliceResult, QUESTION } from './passageSearchRouteFixtures';
+import { aliceResult, aliceWithMissingRead, QUESTION } from './passageSearchRouteFixtures';
 import { passageSearchRouteDriver } from './passageSearchRouteDriver';
 
 const SESSION = 'caterpillar';
@@ -88,6 +88,28 @@ describe('a passage search across real room replacements', () => {
     await driver.settle();
     expect(driver.answersOf(requestId).at(-1)).toEqual(expect.objectContaining({ outcome: 'refused', reason: 'room-changed' }));
     expect(driver.harness.service.continueConversation).not.toHaveBeenCalled();
+    expect(driver.requestTurns()).toHaveLength(0);
+  });
+
+  it('rewinding an in-flight retry drops its replacement result and keeps the original card ready', async () => {
+    const { real, driver, writerTurns } = await roomWithAHeldResult();
+    driver.search.result = aliceWithMissingRead();
+    await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'key-1' });
+    const original = await driver.view();
+    expect(original).toMatchObject({ status: 'ready', counts: { calls: { failed: 1 } } });
+    driver.search.hold = true;
+    driver.search.result = aliceResult();
+    const retry = { retryFailed: true };
+    const [priced] = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_ESTIMATE, retry);
+    const { requestId, running } = await driver.act(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { ...retry, planKey: priced.estimate.planKey });
+    await driver.settle();
+    expect(await driver.view()).toMatchObject({ status: 'running' });
+    const signal = driver.search.run.mock.calls.at(-1)![1].signal;
+    await real.coordinator.rewindTo({ kind: 'beforeTurn', turnId: writerTurns[2].id }, { origin: 'writer' });
+    await running;
+    expect(signal.aborted).toBe(true);
+    expect(driver.answersOf(requestId).at(-1)).toMatchObject({ outcome: 'refused', reason: 'room-changed' });
+    expect(await driver.view()).toEqual(original);
     expect(driver.requestTurns()).toHaveLength(0);
   });
 

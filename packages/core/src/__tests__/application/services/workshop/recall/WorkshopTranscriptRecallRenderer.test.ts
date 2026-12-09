@@ -385,9 +385,19 @@ describe('renderWorkshopRecallCatalog', () => {
       '   Host Cliff · participants Cliff',
       '   open conversation · last turn 9',
       '',
-      'Showing 2 of 7 sessions; the rest are older.',
-      'This workspace holds more session files than one listing reads; the oldest were not listed.'
+      'Showing 2 of 7 sessions. 5 omitted.',
+      'Some workspace session files were not listed. The count covers the listed files only.'
     ]);
+  });
+
+  it('distinguishes zero rows fitting from zero known matches in an incomplete listing', () => {
+    const emptyPage = { available: true, outcome: 'catalog', sessions: [], listingTruncated: true } as const;
+    const omitted = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 4 }, { now: NOW });
+    expect(omitted).toContain('Showing 0 of 4 sessions. 4 omitted.');
+    expect(omitted).not.toContain('No other saved Workshop sessions');
+    const empty = renderWorkshopRecallCatalog({ ...emptyPage, matchingSessions: 0 }, { now: NOW });
+    expect(empty).toContain('No other saved Workshop sessions among the listed files.');
+    expect(empty).toContain('The count covers the listed files only.');
   });
 
   it('says plainly when no session qualifies', () => {
@@ -412,10 +422,15 @@ describe('renderWorkshopRecallSearch', () => {
     expect(content).toContain('Searched 3 of 3 saved sessions; the current session is never searched.');
     expect(content).toContain('Every hit matches every term.');
     expect(content).toContain('“Chapter 6-7 branch” · id branch · saved ');
+    // Each message hit names its message ref, for a go-to link to copy (ADR 2026-12-04 D12).
     expect(content).toContain(
-      '- turn 1 · Writer: We landed on the lighthouse ending. (also in “Chapter 6-7” turn 1)'
+      '- turn 1 · message branch/turn-1-user-1 · Writer: We landed on the lighthouse ending. (also in “Chapter 6-7” turn 1)'
     );
-    expect(content).toContain('- turn 2 · Jill: The lighthouse goes dark at the end. (also in “Chapter 6-7” turn 2)');
+    expect(content).toContain(
+      '- turn 2 · message branch/turn-2-assistant-1 · Jill: The lighthouse goes dark at the end. (also in “Chapter 6-7” turn 2)'
+    );
+    // A session-label hit names no message.
+    expect(content).toContain('- session labels: context lighthouse.md');
     expect(content).toContain('“Chapter 6-7” · id source');
     expect(content).toContain('- session labels: context lighthouse.md');
     expect(content).toContain('Read around a hit with transcript.read, for example <session>branch</session> <turns>1-4</turns>.');

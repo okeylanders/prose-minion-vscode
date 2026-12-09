@@ -29,9 +29,9 @@ export interface WorkshopGesturePlaygroundDraft {
   contextText: string;
   characterNotes: string;
   sourceReferences: WorkshopWidgetSourceReference[];
-  /** Writer-facing semantic scan generated before the menu in the same call. */
+  /** Writer-facing semantic scan, or the empty string for alternatives only. */
   dictionaryMarkdown: string;
-  /** Validated menu generated from the same composite response as the dictionary. */
+  /** Validated menu of directions, with or without a dictionary. */
   menu: WorkshopGesturePlaygroundMenuGroup[];
   /** The directions the writer kept — exact option strings, order preserved. */
   selections: string[];
@@ -60,7 +60,7 @@ export interface WorkshopGesturePlaygroundRecommendationSeed {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Pre-commit composite generation. `token` is webview-minted and echoed back
+ * Pre-commit generation. `token` is webview-minted and echoed back
  * so a regenerate race resolves to the latest request (stale results are
  * dropped).
  */
@@ -75,10 +75,10 @@ interface WorkshopGesturePlaygroundGenerateBasePayload {
 }
 
 export type WorkshopGesturePlaygroundGeneratePayload =
-  | (WorkshopGesturePlaygroundGenerateBasePayload & { mode: 'full' })
+  | (WorkshopGesturePlaygroundGenerateBasePayload & { mode: 'full'; writeDictionaryFirst?: boolean })
   | (WorkshopGesturePlaygroundGenerateBasePayload & {
       mode: 'more';
-      dictionaryMarkdown: string;
+      dictionaryMarkdown?: string;
       menu: WorkshopGesturePlaygroundMenuGroup[];
     });
 
@@ -97,7 +97,7 @@ export interface WorkshopGesturePlaygroundGenerationProgressPayload {
   widgetId: 'gesture-playground';
   token: string;
   phase: 'started' | 'streaming' | 'completed' | 'cancelled';
-  stage: 'requesting' | 'dictionary' | 'menu' | 'validating';
+  stage: 'requesting' | 'dictionary' | 'menu' | 'validating' | 'checking-alternatives';
   outputCharacters: number;
   /** Character-derived estimate of the visible text received so far. */
   estimatedOutputTokens: number;
@@ -116,7 +116,7 @@ export interface WorkshopGesturePlaygroundMenuResultPayload {
   token: string;
   mode: 'full' | 'more';
   ok: boolean;
-  /** Present whenever the model produced a valid, bounded Gesture Dictionary. */
+  /** An empty string represents a menu without a dictionary. */
   dictionaryMarkdown?: string;
   menu?: WorkshopGesturePlaygroundMenuGroup[];
   /** A valid dictionary survived, but the menu protocol or JSON was unusable. */

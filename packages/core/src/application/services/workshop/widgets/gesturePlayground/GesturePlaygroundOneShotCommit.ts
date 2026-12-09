@@ -76,8 +76,11 @@ function validateGesturePlaygroundDraft(
   if (invalidSources) {
     return invalidSources;
   }
-  if (draft.dictionaryMarkdown.trim().length === 0) {
-    return 'Generate a Gesture Dictionary and alternatives before committing.';
+  if (typeof draft.dictionaryMarkdown !== 'string' || (draft.dictionaryMarkdown !== '' && !draft.dictionaryMarkdown.trim())) {
+    return 'The Gesture Dictionary must contain text or be empty.';
+  }
+  if (draft.includeDictionaryInCommit && !draft.dictionaryMarkdown) {
+    return 'There is no Gesture Dictionary to share with the room.';
   }
   if (draft.dictionaryMarkdown.length > budget.gestureDictionaryCharacters) {
     return `The Gesture Dictionary exceeds ${budget.gestureDictionaryCharacters} characters.`;

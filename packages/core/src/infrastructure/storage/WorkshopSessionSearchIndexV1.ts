@@ -9,7 +9,15 @@ import {
   WorkshopPersistedSessionV2,
   WorkshopPersistedSummaryV1
 } from '@/application/services/workshop/WorkshopPersistedSession';
-import { WorkshopPersonaId, WorkshopSessionScope, isWorkshopSessionScope } from '@messages';
+import {
+  WorkshopPersonaId,
+  WorkshopSessionScope,
+  isWorkshopSessionScope,
+  type WorkshopSessionChanges,
+  type WorkshopSessionDescription
+} from '@messages';
+import { parseWorkshopSessionDescription } from '@/application/services/workshop/session/WorkshopSessionDescription';
+import { WORKSHOP_SESSION_CHANGES_FILE_NAMES, workshopSessionChanges } from '@shared/utils/workshopSessionChanges';
 import { isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import {
   assertTimezone,
@@ -38,6 +46,12 @@ export interface WorkshopStoredSessionSummary {
   excerptLabel?: string;
   excerptIdentity?: string;
   preview?: string;
+  /** The session's topics with their provenance (ADR 2026-12-04 D4); absent on rows from an index written before it. */
+  description?: WorkshopSessionDescription;
+  /** Changes performed, derived at the write (D3); absent on rows from an index written before it. */
+  changes?: WorkshopSessionChanges;
+  /** A browser search found this row by its topics, not its title or labels (D5). Never stored. */
+  matchedIn?: 'summary';
   /** Storage identity for diagnostic display only; never an absolute path. */
   fileName: string;
   /** A lock beside the file (ADR 2026-11-19 D6e): the row reads busy or recovery-required. */
@@ -55,6 +69,9 @@ export interface WorkshopSessionSearchIndexV1 {
   startedAt: string;
   timezone: string;
   summary: WorkshopPersistedSummaryV1;
+  /** Optional (D4): an index written before these keys reads as a row with neither; the next write rebuilds it. */
+  description?: WorkshopSessionDescription;
+  changes?: WorkshopSessionChanges;
 }
 
 export function workshopStoredSessionSummary(
@@ -87,7 +104,13 @@ export function buildWorkshopSessionSearchIndexV1(
       ...(session.summary.excerptLabel ? { excerptLabel: session.summary.excerptLabel } : {}),
       ...(session.summary.excerptIdentity ? { excerptIdentity: session.summary.excerptIdentity } : {}),
       ...(session.summary.preview ? { preview: session.summary.preview } : {})
-    }
+    },
+    ...(session.description ? { description: session.description } : {}),
+    changes: workshopSessionChanges({
+      turns: session.workshop.turns,
+      todos: session.workshop.todos,
+      startedAt: Date.parse(session.temporal.startedAt)
+    })
   };
 }
 
@@ -110,6 +133,8 @@ export function workshopStoredSummaryFromSearchIndex(
     ...(searchIndex.summary.excerptLabel ? { excerptLabel: searchIndex.summary.excerptLabel } : {}),
     ...(searchIndex.summary.excerptIdentity ? { excerptIdentity: searchIndex.summary.excerptIdentity } : {}),
     ...(searchIndex.summary.preview ? { preview: searchIndex.summary.preview } : {}),
+    ...(searchIndex.description ? { description: searchIndex.description } : {}),
+    ...(searchIndex.changes ? { changes: searchIndex.changes } : {}),
     fileName: searchIndex.fileName
   };
 }
@@ -142,7 +167,7 @@ export function parseWorkshopSessionSearchIndexV1(
       'timezone',
       'summary'
     ],
-    ['savedAt']
+    ['savedAt', 'description', 'changes']
   );
   if (value.schemaVersion !== 1) {
     throw new Error(
@@ -184,7 +209,49 @@ export function parseWorkshopSessionSearchIndexV1(
     ...(savedAt !== undefined ? { savedAt: normalizeTimestamp(savedAt) } : {}),
     startedAt: normalizeTimestamp(startedAt),
     timezone,
-    summary
+    summary,
+    ...(value.description !== undefined ? { description: parseWorkshopSessionDescription(value.description) } : {}),
+    ...(value.changes !== undefined ? { changes: parseWorkshopSessionChanges(value.changes) } : {})
+  };
+}
+
+const INDEX_CHANGES = 'Workshop session search index changes';
+
+function counts<K extends string>(value: unknown, label: string, keys: readonly K[]): Record<K, number> {
+  if (!isRecord(value)) {
+    throw new Error(`${INDEX_CHANGES} have invalid ${label}.`);
+  }
+  exactKeys(value, `${INDEX_CHANGES} ${label}`, keys, []);
+  const read = {} as Record<K, number>;
+  for (const key of keys) {
+    if (!isNonNegativeInteger(value[key])) {
+      throw new Error(`${INDEX_CHANGES} have an invalid ${label} ${key}.`);
+    }
+    read[key] = value[key] as number;
+  }
+  return read;
+}
+
+function parseWorkshopSessionChanges(value: unknown): WorkshopSessionChanges {
+  if (!isRecord(value)) {
+    throw new Error(`${INDEX_CHANGES} must be an object.`);
+  }
+  exactKeys(value, INDEX_CHANGES, ['fileEdits', 'todos', 'memory', 'searches'], []);
+  const fileEdits = value.fileEdits;
+  if (!isRecord(fileEdits)) {
+    throw new Error(`${INDEX_CHANGES} have invalid file edits.`);
+  }
+  exactKeys(fileEdits, `${INDEX_CHANGES} file edits`, ['count', 'files', 'moreFiles'], []);
+  if (!isNonNegativeInteger(fileEdits.count) || !isNonNegativeInteger(fileEdits.moreFiles)
+    || !Array.isArray(fileEdits.files) || fileEdits.files.length > WORKSHOP_SESSION_CHANGES_FILE_NAMES
+    || fileEdits.files.some((file) => typeof file !== 'string' || file.length === 0)) {
+    throw new Error(`${INDEX_CHANGES} have invalid file edits.`);
+  }
+  return {
+    fileEdits: { count: fileEdits.count, files: [...fileEdits.files] as string[], moreFiles: fileEdits.moreFiles },
+    todos: counts(value.todos, 'to-dos', ['added', 'completed', 'dismissed'] as const),
+    memory: counts(value.memory, 'memory', ['saved', 'updated'] as const),
+    searches: counts(value.searches, 'searches', ['passage', 'category'] as const)
   };
 }
 

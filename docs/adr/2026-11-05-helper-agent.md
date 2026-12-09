@@ -198,3 +198,43 @@ default until he says otherwise.
 - **Derive the title from the first sentence (no model).** A useful fallback,
   but a poor title. It may still serve as D5.6's failure fallback (not
   decided).
+
+## Amendment 2026-12-04: the `session-draft` task and one Workshop-wide setting
+
+**Status:** Accepted (2026-12-04), with the [session summary ADR](2026-12-04-workshop-session-summary.md). Decided by Okey on 2026-11-07 (#3's N1–N4) and 2026-12-03 (the [shared design](../../.todo/features/feature-workshop-session-summary/design.md)'s Q1–Q15).
+
+### D7. A third task: `session-draft` (automatic on opening, and on a press)
+
+One call returns both halves the Save session sheet drafts: the name's middle (#3) and the summary's topics (#18).
+
+1. **When.**
+   - **On opening** (`trigger: 'open'`): Save session or Export session opens on an unnamed room that has at least one exchange (a writer message and a reply). Gated by D8's setting.
+   - **On a press** (`trigger: 'press'`): Draft again, Suggest a draft or Try again, in the sheet or a browser row's summary editor. Not gated by the setting: a press is its own consent, as Settings' "Suggest from my folders" is (design Q6).
+   - **Never on autosave** (design Q5), and never on opening a named room.
+2. **What is sent: a few turns, never the room** (design Q12). The host picks, in ledger order, without repeats:
+   - the first two writer messages and the first persona reply (a guest's reply counts);
+   - the latest writer message and its reply;
+   - for topics on a room longer than that, the latest three writer messages too, cut shorter.
+
+   Each turn goes through `projectWorkshopTranscriptTurn`, so attachment text, widget payloads, context bodies, capability evidence and tool reports never enter; a turn the projection leaves out is skipped. Each is cut to `turnCharacters` (`recentWriterCharacters` for the extra three), and the whole to `inputCharacters`, by sending fewer turns. The excerpt's text and context files are never sent. The input also carries D3 of the summary ADR's changes lines, so the topics don't repeat them, and whether the room has a named excerpt.
+3. **The answer is `{ nameSummary, topics }`**, read with exact fields through `parseModelJson`:
+   - `nameSummary`: one line, 1–10 words, within `nameSummaryCharacters`, holding no date (no four-digit year, no month name beside a number); otherwise `holds-a-date`, a new closed fault.
+   - `topics`: one line, within the description's 600 characters (`PROMPT_BUDGETS.workshopSessionDescription.topicsCharacters`).
+   - A faulty answer is dropped and logged by fault kind, never repaired.
+4. **Code builds the name.** The host joins the excerpt's file name (when the room has a named excerpt), the `nameSummary` and the room's start date with ` - ` (#3's N1, N2): `alice-ch3.md - The Rabbit's watch runs backward - Nov 4, 2026`. The excerpt name and the date are facts; the model never writes them.
+5. **The sheet's rules** are the summary ADR's D2 and the design's:
+   - an untouched name field takes the draft, with Undo; a touched one keeps the writer's text and offers "Suggested: … Use it";
+   - an untouched topics box takes the draft; the writer's own text is never replaced, and a draft beside it is offered with Use this draft and Keep mine;
+   - only the sheet's own request's answer is taken; failure shows nothing on the name and one quiet line on the topics.
+6. **A worked example** in `helper/10-session-draft.md` decodes through `decodeSessionDraft`, and `sessionDraftPromptSync.test.ts` holds the prompt's numbers to `PROMPT_BUDGETS.helper['session-draft']` and its request to the input builder's output.
+
+### D8. One Workshop-wide setting: `proseMinion.workshop.helperDrafts`
+
+- **The rename** (#3's N3). `proseMinion.workshop.memory.helperDrafts` (shipped in v2.13.0 and v2.14.0) becomes `proseMinion.workshop.helperDrafts`, covering every automatic helper draft in the Workshop: the memory sheet's (D5) and the session sheets' (D7). Default `true`. Its description says a press still drafts.
+- **The migration runs once per activation,** in the app (`apps/vscode-extension/src/application/settings/renamedSettingMigration.ts`, with `platform/vscode/VsCodeSettingLevels.ts`), at every level the old key is set: user and workspace. Both keys are window-scoped, so VS Code reads neither from a workspace folder's settings; the adapter still asks each folder, finds nothing to move there, and writes nothing (release review P3-3).
+  - Where the new key is unset at that level, the old value is written there, so a writer who turned drafts off stays off.
+  - Then the old key is removed at that level. A failed write leaves the old key where it was, and the next activation tries again.
+  - The plan (which level gets which write) is pure and tested level by level; logs carry levels and counts, never a value.
+- **Until the copy lands, the old key can still decide** (PR #399 review, P2). Every reader goes through `workshopHelperDraftsEnabled` (`application/services/workshop/WorkshopHelperDraftsSetting.ts`): when the old key sits at a more specific level than the new one (`SettingsStore.levelOf`), its value is read, so a failed copy of `false` never reads as the new key's default and starts an automatic draft. The config watcher pushes the setting when either key changes.
+- **The old key stays declared** in the manifest, deprecated with a pointer to the new one, so VS Code can still read and remove it at every level. Only the migration and that one reader read it.
+- **`helper.project-locations`** stays outside the setting: it only ever runs on a press.

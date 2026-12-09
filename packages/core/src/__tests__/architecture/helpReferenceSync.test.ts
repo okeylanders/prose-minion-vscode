@@ -2,6 +2,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { WORKSHOP_RAIL_TABS } from '@hooks/domain/workshop/controllers/useWorkshopRailTabs';
 import { WORKSHOP_CONVERSATION_SETTINGS_TABS } from '@components/workshop/settings/workshopConversationSettingsTabs';
+import { WorkshopHelpCapability } from '@/application/services/workshop/help/WorkshopHelpCapability';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { CADENCE_PRONUNCIATION_LIMITS } from '@shared/constants/cadencePronunciationLimits';
+import { MODEL_SCOPE_FOLLOWS } from '@messages/configuration';
 import { searchWorkshopHelp } from '@/application/services/workshop/help/WorkshopHelpReference';
 import { bundledHelpReference, helpDirectory } from '@/__tests__/application/services/workshop/help/bundledHelpReference';
 
@@ -57,6 +61,45 @@ describe('bundled product help', () => {
     for (const query of ['multiple Workshop tabs', 'new Workshop tab', 'reopen closed Workshop room']) {
       const { hits } = searchWorkshopHelp(reference.sections, query);
       expect(hits.map(hit => hit.id)).toContain('workshop#multiple-workshop-tabs');
+    }
+  });
+
+  it('finds and reads Cadence and its project pronunciation instructions with the shipped settings and limits', async () => {
+    const log = { appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() };
+    const capability = new WorkshopHelpCapability(bundledHelpReference(log), log, new AbortController());
+    const cadence = 'sidebar-tools#cadence';
+    const pronunciations = 'workshop#project-pronunciations';
+    const ownership = JSON.parse(helpFile('index.json'));
+    expect(ownership['proseMinion.cadenceModel']).toBe(cadence);
+    expect(ownership['proseMinion.cadence.pronunciations']).toBe(pronunciations);
+    expect(manifest.contributes.configuration.properties['proseMinion.cadenceModel']).toMatchObject({ type: 'string', default: '' });
+    expect(MODEL_SCOPE_FOLLOWS.cadence).toBe('assistant');
+
+    const search = await capability.fulfill({ capability: 'help.search', query: 'Cadence' });
+    expect(search.content).toContain(`- ${cadence} · Cadence`);
+    const section = await capability.fulfill({ capability: 'help.read', sections: [cadence] });
+    expect(section.status).toBe('success');
+    for (const text of [
+      `${PROMPT_BUDGETS.workshopMeasure.cadenceBytes / 1024} KiB`,
+      `${PROMPT_BUDGETS.cadence.listen.passageWords.toLocaleString('en-US')} words`,
+      `${CADENCE_PRONUNCIATION_LIMITS.entries} entries`, 'Same as Workshop', 'one paid call', 'Copy the measures as text',
+      'Read from an earlier version of this text', 'workshop.md#project-pronunciations'
+    ]) {
+      expect(section.content).toContain(text);
+    }
+
+    expect(section.content).toMatch(/\*\*Measure\*\* and \*\*Listen\*\* sit side by side/);
+    expect(section.content).toContain('Opening the quote is free.');
+    expect(section.content).toMatch(/Press \*\*Start reading\*\*[^.]+one paid call/);
+    expect(section.content).toContain('A completed reading opens **Analysis**.');
+    expect(section.content).toMatch(/sentence chip[^.]+\*\*Measured\*\*[^.]+focus that sentence/);
+    expect(section.content).toMatch(/claim tag[^.]+return to the claim in \*\*Analysis\*\*/);
+
+    const entries = await capability.fulfill({ capability: 'help.read', sections: [pronunciations] });
+    expect(entries.status).toBe('success');
+    for (const text of ['D AY1 N AH0', '1 0 0', 'Pronunciations in this project',
+      `${CADENCE_PRONUNCIATION_LIMITS.nameCharacters} characters`, `${CADENCE_PRONUNCIATION_LIMITS.phonemes} phonemes`]) {
+      expect(entries.content).toContain(text);
     }
   });
 

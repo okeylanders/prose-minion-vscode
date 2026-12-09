@@ -37,6 +37,8 @@ import type { PassageSearchPlan, PassageSearchResult } from '@services/search/pa
 import { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { PASSAGE_MODEL, QUESTION, replyOf, sourceFile } from '@/__tests__/infrastructure/api/services/search/passage/passageSearchFixtures';
 
+afterEach(() => { jest.useRealTimers(); });
+
 const USAGE = { promptTokens: 100, completionTokens: 20, totalTokens: 120, costUsd: 0.001 };
 const bounds = PROMPT_BUDGETS.passageSearch as { -readonly [Key in keyof typeof PROMPT_BUDGETS.passageSearch]: (typeof PROMPT_BUDGETS.passageSearch)[Key] };
 const ANALYSIS = { headline: 'x', sections: [], read: { instances: 1, of: 1 }, dropped: { claims: 0, uncited: 0, misquoted: 0, malformed: 0, sections: 0, cites: 0 }, replaced: { headline: false, titles: 0 }, clipped: 0 };
@@ -113,11 +115,11 @@ describe('a Passage Search run, four calls wide', () => {
     const run = service.run(await planOf(service));
     await settle();
     // Four fail: each makes room for one more, so eight have been dispatched.
-    dispatched.slice(0, 4).forEach((call) => call.fail(new AgentRunUnavailableError('rate-limited')));
+    dispatched.slice(0, 4).forEach((call) => call.fail(new AgentRunUnavailableError('insufficient-credits')));
     await settle();
     expect(dispatched).toHaveLength(8);
     // The fifth failure in a row stops admission, with three calls still in flight.
-    dispatched[4].fail(new AgentRunUnavailableError('rate-limited'));
+    dispatched[4].fail(new AgentRunUnavailableError('insufficient-credits'));
     await settle();
     expect(dispatched).toHaveLength(8);
     [5, 6, 7].forEach((index) => dispatched[index].answer(found(index + 1)));
@@ -137,7 +139,7 @@ describe('a Passage Search run, four calls wide', () => {
     const run = service.run(await planOf(service, chapters(9), false));
     await settle();
     // Completion order: fail, fail, answer, fail, fail, fail, fail, answer, fail.
-    const failing = (index: number) => dispatched[index].fail(new AgentRunUnavailableError('rate-limited'));
+    const failing = (index: number) => dispatched[index].fail(new AgentRunUnavailableError('insufficient-credits'));
     failing(1);
     failing(3);
     dispatched[0].answer(found(1));
@@ -296,6 +298,7 @@ describe('a Passage Search run, four calls wide', () => {
     });
 
     it('says of each file whether it was searched in full, in part or not at all, hits or none (PR #293 F4)', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] });
       const { service, dispatched, plan } = await twoChunkRun(chapters(2));
       const run = service.run(plan);
       await settle();
@@ -305,6 +308,9 @@ describe('a Passage Search run, four calls wide', () => {
       dispatched[1].answer('not json');
       dispatched[2].answer(replyOf());
       dispatched[3].fail(new Error('503'));
+      await jest.runAllTimersAsync();
+      expect(dispatched).toHaveLength(5);
+      dispatched[4].answer('not json');
       const result = await run;
       expect(result.instances).toEqual([]);
       expect(result.files.planned.map((file) => [file.displayPath, file.chunks, file.searched, file.instances])).toEqual([
@@ -316,4 +322,25 @@ describe('a Passage Search run, four calls wide', () => {
       expect(result.ended).toBe('complete');
     });
   });
+});
+
+it('holds all queued reads at the 429 deadline, then admits a single read at a time', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+  const { service, dispatched } = createHost();
+  const running = service.run(await planOf(service, chapters(7), false));
+  await settle();
+  expect(dispatched).toHaveLength(4);
+  dispatched[0].fail(new AgentRunUnavailableError('rate-limited', undefined, 6));
+  await settle();
+  // Other in-flight reads can finish. Three new chunks and the retry now share the same deadline.
+  dispatched.slice(1).forEach(call => call.answer(replyOf()));
+  await jest.advanceTimersByTimeAsync(5999);
+  expect(dispatched).toHaveLength(4);
+  await jest.advanceTimersByTimeAsync(1);
+  for (let i = 4; i < 8; i += 1) {
+    expect(dispatched).toHaveLength(i + 1);
+    dispatched[i].answer(replyOf());
+    await settle();
+  }
+  expect(await running).toMatchObject({ ended: 'complete', requests: 8, calls: { planned: 7, answered: 7, failed: 0, dispatched: 8 } });
 });

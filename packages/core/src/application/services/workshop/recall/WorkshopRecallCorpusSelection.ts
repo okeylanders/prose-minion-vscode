@@ -6,13 +6,13 @@
  * D2). Pure; the service owns scope, reads, and the cache.
  */
 
+import { compareTodoKeys, todoSessionKey } from './WorkshopRecallTodoCursor';
 import type { WorkshopPersonaId } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
   normalizeWorkshopRecallText,
   workshopRecallEntryText,
-  WorkshopRecallDocument,
-  WorkshopRecallTodo
+  WorkshopRecallDocument
 } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopRecallBookmark } from '@/application/services/workshop/recall/WorkshopRecallBookmarks';
 import type { WorkshopRecallBookmarkFilters } from '@/application/services/workshop/recall/WorkshopRecallBookmarkResults';
@@ -27,13 +27,10 @@ import type {
   WorkshopRecallReadRequest,
   WorkshopRecallSessionRead,
   WorkshopRecallSessionMatchResult,
-  WorkshopRecallTodoSession,
-  WorkshopRecallTodosBounds,
   WorkshopRecallTodosRequest,
   WorkshopRecallTurnRange,
   WorkshopRecallUnknownSession
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
-import type { WorkshopRecallTodoSourceId, WorkshopRecallTodoStatusFilter } from '@shared/types/workshopCapabilities';
 import type { WorkshopRecallSessionSummary } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 
 /** Newest first, the live room excluded, and one session per id. */
@@ -76,13 +73,14 @@ export function narrowedSessions(
 /** The sessions `<match>` admits (D8), and how they matched; all of them without one. */
 export function matchedSessions(
   sessions: readonly WorkshopRecallSessionSummary[],
-  text: string | undefined
+  text: string | undefined,
+  walkMode?: WorkshopRecallSessionMatchResult['mode']
 ): { readonly sessions: readonly WorkshopRecallSessionSummary[]; readonly match?: WorkshopRecallSessionMatchResult } {
   if (text === undefined) {
     return { sessions };
   }
   const query = parseWorkshopRecallQuery(text);
-  const matched = matchWorkshopRecallSessions(sessions, query);
+  const matched = matchWorkshopRecallSessions(sessions, query, walkMode);
   return {
     sessions: matched.sessions,
     match: { text, query, ...(matched.mode ? { mode: matched.mode } : {}) }
@@ -112,7 +110,8 @@ export function catalogSession(summary: WorkshopRecallSessionSummary): WorkshopR
     participants: participantPersonaIds.map(workshopPersonaLabel),
     ...(summary.scope !== undefined ? { scope: summary.scope } : {}),
     ...(summary.excerptLabel ? { excerptLabel: summary.excerptLabel } : {}),
-    lastTurn: summary.turnCount
+    lastTurn: summary.turnCount,
+    ...(summary.description ? { topics: summary.description.topics.text } : {})
   };
 }
 
@@ -206,105 +205,58 @@ function resolveRange(
   };
 }
 
-/** The sessions a `transcript.todos` call reads, chosen from the listing alone. */
-export interface WorkshopRecallTodoCandidates {
+/** Saved sessions chosen for a bookmark list. */
+export interface WorkshopRecallBookmarkCandidates {
   /** What `<session>`, `<persona>`, and `<match>` admitted, newest first. */
   readonly candidates: readonly WorkshopRecallSessionSummary[];
   /** The newest `sessionLimit` of them. */
   readonly scanned: readonly WorkshopRecallSessionSummary[];
-  /** `<recent>`, else `todoSessions`. */
+  /** `<recent>`, else `sessionWindow`. */
   readonly sessionLimit: number;
   readonly match?: WorkshopRecallSessionMatchResult;
 }
 
 /**
  * Choose a to-do call's sessions (D6). Throws on a `<recent>` outside
- * 1–`todoSessions`, or on both `<recent>` and `<session>`: the codec
+ * 1–`sessionWindow`, or on both `<recent>` and `<session>`: the codec
  * refuses both first, so either is a programming error here.
  */
 export function todoCandidates(
   sessions: readonly WorkshopRecallSessionSummary[],
   request: WorkshopRecallTodosRequest,
   liveSessionId: string,
-  todoSessions: number
-): WorkshopRecallTodoCandidates | { readonly unknown: WorkshopRecallUnknownSession } {
+  sessionWindow: number
+) {
   const { recent } = request;
-  if (recent !== undefined && (request.sessionId !== undefined || !Number.isSafeInteger(recent) || recent < 1 || recent > todoSessions)) {
-    throw new Error(`Invalid session-recall recent count ${recent}; it must be 1-${todoSessions}, without a session.`);
+  if (recent !== undefined && (request.sessionId !== undefined || !Number.isSafeInteger(recent) || recent < 1 || recent > sessionWindow)) {
+    throw new Error(`Invalid session-recall recent count ${recent}; it must be 1-${sessionWindow}, without a session.`);
   }
   const narrowed = narrowedSessions(sessions, request, liveSessionId);
   if ('unknown' in narrowed) {
     return narrowed;
   }
-  const { sessions: candidates, match } = matchedSessions(narrowed.sessions, request.match);
-  const sessionLimit = recent ?? todoSessions;
-  return { candidates, scanned: candidates.slice(0, sessionLimit), sessionLimit, ...(match ? { match } : {}) };
-}
-
-export interface WorkshopRecallTodoSelection {
-  readonly sessions: WorkshopRecallTodoSession[];
-  /** To-dos in `sessions`. */
-  readonly kept: number;
-  /** Each to-do left out, counted by the rule that left it out. */
-  readonly omitted: Pick<
-    WorkshopRecallTodosBounds,
-    'omittedByItemLimit' | 'notShownByStatus' | 'notShownBySource' | 'sessionsWithoutMatchingTodos'
-  >;
-}
-
-/**
- * Each document's to-dos, filtered by source and then by status, until
- * `itemLimit` are kept; documents come newest first, and every to-do left
- * out is counted by the rule that left it out. A session counts as without
- * matching to-dos only when the filters, not the item limit, emptied it.
- */
-export function selectWorkshopRecallTodos(
-  documents: readonly WorkshopRecallDocument[],
-  filters: { readonly status: WorkshopRecallTodoStatusFilter; readonly source?: WorkshopRecallTodoSourceId },
-  itemLimit: number
-): WorkshopRecallTodoSelection {
-  const notShownByStatus = { open: 0, completed: 0, dismissed: 0 };
-  let notShownBySource = 0;
-  let omittedByItemLimit = 0;
-  let sessionsWithoutMatchingTodos = 0;
-  let kept = 0;
-  const sessions: WorkshopRecallTodoSession[] = [];
-  for (const document of documents) {
-    const todos: WorkshopRecallTodo[] = [];
-    let matching = 0;
-    for (const todo of document.todos) {
-      if (filters.source !== undefined && todoSourceId(todo) !== filters.source) {
-        notShownBySource += 1;
-        continue;
-      }
-      if (filters.status !== 'all' && todo.status !== filters.status) {
-        notShownByStatus[todo.status] += 1;
-        continue;
-      }
-      matching += 1;
-      if (kept >= itemLimit) {
-        omittedByItemLimit += 1;
-      } else {
-        todos.push(todo);
-        kept += 1;
-      }
-    }
-    if (matching === 0) {
-      sessionsWithoutMatchingTodos += 1;
-    }
-    if (todos.length > 0) {
-      sessions.push({ header: document.header, todos });
-    }
-  }
+  const { sessions: candidates, match } = matchedSessions(narrowed.sessions, request.match, request.cursor?.matchMode);
+  const ordered = candidates.map(summary => ({ summary, key: todoSessionKey(summary) }))
+    .sort((a, b) => compareTodoKeys(a.key, b.key))
+    .map((row, index) => ({ ...row, position: index + 1 }));
+  const cursor = request.cursor;
+  const start = cursor?.start ?? (sessions.length ? Date.parse(sessions[0].updatedAt) : 0);
+  const end = cursor?.end ?? (recent === undefined ? undefined : ordered.slice(0, recent).at(-1)?.key);
+  const pending = cursor?.partial && ordered.find(row => row.key.id === cursor.after.id);
+  const tail = ordered.filter(({ key }) => key.time <= start && (!end || compareTodoKeys(key, end) <= 0) &&
+    (!cursor || compareTodoKeys(key, cursor.after) > 0) && key.id !== pending?.key.id);
+  // A re-saved partial session can now be far from the tail. Give it its own
+  // page so the displayed positions remain a contiguous range.
+  const moved = pending !== undefined && pending.key.time !== cursor?.after.time;
+  const remaining = pending ? [pending, ...tail] : tail;
+  const scanned = remaining.slice(0, moved ? 1 : sessionWindow);
   return {
-    sessions,
-    kept,
-    omitted: { omittedByItemLimit, notShownByStatus, notShownBySource, sessionsWithoutMatchingTodos }
+    candidates, scanned, moved, remaining: remaining.length, start, end, match, sessionLimit: recent ?? sessionWindow,
+    outsideRecent: end ? ordered.filter(row => compareTodoKeys(row.key, end) > 0).length : 0,
+    savedSince: ordered.filter(({ key }) => key.time > start).length,
+    restarted: Boolean(pending && pending.key.time !== cursor?.partial?.version)
   };
 }
-
-/** The saved sessions a `transcript.bookmarks` list reads, chosen from the listing alone. */
-export type WorkshopRecallBookmarkCandidates = WorkshopRecallTodoCandidates;
 
 /**
  * Choose a bookmark list's saved sessions (ADR 2026-11-05 D2): the ones
@@ -423,11 +375,6 @@ function bookmarkAdmitted(
     return terms.length > 0 && terms.every((term) => text.some((word) => word.startsWith(term)));
   }
   return true;
-}
-
-/** The tool or persona a to-do came from. */
-function todoSourceId(todo: WorkshopRecallTodo): WorkshopRecallTodoSourceId {
-  return todo.source.kind === 'tool_report' ? todo.source.toolId : todo.source.personaId;
 }
 
 function newestFirst(left: WorkshopRecallSessionSummary, right: WorkshopRecallSessionSummary): number {

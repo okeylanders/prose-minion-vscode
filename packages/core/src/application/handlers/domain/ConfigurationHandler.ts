@@ -33,7 +33,8 @@ import {
   MessageType,
   ErrorSource,
   ErrorMessage,
-  coerceClaudeCacheTtl
+  coerceClaudeCacheTtl,
+  WORKSHOP_HELPER_DRAFTS_SETTING
 } from '@messages';
 import {
   MessageTransport,
@@ -251,7 +252,9 @@ export class ConfigurationHandler {
         // The Workshop Memory tab's "Suggest notes" row: a closed list, checked below.
         WORKSHOP_MEMORY_SUGGESTIONS_SETTING.key,
         // Its "List at the start of each conversation" row: a closed list too.
-        WORKSHOP_MEMORY_LIST_SIZE_SETTING.key
+        WORKSHOP_MEMORY_LIST_SIZE_SETTING.key,
+        // Its "Helper drafts" row (ADR 2026-11-05 amendment D8): a boolean.
+        WORKSHOP_HELPER_DRAFTS_SETTING.key
       ]);
 
       const isAllowed = allowedTop.has(key) || allowedPrefixes.some(prefix => key.startsWith(prefix));
@@ -264,6 +267,10 @@ export class ConfigurationHandler {
 
       if (key === WORKSHOP_MEMORY_SUGGESTIONS_SETTING.key && !isWorkshopMemorySuggestionLevel(value)) {
         throw new Error('Suggest notes must be sparingly, readily or aggressively');
+      }
+
+      if (key === WORKSHOP_HELPER_DRAFTS_SETTING.key && typeof value !== 'boolean') {
+        throw new Error('Helper drafts must be on or off');
       }
 
       if (key === WORKSHOP_MEMORY_LIST_SIZE_SETTING.key && !isWorkshopProjectMemoryListSize(value)) {

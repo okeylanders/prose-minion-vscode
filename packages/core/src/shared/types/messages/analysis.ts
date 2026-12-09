@@ -3,6 +3,7 @@
  * Dialogue, prose, and writing tools analysis contracts
  */
 
+import type { AssistantExcerptSource } from './context';
 import { MessageEnvelope, MessageType } from './base';
 
 /**
@@ -27,9 +28,10 @@ export type DialogueFocus = 'dialogue' | 'microbeats' | 'both';
  * - choreography: Scene-wide movement pattern analysis and variation (physical action flow, zone diversity)
  * - stock-and-signature: Cognitive economy analysis (functional stock vs decorated stock vs signature beats, originality audit)
  * - craft-steering: Sound, rhythm, sentence movement, and narrative control inspired by Steering the Craft
+ * - scansion: A read-aloud report on host-measured syllables, stress, twins, sags, breaths and pileups
  * - placeholders: Bidirectional precision analysis (sharpen vague placeholders, soften over-precise background language)
  */
-export type WritingToolsFocus = 'cliche' | 'continuity' | 'style' | 'editor' | 'fresh' | 'repetition' | 'decision-points' | 'show-and-tell' | 'gestures' | 'choreography' | 'stock-and-signature' | 'craft-steering' | 'placeholders';
+export type WritingToolsFocus = 'cliche' | 'continuity' | 'style' | 'editor' | 'fresh' | 'repetition' | 'decision-points' | 'show-and-tell' | 'gestures' | 'choreography' | 'stock-and-signature' | 'craft-steering' | 'placeholders' | 'scansion';
 
 /**
  * Union of all assistant focus modes (for backward compatibility)
@@ -43,7 +45,7 @@ export type AssistantFocus = DialogueFocus | WritingToolsFocus;
 export interface AnalyzeDialoguePayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
   focus?: DialogueFocus;
 }
 
@@ -58,7 +60,7 @@ export interface AnalyzeDialogueMessage extends MessageEnvelope<AnalyzeDialogueP
 export interface AnalyzeProsePayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
 }
 
 export interface AnalyzeProseMessage extends MessageEnvelope<AnalyzeProsePayload> {
@@ -72,12 +74,42 @@ export interface AnalyzeProseMessage extends MessageEnvelope<AnalyzeProsePayload
 export interface AnalyzeWritingToolsPayload {
   text: string;
   contextText?: string;
-  sourceFileUri?: string;
+  excerptSource?: AssistantExcerptSource;
   focus: WritingToolsFocus;
 }
 
 export interface AnalyzeWritingToolsMessage extends MessageEnvelope<AnalyzeWritingToolsPayload> {
   type: MessageType.ANALYZE_WRITING_TOOLS;
+}
+
+/**
+ * The Cadence tab's Scansion Report: the same writing tool, run on the
+ * passage a measurement froze. The webview names the measurement by id and
+ * never sends its text.
+ */
+export interface CadenceScansionReportPayload {
+  snapshotId: string;
+  contextText?: string;
+}
+
+export interface CadenceScansionReportMessage extends MessageEnvelope<CadenceScansionReportPayload> {
+  type: MessageType.CADENCE_SCANSION_REPORT;
+}
+
+/**
+ * Sent as a Cadence-tab Scansion Report starts: the passage exactly as it
+ * was measured and the measurement's own source label, so Copy and Save
+ * record what was read and never the editor's current selection.
+ */
+export interface CadenceScansionStartedPayload {
+  snapshotId: string;
+  excerpt: string;
+  /** The frozen source as the Cadence tab names it, e.g. "tea-party.md · lines 2–3". Absent for a document with no file. */
+  sourceLabel?: string;
+}
+
+export interface CadenceScansionStartedMessage extends MessageEnvelope<CadenceScansionStartedPayload> {
+  type: MessageType.CADENCE_SCANSION_STARTED;
 }
 
 export interface AnalysisResultPayload {

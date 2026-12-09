@@ -112,7 +112,7 @@ async function createHost() {
   const posted: ExtensionToWebviewMessage[] = [];
   const deliver = async (message: ExtensionToWebviewMessage) => { posted.push(message); };
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,

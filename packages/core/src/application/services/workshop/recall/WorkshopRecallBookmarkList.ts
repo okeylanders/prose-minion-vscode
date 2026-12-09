@@ -38,6 +38,7 @@ import {
   recallUnknownSession
 } from '@/application/services/workshop/recall/WorkshopRecallCopy';
 import { writableWorkshopRecallBookmarkRef } from '@/application/services/workshop/recall/WorkshopRecallBookmarkRef';
+import { workshopRecallMessageRefPart } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
 import type {
   WorkshopRecallBookmarkSource,
   WorkshopRecallBookmarksResult,
@@ -223,7 +224,7 @@ function messageWindow(
   const head = recallBlock([
     itemHeader(bookmark, source),
     sourceLine(source, options.now),
-    `turn id ${recallLabel(bookmark.turnId)}${ref ? ` · ref ${ref}` : ''}`
+    `turn id ${recallLabel(bookmark.turnId)}${ref ? ` · ref ${ref}` : ''}${messageRefPart(bookmark, source)}`
   ].join('\n'), BOOKMARK_READ_HEAD_CHARACTERS, '[header shortened]');
   if (result.from >= text.length) {
     return {
@@ -327,6 +328,11 @@ function itemHeader(bookmark: WorkshopRecallListedBookmark, source: WorkshopReca
   );
 }
 
+/** A saved bookmark's message ref, for a go-to link to copy (ADR 2026-12-04 D12); the open room's prints none. */
+function messageRefPart(bookmark: Pick<WorkshopRecallListedBookmark, 'turnId'>, source: WorkshopRecallBookmarkSource): string {
+  return source.kind === 'saved' ? workshopRecallMessageRefPart(source.header.sessionId, bookmark.turnId) : '';
+}
+
 /** One item: its header and ref, then its message at its cap, then the cut notice that reads the rest. */
 function itemBlock(
   bookmark: WorkshopRecallListedBookmark,
@@ -335,7 +341,8 @@ function itemBlock(
   const ref = writableWorkshopRecallBookmarkRef(bookmark.ref);
   const meta = [
     itemHeader(bookmark, source),
-    recallLabel(`turn id ${recallLabel(bookmark.turnId)}${ref ? ` · ref ${ref}` : ''}`, BOOKMARK_META_CHARACTERS / 2)
+    recallLabel(`turn id ${recallLabel(bookmark.turnId)}${ref ? ` · ref ${ref}` : ''}${messageRefPart(bookmark, source)}`,
+      BOOKMARK_META_CHARACTERS / 2)
   ];
   const text = messageText(bookmark);
   const to = cutAt(text, 0, PROMPT_BUDGETS.workshopTranscriptRecall.bookmarkMessageCharacters);

@@ -46,16 +46,15 @@ export interface WorkshopSessionsActions {
    * optimistically: the host's next snapshot replaces the thread wholesale.
    */
   rewindTo: (turnId: string) => void;
-  /**
-   * Branch a saved room from one bubble (ADR 2026-09-30 §7). Callers check
-   * the room is saved first; the host refuses an unsaved one regardless.
-   */
-  branchFrom: (turnId: string) => void;
+  /** Open an unsaved branch in a fresh tab (ADR 2026-09-30 §7). */
+  branchFrom: (turnId: string, roomRevision: number) => void;
   requestSessions: (query?: string) => void;
   setSessionSearchQuery: (query: string) => void;
-  saveSession: (title: string, sessionId?: string) => void;
+  /** `topics` is the Save sheet's text; the host decides who wrote it (ADR 2026-12-04 D2). */
+  saveSession: (title: string, sessionId?: string, topics?: string) => void;
   openSession: (sessionId: string) => void;
   renameSession: (sessionId: string, title: string) => void;
+  describeSession: (sessionId: string, topics: string) => void;
   duplicateSession: (sessionId: string, title?: string) => void;
   revealSession: (sessionId: string) => void;
   deleteSession: (sessionId: string) => void;
@@ -137,10 +136,10 @@ export function useWorkshopSessions(
     post(MessageType.WORKSHOP_REWIND_SESSION, { turnId });
   }, [post, roomReplacement]);
 
-  const branchFrom = React.useCallback((turnId: string) => {
+  const branchFrom = React.useCallback((turnId: string, roomRevision: number) => {
     roomReplacement.clearStatus();
     setSessionActionPending('branch');
-    post(MessageType.WORKSHOP_BRANCH_SESSION, { turnId });
+    post(MessageType.WORKSHOP_BRANCH_SESSION, { turnId, roomRevision });
   }, [post, roomReplacement]);
 
   const requestSessions = React.useCallback((query?: string) => {
@@ -156,14 +155,15 @@ export function useWorkshopSessions(
     });
   }, [post, sessionSearchQuery]);
 
-  const saveSession = React.useCallback((title: string, sessionId?: string) => {
+  const saveSession = React.useCallback((title: string, sessionId?: string, topics?: string) => {
     setSessionActionPending('save');
     pendingNamedActionRef.current = sessionId
       ? { action: 'save', sessionId, title }
       : undefined;
     post(MessageType.WORKSHOP_SAVE_SESSION, {
       title,
-      ...(sessionId ? { sessionId } : {})
+      ...(sessionId ? { sessionId } : {}),
+      ...(topics !== undefined ? { topics } : {})
     });
   }, [post]);
 
@@ -177,6 +177,12 @@ export function useWorkshopSessions(
     setSessionActionPending('rename');
     pendingNamedActionRef.current = { action: 'rename', sessionId, title };
     post(MessageType.WORKSHOP_RENAME_SESSION, { sessionId, title });
+  }, [post]);
+
+  /** A row's Save summary (ADR 2026-12-04 D5): the topics only; the list refreshes with the host's answer. */
+  const describeSession = React.useCallback((sessionId: string, topics: string) => {
+    setSessionActionPending('describe');
+    post(MessageType.WORKSHOP_SET_SESSION_DESCRIPTION, { sessionId, topics });
   }, [post]);
 
   const duplicateSession = React.useCallback((sessionId: string, title?: string) => {
@@ -331,6 +337,7 @@ export function useWorkshopSessions(
     saveSession,
     openSession,
     renameSession,
+    describeSession,
     duplicateSession,
     revealSession,
     deleteSession,

@@ -1,6 +1,6 @@
 /**
  * The store's paged walk (ADR 2026-11-05 D8, PR #214 F-02): every named
- * session file in one stable order, past the browser's 200-file cap, each
+ * session file in one stable order, past the browser's 500-file cap, each
  * page bounded by files and bytes and always moving on, read-only.
  */
 
@@ -91,11 +91,13 @@ describe('readWorkshopSessionPage', () => {
 describe('WorkshopSessionStore.listPage', () => {
   const save = (store: WorkshopSessionStore, count: number) => saveBookmarkedSessions(store, count);
 
-  it('reaches every one of 205 sessions page by page, where the browser\'s listing stops at 200', async () => {
+  it('reaches all 505 sessions when the browser listing stops at 500', async () => {
     const fs = new MemoryFileSystem();
     const store = new WorkshopSessionStore(fs, RECALL_WORKSPACE, recallLog());
-    await save(store, 205);
-    expect((await store.list()).truncated).toBe(true);
+    await save(store, 505);
+    const listing = await store.list();
+    expect(listing.truncated).toBe(true);
+    expect(listing.sessions).toHaveLength(500);
     const writes = [jest.spyOn(fs, 'writeFile'), jest.spyOn(fs, 'rename'), jest.spyOn(fs, 'delete')];
 
     const ids: string[] = [];
@@ -108,9 +110,9 @@ describe('WorkshopSessionStore.listPage', () => {
       after = page.next;
     } while (after !== undefined);
 
-    expect(pages).toBe(9);
-    expect(new Set(ids).size).toBe(205);
-    expect(ids).toHaveLength(205);
+    expect(pages).toBe(21);
+    expect(new Set(ids).size).toBe(505);
+    expect(ids).toHaveLength(505);
     // Read-only: paging writes, renames and deletes nothing.
     writes.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   });

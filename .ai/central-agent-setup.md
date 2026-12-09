@@ -46,10 +46,11 @@ packages/core/src/
 │   │   ├── workshop/reads/     # The shared read fit: WorkshopReadWindowFit (half the room left) and WorkshopReadShares (fair shares), for session recall and `resource.read` alike; imports nothing of recall (ADR 2026-11-14 D1)
 │   │   ├── workshop/lens/      # The personas' read-only `lens.*` family: codec, renderer, copy, the per-turn capability and the installed-lens port (ADR 2026-11-17 D16–D20)
 │   │   ├── workshop/help/      # The personas' read-only `help.*` family: `WorkshopHelpReference` (built in `extension.ts`, in `CoreServices`), codec, renderer, copy, the per-turn capability (ADR 2026-11-17 D21–D25)
-│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15)
+│   │   ├── workshop/trailerOutcomes/ # What became of a reply's memory and file-edit trailers: the record's builder, the drop-reason mapping, the `<workshop-trailer-outcomes>` frame (ADR 2026-11-17 D13–D15); the writer's warning, the kept frames, and Try again's aid: names, the helper's skeleton, refill and check (ADR 2026-12-04 D1, D4, D7, D8)
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
+│   │   ├── workshop/savedScreens/ # The saved-item screen (To-dos and Reactions tabs): one pager over the store's paged walk for any tab (`WorkshopSavedScreenPager`, a row port per tab), the To-dos tab's changes and Undo (`WorkshopTodoScreenChanges`), the Reactions tab's rows (`WorkshopReactedMessages`), and the window's open rooms (`WorkshopOpenRoomTodos`) a change or reveal for a session open in another tab goes through (ADR 2026-12-04)
 │   │   ├── workshop/history/   # The personas' read-only `history.*` family: codec, files, commits, sides, the prose-aware diff (`WorkshopHistoryDiff`, the only importer of `diff`), its per-window cache, renderer, copy (ADR 2026-11-19 D11–D17)
 │   │   ├── workshop/locations/ # The personas' read-only `locations.*` family and the proposal trailer's settlement and records (ADR 2026-11-19 D26–D27)
 │   │   ├── contextPaths/       # Context-path suggestions: the names-only scan, pattern safety, the checker, Apply, the settings writer, the Settings suggester (ADR 2026-11-19 D18–D25)
@@ -81,7 +82,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 27 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -92,17 +93,25 @@ packages/core/src/
 │               ├── WorkshopSessionMessageHandler.ts
 │               ├── WorkshopSessionExportHandler.ts   # Read-only transcript export
 │               ├── WorkshopStandingDirectiveHandler.ts
+│               ├── WorkshopSessionDraftHandler.ts # The helper's draft of a session's name and topics: Save, Export and a row's Draft again, by request id (the 29th; ADR 2026-12-04 D7)
 │               ├── WorkshopTodoHandler.ts # The writer's to-do actions, and a persona's status changes: the saved-session writes and Undo (ADR 2026-11-19 D5, D8)
+│               ├── WorkshopTodoBrowserHandler.ts # The To-dos screen: pages, Complete / Dismiss / Reopen / Undo, the saved-item screen's reveal in another tab; this room's actor in the window's open rooms (the 30th; ADR 2026-12-04)
+│               ├── WorkshopReactionBrowserHandler.ts # The Reactions tab: saved sessions' reacted messages a page at a time, and the open room's from its full ledger; reads only (the 31st; ADR 2026-12-04 D10)
 │               ├── WorkshopNamedSessionRecoveryRoute.ts # Recover… for a saved session left mid-save, on the coordinator's session-operation queue (registered by WorkshopSessionMessageHandler; ADR 2026-11-19 D6e)
 │               ├── WorkshopReactionHandler.ts # Message reactions: the writer's add/remove, Hide on a persona's (ADR 2026-11-07)
 │               ├── WorkshopLightboxTileHandler.ts # A Lightbox tile offered, then staged above the composer (seed kind `lightbox-tile`)
 │               ├── WorkshopSelectedTextHandler.ts # Selected Text: the seed's offer and accept, the toggle's watch, and the send's room check (seed kind `selected-text`; ADR 2026-11-14 D12, D14)
 │               ├── WorkshopPinnedContextHandler.ts # Pinned context: the settings tab's list, pins, unpin, move, Attach missing, Open (ADR 2026-11-04)
+│               ├── WorkshopFindInChatHandler.ts # The open room’s Find in Chat read, by request id and room revision
 │               ├── WorkshopEarlierTurnsHandler.ts # A long room's earlier turns, a page before a turn, and a bookmark jump's pages (ADR 2026-11-17 D1–D4, D6 amendment)
 │               ├── WorkshopLocationsProposalHandler.ts # A persona's context-paths card: Apply and Decline, through C1's write (the 25th; ADR 2026-11-19 D24, D27)
 │               ├── WorkshopHighlightHandler.ts # Reply highlight Show, Clear and room-replacement cleanup
 │               ├── WorkshopPassageSearchHandler.ts # A persona's passage-search card: price, Run, Stop, Cancel, Send, Discard, Open report (the 26th; ADR 2026-11-20 D20)
 │               ├── WorkshopPassageSearchDelivery.ts # The results this window holds for its cards, and their delivery as a directed run (ADR 2026-11-20 D19a, D21)
+│               ├── WorkshopTrailerWarningHandler.ts # A dropped trailer's warning: Dismiss, by request id (the 32nd; ADR 2026-12-04 D2)
+│               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
+│               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
+│               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -167,11 +176,15 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
                 ├── projectMemoryManager.ts
                 ├── fileEdits.ts
+                ├── findInChat.ts        # Find in Chat requests, matching turn IDs and counts
                 ├── editOffers.ts
+                ├── trailerWarning.ts    # A dropped trailer's warning: the view's codes and counts, Dismiss (ADR 2026-12-04 D1, D2)
+                ├── savedSessionOpen.ts  # A persona's saved-session link: the press, what it came to, a destination tab's landing (ADR 2026-12-04 D13)
                 ├── pinnedContext.ts
                 ├── widgets.ts
                 ├── standingDirectives.ts
@@ -183,11 +196,15 @@ packages/core/src/
                 ├── lightboxTiles.ts
                 ├── selectedText.ts
                 ├── pastedText.ts
+                ├── todoBrowser.ts
+                ├── reactionBrowser.ts
                 ├── todoStatus.ts
                 ├── locationsProposal.ts
                 ├── highlights.ts
                 ├── passageSearch.ts
                 ├── categorySearch.ts
+                ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
+                ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -262,11 +279,13 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopLightboxTiles.ts # A Lightbox tile: claim, accept after the grant, answer
 │           ├── useWorkshopSelectedText.ts  # Selected Text: the seed's claim and accept, the "Include selected text" toggle (persisted), the live pill's metadata
 │           ├── useWorkshopEditOffers.ts    # A reply's edit-offer chips: the press (ids only), its correlated answer, the one announcement (ADR 2026-11-10 U2–U6)
+│           ├── useWorkshopSearched.ts      # The rail's Searched well: the snapshot's host-derived rows, whole; persists nothing (ADR 2026-11-03 D11)
 │           ├── useWorkshopEarlierTurns.ts  # A long room's earlier turns: one contiguous run, re-read after each state, and a bookmark's jump (`loadThrough`, `cancelJump`); persists nothing (ADR 2026-11-17 D5, D6 amendment)
 │           ├── earlierTurns/workshopEarlierTurnsRun.ts # The run's pure steps: merge, re-read, jump step and announcements
 │           ├── useWorkshopTodoReceipt.ts   # A to-do receipt's Undo: ids only, the answer by request id; persists nothing (ADR 2026-11-19 D8)
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
+│           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -287,7 +306,14 @@ Patterns and conventions:
   optional aside) and take generic chrome state and routes from
   `useFullTabChrome`. Shared frame styles live in `styles/fulltab/`, scoped to
   `[data-pm-frame="fulltab"]` and imported first from `index.tsx`; a tab's own
-  styles stay under its `[data-pm-surface="…"]`. Surfaces are an exhaustive
+  styles stay under its `[data-pm-surface="…"]`. A shared rule that draws in both
+  frames (`.settings-button`, the context-paths sheet) reads tokens both
+  roots define: the frame declares the sidebar's `--pm-primary`,
+  `--pm-primary-text` and `--pm-primary-hover`, mapped to its accent with the
+  frame's dark ink as the label (white on coral is under 4.5:1).
+  `sharedRuleTokens.test.ts` fails on a fallback-less token one root lacks
+  and on a label under 4.5:1, resting or hovered (2.18 tech-debt sweep,
+  slice 2; PR #398 review P2). Surfaces are an exhaustive
   `Record<WebviewSurface, …>` map in `index.tsx` and `webviewHtml.ts`. A tab
   with an aside (the Lightbox inspector) gets `.pm-ws-with-aside` on the frame
   root: at 1240px and below the tab scrolls as one page with the aside under
@@ -427,6 +453,9 @@ useMessageRouter({
 | useDictionary | DictionaryHandler | Word lookups |
 | useDictionaryHistory | DictionaryHandler (+ `DictionaryHistoryStore`) | Dictionary lookup history |
 | useDictionaryHistorySearch | DictionaryHistorySearchRoute (in DictionaryHandler; + `DictionaryHistoryStore.searchDefinitions`) | The history's definitions search |
+| useCadence | CadenceRoute (in MetricsHandler) | Source preview, measured sentences, copy, reveal and project pronunciations |
+| useScansionReport | AnalysisHandler (`CADENCE_SCANSION_REPORT`; + `CadenceSnapshots.lookup`, `ScansionReports`) | The Cadence tab’s Scansion Report, using the frozen passage and its recorded first file line |
+| useCadenceListen | CadenceListenRoute (in CadenceRoute, registered by MetricsHandler) | Price and run a reading of a measured passage, stop it and link claims to sentences |
 | usePassageSearch | PassageSearchRoute (in SearchHandler; + `PassageSearchEngine` and `PassageSearchReportExport`) | Passage Search: a search that reads |
 | useContext | ContextHandler | Context generation |
 | useSearch | SearchHandler | Word search |
@@ -442,10 +471,15 @@ useMessageRouter({
 | useWorkshopLightboxTiles | WorkshopLightboxTileHandler | A Lightbox tile staged in the Workshop |
 | useWorkshopSelectedText | WorkshopSelectedTextHandler (+ `EditorSelectionSnapshots`) | The editor's selection as a message's Selected Text pill |
 | useWorkshopEarlierTurns | WorkshopEarlierTurnsHandler (+ `WorkshopSessionService.readEarlierTurns`) | A long room's earlier turns and a bookmark's jump |
+| useWorkshopFind | WorkshopFindInChatHandler (+ `findWorkshopChatTurns`) | Find bar queries, matching message IDs and navigation in the open room |
 | useWorkshopTodoReceipt | WorkshopTodoHandler (+ `WorkshopSavedSessionTodos`) | A persona's to-do receipt and its Undo |
+| useWorkshopTodoBrowser | WorkshopTodoBrowserHandler (+ `WorkshopSavedScreenPager`, `WorkshopTodoScreenChanges`, `WorkshopOpenRoomTodos`) | The To-dos screen: every to-do across the open room and saved sessions |
+| useWorkshopReactionBrowser | WorkshopReactionBrowserHandler (+ `WorkshopSavedScreenPager`, `workshopReactedMessages`) | The Reactions tab: every reacted message across the open room and saved sessions |
+| useWorkshopSavedScreenReveal | WorkshopTodoBrowserHandler (`WORKSHOP_SAVED_SCREEN_REVEAL_AT`; + `WorkshopOpenRoomTodos`, `openWorkshopSavedSessionElsewhere`) | A saved session opened from this tab without replacing its room: its message, or part, in the tab that has it, else a new tab (#74) |
 | useWorkshopNamedSessionRecovery | WorkshopNamedSessionRecoveryRoute (+ `WorkshopNamedSessionRecovery`) | Recover… for a saved session left mid-save |
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
+| useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -942,7 +976,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 27 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1060,6 +1094,12 @@ while Workshop features are under active development. Follow [ADR
   they do not need independent schema versions unless they become separately
   stored or decoded outside a Workshop session.
 
+- Gesture Playground keeps `dictionaryMarkdown` required in every saved
+  draft. An alternatives-only result writes the empty string and
+  `includeDictionaryInCommit: false`. This is a forward-only expansion
+  of v2. Older builds can refuse that session. Keep authentic older
+  dictionary-bearing sessions readable.
+
 - Room Controls keeps `schemaVersion: 2`. The turn fields `serviceTiers`
   (requested and served tiers, including fallback), `inferenceCalls`
   (per-call usage), and `replyPartStarts` (UTF-16 offsets into the stored
@@ -1070,10 +1110,21 @@ while Workshop features are under active development. Follow [ADR
 
 ### Workshop room model controls
 
-- The picker stores speed tier and reasoning effort in
+- Every model picker uses `ModelBrowserOptions` for the selected model’s
+  settings panel below the independently scrolling list. Its heading names
+  the model. Keep the group’s accessible name `Options for {model}` and
+  the radio group names `Speed and price` and `Reasoning`.
+
+- Settings and unpinned room pickers store speed tier and reasoning effort in
   `proseMinion.modelRunPreferences`, keyed by scope and model id.
   A room without a pin follows the Workshop scope. Pinning copies the
   effective model id, tier and effort into the session's `pinnedModel`.
+  In a pinned room, picking a model copies its saved Workshop speed and
+  reasoning, with Standard and the model’s default reasoning as fallbacks.
+  Speed & price and Reasoning edits in that picker update the corresponding
+  pin field. Keep the Workshop model setting and its saved preferences intact.
+  Bind each edit to the initiating room revision and pin, and recheck both
+  under the session operation gate before applying it.
   Rewind retains the room's current pin and Branch copies it. A model-only
   pin uses Standard and the model's default reasoning. An unavailable pin
   requires the writer to unpin before sending. [Room controls ADR](docs/adr/2026-11-29-workshop-room-controls.md)
@@ -1096,9 +1147,11 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 - Capture the initiating room revision for a mutation that awaits a file picker, catalog read or network operation. A session replacement within the same tab can displace an earlier result.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.
+- An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). Work is New's rule: a conversation, to-dos, a live guest, an excerpt, a shelved excerpt or context files (`workshopRoomWork` in the webview, `workshopRoomHoldsWork` on the host). The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and work in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.
 - The Lightbox tray and its Open action follow the selected Workshop owner. Reconcile a lost acknowledgement only through the destination captured before the source reread and its original room generation or delivery receipt.
 - The window token counter and last completed request price are global. The reply’s own usage comes through its run completion callback.
 - On shutdown, stop every room's producers and await every outstanding flush. Closing or cancelling one room must leave the other rooms running.
+- A persona's saved-session link opens through the provider's reveal-or-open (`openRecentSession`), never a second path: the owner tab is shown, a retained room reopened, or a new tab opened. Its landing (`WORKSHOP_LAND_ON_TURN`) goes to the tab that holds the session, after its webview announces itself, and names the session so a tab that moved on drops it (ADR 2026-12-04 D13).
 
 ### Workshop Rewind and Branch
 
@@ -1120,15 +1173,54 @@ touching retained histories or whole-room operations:
 - **Room replacement.** New, Open and Rewind share the coordinator's
   room-replacement transaction. A new whole-room operation joins it rather
   than hand-rolling rollback.
-- **Branch.** Branch never writes its source session file. It refuses an
-  unnamed room, a named room with unsaved work, and a room whose file on
-  disk no longer matches it. The source checks its saved checkpoint before
-  and after creating the named branch. A fresh Workshop tab opens the
-  branch and receives its restored writer draft or widget.
+- **Branch.** From any room, Branch reserves a fresh tab in the source editor
+  group before the first await. It opens the live cut as an unsaved room with
+  its own session identity and rolling slot, retaining the model pin and cache
+  key. Only an explicit Save creates a named session. A writer cut restores
+  its draft or widget in the destination. The source
+  keeps its named claim, file, held results and composer. Folderless and
+  multi-root branches use the ordinary in-memory tab rules. Rewind's
+  **Branch in new tab instead** uses the same operation.
 - **The composer's restore keeps newer typing.** The message a Rewind or
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;
   see **Workshop Selected Text**).
+
+### Workshop Searched Well
+
+Follow [ADR 2026-11-03](docs/adr/2026-11-03-workshop-wayfinding.md) D11
+(feature #57, S1–S4) when touching the rail's Searched well, or adding a
+search kind a persona can run:
+
+- **Derived host-side from the whole ledger, never stored.**
+  `workshopSearchedRows` (`session/WorkshopSearchedRows.ts`, pure) builds the
+  snapshot's optional `searched: { rows, omitted }` beside the bookmarks'
+  summaries, each row with `inWindow`. No session field, so an older session
+  lists its searches (`workshop-session-v2-before-searched-well.json`).
+- **Only searches that ran.** A Passage or Category Search counts once a
+  reply holds its delivery receipt (D19a's one proof); a cancelled, un-run,
+  or held-but-unsent card does not. A session search counts when its card's
+  `metadata.outcome` is `searched`. Never `resource.search` or
+  `resource.catalog`; measures only by a later decision.
+- **Time order, one line.** Ordered by when it ran (the receipt's time, or
+  the session-search card's). The host cuts the ask at
+  `WORKSHOP_SEARCHED_LIMITS.askCharacters` with "…" and keeps the newest
+  `rows`, counting the rest; the full text stays on the card.
+- **A session search says where it looked** (`scope`: saved, current,
+  all). The card's `sessionCount` is saved sessions only, so a search of
+  this conversation names none; a continuation page (`metadata.page` > 1)
+  is never a row (PR #397 F1, F3).
+- **The webview derives nothing** (`useWorkshopSearched`, empty
+  persistence). A row opens on the bookmarks' path (`openHostTurn`): the
+  wrapped turn jump in the window, the earlier-turns jump outside it,
+  announced as a search (`labels: 'search'`), with the bookmark row's busy
+  state and Escape (`loadingTurnId`, `onCancelLoad`).
+- **It badges Material** (`useWorkshopRailTabs`' `searchedTurnIds`), and
+  only a new room re-baselines it.
+- **A new kind** joins `WORKSHOP_SEARCHED_KINDS`, `WorkshopSearchedFound`, the
+  projection, the panel's labels and icons, and the help paragraph.
+- **Nothing is logged;** a row carries counts, ids and the persona, and its
+  ask only to the webview.
 
 ### Workshop Earlier Turns
 
@@ -1157,6 +1249,17 @@ window, or how a bookmark reaches a turn there:
   route owner) registers directly, never behind the mutation gate, writes
   nothing, waits out queued room replacements, and compares
   `roomRevision` before it reads the ledger.
+- **Find in chat.** While a Workshop tab has focus, Ctrl+F (⌘F on macOS)
+  opens that tab's find bar. The room-bound read waits for queued
+  replacements and searches the entire ledger through the transcript's
+  writer and persona message projection. Folded substring matches include
+  split replies. Card bodies, attachments and host-only frames are excluded.
+  The host returns ordered turn IDs and occurrence counts. Limit the query
+  and returned turns through `PROMPT_BUDGETS`.
+- Find navigation uses the wrapped jump, including its cancellation and
+  bounded earlier-page walk. A farther match opens the read-only reader.
+  Query, request, result position and painted marks belong to the view.
+  Log only counts and closed outcomes.
 - **One contiguous run, never persisted** (`useWorkshopEarlierTurns`, empty
   persistence). It ends directly before the window's first turn.
   - After each session state in the same room, the run is re-read page by
@@ -1186,6 +1289,10 @@ window, or how a bookmark reaches a turn there:
     nothing settled.
   - A to-do's source, a Read in card and "Show where it was read" still open
     the preview ([follow-up](.todo/features/feature-workshop-jump-to-earlier-turn-everywhere/README.md)).
+  - A saved-session link's landing in its destination tab takes the same
+    jump as the To-dos screen's reveal (`jumpToTodoSource`): a turn outside
+    the window walks the earlier pages; a gone turn scrolls to the end with
+    a toast (ADR 2026-12-04 D13).
 - **Logs** carry ids, outcomes and counts (turns, bytes), never a label or
   a turn's text.
 
@@ -1317,6 +1424,12 @@ toggle, or how the editor's selection reaches a message:
   - `WORKSHOP_COMPOSER_DRAFT_RESTORED` is the shared restore: a refused
     send, a rolled-back send, and Rewind's and Branch's composer restore.
     `useWorkshopRoom.handleComposerDraftRestored` seeds it with `keepDraft`.
+  - A correlated send (`submissionId`) is answered by
+    `WORKSHOP_SEND_ACKNOWLEDGED`, and `accepted: false` re-seeds its draft
+    with `keepDraft`, the same rule. A send without an id gets the shared
+    restore instead. Every refusal gives the text back, the session gate's
+    included (`onBlocked`, before the handler runs; 2.18 tech-debt sweep,
+    slice 4).
   - `workshopComposerDraftAfterSeed` (`WorkshopComposer.tsx`): an empty
     composer takes the text exactly; otherwise it goes ahead of what was
     typed since, with a blank line between.
@@ -1372,6 +1485,80 @@ touching what the thread shows or how it is styled:
   test pins them to their sources. Restyling the thread means regenerating the
   mirror; export-only rules live in the page layer.
 
+### Workshop Session Names and Summaries
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-session-summary.md)
+and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.md#amendment-2026-12-04-the-session-draft-task-and-one-workshop-wide-setting)
+(#3, #18) when touching a session's default or drafted name:
+
+- **One name rule, built by code.** `workshopSessionName`
+  (`shared/utils/workshopSessionName.ts`) joins the excerpt's file name,
+  a middle and the room's start date with ` - `: `alice-ch3.md - Jill -
+  Nov 4, 2026`. The webview's default, the host's unsaved-room title and
+  the drafted name all go through it, so every name reads alike.
+  - **The date is the room's start in the room's own zone**
+    (`roomStart` on the session state, from the time service), in the fixed
+    form `Nov 4, 2026`, never the system locale. An unknown zone reads as
+    UTC, never the reader's own.
+  - **No placeholder part.** `workshopSessionExcerptName` names the
+    excerpt's file only in excerpt scope with a source file; an open
+    conversation or pasted excerpt is `Jill - Nov 4, 2026`.
+- **The summary is `description`, on the envelope beside `title`** (D1).
+  `summary` is already the file's metadata block and the row type. It holds
+  `topics` (text within `PROMPT_BUDGETS.workshopSessionDescription`,
+  author, turn count, time), optional and exact, forward-only, with no
+  `schemaVersion` bump; `workshop-session-v2-before-description*.json`
+  must keep reading. The coordinator holds it in `LiveSessionIdentity`:
+  Rewind keeps it, New and Branch drop it, a rollback restores it.
+- **The host decides provenance** (D2). A save or a row's edit sends text
+  only: the text held keeps its author, other text is the writer's, empty
+  clears. A machine writes only an empty or machine-written field
+  (`workshopDescriptionAfterMachineDraft`), the helper and compaction alike.
+- **Changes performed are derived, never stored** (D3).
+  `workshopSessionChanges` (`shared/utils/`) counts the records; its lines
+  are the sheet's, the editor's and the row's words. No model words them.
+- **The index carries both as optional keys,** rebuilt by the next write,
+  never migrated (D4). A row from an older index keeps its preview.
+- **A row's edit is `WORKSHOP_SET_SESSION_DESCRIPTION`,** a session
+  mutation answered as action `describe` (D5). The open room's own named
+  session updates its live identity, so the next autosave keeps the edit;
+  any other goes through `describeNamed`, under the named-session lock.
+- **The browser's search reads the topics;** a row found by them alone
+  carries `matchedIn: 'summary'`. The shared row's `extra` and `utilities`
+  slots draw the summary and its editor; `SavedItemsMenu.Recent`'s
+  optional `hint` is the only shared change, and without it the markup is
+  as it was.
+- **Recall reads the topics as a finding aid** (D6): a `Summary:` line in
+  `transcript.catalog`, a session-label hit in `transcript.search`, and
+  `<match>`. Never the author, and never in the room's own frames.
+- **The helper drafts; code names** (D7; helper ADR amendment D7).
+  `WorkshopSessionDraftHandler` (the 29th composed route owner, direct,
+  never behind the gate) answers `WORKSHOP_SESSION_DRAFT_REQUEST` by request
+  id. The webview sends ids only (`roomRevision`, or a saved row's
+  `sessionId`); the host samples the ledger through the transcript
+  projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
+  `session-draft` task, and builds the name with `workshopSessionName`.
+  - **On opening** (`trigger: 'open'`) only an unnamed room with an
+    exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
+    on; a press (Draft again, Suggest a draft, Try again) is its own
+    consent. One draft serves the room as it stands (revision and ledger
+    length), so Export after Save makes no second call.
+  - **The open room keeps the topics** through the coordinator's
+    `acceptMachineTopics` (the machine rule); a saved row's draft is only
+    offered (`offerSavedTopics`), so a save of exactly that text keeps the
+    helper's provenance. A refused room, a cancel or disposal lands nothing.
+  - **The sheets hold their own state** (`utils/workshop/workshopSessionDraftSheet`,
+    pure; `controllers/useWorkshopSessionSheetDraft`). A draft lands in an
+    untouched name field (touched: any key but Tab, Enter or Escape, a
+    paste, a cut, a pointer press) and in an empty or machine-written topics
+    box; beside the writer's text it is offered, never written over.
+    `useWorkshopSessionDraft` is the transport: one request at a time, only
+    the pending answer, tagged with its owner (`save`, `export`,
+    `row:<id>`); it persists nothing.
+  - **The open room's summary view** rides the session state
+    (`description`: topics and changes from the full ledger), never the
+    snapshot.
+
 ### Workshop Session Recall
 
 Follow [ADR 2026-10-05](docs/adr/2026-10-05-workshop-session-transcript-recall.md)
@@ -1390,6 +1577,20 @@ sessions:
   `WORKSHOP_CAPABILITY_OPERATIONS`; the compiler then requires a case in
   `workshopCapabilityFamily()` and every family switch. A switch that can
   return `undefined` carries an explicit `never` default.
+- **One saved-session window.** Search, open to-dos and the catalog admit
+  the newest matching sessions through `PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow`
+  (200). The to-do call's optional `recent` runs from 1 to that limit.
+  `bookmarkSessions` keeps its own bound. To-do reads stay within
+  `readSourceBytes` and report the actual number of sessions scanned if
+  they stop short. To-do pages resume after the last covered save time and
+  session id. Keep the original walk start and recent boundary. An unfinished
+  session resumes at its matching-item offset, or restarts with a disclosure
+  if re-saved. Repeat the filters in the host-written continuation and fit it
+  whole. The catalog fits complete newest-first rows to half the
+  available input tokens, including the omission notice in the estimate.
+  With no window estimate, the session count still bounds the list.
+  Count known matching sessions omitted by either limit and report a
+  truncated source listing separately.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
@@ -1407,9 +1608,50 @@ sessions:
   - The fit and the fair shares live in `reads/` (`WORKSHOP_READS_MODULES`),
     not `recall/`. Recall may import `reads/`; `reads/` imports nothing of
     recall. See **Workshop File Reads**.
+- **Search the open room.** Search defaults to saved sessions. `current`
+  reads only the open conversation. `all` puts its hits before the bounded
+  saved results. Current-only calls refuse saved filters. Current and all
+  scopes page by the shared capability paging rule. Return only text the
+  asking participant can see, using Find in chat’s projection and the
+  full ledger. The types-only search port is implemented outside recall
+  and built in `extension.ts`. Every result with a live hit receives
+  `WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD`.
+- **Go to message.** A reply may cite one `current@{liveSessionId}/{turnId}`
+  copied from a search result delivered to that participant. The one-pass
+  reply-control extractor strips the trailer. Settlement checks the room,
+  result provenance, target and audience before the turn commits. The
+  resulting optional exact reference supports the chip after reload. A
+  fresh reply may scroll once if the writer has stayed in place since
+  sending. Opening a saved room or receiving an earlier page cannot replay
+  it. Both results and chips use the wrapped turn jump.
+- **A saved session's link** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D12, D13; #70). The same trailer takes `{sessionId}/{turnId}` or
+  `{sessionId}` (`parseWorkshopSavedTurnRef`), copied from a recall result.
+  - Recall prints `message {sessionId}/{turnId}` on saved hit rows and
+    saved bookmarks, whole and only when it reads back
+    (`workshopRecallMessageRefPart`); the prompt teaches both kinds and its
+    sync test decodes every taught form.
+  - Kept only when a recall result delivered it to that participant
+    (`recall/WorkshopDeliveredSavedRefs`: search `savedHits`, the catalog's
+    `sessionIds`, bookmark rows and reads, reaction rows' saved refs, read
+    and to-do sessions), in turn
+    and from the ledger. Only a delivered ref is read, through recall's exact
+    `savedSession` (busy and recovery-required told apart), before the reply
+    commits; settlement records `goToSavedSession` (ids only, optional and
+    exact) and the go-to side's `saved` mark, or one closed reason
+    (`ambiguous-session` is the new one).
+  - The writer opens it: `WORKSHOP_OPEN_SAVED_SESSION` (ids only) to
+    `WorkshopSavedSessionOpenHandler`, a direct read. In order: this room
+    (`this-room`, the wrapped jump); a tab that holds the session, with no
+    read first (O3); otherwise the read, so a gone, busy, mid-save or
+    shared-id session opens no tab; then the panel's
+    `openSavedWorkshopSession` port (the provider's reveal-or-open). The
+    destination tab holds its landing until its webview listens
+    (`WorkshopTurnLandingHold`); the webview acts only while the room on
+    screen is that session (`useWorkshopSavedSessionOpen`).
 - **Bookmarks and the open room** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md)).
-  `transcript.bookmarks` is the one operation that reads the open room, and
-  only its bookmarks, through `WorkshopLiveRoomBookmarks`: a types-only port
+  `transcript.bookmarks` reads open-room bookmarks through
+  `WorkshopLiveRoomBookmarks`, a types-only port
   in `recall/`, implemented by `WorkshopLiveRoomBookmarkReader` over the full
   ledger and built only in `extension.ts`. Recall never imports the session
   service or the reader. The port returns only bookmarks on turns the reader
@@ -1432,6 +1674,30 @@ sessions:
   `WORKSHOP_LIST_SESSIONS`. The live port's `readWriterBookmarks` (every
   bookmark, for the writer) serves only the screen; a persona reads the
   open room only through `readLiveRoomBookmarks`.
+- **Reactions** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-saved-item-screens.md) D11, D12).
+  `transcript.reactions` lists reacted messages, one per message or part, from
+  the open room (first) and the newest `reactionSessions` saved sessions.
+  - Rows are `workshopRecallReactedMessages` (`recall/WorkshopRecallReactions`):
+    reaction ids from the store and reactors by kind and persona id, never a
+    glyph. Saved documents carry them (`WorkshopRecallDocument.reactions`).
+  - The open room comes only through the types-only port
+    `WorkshopLiveRoomReactions`, implemented by `WorkshopLiveRoomReactionReader`
+    over the full ledger and built only in `extension.ts`; it returns only
+    turns the reader could see.
+  - `<reaction>` (ids or names, distinct, at most `reactionFilters`) and
+    `<by>` act on one reaction together.
+  - **A list continues from a position, never a page** (`<start>`, PR #411
+    review). It shows at most `reactionRows` from there, fewer when the
+    window is tight. The next call starts at the first message it left out,
+    so a cut list skips and repeats nothing. A list whose first message
+    does not fit is refused in words, never answered with a call to the
+    same position. It decodes as written (`transcriptRecallPromptSync.test.ts`).
+  - Publishable like bookmark lists. A result is stamped
+    `open-room-private-turn` when any matching message, shown or not, is an
+    open-room turn the room could not see, since the total and positions
+    count it. Its card kind `transcript_reactions` is forward-only.
+  - The codec is its own module (`recall/WorkshopTranscriptReactionsXmlCodec`);
+    the recall codec only routes to it.
 - **Memories from bookmarks** ([ADR 2026-11-05](docs/adr/2026-11-05-workshop-bookmark-recall.md) D9, D10).
   - **A saved session's turn** is saved by `WorkshopSavedTurnMemoryHandler` (`WORKSHOP_SAVE_SAVED_TURN_TO_MEMORY`). It checks the turn only through recall's `savedTurn`, refuses `ambiguous-session`, and writes only through `WorkshopProjectMemoryHandler.saveWriterMemory`, Project Memory's own write path.
   - **A live turn outside the window** saves through `WORKSHOP_SAVE_TURN_TO_MEMORY` with `roomRevision`.
@@ -1595,7 +1861,10 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
   - The list: `components/workshop/WorkshopComposerMentionList`, a listbox
     the textarea controls (`aria-controls`, `aria-activedescendant`); it
     never takes focus.
-- **Keys.** While an option is active, Enter and Tab pick it. With no
+- **Keys.** Shift+Enter and Alt/Option+Enter insert a newline, including
+  while the list is open. The composer hint above the controls names the
+  platform shortcut and describes the textarea. While an option is active,
+  plain Enter and Tab pick it. With no
   match nothing is active, so Enter sends as it always has. Escape closes
   the list for that `@` and keeps the draft. Nothing acts during IME
   composition, the send included.
@@ -1621,6 +1890,11 @@ decisions A1 and A2) when touching what typing `@` in the composer does:
 - **Nothing is persisted, and nothing of the `@` list is logged.**
 
 ### Workshop Memory Index and Suggestion Level
+
+- `WorkshopApp` owns the Memory settings action in the Project memories header.
+  From Sessions, it opens Conversation settings on the Memory tab and focuses
+  that tab. From settings, close only the memory manager so the open drafts
+  and the opener’s focus survive.
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D8–D12 (round two, items B and C) when touching the `<project-memory>`
@@ -1673,7 +1947,29 @@ frame, `memory.catalog`, or how readily personas suggest notes:
   holds the element names, `catalogEntries` and every taught form and
   hint to the codec.
 
+### Workshop Highlights
+
+- A host or guest can propose one set in one file per reply. An optional
+  `file: { group, path }` names a configured project file. Without it, the
+  target is the pinned excerpt's file. A pasted excerpt or Selected Text
+  pill alone supplies no file target.
+- Resolve every explicit pair through `resolveConfiguredResource` (see
+  **Workshop File Reads**). It checks the group's listing for an exact match
+  first, then a unique case-folded match. Keep the host file identity with
+  the offer. At Apply, resolve the pair again and require the same file,
+  reply and room revision. If it names the excerpt's own file, the excerpt
+  authorization and version guard also apply.
+- Count `no-target`, `file-not-found`, `file-ambiguous` and
+  `file-unverified` through **Workshop Trailer Outcomes**. An unreadable
+  listing refuses the set before any file text is read. Logs carry counts
+  and reasons only. Paths, titles, quotes and notes stay out.
+- Apply keeps the set on the reply. Show opens its source as needed and
+  anchors the quotes against live text. Clear removes that set's marks
+  while keeping the saved set available to Show again.
+
 ### Workshop Trailer Outcomes
+
+Go-to controls join the reply’s trailer outcomes. Count each eligible or dropped frame once and report closed reasons. Keep the query, snippet and reply text out of those diagnostics.
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
 D13–D15 and the D15 addendum (round two, item D; PR #276) when touching
@@ -1718,6 +2014,93 @@ is told of them:
   `workshop-trailer-outcomes` is in `RESERVED_PERSONA_FRAME`.
 - **Counts and closed reasons only:** never a title, quote, path, note id
   or model text, in the record, the frame or a log.
+- **The host line names only what landed** (feature #71, H7). A reply of
+  trailers alone gets the host's line (`workshopTrailersOnlyReplyLine`),
+  and `completeWorkshopRun` chooses its kinds from each settlement (a card,
+  a kept memory edit, a to-do change landed or saving), never from the
+  frames found. Nothing landed reads "Replied without a message."; a kept
+  reaction beside dropped frames is a reaction-only reply. Whether the host
+  writes a line at all still reads the frames found. Retained history keeps
+  the reply's intent (`retainedWithoutTrailers`), and the persona hears of
+  the drop through `<workshop-trailer-outcomes>`.
+- **The writer sees a drop, as a warning under the reply** (feature #71
+  slice 1; [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D1–D3). Follow #71's design for what it shows.
+  - **A view, derived, never stored.** `workshopTurnForWebview` adds
+    `trailerWarning` from `trailerOutcomes` (`WorkshopTrailerWarningView.ts`):
+    kinds, reasons and counts only, so no frame's text can reach it. Every
+    side warns, every reason; highlights only for a rejected set the writer
+    didn't decline (`skipped`). Reactions and edit offers have no side and
+    stay silent.
+  - **The writer's words are their own table** (`workshopTrailerWarningWords.ts`):
+    the persona's phrases speak to the persona, so each reason has a second
+    phrase, a `Record` over the same reasons. No phrase names anyone by
+    pronoun or holds a model's name for anything (the design's Q1).
+  - **Try again's state is the view's** (`retry`): `author-left`,
+    `not-latest` (a message or tool run after the reply; dividers don't
+    count), `offered` when a row can be retried, else `turned-off` (every
+    row dropped as `off`) or `not-retryable` (highlights alone).
+  - **Dismiss is the writer's answer** (`WorkshopTrailerWarningHandler`,
+    `WORKSHOP_DISMISS_TRAILER_WARNING`, ids only, behind the gate, answered
+    by request id). It sets `trailerWarningDismissed` on the turn
+    (optional, exact, forward-only; fixture
+    `workshop-session-v2-before-trailer-repair.json`), which never leaves
+    the host and is never told to the persona.
+  - **A misspelled tag is its kind's `malformed`**
+    (`findWorkshopReplyTrailerFramesFolded`): a name that folds to a
+    trailer's (case, `-`, `_`, a leading `prose-minion`) counts only in a
+    closed frame at the tail, and is never decoded. One in the middle of
+    prose, or never closed, stays the writer's text, and the frames are
+    found again without it, so it never swallows a real trailer after it.
+    Inside a frame opened by an exact tag, a folded name is that frame's
+    text; only a misspelled closer of the frame's own kind closes it (PR
+    #417 P3-1).
+- **Try again is the third directed run** (feature #71 slice 2;
+  [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md) D4–D8).
+  - **The kept frames** (`droppedTrailerFrames`, D4): the dropped frames'
+    text, bounded by `PROMPT_BUDGETS.workshopTrailerRepair`, written in the
+    reply's own commit (`WorkshopDroppedTrailerFrames`), host-only like
+    `trailerOutcomes`. A one-card kind keeps every frame but the one it
+    kept; a several-card kind only when none landed; highlights none.
+  - **The press carries ids only** (`WORKSHOP_TRAILER_RETRY`,
+    `WorkshopTrailerRetryHandler`, behind the gate, answered by request id).
+    The view's checks run before anything is awaited and again after the
+    host's aid; one attempt per press, no automatic retry.
+  - **The run** (`WorkshopTrailerRetryRun`) rides `runDirected` to the
+    reply's author: the writer turn holds the host's line and
+    `trailerRetryRequest`, the answer `trailerRetryAnswer` (with
+    `trailersOnly`), both optional and exact (fixture
+    `workshop-session-v2-before-trailer-repair.json`). It streams, settles
+    through `completeWorkshopRun`, and rolls back when not adopted, so a
+    stopped retry leaves no turns. Its `<workshop-trailer-retry>` frame
+    (`utils/workshopTrailerRetryFrame.ts`) is evidence; it carries no
+    outcomes line, reaction invite or edit-offer reminder.
+  - **The drawing is the webview's, the ledger stays true** (D6,
+    `utils/workshop/workshopTrailerRetryDrawing.ts`): a trailer-only answer
+    and its ask don't draw as turns; the answer's cards draw in the source
+    bubble, whose usage counts it and whose Rewind cuts after it. A chain
+    folds to its root. An answer with prose draws a request line and its own
+    bubble.
+  - **"Did you mean…" is host code's** (`WorkshopTrailerNearNames`, D7):
+    Passage and Category Search frames only, a bounded case-folded edit
+    distance against the context groups or the named group's listing.
+  - **The helper's correction is evidence, checked, never run** (D8,
+    `WorkshopTrailerFrameHelperService`; `proseMinion.workshop.toolCallRepair`,
+    `auto` | `off`). The helper sees the request's skeleton only
+    (`WorkshopRepairSkeleton`: values as `⟦n⟧` placeholders but for a
+    slot's value that passes that slot's check: a configured group, a closed
+    word, a count, the operation's own name, one of the host's names; never
+    by the slot's name alone, PR #417 Astra P2), and the request's own
+    section of its prompt file (`WorkshopRepairGrammar`, cut by its form;
+    P2-3). The answer is refilled, keeping every value the persona wrote
+    (a host name may stand in for a value that failed its check, P3-4),
+    then accepted only if the same extractor and the room's own settlement
+    give one card and no drop (`WorkshopTrailerSuggestionCheck`, Passage and
+    Category Search). The host never sends or stages it; the persona resends
+    it. A new kind joins `WORKSHOP_CHECKED_SUGGESTION_TAGS`,
+    `workshopTrailerRepairSlots` and the grammar file table together.
+  - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
+    a name, a correction or "What changed".
 
 ### Workshop help reference
 
@@ -1773,6 +2156,38 @@ changes, run `node apps/vscode-extension/scripts/generate-help-tables.js`.
   areas and every taught form and hint to the codec.
 - **Logs** carry the operation, counts and the host's section ids, never
   the query.
+
+### Workshop persona measures
+
+`measure.stats`, `measure.flags`, `measure.frequency` and `measure.search` share one
+persona-only grammar. Both the native translator and the tool-use examples go through
+`WorkshopMeasureXmlCodec`. A file key must belong to its configured group. The host
+supplies the pinned excerpt and the Selected Text actually attached to the triggering
+writer message. Code adding a source or field must extend both the XML/native tests
+and the grammar sync test. [Family ADR, D1–D3](docs/adr/2026-11-30-workshop-persona-measures.md)
+
+Keep the per-turn code under `application/services/workshop/measure/`. List new
+modules in `WORKSHOP_MEASURE_MODULES` in `boundaries.test.ts`. `extension.ts`
+builds the window's `ProjectWorkshopMeasures` once and passes the same read-only
+port to each room's persona factory. Use the existing participant commit to publish
+admitted results, and tally the delivered frame under Requested content. Logs carry
+operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
+
+### Assistant Excerpt Source
+
+The sidebar's editor selection carries an optional `AssistantExcerptSource` from `shared/types/messages/`. Its `uri` identifies the file, `displayPath` labels it for the writer, and `startLine` and `endLine` are one-based when known. `GENERATE_CONTEXT` and all three analysis requests use the same `excerptSource` field. Clearing the source with × preserves the excerpt. A native paste takes the editor source only when the entire resulting excerpt matches the selection. Scansion reads the first file line from `excerptSource.startLine` for its original sentence rows unless `lineLayoutVerified` is false. Each whitespace-folded search match verifies relative editor lines per occurrence. Edited excerpts and legacy unverified search results keep the file and range but omit sentence lines.
+
+An unmatched native paste and the Paste button’s clipboard fallback ask the host to locate the complete resulting excerpt. The selection hook correlates the reply by request ID. A newer paste or × invalidates it and sends its request ID to cancel active host work. Editor selection wins. The host lists `chapters` and `manuscript` once each and matches runs of whitespace while preserving case, accents and original file offsets. Repeated occurrences count separately. Discovery caps each provider lookup to the remaining file allowance plus one sentinel, shares its metadata and 100-query budgets across both groups, and forwards cancellation to VS Code. At most 100 files, 1 MiB per file and 16 MiB per request are admitted for an excerpt of at least four words. Only one place in a complete scan is applied automatically. Multiple places and a single place in a partial scan offer up to 20 choices and None. Found sources use the same file and inclusive line fields as editor selections. Logs record counts and closed outcomes.
+
+**Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
+
+Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+
+### Scansion writing tool
+
+A `scansion` writing-tool run measures before it sends. `AssistantToolService.analyzeWritingTools` asks the window's `ScansionReports` (built in `extension.ts`, shared with room facades) to measure the passage with `CadenceService`. A refusal is the result, in host words, with no model call. The model opens with Quick Diagnostic. After its prose and any Workshop resource provenance, the host appends the light-check note when needed, **Measured revisions**, and **Measured**. A stopped or cut-off report still ends with the original passage’s measurements. The light check permits file-line citations.
+
+The Cadence tab sends `CADENCE_SCANSION_REPORT` with a measurement id and context brief. `AnalysisHandler` reads the frozen passage and its first line from `CadenceSnapshots`. A persona’s Scansion `analysis.run` can select one configured file with `<path group="…">…</path>` in place of the excerpt fields. That file starts on line 1. An inherited selection uses its recorded first line. A sentence takes the file line at its starting offset. Revision rows and passages without known file lines omit the line field and column. Bounds are `PROMPT_BUDGETS.cadence.scansion`. A test holds the prompt's field list to the rows the request carries. Logs carry counts only. [Scansion ADR](docs/adr/2026-12-03-scansion-report.md)
 
 ### Workshop Lens Reads
 
@@ -1952,6 +2367,11 @@ settings tab, or how a room start attaches it:
     (PR #217).
   - Attach missing runs as a room operation (`runContextRefresh`), so a room
     replacement cannot roll back what it reported (PR #210 F02).
+  - Remove all in the Context panel uses one `WorkshopContextHandler` request
+    with the initiating `roomRevision` and a webview-minted `requestId`.
+    Under `runContextRefresh`, the host checks the revision and that the room
+    still has no messages, then clears the room’s context attachments together.
+    Preserve the excerpt, staged message attachments and project pinned list.
   - Every list answer carries the store's `observation`. The hook never
     replaces a list with an older one, but still shows that answer's own
     outcome (PR #210 F03).
@@ -2049,6 +2469,14 @@ value means "nothing to report" may be left out.
   config codecs (`*ConfigCodec`) still require it.
 - **A new widget field** joins the tolerance only when its absence and its
   empty value mean the same thing.
+- **Gesture Playground** captures **Write the Gesture Dictionary first**
+  when Generate or Regenerate begins. The preference is local to the
+  window and defaults on. Off uses the bounded alternatives-only prompt
+  and the standalone menu decoder. More gestures extends the displayed menu
+  with its current dictionary when present. The worked prompt example
+  must pass the same decoder as a provider response. Log counts and
+  outcomes for rejected menus.
+
 - **Lexical Gravity reads its JSON through the shared parser** (Everyday
   Conveniences round two, item E). Neither reader calls `JSON.parse`
   (`boundaries.test.ts`).
@@ -2056,6 +2484,13 @@ value means "nothing to report" may be left out.
     `parseLexicalGravityLensJson`
     (`services/widgets/LexicalGravityLensReplyJson.ts`). Each repair is
     logged by its kind, never with text.
+  - **A rejected reply logs a closed kind and its length, never its text**
+    (2.18 tech-debt sweep, slice 3): `output-limit`, `frame`, `json` or
+    `format` (`lexicalGravityRejectionKind`). A preview rewrites the
+    writer's passage, a lens build echoes their subject, and a codec's
+    message can name a field the model wrote. The error the writer sees,
+    which the handler logs, names the kind's words too. Only the
+    rejected-response recovery file keeps the reply and the reason.
   - **One repair is the feature's:** `early-closed-attention`, an
     `attention` closed after `foregrounds` with `backgrounds` standing just
     after it. It is read from the text's tokens, never a parsed object, and
@@ -2125,7 +2560,7 @@ persona's own reaction:
 - **The setting** `proseMinion.workshop.reactions.personas` turns only
   personas' reactions off; a change rebuilds the persona prompts. Expression
   level sets how often a persona reacts (`reaction-frequency/`).
-- **The shared transcript projection omits reactions** (D7). Export decorates the projected turns with the room's visible reactions and the writer's current display name. Recall reads the shared projection directly.
+- **The shared transcript projection omits reactions** (D7). Export decorates the projected turns with the room's visible reactions and the writer's current display name. Recall reads the shared projection directly; `transcript.reactions` is the one door a persona reads reactions through (ADR 2026-12-04 D11; see **Workshop Session Recall**).
 - **Where they draw.** A persona's bubble keeps its reactions in the footer
   corner (`WorkshopTurnReactionCorner`). On the writer's own message they sit
   on the bubble's corner as a tapback (`WorkshopWriterMessage`, Slice 3c);
@@ -2276,6 +2711,22 @@ native call may become:
   correction path (ask for the XML, within `maxCorrectionTurns`, then a
   host-worded outcome). So does every native call of a capability with no
   translator.
+- **A rejected call's correction may be awaited, and may carry a checked
+  call** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D9, D10). `AgentCapability.invalidRequestInstruction` returns
+  `string | Promise<string>`; the engine asks only after counting the
+  correction, checks the signal after the wait, and names no feature
+  (`boundaries.test.ts`).
+  - The Workshop's words live in `WorkshopCapabilityCorrection`: today's
+    words; a trailer written as a call gets its form from
+    `WORKSHOP_TRAILER_FORMS`, with no model and never the name as written;
+    and, with `proseMinion.workshop.toolCallRepair` on, the helper's
+    correction of the call's skeleton, kept only when the codec reads the
+    refilled call as the same operation. It is quoted as evidence; the
+    engine reads only the persona's next reply, so it never runs.
+  - Every rejection of a known operation names it (`inspect` stamps it);
+    an unknown name is kept on `unknown-capability`, bounded, and never
+    logged.
 - **Logs** carry the closed operation, counts and fault kinds
   (`WorkshopNativeToolCallFault`), never an argument or the name a model
   wrote.
@@ -2398,12 +2849,109 @@ A new module that renames or deletes joins the pinned list on purpose.
   non-overwriting "<title> (local recovery)" create, one per refusal
   episode (`WorkshopNamedSessionRecoveryCopy`). Never rely on
   `current.json`: it is the workspace's, not the window's.
-- **The shared `StoredFileRewrite` and the pinned-context lock are
-  unchanged.** Whether boards and memory share the stalled-writer hazard is
-  [tech debt](.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md).
+- **The pinned-context lock is unchanged.** It still fences its own
+  rewrites by staging inside the lock (`stagingPath`). Boards and project
+  memory are fenced by their claim's staging directory, which every
+  recovery clears first (ADR 2026-11-04, addendum of 2026-12-04; see
+  **Lightbox Saved Boards**).
 - **Logs** carry to-do ids, session ids, counts, states and reasons. Never
   a to-do's text, a note, a session title, or a session file's name (it
   carries a title slug).
+
+### Workshop To-dos Screen
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-saved-item-screens.md)
+D1–D8 (#68) when touching **Sessions → To-dos…**, how it reads saved
+sessions' to-dos, or how its Complete, Dismiss, Reopen and Undo write:
+
+- **A second user of the Bookmarks screen's parts.** `WorkshopTodoBrowserModal`
+  composes `SavedItemBrowserModal` and `SavedItemRow` with `readOnly`; the
+  Show filter sits in the browser's `status` slot. The shared browser gained
+  nothing, and the Bookmarks screen's markup and tests are unchanged. Its
+  classes are `pm-ws-todo-browser-*`, never the rail's `pm-ws-todo-*`.
+- **The open room's rows are the snapshot's `todos`** (the whole list, not the
+  message window): no live-rows route.
+- **Saved sessions' rows come from the store's paged walk**
+  (`listPage`, `readPagedSession`), through `savedScreens/WorkshopSavedScreenPager`
+  with the tab's row port (`WORKSHOP_TODO_SCREEN_ROWS`),
+  never recall's documents (they strip the finding and original wording) and
+  never `WORKSHOP_LIST_SESSIONS`.
+  - It reuses the Bookmarks walk tracker (`WorkshopRecallBookmarkWalks`): an id
+    two files claim is ambiguous, never resolved; every file is accounted for.
+  - `recallScope()` must hold before the listing and after the read, or the
+    page is refused. The open room is left out under every id that names it.
+  - Built per room in `extension.ts`, in `CoreServices.workshopSavedScreens`;
+    `savedScreens/` is a closed module list in `boundaries.test.ts`
+    (`WORKSHOP_SAVED_SCREENS_MODULES`).
+- **A change names ids and statuses only:** target (`current` or a saved
+  session id), to-do id, `from` and `to`, with a webview-minted `requestId`.
+  The host writes only while the to-do still holds `from`.
+  - **The open room:** behind the room's mutation gate, `setTodoStatus`.
+  - **A saved session:** `WorkshopSavedSessionTodos` (compare-and-swap under
+    `WorkshopNamedSessionLock`).
+  - **A session open in another tab:** that tab's room, through the window's
+    `WorkshopOpenRoomTodos` directory (owner from `otherNamedSessionOwner`),
+    never the file. Each `WorkshopTodoBrowserHandler` registers as its room's
+    actor and unregisters on dispose. The directory changes a to-do's status or
+    reveals a turn, nothing else.
+- **Undo reverses only the screen's own change.** `WorkshopTodoScreenChanges`
+  keeps the newest 64 landed changes per handler, by request id, with the
+  `closedBy` each cleared; Undo restores both only while the to-do holds `to`
+  with no `closedBy`. An open-room change and its Undo land only in the room
+  generation the screen showed.
+- **A changed row stays in place** under its filter, with Undo, until the
+  filter changes or the screen closes (design Q2). Refusals say so on the row,
+  in `workshopTodoBrowserWords`; `changed-elsewhere` and `room-busy` offer Try again.
+- **Open at message never replaces the room on screen** (#74; ADR 2026-11-25
+  D6). The screen closes and asks `WORKSHOP_SAVED_SCREEN_REVEAL_AT` (through
+  `useWorkshopSavedScreenReveal`, shared with the Bookmarks and Reactions
+  tabs) with the room revision, session, turn and optional part. The host
+  reveals a tab that has it open and posts it `WORKSHOP_REVEAL_TURN`;
+  otherwise it opens the session elsewhere through
+  `openWorkshopSavedSessionElsewhere`, a persona link's own steps (read
+  first, then the panel's reveal-or-open, landing on the turn). It answers
+  with D13's closed outcomes: `this-room` jumps in place, and any other
+  outcome is shown in a toast in D13's words. There is no confirmation and
+  no in-tab Open.
+- **Only the Show filter persists** (`todoBrowserShow`, per window).
+- **Logs** carry request, session and to-do ids, counts, statuses and
+  outcomes; never a to-do's text, a finding or a title.
+
+### Workshop Saved-item Screen and Reactions Tab
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-saved-item-screens.md)
+D9 and D10 (#69) when touching **Sessions → Reactions…**, the tab row, or
+anything the three tabs share:
+
+- **One screen, three tabs.** Bookmarks, To-dos and Reactions each keep their
+  transport hook and modal; `useWorkshopSavedScreen` (a controller) closes the
+  others when one opens, and `WorkshopSavedScreenTabs` (a tablist) goes in each
+  modal's `headerAction`. A new tab joins `WorkshopSavedScreenTab`, the
+  controller's record and the menu, never a fourth screen of its own.
+- **Shared parts.** Filter chips are `pm-ws-marks-filter`
+  (`styles/workshop/savedScreens.css`); read-only rows take
+  `SAVED_ITEM_ROW_READ_ONLY_CONTROLS`; Open at message, on all three tabs, is
+  `useWorkshopSavedScreenReveal` with a `part`: another tab or a new one, never
+  this room (#74).
+- **Rows are host-built** (`workshopReactedMessages`, pure): one per reacted
+  message, or per part of a split reply; a part-less reaction on a split reply
+  is "Whole reply". Personas' reactions count, named by
+  `workshopReactionLabel`. The message is `workshopTurnPreview`'s copy. Glyphs
+  come only from `WORKSHOP_REACTIONS`, by id.
+- **Three direct reads** (`WorkshopReactionBrowserHandler`): saved sessions'
+  page and its cancel through the shared pager, and the open room's rows from
+  its full ledger, read again after each session state while the tab is open.
+  Each answers only for the room it names. Nothing here writes: reacting stays
+  in the thread.
+- **Filters act on one reaction.** Reaction chips pick several and exist only
+  for reactions that occur; By is Anyone, You or A persona. Both persist
+  (`reactionBrowserPicked`, `reactionBrowserBy`).
+- **Open at message lands on the part** (`useWorkshopBookmarkOpenAt`'s `part`,
+  `useWorkshopTurnJump`'s `part`); outside the window the Earlier Turns jump
+  lands on the turn: the stated limit.
+- **Logs** carry request ids and counts; never a message's text or a title.
+- **Personas read reactions through `transcript.reactions`** (D11), never the
+  tab's routes: the tab is the writer's own view. See **Workshop Session Recall**.
 
 ### Workshop File History
 
@@ -2641,6 +3189,12 @@ extends this same card to a persona's Category Search request.
   answers `price-changed` and sends nothing. Passage Search and Category Search share one active run per room through
   `WorkshopPassageSearchRunSlot`. Both use the same `WorkshopPassageSearchResults`
   holder with four places across the two kinds.
+- A ready, undelivered Passage Search card can price and run its missing
+  reads in that same slot and result place. Confirm the plan key at Run.
+  Apply the usual fully-read send rule to the merged result. The bounded
+  list of incomplete files uses the same words in the card, report and
+  directive (`passageSearchWords`). Neutralize labels in persona evidence.
+  The optional exact receipt field records reason counts only.
 - **A search and its held result belong to one open room** (PR #296 F3).
   The coordinator announces every room replacement in the step that swaps
   the aggregate (`WorkshopOpenRoomInstance`, `onRoomReplaced`).
@@ -2657,7 +3211,7 @@ extends this same card to a persona's Category Search request.
     no second search (D19). A revision or instance that moved with no word
     drops everything (`WorkshopPassageSearchResults.sync`).
 - **Delivery is a directed run that is not an edit offer**
-  (`WorkshopDirectedRun` is a union; `WorkshopResultsDeliveryRun`). It
+  (`WorkshopDirectedRun` is a union of three: an edit offer's press, `WorkshopResultsDeliveryRun` and Try again's `WorkshopTrailerRetryRun`). It
   streams, completes through `completeWorkshopRun`, carries no reaction
   invite or reminder, and its request turn is never a reaction target.
   - **Not adopted means rolled back, where the run is given up:**
@@ -3065,6 +3619,9 @@ D10 (Passages, Slice 4E) when changing what the inspector's wells show:
   holds. Match ranges to instances in one walk and cut segments in one
   open/close sweep, never by scanning every instance per segment (PR #159
   N-01).
+  The tests bound the cut by counted work (`countLightboxPassageWork`: each
+  read of an instance's bounds, throwing past a limit), never a clock, which
+  failed unrelated PRs' CI under load.
 - **Sentences are the board's.** Rows use each paragraph's
   `proseSentenceSpans`. Change the sentence rule there, never in the well.
   A sentence keeps the closing marks written directly after its end, and
@@ -3198,6 +3755,24 @@ records, when it saves, or how a saved one comes back:
   read returns is classified); a live claim is `busy`, and a restore keeps
   its pointer on anything but `missing`. Never move, delete or put back a
   claim except through `LightboxBoardClaims`.
+- **A rewrite stages inside its claim's staging directory** (the
+  stored-file rewrite fence; ADR 2026-11-04 and ADR 2026-10-19 D12,
+  addenda of 2026-12-04). That is `.<file>.staging-<claim id>/`, and the
+  staging comes before the claim.
+  - **No one but its writer moves or removes a claim without first
+    clearing that directory and confirming it gone.** That covers settling,
+    setting aside and a delete's retiring. A claim whose staging stays is
+    left, and reads `busy`.
+  - A rename resolves its source when it runs, so a writer stalled past
+    the lease whose claim was recovered has nothing left to publish. A
+    stale publish never lands after another window has acted on the file.
+  - The shared rewrite's `lost` says so. The board store answers `busy`
+    when the board was deleted or rewritten meanwhile, and `failed` when a
+    recovery alone put it back. Never report success for it.
+  - A new way to move a claim clears its staging first, in
+    `StoredFileClaims`. The witnesses are
+    `LightboxBoardStalledWriterFence.test.ts` and
+    `ProjectMemoryStalledWriterFence.test.ts`.
 - **One notice, two places.** The changed-file notice above the board is
   `lightboxChangedFileNotice` over the rail's own shelf; never compute it
   another way.
@@ -3541,8 +4116,25 @@ small model job, or touching the memory sheet's automatic draft:
   - **What is taken.** The sheet takes only its own request's answer, fills
     only fields the writer hasn't touched, and never changes the body.
   - **Failure** is one quiet line.
-  - **`proseMinion.workshop.memory.helperDrafts` off** is silence, and the
+  - **`proseMinion.workshop.helperDrafts` off** is silence, and the
     host answers a stray request `off` with no call.
+- **One Workshop-wide switch** (ADR 2026-11-05 amendment D8, #3's N3).
+  `proseMinion.workshop.helperDrafts` covers every automatic helper draft in
+  the Workshop: the memory sheet's and the session sheets'. A press (Draft
+  again, Suggest a draft) is its own consent and is never gated by it.
+  - It was renamed from `proseMinion.workshop.memory.helperDrafts`. The app
+    moves the old value at every level it is set (user and workspace; both
+    keys are window-scoped, so no folder holds one) before anything reads
+    the key (`renamedSettingMigration.ts`,
+    `VsCodeSettingLevels`), and keeps the old key where a write failed. The
+    old key stays declared, deprecated, only so VS Code can remove it.
+  - Every reader goes through `workshopHelperDraftsEnabled`
+    (`services/workshop/WorkshopHelperDraftsSetting.ts`): an old key at a
+    more specific level than the new one still decides, so a failed copy
+    never turns the writer's opt-out back on (PR #399 review).
+  - The Memory tab's **Helper drafts** row saves at once through
+    `UPDATE_SETTING` (a boolean); the webview hears it from
+    `WORKSHOP_HELPER_DRAFTS_SETTING`.
   - **A capability card's sheet asks for nothing** (`withheld`, PR #231
     F-01).
 - **The `project-locations` task** ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md)
@@ -3551,6 +4143,18 @@ small model job, or touching the memory sheet's automatic draft:
   `helperDrafts`. Its answer goes through the shared checker and waits for
   the writer's Apply. See **Context Path Suggestions and the `locations.*`
   Family**.
+- **The `tool-call-repair` task** ([ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)
+  D8, D9) runs on a Try again press and on a rejected capability call's
+  correction, under
+  `proseMinion.workshop.toolCallRepair`, not `helperDrafts`. It is given a
+  failed request's skeleton (every value a `⟦n⟧` placeholder but one its
+  slot's check admits: a configured group, a closed word, a count, the
+  operation's own name or a host name), the host's reason phrase, the
+  request's own section of its shipped grammar and the host's names, never
+  a value, file or conversation. Its `corrected` is
+  refilled and checked by production code in the Workshop before the
+  persona sees it, and nothing it returns is run. See **Workshop Trailer
+  Outcomes**.
 - **Logs** carry the task, model, outcome and counts, never the text.
 
 ### Dictionary History Search
@@ -3589,7 +4193,9 @@ engine behind it, or anything that reads, prices or organizes its results.
 A persona's request for a search is **Workshop Passage Search Requests**.
 
 - **One engine, callers own consent (P3).** `PassageSearchEngine`
-  (`application/services/passageSearch/`) resolves scopes;
+  (`application/services/passageSearch/`) resolves scopes through the window's
+  `ProjectScopeFiles` (`application/services/projectScopes/`), shared with the
+  Workshop Category Search card;
   `PassageSearchService` (`infrastructure/api/services/search/passage/`)
   does the model work. It is built once in `extension.ts`, in
   `CoreServices`. It asks the writer nothing.
@@ -3617,7 +4223,7 @@ A persona's request for a search is **Workshop Passage Search Requests**.
     match; a failed scan refuses.
   - Active file and selection read the *current* editor once, at the top
     of `plan`. An exterior file shows its name only
-    (`passageSearchDisplayLabel`).
+    (`projectScopeDisplayLabel`).
 - **Quotes, not offsets.** Each call returns quoted instances.
   - `anchorQuote` places each in its own chunk. Unanchored and ambiguous
     quotes are dropped and counted.
@@ -3632,7 +4238,8 @@ A persona's request for a search is **Workshop Passage Search Requests**.
 - **Stopping.** Stop, a key change (the held engine's
   `isProviderAvailable()`, read at each admission, when the reads settle
   and before the pass), and `failureStreak` provider errors in a row all
-  stop starting calls and keep what was found. None of them starts the
+  stop starting calls and keep what was found. Count each exhausted chunk
+  once toward the streak. None of these endings starts the
   organizing pass.
 - **What a failed call was** is one classifier, `PassageSearchCallFailures`,
   for reads and the pass alike.
@@ -3643,12 +4250,27 @@ A persona's request for a search is **Workshop Passage Search Requests**.
   - A call that returned keeps the usage the provider reported, even when
     its reply is unusable: unreadable, cut off, stopped in flight, or (for
     the pass) nothing kept. Never record known usage as unknown (PR #297).
+  - A rate limit or unavailable provider can be retried twice. A rate limit
+    sets a run-wide admission deadline. Interrupt waits on Stop and check
+    the key before another dispatch. Retry an unparseable or structurally
+    incomplete reply once at temperature zero. See the retry bounds in
+    `PROMPT_BUDGETS.passageSearch`.
+  - `calls.dispatched` counts read attempts, including retries. Every
+    dispatched attempt contributes exactly one usage entry, known or
+    unknown. A chunk stopped during backoff ends `unsent`.
   - The classifier reads thrown calls only.
   - `answered + failed + cancelled + unsent + tooLarge = planned`.
     `requests` counts every dispatched call, reads and passes, retries
     included.
   - A new engine reason must be placed: the classifier's test has a
     `Record` over the reasons.
+- For each incomplete file, project its display label, read counts and closed
+  reasons. `shared/utils/passageSearchWords.ts` renders the bounded list.
+  Logs, the Workshop transcript and its export retain counts only.
+- **Retry failed reads** estimates the missing chunks of a held result.
+  Confirm the current file identity, text, line origin and chunk boundaries before
+  retrying. Report changed files. Merge checked instances in reading
+  order under the original limit, rebuild numbering and clear analysis.
 - **The organizing pass (P1)** reads only checked instances.
   - It goes out on the run's own engine, fitted to its bound by an exact
     walk.
@@ -3741,6 +4363,14 @@ If any checked, **request ADR revision** before coding.
 - Do not conflate Type-Token Ratio (TTR) with lexical density; lexical density is the content-word ratio (non-stopwords/total) × 100.
 - When exporting metrics, rely on the extension-side modal prompt to include/exclude the "## Chapter Details" section. Never remove the on-screen "📖 Chapter-by-Chapter Prose Statistics" summary table.
 - Metrics reports should save under `prose-minion/reports/` using timestamped filenames.
+- **Chapters and manuscripts count files by host identity** (2.18 tech-debt
+  sweep, slice 5). `TextSourceResolver` deduplicates by `hostFileIdentity`,
+  as `ProjectScopeFiles` and the persona measures do, so two roots' `ch01.md`
+  are two chapters and the tab's figures match `measure.stats`. Each resolved
+  file carries `root` (its folder's name) only when several roots are open,
+  and the chapter tables label it `ch01.md · alice` (`metricsChapterLabel`).
+  Per-chapter figures come from the files as read (`analyzeFiles`), never a
+  file found again by its relative path.
 
 ## Questions and Support
 

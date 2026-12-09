@@ -14,7 +14,7 @@
  *   note, file or writer decision.
  */
 
-import type { WorkshopTrailerDropReason, WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
+import type { WorkshopHighlightFrameReason, WorkshopTrailerDropReason, WorkshopTrailerOutcomes } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusChange, WorkshopTodoStatusWriteRefusal } from '@shared/types/messages/workshop/todoStatus';
 
 /** The frame's tag: reserved, so quoted text cannot forge one (`workshopPromptFrames`). */
@@ -25,6 +25,10 @@ export const WORKSHOP_TRAILER_OUTCOMES_FRAME_NOTE = 'From the host: what became 
 
 /* eslint-disable @typescript-eslint/naming-convention -- keyed by the recorded reasons' kebab-case words. */
 export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailerDropReason, string>> = Object.freeze({
+  'room-changed': 'it names a different conversation',
+  'turn-not-found': 'the message is no longer here',
+  'not-visible': 'the message is no longer visible to you',
+  'not-delivered': 'you did not receive that link in a search or recall result',
   malformed: 'malformed',
   misplaced: 'not at the end of the reply',
   duplicate: 'a repeat of another in the same reply',
@@ -45,6 +49,7 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'session-not-found': 'no saved session has the id it named',
   'session-unreadable': 'the session it named could not be read, or must be opened first',
   'sessions-unavailable': 'saved sessions could not be reached just then',
+  'ambiguous-session': 'more than one saved session file has the id it named',
   'todo-not-found': 'no to-do in that session has the id it named',
   'todo-not-open': 'the to-do it named is not open',
   'nothing-kept': 'no pattern it proposed was safe and found a file',
@@ -58,6 +63,19 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'unsafe-match': 'a pattern narrowing a group is not a safe context path',
   'match-found-nothing': 'a pattern narrowing a group finds no file of that group',
   'catalog-unreadable': 'the project\'s files could not be listed just then'
+});
+
+/** The host's phrases for an entire highlight set that was refused. */
+export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WORDS: Readonly<Record<WorkshopHighlightFrameReason, string>> = Object.freeze({
+  malformed: 'malformed',
+  misplaced: 'misplaced',
+  extra: 'extra',
+  unavailable: 'unavailable',
+  skipped: 'skipped',
+  'no-target': 'no file was named and the current excerpt has no source file',
+  'file-not-found': 'the named file is outside the configured group or could not be found',
+  'file-ambiguous': 'the named file matches more than one configured file',
+  'file-unverified': 'the configured file could not be verified'
 });
 
 /** Why a saved session's change was not written (ADR 2026-11-19 D7): the row's reason, after the record. */
@@ -117,12 +135,18 @@ export function workshopTrailerOutcomeLines(
   todoRows: readonly Pick<WorkshopTodoStatusChange, 'state' | 'reason'>[] = []
 ): string[] {
   const lines: string[] = [];
+  if (outcomes.goTo) {
+    const { kept, dropped } = outcomes.goTo;
+    const parts = [...(kept ? [outcomes.goTo.saved ? '1 shown as a link to open a saved session' : '1 shown as a message link'] : []),
+      ...dropped.map(droppedFor)];
+    lines.push(`Your last reply's ${outcomes.goTo.saved ? 'saved-session link' : 'message link'}: ${parts.join(', ')}.`);
+  }
   if (outcomes.highlights) {
     const { placed, closed, dropped, rejected } = outcomes.highlights;
     const parts = [`${placed} placed`,
       ...(closed ? [`${closed} awaiting Show (file closed)`] : []),
       ...dropped.map(({ reason, count }) => `${count} dropped (${reason})`),
-      ...rejected.map(({ reason, count }) => `${count} ${count === 1 ? 'set' : 'sets'} rejected (${reason})`)];
+      ...rejected.map(({ reason, count }) => `${count} ${count === 1 ? 'set' : 'sets'} rejected (${WORKSHOP_HIGHLIGHT_FRAME_REASON_WORDS[reason]})`)];
     lines.push(`Your last reply's highlights: ${parts.join(', ')}.`);
   }
   if (outcomes.memory) {

@@ -9,6 +9,8 @@ import {
   Platform,
   SURFACE_WORKSHOP,
   type WorkshopBranchDraftMessage,
+  type WorkshopPersistedSessionV2,
+  isWorkshopBranchTitle,
   WorkshopExcerptSource,
   WorkshopLexicalGravityBuildSeed,
   WorkshopLightboxTile,
@@ -24,14 +26,16 @@ import {
   WorkshopSetExcerptMessage,
   workshopExcerptTitle,
   coerceWebviewErrorText,
+  type WorkshopLandOnTurnPayload,
 } from '@prose-minion/core';
 import { getWebviewHtml } from './webviewHtml';
+import { WorkshopTurnLandingHold } from './WorkshopTurnLandingHold';
 
 const MAX_RECEIVER = 80;
 
-export type WorkshopNamedOpening =
+export type WorkshopPanelOpening =
   | { purpose: 'reopen'; sessionId: string }
-  | { purpose: 'new-branch'; sessionId: string; drafts: readonly WorkshopBranchDraftMessage[] };
+  | { purpose: 'branch'; checkpoint: WorkshopPersistedSessionV2; drafts: readonly WorkshopBranchDraftMessage[] };
 
 export class WorkshopPanelTab {
   /** Opaque UI navigation handle for this attachment; never a disk slot or mutation destination. */
@@ -52,6 +56,8 @@ export class WorkshopPanelTab {
    * was granted to the old one is released (PR #150 F-08).
    */
   private seedReceiver?: string;
+  /** A persona's saved-session link lands here (ADR 2026-12-04 D13), once the webview listens. */
+  private readonly landings = new WorkshopTurnLandingHold(message => void this.panel.webview.postMessage(message));
   /**
    * Handed-over seeds, one delivery per kind (PR #150 F-03). Each seed
    * belongs to the panel that accepted it, is sent to that panel only when it
@@ -81,10 +87,10 @@ export class WorkshopPanelTab {
     onClose: () => void,
     private readonly onTitleChange: () => void,
     readonly scratchTitle: string,
-    private namedOpening?: WorkshopNamedOpening
+    private opening?: WorkshopPanelOpening
   ) {
-    this.title = scratchTitle;
-    panel.title = scratchTitle;
+    this.title = opening?.purpose === 'branch' ? `Workshop · ${opening.checkpoint.title}, unsaved` : scratchTitle;
+    panel.title = this.title;
     this.subscriptions.push(panel.onDidDispose(onClose));
     this.subscriptions.push(panel.onDidChangeViewState(() => {
       if (this.closed) {
@@ -108,10 +114,8 @@ export class WorkshopPanelTab {
     // Stamp the serialized slot as soon as the shell can run, including when disk hydration is slow.
     // Buffer early routes behind the same barrier as external excerpts; close abandons them all.
     this.ready = roomReady.then(async () => {
-      if (!this.closed && this.namedOpening) {
-        await this.coreServices.workshopSessionPersistenceCoordinator.openNamed(
-          this.namedOpening.sessionId, undefined, this.namedOpening.purpose
-        );
+      if (!this.closed && this.opening?.purpose === 'reopen') {
+        await this.coreServices.workshopSessionPersistenceCoordinator.openNamed(this.opening.sessionId);
       }
       if (!this.closed) {
         this.mountHandler();
@@ -120,8 +124,12 @@ export class WorkshopPanelTab {
       if (this.closed) {
         return;
       }
-      this.outputChannel.appendLine(`[Workshop] Room could not open: ${String(error)}`);
-      void vscode.window.showErrorMessage('This Workshop room could not open. Its checkpoint remains available to reopen.');
+      if (this.opening?.purpose === 'branch') {
+        this.outputChannel.appendLine('[Workshop] Branch destination could not open.');
+      } else {
+        this.outputChannel.appendLine(`[Workshop] Room could not open: ${String(error)}`);
+        void vscode.window.showErrorMessage('This Workshop room could not open. Its checkpoint remains available to reopen.');
+      }
       onClose();
       panel.dispose();
     });
@@ -130,6 +138,14 @@ export class WorkshopPanelTab {
     this.subscriptions.push(panel.webview.onDidReceiveMessage(message => {
       if (this.messageHandler) {
         this.receive(message);
+      } else if (message?.type === MessageType.WORKSHOP_BRANCH_SESSION) {
+        // The sender cannot own a bubble in a room that has not mounted yet.
+        void panel.webview.postMessage({
+          type: MessageType.WORKSHOP_SESSION_ACTION_RESULT,
+          source: 'extension.workshop',
+          payload: { action: 'branch', ok: false, message: 'This room is still opening. Try Branch again when it is ready.' },
+          timestamp: Date.now()
+        });
       } else {
         void this.ready.then(() => this.receive(message));
       }
@@ -158,7 +174,9 @@ export class WorkshopPanelTab {
             (message.type === MessageType.WORKSHOP_SESSION_ACTION_RESULT && message.payload.ok)) {
           // Save and Rename acknowledge through the action route without broadcasting a fresh session.
           const identity = this.coreServices.workshopSessionPersistenceCoordinator.openRoomIdentity();
-          const label = identity.namedSessionId ? identity.title : this.excerptTitle;
+          const unsavedLabel = identity.title && isWorkshopBranchTitle(identity.title)
+            ? `${identity.title}, unsaved` : this.excerptTitle;
+          const label = identity.namedSessionId ? identity.title : unsavedLabel;
           const title = label ? `Workshop · ${label}` : this.scratchTitle;
           if (title !== this.title) {
             this.title = title;
@@ -172,7 +190,7 @@ export class WorkshopPanelTab {
       this.uiActions
     );
     const unsubscribe = this.coreServices.workshopSessionPersistenceCoordinator.onRoomReplaced(() => {
-      this.namedOpening = undefined;
+      this.opening = undefined;
       Object.values(this.seedDeliveries).forEach(delivery => delivery.close('room-changed'));
     });
     this.subscriptions.push({ dispose: unsubscribe });
@@ -219,16 +237,22 @@ export class WorkshopPanelTab {
     const handled = this.messageHandler?.handleMessage(message as Parameters<MessageHandler['handleMessage']>[0]);
     // The mount request comes from a listening webview. Synthetic focus refreshes
     // never consume a branch draft, and replacing the room cancels a pending one.
-    const branch = this.namedOpening;
+    const branch = this.opening;
     if (branch && shape?.type === MessageType.WORKSHOP_REQUEST_SESSION && handled) {
       void handled.then(() => {
-        if (this.closed || this.namedOpening !== branch) { return; }
-        this.namedOpening = undefined;
-        if (branch.purpose === 'new-branch') {
+        if (this.closed || this.opening !== branch) { return; }
+        this.opening = undefined;
+        if (branch.purpose === 'branch') {
           for (const draft of branch.drafts) { void panel.webview.postMessage(draft); }
         }
       });
     }
+  }
+
+  branchSourceTitle(): string {
+    const identity = this.coreServices.workshopSessionPersistenceCoordinator.openRoomIdentity();
+    if (identity.namedSessionId || isWorkshopBranchTitle(identity.title)) { return identity.title; }
+    return this.excerptTitle ?? this.scratchTitle.replace(/^Workshop · /, '');
   }
 
   ownsNamedSession(sessionId: string): boolean {
@@ -402,6 +426,7 @@ export class WorkshopPanelTab {
         Object.values(this.seedDeliveries).forEach((delivery) => delivery.resetReceiver(panel));
       }
       this.deliverSeeds(panel);
+      this.landings.listening();
       return;
     }
     const delivery = typeof shape?.kind === 'string' && Object.prototype.hasOwnProperty.call(this.seedDeliveries, shape.kind)
@@ -435,6 +460,10 @@ export class WorkshopPanelTab {
       && this.seedDeliveries[kind].isGranted(panel, shape.deliveryId, shape.receiver);
   }
 
+  /** A saved-session link's landing (D13): whether this room holds the turn, and the landing, once the webview listens. */
+  holdsTurn(turnId: string): boolean { return !this.closed && !!this.messageHandler && !!this.coreServices.workshopSessionService.readRoomTurn(turnId); }
+  landOnTurn(payload: WorkshopLandOnTurnPayload): void { if (!this.closed) { this.landings.land(payload, this.seedReceiver !== undefined); } }
+
   roomRevision(): number | undefined {
     return this.messageHandler ? this.coreServices.workshopSessionService.readRoomRevision() : undefined;
   }
@@ -450,6 +479,7 @@ export class WorkshopPanelTab {
     }
     this.closed = true;
     this.closeSeeds();
+    this.landings.clear();
     this.subscriptions.forEach(subscription => subscription?.dispose());
     this.messageHandler?.dispose();
     this.messageHandler = undefined;

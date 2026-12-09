@@ -16,7 +16,7 @@ type OverlayOverrides = Partial<React.ComponentProps<typeof SettingsOverlay>>;
 describe('SettingsOverlay', () => {
   afterEach(cleanup);
 
-  const picker = (label: string) => screen.getByRole('button', { name: new RegExp(`^Browse ${label}`, 'i') });
+  const picker = (label: string) => screen.getByRole('button', { name: name => name.toLowerCase().startsWith('browse ' + label.toLowerCase()) });
   const openPicker = (label: string) => {
     fireEvent.click(picker(label));
     return within(screen.getByRole('dialog'));
@@ -186,6 +186,25 @@ describe('SettingsOverlay', () => {
       fireEvent.click(craft.getByRole('button', { name: /^Same as Workshop/ }));
       expect(onFollowModel).toHaveBeenCalledWith('craft');
       expect(onModelChange).not.toHaveBeenCalledWith('lightbox', expect.anything());
+    });
+
+    it('locks the Cadence model picker during an active Listen without locking other model settings', () => {
+      renderOverlay({ cadenceRunning: true });
+      expect(picker('Cadence model (Listen)').hasAttribute('disabled')).toBe(true);
+      expect(picker('Assistant Model').hasAttribute('disabled')).toBe(false);
+    });
+
+    it('shows the Cadence model (Listen) following Workshop and sends picks and resets on the cadence scope', () => {
+      const { onModelChange, onFollowModel } = renderOverlay({
+        modelOptions, modelSelections: { assistant: WORKSHOP, cadence: WORKSHOP }, followingModelScopes: ['cadence']
+      });
+      expect(picker('Cadence model (Listen)').textContent).toBe('Same as Workshop (Workshop placeholder)');
+      const dialog = openPicker('Cadence model (Listen)');
+      expect(dialog.getByRole('button', { name: /^Same as Workshop/ }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(dialog.getByRole('button', { name: /^Lightbox placeholder/ }));
+      expect(onModelChange).toHaveBeenCalledWith('cadence', LIGHTBOX);
+      fireEvent.click(dialog.getByRole('button', { name: /^Same as Workshop/ }));
+      expect(onFollowModel).toHaveBeenCalledWith('cadence');
     });
 
     it('gives the helper a row that follows Proofread, not the Workshop, until picked (ADR 2026-11-05 D3)', () => {

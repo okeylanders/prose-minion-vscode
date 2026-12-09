@@ -49,7 +49,8 @@ import {
   passageSearchLocation,
   passageSearchMissingLines,
   passageSearchReadLine,
-  passageSearchSummary
+  passageSearchSummary,
+  passageSearchUnsearchedLines
 } from '@shared/utils/passageSearchWords';
 import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
 import { estimateTextTokens } from '@orchestration/RequestContextPreflight';
@@ -108,7 +109,7 @@ export function renderWorkshopPassageSearchDirective(result: PassageSearchResult
     passageSearchReadLine(result),
     ...(result.endedMessage ? [`Ended early: ${result.endedMessage}`] : []),
     ...(result.leftOutMessage ? [result.leftOutMessage] : []),
-    ...passageSearchMissingLines(result)
+    ...passageSearchMissingLines(result).map(oneLine)
   ];
   if (result.analysis) {
     lines.push('', `Headline: ${oneLine(result.analysis.headline)}`);
@@ -150,7 +151,7 @@ export function renderWorkshopPassageSearchDirective(result: PassageSearchResult
 }
 
 /** The least a delivery says: what this is, the question, what was found and read, how it ended, what went unsearched, and that the report has the rest. */
-export function renderWorkshopPassageSearchSummary(result: PassageSearchResultView, place?: string): string {
+export function renderWorkshopPassageSearchSummary(result: PassageSearchResultView, place?: string, nameFiles = true): string {
   return [
     `<${WORKSHOP_PASSAGE_SEARCH_RESULTS_TAG}>`,
     ...OPENING,
@@ -162,6 +163,7 @@ export function renderWorkshopPassageSearchSummary(result: PassageSearchResultVi
     passageSearchReadLine(result),
     ...(result.endedMessage ? [`Ended early: ${result.endedMessage}`] : []),
     ...passageSearchCoverageLines(result),
+    ...(nameFiles ? passageSearchUnsearchedLines(result.files.unsearched).map(oneLine) : []),
     '',
     SUMMARY_NOTE,
     `</${WORKSHOP_PASSAGE_SEARCH_RESULTS_TAG}>`
@@ -188,5 +190,15 @@ export function fitWorkshopPassageSearchDirective(
     return { frame: whole.outcome, shown: whole.size, of };
   }
   const summary = renderWorkshopPassageSearchSummary(result, place);
-  return estimateTextTokens(summary) <= bound ? { frame: summary, shown: 0, of, summary: true } : undefined;
+  if (estimateTextTokens(summary) <= bound) {
+    return { frame: summary, shown: 0, of, summary: true };
+  }
+  // Preserve all coverage caveats even when the file labels alone would crowd them out.
+  if (result.files.unsearched?.length) {
+    const counts = renderWorkshopPassageSearchSummary(result, place, false);
+    if (estimateTextTokens(counts) <= bound) {
+      return { frame: counts, shown: 0, of, summary: true };
+    }
+  }
+  return undefined;
 }

@@ -16,7 +16,8 @@ import * as path from 'node:path';
 import { ProseToolsViewProvider } from './application/providers/ProseToolsViewProvider';
 import { WorkshopRoomPresence } from './application/WorkshopRoomPresence';
 import { WorkshopRoomRegistry } from './application/WorkshopRoomRegistry';
-import { WorkshopPanelProvider } from './application/providers/WorkshopPanelProvider';
+import { WorkshopPanelProvider, workspaceIdentity } from './application/providers/WorkshopPanelProvider';
+import { openSavedWorkshopSession } from './application/providers/WorkshopSavedSessionOpening';
 import { WorkshopRecentSessions } from './application/providers/WorkshopRecentSessions';
 import { LightboxPanelProvider } from './application/providers/LightboxPanelProvider';
 // Core services + the Platform port type — imported via the public barrel only
@@ -30,6 +31,12 @@ import {
   StandardsService,
   ToolOptionsProvider,
   ProseStatsService,
+  CadenceService,
+  ScansionReports,
+  CadenceSnapshots,
+  CadencePronunciationWriter,
+  CadenceListenService,
+  ProjectWorkshopMeasures,
   StyleFlagsService,
   WordFrequencyService,
   AssistantToolService,
@@ -55,9 +62,13 @@ import {
   WorkshopSessionTimeService,
   WorkshopSessionStore,
   WorkshopNamedSessionOwners,
+  WorkshopOpenRoomTodos,
+  WorkshopSavedScreenPager,
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
+  WorkshopLiveRoomReactionReader,
+  WorkshopLiveRoomSearchReader,
   WorkshopSavedSessionTodoStore,
   ProjectMemoryStore,
   ProjectMemoryLibrary,
@@ -99,15 +110,19 @@ import {
   liveCatalogFacts,
   PassageSearchService,
   PassageSearchModelOrganizer,
-  PassageSearchScopeFiles,
+  ProjectScopeFiles,
+  PROMPT_BUDGETS,
   ProjectPassageSearchEngine,
   PassageSearchReportExport,
   ProjectWorkshopCategorySearch,
   liveCatalogReasoning,
   LightboxSetSourcePayload,
   CoreServices,
+  AssistantExcerptSourceFinder,
   WindowServices,
   WORKSHOP_CONVERSATION_BEHAVIOR_SETTING,
+  WORKSHOP_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
   coerceWorkshopConversationBehavior,
   toInclusiveLineRange,
@@ -134,6 +149,8 @@ import { VsCodeWorkshopProblemsReader } from './platform/vscode/VsCodeWorkshopPr
 import { CRAFT_FLAGS, WORKSHOP_HIGHLIGHTS, VsCodeIssueAnnotator } from './platform/vscode/VsCodeIssueAnnotator';
 import { OpenFileInLightboxHost, openFileInLightbox } from './application/commands/openFileInLightbox';
 import { shutDownExtension, workshopPersistenceLog, type ExtensionShutdownParts } from './application/extensionShutdown';
+import { runRenamedSettingMigration } from './application/settings/renamedSettingMigration';
+import { VsCodeSettingLevels } from './platform/vscode/VsCodeSettingLevels';
 import {
   PROOFREAD_CLEAR_COMMAND,
   PROOFREAD_DISMISS_COMMAND,
@@ -179,6 +196,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   outputChannel.appendLine(`Extension URI: ${context.extensionUri.fsPath}`);
 
   // vscode.window.showInformationMessage('Prose Minion extension activated!');
+
+  // #3's N3 (ADR 2026-11-05 amendment D8): the helper-drafts switch moved to a
+  // Workshop-wide key. Awaited before anything reads it, so a writer who turned
+  // drafts off is never drafted for once under the new key's default.
+  await runRenamedSettingMigration(
+    'workshop.helperDrafts',
+    new VsCodeSettingLevels(WORKSHOP_HELPER_DRAFTS_SETTING.section, WORKSHOP_HELPER_DRAFTS_LEGACY_KEY, WORKSHOP_HELPER_DRAFTS_SETTING.key),
+    outputChannel
+  ).catch((error: unknown) => {
+    outputChannel.appendLine(`[Settings] workshop.helperDrafts migration failed (${error instanceof Error ? error.name : 'error'})`);
+  });
 
   // Platform ports (ADR 2026-06-16). Assembled once at the composition root: the
   // VS Code adapters translate to the vscode-free port shapes; the structural
@@ -256,7 +284,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toolOptions = new ToolOptionsProvider(platform.settings);
 
   // SPRINT 02: Create measurement services
-  const proseStatsService = new ProseStatsService(platform.fileSystem, platform.workspace, outputChannel);
+  const proseStatsService = new ProseStatsService();
   const styleFlagsService = new StyleFlagsService();
   const wordFrequencyService = new WordFrequencyService(toolOptions, outputChannel);
 
@@ -268,6 +296,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     WORKSHOP_WIDGET_RECOMMENDATION_INSTRUCTION,
     outputChannel
   );
+  const cadencePronunciations = new CadencePronunciationWriter(platform.settings, platform.workspace);
+  const cadence = new CadenceService(
+    () => platform.fileSystem.readFile(path.join(context.extensionPath, 'resources', 'cadence', 'pronunciations.v2.tsv.gz')),
+    () => cadencePronunciations.readRaw()
+  );
+  // The Scansion writing tool measures before it sends: one host side for the window and every room.
+  assistantToolService.setScansionReports(new ScansionReports(cadence, outputChannel));
   const dictionaryService = new DictionaryService(
     aiResourceManager,
     resourceLoader,
@@ -528,14 +563,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // scopes through the resolver's authoritative listing and prices a plan from the live catalog; callers own consent.
   // The organizing pass (D12) is the service's port: one call over a result's checked instances, on the same scope.
   const passageSearchFacts = liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('passageSearch', model));
-  const paidSearchScopes = new PassageSearchScopeFiles({
+  const projectScopeFiles = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: contextResourceResolver,
     fileSystem: platform.fileSystem,
     workspace: platform.workspace,
     editor: editorContext
   });
+  const cadenceSnapshots = new CadenceSnapshots(editorContext, cadence);
+  context.subscriptions.push(cadenceSnapshots);
+  const cadenceListen = new CadenceListenService(
+    cadenceSnapshots, aiResourceManager, resourceLoader.getPromptLoader(),
+    liveCatalogFacts(outputChannel, model => aiResourceManager.captureRunPreferences('cadence', model))
+  );
+  const workshopMeasures = new ProjectWorkshopMeasures(
+    projectScopeFiles, proseStatsService, styleFlagsService, wordFrequencyService, wordSearchService, standardsService, cadence
+  );
   const passageSearchEngine = new ProjectPassageSearchEngine(
-    paidSearchScopes,
+    projectScopeFiles,
     new PassageSearchService(
       aiResourceManager,
       resourceLoader.getPromptLoader(),
@@ -558,12 +603,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Session-derived callbacks capture exactly one room. The stores, provider, and
   // project resources above remain window-owned (ADR 2026-11-25 D1–D4).
   const windowServices: WindowServices = {
+    assistantExcerptFinder: new AssistantExcerptSourceFinder(contextResourceResolver, platform.fileSystem, outputChannel),
     assistantToolService,
     hasWorkshopConversation: () => workshopRooms.hasWorkshopConversation(),
     dictionaryService,
     dictionaryHistoryStore,
     contextAssistantService,
     proseStatsService,
+    workshopMeasures,
+    cadenceSnapshots,
+    cadencePronunciations,
+    cadenceListen,
     styleFlagsService,
     wordFrequencyService,
     wordSearchService,
@@ -584,6 +634,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     passageSearchEngine
   };
   const namedOwners = new WorkshopNamedSessionOwners();
+  // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).
+  const workshopOpenRoomTodos = new WorkshopOpenRoomTodos();
   const createRoomServices = (roomId: string): CoreServices => {
     const assistantToolService = windowServices.assistantToolService.forWorkshopRoom();
     const workshopSessionStore = sessionStore.forRoom(roomId);
@@ -650,7 +702,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // consumers: the persona capability factory, project memory's provenance,
     // and, through its CoreServices field, the Bookmarks screen's read-only
     // routes (ADR 2026-11-05 D8); no handler constructs it. Its bookmarks
-    // operation alone also reads the open room's bookmarks, through a
+    // operation also reads the open room's bookmarks, through a
     // read-only port over the session's full ledger, in the room's own
     // timezone (ADR 2026-11-05 D1).
     const workshopTranscriptRecallService = new WorkshopTranscriptRecallService(
@@ -658,7 +710,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopSessionPersistenceCoordinator,
       outputChannel,
       {
+        liveSearch: new WorkshopLiveRoomSearchReader(
+          workshopSessionService, () => workshopSessionPersistenceCoordinator.openRoomIdentity().sessionId
+        ),
         liveRoom: new WorkshopLiveRoomBookmarkReader(
+          workshopSessionService,
+          () => workshopSessionTimeService.exportState().timezone
+        ),
+        // `transcript.reactions` reads the open room's reactions the same way (ADR 2026-12-04 D11).
+        liveReactions: new WorkshopLiveRoomReactionReader(
           workshopSessionService,
           () => workshopSessionTimeService.exportState().timezone
         )
@@ -667,6 +727,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // A persona's to-do changes in saved sessions write through their own port,
     // never recall: the store's claimed compare-and-swap, on the coordinator's queue (ADR 2026-11-19 D6, D6a).
     const workshopSavedSessionTodos = new WorkshopSavedSessionTodoStore(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel);
+    // The To-dos screen's saved-session pages: the store's read-only paged walk (ADR 2026-12-04 D3).
+    const workshopSavedScreens = {
+      roomId,
+      pager: new WorkshopSavedScreenPager(workshopSessionStore, workshopSessionPersistenceCoordinator, outputChannel),
+      openRooms: workshopOpenRoomTodos
+    };
     const projectMemoryLibrary = new ProjectMemoryLibrary(
       projectMemoryStore,
       workshopSessionPersistenceCoordinator,
@@ -693,6 +759,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       diffs: new WorkshopHistoryDiffCache()
     };
     // Each participant turn uses the same session, library and reference readers.
+    // A rejected call's checked correction (ADR 2026-12-04 D9): the helper, its switch and the shipped prompts.
+    const workshopCapabilityRepair = {
+      helper: helperAgentService,
+      settings: platform.settings,
+      readPrompt: (path: string) => resourceLoader.getPromptLoader().loadPrompts([path])
+    };
     const workshopPersonaCapabilityFactory = new WorkshopPersonaCapabilityFactory(
       dictionaryService,
       workshopAnalysisSidePass,
@@ -705,7 +777,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopHelpReference,
       workshopHistoryPorts,
       { scan: projectFolderScan, checker: contextPathChecker },
-      { intake: fileAuthority, reader: workshopProblemsReader }
+      { intake: fileAuthority, reader: workshopProblemsReader },
+      windowServices.workshopMeasures,
+      projectScopeFiles,
+      workshopCapabilityRepair
     );
     const workshopToolSidePass = new RunWorkshopToolSidePass(
       assistantToolService,
@@ -786,6 +861,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       helperAgentService,
       workshopTranscriptRecallService,
       workshopSavedSessionTodos,
+      workshopSavedScreens,
       contextPathProposals: { checker: contextPathChecker, settings: contextPathSettings },
       // A persona's passage-search card (ADR 2026-11-20 D20): the same engine, the resolver's authoritative
       // listing a request is settled against, and the shared report export the sidebar's Save uses.
@@ -793,7 +869,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         engine: passageSearchEngine,
         listing: contextResourceResolver,
         reports: workshopPassageSearchReports,
-        category: new ProjectWorkshopCategorySearch(paidSearchScopes, categorySearchService, workshopPassageSearchReports)
+        category: new ProjectWorkshopCategorySearch(projectScopeFiles, categorySearchService, workshopPassageSearchReports)
       }
     };
     return coreServices;
@@ -851,6 +927,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform,
     {
       revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.
+      openSavedWorkshopSession: (sessionId, turnId, part) => workshopPanelProvider
+        ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity, part)
+        : Promise.resolve('failed'),
       openAssistantSettings: () => {
         void vscode.commands.executeCommand('prose-minion.openSettingsOverlay');
       }
@@ -920,13 +1000,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   const sendSelection = (
     target: 'assistant' | 'dictionary',
-    payload: { text: string; uri: vscode.Uri; relativePath: string },
+    payload: NonNullable<ReturnType<typeof getSelectionPayload>>,
     autoRun?: boolean
   ) => {
     proseToolsViewProvider?.sendSelectionToWebview({
       text: payload.text,
       sourceUri: payload.uri.toString(),
       relativePath: payload.relativePath,
+      ...payload.lineRange,
       target,
       autoRun
     });

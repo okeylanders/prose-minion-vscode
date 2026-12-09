@@ -11,6 +11,7 @@ import { usePersistedState } from '../usePersistence';
 import { useStreaming } from '../useStreaming';
 import { MessageType } from '@shared/types';
 import {
+  type AssistantExcerptSource,
   AnalysisResultMessage,
   StatusMessage,
   StreamStartedMessage,
@@ -21,7 +22,17 @@ import {
 } from '@messages';
 import { createCancelRequestMessage } from '@shared/streamingCancelMessages';
 
+export interface AnalysisSubmission {
+  toolName: string;
+  excerpt: string;
+  context: string;
+  excerptSource?: AssistantExcerptSource;
+  /** A Cadence report carries the measured passage's display label. */
+  relativePath?: string;
+}
+
 export interface AnalysisState {
+  submission?: AnalysisSubmission;
   result: string;
   toolName: string | undefined;
   loading: boolean;
@@ -40,6 +51,7 @@ export interface AnalysisState {
 }
 
 export interface AnalysisActions {
+  setSubmission: (submission: AnalysisSubmission) => void;
   handleAnalysisResult: (message: AnalysisResultMessage) => void;
   handleStatusMessage: (message: StatusMessage, contextLoadingRef?: React.MutableRefObject<boolean>) => void;
   setLoading: (loading: boolean) => void;
@@ -55,6 +67,7 @@ export interface AnalysisActions {
 }
 
 export interface AnalysisPersistence {
+  analysisSubmission?: AnalysisSubmission;
   analysisResult: string;
   analysisToolName: string | undefined;
   usedGuides: string[];
@@ -92,6 +105,7 @@ export type UseAnalysisReturn = AnalysisState & AnalysisActions & { persistedSta
 export const useAnalysis = (): UseAnalysisReturn => {
   const vscode = useVSCodeApi();
   const persisted = usePersistedState<{
+    analysisSubmission?: AnalysisSubmission;
     analysisResult?: string;
     analysisToolName?: string;
     usedGuides?: string[];
@@ -102,8 +116,9 @@ export const useAnalysis = (): UseAnalysisReturn => {
   const [result, setResult] = React.useState<string>(
     isApiKeyNotConfiguredWarning(persisted?.analysisResult) ? '' : (persisted?.analysisResult ?? '')
   );
+  const [submission, setSubmission] = React.useState(persisted?.analysisSubmission);
   const [toolName, setToolName] = React.useState<string | undefined>(persisted?.analysisToolName);
-  const [loading, setLoading] = React.useState<boolean>(false);
+  const [loading, setLoadingState] = React.useState<boolean>(false);
   const [usedGuides, setUsedGuides] = React.useState<string[]>(persisted?.usedGuides ?? []);
   const [tickerMessage, setTickerMessage] = React.useState<string>(persisted?.tickerMessage ?? '');
   const [statusMessage, setStatusMessage] = React.useState<string>(persisted?.statusMessage ?? '');
@@ -112,6 +127,13 @@ export const useAnalysis = (): UseAnalysisReturn => {
   const streaming = useStreaming();
   const [currentRequestId, setCurrentRequestId] = React.useState<string | null>(null);
   const ignoredRequestIdsRef = React.useRef<Set<string>>(new Set());
+
+  const activeRequest = React.useRef<string | null>(null);
+  const stoppedRequest = React.useRef<string | null>(null);
+  const setLoading = React.useCallback((value: boolean) => {
+    if (value) {stoppedRequest.current = null;}
+    setLoadingState(value);
+  }, []);
 
   // Clear result when analysis starts
   const clearResultWhenLoading = React.useCallback(() => {
@@ -125,6 +147,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
   }, [clearResultWhenLoading]);
 
   const handleAnalysisResult = React.useCallback((message: AnalysisResultMessage) => {
+    stoppedRequest.current = null;
     const { result, toolName, usedGuides } = message.payload;
     setResult(result);
     setToolName(toolName);
@@ -150,6 +173,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
   );
 
   const clearResult = React.useCallback(() => {
+    stoppedRequest.current = null;
     setResult('');
     setUsedGuides([]);
   }, []);
@@ -166,77 +190,70 @@ export const useAnalysis = (): UseAnalysisReturn => {
   // Streaming handlers
   const startStreaming = React.useCallback((requestId: string) => {
     // Cancel any existing stream first
-    if (currentRequestId) {
+    const previous = activeRequest.current;
+    if (previous) {
       // Notify backend to stop the old stream
-      vscode.postMessage(createCancelRequestMessage('analysis', currentRequestId, 'webview.analysis.preempt'));
+      vscode.postMessage(createCancelRequestMessage('analysis', previous, 'webview.analysis.preempt'));
 
-      ignoredRequestIdsRef.current.add(currentRequestId);
+      ignoredRequestIdsRef.current.add(previous);
       streaming.reset();
     }
 
     ignoredRequestIdsRef.current.delete(requestId);
+    activeRequest.current = requestId;
     setCurrentRequestId(requestId);
     streaming.startStreaming();
     setLoading(true);
     setResult(''); // Clear previous result
-  }, [currentRequestId, streaming, vscode]);
+  }, [setLoading, streaming, vscode]);
 
   const handleStreamStarted = React.useCallback((message: StreamStartedMessage) => {
     const { domain, requestId } = message.payload;
-    if (domain !== 'analysis') return;
+    if (domain !== 'analysis') {return;}
     startStreaming(requestId);
   }, [startStreaming]);
 
   const handleStreamChunk = React.useCallback((message: StreamChunkMessage) => {
     const { domain, token, requestId } = message.payload;
     // Only handle analysis domain chunks
-    if (domain !== 'analysis') return;
+    if (domain !== 'analysis') {return;}
 
-    if (ignoredRequestIdsRef.current.has(requestId)) return;
+    if (ignoredRequestIdsRef.current.has(requestId)) {return;}
 
-    // Ignore chunks for cancelled/old requests
-    if (currentRequestId && requestId !== currentRequestId) {
-      if (ignoredRequestIdsRef.current.has(requestId)) return;
-      return;
-    }
-
-    // Auto-start streaming on first chunk (if not already streaming)
-    if (!streaming.isStreaming) {
-      startStreaming(requestId);
-    }
+    if (activeRequest.current && activeRequest.current !== requestId) {return;}
+    if (!activeRequest.current) {startStreaming(requestId);}
 
     streaming.appendToken(token);
-  }, [currentRequestId, startStreaming, streaming]);
+  }, [startStreaming, streaming]);
 
   const handleStreamComplete = React.useCallback((message: StreamCompleteMessage) => {
     const { domain, cancelled, requestId } = message.payload;
     // Only handle analysis domain completion
-    if (domain !== 'analysis') return;
+    if (domain !== 'analysis') {return;}
 
-    // Clean up ignored ID for this request (whether it completed or was ignored)
-    ignoredRequestIdsRef.current.delete(requestId);
+    const wasIgnored = ignoredRequestIdsRef.current.delete(requestId);
+    const wasStopped = stoppedRequest.current === requestId;
+    if (wasStopped) {stoppedRequest.current = null;}
 
-    if (ignoredRequestIdsRef.current.has(requestId)) return;
-
-    if (currentRequestId && requestId !== currentRequestId) {
-      if (ignoredRequestIdsRef.current.has(requestId)) return;
-      return;
+    // Stop paints the buffered prose immediately. Only its own host-finalized report
+    // may replace that partial while the writer has left it on screen.
+    if (cancelled && message.payload.finalizedScansion &&
+      (activeRequest.current === requestId || (wasStopped && !activeRequest.current))) {
+      setResult(message.payload.content);
+      setToolName('writing_tools_scansion');
     }
+    if (wasIgnored || activeRequest.current !== requestId) {return;}
 
     streaming.endStreaming();
+    activeRequest.current = null;
     setCurrentRequestId(null);
     setLoading(false);
-
-    if (!cancelled) {
-      // Content will come through ANALYSIS_RESULT message for backward compatibility
-      // The streaming content is shown progressively until then
-    }
-  }, [currentRequestId, streaming]);
+  }, [setLoading, streaming]);
 
   const cancelStreaming = React.useCallback(() => {
-    if (currentRequestId) {
-      ignoredRequestIdsRef.current.add(currentRequestId);
-    }
+    stoppedRequest.current = activeRequest.current;
+    if (activeRequest.current) {ignoredRequestIdsRef.current.add(activeRequest.current);}
+    activeRequest.current = null;
     // Preserve already-streamed content instead of wiping it
     const partialContent = streaming.buffer;
     streaming.endStreaming();
@@ -246,11 +263,12 @@ export const useAnalysis = (): UseAnalysisReturn => {
     setCurrentRequestId(null);
     setLoading(false);
     setStatusMessage('');
-  }, [currentRequestId, streaming]);
+  }, [setLoading, streaming]);
 
   return {
     // State
     result,
+    submission,
     toolName,
     loading,
     usedGuides,
@@ -267,6 +285,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     currentRequestId,
 
     // Actions
+    setSubmission,
     handleAnalysisResult,
     handleStatusMessage,
     setLoading,
@@ -284,6 +303,7 @@ export const useAnalysis = (): UseAnalysisReturn => {
     persistedState: {
       // Don't persist the transient "no API key" warning as a durable result.
       analysisResult: isApiKeyNotConfiguredWarning(result) ? '' : result,
+      analysisSubmission: result && !isApiKeyNotConfiguredWarning(result) ? submission : undefined,
       analysisToolName: toolName,
       usedGuides,
       tickerMessage,

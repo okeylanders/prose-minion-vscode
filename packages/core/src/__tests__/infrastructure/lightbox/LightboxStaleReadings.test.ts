@@ -165,7 +165,7 @@ describe('LightboxService across a changed text (D4)', () => {
   function service(): LightboxService {
     let id = 0;
     return new LightboxService(
-      new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+      new ProseStatsService(),
       new WordFrequencyService({} as ToolOptionsProvider),
       new StyleFlagsService(),
       { enrichWithStandards: async (stats: object) => stats } as never,

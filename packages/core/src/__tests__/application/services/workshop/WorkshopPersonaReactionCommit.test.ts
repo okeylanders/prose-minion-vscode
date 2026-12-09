@@ -20,6 +20,7 @@ import { parseWorkshopSessionStateV1 } from '@/application/services/workshop/Wor
 import { projectWorkshopTranscript } from '@/application/services/workshop/transcript/WorkshopTranscript';
 import { isWorkshopReactableTurn } from '@shared/constants/workshopReactions';
 import { WorkshopReactionRefusedError } from '@/application/services/workshop/session/WorkshopReactionLedger';
+import { memoryFrame } from '@/__tests__/application/services/workshop/memory/memoryProposalFixtures';
 import { ScriptedWorkshopRoom } from './session/ScriptedWorkshopRoom';
 
 const trailer = (id: string) => `<prose-minion-reaction>${id}</prose-minion-reaction>`;
@@ -79,10 +80,9 @@ describe('a persona\'s reaction, committed with its reply (ADR 2026-11-07 D5)', 
 
   it('with cards beside it, the reply is a reply: the line names both, and it takes reactions', () => {
     const scripted = room();
-    scripted.memoryContext = undefined;
-    const reply = scripted.hostMessage('Note that Alice is seven.', {
-      reply: `<prose-minion-memory-proposal>\n<title>Alice</title>\n</prose-minion-memory-proposal>\n${trailer('thumbs-up')}`
-    });
+    // The card must land to be named (#71 H7): memory open, a well-formed note.
+    scripted.memoryContext = { open: true, mode: 'ask', listed: new Map() };
+    const reply = scripted.hostMessage('Note that Alice is seven.', { reply: `${memoryFrame()}\n${trailer('thumbs-up')}` });
     expect(reply.content).toBe("Proposed a project memory and reacted with thumbs up to the writer's message.");
     expect(reply.reactionOnly).toBeUndefined();
     expect(scripted.session.readRoomReactions()).toHaveLength(1);
@@ -102,9 +102,8 @@ describe('a persona\'s reaction, committed with its reply (ADR 2026-11-07 D5)', 
 
   it('a dropped reaction beside a card: the line names the card only, and the reply stays reactable', () => {
     const scripted = room(false);
-    const reply = scripted.hostMessage('Note that Alice is seven.', {
-      reply: `<prose-minion-memory-proposal>\n<title>Alice</title>\n</prose-minion-memory-proposal>\n${trailer('heart')}`
-    });
+    scripted.memoryContext = { open: true, mode: 'ask', listed: new Map() };
+    const reply = scripted.hostMessage('Note that Alice is seven.', { reply: `${memoryFrame()}\n${trailer('heart')}` });
     expect(reply.content).toBe('Proposed a project memory.');
     expect(reply.noMessage).toBeUndefined();
     expect(isWorkshopReactableTurn(reply, { kind: 'writer' })).toBe(true);

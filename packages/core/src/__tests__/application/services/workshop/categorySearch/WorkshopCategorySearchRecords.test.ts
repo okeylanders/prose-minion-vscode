@@ -153,7 +153,7 @@ describe('durable Category Search records', () => {
     await coordinator.initialize();
     await coordinator.openNamed(raw.sessionId);
     const branch = await coordinator.branchFrom({ kind: 'afterTurn', turnId: card.id });
-    const cut = (await store.readNamed(branch.branch.sessionId))!.workshop;
+    const cut = branch.branch.workshop;
     expect(cut.turns.at(-1)?.categorySearchRequest).toEqual(request);
     expect(cut.turns.some(turn => turn.categorySearchDelivery || turn.categorySearchResults)).toBe(false);
     expect((await store.readNamed(raw.sessionId))!.workshop).toEqual(raw.workshop);

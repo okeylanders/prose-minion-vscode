@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { LabeledContextBudgetSnapshot, OpenRouterBalance, TokenUsage } from '@messages';
 import { fullTabBalanceTitle } from '@components/fulltab/FullTabHeaderStatus';
 import { WINDOW_TOKEN_USAGE_LABEL, windowTokenUsageDescription } from '@components/shared/windowTokenUsage';
+import { isGlm54CacheEstimateModel } from '@shared/constants/promptCacheEstimates';
 import { WorkshopCacheIndicator, useCacheRemainingMs } from './WorkshopCacheIndicator';
 import { WorkshopFooterStat } from './WorkshopFooterStat';
 
@@ -12,14 +13,13 @@ export interface WorkshopWindowStats {
 }
 
 interface WorkshopComposerFooterProps extends WorkshopWindowStats {
-  hintId: string;
   recipientLabel: string;
   coldDescriptionId: string;
   cacheEstimate?: LabeledContextBudgetSnapshot['cacheEstimate'];
 }
 
 export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
-  hintId, coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
+  coldDescriptionId, recipientLabel, cacheEstimate, usage, lastRequestCostUsd, openrouter
 }) => {
   const remainingMs = useCacheRemainingMs(cacheEstimate?.estimatedCacheExpiresAt);
   const expired = remainingMs === 0;
@@ -29,7 +29,8 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
   return (
     <div className={`pm-ws-composer-foot${expired ? ' has-cold-line' : ''}`}>
       {cacheEstimate && <span role="status" className="pm-ws-visually-hidden">
-        {expired ? 'The cache has likely expired.' : ''}
+        {expired && (isGlm54CacheEstimateModel(cacheEstimate.cacheRequestModelId)
+          ? 'The cache estimate has elapsed.' : 'The cache has likely expired.')}
       </span>}
       <span className="pm-ws-foot-left">
         <WorkshopCacheIndicator
@@ -39,9 +40,6 @@ export const WorkshopComposerFooter: React.FC<WorkshopComposerFooterProps> = ({
           coldDescriptionId={coldDescriptionId}
         />
       </span>
-      <p className="pm-ws-composer-hint" id={hintId}>
-        Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> for a new line
-      </p>
       <span className="pm-ws-foot-right">
         <WorkshopFooterStat label={`${WINDOW_TOKEN_USAGE_LABEL}: ${total}`}
           description={<>{explanation} <small>{breakdown}</small></>}>

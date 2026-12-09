@@ -46,7 +46,7 @@ export interface WorkshopMemoryHelperDraft {
 /**
  * How the request ended. Every outcome but `drafted` leaves the sheet as
  * it is; every one but `off` and `withheld` says so in one quiet line:
- * - `off`: `proseMinion.workshop.memory.helperDrafts` is off; nothing was
+ * - `off`: `proseMinion.workshop.helperDrafts` is off; nothing was
  *   sent, and the sheet says nothing (D5.7: off is silence);
  * - `unconfigured`: no API key; nothing was sent;
  * - `withheld`: a source the helper doesn't draft, because what it would read
@@ -80,7 +80,7 @@ export interface WorkshopMemoryDraftCancelMessage extends MessageEnvelope<Worksh
 
 /** The webview asks, once mounted, whether drafting is on. */
 export interface WorkshopRequestMemoryDraftsSettingMessage extends MessageEnvelope<Record<string, never>> {
-  type: MessageType.WORKSHOP_REQUEST_MEMORY_DRAFTS_SETTING;
+  type: MessageType.WORKSHOP_REQUEST_HELPER_DRAFTS_SETTING;
 }
 
 /**
@@ -91,8 +91,8 @@ export interface WorkshopMemoryDraftsSettingPayload {
   enabled: boolean;
 }
 
-export interface WorkshopMemoryDraftsSettingMessage extends MessageEnvelope<WorkshopMemoryDraftsSettingPayload> {
-  type: MessageType.WORKSHOP_MEMORY_DRAFTS_SETTING;
+export interface WorkshopHelperDraftsSettingMessage extends MessageEnvelope<WorkshopMemoryDraftsSettingPayload> {
+  type: MessageType.WORKSHOP_HELPER_DRAFTS_SETTING;
 }
 
 /** The draft domain's part of each routing union, so the messages barrel names it once each way. */
@@ -101,4 +101,4 @@ export type WorkshopMemoryDraftWebviewMessage =
   | WorkshopMemoryDraftCancelMessage
   | WorkshopRequestMemoryDraftsSettingMessage;
 
-export type WorkshopMemoryDraftHostMessage = WorkshopMemoryDraftResultMessage | WorkshopMemoryDraftsSettingMessage;
+export type WorkshopMemoryDraftHostMessage = WorkshopMemoryDraftResultMessage | WorkshopHelperDraftsSettingMessage;

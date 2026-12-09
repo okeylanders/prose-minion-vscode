@@ -6,6 +6,7 @@ import { MODEL_SERVICE_TIER_LABEL } from '@components/shared/modelRunCopy';
 import { formatCompactTokens } from '@utils/contextBudget';
 import {
   GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS,
+  isGlm54CacheEstimateModel,
   isGoogleImplicitCacheEstimateModel,
   isMetaMuseCacheEstimateModel
 } from '@shared/constants/promptCacheEstimates';
@@ -44,11 +45,15 @@ export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
   if (remainingMs === undefined || !estimate) return emptyDescription;
 
   const meta = isMetaMuseCacheEstimateModel(estimate.cacheRequestModelId);
+  const glm54 = isGlm54CacheEstimateModel(estimate.cacheRequestModelId);
+  const glm54RetentionNote = 'GLM 5.4 cache retention is unpublished.';
   let basis = `${recipientLabel}'s estimated cache window, based on the latest confirmed cache activity.`;
   if (isGoogleImplicitCacheEstimateModel(estimate.cacheRequestModelId)) {
     basis = `${recipientLabel}'s estimated ${GOOGLE_IMPLICIT_CACHE_ESTIMATE_SECONDS}-second Google cache window starts at the first observed cache read. Later reads do not extend it.`;
   } else if (meta) {
     basis = `${recipientLabel}'s approximate five-minute cache window, based on the latest completed request. The guideline assumes the prompt was cached; Meta may evict cached content earlier. Meta does not guarantee the cache window.`;
+  } else if (glm54) {
+    basis = `${recipientLabel}'s five-minute estimate starts at the first observed cache read. Later reads do not extend it. ${glm54RetentionNote}`;
   }
   const expiryDescription = `${basis} Timed conservatively from request start. OpenRouter does not report an expiry; matching content, model, and provider are still required for a hit.`;
   const expired = remainingMs === 0;
@@ -59,7 +64,8 @@ export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
   const estimateBasis = cold && price
     ? `Estimated from this room's context, about ${formatCompactTokens(cold.contextTokens)} tokens, at ${cold.modelLabel}'s ${MODEL_SERVICE_TIER_LABEL[cold.serviceTier ?? 'standard']} input price. `
     : '';
-  const lead = 'The cache has likely expired; this turn reads the room at full price';
+  const lead = glm54 ? 'Cache estimate elapsed. The next turn may read the room at full price'
+    : 'The cache has likely expired; this turn reads the room at full price';
   const remaining = remainingMs < 60_000 ? '<1 min' : `${Math.ceil(remainingMs / 60_000)} min`;
   const label = expired ? `${lead}${price ? `, ${price}` : ''}.` : `Est. Cache Time Remaining: ${remaining}`;
   const description = expired
@@ -75,6 +81,7 @@ export const WorkshopCacheIndicator: React.FC<WorkshopCacheIndicatorProps> = ({
           : label}
       </WorkshopFooterStat>
       {meta && !expired && <span className="pm-ws-foot-note">Meta does not guarantee the cache window.</span>}
+      {glm54 && !expired && <span className="pm-ws-foot-note">{glm54RetentionNote}</span>}
       {!expired && emptyDescription}
     </>
   );

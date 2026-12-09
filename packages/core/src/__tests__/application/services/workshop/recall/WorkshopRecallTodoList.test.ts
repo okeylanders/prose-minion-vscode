@@ -55,6 +55,7 @@ const emptyList = (overrides: Partial<Listed> = {}): Listed => ({
   status: 'open',
   sessions: [],
   bounds: NO_BOUNDS,
+  page: { from: 0, through: 0, stop: 'end', savedSince: 0, restarted: false, omittedForSpace: 0 },
   ...overrides
 });
 
@@ -105,7 +106,7 @@ describe('renderWorkshopRecallTodos over real to-dos', () => {
       '- [open] Vary the cadence of the last paragraph.',
       `  id ${todos.cadence.id} in session ${first} · from Jill (persona jill, host turn) · turn 7 · excerpt v2 · created Saturday, October 3, 2026`,
       '',
-      'Scanned 3 of 3 saved sessions; the current session is never listed.',
+      'Sessions 1–3 of 3, newest first.',
       '1 completed and 1 dismissed to-dos not shown (status: open).'
     ]);
     expect(shown).toEqual([
@@ -123,7 +124,7 @@ describe('renderWorkshopRecallTodos over real to-dos', () => {
 
     expect(content).toContain('Completed to-dos from 1 session, newest first.');
     expect(content).toContain(
-      'Filters: sessions that include Jill; title or excerpt label matching “chapter 6-7 lighthouse” ' +
+      'Filters: sessions that include Jill; title, excerpt label or summary matching “chapter 6-7 lighthouse” ' +
       '(terms: chapter, 6, 7, lighthouse; no session matched every term; these match some); from source jill.'
     );
     expect(content).toContain('- [completed · high · stale] Cut the second "very".');
@@ -166,7 +167,7 @@ describe('sessions the item cap emptied (PR 127 review F-02)', () => {
     expect(open.shown).toHaveLength(60);
     expect(open.notShownForSpace).toBe(0);
     expect(open.content).not.toMatch(/had no to-do/);
-    expect(open.content).toContain(`5 more to-dos past the ${PROMPT_BUDGETS.workshopTranscriptRecall.todoItems}-item limit.`);
+    expect(open.content).toContain('Stopped at the to-do limit.');
 
     const completed = renderWorkshopRecallTodos(await service.todos({ status: 'completed' }), { now: NOW });
     expect(completed.content).toContain('3 scanned sessions had no to-do matching the filters.');
@@ -203,7 +204,7 @@ describe('<match> terms past the eight-term limit (PR 127 review F-01)', () => {
       sessions: [{ header: { sessionId: renamed } }]
     });
     expect(filters).toBe(
-      `Filters: title or excerpt label matching “${NINE_TERMS}” ` +
+      `Filters: title, excerpt label or summary matching “${NINE_TERMS}” ` +
       '(terms: alpha, beta, gamma, delta, epsilon, zeta, eta, theta; every evaluated term matched; ' +
       'not evaluated, past the eight-term limit: lighthouse).'
     );
@@ -232,7 +233,7 @@ describe('<match> terms past the eight-term limit (PR 127 review F-01)', () => {
   it('lists the terms it matched on when nothing was left out', async () => {
     const { filters } = await filtersFor('chapter 6-7');
 
-    expect(filters).toBe('Filters: title or excerpt label matching “chapter 6-7” (terms: chapter, 6, 7; every term matched).');
+    expect(filters).toBe('Filters: title, excerpt label or summary matching “chapter 6-7” (terms: chapter, 6, 7; every term matched).');
   });
 });
 
@@ -246,6 +247,7 @@ describe('renderWorkshopRecallTodos disclosure', () => {
     }));
     const { content, shown, notShownForSpace } = renderWorkshopRecallTodos(emptyList({
       recent: 4,
+      page: { from: 1, through: 3, stop: 'bytes', savedSince: 0, restarted: false, omittedForSpace: 0 },
       source: 'cliche',
       sessions: [{ header: document.header, todos: document.todos }],
       bounds: {
@@ -267,8 +269,7 @@ describe('renderWorkshopRecallTodos disclosure', () => {
     expect(notShownForSpace).toBe(12 - shown.length);
     expect(notShownForSpace).toBeGreaterThan(0);
     expect(content.split('\n\n').at(-1)!.split('\n')).toEqual([
-      'Scanned 2 of 9 saved sessions; the current session is never listed.',
-      'Not scanned: 5 older past <recent>4</recent>; 1 past this call\'s reading budget.',
+      'Sessions 1–3 of 9, newest first. Stopped at the reading budget.',
       '1 session could not be read and was skipped.',
       'This workspace holds more session files than one listing reads; the oldest were not listed.',
       '1 scanned session had no to-do matching the filters.',
@@ -276,7 +277,6 @@ describe('renderWorkshopRecallTodos disclosure', () => {
       '4 to-dos from other sources not shown (source: cliche).',
       `7 more to-dos past the ${PROMPT_BUDGETS.workshopTranscriptRecall.todoItems}-item limit.`,
       `${notShownForSpace} more to-dos did not fit in this listing.`,
-      'Narrow the list with <session>, <recent>, <match>, <source>, or <status>, for example <session>older</session>.'
     ]);
   });
 
@@ -291,9 +291,9 @@ describe('renderWorkshopRecallTodos disclosure', () => {
     expect(content.split('\n')).toEqual([
       WORKSHOP_TRANSCRIPT_RECALL_FRAMING,
       'No to-dos of every status (stale ones marked) to show.',
-      'Filters: title or excerpt label matching “lighthouse” (terms: lighthouse; no session matched).',
+      'Filters: title, excerpt label or summary matching “lighthouse” (terms: lighthouse; no session matched).',
       '',
-      'Scanned 0 of 0 saved sessions the filters admitted; the current session is never listed.'
+      'No sessions covered out of 0.'
     ]);
   });
 

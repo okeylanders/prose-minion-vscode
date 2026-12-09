@@ -166,7 +166,7 @@ async function createHost() {
     }), 0);
   };
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats } as never,
@@ -321,7 +321,7 @@ describe('reading waits for the selected model to be saved and confirmed (PR #14
     await eventually(() => expect(host.posted.filter((message) => message.type === MessageType.MODEL_DATA).length).toBeGreaterThan(confirmations));
     await settle();
     expect(host.posted.filter((message) => message.type === MessageType.MODEL_DATA).at(-1)?.payload)
-      .toMatchObject({ selections: { assistant: CHEAP, lightbox: CHEAP }, following: ['lightbox', 'craft', 'helper', 'passageSearch'] });
+      .toMatchObject({ selections: { assistant: CHEAP, lightbox: CHEAP }, following: ['lightbox', 'craft', 'cadence', 'helper', 'passageSearch'] });
     expect(press().disabled).toBe(true);
     expect(lensCost()).toBe('Estimating…');
 

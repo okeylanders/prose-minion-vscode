@@ -1,6 +1,7 @@
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
 import {
+  isWorkshopCapabilityOperation,
   WorkshopAnalysisInputMode,
   WorkshopCapabilityRequest
 } from '@shared/types/workshopCapabilities';
@@ -15,6 +16,7 @@ import {
   WORKSHOP_PROJECT_MEMORY_FIELD_POLICY
 } from '@/application/services/workshop/memory/WorkshopProjectMemoryXmlCodec';
 import {
+  decodeWorkshopConfiguredPath,
   inspectWorkshopResourceCall,
   WORKSHOP_RESOURCE_FIELD_POLICY
 } from '@/application/services/workshop/WorkshopResourceXmlCodec';
@@ -35,8 +37,12 @@ import {
   WORKSHOP_LOCATIONS_FIELD_POLICY
 } from '@/application/services/workshop/locations/WorkshopLocationsXmlCodec';
 import { workshopResourceInstructionLines } from '@/application/services/workshop/WorkshopResourceInstruction';
+import {
+  inspectWorkshopMeasureCall,
+  WORKSHOP_MEASURE_FIELD_POLICY
+} from '@/application/services/workshop/measure/WorkshopMeasureXmlCodec';
 import { inspectWorkshopProblemsCall } from '@/application/services/workshop/problems/WorkshopProblemsXmlCodec';
-import type { WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
+import type { WorkshopCapabilityXmlCall, WorkshopCapabilityXmlFieldPolicy } from '@/application/services/workshop/WorkshopCapabilityXmlDocument';
 import { countWords } from '@/utils/textUtils';
 
 /** Each family's repeatable fields and attributes; every other field is unique and bare. */
@@ -48,12 +54,15 @@ export const WORKSHOP_CAPABILITY_FIELD_POLICY: WorkshopCapabilityXmlFieldPolicy 
     WORKSHOP_LENS_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_HISTORY_FIELD_POLICY.repeatable(operation, field) ||
     WORKSHOP_LOCATIONS_FIELD_POLICY.repeatable(operation, field) ||
-    WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field),
+    WORKSHOP_RESOURCE_FIELD_POLICY.repeatable(operation, field) ||
+    WORKSHOP_MEASURE_FIELD_POLICY.repeatable(operation, field),
   attributes: (operation, field) => [
+    ...(operation === 'analysis.run' && field === 'path' ? ['group'] : []),
     ...WORKSHOP_TRANSCRIPT_RECALL_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_HISTORY_FIELD_POLICY.attributes(operation, field),
     ...WORKSHOP_LOCATIONS_FIELD_POLICY.attributes(operation, field),
-    ...WORKSHOP_RESOURCE_FIELD_POLICY.attributes(operation, field)
+    ...WORKSHOP_RESOURCE_FIELD_POLICY.attributes(operation, field),
+    ...WORKSHOP_MEASURE_FIELD_POLICY.attributes(operation, field)
   ]
 };
 
@@ -90,11 +99,14 @@ export type WorkshopCapabilityRejectionReason =
   | 'too-many-sessions'
   | 'duplicate-session'
   | 'invalid-detail'
+  | 'missing-cadence-sentences'
+  | 'invalid-sentence-selection'
   | 'conflicting-detail'
   | 'unknown-persona'
   | 'unknown-source'
   | 'invalid-status'
   | 'invalid-recent'
+  | 'invalid-continuation'
   | 'conflicting-session-selection'
   // Bookmark recall (ADR 2026-11-05 D2).
   | 'invalid-scope'
@@ -103,11 +115,18 @@ export type WorkshopCapabilityRejectionReason =
   | 'invalid-date'
   | 'invalid-bookmark-ref'
   | 'invalid-from'
+  // Reaction recall (ADR 2026-12-04 D11; recall/WorkshopTranscriptReactionsXmlCodec).
+  | 'unknown-reaction'
+  | 'duplicate-reaction'
+  | 'too-many-reactions'
+  | 'invalid-reactor'
   // Project memory (WorkshopProjectMemoryXmlCodec).
   | 'invalid-kind'
   | 'invalid-memory-id'
   | 'too-many-memories'
   | 'duplicate-memory'
+  // A measure result continuation must be the only field in its call.
+  | 'invalid-cursor'
   // A listing's `<page>` (ADR 2026-11-17 D10; WorkshopCapabilityPaging).
   | 'invalid-page'
   // The lens library (ADR 2026-11-17 D18; lens/WorkshopLensXmlCodec).
@@ -191,18 +210,29 @@ export const createWorkshopCapabilityInstruction = (
   return lines.join('\n');
 };
 
+/** An unknown operation's name is kept on its rejection at most this long. */
+export const WORKSHOP_UNKNOWN_OPERATION_CHARACTERS = 80;
+
 /** Strict single-root decoder for the closed Workshop operation set. */
 export class WorkshopCapabilityXmlCodec {
   inspect(candidate: string): WorkshopCapabilityInspection {
     const document = parseWorkshopCapabilityXmlDocument(candidate, WORKSHOP_CAPABILITY_FIELD_POLICY);
     if (document.kind !== 'call') return document;
+    const inspection = this.inspectCall(document);
+    // Every rejection of a known operation names it, whichever family's codec refused it: a correction reads it (ADR 2026-12-04 D9).
+    return inspection.kind === 'invalid' && inspection.operation === undefined && isWorkshopCapabilityOperation(document.operation)
+      ? { ...inspection, operation: document.operation }
+      : inspection;
+  }
+
+  private inspectCall(document: Extract<ReturnType<typeof parseWorkshopCapabilityXmlDocument>, { kind: 'call' }>): WorkshopCapabilityInspection {
     const { operation, fields } = document;
     switch (operation) {
       case 'dictionary.lookup':
       case 'dictionary.full-entry':
         return this.dictionaryRequest(operation, fields);
       case 'analysis.run':
-        return this.analysisRequest(fields);
+        return this.analysisRequest(document);
       case 'resource.catalog':
       case 'resource.search':
       case 'resource.read':
@@ -213,6 +243,7 @@ export class WorkshopCapabilityXmlCodec {
       case 'transcript.todos':
       // By hand too: without this case, the operation falls to `unknown-capability`.
       case 'transcript.bookmarks':
+      case 'transcript.reactions':
         return inspectWorkshopTranscriptRecallCall(operation, document);
       // The family's codec, by hand: this switch has no `never` guard (ADR 2026-11-04 D12).
       case 'memory.catalog':
@@ -235,10 +266,22 @@ export class WorkshopCapabilityXmlCodec {
       case 'locations.folders':
       case 'locations.check':
         return inspectWorkshopLocationsCall(operation, document);
+      case 'measure.stats':
+      case 'measure.flags':
+      case 'measure.frequency':
+      case 'measure.search':
+      case 'measure.cadence':
+        return inspectWorkshopMeasureCall(operation, document);
       case 'problems.read':
         return inspectWorkshopProblemsCall(document);
       default:
-        return { kind: 'invalid', reason: 'unknown-capability' };
+        // The name as written, bounded, so the correction can tell a trailer written as a call (ADR 2026-12-04 D10).
+        // It is model text: no log carries it (`privateRejectionLogSummary` logs the reason alone).
+        return {
+          kind: 'invalid',
+          reason: 'unknown-capability',
+          ...(operation ? { operation: operation.slice(0, WORKSHOP_UNKNOWN_OPERATION_CHARACTERS) } : {})
+        };
     }
   }
 
@@ -270,15 +313,15 @@ export class WorkshopCapabilityXmlCodec {
     };
   }
 
-  private analysisRequest(fields: ReadonlyMap<string, string>): WorkshopCapabilityInspection {
-    const fieldError = this.validateFields(
-      fields,
-      ['toolId', 'excerptMode', 'contextMode'],
-      ['excerptText', 'contextText']
-    );
+  private analysisRequest({ fields, elements }: WorkshopCapabilityXmlCall): WorkshopCapabilityInspection {
+    const toolId = fields.get('toolId');
+    const pathElement = elements.find(element => element.name === 'path');
+    const usePath = toolId === 'scansion' && !!pathElement;
+    const fieldError = usePath
+      ? this.validateFields(fields, ['toolId', 'path', 'contextMode'], ['contextText'])
+      : this.validateFields(fields, ['toolId', 'excerptMode', 'contextMode'], ['excerptText', 'contextText']);
     if (fieldError) return { ...fieldError, operation: 'analysis.run' };
-    const toolId = fields.get('toolId')!;
-    if (!isWorkshopToolId(toolId)) {
+    if (!toolId || !isWorkshopToolId(toolId)) {
       return {
         kind: 'invalid',
         reason: 'unknown-tool-id',
@@ -286,7 +329,9 @@ export class WorkshopCapabilityXmlCodec {
         operation: 'analysis.run'
       };
     }
-    const excerpt = this.analysisInput(fields, 'excerpt');
+    const path = usePath ? decodeWorkshopConfiguredPath(pathElement) : undefined;
+    if (path && 'kind' in path) return { ...path, operation: 'analysis.run' };
+    const excerpt = path ? { mode: 'inherit' as const } : this.analysisInput(fields, 'excerpt');
     if ('kind' in excerpt) return excerpt;
     const context = this.analysisInput(fields, 'context');
     if ('kind' in context) return context;
@@ -295,6 +340,7 @@ export class WorkshopCapabilityXmlCodec {
       request: {
         capability: 'analysis.run',
         toolId,
+        ...(path && { path }),
         excerpt,
         context
       }

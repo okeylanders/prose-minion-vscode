@@ -47,7 +47,7 @@ function measuredService() {
   const measurement: { writer: LightboxWriterAverages; standards?: object } = { writer: WRITER_AVERAGES };
   let id = 0;
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => (measurement.standards ? { ...stats, comparison: measurement.standards } : stats) } as never,

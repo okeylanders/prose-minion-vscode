@@ -24,6 +24,9 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'prose-minion.toolsView';
 
   private view?: vscode.WebviewView;
+  private sidebarReady = false;
+  private pendingSelection?: SelectionUpdatedMessage;
+  private delivering?: SelectionUpdatedMessage;
   private messageHandler?: MessageHandler;
   private configWatcher?: vscode.Disposable;
 
@@ -41,14 +44,14 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
     token: vscode.CancellationToken
   ): void | Thenable<void> {
     this.view = webviewView;
+    this.sidebarReady = false;
+    this.delivering = undefined;
 
     const webviewOptions: vscode.WebviewOptions = {
       enableScripts: true,
       localResourceRoots: [this.extensionUri]
     };
     webviewView.webview.options = webviewOptions;
-
-    webviewView.webview.html = getWebviewHtml(webviewView.webview, this.extensionUri, 'sidebar');
 
     // SPRINT 05: Initialize message handler with direct service injection.
     // Pre-dispose any prior handler before replacing it so a re-resolve can't
@@ -73,51 +76,66 @@ export class ProseToolsViewProvider implements vscode.WebviewViewProvider {
 
     // Set up message listener
     webviewView.webview.onDidReceiveMessage(
-      message => this.messageHandler?.handleMessage(message),
+      message => {
+        if (this.view !== webviewView) { return; }
+        // The sidebar requests its initial models after installing the App message router.
+        if (message?.type === MessageType.REQUEST_MODEL_DATA) {
+          this.sidebarReady = true;
+          this.flushSelection();
+        }
+        return this.messageHandler?.handleMessage(message);
+      },
       undefined,
       []
     );
 
     // When the view becomes visible again, replay any cached results that may have arrived while hidden
     webviewView.onDidChangeVisibility(() => {
-      if (webviewView.visible) {
+      if (this.view === webviewView && webviewView.visible) {
+        this.flushSelection();
         this.messageHandler?.flushCachedResults?.();
       }
     });
 
     webviewView.onDidDispose(() => {
+      if (this.view !== webviewView) { return; }
+      this.view = undefined;
+      this.sidebarReady = false;
+      this.delivering = undefined;
       this.configWatcher?.dispose();
       this.configWatcher = undefined;
       this.messageHandler?.dispose();
       this.messageHandler = undefined;
     });
+    webviewView.webview.html = getWebviewHtml(webviewView.webview, this.extensionUri, 'sidebar');
   }
 
   /**
    * Send selected text from editor to webview
    */
-  public sendSelectionToWebview(payload: {
-    text: string;
-    sourceUri?: string;
-    relativePath?: string;
-    target?: 'assistant' | 'dictionary' | 'both';
-    autoRun?: boolean;
-  }): void {
-    if (this.view) {
-      const message: SelectionUpdatedMessage = {
-        type: MessageType.SELECTION_UPDATED,
-        source: 'extension.provider',
-        payload: {
-          text: payload.text,
-          sourceUri: payload.sourceUri,
-          relativePath: payload.relativePath,
-          target: payload.target,
-          autoRun: payload.autoRun
-        },
-        timestamp: Date.now()
-      };
-      this.view.webview.postMessage(message);
-    }
+  public sendSelectionToWebview(payload: SelectionUpdatedMessage['payload']): void {
+    this.pendingSelection = {
+      type: MessageType.SELECTION_UPDATED, source: 'extension.provider', payload, timestamp: Date.now()
+    };
+    this.flushSelection();
+  }
+
+  private flushSelection(): void {
+    const view = this.view;
+    const selection = this.pendingSelection;
+    if (!view?.visible || !this.sidebarReady || !selection || this.delivering) { return; }
+    this.delivering = selection;
+    const settle = (sent: boolean) => {
+      if (this.view !== view || this.delivering !== selection) { return; }
+      this.delivering = undefined;
+      if (this.pendingSelection !== selection) {
+        this.flushSelection();
+      } else if (sent) {
+        this.pendingSelection = undefined;
+      }
+      // Hidden or disposed during posting: the next visible, mounted view retries the selection.
+    };
+    void view.webview.postMessage(selection).then(settle, () => settle(false));
   }
 
   /**

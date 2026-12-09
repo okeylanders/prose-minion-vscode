@@ -7,8 +7,8 @@
  *   engine's own price port, and returns the plan or a refusal.
  * - **`run` runs exactly the plan.** It searches the texts the plan holds
  *   and sends every call to the plan's model (`AgentRunOptions.model`); it
- *   never resolves the model or reads a file again. One capability-free
- *   call per chunk at temperature 0, a few at a time (`p-limit`), on the
+ *   never resolves the model or reads a file again. Capability-free
+ *   reads at temperature 0, a few at a time (`p-limit`), on the
  *   `passageSearch` engine that only the shared `AIResourceManager` builds.
  *   Tier and reasoning come from the priced plan.
  * - **Stop and a key change start nothing more** (D7, D12a). Once the
@@ -27,11 +27,11 @@
  *   failure. Every call that was dispatched leaves exactly one usage entry,
  *   known or not, and `calls.dispatched` counts them
  *   (`PassageSearchCallFailures` is the one rule for which is which).
- * - **A failed call is that call's outcome,** counted; the run goes on. A
+ * - **Retry transient provider failures and malformed replies within the run.** A
  *   reply cut off at its ceiling keeps its finished instances and is
  *   counted `cut`.
  * - **A run of provider failures stops the run** (`provider-failed`):
- *   `failureStreak` calls the provider failed in a row, in the order they
+ *   `failureStreak` chunks exhausted at the provider in a row, in the order they
  *   came back, with no call answered between them. A key out of credits or
  *   rate-limited would fail every later call too. An unreadable reply is
  *   that call's failure, but the provider answered, so it neither adds to
@@ -56,7 +56,7 @@ import type { AgentRunEngine } from '@orchestration/AgentRunEngine';
 import { PromptLoader } from '@/tools/shared/prompts';
 import type { LogSink } from '@/platform';
 import { sumTokenUsage } from '@/utils/tokenUsage';
-import { classifyPassageSearchCallFailure, passageSearchFaultKind } from '@services/search/passage/PassageSearchCallFailures';
+import { passageSearchFaultKind } from '@services/search/passage/PassageSearchCallFailures';
 import {
   PASSAGE_SEARCH_DROP_REASONS,
   type PassageSearchDropReason,
@@ -64,7 +64,6 @@ import {
   type PassageSearchPlan,
   type PassageSearchPlanOutcome,
   type PassageSearchResult,
-  type PassageSearchResultFile,
   type PassageSearchRunOptions,
   type PassageSearchSourceFile
 } from '@services/search/passage/PassageSearchContracts';
@@ -72,8 +71,7 @@ import {
   anchorPassageSearchInstances,
   countPassageSearchMoments,
   mergePassageSearchInstances,
-  type PassageSearchFound,
-  type PassageSearchMerged
+  type PassageSearchFound
 } from '@services/search/passage/PassageSearchInstances';
 import { PASSAGE_SEARCH_PROMPTS, buildPassageSearchMessage } from '@services/search/passage/PassageSearchMessages';
 import {
@@ -86,8 +84,10 @@ import {
 import { buildPassageSearchPlan, type PassageSearchLeftOutFile } from '@services/search/passage/PassageSearchPlanning';
 import { AUTOMATIC_PASSAGE_COMPLETION, type PassageSearchCompletion, type PassageSearchModelFacts, type PassageSearchPriceSource } from '@services/search/passage/PassageSearchPrices';
 import { passageSearchPriorUsages, withPassageSearchPass } from '@services/search/passage/PassageSearchPassUsage';
+import { passageSearchRecoveredReads } from '@services/search/passage/PassageSearchRecovery';
 import { refusedPlan } from '@services/search/passage/PassageSearchRefusals';
-import { PassageSearchReplyError, readPassageSearchReply } from '@services/search/passage/PassageSearchReplyCodec';
+import { PassageSearchReadRun, passageSearchReadCounts, passageSearchReadCoverage } from '@services/search/passage/PassageSearchReadRun';
+import { readPassageSearchReply } from '@services/search/passage/PassageSearchReplyCodec';
 
 export const PASSAGE_SEARCH_MODEL_SCOPE = 'passageSearch';
 
@@ -100,35 +100,17 @@ export interface PassageSearchPlanRequest {
   readonly files: readonly PassageSearchSourceFile[];
   /** Files the caller named and could not read as text. */
   readonly leftOut?: readonly PassageSearchLeftOutFile[];
+  readonly retry?: PassageSearchPlan['retry'];
 }
 
 /** What a run counts as it goes; one object, so every call's turn sees the others'. */
 interface RunTally {
   readonly found: PassageSearchFound[];
-  readonly usages: Array<TokenUsage | undefined>;
   readonly dropped: Record<PassageSearchDropReason, number>;
   readonly repairs: Map<string, number>;
-  readonly faults: Map<string, number>;
-  answered: number;
-  failed: number;
-  cut: number;
-  /** Dispatched, then stopped in flight. */
-  cancelled: number;
-  /** Never started. */
-  unsent: number;
-  /** Refused by the engine's own preflight before dispatch: nothing was sent. */
-  tooLarge: number;
-  /** Per plan file: chunks dispatched, and chunks whose reply was read. */
-  readonly admitted: number[];
-  readonly answeredByFile: number[];
   ignoredFields: number;
   notesClipped: number;
   moments: number;
-  keyChanged: boolean;
-  limitReached: boolean;
-  /** Provider failures in a row, in completion order, since the last answered call. */
-  failureStreak: number;
-  providerFailed: boolean;
 }
 
 export class PassageSearchService {
@@ -156,6 +138,7 @@ export class PassageSearchService {
       organize: request.organize && this.organizer.available,
       systemMessage,
       files: request.files,
+      retry: request.retry,
       leftOut: request.leftOut ?? [],
       facts: await this.factsOf(request.model)
     });
@@ -178,59 +161,63 @@ export class PassageSearchService {
     const bounds = PROMPT_BUDGETS.passageSearch;
     await this.aiResourceManager.ensureInitialized();
     const engine = this.aiResourceManager.getEngine(PASSAGE_SEARCH_MODEL_SCOPE);
+    const original = plan.retry?.original ?? plan;
+    const prior = plan.retry?.previous;
+    if (prior && !prior.recovery) {
+      throw new Error('Missing original recovery candidates.');
+    }
     const tally: RunTally = {
-      found: [],
-      usages: [],
+      found: [...(prior?.recovery?.candidates ?? [])],
       // eslint-disable-next-line @typescript-eslint/naming-convention -- keyed by the closed drop reasons.
-      dropped: { 'quote-not-found': 0, 'quote-ambiguous': 0, malformed: 0, duplicate: 0 },
+      dropped: prior ? { ...prior.dropped } : { 'quote-not-found': 0, 'quote-ambiguous': 0, malformed: 0, duplicate: 0 },
       repairs: new Map(),
-      faults: new Map(),
-      answered: 0,
-      failed: 0,
-      cut: 0,
-      cancelled: 0,
-      unsent: 0,
-      tooLarge: 0,
-      admitted: plan.files.map(() => 0),
-      answeredByFile: plan.files.map(() => 0),
       ignoredFields: 0,
       notesClipped: 0,
-      moments: 0,
-      // No engine at all: the key was removed between the plan and the run.
-      keyChanged: !engine,
-      limitReached: false,
-      failureStreak: 0,
-      providerFailed: false
+      moments: prior?.instances.length ?? 0
     };
+    const run = new PassageSearchReadRun(engine, options.signal);
     let done = 0;
     const limit = pLimit(bounds.concurrency);
 
-    await Promise.all(plan.chunks.map((_chunk, index) => limit(async (): Promise<void> => {
-      // Asked in the turn the call below starts, so it answers for that call.
-      tally.keyChanged ||= !engine?.isProviderAvailable();
-      if (!engine || tally.keyChanged || tally.providerFailed || tally.limitReached || options.signal?.aborted) {
-        tally.unsent += 1;
-      } else {
-        await this.read(engine, plan, index, tally, options.signal);
-      }
+    await Promise.all(plan.chunks.map((chunk, index) => limit(async (): Promise<void> => {
+      const file = plan.files[chunk.file];
+      await run.read(index, current => current.runInitial({
+        toolName: 'passage-search',
+        systemMessage: plan.systemMessage,
+        userMessage: buildPassageSearchMessage(plan.question, file.text.slice(chunk.start, chunk.end)),
+        policy: AGENT_RUN_POLICIES.passageSearch,
+        options: {
+          ...(plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION),
+          model: plan.model,
+          temperature: 0,
+          maxTokens: plan.ceilings.readOutputTokens,
+          ...(options.signal ? { signal: options.signal } : {})
+        }
+      }), result => {
+        const cut = this.accept(plan, index, result, tally);
+        run.limitReached ||= tally.moments >= bounds.instances;
+        return cut;
+      });
       done += 1;
       options.onProgress?.({ calls: { planned: plan.chunks.length, done }, found: tally.moments });
     })));
 
     // Every read may have been admitted before the key changed, so no later call was there to refuse:
     // the engine the run holds says whether its credentials were retired (PR #293 F2).
-    const retired = (): boolean => !engine?.isProviderAvailable();
-    tally.keyChanged ||= retired();
-    const merged = mergePassageSearchInstances(plan.files, tally.found, bounds.instances, bounds.contextCharacters);
-    const files = this.coverageOf(plan, merged.files, tally);
-    const ended: PassageSearchEnded = tally.keyChanged
+    run.keyChanged ||= run.providerRetired();
+    const merged = mergePassageSearchInstances(original.files, tally.found, bounds.instances, bounds.contextCharacters);
+    const outcomes = plan.retry ? passageSearchRecoveredReads(plan.retry, run.reads) : run.reads;
+    const files = passageSearchReadCoverage(original, merged.files, outcomes);
+    const calls = passageSearchReadCounts(outcomes, (prior?.calls.dispatched ?? 0) + run.usages.length);
+    const ended: PassageSearchEnded = run.keyChanged
       ? 'key-changed'
       : options.signal?.aborted
         ? 'stopped'
-        : tally.providerFailed
+        : run.providerFailed
           ? 'provider-failed'
-          : tally.limitReached && (tally.unsent > 0 || merged.overLimit > 0) ? 'instance-limit' : 'complete';
-    const usage = sumTokenUsage(tally.usages);
+          : run.limitReached && (calls.unsent > 0 || merged.overLimit > 0) ? 'instance-limit' : 'complete';
+    const usage = sumTokenUsage(prior ? [...passageSearchPriorUsages(prior), ...run.usages] : run.usages);
+    const recoverable = calls.answered < calls.planned && merged.instances.length < bounds.instances;
     const reads: PassageSearchResult = {
       question: plan.question,
       model: plan.model,
@@ -238,17 +225,9 @@ export class PassageSearchService {
       labels: merged.labels,
       dropped: { ...tally.dropped, duplicate: merged.duplicates },
       overLimit: merged.overLimit,
-      calls: {
-        planned: plan.chunks.length,
-        answered: tally.answered,
-        failed: tally.failed,
-        cut: tally.cut,
-        cancelled: tally.cancelled,
-        unsent: tally.unsent,
-        tooLarge: tally.tooLarge,
-        // Every dispatched read pushed exactly one entry, known or not; no other read pushed one.
-        dispatched: tally.usages.length
-      },
+      calls,
+      reads: outcomes,
+      ...(recoverable ? { recovery: { plan: original, candidates: tally.found } } : {}),
       files: {
         planned: files,
         searched: {
@@ -256,17 +235,17 @@ export class PassageSearchService {
           partial: files.filter((file) => file.searched === 'partial').length,
           none: files.filter((file) => file.searched === 'none').length
         },
-        leftOut: plan.estimate.leftOut
+        leftOut: original.estimate.leftOut
       },
       ended,
       // Every read that went out, metered or not; a pass adds its own (PR #295 re-review of ceb26a9a).
-      requests: tally.usages.length,
+      requests: (prior?.requests ?? 0) + run.usages.length,
       ...(usage ? { usage } : {})
     };
     const result = plan.organize && engine
-      ? await this.organizeWithin(reads, { engine, completion: plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION, usages: tally.usages, outputTokens: plan.ceilings.organizeOutputTokens, signal: options.signal })
+      ? await this.organizeWithin(reads, { engine, run, completion: plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION, usages: run.usages, outputTokens: plan.ceilings.organizeOutputTokens, signal: options.signal })
       : reads;
-    this.logRun(result, tally, Date.now() - started);
+    this.logRun(result, tally, run, Date.now() - started);
     return result;
   }
 
@@ -297,16 +276,20 @@ export class PassageSearchService {
    */
   private async organizeWithin(
     reads: PassageSearchResult,
-    held: { engine: AgentRunEngine; completion: PassageSearchCompletion; usages: ReadonlyArray<TokenUsage | undefined>; outputTokens: number | undefined; signal: AbortSignal | undefined }
+    held: { engine: AgentRunEngine; run: PassageSearchReadRun; completion: PassageSearchCompletion; usages: ReadonlyArray<TokenUsage | undefined>; outputTokens: number | undefined; signal: AbortSignal | undefined }
   ): Promise<PassageSearchResult> {
     if ((reads.ended !== 'complete' && reads.ended !== 'instance-limit') || reads.instances.length === 0) {
       return reads;
     }
-    if (!held.engine.isProviderAvailable()) {
+    const permitted = await held.run.waitForOrganizing();
+    if (held.run.providerRetired()) {
       return { ...reads, ended: 'key-changed' };
     }
     if (held.signal?.aborted) {
       return { ...reads, ended: 'stopped' };
+    }
+    if (!permitted) {
+      return { ...reads, analysisMissing: 'failed' };
     }
     const passed = await withPassageSearchPass(reads, held.usages, this.log, () => this.organizer.organize(reads, {
       engine: held.engine,
@@ -318,7 +301,7 @@ export class PassageSearchService {
     // was prepared or ran, the same, whatever its preparation came to (no room, a prompt that would not load) or
     // its call returned: a Stop the caller acknowledged always ends the run stopped (PR #296 combined re-review).
     // The key change is asked first, so it keeps its precedence; the reads and every usage entry stay either way.
-    const ended = !held.engine.isProviderAvailable() ? 'key-changed' : held.signal?.aborted ? 'stopped' : passed.analysisMissing;
+    const ended = held.run.providerRetired() ? 'key-changed' : held.signal?.aborted ? 'stopped' : passed.analysisMissing;
     if (ended === 'stopped' || ended === 'key-changed') {
       const { analysis: _analysis, analysisMissing: _missing, ...rest } = passed;
       return { ...rest, ended };
@@ -326,110 +309,21 @@ export class PassageSearchService {
     return passed;
   }
 
-  /** One chunk's call, read and placed. Every outcome lands in the tally; nothing is thrown. */
-  private async read(engine: AgentRunEngine, plan: PassageSearchPlan, index: number, tally: RunTally, signal?: AbortSignal): Promise<void> {
+  /** Anchor a decoded reply against its frozen source. Only an accepted reply changes the read's coverage. */
+  private accept(plan: PassageSearchPlan, index: number, result: ExecutionResult, tally: RunTally): boolean {
     const chunk = plan.chunks[index];
     const file = plan.files[chunk.file];
-    let result: ExecutionResult;
-    // Admitted: from here the call may reach the provider, whatever becomes of it.
-    tally.admitted[chunk.file] += 1;
-    try {
-      result = await engine.runInitial({
-        toolName: 'passage-search',
-        systemMessage: plan.systemMessage,
-        userMessage: buildPassageSearchMessage(plan.question, file.text.slice(chunk.start, chunk.end)),
-        policy: AGENT_RUN_POLICIES.passageSearch,
-        options: {
-          ...(plan.completion ?? AUTOMATIC_PASSAGE_COMPLETION),
-          model: plan.model,
-          temperature: 0,
-          maxTokens: plan.ceilings.readOutputTokens,
-          ...(signal ? { signal } : {})
-        }
-      });
-    } catch (error) {
-      // One rule with the organizing pass for what a thrown call came to, and whether it reached the provider.
-      const failure = classifyPassageSearchCallFailure(error, signal?.aborted === true);
-      switch (failure) {
-        case 'key-changed':
-          // Nothing was sent: the retired engine starts nothing, and neither does this run.
-          tally.keyChanged = true;
-          tally.admitted[chunk.file] -= 1;
-          tally.unsent += 1;
-          return;
-        case 'too-large':
-          // Nothing was sent: the engine's own preflight refused it. No usage entry, no request, and no
-          // provider failure, so it neither adds to the streak nor ends it (PR #295 re-review).
-          tally.admitted[chunk.file] -= 1;
-          tally.tooLarge += 1;
-          return;
-        case 'stopped-in-flight':
-          // Dispatched, then stopped: it may have been charged. Its usage is unknown, and is recorded as
-          // unknown, so the call is counted and the run's cost is then no complete total (PR #293 re-review).
-          tally.usages.push(undefined);
-          tally.cancelled += 1;
-          return;
-        case 'provider-failed':
-          // The provider may have been reached (a reply that would not decode, a 5xx after the request went
-          // out), and nothing here says it was not: counted, its usage unknown (PR #295 re-review).
-          tally.usages.push(undefined);
-          this.fail(tally, passageSearchFaultKind(error));
-          tally.failureStreak += 1;
-          tally.providerFailed ||= tally.failureStreak >= PROMPT_BUDGETS.passageSearch.failureStreak;
-          return;
-        default: {
-          const unreachable: never = failure;
-          throw new Error(`Unclassified call failure: ${String(unreachable)}`);
-        }
-      }
-    }
-    tally.usages.push(result.usage);
-    if (result.cancelled) {
-      // Dispatched, then stopped: its usage is kept, and it is counted apart from calls that never started.
-      tally.cancelled += 1;
-      return;
-    }
-    try {
-      const reply = readPassageSearchReply(result.rawContent ?? result.content, result.finishReason === 'length');
-      const anchored = anchorPassageSearchInstances(file, chunk, reply.instances, index);
-      tally.answered += 1;
-      tally.answeredByFile[chunk.file] += 1;
-      tally.failureStreak = 0;
-      tally.cut += reply.cut ? 1 : 0;
-      tally.dropped.malformed += reply.malformed;
-      tally.dropped['quote-not-found'] += anchored.notFound;
-      tally.dropped['quote-ambiguous'] += anchored.ambiguous;
-      tally.ignoredFields += reply.ignoredFields;
-      tally.notesClipped += reply.notesClipped;
-      reply.repairs.forEach((kind) => tally.repairs.set(kind, (tally.repairs.get(kind) ?? 0) + 1));
-      tally.found.push(...anchored.found);
-      tally.moments = countPassageSearchMoments(tally.found);
-      tally.limitReached ||= tally.moments >= PROMPT_BUDGETS.passageSearch.instances;
-    } catch (error) {
-      if (!(error instanceof PassageSearchReplyError)) {
-        throw error;
-      }
-      this.fail(tally, error.fault);
-    }
-  }
-
-  /** What the run did of each planned file: a file is searched in full only when every one of its chunks was answered. */
-  private coverageOf(plan: PassageSearchPlan, files: PassageSearchMerged['files'], tally: RunTally): PassageSearchResultFile[] {
-    const planned = plan.files.map(() => 0);
-    plan.chunks.forEach((chunk) => { planned[chunk.file] += 1; });
-    return files.map((file, index): PassageSearchResultFile => {
-      const answered = tally.answeredByFile[index];
-      return {
-        ...file,
-        chunks: { planned: planned[index], admitted: tally.admitted[index], answered },
-        searched: answered >= planned[index] ? 'full' : answered > 0 ? 'partial' : 'none'
-      };
-    });
-  }
-
-  private fail(tally: RunTally, fault: string): void {
-    tally.failed += 1;
-    tally.faults.set(fault, (tally.faults.get(fault) ?? 0) + 1);
+    const reply = readPassageSearchReply(result.rawContent ?? result.content, result.finishReason === 'length');
+    const anchored = anchorPassageSearchInstances(file, chunk, reply.instances, plan.retry?.indices[index] ?? index);
+    tally.dropped.malformed += reply.malformed;
+    tally.dropped['quote-not-found'] += anchored.notFound;
+    tally.dropped['quote-ambiguous'] += anchored.ambiguous;
+    tally.ignoredFields += reply.ignoredFields;
+    tally.notesClipped += reply.notesClipped;
+    reply.repairs.forEach((kind) => tally.repairs.set(kind, (tally.repairs.get(kind) ?? 0) + 1));
+    tally.found.push(...anchored.found);
+    tally.moments = countPassageSearchMoments(tally.found);
+    return reply.cut;
   }
 
   private async factsOf(model: string): Promise<PassageSearchModelFacts> {
@@ -441,7 +335,7 @@ export class PassageSearchService {
     }
   }
 
-  private logRun(result: PassageSearchResult, tally: RunTally, milliseconds: number): void {
+  private logRun(result: PassageSearchResult, tally: RunTally, run: PassageSearchReadRun, milliseconds: number): void {
     const counted = (counts: Map<string, number>): string => [...counts.entries()].map(([kind, count]) => `${kind} ${count}`).join(', ') || 'none';
     this.log.appendLine(
       `[PassageSearch] Run ended ${result.ended}: ${result.files.planned.length} file(s), `
@@ -449,7 +343,7 @@ export class PassageSearchService {
       + `searched ${result.files.searched.full} in full, ${result.files.searched.partial} in part, ${result.files.searched.none} not at all, `
       + `${result.instances.length} instance(s) under ${result.labels.length} label(s), ${result.overLimit} over the limit, `
       + `dropped ${PASSAGE_SEARCH_DROP_REASONS.map((reason) => `${reason} ${result.dropped[reason]}`).join(', ')}, `
-      + `failures ${counted(tally.faults)}, repairs ${counted(tally.repairs)}, `
+      + `${run.retries} retries, waits ${counted(run.waits)}, failures ${counted(run.faults)}, repairs ${counted(tally.repairs)}, `
       + `${tally.ignoredFields} ignored field(s), ${tally.notesClipped} clipped note(s), `
       + `analysis ${result.analysis ? 'made' : result.analysisMissing ?? 'none'}, `
       + `${result.usage?.totalTokens ?? 0} token(s), ${milliseconds} ms.`

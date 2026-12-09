@@ -11,7 +11,7 @@ export interface WorkshopSessionConfirmCopy {
 }
 
 const REWIND_KEEPS =
-  'Your excerpt and context stay as they are now. To keep this conversation too, use Branch instead.';
+  'Your excerpt and context stay as they are now.';
 
 const turnsLabel = (count: number): string => `${count} ${count === 1 ? 'turn' : 'turns'}`;
 
@@ -28,12 +28,6 @@ export function workshopSessionConfirmCopy(
   }
 ): WorkshopSessionConfirmCopy {
   switch (confirm?.kind) {
-    case 'open':
-      return {
-        title: `Open “${confirm.title}”?`,
-        body: 'Your current Workshop room will be replaced.',
-        confirmLabel: 'Open session'
-      };
     case 'new-full':
       return (context.pinnedFileCount ?? 0) > 0
         ? {
@@ -86,13 +80,6 @@ export function workshopSessionConfirmCopy(
             body: `${turnsLabel(confirm.removedCount)} will be removed. ${REWIND_KEEPS}`,
             confirmLabel: 'Rewind'
           };
-    case 'save-before-branch':
-      return {
-        title: 'Save before branching',
-        body: 'Branching creates a new session from this point. ' +
-          "Save this session first so it isn't replaced.",
-        confirmLabel: 'Save session…'
-      };
     case 'new':
     case undefined:
       return {

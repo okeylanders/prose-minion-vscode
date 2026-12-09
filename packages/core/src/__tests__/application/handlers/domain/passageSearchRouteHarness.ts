@@ -131,6 +131,7 @@ export function held<T>(): { promise: Promise<T>; resolve: (value: T) => void; r
 
 export interface FakePassageSearchEngine extends PassageSearchEngine {
   plan: jest.Mock<Promise<PassageSearchPlanOutcome>, [PassageSearchRequest]>;
+  planRetry: jest.Mock<Promise<PassageSearchPlanOutcome>, [PassageSearchResult, PassageSearchRequest]>;
   run: jest.Mock<Promise<PassageSearchResult>, [PassageSearchPlan, PassageSearchRunOptions?]>;
   planOrganize: jest.Mock<Promise<PassageSearchOrganizePlanOutcome>, [PassageSearchResult]>;
   organize: jest.Mock<Promise<PassageSearchResult>, [PassageSearchResult, PassageSearchOrganizePlan, Pick<PassageSearchRunOptions, 'signal'>?]>;
@@ -142,6 +143,7 @@ export function fakePassageSearchEngine(): FakePassageSearchEngine {
   const unavailable: PassageSearchOrganizePlanOutcome = { kind: 'unavailable', message: 'Organizing the results is not available yet.' };
   return {
     plan: jest.fn<Promise<PassageSearchPlanOutcome>, [PassageSearchRequest]>(async () => ({ kind: 'planned', plan: alicePlan() })),
+    planRetry: jest.fn<Promise<PassageSearchPlanOutcome>, [PassageSearchResult, PassageSearchRequest]>(async () => ({ kind: 'planned', plan: alicePlan() })),
     run: jest.fn<Promise<PassageSearchResult>, [PassageSearchPlan, PassageSearchRunOptions?]>(async () => aliceResult()),
     organizerAvailable: jest.fn<boolean, []>(() => false),
     planOrganize: jest.fn<Promise<PassageSearchOrganizePlanOutcome>, [PassageSearchResult]>(async () => unavailable),

@@ -16,6 +16,7 @@ export function isSafeConfiguredResourcePath(value: string): boolean {
   if (value.startsWith('/')) {
     return false;
   }
+  // Only a leading scheme or drive is special. A later segment can be a filename such as act:1.md.
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
     return false;
   }

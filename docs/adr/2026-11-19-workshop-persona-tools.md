@@ -448,6 +448,9 @@ F-01): the staged file lives inside the lock, so a takeover removes it.
   Whether boards and memory share the same stalled-writer hazard is filed
   as tech debt (`.todo/tech-debt/2026-11-19-stored-file-rewrite-stalled-writer-fence.md`);
   this epic does not decide it.
+  *(Decided 2026-12-04: they did. The shared rewrite now stages inside its
+  claim's staging directory, which every recovery clears first; see
+  [ADR 2026-11-04's addendum of 2026-12-04](2026-11-04-workshop-project-memory.md#addendum-2026-12-04-the-rewrite-stages-inside-its-claim).)*
 - *(Superseded by D6e.)* **Witnesses** (`WorkshopNamedSessionLockFence.test.ts`, an injected
   clock and held promises), with D6d's two added: the retired owner's
   delayed cleanup, and a reader during recovery. First: writer A takes the lock, stages and claims, then

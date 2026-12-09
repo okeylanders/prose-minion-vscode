@@ -179,6 +179,69 @@ describe('GesturePlaygroundService.generateMenu', () => {
     expect(value.truncated).toBe(false);
   });
 
+  it('runs the menu-only prompt and decodes its worked example with the production codec', async () => {
+    const promptPath = 'gesture-dictionary/03-menu-only.md';
+    const prompt = fs.readFileSync(path.resolve(
+      process.cwd(), 'packages/core/resources/system-prompts', promptPath
+    ), 'utf8');
+    const bounds = PROMPT_BUDGETS.workshopWidgets;
+    expect(prompt).toContain(`Make ${bounds.gestureMenuGroupsMinimum}–${bounds.gestureMenuGroups} groups`);
+    expect(prompt).toContain(`array of ${bounds.gestureOptionsPerGroupMinimum}–${bounds.gestureGeneratedOptionsPerGroup} distinct strings`);
+    expect(prompt).toContain(`at most ${bounds.gestureOptionCharacters} characters`);
+    const example = prompt.match(/```text\n([\s\S]*?)\n```/);
+    if (!example) { throw new Error('Menu-only prompt is missing its framed example'); }
+    const { service, runInitial, promptLoader, capture } = build('display footer', { rawContent: example[1] });
+    const result = completed(await service.generateMenu({ ...request, writeDictionaryFirst: false }));
+
+    expect((promptLoader as { loadPrompts: jest.Mock }).loadPrompts).toHaveBeenCalledWith([promptPath]);
+    expect(runInitial).toHaveBeenCalledTimes(1);
+    const call = runInitial.mock.calls[0][0];
+    expect(call.userMessage).toContain('Return only the framed alternatives menu.');
+    expect(call.userMessage).toContain(request.targetPhrase);
+    expect(call.options.maxTokens).toBe(bounds.gestureMenuOnlyOutputTokens);
+    expect(bounds.gestureMenuOnlyOutputTokens).toBeLessThan(bounds.gestureOutputTokens);
+    expect(result.dictionaryMarkdown).toBe('');
+    expect(result.menu?.map(group => group.heading)).toEqual([
+      'A foot on the step', 'Give the ticket a job', 'Let the suitcase go first', 'Make him wait'
+    ]);
+    expect(result.menuError).toBeUndefined();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['dictionary', framed('PRIVATE_RESPONSE')],
+    ['truncated menu', menuOnly('{"PRIVATE_RESPONSE":')],
+    ['trailing prose', menuOnly() + '\nPRIVATE_RESPONSE'],
+    ['invalid group shape', menuOnly(JSON.stringify({ version: 1, groups: ['PRIVATE_RESPONSE'] }))]
+  ])('rejects a menu-only %s as a single failed call without exposing the response', async (_reason, content) => {
+    const { service, runInitial, appendLine, capture, present } = build(content);
+    const pending = service.generateMenu({ ...request, writeDictionaryFirst: false });
+    await expect(pending).rejects.toThrow('unusable alternatives menu');
+    await expect(pending).rejects.not.toThrow('PRIVATE_RESPONSE');
+    expect(runInitial).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(expect.objectContaining({
+      rawResponse: content, contract: expect.objectContaining({ id: 'gesture-playground-menu-v1' })
+    }));
+    expect(present).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(appendLine.mock.calls)).not.toMatch(/PRIVATE_RESPONSE|rejected\.response\.txt/);
+  });
+
+  it('refuses an invalid generation preference before dispatch', async () => {
+    const { service, runInitial } = build(framed());
+    await expect(service.generateMenu({ ...request, writeDictionaryFirst: 'false' as never }))
+      .rejects.toThrow('Choose whether to write');
+    expect(runInitial).not.toHaveBeenCalled();
+  });
+
+  it('accepts a complete alternatives-only menu at the cutoff and diagnoses an incomplete one', async () => {
+    const input = { ...request, writeDictionaryFirst: false };
+    const good = build(menuOnly(), { finishReason: 'length' });
+    expect(completed(await good.service.generateMenu(input))).toMatchObject({ menu: groups, dictionaryMarkdown: '', truncated: true });
+    const incomplete = build(MENU_START, { finishReason: 'length' });
+    await expect(incomplete.service.generateMenu(input)).rejects.toThrow('8,000-token output ceiling');
+  });
+
   it('parses raw provider output before any visible-content footer or normalization', async () => {
     const visibleContent = `${dictionaryOnly()}\n\n⚠️ Response truncated. Increase Max Tokens in settings.`;
     const { service } = build(visibleContent, { rawContent: framed() });
@@ -465,7 +528,7 @@ describe('GesturePlaygroundService.generateMenu', () => {
     expect(value.menuError).toMatch(/alternatives menu was unusable/i);
   });
 
-  it('logs only bounded previews when JSON parsing fails', async () => {
+  it('logs only the rejected scope and length while retaining the paid response for the writer', async () => {
     const malformed = framed(dictionaryMarkdown, [
       '{',
       '  "version": 1,',
@@ -480,13 +543,9 @@ describe('GesturePlaygroundService.generateMenu', () => {
     const result = await service.generateMenu(request);
 
     expect(completed(result).menu).toBeUndefined();
-    expect(appendLine).not.toHaveBeenCalledWith(malformed);
-    expect(appendLine).toHaveBeenCalledWith(expect.stringContaining(
-      '[GesturePlaygroundService] Rejected response preview (first 200 characters):'
-    ));
-    expect(appendLine).toHaveBeenCalledWith(expect.stringContaining(
-      '[GesturePlaygroundService] Rejected response preview (last 200 characters):'
-    ));
+    expect(appendLine.mock.calls).toEqual([[
+      `[GesturePlaygroundService] Rejected alternatives menu (${malformed.length} characters)`
+    ]]);
     expect(capture).toHaveBeenCalledWith(expect.objectContaining({
       toolName: 'gesture-playground',
       rawResponse: malformed,
@@ -574,6 +633,18 @@ describe('GesturePlaygroundService.generateMenu', () => {
       cancelled: false,
       additions
     }));
+  });
+
+  it.each([undefined, ''])('extends an alternatives-only menu with no dictionary in the provider input (%j)', async dictionary => {
+    const additions = groups.map(group => ({ ...group, options: group.options.map(option => `Another ${option}`) }));
+    const { service, runInitial } = build(menuOnly(JSON.stringify({ version: 1, groups: additions })));
+
+    await expect(service.generateMore({ ...request, menu: groups, dictionaryMarkdown: dictionary }))
+      .resolves.toMatchObject({ cancelled: false, additions });
+    const call = runInitial.mock.calls[0][0];
+    expect(call.userMessage).not.toContain('Current Gesture Dictionary');
+    expect(call.userMessage).toContain(JSON.stringify({ version: 1, groups }));
+    expect(call.options.maxTokens).toBe(PROMPT_BUDGETS.workshopWidgets.gestureMoreOutputTokens);
   });
 
   it('keeps a valid additional menu even when the provider reports the output ceiling', async () => {

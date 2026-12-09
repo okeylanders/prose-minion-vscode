@@ -11,6 +11,8 @@ import { LoadingIndicator } from '../shared/LoadingIndicator';
 import { WordCounter } from '../shared/WordCounter';
 import { StreamingContent } from '../shared/StreamingContent';
 import { Icon } from '../shared/Icon';
+import { ProjectResourcePickerModal } from '@components/fulltab/ProjectResourcePickerModal';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopLauncher } from './WorkshopLauncher';
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from '../../hooks/domain/useWorkshopSessions';
 import { AllToolsModal } from './AllToolsModal';
@@ -33,6 +35,10 @@ interface AnalysisTabProps {
   recentSessions: RecentWorkshopSessions;
   unsavedSessions: UnsavedWorkshopSessions;
   onManageUnsavedSessions: () => void;
+  /** A run another tab started (the Cadence tab's Scansion Report), recorded for Copy and Save. */
+  externalSubmission?: { toolName: string; excerpt: string; context: string; relativePath?: string; external: true };
+  /** This tab started a run of its own, so an external submission no longer describes the result. */
+  onOwnSubmission?: () => void;
 }
 
 export const AnalysisTab = React.memo<AnalysisTabProps>(({
@@ -44,9 +50,15 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   settings,
   recentSessions,
   unsavedSessions,
-  onManageUnsavedSessions
+  onManageUnsavedSessions,
+  externalSubmission,
+  onOwnSubmission
 }) => {
-  const [text, setText] = React.useState(selection.selectedText);
+  const { selectedText: text, excerptSource, sourceChoices } = selection;
+  const picker = selection.filePicker;
+  const closeFilePicker = picker?.close;
+  const invalidateFileRead = picker?.invalidateRead;
+  React.useEffect(() => () => { closeFilePicker?.(); invalidateFileRead?.(); }, [closeFilePicker, invalidateFileRead]);
   const [showContextPreview, setShowContextPreview] = React.useState(false);
   const [contextFlash, setContextFlash] = React.useState(false);
   const [showAllTools, setShowAllTools] = React.useState(false);
@@ -62,38 +74,14 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     wasStreamingRef.current = context.isStreaming;
   }, [context.isStreaming, context.loading]);
 
-  // Sync local text state from selection
-  const syncTextFromSelection = React.useCallback(() => {
-    setText(selection.selectedText);
-  }, [selection.selectedText]);
-
+  const { submission, setSubmission } = analysis;
   React.useEffect(() => {
-    syncTextFromSelection();
-  }, [syncTextFromSelection]);
-
-  const sourceReference = React.useMemo(() => {
-    if (selection.selectedRelativePath && selection.selectedRelativePath.trim().length > 0) {
-      return selection.selectedRelativePath;
-    }
-
-    if (selection.selectedSourceUri && selection.selectedSourceUri.trim().length > 0) {
-      return selection.selectedSourceUri;
-    }
-
-    return undefined;
-  }, [selection.selectedRelativePath, selection.selectedSourceUri]);
-
-  const lastSubmissionRef = React.useRef<{
-    toolName: string;
-    excerpt: string;
-    context: string;
-    sourceUri?: string;
-    relativePath?: string;
-  } | null>(null);
+    if (externalSubmission) { setSubmission(externalSubmission); }
+  }, [externalSubmission, setSubmission]);
 
   const canCopyAnalysis = Boolean(analysis.result && analysis.result.trim().length > 0);
   const canSaveAnalysis = Boolean(
-    analysis.result && analysis.result.trim().length > 0 && (analysis.toolName || lastSubmissionRef.current?.toolName)
+    analysis.result && analysis.result.trim().length > 0 && (analysis.toolName || submission?.toolName)
   );
 
   const handleAnalyzeDialogue = (focus: DialogueFocus = 'both') => {
@@ -102,14 +90,14 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
-    lastSubmissionRef.current = {
+    setSubmission({
       toolName: 'dialogue_analysis',
       excerpt: text,
       context: context.contextText,
-      sourceUri: selection.selectedSourceUri,
-      relativePath: selection.selectedRelativePath
-    };
+      excerptSource
+    });
 
     vscode.postMessage({
       type: MessageType.ANALYZE_DIALOGUE,
@@ -117,7 +105,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       payload: {
         text,
         contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        sourceFileUri: sourceReference,
+        excerptSource,
         focus
       },
       timestamp: Date.now()
@@ -130,14 +118,14 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
-    lastSubmissionRef.current = {
+    setSubmission({
       toolName: `writing_tools_${focus}`,
       excerpt: text,
       context: context.contextText,
-      sourceUri: selection.selectedSourceUri,
-      relativePath: selection.selectedRelativePath
-    };
+      excerptSource
+    });
 
     vscode.postMessage({
       type: MessageType.ANALYZE_WRITING_TOOLS,
@@ -145,7 +133,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       payload: {
         text,
         contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        sourceFileUri: sourceReference,
+        excerptSource,
         focus
       },
       timestamp: Date.now()
@@ -158,14 +146,14 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     }
 
     analysis.setLoading(true);
+    onOwnSubmission?.();
 
-    lastSubmissionRef.current = {
+    setSubmission({
       toolName: 'prose_analysis',
       excerpt: text,
       context: context.contextText,
-      sourceUri: selection.selectedSourceUri,
-      relativePath: selection.selectedRelativePath
-    };
+      excerptSource
+    });
 
     vscode.postMessage({
       type: MessageType.ANALYZE_PROSE,
@@ -173,7 +161,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       payload: {
         text,
         contextText: context.contextText && context.contextText.trim().length > 0 ? context.contextText : undefined,
-        sourceFileUri: sourceReference
+        excerptSource
       },
       timestamp: Date.now()
     });
@@ -205,7 +193,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     context.requestContext({
       excerpt: text,
       existingContext: context.contextText,
-      sourceFileUri: sourceReference
+      excerptSource
     });
   };
 
@@ -217,26 +205,17 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
     selection.requestSelection('assistant_context');
   }, [selection]);
 
-  /**
-   * Handle native Ctrl/Cmd+V paste in excerpt textarea.
-   * Requests the current editor selection and compares with pasted text.
-   * If they match, applies source metadata; otherwise clears it.
-   */
+  // Native paste replaces only the selected range. Verify the complete resulting
+  // excerpt, so inserting a fragment from another file cannot claim its source.
   const handleExcerptNativePaste = React.useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedText = e.clipboardData.getData('text');
-
-    // Validate and sanitize clipboard content
-    const MAX_EXCERPT_LENGTH = 100000; // 100KB reasonable limit
-    if (!pastedText?.trim()) return;
-
-    const sanitizedText = pastedText.trim().slice(0, MAX_EXCERPT_LENGTH);
-    if (pastedText.length > MAX_EXCERPT_LENGTH) {
-      console.warn(`[AnalysisTab] Pasted text truncated from ${pastedText.length} to ${MAX_EXCERPT_LENGTH} chars`);
+    const { value, selectionStart, selectionEnd } = e.currentTarget;
+    const pastedText = e.clipboardData.getData('text').replace(/\r\n?/g, '\n');
+    const completeExcerpt = value.slice(0, selectionStart) + pastedText + value.slice(selectionEnd);
+    if (!pastedText.trim() || completeExcerpt.length > PROMPT_BUDGETS.assistantExcerptFind.excerptCharacters) {
+      selection.clearExcerptSource();
+      return;
     }
-
-    // Request current editor selection for verification
-    // The response handler will compare and apply source if match
-    selection.requestSelectionVerify(sanitizedText);
+    selection.requestSelectionVerify(completeExcerpt);
   }, [selection]);
 
   const handleCancelAnalysisStreaming = React.useCallback(() => {
@@ -258,7 +237,6 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    const submission = lastSubmissionRef.current;
     const clipboardPayload = [
       '# Excerpt',
       '',
@@ -289,7 +267,6 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
       return;
     }
 
-    const submission = lastSubmissionRef.current;
 
     vscode.postMessage({
       type: MessageType.SAVE_RESULT,
@@ -300,8 +277,9 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
         metadata: {
           excerpt: submission?.excerpt ?? text,
           context: submission?.context ?? context.contextText,
-          sourceFileUri: submission?.sourceUri ?? selection.selectedSourceUri,
-          relativePath: submission?.relativePath ?? selection.selectedRelativePath,
+          // A report on a measured passage records that passage's source, or none.
+          sourceFileUri: submission?.excerptSource?.uri,
+          relativePath: submission?.excerptSource?.displayPath ?? submission?.relativePath,
           timestamp: Date.now()
         }
       },
@@ -335,29 +313,57 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
           <label className="text-sm font-medium">
             Excerpt For Assistance &amp; Analysis
           </label>
-          <button
-            className="icon-button"
-            onClick={handlePasteExcerpt}
-            title="Paste excerpt from selection"
-            aria-label="Paste excerpt"
-          >
-            <Icon name="clipboard" size={16} />
-          </button>
+          <div className="input-header-actions">
+            <button type="button" className="btn btn-secondary choose-excerpt-file" aria-label="Choose a file for the excerpt"
+              title="Choose a file for the excerpt" onClick={() => picker.open()}>Choose file</button>
+            <button
+              className="icon-button"
+              onClick={handlePasteExcerpt}
+              title="Paste excerpt from selection"
+              aria-label="Paste excerpt"
+            >
+              <Icon name="clipboard" size={16} />
+            </button>
+          </div>
         </div>
-        {selection.selectedRelativePath && (
-          <div className="excerpt-meta">Source: {selection.selectedRelativePath}</div>
+        {picker?.isOpen && <div className="assistant-file-picker">
+          <ProjectResourcePickerModal open selection="single" closeLabel="Close project picker"
+            copy={{eyebrow: 'Choose an excerpt', description: 'Use a whole text file as the Assistant excerpt.',
+              exploreNote: 'opens the workspace file dialog'}}
+            pickHint="Choose a file for the excerpt" catalog={picker.catalog} catalogUnreadable={picker.unreadable}
+            searchResults={picker.results} onSearch={picker.search} onClearSearch={picker.clearSearch}
+            onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
+        </div>}
+        {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
+        {excerptSource && (
+          <div className="excerpt-meta assistant-excerpt-source">
+            <span>Source: {excerptSource.displayPath}{excerptSource.startLine !== undefined && (
+              excerptSource.endLine !== undefined && excerptSource.endLine !== excerptSource.startLine
+                ? ` · lines ${excerptSource.startLine}–${excerptSource.endLine}`
+                : ` · line ${excerptSource.startLine}`
+            )}{selection.sourceFound && ' · found'}</span>
+            <button type="button" className="icon-button" aria-label="Clear excerpt source"
+              title="Clear excerpt source" onClick={selection.clearExcerptSource}>×</button>
+          </div>
         )}
+        {selection.findingSource && <div className="excerpt-meta assistant-excerpt-source">
+          <span role="status">Finding source…</span>
+          <button type="button" className="icon-button" aria-label="Cancel source search" onClick={selection.clearExcerptSource}>×</button>
+        </div>}
+        {sourceChoices && <details className="excerpt-meta assistant-excerpt-choices" key={sourceChoices.requestId}>
+          <summary>Found in {sourceChoices.totalPlaces} {sourceChoices.totalPlaces === 1 ? 'place' : 'places'} · Choose…</summary>
+          <ul>{sourceChoices.places.map((place, index) => <li key={index}>
+            <button type="button" onClick={() => selection.chooseFoundSource(place)}>
+              {place.displayPath} · {place.startLine === place.endLine ? `line ${place.startLine}` : `lines ${place.startLine}–${place.endLine}`}
+            </button>
+          </li>)}</ul>
+          {sourceChoices.totalPlaces > sourceChoices.places.length && <p>and {sourceChoices.totalPlaces - sourceChoices.places.length} more</p>}
+          <button type="button" onClick={() => selection.chooseFoundSource()}>None</button>
+        </details>}
         <textarea
           className="w-full h-32 resize-none"
           value={text}
-          onChange={(e) => {
-            const val = e.target.value;
-            setText(val);
-            if (!val.trim()) {
-              selection.setSelectedSourceUri('');
-              selection.setSelectedRelativePath('');
-            }
-          }}
+          onChange={e => selection.setSelectedText(e.target.value)}
           onPaste={handleExcerptNativePaste}
           placeholder="Select text in your editor or paste text here..."
         />

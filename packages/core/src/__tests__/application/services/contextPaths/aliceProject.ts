@@ -6,7 +6,7 @@
  */
 import * as path from 'path';
 import { FileType, type FileStat, type FileSystem, type LogSink, type SettingsLevel, type SettingsStore, type Workspace } from '@/platform';
-import { createFakeFileSystem, createFakeWorkspace } from '../../../mocks/platform';
+import { createFakeFileSystem, createFakeSettings, createFakeWorkspace } from '../../../mocks/platform';
 
 /** `**`, `*` and `?`, as VS Code's glob reads them for these tests. */
 export function globToRegExp(glob: string): RegExp {
@@ -60,6 +60,7 @@ export function aliceProject(options: AliceProjectOptions): AliceProject {
   const levels: Record<string, SettingsLevel> = { ...(options.levels ?? {}) };
   const writes: Array<[string, unknown]> = [];
   const settings = {
+    ...createFakeSettings(),
     values,
     writes,
     get: ((_section: string, key: string, fallback?: unknown) => (key in values ? values[key] : fallback)) as SettingsStore['get'],

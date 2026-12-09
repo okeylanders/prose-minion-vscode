@@ -402,7 +402,7 @@ describe('the memory.* codec', () => {
     [call('memory.read', '<memory>mem-7f3c2a0000000000</memory>'), { kind: 'invalid', reason: 'oversized-input', field: 'memory', operation: 'memory.read' }],
     [call('memory.read', '<memory>mem-zzzzzz</memory>'), { kind: 'invalid', reason: 'invalid-memory-id', field: 'memory', operation: 'memory.read' }],
     [call('memory.read', '<session>a</session>'), { kind: 'invalid', reason: 'unexpected-field', field: 'session', operation: 'memory.read' }],
-    [call('memory.save', '<title>a</title>'), { kind: 'invalid', reason: 'unknown-capability' }]
+    [call('memory.save', '<title>a</title>'), { kind: 'invalid', reason: 'unknown-capability', operation: 'memory.save' }]
   ])('%s', (xml, expected) => {
     expect(codec.inspect(xml)).toEqual(expected);
   });

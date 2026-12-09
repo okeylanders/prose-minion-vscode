@@ -26,7 +26,8 @@ const unusedRecall: WorkshopTranscriptRecallPort = {
   search: () => Promise.reject(new Error('recall is not under test here')),
   read: () => Promise.reject(new Error('recall is not under test here')),
   todos: () => Promise.reject(new Error('recall is not under test here')),
-  bookmarks: () => Promise.reject(new Error('recall is not under test here'))
+  bookmarks: () => Promise.reject(new Error('recall is not under test here')),
+  reactions: () => Promise.reject(new Error('recall is not under test here'))
 };
 
 const ANALYSIS_REQUEST = {

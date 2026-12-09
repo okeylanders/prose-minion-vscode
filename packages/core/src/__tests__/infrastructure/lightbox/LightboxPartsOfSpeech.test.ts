@@ -21,7 +21,7 @@ import { ALICE_OPENING_CURLY } from '@/__tests__/infrastructure/lightbox/lightbo
 
 async function boardOf(text: string): Promise<LightboxBoard> {
   const service = new LightboxService(
-    new ProseStatsService(createFakeFileSystem(), createFakeWorkspace()),
+    new ProseStatsService(),
     new WordFrequencyService({} as ToolOptionsProvider),
     new StyleFlagsService(),
     { enrichWithStandards: async (stats: object) => stats }

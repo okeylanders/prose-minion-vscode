@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
 import { WorkshopTurnTime } from './WorkshopTurnTime';
@@ -20,6 +21,7 @@ import type { WorkshopMessageAttachmentSnapshot } from '@messages';
 import type { WorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import * as React from 'react';
 import { Icon, type IconName } from '@components/shared/Icon';
+import { WorkshopTrailerWarning, type WorkshopTrailerWarningControls } from './trailerWarning/WorkshopTrailerWarning';
 import { MarkdownRenderer } from '@components/shared/MarkdownRenderer';
 import {
   WorkshopPersonaId,
@@ -41,6 +43,7 @@ import { WorkshopTodoReceipt, type WorkshopTodoReceiptControls } from './todos/W
 import { WorkshopLocationsProposalCard, type WorkshopLocationsProposalControls } from './locations/WorkshopLocationsProposalCard';
 import { WorkshopPaidSearchCard, WorkshopPassageSearchResultsLine, type WorkshopPassageSearchControls } from './passageSearch/WorkshopPassageSearchCard';
 import { WorkshopTurnFoot } from './editOffers/WorkshopTurnFoot';
+import type { WorkshopSavedSessionOpenControls } from './editOffers/WorkshopSavedSessionChip';
 import type { WorkshopEditOfferControls } from './editOffers/WorkshopEditOfferChip';
 import { WorkshopEditOfferAnswerLine, WorkshopEditOfferRequestLine } from './editOffers/WorkshopEditOfferLines';
 import type { WorkshopFileEditControls } from './fileEdits/WorkshopFileEditCard';
@@ -129,10 +132,17 @@ interface WorkshopTurnBubbleProps {
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
   onHighlightAction?: WorkshopHighlightAction;
+  roomSearchNavigation?: WorkshopRoomSearchNavigation;
+  /** A persona's saved-session link (ADR 2026-12-04 D13). */
+  savedSessionOpen?: WorkshopSavedSessionOpenControls;
   /** The reaction corner: its cluster and the "Add reaction" palette (ADR 2026-11-07 D8). */
   reactions?: WorkshopReactionControls;
   /** The footer's edit-offer chips, and the press's and answer's lines (ADR 2026-11-10 U1–U4). */
   editOffers?: WorkshopEditOfferControls;
+  /** The warning under a reply whose trailers were dropped, and its Dismiss (ADR 2026-12-04 D1, D2). */
+  trailerWarning?: WorkshopTrailerWarningControls;
+  /** Trailer-only Try again answers drawn in this bubble, oldest first (ADR 2026-12-04 D6). */
+  mergedRetries?: readonly WorkshopTurn[];
 }
 
 /**
@@ -169,7 +179,7 @@ const WorkshopRewindAction: React.FC<{
 };
 
 /**
- * The bubble's Branch action (ADR 2026-09-30 §7): a new saved session from
+ * The bubble's Branch action (ADR 2026-09-30 §7): an unsaved tab from
  * this point, leaving this one as it is. A writer message's branch is an edit
  * there, as its rewind is here. A disabled action carries the reason.
  */
@@ -183,10 +193,10 @@ const WorkshopBranchAction: React.FC<{
     ? pausedReason
     : workshopRewindUnavailableReason(branchability.reason, 'branch');
   const hint = turn.role !== 'user'
-    ? 'Start a new session that ends with this reply; this one stays as it is'
+    ? 'Open an unsaved tab ending with this reply'
     : turn.widgetCommit
-      ? 'Start a new session from just before this message; its widget reopens there'
-      : 'Start a new session from just before this message; its text returns to the composer there';
+      ? 'Open an unsaved tab before this message and edit its widget there'
+      : 'Open an unsaved tab before this message and edit its text there';
   return (
     <button
       type="button"
@@ -319,6 +329,8 @@ const capabilityTruncationNote = (operation: WorkshopCapabilityOperation | undef
       return 'Result was bounded by the file-history limits';
     case 'locations':
       return 'Result was bounded by the context-path limits';
+    case 'measure':
+      return 'The measurement had more rows than this result could show';
     case 'problems':
       return 'The file had more problems than this read could show';
     case 'dictionary':
@@ -394,6 +406,8 @@ export const workshopPrivateThreadLabel = (instrument: string): string => `Priva
 
 export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(({
   turn,
+  roomSearchNavigation,
+  savedSessionOpen,
   writerName,
   quickActionToolId,
   quickActionsDisabled = false,
@@ -421,7 +435,9 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   memory,
   fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, onHighlightAction,
   reactions,
-  editOffers
+  editOffers,
+  trailerWarning,
+  mergedRetries
 }) => {
   const memoryAction = workshopSaveToMemoryAction(turn, memory);
   const modelText = workshopTurnModelLabel(turn.model, modelLabel);
@@ -568,6 +584,10 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
     if (turn.editOfferRequest) {
       return <WorkshopEditOfferRequestLine turn={turn} request={turn.editOfferRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
     }
+    if (turn.trailerRetryRequest) {
+      // A Try again whose answer has prose (ADR 2026-12-04 D6): the design's request line, "That reply ↑".
+      return <WorkshopEditOfferRequestLine turn={turn} request={turn.trailerRetryRequest} identity={turnIdentity} onGoToTurn={editOffers?.onGoToTurn} />;
+    }
     if (turn.passageSearchResults || turn.categorySearchResults) {
       return <WorkshopPassageSearchResultsLine turn={turn} identity={turnIdentity} />;
     }
@@ -688,7 +708,9 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
               {capabilityMetadata.map((row) => <li key={row}>{row}</li>)}
             </ul>
           )}
-          <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+          {turn.capability.operation === 'transcript.search'
+            ? <WorkshopRoomSearchResults turn={turn} navigation={roomSearchNavigation} />
+            : <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />}
         </details>
       ) : parsedVariations ? (
         <div className="pm-ws-turn-body">
@@ -726,7 +748,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       ) : turn.editOfferAnswer ? (
         <WorkshopEditOfferAnswerLine turn={turn} answer={turn.editOfferAnswer} onGoToTurn={editOffers?.onGoToTurn} />
       ) : (
-        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body" />
+        <MarkdownRenderer content={turn.content} className="pm-ws-turn-body pm-ws-find-markdown" />
       )}
     </>
   );
@@ -806,6 +828,17 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
+      {/* A trailer-only Try again's cards land in the reply that asked for them (ADR 2026-12-04 D6); each stays its own turn's. */}
+      {mergedRetries?.map((answer) => (
+        // Focus lands here, on the cards, not their Run (the design's frame 4).
+        <div key={answer.id} className="pm-ws-retry-answer" data-pm-retry-answer={answer.id} tabIndex={-1}>
+          {memory && <WorkshopTurnMemoryCards turn={answer} controls={memory} />}
+          {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} />}
+          {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
+          {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
+          {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}
+        </div>
+      ))}
       <div className="pm-ws-turn-actions">
         <button type="button" aria-label={split ? 'Copy whole reply' : undefined} onClick={() => onCopy(turn.content, turn)}>
           <Icon name="copy" size={13} /> Copy
@@ -824,6 +857,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
         {branchAction}
       </div>
       <WorkshopTurnFoot
+        roomSearchNavigation={roomSearchNavigation}
+        savedSessionOpen={savedSessionOpen}
         onHighlightAction={onHighlightAction}
         turn={turn}
         offers={editOffers}
@@ -863,7 +898,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           renderPart={(content, index) => (
             <>
               {index === 0 && replyHead}
-              <MarkdownRenderer content={content} className="pm-ws-turn-body" />
+              <MarkdownRenderer content={content} className="pm-ws-turn-body pm-ws-find-markdown" />
               {reactions && <WorkshopTurnReactionCorner turn={turn} controls={reactions} part={index} />}
               {index === parts.length - 1 && replyFoot}
             </>
@@ -877,6 +912,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {replyFoot}
         </div>
       )}
+      {turn.trailerWarning && <WorkshopTrailerWarning turn={turn} view={turn.trailerWarning} controls={trailerWarning} warnedTurnId={mergedRetries?.at(-1)?.id} />}
       {quickActionToolId && (
         <WorkshopQuickActionBar
           toolId={quickActionToolId}

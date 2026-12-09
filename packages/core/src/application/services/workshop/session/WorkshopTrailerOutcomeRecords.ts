@@ -21,6 +21,7 @@
  */
 
 import {
+  WORKSHOP_GO_TO_DROP_REASONS,
   WORKSHOP_HIGHLIGHT_FRAME_REASONS,
   WORKSHOP_HIGHLIGHT_PLACE_REASONS,
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
@@ -50,10 +51,21 @@ export function assertWorkshopTrailerOutcomesShape(
   if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')) {
     shapeError(path, 'a record on a persona reply');
   }
-  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights']);
+  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights', 'goTo']);
   if (outcomes.memory === undefined && outcomes.fileEdits === undefined && outcomes.todos === undefined
-    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined) {
-    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch and highlights');
+    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined && outcomes.goTo === undefined) {
+    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, highlights and goTo');
+  }
+  if (outcomes.goTo !== undefined) {
+    const at = `${path}.goTo`;
+    const side = exactObject(outcomes.goTo, at, ['kept', 'dropped'], ['saved']);
+    if (side.saved !== undefined && side.saved !== true) {
+      shapeError(`${at}.saved`, 'true when present');
+    }
+    const kept = countAt(side.kept, `${at}.kept`, 0);
+    if (kept > 1 || kept + droppedAt(side.dropped, `${at}.dropped`, WORKSHOP_GO_TO_DROP_REASONS) === 0) {
+      shapeError(at, 'at most one kept link and at least one counted frame');
+    }
   }
   if (outcomes.highlights !== undefined) {
     const at = `${path}.highlights`;
@@ -157,6 +169,8 @@ function droppedAt(value: unknown, path: string, reasons: readonly string[]): nu
 /** A defensive copy of one record. */
 export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerOutcomes {
   return {
+    ...(outcomes.goTo ? { goTo: { kept: outcomes.goTo.kept, dropped: outcomes.goTo.dropped.map(drop => ({ ...drop })),
+      ...(outcomes.goTo.saved ? { saved: true as const } : {}) } } : {}),
     ...(outcomes.highlights ? { highlights: { ...outcomes.highlights,
       dropped: outcomes.highlights.dropped.map((drop) => ({ ...drop })),
       rejected: outcomes.highlights.rejected.map((drop) => ({ ...drop })) } } : {}),
@@ -189,4 +203,21 @@ export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes):
       ? { passageSearch: { cards: outcomes.passageSearch.cards, dropped: outcomes.passageSearch.dropped.map((drop) => ({ ...drop })) } }
       : {})
   };
+}
+
+/**
+ * `trailerWarningDismissed` (ADR 2026-12-04 D2): the writer dismissed the
+ * reply's warning. Optional, additive and exact: `true`, on a host or guest
+ * reply that holds `trailerOutcomes`, and nowhere else. No `schemaVersion`
+ * bump (ADR 2026-07-30); an older build's strict reader refuses the key.
+ */
+export function assertWorkshopTrailerWarningDismissedShape(
+  value: unknown,
+  path: string,
+  turn: { readonly role?: unknown; readonly participant?: unknown; readonly trailerOutcomes?: unknown }
+): void {
+  if (value !== true || turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+    || turn.trailerOutcomes === undefined) {
+    shapeError(path, 'true, on a persona reply that holds trailer outcomes');
+  }
 }

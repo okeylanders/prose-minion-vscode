@@ -202,7 +202,14 @@ export interface AgentCapability<
   handleInvalidRequest?(rejection: Rejection): readonly CapabilityArtifact[];
   /** Optional visible provenance when a valid request exceeds the round cap. */
   handleCapabilityLimit?(request: Request): readonly CapabilityArtifact[];
-  invalidRequestInstruction(rejection: Rejection): string;
+  /**
+   * The words of a correction turn. May be awaited (ADR 2026-12-04 D9): the
+   * engine asks for them only after it has counted the correction against
+   * `maxCorrectionTurns`, and checks cancellation after the wait. The
+   * capability bounds its own wait; the engine knows nothing of what it
+   * asks.
+   */
+  invalidRequestInstruction(rejection: Rejection): string | Promise<string>;
   limitInstruction(): string;
 }
 
@@ -232,6 +239,9 @@ export type AgentFinalReplyCheck = (
 ) => string | typeof AGENT_FINAL_REPLY_REFUSED | undefined;
 
 export interface AgentRunOptions {
+  /** Called just before each provider request with its actual tier. A fallback asks separately
+   * for Standard; returning false prevents that attempt from reaching the provider. */
+  readonly admitProviderRequest?: (serviceTier?: ModelServiceTier) => boolean;
   /** The initiating room receives capability progress throughout this run. */
   readonly onCapabilityStatus?: (message: string, tickerMessage?: string) => void;
   readonly temperature?: number;

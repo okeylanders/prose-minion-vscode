@@ -4,6 +4,13 @@ const { compilerOptions } = require('./tsconfig.base.json');
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'ts-jest',
+  // The small pronunciation fallback ships as ESM. Exercise its real JS in CommonJS Jest.
+  transform: {
+    [String.raw`[/\\]node_modules[/\\]syllable[/\\][^/\\]+\.js$`]: ['ts-jest', {
+      tsconfig: { allowJs: true, module: 'commonjs', esModuleInterop: true, target: 'ES2020' },
+    }],
+  },
+  transformIgnorePatterns: ['/node_modules/(?!syllable/)', '\\.pnp\\.[^\\/]+$'],
   // Default env is node; the 8 hook tests that need a DOM opt in per-file via a
   // `/** @jest-environment jsdom */` docblock (PR #60 review #8).
   testEnvironment: 'node',
@@ -42,7 +49,7 @@ module.exports = {
     // Pinned Context Slice 3's and Persona File Edits Slice 4b's stylesheets,
     // imported by WorkshopApp: stubbed here rather than with a jest.mock in
     // every test that renders the app, so the Workshop's tests run unchanged.
-    'styles/workshop/(?:pinnedContext|fileEdits|reactions|editOffers|contextBreakdown|todoReceipt)\\.css$': '<rootDir>/packages/core/src/__tests__/mocks/styleStub.ts',
+    'styles/workshop/(?:pinnedContext|fileEdits|reactions|editOffers|contextBreakdown|todoReceipt|todoBrowser|savedScreens|trailerWarning)\\.css$': '<rootDir>/packages/core/src/__tests__/mocks/styleStub.ts',
   },
   collectCoverageFrom: [
     'packages/core/src/**/*.{ts,tsx}',

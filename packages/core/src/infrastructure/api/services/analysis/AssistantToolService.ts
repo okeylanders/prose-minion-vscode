@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
 import { ListenerSet } from '@/utils/ListenerSet';
@@ -89,6 +90,7 @@ import type { WorkshopContextTallyRecorder } from '@services/analysis/WorkshopCo
 import { WorkshopConversationMeasure, WorkshopSystemPromptMeasures } from '@services/analysis/WorkshopSystemPromptMeasures';
 import { sanitizeWorkshopReplyForRetention } from '@/utils/workshopReplyControls';
 import type { OpenRouterWebSearchTool } from '@providers/OpenRouterClient';
+import type { ScansionReports } from '@services/analysis/scansion/ScansionReports';
 
 /**
  * Options for streaming analysis operations
@@ -106,6 +108,8 @@ export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'service
    * continue via continueConversation(); single-shot callers omit this.
    */
   retainConversation?: boolean;
+  /** Workshop's visible resource provenance, inserted before Scansion's measured tail. */
+  scansionDeliveredContext?: (delivery: Pick<AnalysisResult, 'requestedResources' | 'usedGuides'>) => string | undefined;
   /** Per-turn Workshop host capability; absent for retained tool sidecars. */
   capability?: AnyAgentCapability;
   /**
@@ -266,6 +270,7 @@ export class AssistantToolService {
   private workshopProjectMemoryGrammar: () => boolean = () => false;
   /** Whether persona prompts teach the file-edit trailer now (ADR 2026-11-05 D9); off until bound. */
   private workshopFileEditsGrammar: () => boolean = () => false;
+  private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
@@ -301,10 +306,17 @@ export class AssistantToolService {
 
   /** Reuse provider resources while binding prompt settings and progress to a single room. */
   forWorkshopRoom(): AssistantToolService {
-    return new AssistantToolService(
+    const room = new AssistantToolService(
       this.aiResourceManager, this.resourceLoader, this.toolOptions,
       this.workshopWidgetRecommendationInstruction, this.outputChannel, 'room'
     );
+    room.scansionReports = this.scansionReports;
+    return room;
+  }
+
+  /** Bind the Scansion tool's host side (the measure-first step); called once, in `extension.ts`. Room facades share it. */
+  setScansionReports(reports: ScansionReports): void {
+    this.scansionReports = reports;
   }
 
   /** Room-owned guard before a retained persona prompt goes back to the provider. */
@@ -404,7 +416,7 @@ export class AssistantToolService {
    *
    * @param text - Dialogue text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Dialogue focus: 'dialogue', 'microbeats', or 'both' (default)
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -412,7 +424,7 @@ export class AssistantToolService {
   async analyzeDialogue(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus?: DialogueFocus,
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
@@ -437,7 +449,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,
@@ -489,7 +501,7 @@ export class AssistantToolService {
    *
    * @param text - Text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param focus - Writing tools focus: 'cliche', 'continuity', 'style', or 'editor'
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
@@ -497,10 +509,20 @@ export class AssistantToolService {
   async analyzeWritingTools(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     focus: WritingToolsFocus = 'editor',
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
+    // Scansion is measured before anything is sent: no measurement, no model call.
+    const scansion = focus === 'scansion'
+      ? await this.scansionReports?.prepare(text, streamingOptions?.signal,
+        excerptSource?.lineLayoutVerified === false ? undefined : excerptSource?.startLine)
+        ?? { status: 'refused' as const, message: 'Error: Scansion is unavailable in this window.' }
+      : undefined;
+    if (scansion?.status === 'refused') {
+      return AnalysisResultFactory.createAnalysisResult(`writing_tools_${focus}`, scansion.message, { hostRefusal: true });
+    }
+
     if (!this.writingToolsAssistant) {
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
@@ -520,7 +542,8 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource,
+          ...(scansion && { supplements: [{ heading: 'Host Measurements', body: scansion.supplement }] })
         },
         {
           focus,
@@ -541,8 +564,11 @@ export class AssistantToolService {
       // Note: orchestrator now catches AbortError internally and returns partial content
       return AnalysisResultFactory.createAnalysisResult(
         `writing_tools_${focus}`,
-        executionResult.content,
+        scansion
+          ? await this.scansionReport(scansion.section, executionResult, streamingOptions)
+          : executionResult.content,
         {
+          ...(scansion && { finalizedScansion: true as const }),
           usedGuides: executionResult.usedGuides,
           usage: executionResult.usage,
           ...(executionResult.inferenceCalls && { inferenceCalls: [...executionResult.inferenceCalls] }),
@@ -565,19 +591,32 @@ export class AssistantToolService {
     }
   }
 
+  /** Stream the same tail the stored report receives, even after a stopped reply. */
+  private async scansionReport(
+    section: string, result: Pick<AnalysisResult, 'content' | 'requestedResources' | 'usedGuides'>, options?: AnalysisStreamingOptions
+  ): Promise<string> {
+    const deliveredContext = options?.scansionDeliveredContext?.({
+      requestedResources: result.requestedResources, usedGuides: result.usedGuides
+    });
+    const tail = await this.scansionReports?.finish(result.content, section, options?.signal, deliveredContext) ?? section;
+    const suffix = (result.content ? '\n\n' : '') + tail;
+    options?.onToken?.(suffix);
+    return result.content + suffix;
+  }
+
   /**
    * Analyze prose with AI assistant
    *
    * @param text - Prose text to analyze
    * @param contextText - Optional surrounding context
-   * @param sourceFileUri - Optional source file URI for tracking
+   * @param excerptSource - Optional source display path and excerpt line range
    * @param streamingOptions - Optional streaming configuration (signal, onToken)
    * @returns Analysis result with suggestions and optional usage metrics
    */
   async analyzeProse(
     text: string,
     contextText?: string,
-    sourceFileUri?: string,
+    excerptSource?: PassageAssistantInput['excerptSource'],
     streamingOptions?: AnalysisStreamingOptions
   ): Promise<AnalysisResult> {
     if (!this.proseAssistant) {
@@ -601,7 +640,7 @@ export class AssistantToolService {
         {
           text,
           contextText,
-          sourceFileUri
+          excerptSource
         },
         {
           ...options,
@@ -1040,6 +1079,11 @@ export class AssistantToolService {
     });
     this.systemPromptMeasures.record(assembled);
     return assembled.text;
+  }
+
+  /** One shipped prompt file, as a persona's prompt loads it: a trailer's grammar for the helper (ADR 2026-12-04 D8). */
+  loadWorkshopPromptFile(path: string): Promise<string> {
+    return this.resourceLoader.getPromptLoader().loadPrompts([path]);
   }
 
   /**

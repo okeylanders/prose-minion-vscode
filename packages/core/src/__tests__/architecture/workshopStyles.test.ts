@@ -24,12 +24,15 @@ const WORKSHOP_STYLE_IMPORTS = [
   './styles/workshop/context.css',
   './styles/workshop/contextBreakdown.css',
   './styles/workshop/session.css',
+  './styles/workshop/todoBrowser.css',
+  './styles/workshop/savedScreens.css',
   './styles/workshop/memory.css',
   './styles/workshop/fileEdits.css',
   './styles/workshop/todoReceipt.css',
   './styles/workshop/pinnedContext.css',
   './styles/workshop/reactions.css',
   './styles/workshop/editOffers.css',
+  './styles/workshop/trailerWarning.css',
   './components/workshop/widgets/gesturePlayground/gesturePlayground.css',
   './components/workshop/widgets/lexicalGravity/lexicalGravity.css',
   './components/workshop/widgets/creativeVariations/creativeVariations.css',
@@ -44,7 +47,8 @@ const WORKSHOP_STYLE_IMPORTS = [
  * Workshop and the Lightbox both render them (Lightbox source picker,
  * 2026-10-20). So are the saved-item menu, name sheet and browser
  * (savedItems.css, savedBrowser.css): the Workshop's sessions and the Lightbox's boards
- * (Lightbox Slice 5A.2).
+ * (Lightbox Slice 5A.2). sessionSummary.css is the session's name draft and
+ * summary (ADR 2026-12-04), drawn in the Save sheet and the browser's rows.
  */
 const ENTRY_STYLE_IMPORTS = [
   './styles/fulltab/tokens.css',
@@ -52,6 +56,7 @@ const ENTRY_STYLE_IMPORTS = [
   './styles/fulltab/modal.css',
   './styles/fulltab/savedItems.css',
   './styles/fulltab/savedBrowser.css',
+  './styles/fulltab/sessionSummary.css',
   './styles/settingsSupport.css',
   './styles/contextPathsSuggestion.css',
   './styles/passageSearch.css',

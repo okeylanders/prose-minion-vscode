@@ -32,7 +32,8 @@ import {
   WORKSHOP_PROJECT_MEMORY_SETTING,
   WORKSHOP_FILE_EDITS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
-  WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_SETTING,
+  WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   LightboxSetSourcePayload
 } from '@messages';
 import {
@@ -56,11 +57,12 @@ import { ConfigurationHandler } from './domain/ConfigurationHandler';
 import { WORKSHOP_MEMORY_SUGGESTIONS_SETTING } from '@shared/constants/workshopMemorySuggestions';
 import { PublishingHandler } from './domain/PublishingHandler';
 import { SourcesHandler } from './domain/SourcesHandler';
+import { AssistantExcerptFiles } from './domain/AssistantExcerptFiles';
 import { UIHandler } from './domain/UIHandler';
 import { FileOperationsHandler } from './domain/FileOperationsHandler';
 import { AccountBalanceHandler } from './domain/AccountBalanceHandler';
 import { WorkshopRoomHandler } from './domain/workshop/WorkshopRoomHandler';
-import { workshopMemoryDraftsSettingMessage } from './domain/workshop/WorkshopMemoryDraftHandler';
+import { workshopHelperDraftsSettingMessage } from './domain/workshop/WorkshopMemoryDraftHandler';
 import { workshopMemoryListSizeSettingMessage } from './domain/workshop/WorkshopProjectMemoryManagerHandler';
 import { WORKSHOP_MEMORY_LIST_SIZE_SETTING } from '@shared/constants/workshopProjectMemoryListSizes';
 import { LightboxHandler } from './domain/LightboxHandler';
@@ -156,6 +158,7 @@ export class MessageHandler {
     'proseMinion.lightboxModel',
     'proseMinion.proofreadModel',
     'proseMinion.craftModel',
+    'proseMinion.cadenceModel',
     'proseMinion.helperModel',
     'proseMinion.passageSearchModel'
   ] as const;
@@ -218,7 +221,8 @@ export class MessageHandler {
     this.analysisHandler = new AnalysisHandler(
       assistantToolService,
       this.postMessage.bind(this),
-      this.platform.settings
+      this.platform.settings,
+      services.cadenceSnapshots
     );
 
     this.dictionaryHandler = new DictionaryHandler(
@@ -245,7 +249,9 @@ export class MessageHandler {
       standardsService,
       this.postMessage.bind(this),
       outputChannel,
-      textSourceResolver
+      textSourceResolver,
+      { snapshots: services.cadenceSnapshots, writer: services.cadencePronunciations, listen: services.cadenceListen,
+        shell: platform.shell, editor: platform.editor }
     );
 
     this.disposeSearchStatusListener = categorySearchService.addStatusListener(
@@ -298,7 +304,9 @@ export class MessageHandler {
       this.platform.shell,
       this.platform.editor,
       this.platform.globalState,
-      this.uiActions
+      this.uiActions,
+      this.services.assistantExcerptFinder,
+      new AssistantExcerptFiles(workshopContextIntakeService, this.platform.workspace, this.platform.fileSystem, this.platform.shell)
     );
 
     this.fileOperationsHandler = new FileOperationsHandler(
@@ -343,6 +351,7 @@ export class MessageHandler {
         helperAgentService,
         editorSelectionSnapshots,
         workshopSavedSessionTodos,
+        workshopSavedScreens,
         contextPathProposals,
         workshopPassageSearch
       } = room;
@@ -379,14 +388,16 @@ export class MessageHandler {
         { helper: helperAgentService, settings: this.platform.settings },
         editorSelectionSnapshots,
         workshopSavedSessionTodos,
+        workshopSavedScreens,
         contextPathProposals,
         workshopPassageSearch,
         this.uiActions.revealWorkshopRoom,
-        this.uiActions.openWorkshopBranch,
+        this.uiActions.reserveWorkshopBranch,
         room.workshopHighlights,
         () => resolveOwnModelSelection(this.platform.settings, 'assistant').trim(),
         id => readModelRunPreferences(this.platform.settings, 'assistant', id),
-        prepareWorkshopModelCapabilities
+        prepareWorkshopModelCapabilities,
+        this.uiActions.openSavedWorkshopSession
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
@@ -710,8 +721,10 @@ export class MessageHandler {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.
-    if (affects(`${WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_MEMORY_HELPER_DRAFTS_SETTING.key}`)) {
-      void this.postMessage(workshopMemoryDraftsSettingMessage(this.platform.settings));
+    // The old key too: until the rename's copy lands, it can still decide (PR #399 review).
+    if (affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_SETTING.key}`)
+      || affects(`${WORKSHOP_HELPER_DRAFTS_SETTING.section}.${WORKSHOP_HELPER_DRAFTS_LEGACY_KEY}`)) {
+      void this.postMessage(workshopHelperDraftsSettingMessage(this.platform.settings));
     }
     // The start-of-conversation list size (ADR 2026-11-17 D9): the tab hears it; no prompt or frame is rebuilt.
     if (affects(`${WORKSHOP_MEMORY_LIST_SIZE_SETTING.section}.${WORKSHOP_MEMORY_LIST_SIZE_SETTING.key}`)) {
@@ -974,6 +987,8 @@ export class MessageHandler {
       this.dictionaryHandler.dispose();
       this.disposeSearchStatusListener();
       this.searchHandler.dispose();
+      this.metricsHandler.dispose();
+      this.uiHandler.dispose();
       this.analysisHandler.dispose();
       this.workshopHandler?.dispose();
       this.lightboxReadingHandler.dispose();

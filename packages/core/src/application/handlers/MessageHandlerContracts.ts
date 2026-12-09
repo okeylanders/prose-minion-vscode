@@ -1,3 +1,4 @@
+import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopLightboxTray } from '@/application/services/workshop/WorkshopLightboxTray';
 import type { LightboxWorkshopPorts } from '@handlers/domain/LightboxHandoffRoute';
 import type { WorkshopLocationsProposalPorts } from '@handlers/domain/workshop/WorkshopLocationsProposalHandler';
@@ -26,6 +27,7 @@ import type {
   UnsavedWorkshopSessionsRequest,
   UnsavedWorkshopSessionsResultPayload,
   WorkshopComposerDraftRestoredMessage,
+  WorkshopSavedSessionTabOutcome,
   WorkshopWidgetConfigRestoredMessage,
   WorkshopSessionStateMessage
 } from '@messages';
@@ -50,6 +52,10 @@ import type { WorkshopTranscriptRecallService } from '@/application/services/wor
 import type { EditorSelectionSnapshots } from '@/application/services/workshop/selection/EditorSelectionSnapshots';
 import type { ContextAssistantService } from '@services/analysis/ContextAssistantService';
 import type { DictionaryService } from '@services/dictionary/DictionaryService';
+import type { WorkshopMeasurePort } from '@/application/services/workshop/measure/WorkshopMeasurePort';
+import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import type { CadenceListenService } from '@services/cadenceListen/CadenceListenService';
+import type { CadencePronunciationWriter } from '@/application/services/cadence/CadencePronunciationWriter';
 import type { ProseStatsService } from '@services/measurement/ProseStatsService';
 import type { StyleFlagsService } from '@services/measurement/StyleFlagsService';
 import type { WordFrequencyService } from '@services/measurement/WordFrequencyService';
@@ -73,6 +79,7 @@ import type { LightboxContextShelf } from '@/infrastructure/lightbox/LightboxCon
 import type { LightboxBoardStore } from '@/infrastructure/storage/LightboxBoardStore';
 import type { LightboxBoardLibrary } from '@/application/services/lightbox/LightboxBoardLibrary';
 import type { PlatformDisposable } from '@/platform';
+import type { WorkshopSavedScreenPorts } from '@/application/services/workshop/savedScreens/WorkshopSavedScreenPorts';
 
 /**
  * Narrow application-facing secrets seam. The infrastructure implementation is
@@ -93,6 +100,13 @@ export type MessageTransport = (
 
 export type WorkshopBranchDraftMessage = WorkshopComposerDraftRestoredMessage | WorkshopWidgetConfigRestoredMessage;
 
+/** A fresh room slot and editor group bound to the Branch gesture. */
+export interface WorkshopBranchDestination {
+  /** The source tab’s visible room label when it differs from its session title. */
+  readonly sourceTitle?: string;
+  open(checkpoint: WorkshopPersistedSessionV2, drafts: readonly WorkshopBranchDraftMessage[]): Promise<void>;
+}
+
 /**
  * UI capabilities owned by the host shell and exposed to core message handlers.
  * Kept named so new cross-surface actions extend one contract instead of
@@ -108,8 +122,16 @@ export interface WorkshopUiActions {
   surface?: 'sidebar' | 'lightbox' | 'workshop';
   /** The window's MRU Workshop tray, read-only from the Lightbox. */
   workshopTray?: WorkshopLightboxTray;
-  openWorkshopBranch?: (sessionId: string, drafts: readonly WorkshopBranchDraftMessage[]) => Promise<void>;
+  /** Capture the destination synchronously, before the source cut enters its operation queue. */
+  reserveWorkshopBranch?: () => WorkshopBranchDestination;
   revealWorkshopRoom?: (roomId: string) => boolean;
+  /**
+   * A persona's saved-session link (ADR 2026-12-04 D13; O3): show the tab
+   * that holds the session, or open it in a new one, then land on its turn
+   * there (on a split reply's part, when named). The Workshop panel's alone.
+   * The saved-item screens and an in-tab Open of a room with work use it too (#74).
+   */
+  openSavedWorkshopSession?: (sessionId: string, turnId: string | undefined, part?: number) => Promise<WorkshopSavedSessionTabOutcome>;
   openWorkshop?: (trayToken?: string) => void | Promise<void>;
   newWorkshopTab?: () => void;
   /** Opens or reveals the Lightbox tab (ADR 2026-10-19 D1); the sidebar's OPEN_LIGHTBOX calls it. */
@@ -144,6 +166,7 @@ export interface ResultCache {
  * application layer. This is intentionally a plain bundle, not a DI container.
  */
 export interface CoreServices {
+  assistantExcerptFinder?: Pick<import('@/infrastructure/context/AssistantExcerptSourceFinder').AssistantExcerptSourceFinder, 'find'>;
   /** This room's read-only Workshop diagnostic sets, when the host supports them. */
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   assistantToolService: AssistantToolService;
@@ -154,6 +177,10 @@ export interface CoreServices {
   /** Window-local probe used when a picker changes the Workshop scope's speed. */
   hasWorkshopConversation?: () => boolean;
   proseStatsService: ProseStatsService;
+  workshopMeasures: WorkshopMeasurePort;
+  cadenceSnapshots: CadenceSnapshots;
+  cadencePronunciations: CadencePronunciationWriter;
+  cadenceListen: CadenceListenService;
   styleFlagsService: StyleFlagsService;
   wordFrequencyService: WordFrequencyService;
   wordSearchService: WordSearchService;
@@ -238,6 +265,8 @@ export interface CoreServices {
   editorSelectionSnapshots: EditorSelectionSnapshots;
   /** A persona's saved-session to-do changes (ADR 2026-11-19 D6): the write port. No handler constructs it. */
   workshopSavedSessionTodos?: WorkshopSavedSessionTodos;
+  /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms. No handler constructs them. */
+  workshopSavedScreens?: WorkshopSavedScreenPorts;
   /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings writer. No handler constructs them. */
   contextPathProposals?: WorkshopLocationsProposalPorts;
   /** A persona's passage-search card (ADR 2026-11-20 D20): the engine, the listing and the report file. No handler constructs them. */
@@ -276,12 +305,17 @@ export interface CoreServices {
 
 /** Services the sidebar and Lightbox can use without attaching a Workshop room. */
 export type WindowServices = Pick<CoreServices,
+  | 'assistantExcerptFinder'
   | 'assistantToolService'
   | 'dictionaryService'
   | 'dictionaryHistoryStore'
   | 'contextAssistantService'
   | 'hasWorkshopConversation'
   | 'proseStatsService'
+  | 'workshopMeasures'
+  | 'cadenceSnapshots'
+  | 'cadencePronunciations'
+  | 'cadenceListen'
   | 'styleFlagsService'
   | 'wordFrequencyService'
   | 'wordSearchService'

@@ -11,11 +11,23 @@ You may ask one existing Prose Minion analysis tool to perform a bounded, isolat
 </prose-minion-tool-call>
 ```
 
-Allowed tool ids: dialogue, prose, gestures, cliche, repetition, decision-points, show-and-tell, choreography, stock-and-signature, craft-steering, placeholders, style, editor, continuity, fresh.
+Allowed tool ids: dialogue, prose, gestures, cliche, repetition, decision-points, show-and-tell, choreography, stock-and-signature, craft-steering, placeholders, scansion, style, editor, continuity, fresh.
 
 Use `craft-steering` for sound, rhythm, and sentence-to-sentence movement, with attention to the passage's voice and intentional pauses. This analysis is inspired by Ursula K. Le Guin's *Steering the Craft*.
 
-The excerpt and context inputs are independent. Each must use exactly one closed mode:
+Use `scansion` when the question is how a passage sounds read aloud and the answer should rest on measured syllables, stress and breath. The host measures the passage first and writes those figures into the report; the report reads up to 2,000 words.
+
+For a Scansion Report on one whole configured file, copy its group and workspace-relative path from the project catalog. Use one `<path>` with its `group` attribute in place of both excerpt fields. Keep the context mode you want. The host checks the file before it runs the report. File lines begin at 1. For a pinned editor selection, inherit the excerpt to keep its recorded first line. Text you supply in place of the file has no file lines.
+
+```xml
+<prose-minion-tool-call name="analysis.run">
+  <toolId>scansion</toolId>
+  <path group="chapters">chapters/Alice.md</path>
+  <contextMode>omit</contextMode>
+</prose-minion-tool-call>
+```
+
+The excerpt and context inputs are independent. Each uses one mode when a configured Scansion path does not supply the excerpt:
 
 - `inherit`: use the current host-delivered material unchanged. Do not include its text field.
 - `prepend`: place non-empty persona-supplied text above the current host-delivered material. The underlying material must exist.

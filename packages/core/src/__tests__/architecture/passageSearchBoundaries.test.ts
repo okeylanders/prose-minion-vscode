@@ -1,5 +1,5 @@
 /**
- * Passage Search engine (ADR 2026-11-20 D1): the two directories that hold
+ * Passage Search engine (ADR 2026-11-20 D1): the directories that hold
  * it name no caller. Neither imports or names the Workshop, the Lightbox, a
  * handler, `presentation/`, a persona or the sidebar's messages; each may
  * import only what D1 lists; their module lists are closed; every module
@@ -12,6 +12,7 @@ import * as path from 'path';
 const SRC_ROOT = path.resolve(__dirname, '../..');
 const SERVICE_DIR = path.join(SRC_ROOT, 'infrastructure', 'api', 'services', 'search', 'passage');
 const ENGINE_DIR = path.join(SRC_ROOT, 'application', 'services', 'passageSearch');
+const PROJECT_SCOPES_DIR = path.join(SRC_ROOT, 'application', 'services', 'projectScopes');
 const EXTENSION = path.resolve(SRC_ROOT, '../../../apps/vscode-extension/src/extension.ts');
 
 /** Closed: a new module joins its list on purpose. */
@@ -29,6 +30,8 @@ const PASSAGE_SEARCH_MODULES = {
     'PassageSearchPassUsage.ts',
     'PassageSearchPlanning.ts',
     'PassageSearchPrices.ts',
+    'PassageSearchReadRun.ts',
+    'PassageSearchRecovery.ts',
     'PassageSearchRefusals.ts',
     'PassageSearchReplyCodec.ts',
     'PassageSearchService.ts',
@@ -36,9 +39,9 @@ const PASSAGE_SEARCH_MODULES = {
   ],
   engine: [
     'PassageSearchEngine.ts',
-    'PassageSearchRequest.ts',
-    'PassageSearchScopeFiles.ts'
-  ]
+    'PassageSearchRequest.ts'
+  ],
+  scopes: ['ProjectScope.ts', 'ProjectScopeFiles.ts']
 } as const;
 
 /** What the model work may import: its own modules, the shared chunk, anchor and sentence rules, the parser, the run engine, prompts, ports and shared types. */
@@ -62,22 +65,28 @@ const SERVICE_ALLOWED_IMPORTS = [
   'crypto'
 ];
 
-/**
- * What the engine may import beside the model work: the context resolver's listing, the pattern safety rule, the
- * shared narrowing of a group by patterns (S43), the ports, natural order and shared types.
- */
+/** The engine owns paid planning and delegates all scope reads to the neutral reader. */
 const ENGINE_ALLOWED_IMPORTS = [
   '@services/search/passage/',
   '@/application/services/passageSearch/',
+  '@/application/services/projectScopes/',
+  '@/platform',
+  '@shared/'
+];
+
+/** The common reader owns file identity, validation and ordering. Its callers supply policy and wording. */
+const PROJECT_SCOPE_IMPORTS = [
+  '@/application/services/projectScopes/ProjectScope',
   '@/application/services/contextPaths/ContextPathPatternSafety',
   '@/application/services/ContextGroupNarrowing',
   '@/domain/models/ContextGeneration',
-  '@/infrastructure/context/',
+  '@/infrastructure/context/ContextGroupFiles',
   '@/utils/configuredResourcePath',
   '@/utils/naturalOrder',
   '@/platform',
   '@messages',
-  '@shared/'
+  '@shared/types/context',
+  '@shared/types/projectScopeFile'
 ];
 
 function sourceFiles(root: string): string[] {
@@ -96,11 +105,13 @@ const read = (file: string): string => fs.readFileSync(file, 'utf8');
 describe('Passage Search engine', () => {
   const service = sourceFiles(SERVICE_DIR);
   const engine = sourceFiles(ENGINE_DIR);
-  const all = [...service, ...engine];
+  const scopes = sourceFiles(PROJECT_SCOPES_DIR);
+  const all = [...service, ...engine, ...scopes];
 
   it('lists its modules, each under 500 lines', () => {
     expect(service.map((file) => path.relative(SERVICE_DIR, file)).sort()).toEqual([...PASSAGE_SEARCH_MODULES.service].sort());
     expect(engine.map((file) => path.relative(ENGINE_DIR, file)).sort()).toEqual([...PASSAGE_SEARCH_MODULES.engine].sort());
+    expect(scopes.map(file => path.relative(PROJECT_SCOPES_DIR, file)).sort()).toEqual([...PASSAGE_SEARCH_MODULES.scopes]);
     for (const file of all) {
       expect([path.basename(file), read(file).split('\n').length < 500]).toEqual([path.basename(file), true]);
     }
@@ -129,6 +140,7 @@ describe('Passage Search engine', () => {
       .map((module) => `${path.basename(file)} -> ${module}`));
     expect(outside(service, SERVICE_ALLOWED_IMPORTS)).toEqual([]);
     expect(outside(engine, ENGINE_ALLOWED_IMPORTS)).toEqual([]);
+    expect(scopes.flatMap(file => importsOf(read(file)).filter(module => !PROJECT_SCOPE_IMPORTS.includes(module)))).toEqual([]);
     // Infrastructure never imports up into the application layer.
     expect(service.flatMap((file) => importsOf(read(file)).filter((module) => module.startsWith('@/application/')))).toEqual([]);
     expect(all.flatMap((file) => importsOf(read(file)).filter((module) => module.startsWith('.')))).toEqual([]);
@@ -139,15 +151,20 @@ describe('Passage Search engine', () => {
   });
 
   it('is built only at the composition root, once, on the manager\'s own passageSearch scope', () => {
-    const builders = /\bnew\s+(PassageSearchService|PassageSearchModelOrganizer|PassageSearchScopeFiles|ProjectPassageSearchEngine)\s*\(/;
+    const builders = /\bnew\s+(PassageSearchService|PassageSearchModelOrganizer|ProjectScopeFiles|ProjectPassageSearchEngine)\s*\(/;
     const inCore = sourceFiles(SRC_ROOT)
       .filter((file) => !path.relative(SRC_ROOT, file).startsWith('__tests__'))
       .filter((file) => builders.test(read(file)))
       .map((file) => path.relative(SRC_ROOT, file));
     expect(inCore).toEqual([]);
     const root = read(EXTENSION);
-    for (const builder of ['ProjectPassageSearchEngine', 'PassageSearchScopeFiles', 'PassageSearchService', 'PassageSearchModelOrganizer']) {
+    for (const builder of ['ProjectPassageSearchEngine', 'ProjectScopeFiles', 'PassageSearchService', 'PassageSearchModelOrganizer']) {
       expect(root.match(new RegExp(`new ${builder}\\(`, 'g'))).toHaveLength(1);
+    }
+    const resolver = root.match(/const (\w+) = new ProjectScopeFiles\(/)?.[1];
+    expect(resolver).toBeDefined();
+    for (const caller of ['ProjectPassageSearchEngine', 'ProjectWorkshopCategorySearch', 'ProjectWorkshopMeasures']) {
+      expect(root).toMatch(new RegExp(`new ${caller}\\(\\s*${resolver},`));
     }
     expect(root).toMatch(/const windowServices: WindowServices = \{[^}]*?\bpassageSearchEngine\b/);
     expect(read(path.join(SRC_ROOT, 'infrastructure/api/orchestration/AIResourceManager.ts')))

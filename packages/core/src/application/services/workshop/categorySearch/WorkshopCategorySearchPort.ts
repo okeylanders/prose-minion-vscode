@@ -1,10 +1,12 @@
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { createHash } from 'crypto';
 import type {
   CategorySearchResult, WorkshopCategorySearchCounts, WorkshopCategorySearchRequest,
   WorkshopPassageSearchEstimateView, WorkshopPassageSearchProgress
 } from '@messages';
 import type { CategorySearchRunResult, CategorySearchService } from '@services/search/CategorySearchService';
-import type { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
+import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { workshopPaidSearchScopes } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchEngineRequest';
 import { fitWorkshopCategorySearchDirective } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchDirective';
 import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
@@ -38,7 +40,7 @@ interface Reports {
 
 export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort {
   constructor(
-    private readonly files: Pick<PassageSearchScopeFiles, 'editorNow' | 'resolve'>,
+    private readonly files: Pick<ProjectScopeFiles, 'editorNow' | 'resolve'>,
     private readonly service: Pick<CategorySearchService, 'plan' | 'run'>,
     private readonly reports: Reports
   ) {}
@@ -46,8 +48,11 @@ export class ProjectWorkshopCategorySearch implements WorkshopCategorySearchPort
   async plan(card: WorkshopCategorySearchRequest, excerpt: string | undefined): Promise<WorkshopCategorySearchPlan | Refusal> {
     const scopes = workshopPaidSearchScopes(card.scopes, excerpt);
     if (scopes === 'no-excerpt') return { reason: 'plan-refused', message: 'This room has no excerpt to search.' };
-    const resolved = await this.files.resolve(scopes, this.files.editorNow());
-    if (resolved.kind === 'refused') return { reason: 'plan-refused', message: resolved.refusal.message };
+    const resolved = await this.files.resolve(scopes, this.files.editorNow(), PROMPT_BUDGETS.passageSearch);
+    if (resolved.kind === 'refused') {
+      const { reason, count } = resolved.refusal;
+      return { reason: 'plan-refused', message: passageSearchRefusal(reason, count).message };
+    }
     if (!resolved.files.length) return { reason: 'plan-refused', message: 'No readable text was found in these places.' };
     const outcome = await this.service.plan({
       query: card.category,

@@ -17,6 +17,8 @@
  * Logs carry counts and closed reasons only (D22).
  */
 
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { passageSearchChangedFilesLine } from '@shared/utils/passageSearchWords';
 import type { LogSink } from '@/platform';
 import type {
   PassageSearchPlan,
@@ -29,11 +31,14 @@ import type { PassageSearchOrganizePlan, PassageSearchOrganizePlanOutcome } from
 import { passageSearchRefusal } from '@services/search/passage/PassageSearchRefusals';
 import type { PassageSearchService } from '@services/search/passage/PassageSearchService';
 import { passageSearchRequestRefusal, type PassageSearchRequest } from '@/application/services/passageSearch/PassageSearchRequest';
-import type { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { passageSearchRetry } from '@services/search/passage/PassageSearchRecovery';
+import { projectScopeDisplayLabel, type ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 
 export interface PassageSearchEngine {
   /** Resolve, read, chunk and price: the plan, or a refusal in host words. Sends nothing to a model. */
   plan(request: PassageSearchRequest): Promise<PassageSearchPlanOutcome>;
+  /** Price only missing reads of a live result, after verifying their source in the current scopes. */
+  planRetry(result: PassageSearchResult, request: PassageSearchRequest): Promise<PassageSearchPlanOutcome>;
   /** Run exactly `plan`. Stop is the caller's signal; what was found comes back either way. */
   run(plan: PassageSearchPlan, options?: PassageSearchRunOptions): Promise<PassageSearchResult>;
   /** Whether an organizing pass can be made at all. Read-only: it prices nothing and needs no key. */
@@ -49,12 +54,30 @@ export type PassageSearchModelWork = Pick<PassageSearchService, 'model' | 'plan'
 
 export class ProjectPassageSearchEngine implements PassageSearchEngine {
   constructor(
-    private readonly scopeFiles: Pick<PassageSearchScopeFiles, 'editorNow' | 'resolve'>,
+    private readonly scopeFiles: Pick<ProjectScopeFiles, 'editorNow' | 'resolve'>,
     private readonly service: PassageSearchModelWork,
     private readonly log: LogSink
   ) {}
 
-  async plan(request: PassageSearchRequest): Promise<PassageSearchPlanOutcome> {
+  plan(request: PassageSearchRequest): Promise<PassageSearchPlanOutcome> {
+    return this.price(request);
+  }
+
+  planRetry(result: PassageSearchResult, request: PassageSearchRequest): Promise<PassageSearchPlanOutcome> {
+    if (!result.reads?.some(read => read.outcome !== 'answered')) {
+      return Promise.resolve(this.refused(passageSearchRefusal('nothing-to-retry'), request));
+    }
+    if (result.instances.length >= PROMPT_BUDGETS.passageSearch.instances) {
+      return Promise.resolve(this.refused(passageSearchRefusal('instance-limit-reached'), request));
+    }
+    const original = result.recovery?.plan;
+    if (!original || result.reads.length !== original.chunks.length) {
+      return Promise.resolve(this.refused(passageSearchRefusal('nothing-to-retry'), request));
+    }
+    return this.price(request, { original, previous: result });
+  }
+
+  private async price(request: PassageSearchRequest, held?: { original: PassageSearchPlan; previous: PassageSearchResult }): Promise<PassageSearchPlanOutcome> {
     const malformed = passageSearchRequestRefusal(request);
     if (malformed) {
       return this.refused(malformed, request);
@@ -66,17 +89,31 @@ export class ProjectPassageSearchEngine implements PassageSearchEngine {
     if (!model) {
       return this.refused(passageSearchRefusal('no-key'), request);
     }
-    const resolved = await this.scopeFiles.resolve(request.scopes, editor);
+    const bounds = PROMPT_BUDGETS.passageSearch;
+    const only = held && new Set(held.original.chunks.flatMap((chunk, index) =>
+      held.previous.reads![index].outcome === 'answered' ? [] : [held.original.files[chunk.file].identity]));
+    const resolved = only
+      ? await this.scopeFiles.resolve(request.scopes, editor, bounds, only)
+      : await this.scopeFiles.resolve(request.scopes, editor, bounds);
     if (resolved.kind === 'refused') {
-      return this.refused(resolved.refusal, request);
+      const { reason, count } = resolved.refusal;
+      return this.refused(passageSearchRefusal(reason, count), request);
+    }
+    const retry = held && passageSearchRetry(held.original, held.previous, resolved.files,
+      file => projectScopeDisplayLabel(file.displayPath, file.absolutePath));
+    if (retry && retry.indices.length === 0) {
+      const refusal = passageSearchRefusal('source-changed');
+      const message = passageSearchChangedFilesLine(retry.changedFiles) ?? refusal.message;
+      return this.refused({ ...refusal, message }, request);
     }
     if (resolved.files.length === 0) {
       return this.refused(passageSearchRefusal('no-files'), request);
     }
     return this.service.plan({
-      model,
-      question: request.question.trim(),
-      organize: request.organize,
+      model: held?.original.model ?? model,
+      question: held?.original.question ?? request.question.trim(),
+      organize: !retry && request.organize,
+      ...(retry ? { retry } : {}),
       files: resolved.files,
       leftOut: resolved.leftOut
     });

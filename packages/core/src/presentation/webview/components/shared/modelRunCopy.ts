@@ -20,6 +20,7 @@ export const MODEL_RUN_SCOPE_LABEL: Readonly<Record<ModelScope, string>> = {
   lightbox: 'the Lightbox',
   proofread: 'Proofread',
   craft: 'Craft Flags',
+  cadence: 'Listen',
   helper: 'the helper',
   passageSearch: 'Passage Search'
 };

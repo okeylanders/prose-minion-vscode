@@ -2,7 +2,7 @@
   "name": "prose-minion",
   "displayName": "Prose Minion: Writing Toolkit",
   "description": "AI prose analysis and writing assistant for fiction authors. Dialogue suggestions, context-aware dictionary, comprehensive prose metrics, style flags, word frequency, and manuscript search. Metrics/search work offline—no API key needed.",
-  "version": "2.17.0",
+  "version": "2.18.0",
   "license": "SEE LICENSE IN LICENSE",
   "publisher": "OkeyLanders",
   "repository": {
@@ -382,6 +382,12 @@
           "markdownDescription": "AI model for Craft Flags (the editor's right-click **Prose Minion: Craft Flags** command), which reads a whole chapter and flags line notes such as clichés and shifts of register. Leave empty to use the same model as the Workshop (`#proseMinion.assistantModel#`), following it when it changes. Choosing a model here gives Craft Flags its own, and never changes the Workshop's. Enter any OpenRouter model ID.",
           "order": 5.6
         },
+        "proseMinion.cadenceModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "**Cadence model (Listen)** reads the measured passage in **Metrics → Cadence**. Leave empty to follow the Workshop model (`#proseMinion.assistantModel#`), or enter an OpenRouter model ID for Listen.",
+          "order": 5.62
+        },
         "proseMinion.helperModel": {
           "type": "string",
           "default": "",
@@ -460,6 +466,15 @@
           "markdownDescription": "Names and invented words **Prose Minion: Proofread** accepts as spelled: never flagged as a spelling or wrong word, in any case or with a possessive (*Dinah's*), and never flagged as a variant of another name or as a word spelled two ways. An entry of several words counts word by word. Set it in your workspace settings to keep a list per project.",
           "order": 5.5
         },
+        "proseMinion.cadence.pronunciations": {
+          "type": "object",
+          "scope": "window",
+          "default": {},
+          "additionalProperties": { "type": "string" },
+          "maxProperties": 128,
+          "markdownDescription": "In Workspace Settings (JSON), give a word either CMU ARPABET sounds, as in `{\"Dinah\":\"D AY1 N AH0\"}`, or one space-separated stress digit per syllable, as in `{\"Quillaby\":\"1 0 0\"}`. Use 1 for primary stress, 2 for lighter stress and 0 for weak syllables. In ARPABET, add the digit to each vowel. A stress-only entry gives the rhythm and leaves consonant sounds unknown. All folders in the workspace share the list of up to 128 words.",
+          "order": 5.51
+        },
         "proseMinion.proofread.reasoning": {
           "type": "string",
           "enum": ["off", "light", "standard", "deep"],
@@ -531,6 +546,8 @@
             "deepseek/deepseek-v4.1-flash-1017",
             "moonshotai/kimi-k3.1-pro",
             "minimax/minimax-m3.1-flash",
+            "minimax/minimax-m4",
+            "amazon/ergo-1.0",
             "tencent/hy4",
             "tencent/hy4-flash",
             "inclusionai/ling-3.2-flash:free",
@@ -558,6 +575,7 @@
             "z-ai/glm-5.3-prime",
             "z-ai/glm-5.3-flash",
             "z-ai/glm-5.3-flashx",
+            "z-ai/glm-5.4",
             "x-ai/grok-4.7",
             "xiaomi/mimo-v2.6-flash",
             "xiaomi/mimo-v2.6-pro",
@@ -797,10 +815,29 @@
           "default": "standard",
           "markdownDescription": "How much of this project's notes Workshop personas are shown at the start of each conversation: the newest notes by title and summary, then every other note by its title alone, as many as fit. One choice for every project. Notes set to load in full are separate, and keep their own 5,000 tokens at every size. A change applies from the next conversation; an open conversation keeps the list it started with. It applies while Workshop Project Memory (`#proseMinion.workshop.projectMemory#`) is on."
         },
+        "proseMinion.workshop.helperDrafts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Let the helper draft in Workshop sheets as they open: a project memory's title, summary and kind when you save a message to memory, and a session's name and topics when you save or export an unnamed session. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheets yourself; **Draft again** and **Suggest a draft** still ask the helper when you press them."
+        },
         "proseMinion.workshop.memory.helperDrafts": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When you save a Workshop message to project memory, the helper drafts its title, summary and kind while the sheet is open. Anything you type first is kept. Each draft is a small call on the helper's model (`#proseMinion.helperModel#`). Turn this off to fill the sheet yourself."
+          "markdownDeprecationMessage": "Renamed to `#proseMinion.workshop.helperDrafts#`, which now covers session names and topics too. Your choice moves there when Prose Minion starts.",
+          "markdownDescription": "Renamed to `#proseMinion.workshop.helperDrafts#`."
+        },
+        "proseMinion.workshop.toolCallRepair": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "off"
+          ],
+          "enumDescriptions": [
+            "The helper corrects a refused request's form: when you press Try again, and on its own, mid-reply, when a persona's capability request is refused. Prose Minion checks the correction before the persona sees it, and never sends it.",
+            "No helper call: Try again sends the persona the reason and any close names, and a refused capability request gets the reason alone."
+          ],
+          "default": "auto",
+          "markdownDescription": "When a Workshop persona's request doesn't go through, the helper can correct the request's form for the persona to resend: when you press **Try again** on a request at the end of a reply, and on its own, mid-reply, when a persona's capability request (reading a file, looking up a word) is refused. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs, and a refused request is still explained to the persona."
         },
         "proseMinion.workshop.reactions.personas": {
           "type": "boolean",
@@ -992,15 +1029,17 @@
     "vscode:prepublish": "npm run build",
     "clean:dist": "node ./scripts/clean-dist.js",
     "copy:resources": "node ./scripts/copy-resources.js",
+    "generate:cadence": "node ./scripts/generate-cadence-table.mjs",
     "verify:bundle": "node ./scripts/verify-bundle.js",
-    "build": "npm run clean:dist && npm run copy:resources && webpack --mode production && npm run verify:bundle",
-    "watch": "npm run copy:resources && webpack --mode development --watch",
+    "build": "npm run clean:dist && npm run copy:resources && npm run generate:cadence && webpack --mode production && npm run verify:bundle",
+    "watch": "npm run copy:resources && npm run generate:cadence && webpack --mode development --watch",
     "package": "vsce package --no-dependencies"
   },
   "dependencies": {
     "@prose-minion/core": "*"
   },
   "devDependencies": {
+    "cmu-pronouncing-dictionary": "3.0.0",
     "@types/vscode": "^1.75.0",
     "@vscode/vsce": "^3.9.2",
     "autoprefixer": "^10.4.0",

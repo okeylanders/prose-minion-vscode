@@ -61,7 +61,8 @@ function project(roots: string[] = [ROOT]) {
     reportError: jest.fn(),
     sendStatus: jest.fn(),
     discardConversations: jest.fn(),
-    findReadInRecord: jest.fn()
+    findReadInRecord: jest.fn(),
+    runRoomOperation: (work: () => Promise<void>) => work()
   };
   const handler = new WorkshopContextHandler(
     { generateContext: jest.fn() } as never,

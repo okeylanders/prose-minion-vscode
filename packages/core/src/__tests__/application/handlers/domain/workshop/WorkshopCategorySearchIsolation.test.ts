@@ -1,7 +1,8 @@
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { MessageType, type ExtensionToWebviewMessage, type WorkshopTurn } from '@messages';
 import { MessageRouter } from '@/application/handlers/MessageRouter';
 import { SearchHandler } from '@handlers/domain/SearchHandler';
-import { PassageSearchScopeFiles } from '@/application/services/passageSearch/PassageSearchScopeFiles';
+import { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { ProjectWorkshopCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopCategorySearchPort';
 import { TextSourceResolver } from '@/infrastructure/text/TextSourceResolver';
 import { CategorySearchService } from '@services/search/CategorySearchService';
@@ -97,7 +98,8 @@ it('isolates simultaneous sidebar and Workshop category runs, outcomes, progress
   const words = new WordSearchService(new ToolOptionsProvider(createFakeSettings()), fileSystem, workspace, log);
   const category = new CategorySearchService(resources, words, fileSystem, '/ext', log,
     async () => ({ promptUsdPerToken: 0.000001, completionUsdPerToken: 0.000002 }));
-  const files = new PassageSearchScopeFiles({
+  const files = new ProjectScopeFiles({
+    limits: PROMPT_BUDGETS.passageSearch,
     listing: { listGroupFiles: jest.fn(), listPatternFiles: jest.fn(), matchPatterns: jest.fn() },
     fileSystem, workspace, editor
   });
