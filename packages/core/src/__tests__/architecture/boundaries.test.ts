@@ -3739,11 +3739,15 @@ describe('Workshop named-session storage (ADR 2026-11-19 D6a, D6e)', () => {
     expect(moduleImports(ASSETS, source).map(({ module }) => module)
       .filter((module) => /Workshop(?:Session|NamedSession)|services\/workshop\//.test(module))).toEqual([]);
     expect(source).not.toMatch(/['"`]sessions['"`]|\.json['"`]|\.lock['"`]/);
-    // Every name it builds is `<asset>.<ext>`, `<asset>.thumb.webp` or a staging name, inside the folder.
+    // Every name it builds is `<asset>.<ext>`, `<asset>.thumb.webp` or a staging name, inside the folder, but for the
+    // walk that checks no link stands between the workspace root and the folder (PR #449 P3-6): it joins only the
+    // segments of `path.relative(root, directory)`, so it names the folder's own ancestors and never a file.
     expect([...source.matchAll(/path\.join\((.*)\);?$/gm)].map((match) => match[1].trim()).sort()).toEqual([
       'directory, `${asset}.${WORKSHOP_IMAGE_FORMAT_TABLE[format].extension}`',
       'directory, `${asset}.thumb.webp`',
-      'directory, `.staging-${this.mintStagingId()}`'
+      'directory, `.staging-${this.mintStagingId()}`',
+      'current, segment'
     ].sort());
+    expect(source).toMatch(/for \(const segment of path\.relative\(folder\.root, folder\.directory\)\.split\(path\.sep\)/);
   });
 });
