@@ -1,0 +1,354 @@
+/* ============================================================
+   PROPOSED: the rules image attachments would add
+   (styles/workshop/imageAttachments.css). Plain CSS on the frame's
+   tokens; nothing above the Chromium 114 floor (flex, grid,
+   object-fit, color-mix, which the Workshop's sheets already use).
+   Every class name here is a proposal; slices 3 and 4 may rename.
+   ============================================================ */
+
+/* ---------- The staged pill ----------
+   A pill like the others (surface, border, label, muted size, remove),
+   with a thumbnail where the others have an icon. The thumbnail is 40px,
+   so the pill is a rounded tile, not a capsule: a capsule that tall reads
+   as a button. The thumbnail is a button and opens the viewer, as a
+   Pasted text pill's label opens its sheet. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image {
+  gap: 8px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 10px;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pm-border-2);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--pm-inset);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb:hover {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* Label over facts: "Image" / "PNG · 1200×800". */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-facts {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.3;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-facts .pm-ws-comp-attachment-size {
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+/* An image on its way in (read, checked, stored), and one whose file is
+   gone: the thumbnail's place holds an icon in a dashed box. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-thumb-empty {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  color: var(--pm-dim);
+  cursor: default;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.pm-ws-comp-attachment-pending {
+  padding-right: 10px;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.is-missing {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-amber) 55%, var(--pm-border));
+  background: transparent;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-image.is-missing .pm-ws-comp-attachment-label {
+  color: var(--pm-amber);
+}
+
+/* ---------- A line under the pills ----------
+   A refusal, or a note about the model, on a row of its own. It takes the
+   refused pill's colours (ADR 2026-11-27), but as a line: these are
+   sentences, and a capsule that wraps to two lines draws badly. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 45%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  background: color-mix(in srgb, var(--pm-amber) 7%, transparent);
+  color: var(--pm-text-2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line b {
+  color: var(--pm-text);
+  font-weight: 600;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action {
+  flex: none;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--pm-amber) 58%, var(--pm-border));
+  border-radius: var(--pm-r-pill);
+  background: transparent;
+  color: var(--pm-text);
+  font: 600 11px var(--pm-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action:hover {
+  border-color: var(--pm-accent-hi);
+  color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss:hover {
+  color: var(--pm-text);
+  background: var(--pm-surface-2);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-action:focus-visible,
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-dismiss:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 1px;
+}
+/* The quiet kind: a note, not a refusal. No box, muted words. */
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-quiet {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--pm-muted);
+}
+[data-pm-surface="workshop"] .pm-ws-comp-attachment-line-quiet > svg {
+  color: var(--pm-dim);
+}
+
+/* ---------- The + menu ----------
+   "Attach image…" joins the two items there. Its icon must not shrink
+   when an item's second line wraps. */
+[data-pm-surface="workshop"] .pm-ws-comp-add-menu button > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- Dropping a file on the composer ---------- */
+[data-pm-surface="workshop"] .pm-ws-composer-wrap.is-drop-target .pm-ws-composer {
+  border-style: dashed;
+  border-color: var(--pm-accent-hi);
+  background: color-mix(in srgb, var(--pm-accent) 7%, var(--pm-surface));
+}
+[data-pm-surface="workshop"] .pm-ws-comp-drop-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--pm-accent-hi);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ---------- The sent bubble ----------
+   Thumbnails above the writer's words, right-aligned with the bubble, then
+   the message's other attachment chips as they are today. Each thumbnail is
+   a button that opens the viewer. */
+[data-pm-surface="workshop"] .pm-ws-turn-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: min(640px, 100%);
+  margin-bottom: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image {
+  display: block;
+  height: 96px;
+  min-width: 64px;
+  max-width: 180px;
+  padding: 0;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  overflow: hidden;
+  background: var(--pm-inset);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image img {
+  display: block;
+  width: auto;
+  height: 100%;
+  min-width: 64px;
+  max-width: 180px;
+  object-fit: cover;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image:hover {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+/* An image whose file isn't on this machine: the same box, dashed, with
+   what the session still knows of it. */
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 136px;
+  padding: 0 8px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-amber) 50%, var(--pm-border));
+  background: transparent;
+  color: var(--pm-muted);
+  font: 10.5px/1.35 var(--pm-sans);
+  text-align: center;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing > svg {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing b {
+  color: var(--pm-text-2);
+  font-weight: 600;
+}
+
+/* ---------- The viewer ----------
+   The Workshop's text sheet (WorkshopModalShell, the sheet's head and
+   foot), with the image where the text would be. */
+[data-pm-surface="workshop"] .pm-ws-image-viewer {
+  box-sizing: border-box;
+  width: min(1040px, 100%);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 18px 26px;
+  background: var(--pm-inset);
+  border-top: 1px solid var(--pm-border-soft);
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 320px);
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body .pm-ws-text-sheet-notice {
+  margin: 0;
+  max-width: 560px;
+  align-items: flex-start;
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body .pm-ws-text-sheet-notice > svg {
+  flex: none;
+  margin-top: 3px;
+}
+/* Previous and Next, when the message carries more than one image. */
+[data-pm-surface="workshop"] .pm-ws-image-viewer-steps {
+  display: inline-flex;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-steps .pm-ws-session-secondary {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  padding: 8px 10px;
+}
+
+/* ============================================================
+   MOCKUP ONLY: the page around the frames. None of this ships.
+   ============================================================ */
+html, body { height: auto; }
+body {
+  /* No side padding: a full-tab frame is exactly the viewport's width, so
+     the product's own media queries see what a real tab of that width gives. */
+  margin: 0; padding: 24px 0 40px; background: #0d0a08; color: #c9bbab; overflow: auto;
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+}
+.mk-frame { margin: 0 0 30px; }
+.mk-frame > h2 { font: 600 11px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: #ee7d49; margin: 0 0 8px; padding: 0 24px; }
+.mk-shot { display: block; }
+.mk-root { position: relative; border: solid #3a2c1f; border-width: 1px 0; overflow: hidden; }
+.mk-root .pm-ws { height: auto; }
+.mk-root .pm-ws-split { flex: none; }
+.mk-root .pm-ws-main { min-height: 0; min-width: 0; }
+.mk-root .pm-ws-thread { flex: none; overflow: visible; padding-top: 22px; padding-bottom: 20px; }
+.mk-root .pm-ws-rail { overflow: hidden; }
+/* A frame with a sheet open: the backdrop covers the frame, not the page. */
+.mk-root.mk-tall .pm-ws { min-height: 800px; }
+.mk-root .pm-ws-modal-backdrop { position: absolute; }
+.mk-root .pm-ws-image-viewer { max-height: calc(100% - 8px); }
+.mk-root .pm-ws-image-viewer-body img { max-height: 470px; }
+/* A column alone, at the width a 1240px tab gives the thread. */
+.mk-col { width: 900px; max-width: 100%; margin-left: 24px; border: 1px solid #3a2c1f; border-radius: 8px; background: var(--pm-bg); overflow: hidden; }
+.mk-col > [data-pm-frame] { display: grid; gap: 4px; padding: 18px 0 10px; }
+.mk-col .pm-ws-thread { flex: none; overflow: visible; padding: 4px 24px 14px; }
+.mk-col .pm-ws-composer-wrap { padding: 8px 24px 10px; }
+.mk-col.mk-col-narrow { width: 440px; }
+.mk-col.mk-col-narrow .pm-ws-composer-wrap { padding: 8px 12px 10px; }
+.mk-col.mk-col-narrow .pm-ws-thread { padding: 4px 12px 14px; }
+@media (max-width: 800px) { .mk-col { margin-left: 0; border-width: 1px 0; border-radius: 0; } }
+.mk-sub { padding: 10px 24px 0; color: var(--pm-dim); font: 600 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; }
+.mk-col-narrow .mk-sub { padding: 10px 12px 0; }
+.mk-told { margin: 0 24px 10px; padding: 9px 12px; border-left: 2px solid var(--pm-border-2); background: var(--pm-inset); color: var(--pm-text-2); font: 11.5px/1.55 var(--pm-mono); }
+/* A sheet drawn in the page's flow, not over a backdrop. */
+.mk-sheet { padding: 8px 24px 14px; }
+.mk-sheet [role="dialog"].pm-ws-tools-modal.pm-ws-image-viewer { position: static; box-sizing: border-box; width: 100%; max-height: none; }
+.mk-sheet .pm-ws-image-viewer-body img { max-height: 420px; }
+/* The model browser's card, outside its modal. */
+.mk-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px 24px 14px; }
+@media (max-width: 800px) { .mk-models { grid-template-columns: minmax(0, 1fr); } }
+.mk-models .mb-card { position: relative; display: block; text-align: left; }
+.mk-logo-tile { font: 800 17px/1 Georgia, serif; color: #15110d; letter-spacing: -.04em; }
+.mk-rail-ghost { color: var(--pm-faint); font: 10px var(--pm-mono); letter-spacing: .08em; text-transform: uppercase; }
+.mk-strip-ghost { width: 28px; height: 28px; border: 1px solid var(--pm-border); border-radius: 7px; margin-bottom: 8px; }
+.mk-focus { outline: 2px solid var(--pm-accent-hi) !important; outline-offset: 1px; }
+/* The add menu, held open. */
+.mk-menu-room { padding-top: 150px; }
+/* The theme check: the frame's tokens overridden with a light set. The
+   Workshop ships warm-dark only; this shows the new rules read no colour
+   of their own. */
+.mk-light [data-pm-frame="fulltab"] {
+  --pm-bg: #f6f1ea; --pm-bg-grad-top: #efe6d9;
+  --pm-surface: #fffaf3; --pm-surface-2: #f3eadf; --pm-surface-3: #e9dccb; --pm-inset: #f1e8dc;
+  --pm-border: #d9c9b6; --pm-border-2: #c4b09a; --pm-border-soft: #e4d7c6;
+  --pm-text: #2a2018; --pm-text-2: #4a3c2f; --pm-muted: #6b5a49; --pm-dim: #85735f; --pm-faint: #b3a391;
+  --pm-accent: #c8552c; --pm-accent-hi: #b0451c; --pm-accent-lo: #d27650; --pm-accent-soft: rgba(200, 85, 44, 0.12);
+  --pm-blue: #2b6fc0; --pm-green: #2f8a4d; --pm-pink: #b83a7c; --pm-amber: #946400; --pm-red: #c0432c;
+}
+.mk-light .mk-col { border-color: #b9a892; }
+.mk-light.mk-page, body.mk-light { background: #e7dfd3; color: #4a3c2f; }
+body.mk-light .mk-frame > h2 { color: #b0451c; }
