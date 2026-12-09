@@ -7,6 +7,7 @@
  */
 
 import type {
+  WorkshopExportDiagram,
   WorkshopTranscriptExportFormat,
   WorkshopTurn,
   WorkshopTurnReactionSummary
@@ -21,7 +22,8 @@ import {
   countWorkshopTranscriptMessages,
   projectWorkshopTranscript
 } from '@/application/services/workshop/transcript/WorkshopTranscript';
-import { renderWorkshopTranscriptHtml } from './WorkshopTranscriptHtml';
+import { renderWorkshopTranscriptHtml, workshopTranscriptHtmlDiagramSources } from './WorkshopTranscriptHtml';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { renderWorkshopTranscriptJson } from './WorkshopTranscriptJson';
 import { renderWorkshopTranscriptMarkdown } from './WorkshopTranscriptMarkdown';
 import {
@@ -53,9 +55,18 @@ export interface WorkshopTranscriptFilePort {
   ): Promise<{ absolutePath: string; relativePath: string }>;
 }
 
+/**
+ * Renders an HTML export's diagrams in the open webview (ADR 2026-12-09 D7):
+ * given distinct sources, each one's SVG or reason, by source. A source it
+ * leaves out is drawn as code.
+ */
+export type WorkshopTranscriptDiagramRenderer = (sources: string[]) => Promise<ReadonlyMap<string, WorkshopExportDiagram>>;
+
 export interface WorkshopTranscriptExportRequest {
   format: WorkshopTranscriptExportFormat;
   title: string;
+  /** Only an HTML export asks; absent, its diagrams stay code. */
+  renderDiagrams?: WorkshopTranscriptDiagramRenderer;
 }
 
 export interface WorkshopTranscriptExportResult {
@@ -127,6 +138,7 @@ export class WorkshopTranscriptExportService {
         replyPartStartsByTurn.set(turn.id, turn.replyPartStarts);
       }
     }
+    const diagrams = await this.renderDiagrams(request, transcript);
     const file = await this.files.writeNew(
       workshopTranscriptExportStem(title),
       WORKSHOP_TRANSCRIPT_EXPORT_EXTENSIONS[request.format],
@@ -134,9 +146,25 @@ export class WorkshopTranscriptExportService {
         modelLabel: this.modelLabel,
         writerName,
         reactionsByTurn,
-        replyPartStartsByTurn
+        replyPartStartsByTurn,
+        ...(diagrams ? { diagrams } : {})
       })
     );
     return { format: request.format, title, ...file, messageCount };
+  }
+
+  /** The first `exportDiagrams` distinct diagrams, rendered by the webview; any failure leaves them all code. */
+  private async renderDiagrams(
+    request: WorkshopTranscriptExportRequest,
+    transcript: WorkshopTranscript
+  ): Promise<ReadonlyMap<string, WorkshopExportDiagram> | undefined> {
+    if (request.format !== 'html' || !request.renderDiagrams) return undefined;
+    const sources = workshopTranscriptHtmlDiagramSources(transcript).slice(0, PROMPT_BUDGETS.workshopDrawings.exportDiagrams);
+    if (sources.length === 0) return undefined;
+    try {
+      return await request.renderDiagrams(sources);
+    } catch {
+      return undefined;
+    }
   }
 }

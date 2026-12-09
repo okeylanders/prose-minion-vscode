@@ -267,6 +267,13 @@ export interface PromptBudgets {
   readonly workshopDrawings: Readonly<{
     svgBytes: number;
     altCharacters: number;
+    /** The longest ` ```mermaid ` block drawn, in characters (D7; stated in `drawings.md`). */
+    mermaidCharacters: number;
+    /** The largest SVG Mermaid may hand back to the sanitizer (its own styles included), in UTF-8 bytes. */
+    mermaidSvgBytes: number;
+    /** How many diagrams one HTML export asks the webview to render, and how long it waits (D7). */
+    exportDiagrams: number;
+    exportWaitMs: number;
   }>;
   readonly workshopReactions: Readonly<{
     perSession: number;
@@ -1114,7 +1121,14 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sectionIdCharacters: 100,
     sectionCharacters: 6_000
   },
-  workshopDrawings: { svgBytes: 32 * 1024, altCharacters: 120 },
+  workshopDrawings: {
+    svgBytes: 32 * 1024,
+    altCharacters: 120,
+    mermaidCharacters: 6_000,
+    mermaidSvgBytes: 512 * 1024,
+    exportDiagrams: 40,
+    exportWaitMs: 20_000
+  },
   workshopReactions: {
     // Generous: 19 writer reactions on each of a few hundred replies, plus the personas'.
     perSession: 5_000,

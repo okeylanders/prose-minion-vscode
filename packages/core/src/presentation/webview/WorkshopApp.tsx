@@ -84,6 +84,7 @@ import { workshopPinnedContextPanelProps } from '@components/workshop/settings/W
 import { workshopMemoryTabInputOf } from '@hooks/domain/workshop/memory/workshopMemoryListingInputs';
 import { useWorkshopMemorySuggestions } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
 import { useWorkshopOptionalInstructions } from '@hooks/domain/workshop/useWorkshopOptionalInstructions';
+import { useWorkshopExportDiagrams } from '@hooks/domain/workshop/useWorkshopExportDiagrams';
 import type { WorkshopTurnMemoryControls } from '@components/workshop/memory/WorkshopTurnMemory';
 import { workshopAutoSavedMemories } from '@hooks/domain/workshop/memory/workshopMemoryAutoReceipts';
 import { WorkshopMemorySheet } from '@components/workshop/memory/WorkshopMemorySheet';
@@ -388,6 +389,7 @@ export const WorkshopApp: React.FC = () => {
   const memoryManager = useWorkshopMemoryManager();
   const memorySuggestions = useWorkshopMemorySuggestions();
   const optionalInstructions = useWorkshopOptionalInstructions();
+  const exportDiagrams = useWorkshopExportDiagrams();
   const pinnedContext = useWorkshopPinnedContext({ attachments: workshop.contextAttachments, running: workshop.isRunning || workshop.wizardRunning });
   const pinnedPills = useWorkshopPinnedPills({ ...(pinnedContext.answer ? { answer: pinnedContext.answer } : {}), attachments: workshop.contextAttachments, room: workshop.roomRevision, pinnableIds: pinnedContext.view.pinAttached.ids, pending: pinnedContext.pending, pinAttachments: pinnedContext.pinAttachments });
   // Whether the Memory tab's explainer shows is this viewer's choice too.
@@ -602,6 +604,7 @@ export const WorkshopApp: React.FC = () => {
     memoryManager,
     memorySuggestions,
     optionalInstructions,
+    exportDiagrams,
     pinnedContext,
     fileEdits,
     editOffers,

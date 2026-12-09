@@ -76,9 +76,11 @@ Your preferred address labels your own messages and exports, including earlier t
 
 ## Drawings in replies
 
-A persona can draw a small picture in its reply when a picture explains better than prose: a tension arc, a timeline, a map of who wants what. The drawing shows on a light card in the bubble. Prose Minion removes anything in it that could run or load, such as scripts, links, images and fonts, and shows what's left as a picture. A drawing that is too large (over 32 KB) or can't be read shows as its code, with a note saying why. Images written in Markdown never show.
+A persona can draw in its reply when a picture explains better than prose. For structure, such as plot beats, who knows what, a sequence of scenes or a timeline, it writes a diagram, and Prose Minion lays it out. Flowcharts and sequence, state, timeline, mind map, quadrant and journey diagrams draw. For a curve, an arc or a sketch, it draws a small SVG picture. Either shows on a light card in the bubble once the reply finishes.
 
-Drawings are off by default. Turn them on under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens, and their instructions take room in each persona's context. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and exports keep a drawing as its code, and the HTML export draws it as a picture too.
+Prose Minion removes anything in a drawing that could run or load, such as scripts, links, images and fonts, and shows what's left as a picture. A drawing that is too large, can't be read, or is another kind of diagram shows as its code, with a note saying why. Images written in Markdown never show.
+
+Drawings are off by default. Turn them on under **Conversation settings → Advanced → Drawings in replies**. The choice saves at once and applies from your next message. Drawings cost output tokens, and their instructions take room in each persona's context. When they're off, personas only know drawings exist and may offer one; a drawing a persona writes anyway, because you asked for it, still shows. Session search and the Markdown and JSON exports keep a drawing as its code. The HTML export draws it as a picture; the Workshop tab must be open while it exports for diagrams to draw, and a diagram it couldn't draw stays code.
 
 ## Excerpts and message attachments
 

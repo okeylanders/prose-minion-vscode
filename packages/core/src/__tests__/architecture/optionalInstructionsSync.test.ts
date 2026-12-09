@@ -8,6 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { WORKSHOP_MERMAID_DIAGRAM_TYPES } from '@shared/constants/workshopDrawings';
 import {
   coerceWorkshopOptionalInstructions,
   WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_PREFIX,
@@ -115,6 +116,21 @@ describe('the drawings entry (ADR 2026-12-09 D4)', () => {
   it('teaches restraint: one drawing a reply, never decoration', () => {
     expect(text).toContain('Never draw for decoration');
     expect(text).toContain('One drawing\nin a reply is usual');
+  });
+
+  it('states the diagram bound and names exactly the writer diagram kinds the build ships', () => {
+    expect(text).toContain(`under ${PROMPT_BUDGETS.workshopDrawings.mermaidCharacters.toLocaleString('en-US')} characters`);
+    // Each kind as a persona writes it, and the type id Mermaid's detectType gives it.
+    const KINDS: Record<string, string> = {
+      flowchart: 'flowchart-v2', sequenceDiagram: 'sequence', 'stateDiagram-v2': 'stateDiagram',
+      timeline: 'timeline', mindmap: 'mindmap', quadrantChart: 'quadrantChart', journey: 'journey'
+    };
+    const listed = /draws these kinds:\s*([\s\S]*?)\. Any other kind/.exec(text)?.[1] ?? '';
+    expect([...listed.matchAll(/`([^`]+)`/g)].map((match) => match[1])).toEqual(Object.keys(KINDS));
+    for (const type of Object.values(KINDS)) expect(WORKSHOP_MERMAID_DIAGRAM_TYPES.has(type)).toBe(true);
+    const example = /```mermaid\n([\s\S]*?)\n```/.exec(text)?.[1] ?? '';
+    expect(Object.keys(KINDS)).toContain(example.split(/\s/)[0]);
+    expect(example.length).toBeLessThan(PROMPT_BUDGETS.workshopDrawings.mermaidCharacters);
   });
 
   it("draws its worked example on the host's sanitizer, whole", () => {

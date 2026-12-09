@@ -91,7 +91,7 @@ describe('a drawing in the exported page', () => {
     const html = renderWorkshopTranscriptMarkdownHtml(
       `Before.\n\n\`\`\`svg\n${svg('<script>x</script><circle r="4"/>')}\n\`\`\`\n\nAfter [link][r].\n\n[r]: https://example.com`
     );
-    expect(html).toMatch(/<figure class="pm-ws-drawing"><img src="data:image\/svg\+xml;charset=utf-8,[^"]+" alt="Drawing"><\/figure>/);
+    expect(html).toMatch(/<figure class="pm-ws-drawing" data-pm-drawing="svg"><img src="data:image\/svg\+xml;charset=utf-8,[^"]+" alt="Drawing"><\/figure>/);
     expect(html).toContain('<p>Before.</p>');
     expect(html).toContain('<a href="https://example.com/"');
     expect(html).not.toMatch(/<svg|<script/);

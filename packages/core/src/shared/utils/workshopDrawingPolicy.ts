@@ -12,7 +12,7 @@ import {
 } from '@shared/constants/workshopDrawings';
 
 /** Why a block shows as the code it was (D2). Closed: each has one host line. */
-export type WorkshopDrawingRefusal = 'too-large' | 'unreadable';
+export type WorkshopDrawingRefusal = 'too-large' | 'unreadable' | 'too-long-diagram' | 'unsupported-diagram' | 'not-rendered';
 
 export type WorkshopDrawingOutcome = 'drawn' | WorkshopDrawingRefusal;
 
@@ -23,6 +23,12 @@ export function workshopDrawingNotDrawnLine(reason: WorkshopDrawingRefusal): str
       return `Not drawn: this drawing is larger than the ${Math.round(PROMPT_BUDGETS.workshopDrawings.svgBytes / 1024)} KB Prose Minion draws.`;
     case 'unreadable':
       return "Not drawn: this drawing couldn't be read as SVG.";
+    case 'too-long-diagram':
+      return `Not drawn: this diagram is longer than the ${PROMPT_BUDGETS.workshopDrawings.mermaidCharacters.toLocaleString('en-US')} characters Prose Minion draws.`;
+    case 'unsupported-diagram':
+      return "Not drawn: Prose Minion draws flowcharts and sequence, state, timeline, mind map, quadrant and journey diagrams.";
+    case 'not-rendered':
+      return "Not drawn: this diagram couldn't be drawn.";
     default: {
       const unknown: never = reason;
       return unknown;
@@ -40,8 +46,13 @@ export function workshopDrawingBytes(text: string): number {
   return bytes;
 }
 
-export function workshopDrawingTooLarge(text: string): boolean {
-  return workshopDrawingBytes(text) > PROMPT_BUDGETS.workshopDrawings.svgBytes;
+export function workshopDrawingTooLarge(text: string, maxBytes: number = PROMPT_BUDGETS.workshopDrawings.svgBytes): boolean {
+  return workshopDrawingBytes(text) > maxBytes;
+}
+
+/** A ` ```mermaid ` block over its character bound (D7). */
+export function workshopMermaidTooLarge(source: string): boolean {
+  return source.length > PROMPT_BUDGETS.workshopDrawings.mermaidCharacters;
 }
 
 export function isWorkshopDrawingElement(name: string): boolean {
@@ -95,15 +106,17 @@ export function workshopDrawingAttributeAllowed(name: string, value: string): bo
 }
 
 /**
- * A root with a `viewBox` and no `width` takes the `viewBox`'s size, so the
- * image has an intrinsic size the bubble can scale down (D2.4). Returns the
- * attributes to add, or undefined when the root needs none.
+ * A root with a `viewBox` and no fixed `width` (none, or a percentage, as
+ * Mermaid writes) takes the `viewBox`'s size, so the image has an intrinsic
+ * size the bubble can scale down (D2.4). Returns the attributes to set, or
+ * undefined when the root needs none.
  */
 export function workshopDrawingIntrinsicSize(
   width: string | null | undefined,
   viewBox: string | null | undefined
 ): { width: string; height: string } | undefined {
-  if ((width ?? '').trim() !== '' || !viewBox) {
+  const fixed = (width ?? '').trim();
+  if ((fixed !== '' && !fixed.endsWith('%')) || !viewBox) {
     return undefined;
   }
   const parts = viewBox.trim().split(/[\s,]+/).map(Number);

@@ -32,8 +32,9 @@ const drawingPurifier = (): DOMPurifyInstance => (purifier ??= DOMPurify(window)
 
 const notDrawn = (reason: WorkshopDrawingRefusal): WorkshopSvgDrawing => ({ kind: 'not-drawn', reason });
 
-export function drawWorkshopSvg(source: string): WorkshopSvgDrawing {
-  if (workshopDrawingTooLarge(source)) {
+/** `maxBytes` is the block's bound; Mermaid's own output passes its larger one. */
+export function drawWorkshopSvg(source: string, maxBytes?: number): WorkshopSvgDrawing {
+  if (workshopDrawingTooLarge(source, maxBytes)) {
     return notDrawn('too-large');
   }
   if (!isWellFormedSvg(source)) {

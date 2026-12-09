@@ -52,3 +52,4 @@ export * from './sessionRecovery';
 export * from './sessionDescription';
 export * from './sessionDraft';
 export * from './session';
+export * from './exportDiagrams';

@@ -2520,8 +2520,8 @@ Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-drawings.md) (#45)
 when touching how a reply draws a picture, the drawings setting, or any
 image a reply's content shows:
 
-- **A drawing is a fenced block in a settled reply.** ` ```svg ` (slice 2:
-  ` ```mermaid `) is in `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draws only
+- **A drawing is a fenced block in a settled reply.** ` ```svg ` and
+  ` ```mermaid ` are `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draw only
   through `WORKSHOP_REPLY_FENCED_BLOCKS`, which `WorkshopTurnBubble` passes
   for a persona's reply body and split parts. Streaming replies, capability
   cards and writer messages pass none: a fence still arriving is unfinished.
@@ -2545,6 +2545,17 @@ image a reply's content shows:
   URI, in the bubble and in the export (whose policy gains `img-src data:`
   and nothing else). Over the bound or not well-formed, it is the code it
   was with the host line (`workshopDrawingNotDrawnLine`).
+- **Mermaid is loaded on demand and trimmed** (D7). `workshopMermaidDrawing`
+  imports it as its own chunk on the first diagram (`publicPath: 'auto'`),
+  strict, plain-text labels, every loosening key in `secure`. Its SVG goes
+  through the drawing sanitizer, never into the DOM. The build ships only
+  `WORKSHOP_MERMAID_DIAGRAM_TYPES`: `scripts/mermaidDiagrams.js` stubs every
+  other diagram chunk and KaTeX, held by `mermaidBuildSync.test.ts`. A new
+  type joins both, and the PR records the bytes it adds.
+- **The HTML export asks the webview for its diagrams** (D7):
+  `WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT` by request id, bounded by
+  `exportDiagrams` and `exportWaitMs`. The host sanitizes each SVG again; an
+  answer missing, late or malformed leaves the diagram code.
 - **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
   is the first entry of the optional instructions (below); a block written
   while it is off still draws.

@@ -80,6 +80,7 @@ import type { UseWorkshopProjectMemoryReturn } from '@hooks/domain/workshop/useW
 import type { UseWorkshopMemoryManagerReturn } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
 import type { UseWorkshopOptionalInstructionsReturn } from '@hooks/domain/workshop/useWorkshopOptionalInstructions';
+import type { UseWorkshopExportDiagramsReturn } from '@hooks/domain/workshop/useWorkshopExportDiagrams';
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
@@ -121,6 +122,8 @@ export interface WorkshopAppMessageRouterDeps {
   memorySuggestions?: Pick<UseWorkshopMemorySuggestionsReturn, 'handleSessionState'>;
   /** The optional instruction sets, heard with each session state (ADR 2026-12-09 D8); absent reads as none. */
   optionalInstructions?: Pick<UseWorkshopOptionalInstructionsReturn, 'handleSessionState'>;
+  /** The HTML export's diagrams, rendered here on the host's request (ADR 2026-12-09 D7); absent reads as none. */
+  exportDiagrams?: Pick<UseWorkshopExportDiagramsReturn, 'handleRequest'>;
   /** The Pinned context tab's list (Pinned Context Slice 3). */
   pinnedContext: Pick<UseWorkshopPinnedContextReturn, 'handlePinnedContext'>;
   /** A suggested file edit's answers (Persona File Edits Slice 4b); absent reads as none. */
@@ -180,6 +183,7 @@ export function buildWorkshopAppMessageRoutes(
     memoryManager,
     memorySuggestions,
     optionalInstructions,
+    exportDiagrams,
     pinnedContext,
     fileEdits,
     editOffers,
@@ -227,6 +231,7 @@ export function buildWorkshopAppMessageRoutes(
       earlierTurns?.handleSessionState(message);
       searched?.handleSessionState(message);
     },
+    ...(exportDiagrams ? { [MessageType.WORKSHOP_EXPORT_DIAGRAMS_REQUEST]: exportDiagrams.handleRequest } : {}),
     [MessageType.WORKSHOP_TURN]: (message) => {
       roomSearch?.handleTurn(message);
       workshopRoom.handleTurn(message);
