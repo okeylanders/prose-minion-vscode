@@ -2,8 +2,8 @@
 
 **Date Identified**: 2026-11-26
 **Reviewed**: 2026-11-26
-**Status**: Identified
-**Priority**: High (item 0), Medium (items 0b and 1), Low (the rest)
+**Status**: Item 0 resolved (2026-12-09, `fix/about-you-import-bio` into `release/v2.19.0`); the rest identified
+**Priority**: High (item 0, resolved), Medium (items 0b and 1), Low (the rest)
 **Estimated Effort**: Items 0 and 1 are each about a day. Each of the rest is a small patch with a test.
 
 ## Context
@@ -14,7 +14,9 @@ Items 0 and 0b come from the integration review. Items 1–7 lose no writer data
 [ADR 2026-11-25](../../docs/adr/2026-11-25-workshop-tabs.md) D3a, so none
 blocked the merge. Fix item 0 first, then item 1, which is a regression from `main`.
 
-## 0. An import can keep sending the writer bio after About you is off (High)
+## 0. An import can keep sending the writer bio after About you is off (High) · Resolved 2026-12-09
+
+**Resolved** on `fix/about-you-import-bio`, into `release/v2.19.0` ([ADR 2026-11-25 D2a](../../docs/adr/2026-11-25-workshop-tabs.md)). The install records the profile its prompts were built with as it binds (`adoptInstalledPrompts`), and rebuilds them when About you moved during the import. An apply that captured its targets before an install, or before a rollback that followed one, records nothing (`WorkshopPromptedProfile`'s generation). A rollback after an install leaves the restored prompts unknown, so the next send rebuilds them. A failed rebuild keeps the record, and the send's check retries it and refuses the send. `WorkshopAboutYouOffDuringInstall.test.ts` covers Open, Rewind, a failing rebuild and a rolled-back Rewind; `WorkshopConversationSettingsInstalledPrompts.test.ts` covers an apply still rebuilding when the install binds.
 
 From the [integration review](../../docs/pr-reviews/pr-312-workshop-tabs-integration-90b60837.md)
 P1, confirmed by reading the code. Okey accepted it as a follow-up rather than
@@ -52,6 +54,10 @@ Either way, if the rebuild fails, refuse the send.
 **Test.** With a controlled local transport, toggle About you off during an
 import. The first send after the import must carry no bio. Cover Rewind's
 shared install step too.
+
+## 0c. An install can keep an earlier behavior or grammar (Low)
+
+Found while fixing item 0. The same window applies to what else the import builds its prompts from. `installRoom` reads the room's behavior before its await, and the prompt grammars (project memory, file edits, persona reactions, the suggestion level) are read live while each prompt is assembled. A settings apply during the await rebuilds only the conversations being replaced and records the new behavior and grammars. The installed conversations can keep the earlier interaction mode or grammar until the next settings change. No writer data leaves the machine that the writer had not allowed: the bio was item 0's privacy edge, and this is a correctness gap. The fix has item 0's shape: record what the install built with, beside `WorkshopPromptedProfile`, and rebuild when it differs.
 
 ## 0b. A Branch retry loses its editable starting text (Medium)
 
@@ -142,7 +148,7 @@ corrupted data.
 
 ## Completion criteria
 
-- Item 0: the post-import send test above passes, Rewind included.
+- Item 0: the post-import send test above passes, Rewind included. **Done** (2026-12-09).
 - Item 1: a witness test crashes mid-write (the lock stays), reloads, and
   recovers the primary room through the explicit path.
-- Items 0b and 2–7: each fixed with a regression test, or recorded here as accepted.
+- Items 0b, 0c and 2–7: each fixed with a regression test, or recorded here as accepted.
