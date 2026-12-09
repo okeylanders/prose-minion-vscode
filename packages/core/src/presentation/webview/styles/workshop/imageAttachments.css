@@ -2,8 +2,9 @@
  * Images on a Workshop message, above the composer (ADR 2026-12-09 D11; the
  * approved design's proposed rules, design.css). The staged pill, the pill
  * of one on its way in, the line under the pills, the `+` menu's icon, and
- * the composer as a drop target. Plain CSS on the frame's tokens; nothing
- * above the Chromium 114 floor. The sent bubble's rules come with slice 4.
+ * the composer as a drop target; the sent bubble's thumbnails and the
+ * viewer (slice 4). Plain CSS on the frame's tokens; nothing above the
+ * Chromium 114 floor.
  */
 
 /* ---------- The staged pill ----------
@@ -186,4 +187,130 @@
 [data-pm-surface="workshop"] .pm-ws-comp-send[aria-disabled="true"] {
   filter: saturate(0.55) brightness(0.8);
   cursor: not-allowed;
+}
+
+/* ---------- The sent bubble ----------
+   Thumbnails above the writer's words, right-aligned with the bubble, then
+   the message's other attachment chips as they are today. Each thumbnail is
+   a button that opens the viewer. */
+[data-pm-surface="workshop"] .pm-ws-turn-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: min(640px, 100%);
+  margin-bottom: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image {
+  display: block;
+  height: 96px;
+  min-width: 64px;
+  max-width: 180px;
+  padding: 0;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-tile);
+  overflow: hidden;
+  background: var(--pm-inset);
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image img {
+  display: block;
+  width: auto;
+  height: 100%;
+  min-width: 64px;
+  max-width: 180px;
+  object-fit: cover;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image:hover {
+  border-color: var(--pm-accent-hi);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image:focus-visible {
+  outline: 2px solid var(--pm-accent-hi);
+  outline-offset: 2px;
+}
+/* An image whose file isn't on this machine: the same box, dashed, with
+   what the session still knows of it. */
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 136px;
+  padding: 0 8px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pm-amber) 50%, var(--pm-border));
+  background: transparent;
+  color: var(--pm-muted);
+  font: 10.5px/1.35 var(--pm-sans);
+  text-align: center;
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing > svg {
+  color: var(--pm-amber);
+}
+[data-pm-surface="workshop"] .pm-ws-turn-image-missing b {
+  color: var(--pm-text-2);
+  font-weight: 600;
+}
+
+/* ---------- The viewer ----------
+   The Workshop's text sheet (WorkshopModalShell, the sheet's head and
+   foot), with the image where the text would be. */
+[data-pm-surface="workshop"] .pm-ws-image-viewer {
+  box-sizing: border-box;
+  width: min(1040px, 100%);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 18px 26px;
+  background: var(--pm-inset);
+  border-top: 1px solid var(--pm-border-soft);
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 320px);
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body .pm-ws-text-sheet-notice {
+  margin: 0;
+  max-width: 560px;
+  align-items: flex-start;
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-body .pm-ws-text-sheet-notice > svg {
+  flex: none;
+  margin-top: 3px;
+}
+/* Previous and Next, when the message carries more than one image. */
+[data-pm-surface="workshop"] .pm-ws-image-viewer-steps {
+  display: inline-flex;
+  gap: 6px;
+}
+[data-pm-surface="workshop"] .pm-ws-image-viewer-steps .pm-ws-session-secondary {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  padding: 8px 10px;
+}
+
+/* A thumbnail still on its way: the box, with the image glyph. */
+[data-pm-surface="workshop"] .pm-ws-turn-image-loading {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  color: var(--pm-dim);
+}
+/* The viewer's keyboard wrapper draws nothing: the sheet's head, body and
+   foot stay the dialog's own rows. */
+[data-pm-surface="workshop"] .pm-ws-image-viewer-frame {
+  display: contents;
+}
+/* The staged pill's thumbnail is a button: no button chrome of its own. */
+[data-pm-surface="workshop"] button.pm-ws-comp-attachment-thumb {
+  font: inherit;
+  color: inherit;
 }

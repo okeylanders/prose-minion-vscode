@@ -102,6 +102,8 @@ interface WorkshopThreadProps {
   /** A persona's passage-search card (ADR 2026-11-20 D19). */
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
+  /** A sent message's images (ADR 2026-12-09 D11). */
+  turnImages?: import('@components/workshop/WorkshopTurnImages').WorkshopTurnImageControls;
   onHighlightAction?: WorkshopHighlightAction;
   /** Reaction chips and the palette (ADR 2026-11-07 D8). */
   reactions?: WorkshopReactionControls;
@@ -161,7 +163,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
   fileEdits,
   todoReceipt,
   locationsProposal,
-  passageSearch, onOpenSentAttachment, onHighlightAction,
+  passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
   reactions,
   editOffers,
   trailerWarning,
@@ -316,6 +318,7 @@ export const WorkshopThread: React.FC<WorkshopThreadProps> = React.memo(({
               locationsProposal={locationsProposal}
               passageSearch={passageSearch}
               onOpenSentAttachment={onOpenSentAttachment}
+              turnImages={turnImages}
               onHighlightAction={onHighlightAction}
               reactions={threadReactions}
               editOffers={editOffers}

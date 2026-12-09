@@ -4,9 +4,9 @@
  * pills that says why one was not attached or a send was not sent.
  *
  * The pill is a group named by what the host knows of the picture; its
- * thumbnail is decorative (slice 4 makes it the viewer's button), drawn
- * only through lane D's `HostSuppliedImage`. A thumbnail the host could not
- * read draws the missing tile.
+ * thumbnail is the viewer's button (C2), the picture drawn only through
+ * lane D's `HostSuppliedImage`. A thumbnail the host could not read draws
+ * the missing tile.
  */
 
 import * as React from 'react';
@@ -26,9 +26,11 @@ interface WorkshopComposerImagePillProps {
   ridesId: string;
   ridesNote: string;
   onRemove: () => void;
+  /** Opens the viewer at this image (C2); absent, the thumbnail is only a picture. */
+  onView?: () => void;
 }
 
-export const WorkshopComposerImagePill: React.FC<WorkshopComposerImagePillProps> = ({ image, thumbnail, ridesId, ridesNote, onRemove }) => {
+export const WorkshopComposerImagePill: React.FC<WorkshopComposerImagePillProps> = ({ image, thumbnail, ridesId, ridesNote, onRemove, onView }) => {
   const missing = thumbnail === WORKSHOP_IMAGE_THUMBNAIL_MISSING;
   const source = thumbnail && !missing ? writerImageSource(thumbnail) : undefined;
   const label = missing ? 'Image missing' : 'Image';
@@ -39,9 +41,16 @@ export const WorkshopComposerImagePill: React.FC<WorkshopComposerImagePillProps>
       aria-label={`Attachment: ${label}, ${workshopImageSaid(image)}`}
       title={`${workshopImageTitle(image)}\n${ridesNote}`}
     >
-      <span className={`pm-ws-comp-attachment-thumb${source ? '' : ' pm-ws-comp-attachment-thumb-empty'}`}>
-        {source ? <HostSuppliedImage source={source} alt="" /> : <Icon name="image" size={16} />}
-      </span>
+      {onView ? (
+        <button type="button" className={`pm-ws-comp-attachment-thumb${source ? '' : ' pm-ws-comp-attachment-thumb-empty'}`}
+          aria-label={`View the image: ${workshopImageSaid(image)}`} onClick={onView}>
+          {source ? <HostSuppliedImage source={source} alt="" /> : <Icon name="image" size={16} />}
+        </button>
+      ) : (
+        <span className={`pm-ws-comp-attachment-thumb${source ? '' : ' pm-ws-comp-attachment-thumb-empty'}`}>
+          {source ? <HostSuppliedImage source={source} alt="" /> : <Icon name="image" size={16} />}
+        </span>
+      )}
       <span className="pm-ws-comp-attachment-facts">
         <span className="pm-ws-comp-attachment-label">{label}</span>
         <span className="pm-ws-comp-attachment-size">{workshopImageFacts(image)}{image.scaledFrom ? ' · scaled' : ''}</span>
@@ -107,6 +116,8 @@ export interface WorkshopComposerImageControls extends WorkshopComposerImages {
   model?: { label: string; seesImages?: boolean };
   /** Opens the header's model browser (C14). */
   onChooseModel: () => void;
+  /** Opens the viewer at a staged image (C2). */
+  onView?: (attachmentId: string) => void;
 }
 
 /**

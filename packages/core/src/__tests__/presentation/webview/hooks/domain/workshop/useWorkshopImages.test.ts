@@ -121,6 +121,20 @@ describe('useWorkshopImages', () => {
     expect(result.current.persistedState).toEqual({});
   });
 
+  it('asks for a sent image\'s thumbnail once, keyed by its turn and artifact, and keeps it across states', () => {
+    const { result } = mount();
+    act(() => result.current.ensureThumbnails([{ turnId: 'turn-3', artifactId: 'ta-2' }]));
+    act(() => result.current.ensureThumbnails([{ turnId: 'turn-3', artifactId: 'ta-2' }]));
+    const requests = posts(MessageType.WORKSHOP_REQUEST_IMAGE_THUMBNAILS);
+    expect(requests).toHaveLength(1);
+    act(() => result.current.handleThumbnails({
+      type: MessageType.WORKSHOP_IMAGE_THUMBNAILS, source: 'extension.workshop', timestamp: 2,
+      payload: { requestId: requests[0].payload.requestId, roomRevision: 3, thumbnails: [{ ref: { turnId: 'turn-3', artifactId: 'ta-2' }, missing: true }] }
+    } as never));
+    act(() => result.current.handleSessionState(state(3)));
+    expect(result.current.thumbnails).toEqual({ 'turn-3/ta-2': 'missing' });
+  });
+
   it('says a send the host refused for its images, offering the model browser when the model is why', () => {
     const { result } = mount();
     const ack = (payload: Record<string, unknown>) => ({ type: MessageType.WORKSHOP_SEND_ACKNOWLEDGED, source: 'extension.workshop', timestamp: 2, payload }) as never;

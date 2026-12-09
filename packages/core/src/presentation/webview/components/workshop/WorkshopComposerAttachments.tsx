@@ -32,6 +32,8 @@ interface WorkshopComposerAttachmentsProps {
   /** Images (ADR 2026-12-09): each staged image's thumbnail by attachment id, and how many are on their way in. */
   imageThumbnails?: Readonly<Record<string, string>>;
   addingImages?: number;
+  /** Opens the viewer at a staged image (ADR 2026-12-09 D11). */
+  onViewImage?: (id: string) => void;
   /** Lines under the pills: a refusal, or a note about the model (design C9, C13, C26). */
   lines?: React.ReactNode;
 }
@@ -44,7 +46,7 @@ const RIDES_ID = 'workshop-attachments-ride';
 export const WorkshopComposerAttachments: React.FC<WorkshopComposerAttachmentsProps> = ({
   attachments,
   livePill,
-  onRemove, pastedText, locked, onInsert, focusDraft, imageThumbnails, addingImages = 0, lines
+  onRemove, pastedText, locked, onInsert, focusDraft, imageThumbnails, addingImages = 0, onViewImage, lines
 }) => {
   if (attachments.length === 0 && !livePill && !pastedText?.pendingStages.length && !pastedText?.error && addingImages === 0 && !lines) {
     return null;
@@ -61,6 +63,7 @@ export const WorkshopComposerAttachments: React.FC<WorkshopComposerAttachmentsPr
               ridesId={RIDES_ID}
               ridesNote={RIDES_NEXT_MESSAGE}
               onRemove={() => onRemove(attachment.id)}
+              onView={onViewImage && (() => onViewImage(attachment.id))}
             />
           );
         }

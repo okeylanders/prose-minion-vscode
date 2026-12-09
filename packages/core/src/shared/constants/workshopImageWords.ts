@@ -232,3 +232,20 @@ export function workshopImageLineParts(text: string): { lead: string; rest: stri
   const lead = /^(?:Not sent\.|Not attached\.|\d+ of \d+ images weren't attached:|.+? can't see images\.)(?= |$)/.exec(text)?.[0];
   return lead ? { lead, rest: text.slice(lead.length).trimStart() } : { lead: '', rest: text };
 }
+
+/** Where a writer finds the image files, as the viewer names the folder (C24). */
+export const WORKSHOP_IMAGE_FOLDER_WORDS = 'prose-minion/sessions/assets/';
+
+/**
+ * The viewer of an image whose file isn't here (C24): what the session
+ * still knows, where the file would be, and what happens meanwhile. A sent
+ * image is told to the model as attached; a staged one refuses its send.
+ */
+export function workshopImageMissingWords(image: ImageFacts, staged: boolean): string {
+  const facts = workshopImageFormatAndSize(image).replace(', ', ' image, ');
+  const where = `Images are kept beside the sessions, in ${WORKSHOP_IMAGE_FOLDER_WORDS}.`;
+  return staged
+    ? `This message carries a ${facts}, but its file isn't here. ${where} Remove the image to send.`
+    : `The session remembers a ${facts}, but its file isn't here. ${where} If this session came from another machine, `
+      + 'bring that folder along too. Until then the image isn\'t sent with later messages, and the model is told an image was attached here.';
+}

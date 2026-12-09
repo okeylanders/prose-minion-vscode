@@ -11,6 +11,7 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { WorkshopTurnImages, type WorkshopTurnImageControls } from '@components/workshop/WorkshopTurnImages';
 import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { WorkshopTurnUsage } from './WorkshopTurnUsage';
@@ -132,6 +133,8 @@ interface WorkshopTurnBubbleProps {
   /** A persona's passage-search card: its price, Run and results (ADR 2026-11-20 D19). */
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
+  /** A sent message's images: thumbnails above the bubble, each opening the viewer (ADR 2026-12-09 D11). */
+  turnImages?: WorkshopTurnImageControls;
   onHighlightAction?: WorkshopHighlightAction;
   roomSearchNavigation?: WorkshopRoomSearchNavigation;
   /** A persona's saved-session link (ADR 2026-12-04 D13). */
@@ -434,7 +437,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   onToggleBookmark,
   modelLabel = workshopRawModelId,
   memory,
-  fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, onHighlightAction,
+  fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
   reactions,
   editOffers,
   trailerWarning,
@@ -604,9 +607,12 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {...turnIdentity}
           tabIndex={-1}
         >
-          {turn.messageAttachments && turn.messageAttachments.length > 0 && (
+          {turnImages && turn.messageAttachments?.some((attachment) => attachment.image) && (
+            <WorkshopTurnImages turnId={turn.id} attachments={turn.messageAttachments} controls={turnImages} />
+          )}
+          {turn.messageAttachments && turn.messageAttachments.some((attachment) => !turnImages || !attachment.image) && (
             <div className="pm-ws-turn-attachments" aria-label="Message attachments">
-              {turn.messageAttachments.map((attachment) => (
+              {turn.messageAttachments.filter((attachment) => !turnImages || !attachment.image).map((attachment) => (
                 <button key={attachment.id} type="button" className="pm-ws-turn-attachment" disabled={turn.sentAttachmentsPending}
                   title={workshopAttachmentTitle(attachment)}
                   aria-label={turn.sentAttachmentsPending ? `${attachment.label} · Available after the reply` : `Show the ${attachment.label} that was sent`}
