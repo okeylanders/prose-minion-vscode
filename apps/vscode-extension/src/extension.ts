@@ -128,6 +128,7 @@ import {
   toInclusiveLineRange,
   WorkshopPinnedContextStore,
   WorkshopImageAssetStore,
+  WorkshopImageStagedFiles,
   WorkshopPinnedContextLibrary,
   WorkshopPinnedContextRoomSeed,
   workshopPinnedContextPlatformOf,
@@ -634,7 +635,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     contextPathSuggestions,
     passageSearchEngine,
     // Images attached to Workshop messages (ADR 2026-12-09 D5): one store, its folder the session store's.
-    workshopImageAssets: new WorkshopImageAssetStore(platform.fileSystem, sessionStore, outputChannel)
+    workshopImageAssets: new WorkshopImageAssetStore(platform.fileSystem, sessionStore, outputChannel),
+    // Which of them a removed, never-sent pill may take (P10): one record for every room of the window.
+    workshopImageStagedFiles: new WorkshopImageStagedFiles()
   };
   const namedOwners = new WorkshopNamedSessionOwners();
   // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).

@@ -1529,7 +1529,11 @@ export class OpenRouterModels {
    * without a list of text modalities. Unknown means no to the caller.
    */
   static getCachedSeesImages(model: string): boolean | undefined {
-    const live = this.findCachedModel(model);
+    return this.seesImagesOf(this.findCachedModel(model));
+  }
+
+  /** The same answer for a catalog row in hand (the model browser's options, ADR 2026-12-09 D9). */
+  static seesImagesOf(live: OpenRouterModel | undefined): boolean | undefined {
     if (!live || live.isFallback || typeof live.architecture !== 'object' || live.architecture === null) {
       return undefined;
     }

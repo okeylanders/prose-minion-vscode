@@ -93,6 +93,8 @@ export function resolveWorkshopEffectiveModel(
   const settingLabel = OpenRouterModels.getDisplayName(settingModelId) ?? settingModelId;
   const setting = effectiveModelRunPreferences(saved, getCachedModelRunCapabilities(settingModelId));
   const effective = pin ? effectiveModelRunPreferences(pin, getCachedModelRunCapabilities(modelId)) : setting;
+  // Whether the catalog says the model sees images (ADR 2026-12-09 D9): absent when it can't tell.
+  const seesImages = OpenRouterModels.getCachedSeesImages(modelId);
   return {
     modelId,
     label: modelId === settingModelId ? settingLabel : OpenRouterModels.getDisplayName(modelId) ?? modelId,
@@ -102,7 +104,8 @@ export function resolveWorkshopEffectiveModel(
     ...effective,
     settingServiceTier: setting.serviceTier,
     settingReasoningEffort: setting.reasoningEffort,
-    available: OpenRouterModels.getCachedAvailability(modelId)
+    available: OpenRouterModels.getCachedAvailability(modelId),
+    ...(seesImages === undefined ? {} : { seesImages })
   };
 }
 

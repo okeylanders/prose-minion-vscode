@@ -4,7 +4,10 @@
  * pronoun. The numbers come from `PROMPT_BUDGETS`, never from a string.
  */
 
-import type { WorkshopImageFormat } from '@shared/constants/workshopImages';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import {
+  WORKSHOP_IMAGE_FORMATS, WORKSHOP_IMAGE_FORMAT_TABLE, workshopImageByteWords, type WorkshopImageFormat
+} from '@shared/constants/workshopImages';
 import { workshopImageFormatAndSize } from '@shared/constants/workshopThreadArtifactKinds';
 
 /** Why a model is sent a line in an image's place (D8): decided per request, never kept. */
@@ -61,4 +64,171 @@ export function workshopImageSendRefusalWords(code: WorkshopImageSendRefusalCode
     case 'recipient-reads-text-only':
       return `Not sent. ${names.tool ?? 'That tool'} reads text only. Remove the image, or message ${names.persona ?? 'the host'} instead.`;
   }
+}
+
+/**
+ * Why an image was not staged (D3, D5, D2). Some are found in the webview
+ * before anything is posted (`format`, `unreadable`, `too-large`), the rest
+ * on the host; one answer counts both. The order is the order a line names
+ * them in.
+ */
+export const WORKSHOP_IMAGE_INTAKE_REFUSALS = [
+  'format',
+  'unreadable',
+  'too-large',
+  'failed',
+  'per-message',
+  'slots',
+  'per-room',
+  'no-workspace',
+  'multi-root',
+  'room-busy',
+  'room-changed'
+] as const;
+
+export type WorkshopImageIntakeRefusal = (typeof WORKSHOP_IMAGE_INTAKE_REFUSALS)[number];
+
+export function isWorkshopImageIntakeRefusal(value: unknown): value is WorkshopImageIntakeRefusal {
+  return typeof value === 'string' && (WORKSHOP_IMAGE_INTAKE_REFUSALS as readonly string[]).includes(value);
+}
+
+interface WorkshopImageIntakeBounds {
+  intakeBytes: number;
+  perMessage: number;
+  perRoom: number;
+  attachmentsPerMessage: number;
+}
+
+const INTAKE_BOUNDS: WorkshopImageIntakeBounds = {
+  intakeBytes: PROMPT_BUDGETS.workshopImages.intakeBytes,
+  perMessage: PROMPT_BUDGETS.workshopImages.perMessage,
+  perRoom: PROMPT_BUDGETS.workshopImages.perRoom,
+  attachmentsPerMessage: PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage
+};
+
+/** "PNG, JPEG, WebP or GIF", from the format table. */
+const FORMAT_NAMES = (() => {
+  const labels = WORKSHOP_IMAGE_FORMATS.map((format) => WORKSHOP_IMAGE_FORMAT_TABLE[format].label);
+  return `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`;
+})();
+
+/** One image refused (C10): what happened, why, then what to do when there is something to do. */
+export function workshopImageIntakeRefusalWords(
+  reason: WorkshopImageIntakeRefusal,
+  facts: { bytes?: number } = {},
+  bounds: WorkshopImageIntakeBounds = INTAKE_BOUNDS
+): string {
+  const most = workshopImageByteWords(bounds.intakeBytes);
+  switch (reason) {
+    case 'format':
+      return `Not attached. That file isn't a ${FORMAT_NAMES} image.`;
+    case 'unreadable':
+      return 'Not attached. That image couldn\'t be read. It may be damaged, or not the kind of file its name says.';
+    case 'too-large':
+      return facts.bytes !== undefined && facts.bytes > bounds.intakeBytes
+        ? `Not attached. That image is ${workshopImageByteWords(facts.bytes)}, and an image can be at most ${most}.`
+        : `Not attached. That image is over ${most}, the most an image can be.`;
+    case 'failed':
+      return 'Not attached. The image couldn\'t be saved in the project\'s folder. Try again.';
+    case 'per-message':
+      return `Not attached. A message can carry ${bounds.perMessage} images. Remove one to attach another.`;
+    case 'slots':
+      return `Not attached. A message can carry ${bounds.attachmentsPerMessage} attachments. Remove one to attach another.`;
+    case 'per-room':
+      return `Not attached. This conversation already holds ${bounds.perRoom} images, the most it can.`;
+    case 'no-workspace':
+      return 'Not attached. Images are kept in the project\'s folder, and this window has none open.';
+    case 'multi-root':
+      return 'Not attached. Images are kept in the project\'s folder, and this window has several open.';
+    case 'room-busy':
+      return 'Not attached. Wait for the reply to finish, then attach the image again.';
+    case 'room-changed':
+      return 'Not attached. The room changed while the image was being added.';
+  }
+}
+
+/** One reason's clause in a line about several images: a count where it says how many, a bound where that is the reason. */
+function intakeClause(reason: WorkshopImageIntakeRefusal, count: number, bounds: WorkshopImageIntakeBounds): string {
+  const one = count === 1;
+  switch (reason) {
+    case 'format':
+      return one ? `1 wasn't a ${FORMAT_NAMES} image` : `${count} weren't ${FORMAT_NAMES} images`;
+    case 'unreadable':
+      return `${count} couldn't be read`;
+    case 'too-large':
+      return `${count} ${one ? 'was' : 'were'} over ${workshopImageByteWords(bounds.intakeBytes)}`;
+    case 'failed':
+      return `${count} couldn't be saved`;
+    case 'per-message':
+      return `a message can carry ${bounds.perMessage}`;
+    case 'slots':
+      return `a message can carry ${bounds.attachmentsPerMessage} attachments`;
+    case 'per-room':
+      return `this conversation can hold ${bounds.perRoom}`;
+    case 'no-workspace':
+      return 'this window has no project folder open';
+    case 'multi-root':
+      return 'this window has several project folders open';
+    case 'room-busy':
+      return 'a reply was running';
+    case 'room-changed':
+      return 'the room changed meanwhile';
+  }
+}
+
+/** "a", "a, and b", "a, b, and c". */
+function joinClauses(clauses: readonly string[]): string {
+  return clauses.length === 1 ? clauses[0] : `${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}`;
+}
+
+/**
+ * What one paste, drop or pick came to, as one line (C12), or nothing when
+ * every image was staged. One image: its refusal's words. Several: counts
+ * first, then each reason.
+ */
+export function workshopImageIntakeWords(
+  total: number,
+  refused: Partial<Record<WorkshopImageIntakeRefusal, number>>,
+  facts: { bytes?: number } = {},
+  bounds: WorkshopImageIntakeBounds = INTAKE_BOUNDS
+): string | undefined {
+  const reasons = WORKSHOP_IMAGE_INTAKE_REFUSALS.filter((reason) => (refused[reason] ?? 0) > 0);
+  const count = reasons.reduce((sum, reason) => sum + (refused[reason] ?? 0), 0);
+  if (count === 0) {
+    return undefined;
+  }
+  if (total <= 1 && count === 1) {
+    return workshopImageIntakeRefusalWords(reasons[0], facts, bounds);
+  }
+  const of = Math.max(total, count);
+  return `${count} of ${of} images weren't attached: ${joinClauses(reasons.map((reason) => intakeClause(reason, refused[reason] ?? 0, bounds)))}.`;
+}
+
+/**
+ * Said under the pills before a send, where the webview knows the room's
+ * model can't see images (C13). Send is off while it shows; the host's
+ * refusal at the send is the authority either way.
+ */
+export function workshopImageModelBlindLine(model: string, images: number): string {
+  return `${model} can't see images. Choose a model that can, or remove the ${images === 1 ? 'image' : 'images'}, to send.`;
+}
+
+/**
+ * The quiet note above the composer when the conversation holds images its
+ * model can't see (C26, I4). Nothing is refused: the model is told what was
+ * attached.
+ */
+export function workshopImageHistoryNote(model: string, images: number): string {
+  const which = images === 1 ? 'the image' : `the ${images} images`;
+  return `${model} can't see ${which} in this conversation. It's told what was attached.`;
+}
+
+/**
+ * A line's lead, drawn bold (C10): "Not sent.", "Not attached.", "2 of 5
+ * images weren't attached:", or "{Model} can't see images.". A line with no
+ * known lead is all `rest`.
+ */
+export function workshopImageLineParts(text: string): { lead: string; rest: string } {
+  const lead = /^(?:Not sent\.|Not attached\.|\d+ of \d+ images weren't attached:|.+? can't see images\.)(?= |$)/.exec(text)?.[0];
+  return lead ? { lead, rest: text.slice(lead.length).trimStart() } : { lead: '', rest: text };
 }

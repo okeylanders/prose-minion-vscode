@@ -63,7 +63,7 @@ import {
   type WorkshopImageSendRecipient,
   type WorkshopImageSendRefusal
 } from '@/application/services/workshop/images/WorkshopImageSendGate';
-import type { WorkshopImageAssetStore } from '@/infrastructure/storage/WorkshopImageAssetStore';
+import type { WorkshopImagePorts } from '@handlers/domain/workshop/WorkshopImageAttachmentHandler';
 import type { AgentUserContentResolver } from '@orchestration/AgentRunContracts';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import type { WorkshopImageAttachmentMeta } from '@messages';
@@ -383,8 +383,8 @@ export class WorkshopRoomHandler {
     private readonly readModelPreferences: (id: string) => ModelRunPreferences = () => ({}),
     private readonly prepareModel?: (id: string) => Promise<void> | undefined,
     openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'],
-    /** The window's image files (ADR 2026-12-09 D5): `WorkshopImageAssetStore`, built in `extension.ts`. */
-    private readonly imageAssets?: Pick<WorkshopImageAssetStore, 'read'>
+    /** The window's image files and which a removed pill may take (ADR 2026-12-09 D5, P10), built in `extension.ts`. */
+    private readonly images?: WorkshopImagePorts
   ) {
     // Guide-loading status is forwarded only while a Workshop run is in
     // flight — the service is shared with the sidebar's AnalysisHandler, and
@@ -423,6 +423,7 @@ export class WorkshopRoomHandler {
         memoryDrafts,
         selectedText, savedSessionTodos, savedScreens, locationsProposals, passageSearch, revealWorkshopRoom, reserveWorkshopBranch, openSavedWorkshopSession,
         workshopHighlights: this.workshopHighlights,
+        ...(this.images && { images: this.images }),
         outputChannel: this.outputChannel
       },
       {
@@ -711,7 +712,7 @@ export class WorkshopRoomHandler {
     // Only a send that carries an image waits for it: any other keeps its timing.
     const stagedImages = this.stagedImages();
     if (stagedImages.length > 0) {
-      const missingImage = await workshopStagedImagesRefusal(stagedImages, this.imageAssets && ((asset, format) => this.imageAssets!.read(asset, format)));
+      const missingImage = await workshopStagedImagesRefusal(stagedImages, this.images && ((asset, format) => this.images!.assets.read(asset, format)));
       if (this.disposed) {
         return;
       }
@@ -1589,6 +1590,8 @@ export class WorkshopRoomHandler {
       const choice = model?.options instanceof Promise ? await model.options : model?.options;
       assertWorkshopDispatchAvailable(model, controller.signal);
       this.assertImagesStillAdmitted(sendImages, model);
+      // From here the images go to a model: a session file may name them, so no removed pill takes their files (P10).
+      this.images?.stagedFiles?.noteSent(sendImages.map((image) => image.asset));
       const result = conversationId
         ? await this.assistantToolService.continueConversation(conversationId, modelMessage, {
             signal: controller.signal,
@@ -2066,7 +2069,7 @@ export class WorkshopRoomHandler {
   private imageContentFor(model: string, carriesStaged = false): AgentUserContentResolver {
     return workshopImageContentResolver({
       images: () => this.roomImagesForRun(carriesStaged),
-      ...(this.imageAssets && { readImage: (asset, format) => this.imageAssets!.read(asset, format) }),
+      ...(this.images && { readImage: (asset, format) => this.images!.assets.read(asset, format) }),
       log: this.outputChannel
     }, OpenRouterModels.getCachedSeesImages(model));
   }
@@ -2149,6 +2152,7 @@ export class WorkshopRoomHandler {
       payload: {
         session,
         effectiveModel,
+        ...this.sentImagesView(),
         roomStart: this.roomStart(),
         description: this.roomDescriptionView(snapshot.todos),
         highlightPrompt: this.sliceComposition.highlightPrompt(),
@@ -2169,6 +2173,12 @@ export class WorkshopRoomHandler {
       timestamp: Date.now()
     };
     void this.postMessage(message);
+  }
+
+  /** How many images the room has sent (ADR 2026-12-09 C26): the composer's note and its bounds read it. */
+  private sentImagesView(): { sentImages?: number } {
+    const sent = this.session.readRoomImageArtifacts().length;
+    return sent > 0 ? { sentImages: sent } : {};
   }
 
   /** The open room's topics and its changes, derived from the full ledger at every post (ADR 2026-12-04 D3). */

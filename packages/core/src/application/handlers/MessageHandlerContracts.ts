@@ -271,6 +271,11 @@ export interface CoreServices {
    * without it, images are refused.
    */
   workshopImageAssets?: import('@/infrastructure/storage/WorkshopImageAssetStore').WorkshopImageAssetStore;
+  /**
+   * Which of those files a removed pill may take (ADR 2026-12-09 P10): one
+   * per window, built in `extension.ts`, so every open room's holdings count.
+   */
+  workshopImageStagedFiles?: import('@/application/services/workshop/images/WorkshopImageStagedFiles').WorkshopImageStagedFiles;
   /** The To-dos screen (ADR 2026-12-04 D3, D5): the room's pager and the window's open rooms. No handler constructs them. */
   workshopSavedScreens?: WorkshopSavedScreenPorts;
   /** A persona's context-paths card (ADR 2026-11-19 D27): C1's checker and settings writer. No handler constructs them. */
@@ -341,4 +346,5 @@ export type WindowServices = Pick<CoreServices,
   | 'contextPathSuggestions'
   | 'passageSearchEngine'
   | 'workshopImageAssets'
+  | 'workshopImageStagedFiles'
 >;

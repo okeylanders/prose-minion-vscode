@@ -154,3 +154,32 @@ describe('WorkshopImageAssetStore (ADR 2026-12-09 D5)', () => {
     ]);
   });
 });
+
+describe('WorkshopImageAssetStore.readPicked: Attach image…\'s file (ADR 2026-12-09 D3)', () => {
+  const PICKED = '/home/alice/Pictures/garden-map.png';
+
+  it('reads a picked image and names the format its bytes prove, logging no path', async () => {
+    const { fs, store, lines } = setup();
+    fs.files.set(PICKED, image);
+    await expect(store.readPicked(PICKED)).resolves.toEqual({ ok: true, format: 'png', bytes: image });
+    expect(lines.join('\n')).not.toContain('garden-map');
+    expect(lines.join('\n')).not.toContain('/home/alice');
+  });
+
+  it('refuses a file too large before reading it, one that is no image, and one that is not there', async () => {
+    const { fs, store } = setup();
+    fs.files.set(PICKED, new Uint8Array(10 * 1024 * 1024 + 1));
+    const readFile = jest.spyOn(fs, 'readFile');
+    await expect(store.readPicked(PICKED)).resolves.toEqual({ ok: false, fault: 'too-large', size: 10 * 1024 * 1024 + 1 });
+    expect(readFile).not.toHaveBeenCalled();
+    fs.files.set(PICKED, new TextEncoder().encode('not an image at all'));
+    await expect(store.readPicked(PICKED)).resolves.toEqual({ ok: false, fault: 'format' });
+    await expect(store.readPicked('/home/alice/Pictures/missing.png')).resolves.toEqual({ ok: false, fault: 'unreadable' });
+  });
+
+  it('reads a picked file even without a project folder: the stage is what refuses that', async () => {
+    const { fs, store } = setup({ available: false, reason: 'no-workspace' });
+    fs.files.set(PICKED, image);
+    await expect(store.readPicked(PICKED)).resolves.toMatchObject({ ok: true });
+  });
+});

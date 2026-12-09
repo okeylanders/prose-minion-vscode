@@ -91,6 +91,8 @@ export interface ModelOption {
   pricingAvailable?: boolean;
   pricingBasis?: 'catalog' | 'standard';
   liveDataAvailable?: boolean;
+  /** Whether the model sees images (ADR 2026-12-09 D9): from the catalog's input modalities; absent when unknown. */
+  seesImages?: boolean;
 }
 
 // ============================================================================

@@ -203,6 +203,7 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopEditOfferHandler'
   | 'WorkshopTrailerWarningHandler'
   | 'WorkshopTrailerRetryHandler'
+  | 'WorkshopImageAttachmentHandler'
   | 'WorkshopWidgetHostHandler';
 
 /**
@@ -286,6 +287,8 @@ export interface WorkshopSliceCompositionDependencies {
   revealWorkshopRoom?: (roomId: string) => boolean;
   /** A persona's saved-session link opened in a tab (ADR 2026-12-04 D13): the Workshop panel's port. */
   openSavedWorkshopSession?: WorkshopUiActions['openSavedWorkshopSession'];
+  /** Images on a message (ADR 2026-12-09 D5): the window's image files and the record of which a removed pill may take. */
+  images?: import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImagePorts;
   outputChannel: LogSink;
 }
 
