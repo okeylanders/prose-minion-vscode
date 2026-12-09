@@ -16,6 +16,7 @@ What Okey checks by hand in the Extension Development Host. The build session ad
 - [ ] Edit a saved session's file by hand (or `git pull` a changed one) with the Workshop open. The session still lists and opens, showing the new content, and its `.summary.json` is rebuilt shortly after.
 - [ ] Autosave a named session while the backfill is running (right after opening a large older workspace). No "(local recovery)" session appears.
 - [ ] With an open Workshop tab, let the backfill write indexes. No tab reloads or asks to reload (lane B's watcher, once it lands).
+- [ ] Make the sessions folder read-only (or full), with a pre-2026-07 session in it, and open the Workshop. Output shows one `[WorkshopSessionIndexBackfill] run … failed=1 failures=write:…` line per ask, never a run every few seconds, and no unhandled-rejection error in the extension host log (PR #443 review P2-1).
 
 ## Slice 4: #418's P3s
 

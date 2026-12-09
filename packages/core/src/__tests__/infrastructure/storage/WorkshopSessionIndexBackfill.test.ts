@@ -137,6 +137,69 @@ describe('the backfill (B3–B5)', () => {
     expect(runner.status()).toEqual({ pending: false, unindexable: 0 });
   });
 
+  // PR #443 release review P2-1: a refused write once rescheduled every 5 s, forever, each time an unhandled rejection.
+  it('in a read-only sessions folder, never rejects or reschedules: each refused file is terminal, one a run, logged by kind', async () => {
+    const { fs, legacy, store, log } = folder();
+    const older = await legacy('alice-older');
+    const newer = await legacy('alice-newer');
+    jest.spyOn(fs, 'writeFile').mockImplementation(async () => {
+      throw Object.assign(new Error(`EACCES: permission denied, open '${DIRECTORY}/alice-newer.summary.json'`), { code: 'EACCES' });
+    });
+    const scheduled: number[] = [];
+    const runner = new WorkshopSessionIndexBackfill(store.indexBackfillPort(), log, WORKSHOP_SESSION_INDEX_BACKFILL_LIMITS, {
+      set: (_run, ms) => { scheduled.push(ms); return 0 as unknown as ReturnType<typeof setTimeout>; },
+      clear: () => undefined
+    });
+
+    await expect(runner.runOnce()).resolves.toBeUndefined();
+    expect(runner.status()).toEqual({ pending: false, unindexable: 1 });
+    expect(scheduled).toEqual([]);
+    const lines = log.appendLine.mock.calls.map(([line]) => String(line)).filter(line => line.includes('WorkshopSessionIndexBackfill'));
+    expect(lines.at(-1)).toMatch(/handled=1 written=0 .*failed=1 failures=write:EACCES /);
+    for (const line of lines) { expect(line).not.toMatch(/alice|summary\.json|permission/i); }
+
+    // The next ask tries the next file once, and then nothing is left to try.
+    await runner.runOnce();
+    expect(runner.status()).toEqual({ pending: false, unindexable: 2 });
+    const writes = (fs.writeFile as jest.Mock).mock.calls.length;
+    await runner.runOnce();
+    expect((fs.writeFile as jest.Mock).mock.calls.length).toBe(writes);
+    expect(scheduled).toEqual([]);
+    expect([older.fileName, newer.fileName]).toHaveLength(2);
+  });
+
+  it('treats a read or stat that throws as that file terminal for its revision, and goes on to the next', async () => {
+    const { legacy, store, log, indexOf } = folder();
+    const first = await legacy('alice-first');
+    const second = await legacy('alice-second');
+    const port = store.indexBackfillPort();
+    const runner = new WorkshopSessionIndexBackfill({
+      ...port,
+      read: async (fileName) => {
+        if (fileName === second.fileName) { throw new Error('EIO'); }
+        return port.read(fileName);
+      }
+    }, log);
+    await expect(runner.runOnce()).resolves.toBeUndefined();
+    expect(runner.status()).toEqual({ pending: false, unindexable: 1 });
+    expect(indexOf(first.fileName)?.source).toBeDefined();
+    expect(indexOf(second.fileName)).toBeUndefined();
+  });
+
+  // PR #443 release review P2-2: an ask during the walk once kept `pending` true, so "couldn't be read" never showed.
+  it('reads as not pending once only terminal files are left, whatever asks arrive', async () => {
+    const { fs, legacy, backfill } = folder();
+    const broken = await legacy('alice');
+    fs.files.set(broken.file, encoder.encode('{"schemaVersion": 2, "broken'));
+    const runner = backfill();
+    runner.ask();
+    expect(runner.status().pending).toBe(true);
+    await runner.runOnce();
+    runner.ask();
+    expect(runner.status()).toEqual({ pending: false, unindexable: 1 });
+    await runner.shutDown();
+  });
+
   it('writes nothing for a file replaced between its read and its write, and indexes the new bytes next run', async () => {
     const { fs, legacy, replace, indexOf, backfill } = folder();
     const row = await legacy('alice');

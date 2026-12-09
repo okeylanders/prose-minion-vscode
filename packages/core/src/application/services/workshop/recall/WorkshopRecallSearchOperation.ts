@@ -57,6 +57,10 @@ export async function runWorkshopRecallSearch(
           ...(liveHits.length ? { [WORKSHOP_CAPABILITY_PUBLICATION_WITHHELD]: 'live-room-search' } : {}),
           matchedHits: page.liveTotal + result.search.matchedHits, shownHits: count,
           pageRowsOmittedForSpace: pageSize - count, sessionCount: result.bounds.sessionsSearched,
+          // The saved walk's own range, as on a saved-only page (amendment 2026-12-09: "for both"; PR #443 review P3-3).
+          ...(page.scope === 'all' ? {
+            coveredFrom: result.page.from, coveredThrough: result.page.through, stopReason: result.page.stop, savedSince: result.page.savedSince
+          } : {}),
           ...recallScanCosts(result.bounds), characters: content.length,
           truncated: count < pageSize || page.pages > 1 || result.search.shownHits < result.search.matchedHits
             || result.bounds.notSearchedBySessionLimit > 0 || result.bounds.notSearchedByByteBudget > 0 || result.bounds.listingTruncated

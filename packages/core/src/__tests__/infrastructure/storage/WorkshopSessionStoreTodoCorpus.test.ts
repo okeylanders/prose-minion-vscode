@@ -157,6 +157,25 @@ it('decodes nothing past the listing, says a copy there is unseen, and refuses t
   expect(after.bounds.unindexedBeyondListing).toBeUndefined();
 });
 
+// PR #443 release review P2-2: with only files the backfill can't index left, the page says so, not "indexing continues".
+it("says older files couldn't be read to index once the backfill has nothing left it can do", async () => {
+  const { fs, list, save, store } = folder(1);
+  save('alice', 'newer');
+  const broken = save('rabbit', 'earlier');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('earlier.json')}`);
+  fs.files.set(broken.file, new TextEncoder().encode('{"schemaVersion": 2, "broken'));
+  const backfill = new WorkshopSessionIndexBackfill(store.indexBackfillPort(), recallLog());
+  store.attachIndexBackfill(backfill);
+  await backfill.runOnce();
+
+  const result = await list();
+  expect(result.bounds).toMatchObject({ unindexedBeyondListing: 1, indexing: 'unreadable' });
+  expect(renderWorkshopRecallTodos(result, { now: 0 }).content).toContain(
+    "1 older session file couldn't be read to index, so a copy of a listed session among them can't be detected."
+  );
+  await backfill.shutDown();
+});
+
 // The note's second test: an unrelated old save past the listing hides nothing.
 it('keeps listed to-dos available beside an unrelated unindexed save past the listing', async () => {
   const { fs, list, save } = folder(1);

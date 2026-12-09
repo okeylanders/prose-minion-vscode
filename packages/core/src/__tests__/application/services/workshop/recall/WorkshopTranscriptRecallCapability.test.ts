@@ -142,6 +142,11 @@ describe('each transcript.* operation, request to result', () => {
       rejectionReason: 'recall-context-window', sessionCount: 0, omittedSessions: 201, listingTruncated: true
     } });
     expect(tiny.error).toContain('201 matching sessions omitted.');
+    // No window between the two shows a page of no rows (PR #443 review P3-1): it fits one or is refused.
+    for (let tokens = 2; tokens <= 400; tokens += 2) {
+      const page = await adapter.fulfill(request, windowOf(tokens));
+      if (page.status === 'success') { expect(Number(page.metadata?.sessionCount)).toBeGreaterThan(0); }
+    }
 
     // The file listing's independent limit can hide files even when every known match fits.
     listing.mockResolvedValue({ ...listed, matchingSessions: 200, walk: { ...walk, remaining: 200 } });

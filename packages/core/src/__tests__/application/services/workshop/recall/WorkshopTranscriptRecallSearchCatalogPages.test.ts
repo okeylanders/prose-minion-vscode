@@ -175,6 +175,8 @@ describe('transcript.search pages by sessions', () => {
     const { capability } = setUp(sessions, { sessionWindow: 2 });
     const result = await capability.fulfill({ capability: 'transcript.search', query: 'lantern', scope: 'all' });
     expect(result.content).toContain('Older saved sessions were not searched. To search them, follow this call exactly as written:');
+    // The card records the saved walk's range, as a saved-only page does (PR #443 review P3-3).
+    expect(result.metadata).toMatchObject({ scope: 'all', coveredFrom: 1, coveredThrough: 2, stopReason: 'window', savedSince: 0 });
     const next = nextCall(result.content!, 'transcript.search')!;
     expect(next).not.toContain('<scope>');
     expect(codec.inspect(next)).toMatchObject({ kind: 'request', request: { capability: 'transcript.search', query: 'lantern' } });

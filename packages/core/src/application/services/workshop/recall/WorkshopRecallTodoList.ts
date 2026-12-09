@@ -260,7 +260,9 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
     bytes: ' Stopped at the reading budget.', window: ' Stopped at the session window.',
     items: ' Stopped at the to-do limit.', space: ' Stopped at the listing size limit.',
     resaved: ' Finished the re-saved session. Continue with the older sessions.',
-    discovery: ' Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.'
+    discovery: bounds.indexing === 'unreadable'
+      ? " Identifying older session files left too little reading budget to continue. Some of them couldn't be read to index, so asking again won't help until they are fixed or removed."
+      : ' Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.'
   };
   const byStatus = (['open', 'completed', 'dismissed'] as const)
     .filter((status) => bounds.notShownByStatus[status] > 0)

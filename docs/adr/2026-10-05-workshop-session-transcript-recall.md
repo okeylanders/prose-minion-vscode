@@ -1389,6 +1389,21 @@ The modules are:
 
 `extension.ts` builds one backfill per window and hands it to `shutDownExtension`.
 
+### Implementation note 2026-12-09: the release review of PR #443
+
+The release review asked for two fixes and four smaller items.
+
+- **A port call that throws ends that file, never the window (P2-1).** A read, stat or index write that throws makes the file terminal for its revision, as B3's unindexable files are, and is counted and logged by its error code or name, never its message. A write that throws also ends the run with nothing pending: a folder that refuses one index write refuses the next, so each later ask tries one more file once, and none is retried until it changes. A run never rejects, so nothing is left unhandled and nothing reschedules itself every `pauseMs`.
+- **Pending is what the last run left (P2-2).** An ask schedules a run and says nothing about work; only before the first run does an ask count as work to come. When only terminal files remain, the to-do page says they couldn't be read to index, as B3 decides. The discovery stop reads the same status, so it no longer says "ask again shortly" when asking again can't help.
+- **A catalog page that fits no row is refused (P3-1)**, as the search-and-catalog amendment says: the fit's minimum is one row whenever there is a row to show.
+- **Page numbers can shift; the cursor can't (P3-2).** A page numbers rows by their place in the listing it reads, so a session saved or deleted between pages can move later numbers by a few: a gap or an overlap. The keyset still skips and repeats nothing. The grammar tells personas so. Numbers frozen at the walk's start would need the covered count in the token, which would change to-dos' published token form; not taken.
+- **An `all` search's card records the saved walk's range (P3-3):** `coveredFrom`, `coveredThrough`, `stopReason` and `savedSince`, as a saved-only page does.
+- **What B2 and B5 state, made exact (P3-4):**
+  - *Bounded work per run* bounds the files a run handles. Each run's listing still stats every session file and reads every index in the folder, the same work the session browser's listing does.
+  - The verification pass runs only when a listing asks. A folder whose indexes are all fresh by size never asks, so its same-length residue rests on the readers that decode files and on the negative-verdict rule.
+  - The store's index reader checks the size. The digest is written by saves and the backfill, and checked by the backfill; a to-do read and an exact read check the decoded session against the listed summary, not the digest.
+  - Until the backfill upgrades an unverified index, an exact read that finds no match decodes every file such an index ruled out, each within `maximumExactFileBytes`. This is once per miss, and only for exact reads of a known id.
+
 ## What this decides for memory, and what it leaves open
 
 **Decided here:**

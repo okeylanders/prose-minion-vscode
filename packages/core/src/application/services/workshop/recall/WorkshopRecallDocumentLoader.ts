@@ -148,7 +148,8 @@ export class WorkshopRecallDocumentLoader {
     } catch (error) {
       // A read that failed because the call was cancelled is a cancellation.
       throwIfRecallAborted(signal);
-      this.log(`Skipped unreadable session ${sessionId}: ${errorMessage(error)}`);
+      // The error's kind only: a parse error's message can quote the file, a read error's can name its path.
+      this.log(`Skipped unreadable session ${sessionId}: ${errorKind(error)}`);
       // Matched by name: recall knows the store only as a type. Not found and not locked (D6e) reads as missing: recall only reads.
       const name = error instanceof Error ? error.name : '';
       return {
@@ -194,6 +195,6 @@ function estimatedSourceBytes(session: WorkshopPersistedSessionV2): number {
   return Buffer.byteLength(JSON.stringify(session, undefined, 2), 'utf8');
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function errorKind(error: unknown): string {
+  return error instanceof Error && /^[A-Za-z]{1,60}$/.test(error.name) ? error.name : 'error';
 }

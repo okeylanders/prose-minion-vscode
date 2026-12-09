@@ -64,7 +64,9 @@ export async function runWorkshopRecallCatalog(
   const fitted = fitWorkshopReadToWindow(size => {
     const outcome = render(size);
     return { size, outcome, tokens: workshopReadEvidenceTokens(outcome) };
-  }, sessions.length, Math.floor(window.freeInputTokens / 2), 0);
+  // A page that fits no row is refused and writes no cursor (amendment 2026-12-09; PR #443 review P3-1),
+  // so a continued page never loses its place. An empty catalog still says so.
+  }, sessions.length, Math.floor(window.freeInputTokens / 2), Math.min(1, sessions.length));
   if (fitted.fit) { return fitted.fit.outcome; }
 
   return recallRejectedResult(context, request, 'recall-context-window',

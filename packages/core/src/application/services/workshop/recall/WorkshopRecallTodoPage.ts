@@ -107,8 +107,9 @@ export async function readWorkshopTodoPage(
     listingTruncated: corpus.truncated, omittedByItemLimit, notShownByStatus, notShownBySource, sessionsWithoutMatchingTodos,
     ...(corpus.unidentifiedByBudget && { unidentifiedByBudget: corpus.unidentifiedByBudget }),
     ...(corpus.unidentifiedUnreadable && { unidentifiedUnreadable: corpus.unidentifiedUnreadable }),
-    ...(corpus.unindexedBeyondListing && {
-      unindexedBeyondListing: corpus.unindexedBeyondListing,
+    ...(corpus.unindexedBeyondListing && { unindexedBeyondListing: corpus.unindexedBeyondListing }),
+    // Said beside unindexed files past the listing and beside a discovery stop (PR #443 review P2-2, P3-4).
+    ...((corpus.unindexedBeyondListing || stop === 'discovery') && {
       indexing: !corpus.indexing.pending && corpus.indexing.unindexable > 0 ? 'unreadable' as const : 'continuing' as const
     }),
     parsedBytes: corpus.parsedBytes, unreadableBytesCharged: corpus.unreadableBytesCharged, unreadableSessions, cacheHits

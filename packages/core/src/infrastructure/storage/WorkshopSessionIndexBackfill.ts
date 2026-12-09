@@ -11,7 +11,13 @@
  *   excluding writers. A named autosave never meets this writer.
  * - **Every case ends (B3).** A session file it cannot index is terminal for
  *   its revision (name, size, modified time) and counted, never requeued
- *   until it changes.
+ *   until it changes. So is one whose read, stat or index write throws; a
+ *   write that throws also ends the run, since a folder that refuses one
+ *   index write refuses the next (PR #443 review P2-1). A run never rejects.
+ * - **Pending is what the last run left** (PR #443 review P2-2). An ask
+ *   schedules a run but says nothing of work; only before the first run is
+ *   an ask counted as work to come. Files only terminal revisions remain for
+ *   read as not pending, so the to-do page can say they couldn't be read.
  * - **Bounded (B5).** One run at a time, at most `filesPerRun` files and
  *   `bytesPerRun` bytes; a run with work left schedules the next. Stateless
  *   resume: each run lists the folder afresh.
@@ -91,6 +97,7 @@ export class WorkshopSessionIndexBackfill {
   /** Revisions whose digest this window has checked. */
   private readonly verified = new Set<string>();
   private current: WorkshopSessionIndexStatus = { pending: false, unindexable: 0 };
+  private ranOnce = false;
   private askedAgain = false;
 
   constructor(
@@ -105,7 +112,7 @@ export class WorkshopSessionIndexBackfill {
   /** A listing met an index that needs work. Fire and forget; debounced and coalesced. */
   ask(): void {
     if (this.abort.signal.aborted) { return; }
-    this.current = { ...this.current, pending: true };
+    if (!this.ranOnce) { this.current = { ...this.current, pending: true }; }
     if (this.running) { this.askedAgain = true; return; }
     this.schedule(this.limits.debounceMs);
   }
@@ -124,8 +131,13 @@ export class WorkshopSessionIndexBackfill {
   /** One run now, for tests and the scheduler. */
   runOnce(): Promise<void> {
     if (!this.running) {
-      this.running = this.run().finally(() => {
+      this.running = this.run().catch((error: unknown) => {
+        // Unreachable by design: run() catches each port call. Never leave a rejection unhandled.
+        this.log.appendLine(`[WorkshopSessionIndexBackfill] run failed: ${errorKind(error)}`);
+        this.current = { ...this.current, pending: false };
+      }).finally(() => {
         this.running = undefined;
+        this.ranOnce = true;
         if (this.abort.signal.aborted) { return; }
         if (this.current.pending || this.askedAgain) {
           this.askedAgain = false;
@@ -153,7 +165,7 @@ export class WorkshopSessionIndexBackfill {
     try {
       files = await this.port.files();
     } catch (error) {
-      this.log.appendLine(`[WorkshopSessionIndexBackfill] listing failed: ${error instanceof Error ? error.name : 'error'}`);
+      this.log.appendLine(`[WorkshopSessionIndexBackfill] listing failed: ${errorKind(error)}`);
       this.current = { ...this.current, pending: false };
       return;
     }
@@ -164,14 +176,27 @@ export class WorkshopSessionIndexBackfill {
       ...files.filter((file) => file.state === 'unverified'),
       ...files.filter((file) => file.state === 'fresh' && !this.verified.has(revision(file)))
     ].filter((file) => !this.unindexable.has(revision(file)));
-    const counts = { written: 0, verified: 0, changed: 0, unindexable: 0, gone: 0 };
+    const counts = { written: 0, verified: 0, changed: 0, unindexable: 0, gone: 0, failed: 0 };
+    const failures = new Set<string>();
+    let writeFailed = false;
     let done = 0;
     let bytesRead = 0;
+    const failed = (file: WorkshopSessionIndexFile, step: 'read' | 'stat' | 'write', error: unknown) => {
+      this.remember(this.unindexable, revision(file));
+      counts.failed += 1;
+      failures.add(`${step}:${errorKind(error)}`);
+    };
     for (const file of work) {
-      if (!holds()) { break; }
+      if (!holds() || writeFailed) { break; }
       if (done >= this.limits.filesPerRun || bytesRead >= this.limits.bytesPerRun) { break; }
       done += 1;
-      const read = await this.port.read(file.fileName);
+      let read: WorkshopSessionIndexRead;
+      try {
+        read = await this.port.read(file.fileName);
+      } catch (error) {
+        failed(file, 'read', error);
+        continue;
+      }
       if (!holds()) { break; }
       if (read.kind === 'gone') { counts.gone += 1; continue; }
       if (read.kind === 'unreadable') { this.remember(this.unindexable, revision(file)); counts.unindexable += 1; continue; }
@@ -183,10 +208,24 @@ export class WorkshopSessionIndexBackfill {
         continue;
       }
       // A save or a sync that landed during the read: write nothing now; the next run sees its bytes (B4).
-      const now = await this.port.stat(file.fileName);
+      let now: { readonly size: number; readonly mtime: number } | undefined;
+      try {
+        now = await this.port.stat(file.fileName);
+      } catch (error) {
+        failed(file, 'stat', error);
+        continue;
+      }
       if (!holds()) { break; }
       if (!now || now.size !== read.size || now.mtime !== read.mtime) { counts.changed += 1; continue; }
-      if (await this.port.rebuild(file.fileName, read.bytes) === 'undecodable') {
+      let rebuilt: 'written' | 'undecodable';
+      try {
+        rebuilt = await this.port.rebuild(file.fileName, read.bytes);
+      } catch (error) {
+        failed(file, 'write', error);
+        writeFailed = true;
+        continue;
+      }
+      if (rebuilt === 'undecodable') {
         this.remember(this.unindexable, revision(file));
         counts.unindexable += 1;
         continue;
@@ -197,11 +236,12 @@ export class WorkshopSessionIndexBackfill {
     const left = work.length - done + counts.changed;
     // Counted against the listing this run read: a file that changed since is not counted until it fails again.
     const unindexable = files.filter((file) => this.unindexable.has(revision(file))).length;
-    this.current = { pending: holds() && left > 0, unindexable };
+    // A refused write ends the run with nothing pending: the next ask tries the next file once.
+    this.current = { pending: holds() && !writeFailed && left > 0, unindexable };
     this.log.appendLine(
       `[WorkshopSessionIndexBackfill] run files=${files.length} needed=${needsIndex.length} handled=${done} ` +
       `written=${counts.written} verified=${counts.verified} changed=${counts.changed} unindexable=${counts.unindexable} ` +
-      `gone=${counts.gone} bytes=${bytesRead} left=${Math.max(0, left)} stopped=${holds() ? 'no' : 'yes'} durationMs=${Date.now() - started}`
+      `gone=${counts.gone} failed=${counts.failed}${failures.size ? ` failures=${[...failures].join(',')}` : ''} bytes=${bytesRead} left=${Math.max(0, left)} stopped=${holds() ? 'no' : 'yes'} durationMs=${Date.now() - started}`
     );
   }
 
@@ -212,4 +252,12 @@ export class WorkshopSessionIndexBackfill {
     }
     set.add(key);
   }
+}
+
+/** A thrown value's closed kind: its system code or its name, never its message (which can name a path). */
+function errorKind(error: unknown): string {
+  if (!(error instanceof Error)) { return 'error'; }
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,30}$/.test(code)) { return code; }
+  return /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'error';
 }

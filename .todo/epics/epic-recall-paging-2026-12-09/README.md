@@ -31,5 +31,7 @@
 | Slice 3 | Which exact lookups decode before "missing" | Exact reads of a known id only. Existence probes (`ignoreUnreadable`) keep the index's word, so a Save isn't slowed until old indexes are upgraded. |
 | Slice 3 | Unverified indexes | Listings ask the backfill for these too, so every older workspace is upgraded once. Each `.summary.json` is rewritten once, which a writer who commits sessions sees as one-time git churn. |
 | Slice 3 | #434 review P3 (open room owed items) | A to-do cursor that stopped inside a session counts that session as one the walk still owed, so the page names the open room when the writer opened it between pages. |
+| Release review (#443) | A thrown index write | Terminal for that file's revision, and it ends the run: one file tried per ask, none retried until it changes. Logged by error code or name. |
+| Release review (#443) | Page numbers | Counted over the listing each page reads, so a save or delete between pages can shift them; said in the grammar. Frozen numbers would change to-dos' published token. |
 | Slice 3 | A corrupted file with a now-stale index | It drops out of listings, as a legacy corrupt file already does. The to-do corpus counts it as unidentified. Tests that need "listed, then unreadable" make the index unverified first. |
 
