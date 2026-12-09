@@ -1,5 +1,6 @@
 /** Workshop room participant, tool, target, and conversation-route contracts. */
 
+import type { WorkshopImageSendRefusalCode } from '@shared/constants/workshopImageWords';
 import { MessageEnvelope, MessageType } from '../base';
 import { WritingToolsFocus } from '../analysis';
 /**
@@ -122,6 +123,12 @@ export interface WorkshopSendAcknowledgedMessage extends MessageEnvelope<{
   submissionId: string;
   roomRevision: number;
   accepted: boolean;
+  /**
+   * Why a refused send that carried images was refused (ADR 2026-12-09 D9):
+   * a closed code and the host's words, drawn under the pills. Absent for
+   * every other refusal, which keeps its error line.
+   */
+  refusal?: { code: WorkshopImageSendRefusalCode; message: string };
 }> {
   type: MessageType.WORKSHOP_SEND_ACKNOWLEDGED;
 }

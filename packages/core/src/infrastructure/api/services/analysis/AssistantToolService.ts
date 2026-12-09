@@ -45,6 +45,7 @@ import {
 } from '@orchestration/AgentRunEngine';
 import {
   AgentRunOptions,
+  AgentUserContentResolver,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
   AnyAgentCapability,
@@ -95,7 +96,7 @@ import type { ScansionReports } from '@services/analysis/scansion/ScansionReport
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> {
   /** Model captured by the caller for this persona run. */
   model?: string;
   /** AbortSignal for cancellation support */
@@ -741,7 +742,9 @@ export class AssistantToolService {
         retainedAssistantContentSanitizer: streamingOptions.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
         finalReplyCheck: streamingOptions.finalReply?.check,
         deferRetention: streamingOptions.finalReply?.deferRetention,
-        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -820,7 +823,9 @@ export class AssistantToolService {
         onToken: streamingOptions.onToken,
         tools: webTools,
         retainedAssistantContentSanitizer: sanitizeWorkshopReplyForRetention,
-        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -897,7 +902,9 @@ export class AssistantToolService {
           ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
         deferRetention: streamingOptions?.finalReply?.deferRetention,
-        contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -1143,8 +1150,8 @@ export class AssistantToolService {
     return this.currentAssistantEngine()?.getConversationContextSources(conversationId) ?? [];
   }
 
-  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
-    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId);
+  estimateConversationInputTokens(conversationId: string | undefined, userContent?: AgentUserContentResolver): number | undefined {
+    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId, userContent);
   }
 
   /** Host-side only: the line range and fingerprint recorded for one read-in row (Wayfinding D4). */
@@ -1171,9 +1178,14 @@ export class AssistantToolService {
    * The room a retained Workshop conversation has for its next message, were `userMessage` in it: the context
    * preflight's own measure. Undefined for a conversation not yet started, or a model whose window is not known.
    */
-  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string, model?: string): CapabilityContextWindow | undefined {
+  measureWorkshopReplyWindow(
+    conversationId: string | undefined,
+    userMessage: string,
+    model?: string,
+    userContent?: AgentUserContentResolver
+  ): CapabilityContextWindow | undefined {
     return conversationId === undefined ? undefined : this.currentAssistantEngine()?.measureConversationWindow(
-      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }) });
+      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }), ...(userContent && { userContent }) });
   }
 
   readWorkshopRetainedHistory(conversationId: string): ConversationHistoryCounts | undefined {

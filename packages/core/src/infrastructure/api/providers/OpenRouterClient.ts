@@ -12,7 +12,8 @@ import {
   TokenUsage
 } from '@shared/types';
 import { isHttpUrl, type UrlCitation, type ClaudeCacheTtl, type InferenceCallEvidence, type ModelServiceTier } from '@messages';
-import type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRouterChatContracts';
+import type { OpenRouterMessage, OpenRouterRequestMessage, OpenRouterToolCall, OpenRouterUserContentParts } from '@providers/OpenRouterChatContracts';
+import { withOpenRouterUserContentParts } from '@providers/OpenRouterUserContentBlocks';
 import { OpenRouterToolCallAssembler, readOpenRouterToolCalls } from '@providers/OpenRouterToolCalls';
 import {
   prepareOpenRouterPromptCacheRequest,
@@ -25,7 +26,8 @@ export type { OpenRouterMessage, OpenRouterToolCall } from '@providers/OpenRoute
 
 const UNSTRUCTURED_ERROR_BODY_CHARACTERS = 1_000;
 
-export interface OpenRouterRequest extends OpenRouterPreparedMessages {
+export interface OpenRouterRequest extends Omit<OpenRouterPreparedMessages, 'messages'> {
+  messages: readonly OpenRouterRequestMessage[];
   model: string;
   temperature?: number;
   max_tokens?: number;
@@ -50,6 +52,11 @@ export interface OpenRouterCompletionOptions {
    */
   model?: string;
   serviceTier?: ModelServiceTier;
+  /**
+   * The parts each retained user message is sent as (ADR 2026-12-09 D7),
+   * asked while the request is built. Absent, every message is its text.
+   */
+  userContent?: OpenRouterUserContentParts;
 }
 
 /**
@@ -325,6 +332,16 @@ export class OpenRouterClient {
     this.model = normalized;
   }
 
+  /** The cache policy's messages, then each user message the resolver answers for as its parts. */
+  private async prepareMessages(
+    model: string,
+    messages: readonly OpenRouterMessage[],
+    options?: OpenRouterCompletionOptions
+  ): Promise<Omit<OpenRouterPreparedMessages, 'messages'> & { messages: readonly OpenRouterRequestMessage[] }> {
+    const prepared = prepareOpenRouterPromptCacheRequest(model, messages, options?.routingKey, options?.claudeCacheTtl);
+    return { ...prepared, messages: await withOpenRouterUserContentParts(prepared.messages, messages, options?.userContent) };
+  }
+
   async createChatCompletion(
     messages: OpenRouterMessage[],
     options?: OpenRouterCompletionOptions
@@ -356,10 +373,14 @@ export class OpenRouterClient {
   }> {
     const requestedModel = options?.model ?? this.model;
     const requestedMaxOutputTokens = options?.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
+    // A request with no content resolver is built without a wait, as it always was.
+    const prepared = options?.userContent
+      ? await this.prepareMessages(requestedModel, messages, options)
+      : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,
-      ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
+      ...prepared,
       ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,
       max_tokens: requestedMaxOutputTokens,
@@ -460,10 +481,14 @@ export class OpenRouterClient {
   }> {
     const requestedModel = options?.model ?? this.model;
     const requestedMaxOutputTokens = options?.maxTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
+    // A request with no content resolver is built without a wait, as it always was.
+    const prepared = options?.userContent
+      ? await this.prepareMessages(requestedModel, messages, options)
+      : prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl);
     const requestStartedAt = Date.now();
     const response = await this.fetchCompletion({
       model: requestedModel,
-      ...prepareOpenRouterPromptCacheRequest(requestedModel, messages, options?.routingKey, options?.claudeCacheTtl),
+      ...prepared,
       stream: true,
       ...requestServiceTier(options?.serviceTier),
       temperature: options?.temperature ?? 0.7,

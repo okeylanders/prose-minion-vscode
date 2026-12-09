@@ -41,6 +41,7 @@ export const WORKSHOP_CONTEXT_TALLY_PIECES = Object.freeze({
   'room.category-search': { part: 'room-notes', name: 'Category search results' },
   'requested.measure': { part: 'requested', name: 'Measurement results' },
   'room.passage-search': { part: 'room-notes', name: 'Passage search results' },
+  'room.images': { part: 'room-notes', name: 'Images' },
   'context.excerpt': { part: 'excerpt-context', name: 'Excerpt or room subject' },
   'context.updates': { part: 'excerpt-context', name: 'Excerpt and context updates' },
   'context.attachments': { part: 'excerpt-context', name: 'Standing context' },
@@ -60,6 +61,13 @@ export class WorkshopContextTallyRecorder {
   add(piece: WorkshopContextTallyPiece, ...texts: ReadonlyArray<string | undefined>): void {
     const tokens = texts.reduce((sum, text) => sum + (text ? estimateTextTokens(text) : 0), 0);
     if (tokens > 0) {
+      this.pieces.set(piece, (this.pieces.get(piece) ?? 0) + tokens);
+    }
+  }
+
+  /** Adds an estimate the caller made itself: an image's (ADR 2026-12-09 D7), which has no text to measure. */
+  addTokens(piece: WorkshopContextTallyPiece, tokens: number): void {
+    if (Number.isSafeInteger(tokens) && tokens > 0) {
       this.pieces.set(piece, (this.pieces.get(piece) ?? 0) + tokens);
     }
   }

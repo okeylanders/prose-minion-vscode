@@ -3039,6 +3039,30 @@ describe('architectural boundaries', () => {
     expect(importers).toEqual(['application/services/workshop/WorkshopPersonaCapability.ts']);
   });
 
+  it('keeps the image content seam feature-neutral, and every persona run carries the admitted choice that holds it (ADR 2026-12-09 D7)', () => {
+    const api = path.join(SRC_ROOT, 'infrastructure', 'api');
+    const read = (...segments: string[]): string => fs.readFileSync(path.join(api, ...segments), 'utf8');
+    // The engine, its sum and the wire builder name no feature and read no marker.
+    for (const segments of [['orchestration', 'AgentRunEngine.ts'], ['orchestration', 'AgentUserContent.ts'], ['providers', 'OpenRouterUserContentBlocks.ts']]) {
+      const source = read(...segments);
+      expect([segments.join('/'), /workshop-image|WorkshopImage|thread-artifact/.test(source)]).toEqual([segments.join('/'), false]);
+      expect(moduleImports(segments.join('/'), source).map(({ module }) => module).filter((module) => module.startsWith('@/application')))
+        .toEqual([]);
+    }
+    expect(read('orchestration', 'AgentRunEngine.ts')).toMatch(/userContent: options\.userContent/);
+    // Every call that runs a persona's conversation spreads the admitted choice, which carries the resolver.
+    const callers = ['application/handlers/domain/workshop/WorkshopRoomHandler.ts', 'application/services/workshop/RunWorkshopToolSidePass.ts'];
+    const calls = callers.flatMap((file) => {
+      const source = fs.readFileSync(path.join(SRC_ROOT, file), 'utf8');
+      return [...source.matchAll(/assistantToolService\.(startWorkshopPersonaConversation|startWorkshopGuestConversation|continueConversation)\(/g)]
+        .map((match) => ({ file, method: match[1], spreadsChoice: /\.\.\.choice\b/.test(source.slice(match.index, source.indexOf(');', match.index))) }));
+    });
+    expect(calls.length).toBe(5);
+    expect(calls.filter((call) => !call.spreadsChoice)).toEqual([]);
+    expect(fs.readFileSync(path.join(SRC_ROOT, 'application/services/workshop/WorkshopEffectiveModel.ts'), 'utf8'))
+      .toMatch(/userContent && \{ userContent: userContent\(model\) \}/);
+  });
+
   it('keeps the helper agent apart: it imports no Workshop, Lightbox or Draft Edit module, and only the composition root builds it (ADR 2026-11-05 D2, D4)', () => {
     const helper = path.join(SRC_ROOT, 'infrastructure', 'api', 'services', 'helper');
     const files = collectSourceFiles(helper);

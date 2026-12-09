@@ -43,8 +43,9 @@ describe('a passage search\'s delivery, refused before anything is sent', () => 
     harness.session.setPinnedModel({ modelId: model });
     const answers = await driver.done(MessageType.WORKSHOP_PASSAGE_SEARCH_RUN, { planKey: 'key-1' });
     expect(answers.at(-1)).toMatchObject({ outcome: 'finished' });
+    // The room's images count in the window too (ADR 2026-12-09 D7): the model's content resolver rides along.
     expect(harness.service.measureWorkshopReplyWindow)
-      .toHaveBeenCalledWith('host-conv', expect.any(String), model);
+      .toHaveBeenCalledWith('host-conv', expect.any(String), model, expect.anything());
     expect(harness.service.continueConversation)
       .toHaveBeenCalledWith('host-conv', expect.any(String), expect.objectContaining({ model }));
   });

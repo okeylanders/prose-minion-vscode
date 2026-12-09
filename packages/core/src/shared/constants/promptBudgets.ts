@@ -354,7 +354,11 @@ export interface PromptBudgets {
    * `perRoom` counts the image artifacts in the full ledger plus the images
    * staged. A longer edge than `longEdge` pixels is scaled to it (a GIF is
    * never scaled); a thumbnail is WebP within `thumbnailEdge` and
-   * `thumbnailBytes`. `tokensPerImage` caps one image's estimate (D7).
+   * `thumbnailBytes`. `tokensPerImage` caps one image's estimate (D7): at
+   * the long edge's square, so `ceil(width × height / 750)` stands for any
+   * image within it (P15, measured: 2,195 tokens billed for 1568×1045).
+   * `requestBytes` bounds the images one request carries, as base64; the
+   * newest images within it are sent and older ones as a host line (P15).
    */
   readonly workshopImages: Readonly<{
     intakeBytes: number;
@@ -365,6 +369,7 @@ export interface PromptBudgets {
     thumbnailEdge: number;
     thumbnailBytes: number;
     tokensPerImage: number;
+    requestBytes: number;
   }>;
   readonly workshopSelectedText: Readonly<{
     words: number;
@@ -1183,7 +1188,8 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     longEdge: 1_568,
     thumbnailEdge: 256,
     thumbnailBytes: 32 * 1024,
-    tokensPerImage: 1_600
+    tokensPerImage: 3_300,
+    requestBytes: 32 * 1024 * 1024
   },
   workshopSelectedText: { words: 5_000, characters: 40_000, previewCharacters: 120, snapshots: 8, pushIntervalMs: 150 },
   workshopFindInChat: { queryCharacters: 200, matchingTurns: 200 },
