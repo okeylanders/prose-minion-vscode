@@ -1,7 +1,7 @@
 # Feature: Personas Draw in Their Replies (SVG, then Mermaid)
 
 **Date Identified:** 2026-11-27
-**Status:** **Into 2.19** (Okey, 2026-12-09, in the 2.19 orchestration scope). D1–D3 decided (Okey took Ada's leans, 2026-11-28); D2 amended 2026-12-09 (D4: the setting under Advanced; D5–D7 below; D8: the flag is the first of a family of optional tool instructions; D9: Next Prompt becomes its second entry, after the rest of 2.19). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
+**Status:** **Built for 2.19** in lane D (`epic/workshop-drawings`: PRs #424, #432, #436, #440; [ADR 2026-12-09](../../../docs/adr/2026-12-09-workshop-drawings.md)); release PR into `release/v2.19.0` under review. Into 2.19 (Okey, 2026-12-09, in the 2.19 orchestration scope). D1–D3 decided (Okey took Ada's leans, 2026-11-28); D2 amended 2026-12-09 (D4: the setting under Advanced; D5–D7 below; D8: the flag is the first of a family of optional tool instructions; D9: Next Prompt becomes its second entry, after the rest of 2.19). Medium. A short ADR: a new rendering path past the bubble's no-images rule.
 **Priority:** Medium
 **Origin:** Okey, 2026-11-27
 
@@ -114,18 +114,18 @@ The work needs a short ADR addendum (ADR 2026-12-09 and ADR 2026-12-04's 2026-12
 
 ## Completion Criteria
 
-- [ ] An SVG block renders as a drawing; script, `foreignObject`, external
+- [x] An SVG block renders as a drawing; script, `foreignObject`, external
       references and handlers are removed, and it's shown as an image
       (tests, including hostile SVGs).
-- [ ] An over-bound or unparseable block stays a code block with a host
+- [x] An over-bound or unparseable block stays a code block with a host
       line (test).
-- [ ] The bubble's no-images rule still holds for Markdown images (the
+- [x] The bubble's no-images rule still holds for Markdown images (the
       existing test).
-- [ ] The HTML export shows drawings under its own policy (test).
-- [ ] The prompt and its sync test hold the bounds.
-- [ ] Step 2 adds Mermaid at the strict security level, loaded on demand,
+- [x] The HTML export shows drawings under its own policy (test).
+- [x] The prompt and its sync test hold the bounds.
+- [x] Step 2 adds Mermaid at the strict security level, loaded on demand,
       with its bundle size recorded.
-- [ ] A help section explains drawings and the setting.
+- [x] A help section explains drawings and the setting.
 
 ## Related Files
 
