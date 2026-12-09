@@ -1,7 +1,9 @@
 /**
  * Which optional trailer grammars the persona prompts were last built with
  * (project memory, ADR 2026-11-04 D8; file edits, ADR 2026-11-05 D9; persona
- * reactions, ADR 2026-11-07 Q8). Each is read live from its setting; a
+ * reactions, ADR 2026-11-07 Q8; suggested next messages, ADR 2026-12-04,
+ * addendum 2026-12-09, N3; each optional instruction set, ADR 2026-12-09 D8).
+ * Each is read live from its setting; a
  * change between off and on rebuilds the prompts, as every settings change
  * does, and only then is the new state recorded.
  */
@@ -12,14 +14,25 @@ import {
   WORKSHOP_MEMORY_SUGGESTIONS_SETTING,
   type WorkshopMemorySuggestionLevel
 } from '@shared/constants/workshopMemorySuggestions';
+import {
+  coerceWorkshopOptionalInstructions,
+  WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION,
+  WORKSHOP_OPTIONAL_INSTRUCTIONS,
+  workshopOptionalInstructionKey,
+  type WorkshopOptionalInstructionId,
+  type WorkshopOptionalInstructionStates
+} from '@shared/constants/workshopOptionalInstructions';
 
-export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions';
+/** The trailer grammars, Next Prompt, then each optional instruction set by id (ADR 2026-12-09 D8). */
+export type WorkshopPromptGrammar = 'projectMemory' | 'fileEdits' | 'personaReactions' | 'nextPrompt' | WorkshopOptionalInstructionId;
 
 /** A grammar's name, as its log line says it. */
 const LABELS: Readonly<Record<WorkshopPromptGrammar, string>> = {
   projectMemory: 'Project memory',
   fileEdits: 'File edits',
-  personaReactions: 'Persona reactions'
+  personaReactions: 'Persona reactions',
+  nextPrompt: 'Next prompt suggestions',
+  ...Object.fromEntries(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, entry.label])) as Record<WorkshopOptionalInstructionId, string>
 };
 
 export interface WorkshopPromptGrammarChange {
@@ -103,4 +116,18 @@ export class WorkshopPromptedLevel<Level extends string> {
       log(`${this.label} ${change.level}; persona prompts rebuilt`);
     }
   }
+}
+
+/** Each optional instruction set as its setting holds it now: anything but a boolean reads as the entry's default. */
+export function readWorkshopOptionalInstructions(settings: Pick<SettingsStore, 'get'>): WorkshopOptionalInstructionStates {
+  return coerceWorkshopOptionalInstructions((id) =>
+    settings.get<unknown>(WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION, workshopOptionalInstructionKey(id)));
+}
+
+/** One live read per optional instruction set, keyed by id, for `WorkshopPromptedGrammars`. */
+export function workshopOptionalInstructionReads(
+  states: () => WorkshopOptionalInstructionStates
+): Record<WorkshopOptionalInstructionId, () => boolean> {
+  return Object.fromEntries(WORKSHOP_OPTIONAL_INSTRUCTIONS.map((entry) => [entry.id, () => states()[entry.id]])) as
+    Record<WorkshopOptionalInstructionId, () => boolean>;
 }

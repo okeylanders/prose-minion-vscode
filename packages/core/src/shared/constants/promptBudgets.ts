@@ -251,6 +251,24 @@ export interface PromptBudgets {
     sectionCharacters: number;
   }>;
   /**
+   * Drawings in persona replies (ADR 2026-12-09 D2): the largest ` ```svg `
+   * block drawn, in UTF-8 bytes (`drawings.md` states it in KB, held by a
+   * sync test), and the longest alt text taken from its `<title>`.
+   */
+  readonly workshopDrawings: Readonly<{
+    svgBytes: number;
+    altCharacters: number;
+    /** The longest ` ```mermaid ` block drawn, in characters (D7; stated in `drawings.md`). */
+    mermaidCharacters: number;
+    /** The largest SVG Mermaid may hand back to the sanitizer (its own styles included), in UTF-8 bytes. */
+    mermaidSvgBytes: number;
+    /** How many diagrams one HTML export asks the webview to render, and how long it waits (D7). */
+    exportDiagrams: number;
+    exportWaitMs: number;
+    /** How long one diagram may render before it falls back to its code block, in the bubble or for the export. */
+    renderWaitMs: number;
+  }>;
+  /**
    * Workshop message reactions (ADR 2026-11-07 D9). `perSession` is the
    * codec's bound on stored entries; the ledger refuses an add past it.
    * Delivery (D4, D6): a `<workshop-reactions>` frame lists at most
@@ -435,6 +453,15 @@ export interface PromptBudgets {
     nameDistance: number;
     /** A value the skeleton shows (a group, a path, a closed word) is at most this long, else a placeholder. */
     visibleValueCharacters: number;
+  }>;
+  /**
+   * A persona's suggested next message, `<prose-minion-next-prompt>` (ADR
+   * 2026-12-04, addendum 2026-12-09, N1): bounds on the decoded text. A frame
+   * past either is dropped and counted, never cut.
+   */
+  readonly workshopNextPrompt: Readonly<{
+    characters: number;
+    lines: number;
   }>;
   readonly guestJoinSnapshot: Readonly<{
     turns: number;
@@ -1105,6 +1132,15 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     sectionIdCharacters: 100,
     sectionCharacters: 6_000
   },
+  workshopDrawings: {
+    svgBytes: 32 * 1024,
+    altCharacters: 120,
+    mermaidCharacters: 6_000,
+    mermaidSvgBytes: 512 * 1024,
+    exportDiagrams: 40,
+    exportWaitMs: 20_000,
+    renderWaitMs: 8_000
+  },
   workshopReactions: {
     // Generous: 19 writer reactions on each of a few hundred replies, plus the personas'.
     perSession: 5_000,
@@ -1163,6 +1199,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   workshopReplySplit: WORKSHOP_REPLY_SPLIT_SHAPE,
   workshopSessionDescription: { topicsCharacters: 600 },
   workshopTodoStatus: { changesPerReply: 20, savedSessionsPerReply: 10, noteCharacters: 160 },
+  workshopNextPrompt: { characters: 600, lines: 4 },
   workshopTrailerRepair: { framesPerReply: 8, frameCharacters: 4_000, suggestedNames: 3, nameDistance: 4, visibleValueCharacters: 200 },
   workshopHighlights: { placesPerSet: 24, quoteCharacters: 400, titleCharacters: 80, noteCharacters: 300 },
   workshopPassageSearch: { scopes: 8, questionCharacters: 300, resultsTokens: 6_000, heldResults: 4 },

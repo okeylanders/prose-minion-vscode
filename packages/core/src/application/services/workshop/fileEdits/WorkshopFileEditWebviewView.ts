@@ -47,11 +47,14 @@ import {
   type WorkshopPassageSearchWindowCard
 } from '@/application/services/workshop/passageSearch/WorkshopPassageSearchStatus';
 import { workshopTrailerWarningView } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerWarningView';
+import { workshopNextPromptForWebview } from '@/utils/workshopReplyNextPrompt';
 
 /** The room facts an offer's view is derived from; read when a turn is posted. */
 export interface WorkshopEditOfferRoomView {
   /** `proseMinion.workshop.fileEdits` is `ask` now. */
   readonly fileEditsOpen: boolean;
+  /** `proseMinion.workshop.nextPrompt.suggestions` is on now (ADR 2026-12-04, addendum 2026-12-09, N6). Absent reads as on. */
+  readonly nextPromptOpen?: boolean;
   /** A reply is running. */
   readonly runActive: boolean;
   readonly pendingSentAttachmentTurnId?: string;
@@ -81,15 +84,16 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
     && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
-    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames) {
+    && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames && !turn.nextPrompt) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
     passageSearchRequest: _card, passageSearchDelivery: _receipt,
     categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
-    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, ...rest
+    trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, nextPrompt, ...rest
   } = turn;
+  const suggestion = nextPrompt && room?.nextPromptOpen !== false ? workshopNextPromptForWebview(nextPrompt.text) : undefined;
   const trailerWarning = workshopTrailerWarningView(turn, room);
   const searchRoom = room && {
     ledger: room.ledger,
@@ -103,6 +107,7 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...rest,
     ...(highlights ? { highlightSummary: { title: highlights.set.title, count: highlights.set.places.length } } : {}),
     ...(trailerWarning ? { trailerWarning } : {}),
+    ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(workshopFileEditProposalForWebview) } : {}),

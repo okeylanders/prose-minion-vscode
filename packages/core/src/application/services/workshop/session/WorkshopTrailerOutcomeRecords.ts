@@ -22,6 +22,7 @@
 
 import {
   WORKSHOP_GO_TO_DROP_REASONS,
+  WORKSHOP_NEXT_PROMPT_DROP_REASONS,
   WORKSHOP_HIGHLIGHT_FRAME_REASONS,
   WORKSHOP_HIGHLIGHT_PLACE_REASONS,
   WORKSHOP_FILE_EDIT_TRAILER_DROP_REASONS,
@@ -51,10 +52,19 @@ export function assertWorkshopTrailerOutcomesShape(
   if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')) {
     shapeError(path, 'a record on a persona reply');
   }
-  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights', 'goTo']);
+  const outcomes = exactObject(value, path, [], ['memory', 'fileEdits', 'todos', 'locations', 'passageSearch', 'categorySearch', 'highlights', 'goTo', 'nextPrompt']);
   if (outcomes.memory === undefined && outcomes.fileEdits === undefined && outcomes.todos === undefined
-    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined && outcomes.goTo === undefined) {
-    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, highlights and goTo');
+    && outcomes.locations === undefined && outcomes.passageSearch === undefined && outcomes.categorySearch === undefined && outcomes.highlights === undefined && outcomes.goTo === undefined
+    && outcomes.nextPrompt === undefined) {
+    shapeError(path, 'at least one of memory, fileEdits, todos, locations, passageSearch, categorySearch, highlights, goTo and nextPrompt');
+  }
+  if (outcomes.nextPrompt !== undefined) {
+    const at = `${path}.nextPrompt`;
+    const side = exactObject(outcomes.nextPrompt, at, ['kept', 'dropped']);
+    const kept = countAt(side.kept, `${at}.kept`, 0);
+    if (kept > 1 || kept + droppedAt(side.dropped, `${at}.dropped`, WORKSHOP_NEXT_PROMPT_DROP_REASONS) === 0) {
+      shapeError(at, 'at most one kept suggestion and at least one counted frame');
+    }
   }
   if (outcomes.goTo !== undefined) {
     const at = `${path}.goTo`;
@@ -171,6 +181,7 @@ export function cloneWorkshopTrailerOutcomes(outcomes: WorkshopTrailerOutcomes):
   return {
     ...(outcomes.goTo ? { goTo: { kept: outcomes.goTo.kept, dropped: outcomes.goTo.dropped.map(drop => ({ ...drop })),
       ...(outcomes.goTo.saved ? { saved: true as const } : {}) } } : {}),
+    ...(outcomes.nextPrompt ? { nextPrompt: { kept: outcomes.nextPrompt.kept, dropped: outcomes.nextPrompt.dropped.map(drop => ({ ...drop })) } } : {}),
     ...(outcomes.highlights ? { highlights: { ...outcomes.highlights,
       dropped: outcomes.highlights.dropped.map((drop) => ({ ...drop })),
       rejected: outcomes.highlights.rejected.map((drop) => ({ ...drop })) } } : {}),

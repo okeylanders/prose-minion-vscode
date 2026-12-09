@@ -39,7 +39,7 @@ const input = (overrides: Partial<WorkshopPersonaSystemPromptInput> = {}): Works
   behavior: { ...DEFAULT_WORKSHOP_CONVERSATION_BEHAVIOR, expressionLevel: 'amplified' },
   writerProfile: { preferredName: 'Alice' } as never,
   standingDirectiveFrames: ['  <standing-directive>Keep the rabbit</standing-directive> ', ''],
-  grammars: { projectMemory: true, memorySuggestions: 'readily', fileEdits: true, personaReactions: true },
+  grammars: { projectMemory: true, memorySuggestions: 'readily', fileEdits: true, personaReactions: true, nextPrompt: true },
   widgetRecommendationInstruction: 'Widget contract.',
   ...overrides
 });

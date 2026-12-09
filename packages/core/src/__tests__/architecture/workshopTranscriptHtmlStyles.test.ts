@@ -93,6 +93,7 @@ describe('styled-HTML transcript stylesheet', () => {
       'styles/workshop/shell.css',
       'styles/workshop/session.css',
       'styles/workshop/reactions.css',
+      'styles/workshop/drawings.css',
       'components/workshop/standingDirectiveRail.css'
     ]);
   });

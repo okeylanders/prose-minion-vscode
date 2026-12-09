@@ -252,11 +252,23 @@
 | --- | --- | --- | --- |
 | proseMinion.workshop.toolCallRepair | string | "auto" | When a Workshop persona's request doesn't go through, the helper can correct the request's form for the persona to resend: when you press **Try again** on a request at the end of a reply, and on its own, mid-reply, when a persona's capability request (reading a file, looking up a word) is refused. The helper sees only the request's shape, never your text, and each correction is a small call on the helper's model (`#proseMinion.helperModel#`). Prose Minion checks every correction before the persona sees it and never sends one itself. Turn this off and Try again still runs, and a refused request is still explained to the persona. |
 
+## Setting workshop next prompt suggestions
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.nextPrompt.suggestions | boolean | true | Let a Workshop persona suggest your next message when there's a clear next step. The suggestion shows as faint text in the empty message box: press **Tab** to make it your draft, **Esc** to dismiss it, or just type. It is never sent unless you send it. Turn this off and personas stop suggesting, and suggestions already given stop showing. |
+
 ## Setting workshop reactions personas
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | proseMinion.workshop.reactions.personas | boolean | true | Let Workshop personas react to your message with an emoji, rarely and at most once a reply. Turn this off and personas no longer react; your own reactions, and what personas hear of them, stay as they are. |
+
+## Setting workshop instructions drawings
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.instructions.drawings | boolean | false | An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Off by default: drawings cost output tokens and their instructions cost context. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows. |
 
 ## Setting workshop web research
 

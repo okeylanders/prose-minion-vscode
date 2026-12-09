@@ -4,7 +4,7 @@
  * commit, from the extractor's frames and the outcome record.
  *
  * - **A kind of at most one card** (Passage Search, Category Search, context
- *   paths, a go-to link): with no card, every frame of the kind was dropped;
+ *   paths, a go-to link, a suggested next message): with no card, every frame of the kind was dropped;
  *   with one, every frame but the one its judge keeps (the first that reads
  *   as a request on its own).
  * - **A kind of several cards** (memory notes, file edits, to-do changes):
@@ -29,6 +29,7 @@ import { judgeWorkshopReplyPassageSearch, WORKSHOP_PASSAGE_SEARCH_TAG } from '@/
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
 import { judgeWorkshopReplyLocations, WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG } from '@/utils/workshopReplyGoTo';
+import { judgeWorkshopReplyNextPrompt, WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
 import { WORKSHOP_MEMORY_PROPOSAL_TAG } from '@/utils/workshopMemoryProposalProtocol';
 import { WORKSHOP_FILE_EDIT_TAG } from '@/utils/workshopFileEditProtocol';
 import { WORKSHOP_TODO_STATUS_TAG } from '@/utils/workshopReplyTodoStatus';
@@ -70,6 +71,11 @@ const RULES: Readonly<Record<string, KindRule>> = Object.freeze({
     kind: 'go-to',
     counts: (o) => o.goTo && { kept: o.goTo.kept, dropped: dropped(o.goTo) },
     keepsAlone: (placed) => judgeWorkshopReplyGoTo([placed]).ref !== undefined
+  },
+  [WORKSHOP_NEXT_PROMPT_TAG]: {
+    kind: 'next-prompt',
+    counts: (o) => o.nextPrompt && { kept: o.nextPrompt.kept, dropped: dropped(o.nextPrompt) },
+    keepsAlone: (placed) => judgeWorkshopReplyNextPrompt([placed], { open: true, allowedRun: true }).text !== undefined
   },
   [WORKSHOP_MEMORY_PROPOSAL_TAG]: {
     kind: 'memory',

@@ -2118,6 +2118,53 @@ is told of them:
   - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
     a name, a correction or "What changed".
 
+### Workshop Recommended Next Prompt
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)'s
+addendum of 2026-12-09 (N1–N12; #75) when touching a persona's suggested
+next message, its trailer, or the composer's ghost:
+
+- **One trailer, one a reply.** `<prose-minion-next-prompt>` holds plain
+  text, judged in `extractWorkshopReplyControls`' one pass
+  (`utils/workshopReplyNextPrompt.ts`): `\r\n` read as `\n`, trimmed, then
+  held to `PROMPT_BUDGETS.workshopNextPrompt`. Empty, over-bound and second
+  frames are dropped and counted, never cut.
+- **Host and guest replies only** (a Try again's answer included). A
+  pressed edit offer's answer, a search-results delivery and a tool sidecar
+  drop it as `wrong-run`; completion decides from the run, never the frame.
+- **The setting gates three things.** `proseMinion.workshop.nextPrompt.suggestions`
+  (on by default, only `false` is off) adds `workshop-personas/next-prompt.md`
+  through the system-message rebuild (`WorkshopPromptGrammar`'s
+  `nextPrompt`), drops a stray frame as `off`, and hides the ghost: the room
+  view's `nextPromptOpen` leaves `nextPrompt` out of `workshopTurnForWebview`.
+- **The field** `nextPrompt: { text }` is optional, exact and forward-only,
+  on host and guest replies, written in the reply's own commit
+  (`recordNextPrompt`); `workshop-session-v2-before-next-prompt.json` must
+  keep reading.
+- **Outcomes are a side like any other:** `trailerOutcomes.nextPrompt`,
+  its reasons in `WORKSHOP_NEXT_PROMPT_DROP_REASONS`, each with a persona
+  phrase and a writer phrase, so the warning, the kept frames and Try
+  again cover it. `wrong-run` never warns the writer: a fixed-format answer
+  keeps no frames to ask for again. The persona is never told whether the
+  writer used it.
+- **Untrusted text.** The webview gets it neutralized (control characters
+  out, reserved markers encoded) and clipped again; the tag is reserved.
+- **Export and recall omit it** (`projectWorkshopTranscriptTurn`, pinned
+  by a test). **Logs** carry the turn id, counts and reasons, never the text.
+- **The ghost is derived, never an event** (N7). `workshopComposerGhostSource`
+  (`utils/workshop/workshopComposerGhost.ts`, pure) reads the latest turn
+  (dividers and session lines aside) and the chat target; the composer adds
+  an empty draft and a dismissal by turn id (component state, never
+  persisted). The placeholder and hint live in that util, so a pill above
+  the composer changes nothing in them.
+- **Keys keep their old rules first** (N9): IME, then the `@` list, then the
+  ghost. No ghost while a send awaits its acknowledgement
+  (`submissionPending`). Plain Tab on a showing ghost makes it the draft,
+  caret at its end; Escape dismisses it for that reply and stops there (the
+  find bar keeps its own); Shift+Tab, Tab with a draft and Enter
+  in an empty composer are untouched. Accepting writes the draft directly,
+  never through `seedComposerDraft`.
+
 ### Workshop help reference
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
@@ -2528,6 +2575,76 @@ in a persona reply. Store one turn with marker-free content and the optional
 start offsets of parts two through four. Validate offsets against the stored
 content on load. Reactions may address a part. Copy, Save and Bookmark act
 on the whole reply. [Reply splitting addendum](docs/adr/2026-11-07-workshop-message-reactions.md#addendum-2026-11-29--one-persona-reply-drawn-as-several-messages)
+
+### Workshop Drawings
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-drawings.md) (#45)
+when touching how a reply draws a picture, the drawings setting, or any
+image a reply's content shows:
+
+- **A drawing is a fenced block in a settled reply.** ` ```svg ` and
+  ` ```mermaid ` are `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draw only
+  through `WORKSHOP_REPLY_FENCED_BLOCKS`, which `WorkshopTurnBubble` passes
+  for a persona's reply body and split parts. Streaming replies, capability
+  cards and writer messages pass none: a fence still arriving is unfinished.
+  Nothing is stored; recall and the Markdown and JSON exports see code.
+- **Only host-supplied images draw** (D3). `HostSuppliedImage` is the one
+  place a reply's content writes an `<img>`, from a `HostImageSource` that
+  only `components/shared/hostImageSource.ts` builds. Markdown images stay
+  stripped by `sanitizeMarkdownHtml`. A new kind of image (lane E's writer
+  images) adds its builder there; `hostSuppliedImages.test.ts` lists every
+  module that writes `<img`.
+- **One policy, two parsers** (D2, D6). `shared/utils/workshopDrawingPolicy`
+  holds the rules: the closed allowlist (`shared/constants/workshopDrawings`,
+  a strict subset of DOMPurify's SVG profile), `href` only `#fragment`,
+  `url()` only `url(#…)`, CSS that loads nothing, the byte bound
+  (`PROMPT_BUDGETS.workshopDrawings`), the size rule and the `data:` URI.
+  The webview applies it after DOMPurify on a private instance
+  (`workshopSvgDrawing`); the export applies it over `saxes`
+  (`WorkshopTranscriptDrawings`). A rule changes in the policy, never in
+  one parser.
+- **Never live markup.** A drawing is shown only as an image from a `data:`
+  URI, in the bubble and in the export (whose policy gains `img-src data:`
+  and nothing else). Over the bound or not well-formed, it is the code it
+  was with the host line (`workshopDrawingNotDrawnLine`).
+- **Mermaid is loaded on demand and trimmed** (D7). `workshopMermaidDrawing`
+  imports it as its own chunk on the first diagram (`publicPath: 'auto'`),
+  strict, plain-text labels, every loosening key in `secure`
+  (`WORKSHOP_MERMAID_LOCKED_KEYS`: each writer type's block and
+  `dompurifyConfig` too), and a render past `renderWaitMs` is code. Its SVG
+  goes through the drawing sanitizer, never into the DOM. The Markdown
+  sanitizer keeps its own DOMPurify instance, so no hook Mermaid adds to the
+  default one reaches it. The build ships only
+  `WORKSHOP_MERMAID_DIAGRAM_TYPES`: `scripts/mermaidDiagrams.js` stubs every
+  other diagram chunk and KaTeX, held by `mermaidBuildSync.test.ts`. A new
+  type joins both, and the PR records the bytes it adds.
+- **The HTML export asks the webview for its diagrams** (D7):
+  `WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT` by request id, bounded by
+  `exportDiagrams` and `exportWaitMs`. Each diagram answers for itself, and
+  the webview answers before the host's wait ends; a request the panel
+  cannot take (hidden, disposed) is given up at once. The host sanitizes each
+  SVG again; an answer missing, late or malformed leaves the diagram code.
+- **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
+  is the first entry of the optional instructions (below); a block written
+  while it is off still draws.
+
+**Optional instructions** (ADR 2026-12-09 D8). Sets of persona tool
+instructions the writer can turn off to save context:
+
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS`
+  (`shared/constants/workshopOptionalInstructions.ts`): id, label, default,
+  files on, one line off, help section. A new optional set is a new entry,
+  never a second path.
+- **One boolean each,** `proseMinion.workshop.instructions.<id>`. The entry's
+  `default` is the only default; the manifest repeats it.
+- **One reader each:** the prompt assembly (`workshopOptionalInstructionPaths`,
+  host and guest), `WorkshopPromptedGrammars` (a change rebuilds from the
+  next turn), the session state's `optionalInstructions`, and one Advanced
+  row component. No per-tool branch.
+- **Off keeps one line** that names the row, so a persona can ask for it.
+- **`optionalInstructionsSync.test.ts`** holds every entry to the manifest,
+  its files, its help section, the breakdown's names and its row.
+- **Logs** carry counts and closed outcomes, never a drawing's text.
 
 ### Workshop Message Reactions
 

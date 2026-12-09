@@ -67,7 +67,9 @@ export const WORKSHOP_TRAILER_DROP_REASON_WRITER_WORDS: Readonly<Record<Workshop
   'no-excerpt': 'it named the excerpt, and this conversation has none',
   'unsafe-match': "a pattern narrowing a group isn't a safe context path",
   'match-found-nothing': 'a pattern narrowing a group finds no file in that group',
-  'catalog-unreadable': "the project's files couldn't be listed just then"
+  'catalog-unreadable': "the project's files couldn't be listed just then",
+  empty: 'it was empty',
+  'wrong-run': "that kind of reply can't carry one"
 });
 
 /** A highlight set's reasons. `skipped` is the writer's own choice and never warns; it still has words. */
@@ -87,7 +89,8 @@ export const WORKSHOP_HIGHLIGHT_FRAME_REASON_WRITER_WORDS: Readonly<Record<Works
 /** `off`, said for the kind whose setting was off (the design: "suggested file edits are turned off"). */
 const OFF_WORDS: Readonly<Partial<Record<WorkshopTrailerWarningKind, string>>> = Object.freeze({
   'file-edit': 'suggested file edits are turned off',
-  memory: 'memory suggestions are turned off'
+  memory: 'memory suggestions are turned off',
+  'next-prompt': 'suggested next messages are turned off'
 });
 
 interface KindWords {
@@ -106,6 +109,7 @@ const KIND_WORDS: Readonly<Record<WorkshopTrailerWarningKind, KindWords>> = Obje
   locations: { one: 'context-path suggestion', many: 'context-path suggestions', failed: "couldn't be shown" },
   todos: { one: 'to-do change', many: 'to-do changes', failed: "wasn't made", failedMany: "weren't made" },
   'go-to': { one: 'link to a message', many: 'links to messages', failed: "couldn't be shown" },
+  'next-prompt': { one: 'suggested next message', many: 'suggested next messages', failed: "couldn't be shown" },
   highlights: { one: 'highlights', many: 'highlights', failed: "couldn't be placed" }
 });
 
@@ -143,7 +147,8 @@ export interface WorkshopTrailerWarningText {
 
 export function workshopTrailerWarningText(view: WorkshopTrailerWarningView, persona: string): WorkshopTrailerWarningText {
   const dropped = view.rows.reduce((sum, row) => sum + droppedOf(row), 0);
-  const note = view.retry === 'offered' ? undefined : RETRY_NOTES[view.retry](persona) || undefined;
+  // Suggested next messages are switched in Settings, not on the Conversation behavior tab (addendum 2026-12-09, N3).
+  const note = view.retry === 'offered' ? undefined : turnedOffNote(view, persona) ?? (RETRY_NOTES[view.retry](persona) || undefined);
   const label = `${dropped === 1 ? 'A request' : 'Requests'} in ${persona}'s reply didn't go through`;
   if (view.rows.length === 1) {
     const [row] = view.rows;
@@ -159,6 +164,17 @@ export function workshopTrailerWarningText(view: WorkshopTrailerWarningView, per
     ...(note ? { note } : {}),
     label
   };
+}
+
+/** Where a turned-off kind is turned back on: Settings for suggestions, Conversation behavior for the rest, or both (PR #435 P3-3). */
+function turnedOffNote(view: WorkshopTrailerWarningView, persona: string): string | undefined {
+  if (view.retry !== 'turned-off' || !view.rows.some((row) => row.kind === 'next-prompt')) {
+    return undefined;
+  }
+  const settings = 'in Settings (Workshop › Next Prompt: Suggestions)';
+  return view.rows.every((row) => row.kind === 'next-prompt')
+    ? `Turn them on ${settings}, then ask ${persona} again.`
+    : `Turn them on under Conversation behavior and ${settings}, then ask ${persona} again.`;
 }
 
 /** "Jill's passage search couldn't run", "2 of Jill's 3 suggested edits couldn't be shown"; with no owner, "passage search couldn't run". */
@@ -255,6 +271,10 @@ export function workshopTrailerRetryRequestLine(persona: string, kinds: readonly
 /** A trailer-only answer that landed, announced once (the design's frame 4): "Jill's passage search is ready, under the reply." */
 export function workshopTrailerRetryLandedLine(persona: string, kinds: readonly WorkshopTrailerWarningKind[]): string {
   const distinct = [...new Set(kinds)];
+  // A suggestion lands in the composer, never under the reply (addendum 2026-12-09, N7).
+  if (distinct.length === 1 && distinct[0] === 'next-prompt') {
+    return `${persona}'s suggested next message is ready in the composer.`;
+  }
   return distinct.length === 1
     ? `${persona}'s ${KIND_WORDS[distinct[0]].one} is ready, under the reply.`
     : `${persona}'s requests are ready, under the reply.`;

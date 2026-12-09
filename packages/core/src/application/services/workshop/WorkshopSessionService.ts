@@ -2155,6 +2155,15 @@ export class WorkshopSessionService {
     });
   }
 
+  /** A persona's suggested next message, in the reply's own commit (ADR 2026-12-04, addendum 2026-12-09, N4). */
+  recordNextPrompt(turnId: string, text: string): WorkshopTurn | undefined {
+    return this.turnLedger.update(turnId, (turn) => {
+      if (turn.role === 'assistant' && (turn.participant === 'host' || turn.participant === 'guest')) {
+        turn.nextPrompt = { text };
+      }
+    });
+  }
+
   /** A Try again's writer-role turn names the reply pressed (D5). */
   markTrailerRetryRequestTurn(turnId: string, sourceTurnId: string): WorkshopTurn | undefined {
     return this.turnLedger.update(turnId, (turn) => {

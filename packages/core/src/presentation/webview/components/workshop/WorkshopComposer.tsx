@@ -30,13 +30,23 @@
  * `useWorkshopComposerMentions`). A pick stages the same pill the attach menu
  * stages and writes the file's token into the draft as prose. While the list
  * has an active option, Enter and Tab pick it; otherwise Enter sends.
+ *
+ * Recommended Next Prompt (ADR 2026-12-04, addendum 2026-12-09, N7–N9): a
+ * persona's suggestion is the empty composer's placeholder, with a hint;
+ * Tab makes it the draft, Escape dismisses it for that reply (not persisted).
+ * The rules are `workshopComposerGhost`; it is never sent.
  */
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
+import { useCloseOnOutsideOrEscape } from '@hooks/useCloseOnOutsideOrEscape';
 import { workshopComposerDraftAfterSeed } from '@utils/workshop/workshopComposerDraft';
 export { workshopComposerDraftAfterSeed };
 import { workshopComposerPasteHandlers } from './workshopComposerPasteHandlers';
+import {
+  workshopComposerGhost, workshopComposerGhostHint, workshopComposerGhostKey, workshopComposerPlaceholder,
+  type WorkshopComposerGhostSource
+} from '@utils/workshop/workshopComposerGhost';
 import type { WorkshopComposerPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
 import { WorkshopComposerAttachments } from '@components/workshop/WorkshopComposerAttachments';
 import { WorkshopComposerFooter, type WorkshopWindowStats } from './WorkshopComposerFooter';
@@ -112,6 +122,8 @@ interface WorkshopComposerProps {
   pastedText?: WorkshopComposerPastedText;
   /** `@` attaches a project file to this message (item G); absent, `@` is only a character. */
   mentions?: WorkshopComposerMentions;
+  /** The latest reply's suggested next message, when its author is the chat target (N7); absent, no ghost. */
+  ghostSource?: WorkshopComposerGhostSource;
   submissionPending?: boolean;
   onSend: (text: string) => boolean | void;
   onCancel: () => void;
@@ -156,7 +168,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   writerProfileShared,
   messageAttachments,
   selectedText, pastedText,
-  mentions,
+  mentions, ghostSource,
   onSend, submissionPending,
   onCancel,
   onOpenContext,
@@ -171,6 +183,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const addMenuRef = React.useRef<HTMLDivElement>(null);
   const hintId = React.useId();
+  const ghostHintId = React.useId();
+  const [dismissedGhostTurnId, setDismissedGhostTurnId] = React.useState<string>();
   const coldDescriptionId = React.useId();
   const mentionListId = React.useId();
   const composerCaretRef = React.useRef<number | null>(null);
@@ -191,6 +205,8 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   };
 
   const trimmed = draft.trim();
+  // Not between Send and the writer's turn arriving, while the latest turn is still the reply (PR #435 P2-1).
+  const ghost = canMessage && !submissionPending ? workshopComposerGhost(ghostSource, draft, dismissedGhostTurnId) : undefined;
   const liveSelection = selectedText?.includeSelectedText && selectedText.livePill && !selectedText.livePill.disabledReason;
   const canSend = canMessage && !submissionPending && !pastedText?.mutating()
     && (trimmed.length > 0 || messageAttachments.length > 0 || !!liveSelection);
@@ -230,6 +246,16 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
       applyComposerEdit(taken.edit);
       return;
     }
+    // A showing ghost: Tab makes it the draft, caret at its end; Escape dismisses it for that reply (N9).
+    const ghostKey = workshopComposerGhostKey(event, ghost);
+    if (ghost && ghostKey) {
+      // The ghost's key is its own: an open find bar keeps its Escape for the next press (PR #435 P3-2).
+      event.preventDefault();
+      event.stopPropagation();
+      applyComposerEdit(ghostKey === 'accept' ? { text: ghost.text, caret: ghost.text.length } : undefined);
+      setDismissedGhostTurnId(ghostKey === 'dismiss' ? ghost.turnId : dismissedGhostTurnId);
+      return;
+    }
     // Enter sends; Shift+Enter remains native textarea behavior so writers can
     // compose a deliberate multi-line prompt without fighting the form.
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -253,27 +279,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   }, [draft, syncMentionDraft]);
 
   // Close the add menu on any outside click or Escape.
-  React.useEffect(() => {
-    if (!addMenuOpen) {
-      return undefined;
-    }
-    const onPointerDown = (event: MouseEvent) => {
-      if (!addMenuRef.current?.contains(event.target as Node)) {
-        setAddMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setAddMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [addMenuOpen]);
+  useCloseOnOutsideOrEscape(addMenuOpen, addMenuRef, React.useCallback(() => setAddMenuOpen(false), []));
 
   const chooseAdd = (action: () => void) => {
     setAddMenuOpen(false);
@@ -297,13 +303,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
   // The passage path is only reachable from here while nobody has been
   // prompted yet; after that it is a new session, not a button.
   const canAddExcerpt = openWithoutExcerpt && !roomHasMemory;
-  const placeholder = scope === null
-    ? 'Pick a starting path above to begin…'
-    : openWithoutExcerpt
-      ? `What would you like to brainstorm with ${recipientLabel}?`
-      : hasConversation
-        ? `Continue with ${recipientLabel}…`
-        : `Message ${recipientLabel} about this excerpt…`;
+  const placeholder = workshopComposerPlaceholder({ scope, hasExcerpt, hasConversation, recipientLabel }, ghost);
 
   return (
     <div className="pm-ws-composer-wrap">
@@ -338,7 +338,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           onBlur={mention.close}
           onCompositionStart={() => mention.setComposing(true)}
           onCompositionEnd={() => mention.setComposing(false)}
-          aria-describedby={`${hintId} ${coldDescriptionId}`}
+          aria-describedby={`${ghost ? `${ghostHintId} ` : ''}${hintId} ${coldDescriptionId}`}
           aria-autocomplete={mentions ? 'list' : undefined}
           aria-controls={mention.open ? mentionListId : undefined}
           aria-activedescendant={
@@ -348,6 +348,7 @@ export const WorkshopComposer: React.FC<WorkshopComposerProps> = ({
           placeholder={placeholder}
           aria-label={`Message ${recipientLabel}`}
         />
+        {ghost && <p className="pm-ws-composer-hint pm-ws-composer-ghost-hint" id={ghostHintId}>{workshopComposerGhostHint(ghost)}</p>}
         <p className="pm-ws-composer-hint" id={hintId}>
           Enter to send · <span className="pm-ws-hint-key">Shift+Enter</span> or{' '}
           <span className="pm-ws-hint-key">{navigator.platform.startsWith('Mac') ? '⌥+Enter' : 'Alt+Enter'}</span> for a new line

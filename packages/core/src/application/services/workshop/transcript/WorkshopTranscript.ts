@@ -59,6 +59,9 @@
  * - A persona reply's `trailerOutcomes` (ADR 2026-11-17 D13) are omitted, by
  *   decision: host bookkeeping for the persona's next message, never thread
  *   content. No entry carries the record, a count or a reason; a test pins it.
+ * - A persona reply's suggested next message (`nextPrompt`; ADR 2026-12-04,
+ *   addendum 2026-12-09, N11) is omitted, by decision: a composer aid, not
+ *   part of the conversation. No entry carries its text; a test pins it.
  * - Neither slices, `model` nor `fileEdits` come from
  *   `projectWorkshopTranscriptTurn`, so session recall and the turn
  *   preview, which read turns only through it, never see them.

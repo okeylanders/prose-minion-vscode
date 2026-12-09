@@ -32,6 +32,7 @@ import {
   WORKSHOP_PROJECT_MEMORY_SETTING,
   WORKSHOP_FILE_EDITS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
+  WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING,
   WORKSHOP_HELPER_DRAFTS_SETTING,
   WORKSHOP_HELPER_DRAFTS_LEGACY_KEY,
   LightboxSetSourcePayload
@@ -55,6 +56,7 @@ import { MetricsHandler } from './domain/MetricsHandler';
 import { SearchHandler } from './domain/SearchHandler';
 import { ConfigurationHandler } from './domain/ConfigurationHandler';
 import { WORKSHOP_MEMORY_SUGGESTIONS_SETTING } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION, WORKSHOP_OPTIONAL_INSTRUCTIONS, workshopOptionalInstructionKey } from '@shared/constants/workshopOptionalInstructions';
 import { PublishingHandler } from './domain/PublishingHandler';
 import { SourcesHandler } from './domain/SourcesHandler';
 import { AssistantExcerptFiles } from './domain/AssistantExcerptFiles';
@@ -716,11 +718,16 @@ export class MessageHandler {
     const workshopFileEditsKey = `${WORKSHOP_FILE_EDITS_SETTING.section}.${WORKSHOP_FILE_EDITS_SETTING.key}`;
     // Persona reactions (ADR 2026-11-07 Q8): the prompt's permission rides only while they are on.
     const workshopReactionsKey = `${WORKSHOP_PERSONA_REACTIONS_SETTING.section}.${WORKSHOP_PERSONA_REACTIONS_SETTING.key}`;
+    // Suggested next messages (ADR 2026-12-04, addendum 2026-12-09, N3): the prompt section rides only while they are on.
+    const workshopNextPromptKey = `${WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.section}.${WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.key}`;
     // How readily personas suggest notes picks the proposals prompt, so a change rebuilds the persona prompts.
     const workshopMemorySuggestionsKey = `${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.section}.${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.key}`;
+    // Each optional instruction set picks its files or its one line (ADR 2026-12-09 D8).
+    const workshopOptionalInstructionsAffected = WORKSHOP_OPTIONAL_INSTRUCTIONS.some((entry) =>
+      affects(`${WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION}.${workshopOptionalInstructionKey(entry.id)}`));
     if (affects(workshopBehaviorKey) || affects(workshopWriterProfileKey) || affects(workshopWebResearchKey)
       || affects(workshopProjectMemoryKey) || affects(workshopFileEditsKey) || affects(workshopReactionsKey)
-      || affects(workshopMemorySuggestionsKey)) {
+      || affects(workshopMemorySuggestionsKey) || affects(workshopNextPromptKey) || workshopOptionalInstructionsAffected) {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.

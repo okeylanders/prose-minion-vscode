@@ -1,3 +1,4 @@
+import type { WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import { LogSink, SettingsStore } from '@/platform';
 import { WorkshopSessionService } from './WorkshopSessionService';
 import { AssistantToolService } from '@services/analysis/AssistantToolService';
@@ -13,6 +14,8 @@ import {
   coerceWorkshopProjectMemoryMode,
   coerceWorkshopFileEditsMode,
   coerceWorkshopPersonaReactions,
+  coerceWorkshopNextPromptSuggestions,
+  WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING,
   WORKSHOP_PERSONA_REACTIONS_SETTING,
   WorkshopFileEditsMode,
   WorkshopConversationBehavior,
@@ -35,7 +38,7 @@ import {
   workshopProjectMemoryModeSetting,
   type WorkshopGlobalModeSetting
 } from '@/application/services/workshop/WorkshopConversationSettingsPartialApply';
-import { readWorkshopMemorySuggestionLevel, WorkshopPromptedGrammars, WorkshopPromptedLevel } from '@/application/services/workshop/WorkshopPromptedGrammars';
+import { readWorkshopMemorySuggestionLevel, readWorkshopOptionalInstructions, workshopOptionalInstructionReads, WorkshopPromptedGrammars, WorkshopPromptedLevel } from '@/application/services/workshop/WorkshopPromptedGrammars';
 import { WorkshopPromptedProfile } from '@/application/services/workshop/WorkshopPromptedProfile';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
 
@@ -107,7 +110,9 @@ export class WorkshopConversationSettingsService {
     this.prompted = new WorkshopPromptedGrammars({
       projectMemory: () => this.projectMemoryOn(),
       fileEdits: () => this.fileEditsOpen(),
-      personaReactions: () => this.personaReactionsOpen()
+      personaReactions: () => this.personaReactionsOpen(),
+      nextPrompt: () => this.nextPromptOpen(),
+      ...workshopOptionalInstructionReads(() => this.optionalInstructions())
     });
     this.promptedSuggestions = new WorkshopPromptedLevel('Memory suggestions', () => this.memorySuggestionLevel(), () => this.projectMemoryOn());
   }
@@ -412,6 +417,15 @@ export class WorkshopConversationSettingsService {
   personaReactionsOpen(): boolean {
     return coerceWorkshopPersonaReactions(
       this.settings.get<unknown>(WORKSHOP_PERSONA_REACTIONS_SETTING.section, WORKSHOP_PERSONA_REACTIONS_SETTING.key)
+    );
+  }
+
+  /** Each optional instruction set (`workshop.instructions.<id>`, ADR 2026-12-09 D8), read live. */
+  optionalInstructions(): WorkshopOptionalInstructionStates { return readWorkshopOptionalInstructions(this.settings); }
+  /** `proseMinion.workshop.nextPrompt.suggestions` (ADR 2026-12-04, addendum 2026-12-09, N3), read live: only an explicit `false` is off. */
+  nextPromptOpen(): boolean {
+    return coerceWorkshopNextPromptSuggestions(
+      this.settings.get<unknown>(WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.section, WORKSHOP_NEXT_PROMPT_SUGGESTIONS_SETTING.key)
     );
   }
 

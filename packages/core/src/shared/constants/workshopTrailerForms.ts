@@ -55,6 +55,11 @@ export const WORKSHOP_TRAILER_FORMS: Readonly<Record<WorkshopTrailerWarningKind,
     noun: 'link to a message',
     form: '<prose-minion-go-to-turn>current@room-id/turn-12</prose-minion-go-to-turn>'
   },
+  'next-prompt': {
+    tag: 'prose-minion-next-prompt',
+    noun: 'suggested next message',
+    form: '<prose-minion-next-prompt>Can you show me where the Rabbit\'s hurry first slows down?</prose-minion-next-prompt>'
+  },
   highlights: {
     tag: 'prose-minion-highlights',
     noun: 'highlights',
