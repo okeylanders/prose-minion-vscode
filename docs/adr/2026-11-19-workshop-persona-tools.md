@@ -1418,14 +1418,3 @@ The extension queries the current VS Code window for diagnostics published on th
 The application treats diagnostic messages, sources and quoted passages as external data. It fits whole entries in the available evidence budget, discloses omissions and gives a continuation when more can be read. A successful read of a file with zero published Problems is distinguishable from an unauthorized target or an unavailable provider. Only the invoking persona receives the tool evidence through the existing private conversation mechanism. The persisted tool card and transcript summarize the operation. The change introduces no cross-session lookup of saved conversations or new diagnostic store.
 
 The [design and verification cases](../../.todo/epics/epic-workshop-persona-highlights/file-problems-runway.md) cover a two-room read, a second diagnostic provider, authorized file selection and a fresh read after clearing a set.
-
-## Addendum, 2026-12-09 · A lock held for an index write
-
-[ADR 2026-10-05's amendment of 2026-12-09 (the session index backfill)](2026-10-05-workshop-session-transcript-recall.md) adds one user of `WorkshopNamedSessionLock`: the background writer of missing search indexes. It needs a lock that publishes nothing, so the lock gains `withHeldLock(filePath, work)`, which claims the lock, runs `work`, then releases.
-
-D6e holds unchanged:
-- **The lock is taken the D6b way.** It is claimed by renaming a staged directory, never over anything.
-- **A lock someone else holds is not taken.** A held lock answers busy and a stale one recovery-required; the backfill skips that file and never takes it over.
-- **Release is the owner's three steps, on every path.** That includes a throw from `work`.
-- **It stages nothing.** It writes no `next.json` or `prior.json`, so a crash while it holds the lock leaves an owner file and an empty owner folder. Recover… reads that as a lock with nothing to restore, and removes it the D6e way.
-

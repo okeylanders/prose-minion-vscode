@@ -23,6 +23,6 @@
 | Slice 1 | Binding a cursor to its operation | Search and catalog sign the call name in the checksum; to-dos' tokens are unchanged so outstanding continuations keep working. |
 | Slice 2 | Product rule while the backfill runs | The orchestrator's lean. Recall stays read-only and decodes nothing past the listing. A known copy stays refused. Unrelated listed to-dos stay shown, with a coverage line. A copy not yet indexed can read as unique on a to-do page. Writes never relied on recall's listing. |
 | Slice 2 | Trigger | Listings that meet an unindexed file ask for a run (debounced, one at a time). No file-system watcher, and no run at activation for a workspace with no legacy files. |
-| Slice 2 | Shutdown order | The backfill is drained before the Workshop's flush, so checkpoint writes never meet its lock. |
-| Slice 2 | Where the lock operation is recorded | ADR 2026-10-05 owns the backfill; ADR 2026-11-19 gains a short addendum for `withHeldLock`. |
+| Slice 2 | Freshness (after Astra's review of #431) | Each index records its source's byte length and SHA-256. Readers check the size they already stat, and the digest where they hold the bytes. The backfill takes no named-session lock, so no autosave ever takes the recovery-copy fork. An exact lookup never answers "missing" on an untrusted index. |
+| Slice 2 | Same-size external replacement | A stated limit, narrowed by the backfill's once-per-window verification pass and by every reader that decodes the file. |
 
