@@ -1,6 +1,6 @@
 # Epic: Personas Read the Changelog (2.19, #79)
 
-**Status:** Slices 0–3 merged into the epic 2026-12-10; release PR open. **Branch:** `epic/help-changelog`, cut from `release/v2.19.0`. **Reports to:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`).
+**Status:** Merged into `release/v2.19.0` as [#464](https://github.com/okeylanders/prose-minion-vscode/pull/464) (`793251f`, 2026-12-10), approved at head `9d34710` with no findings, CI green. Slices 0–3 merged into the epic first. **Branch:** `epic/help-changelog`, cut from `release/v2.19.0`. **Reports to:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`).
 **Kickoff:** [v2.19.0-help-changelog-kickoff.md](../../releases/v2.19.0-help-changelog-kickoff.md) (what the release reviewer reviews against). **Spec:** [#79 note](../../features/feature-workshop-help-changelog/README.md).
 
 A writer asks a persona "What's new in this version?" or "When did Find in chat arrive?", and the persona answers from the shipped `CHANGELOG.md` through the existing `help.search` and `help.read` calls.

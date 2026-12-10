@@ -1,6 +1,6 @@
 # Personas Read the Changelog ("What's new?")
 
-**Status:** In 2.19 (Okey, 2026-12-10: "yes, let's do the changelog in 2.19."). The leans are the defaults; the open questions are settled in [the kickoff](../../releases/v2.19.0-help-changelog-kickoff.md).
+**Status:** **Merged into `release/v2.19.0`** as [#464](https://github.com/okeylanders/prose-minion-vscode/pull/464) (`793251f`, 2026-12-10). In 2.19 by Okey's word (2026-12-10: "yes, let's do the changelog in 2.19."). The leans were the defaults; the open questions were settled in [the kickoff](../../releases/v2.19.0-help-changelog-kickoff.md), and the defaults taken are in [the epic](../../epics/epic-help-changelog-2026-12-10/README.md).
 **Priority:** Medium
 **Size:** Small. Probably an addendum to [ADR 2026-11-17](../../../docs/adr/2026-11-17-everyday-conveniences-round-two.md) D21–D25 (the `help.*` family), not a new ADR.
 **Idea number:** 79
