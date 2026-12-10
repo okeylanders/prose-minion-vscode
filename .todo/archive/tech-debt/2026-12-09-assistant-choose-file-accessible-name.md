@@ -1,7 +1,7 @@
 # The Assistant's "Choose file" button's accessible name doesn't start with its label
 
 **Date Identified:** 2026-12-09
-**Status:** Identified
+**Status:** Resolved (2.19 design patches, item 1: the button's accessible name is now "Choose file for the excerpt")
 **Priority:** Low
 **Origin:** 2.18.0 installed smoke (`.memory-bank/20261209-1320-release-v2.18.0-installed-smoke.md`, "Observations for Okey")
 
