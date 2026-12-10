@@ -1175,7 +1175,9 @@ its own section rule and its own load.
 - **A fault refuses that release alone, never the changelog.** A part over
   `sectionCharacters`, an id over `sectionIdCharacters` or one the codec's
   id form refuses, two parts with one slug, notes before the release's
-  first `###`, or a release with no part: the release is left out and
+  first `###`, a release with no part, or a release repeating an id an
+  earlier one holds (a version written twice; PR #463 P3, the first is
+  kept): the release is left out and
   counted (`refused=N` in the load's log line). The sync test (C6) holds
   the shipped file to zero refused releases.
 - **Every release is read** (kickoff Q2): they are small, and "when did X

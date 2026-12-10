@@ -2541,6 +2541,36 @@ changes, run `node apps/vscode-extension/scripts/generate-help-tables.js`.
   areas and every taught form and hint to the codec.
 - **Logs** carry the operation, counts and the host's section ids, never
   the query.
+- **The changelog is a help area** ([addendum 2026-12-10](docs/adr/2026-11-17-everyday-conveniences-round-two.md),
+  #79), so a persona can answer "What's new?" and "When did X arrive?".
+  - **Read where it ships.** `extension.ts` passes
+    `extensionPath/CHANGELOG.md` as the reader's optional second path; core
+    names no host, and a host that passes none has no changelog area.
+    Nothing is copied into `resources/help`.
+  - **Loaded apart from the reference**, each cached on success only. A
+    changelog that fails to read or parse is left out and logged once
+    (`changelog unavailable`, no path); every result says "The changelog
+    could not be read." and every how-to section still answers. Never let a
+    changelog fault fail the reference.
+  - **One section per `###` part of each `## [x.y.z]` release**
+    (`WorkshopHelpChangelog.ts`): id `changelog#2-18-0-added`, heading
+    `2.18.0: Added`, body opening with the release line and date.
+    `[Unreleased]` and other `##` headings are not read. A part over
+    `sectionCharacters`, a bad id, two parts of one name, notes before the
+    first part or a version written twice (the first kept) refuse that
+    release alone, counted in the load's log.
+  - **The area is `WORKSHOP_HELP_CHANGELOG_AREA`,** beside
+    `WORKSHOP_HELP_AREAS`, which stays the closed list of files.
+  - **Reference sections rank first on an equal match,** the search's last
+    tie-break, so release notes never crowd out how-to answers.
+  - **"What's new" is in the header.** Every result's second line names the
+    newest release's ids (`workshopHelpChangelogLine`), with the version
+    caveat when it isn't the installed version; no reserved alias.
+    `help-capability.md` teaches the route, and its sync test holds every
+    taught changelog id to the shipped file and the codec.
+  - **The release-prep gate:** `helpReferenceSync.test.ts` fails unless the
+    changelog's newest release is the manifest version and every part of
+    every release fits, with none refused. The `vsce-release` skill says so.
 
 ### Workshop persona measures
 

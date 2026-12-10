@@ -75,6 +75,8 @@ export function parseWorkshopHelpChangelog(document: string): WorkshopHelpChange
   const bodyEnd = (heading: Heading): number => headings.find(other => other.start > heading.start)?.start ?? document.length;
 
   const sections: WorkshopHelpSection[] = [];
+  /** Every id kept so far: a release repeating one (a version written twice) is refused, the first kept. */
+  const kept = new Set<string>();
   let refused = 0;
   let latest: WorkshopHelpChangelogLatest | undefined;
   for (const release of releases) {
@@ -82,10 +84,11 @@ export function parseWorkshopHelpChangelog(document: string): WorkshopHelpChange
     const parsed = release.parts.length && !notesBeforeParts
       ? releaseSections(release, part => document.slice(part.end, bodyEnd(part)).trim())
       : undefined;
-    if (!parsed) {
+    if (!parsed || parsed.some(section => kept.has(section.id))) {
       refused++;
       continue;
     }
+    parsed.forEach(section => kept.add(section.id));
     sections.push(...parsed);
     latest ??= { version: release.version, sectionIds: parsed.map(section => section.id) };
   }
