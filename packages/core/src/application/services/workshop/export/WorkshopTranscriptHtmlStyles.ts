@@ -246,6 +246,8 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
     source: 'styles/fulltab/tokens.css',
     css: `
 [data-pm-frame="fulltab"] {
+  --pm-anchor:      #15110d;
+  --pm-warm:        #cf9a57;
   --pm-bg:          #15110d;
   --pm-bg-grad-top: #211910;
   --pm-surface:     #221a13;

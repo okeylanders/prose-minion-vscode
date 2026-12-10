@@ -19,3 +19,19 @@ Lightbox board is `../lightbox-slice-5a2-visual/states/boards.json`'s
   `#root` is `warm-dark` and `follow` respectively (`slice-1-facts.json`).
   The tokens don't follow yet (slice 2), so both palettes still draw
   warm-dark. No page errors, no sideways scroll.
+
+## Slice 2: the ramp
+
+- `warm-dark-parity.js <base> <head> <outDir>` renders both bundles under
+  the warm-dark setting and compares the computed colour properties of every
+  element (colour, background, borders, outline, shadows, fill, stroke…) and
+  every `--pm-*` token on `#root`, then the screenshots' pixels.
+  `warm-dark-parity.json` is slice 2 against slice 1: **0 differences** across
+  2,122 Lightbox and 368–383 Workshop elements at 1240 and 760 px. The few
+  differing pixels at 1240 are run-to-run noise (an animation): the base
+  bundle against itself differs by as many (14 to 20).
+- `slice-2-{workshop,lightbox}-{warm-dark,dark,light}-{1240,760}.png`: the
+  follow block at work on Dark Modern and Light Modern. Surfaces, text and
+  hairlines follow; the literal colours that assume a dark backdrop (the
+  Lightbox's ribbon block, low-contrast coral text on white, washes) are
+  slice 3's.
