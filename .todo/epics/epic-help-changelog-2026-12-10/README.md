@@ -9,9 +9,9 @@ A writer asks a persona "What's new in this version?" or "When did Find in chat 
 
 | # | Slice | Branch | State |
 |---|---|---|---|
-| 0 | ADR addendum to ADR 2026-11-17 D21–D25 | `sprint/help-changelog-00-adr` | PR open |
-| 1 | The reader: the changelog as its own part, sections per `###`, ranking | `sprint/help-changelog-01-reader` | Not started |
-| 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | Not started |
+| 0 | ADR addendum to ADR 2026-11-17 D21–D25 | `sprint/help-changelog-00-adr` | Merged: PR [#460](https://github.com/okeylanders/prose-minion-vscode/pull/460), `f7beffe` |
+| 1 | The reader: the changelog as its own part, sections per `###`, ranking | `sprint/help-changelog-01-reader` | PR [#461](https://github.com/okeylanders/prose-minion-vscode/pull/461) |
+| 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | In progress |
 | 3 | Gates and help (sync test, vsce-release skill, `overview.md`, AGENTS.md) | `sprint/help-changelog-03-gates` | Not started |
 
 ## Defaults taken
