@@ -1,6 +1,6 @@
 # Full Tabs Follow the VS Code Theme
 
-**Status:** Decided (Okey, 2026-12-10: "one switch, default follow vscode"). Building in 2.19 (2026-12-10): `session_01UrwcesNtf9653bo56Mqv4T` on `epic/full-tab-theme`, from [its kickoff](../../releases/v2.19.0-full-tab-theme-kickoff.md).
+**Status:** Decided (Okey, 2026-12-10: "one switch, default follow vscode"). Merged into `release/v2.19.0` as [#459](https://github.com/okeylanders/prose-minion-vscode/pull/459) (`ac08ee9`, 2026-12-10). [Epic README](../../epics/epic-full-tab-theme-2026-12-10/README.md) (defaults taken), [live pass](../../epics/epic-full-tab-theme-2026-12-10/live-pass.md).
 **Priority:** Medium
 **Size:** Medium. A theme pass over the Workshop's and Lightbox's stylesheets, plus an amendment to [ADR 2026-10-19](../../../docs/adr/2026-10-19-lightbox-inspiration-board.md) D2, which pinned the full tabs to warm-dark.
 **Idea number:** 80
