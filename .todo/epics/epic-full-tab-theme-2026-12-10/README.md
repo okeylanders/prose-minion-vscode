@@ -20,9 +20,9 @@ switch, default follow vscode".
 | # | Branch | What | PR | Merge |
 |---|--------|------|----|-------|
 | 0 | `sprint/full-tab-theme-00-adr` | ADR 2026-10-19 D2 addendum; this README | #454 | `5278e5e` |
-| 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | | |
-| 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | | |
-| 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | | |
+| 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | #455 | `ad1f73a` |
+| 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | #456 | `b038c33` |
+| 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | #457 | |
 | 4 | `sprint/full-tab-theme-04-contrast` | High contrast; screenshots; live pass | | |
 
 ## Defaults taken
@@ -35,7 +35,7 @@ switch, default follow vscode".
 | How the setting reaches an open tab | The settings watcher pushes `SETTINGS_DATA` when the key changes; each tab asks on mount | `useFullTabChrome` already routes `SETTINGS_DATA` |
 | Warm-dark's stops | Pinned to today's exact hex values; only follow mode derives surfaces from the anchor | "Warm-dark keeps today's exact values" |
 | The primary button in follow mode | Follows the theme's button (`--vscode-button-*`), as the sidebar's does; falls back to coral and dark ink | Kickoff: "follow mode re-points the anchor, text and buttons" |
-| The help section's id | Renamed `overview#appearance-and-diagnostics` (was `sidebar-appearance-and-diagnostics`): the old name no longer fits a section that covers the tabs | Kickoff slice 1 |
+| The help section's id | Renamed `overview#appearance-and-diagnostics` (was `sidebar-appearance-and-diagnostics`): the old name no longer fits a section that covers the full tabs too. A persona holding the old id gets "unknown id" and can search again. Deliberate, against AGENTS.md's "preserve section ids", as the kickoff allows | Kickoff slice 1 |
 | A tab's first paint before its settings arrive | The persisted palette, else follow (the default); the host doesn't stamp `#root` itself. A writer who pinned warm-dark sees one follow frame only on a tab's very first open | Keeps `webviewHtml` free of settings reads |
 | Washes at an alpha | RGB-triplet tokens (`rgba(var(--pm-amber-rgb), .4)`): warm-dark computes the identical `rgba`, and a light theme's triplet darkens the wash with its colour | Keeps warm-dark's computed styles byte-identical |
 | The persona schematic | Stays its own dark blueprint in every theme, like drawings' paper card | Its stylesheet says it is "intentional and theme-independent" |
