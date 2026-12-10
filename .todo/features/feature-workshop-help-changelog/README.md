@@ -1,6 +1,6 @@
 # Personas Read the Changelog ("What's new?")
 
-**Status:** Idea, proposed for 2.19 (Okey, 2026-12-09: "we can probs put this in 2.19")
+**Status:** In 2.19 (Okey, 2026-12-10: "yes, let's do the changelog in 2.19."). The leans are the defaults; the open questions are settled in [the kickoff](../../releases/v2.19.0-help-changelog-kickoff.md).
 **Priority:** Medium
 **Size:** Small. Probably an addendum to [ADR 2026-11-17](../../../docs/adr/2026-11-17-everyday-conveniences-round-two.md) D21–D25 (the `help.*` family), not a new ADR.
 **Idea number:** 79
