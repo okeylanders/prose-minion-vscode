@@ -1,0 +1,42 @@
+{
+  "pixels": {
+    "lightbox-warm-dark-1240.png": {
+      "differingPixels": 3,
+      "total": 1116000
+    },
+    "lightbox-warm-dark-760.png": {
+      "differingPixels": 0,
+      "total": 684000
+    },
+    "workshop-warm-dark-1240.png": {
+      "differingPixels": 20,
+      "total": 1116000
+    },
+    "workshop-warm-dark-760.png": {
+      "differingPixels": 0,
+      "total": 684000
+    }
+  },
+  "styles": {
+    "lightbox-warm-dark-1240-styles.json": {
+      "elements": 2122,
+      "differences": [],
+      "count": 0
+    },
+    "lightbox-warm-dark-760-styles.json": {
+      "elements": 2122,
+      "differences": [],
+      "count": 0
+    },
+    "workshop-warm-dark-1240-styles.json": {
+      "elements": 368,
+      "differences": [],
+      "count": 0
+    },
+    "workshop-warm-dark-760-styles.json": {
+      "elements": 383,
+      "differences": [],
+      "count": 0
+    }
+  }
+}

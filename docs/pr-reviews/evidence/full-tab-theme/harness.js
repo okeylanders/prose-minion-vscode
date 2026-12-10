@@ -149,6 +149,32 @@ const TOKENS = ['--pm-bg', '--pm-surface', '--pm-surface-2', '--pm-inset', '--pm
           };
         }, TOKENS);
         facts[shot].errors = errors;
+        if (process.env.PM_DUMP_STYLES) {
+          const dump = await tab.evaluate((props) => {
+            const root = document.getElementById('root');
+            const rootStyle = getComputedStyle(root);
+            const tokens = {};
+            for (let i = 0; i < rootStyle.length; i++) {
+              const name = rootStyle[i];
+              if (name.startsWith('--pm-')) tokens[name] = rootStyle.getPropertyValue(name).trim();
+            }
+            const pathOf = (el) => {
+              const parts = [];
+              for (let e = el; e && e !== root; e = e.parentElement) {
+                const index = e.parentElement ? Array.prototype.indexOf.call(e.parentElement.children, e) : 0;
+                parts.unshift(`${e.tagName.toLowerCase()}${e.classList.length ? '.' + [...e.classList].join('.') : ''}:${index}`);
+              }
+              return parts.join('>');
+            };
+            const elements = [root, ...root.querySelectorAll('*')].map((el) => {
+              const cs = getComputedStyle(el);
+              return { path: pathOf(el) || '#root', style: Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)])) };
+            });
+            return { tokens, elements };
+          }, ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color',
+            'border-bottom-color', 'border-left-color', 'outline-color', 'box-shadow', 'text-shadow', 'fill', 'stroke', 'caret-color', 'text-decoration-color']);
+          fs.writeFileSync(path.join(outDir, shot.replace(/\.png$/, '-styles.json')), JSON.stringify(dump));
+        }
         await tab.close();
       }
     }
