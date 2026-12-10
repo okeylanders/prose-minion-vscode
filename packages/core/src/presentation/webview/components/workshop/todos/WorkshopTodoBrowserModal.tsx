@@ -19,6 +19,7 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import { SavedItemBrowserModal, type SavedItemGrouping } from '@components/fulltab/SavedItemBrowserModal';
 import { SAVED_ITEM_ROW_READ_ONLY_CONTROLS } from '@components/fulltab/SavedItemRow';
 import type { UseWorkshopTodoBrowserReturn } from '@hooks/domain/workshop/useWorkshopTodoBrowser';
@@ -124,9 +125,10 @@ export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> =
       groupings={groupings}
       status={
         <>
-          <TodoShowFilter show={show} counts={counts} onShow={browser.setShow} />
+          {/* The counts mean something only once the first saved page is read (2.19 design patches, item 4). */}
+          <TodoShowFilter show={show} counts={counts} counted={!(saved.loading && allSaved.length === 0)} onShow={browser.setShow} />
           {coverage && <div className="pm-ws-bookmark-browser-coverage" role="status">{coverage}</div>}
-          {saved.loading && <div className="pm-ws-sessions-pending" role="status">Reading saved sessions…</div>}
+          {saved.loading && savedItems.length > 0 && <LoadingState className="pm-loading-state-compact">Reading saved sessions…</LoadingState>}
           {saved.error && (
             <div className="pm-ws-sessions-unavailable" role="alert">
               <Icon name="x" size={14} /> {saved.error}
@@ -162,6 +164,7 @@ export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> =
       }
       section={{ id: 'pm-ws-todo-saved-heading', title: 'Saved sessions', note: 'newest first' }}
       emptyText={savedEmptyText(show, query, saved.coverage, allLive.length > 0)}
+      sectionLoading={saved.loading ? 'Reading saved sessions…' : undefined}
       items={savedItems}
       itemKey={(item) => item.key}
       itemTitle={(item) => item.todo.text}
@@ -183,12 +186,14 @@ export const WorkshopTodoBrowserModal: React.FC<WorkshopTodoBrowserModalProps> =
 interface TodoShowFilterProps {
   show: WorkshopTodoShow;
   counts: Record<WorkshopTodoShow, number>;
+  /** False while the first saved page is read: the chips show no count yet. */
+  counted: boolean;
   onShow: (show: WorkshopTodoShow) => void;
 }
 
 /** Show: four chips as one radio group; arrow keys move and choose, as a radio group's do. */
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const TodoShowFilter: React.FC<TodoShowFilterProps> = ({ show, counts, onShow }) => {
+const TodoShowFilter: React.FC<TodoShowFilterProps> = ({ show, counts, counted, onShow }) => {
   const chips = React.useRef(new Map<WorkshopTodoShow, HTMLButtonElement>());
   const move = (event: React.KeyboardEvent, from: WorkshopTodoShow) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
@@ -222,7 +227,7 @@ const TodoShowFilter: React.FC<TodoShowFilterProps> = ({ show, counts, onShow })
             onClick={() => onShow(entry.key)}
             onKeyDown={(event) => move(event, entry.key)}
           >
-            {entry.label} <small>{counts[entry.key]}</small>
+            {entry.label}{counted && <> <small>{counts[entry.key]}</small></>}
           </button>
         ))}
       </div>

@@ -24,6 +24,7 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import { SavedItemBrowserModal, type SavedItemGrouping } from '@components/fulltab/SavedItemBrowserModal';
 import { SavedItemRow, type SavedItemRowControls } from '@components/fulltab/SavedItemRow';
 import type {
@@ -149,7 +150,7 @@ export const WorkshopBookmarkBrowserModal: React.FC<WorkshopBookmarkBrowserModal
       status={
         <>
           {coverage && <div className="pm-ws-bookmark-browser-coverage" role="status">{coverage}</div>}
-          {saved.loading && <div className="pm-ws-sessions-pending" role="status">Reading saved sessions…</div>}
+          {saved.loading && savedItems.length > 0 && <LoadingState className="pm-loading-state-compact">Reading saved sessions…</LoadingState>}
           {saved.error && (
             <div className="pm-ws-sessions-unavailable" role="alert">
               <Icon name="x" size={14} /> {saved.error}
@@ -176,7 +177,7 @@ export const WorkshopBookmarkBrowserModal: React.FC<WorkshopBookmarkBrowserModal
           <div className="pm-ws-sessions-section-title" id="pm-ws-bookmark-live-heading">
             {'This conversation '}<span>thread order</span>
           </div>
-          {live.status === 'loading' && <div className="pm-ws-sessions-pending" role="status">Reading this conversation’s bookmarks…</div>}
+          {live.status === 'loading' && <LoadingState className="pm-loading-state-compact">Reading this conversation’s bookmarks…</LoadingState>}
           {live.status === 'error' && (
             <div className="pm-ws-sessions-unavailable" role="alert"><Icon name="x" size={14} /> {live.error}</div>
           )}
@@ -192,6 +193,7 @@ export const WorkshopBookmarkBrowserModal: React.FC<WorkshopBookmarkBrowserModal
       emptyText={saved.coverage.started
         ? (query.trim() ? 'No saved bookmarks loaded so far match this search.' : 'No bookmarks in the saved sessions loaded so far.')
         : 'Reading saved sessions…'}
+      sectionLoading={saved.loading || (!saved.coverage.started && !saved.error) ? 'Reading saved sessions…' : undefined}
       items={savedItems}
       itemKey={(item) => item.key}
       itemTitle={(item) => item.row.label}

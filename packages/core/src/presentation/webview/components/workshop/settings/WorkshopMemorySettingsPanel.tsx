@@ -24,6 +24,7 @@
 
 import * as React from 'react';
 import { Icon, IconName } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import {
   workshopMemoryTabView,
   type WorkshopMemoryMeterView,
@@ -227,6 +228,7 @@ export const WorkshopMemorySettingsPanel: React.FC<WorkshopMemorySettingsPanelPr
       )}
 
       <SettingsRule label="At the start of each conversation" />
+      {view.load.loading ? <LoadingState className="pm-ws-memory-load-loading">{view.load.name}</LoadingState> : (
       <div className="pm-ws-behavior-row pm-ws-memory-load" role="group" aria-label="At the start of each conversation">
         <div className="pm-ws-behavior-row-text">
           <div className="pm-ws-behavior-row-name">{view.load.name}</div>
@@ -243,6 +245,7 @@ export const WorkshopMemorySettingsPanel: React.FC<WorkshopMemorySettingsPanelPr
           </div>
         )}
       </div>
+      )}
       {view.load.more.map((line) => (
         <div key={line} className="pm-ws-memory-more" role="status">
           <Icon name="search" size={13} />
