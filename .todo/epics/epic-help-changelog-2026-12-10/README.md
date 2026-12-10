@@ -21,6 +21,7 @@ A writer asks a persona "What's new in this version?" or "When did Find in chat 
 | Kickoff Q1 | How a persona reaches "what's new" | The lean: a second header line on every help result names the newest release's section ids. It costs one short line (about 120 characters for 2.18.0's three parts), so no fallback was needed; no reserved alias |
 | Kickoff Q2 | How many releases | Every release in the file |
 | Kickoff Q3 | A changelog whose newest release is not the installed version | A caveat on the header line, never a refusal; the mismatch is logged once, versions only |
+| Slice 1 | Where the header line lands | With the reader in slice 1, both states (the newest ids, and "could not be read"), since the kickoff's slice 1 needs results to say the changelog could not be read; slice 2 teaches it |
 | Slice 0 | A changelog section's heading | `2.18.0: Added`, so every section's own heading still finds it first (D22's test); the body opens with "Prose Minion 2.18.0, released 2026-12-09." so a "when did…" search can name the release |
 | Slice 0 | Notes under a release but before its first `###` | The release is refused (logged, counted), like an oversized part; the sync test holds the shipped file to zero refused releases |
 | Slice 0 | A `##` heading that is not a release (`## Support & Feedback`) | Ends the release before it and is not read |

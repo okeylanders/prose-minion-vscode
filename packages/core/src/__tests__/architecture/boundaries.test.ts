@@ -1442,6 +1442,8 @@ const WORKSHOP_MEASURE_MODULES = [
 const WORKSHOP_HELP_ROOT = path.join(SRC_ROOT, 'application', 'services', 'workshop', 'help');
 const WORKSHOP_HELP_MODULES = [
   'WorkshopHelpCapability.ts',
+  // ADR 2026-11-17 addendum 2026-12-10 (C3): the shipped changelog's section rule.
+  'WorkshopHelpChangelog.ts',
   'WorkshopHelpCopy.ts',
   'WorkshopHelpReference.ts',
   'WorkshopHelpRenderer.ts',

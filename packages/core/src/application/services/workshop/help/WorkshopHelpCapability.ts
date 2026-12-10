@@ -5,7 +5,11 @@ import {
   fitWorkshopReadToWindow,
   workshopReadEvidenceTokens
 } from '@/application/services/workshop/reads/WorkshopReadWindowFit';
-import { workshopHelpHeader, workshopHelpRequestSummary } from '@/application/services/workshop/help/WorkshopHelpCopy';
+import {
+  workshopHelpChangelogLine,
+  workshopHelpHeader,
+  workshopHelpRequestSummary
+} from '@/application/services/workshop/help/WorkshopHelpCopy';
 import {
   renderWorkshopHelpRead,
   renderWorkshopHelpSearch
@@ -36,7 +40,10 @@ export class WorkshopHelpCapability {
           'Tell the writer you cannot check it.'
       };
     }
-    const header = workshopHelpHeader(loaded.referenceVersion, this.reference.version);
+    const header = [
+      workshopHelpHeader(loaded.referenceVersion, this.reference.version),
+      workshopHelpChangelogLine(loaded.changelog, this.reference.version)
+    ].filter(line => line !== undefined).join('\n');
     let render: (take: number) => WorkshopCapabilityResult;
     let count: number;
     switch (request.capability) {
