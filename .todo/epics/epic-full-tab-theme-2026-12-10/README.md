@@ -1,6 +1,6 @@
 # Epic: Full Tabs Follow the VS Code Theme (#80)
 
-**Status:** In progress (2026-12-10)
+**Status:** Built; release PR open (2026-12-10)
 **Priority:** Medium
 **Release:** 2.19 (`release/v2.19.0`)
 **Branch:** `epic/full-tab-theme`, cut from `release/v2.19.0`
@@ -23,7 +23,7 @@ switch, default follow vscode".
 | 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | #455 | `ad1f73a` |
 | 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | #456 | `b038c33` |
 | 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | #457 | `c2f4c57` |
-| 4 | `sprint/full-tab-theme-04-contrast` | High contrast; screenshots; live pass | #458 | |
+| 4 | `sprint/full-tab-theme-04-contrast` | High contrast; screenshots; live pass | #458 | `4cdd7b1` |
 
 ## Defaults taken
 
