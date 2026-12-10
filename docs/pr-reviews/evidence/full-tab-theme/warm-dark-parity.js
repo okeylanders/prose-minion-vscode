@@ -7,7 +7,8 @@
  *
  *   node warm-dark-parity.js <base-webview.js> <head-webview.js> <outDir> [widths]
  *
- * Writes warm-dark-parity.json and exits 1 on any difference.
+ * Writes warm-dark-parity.json and exits 1 on any computed-colour difference
+ * or a screenshot of another size.
  */
 const path = require('path');
 const fs = require('fs');
@@ -47,7 +48,9 @@ const PROPS = ['color', 'background-color', 'background-image', 'border-top-colo
       return { differingPixels: n, total: da.length / 4 };
     }, [a, b]);
     result.pixels[file.replace(/^base-/, '')] = diff;
-    if (diff.size || diff.differingPixels) failed = true;
+    // Pixels are reported, not judged: an animation makes a few differ run to
+    // run (the base bundle against itself differs by as many). A size change fails.
+    if (diff.size) failed = true;
   }
   await browser.close();
 

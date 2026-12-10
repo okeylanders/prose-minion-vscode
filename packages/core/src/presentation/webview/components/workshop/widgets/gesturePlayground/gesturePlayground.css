@@ -74,13 +74,13 @@
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-banner-seed {
   color: var(--pm-accent-hi);
-  border: 1px solid rgba(224, 103, 58, 0.35);
+  border: 1px solid rgba(var(--pm-accent-rgb), 0.35);
   background: var(--pm-accent-soft);
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-banner-clone {
   color: var(--pm-amber);
-  border: 1px solid rgba(226, 178, 74, 0.35);
-  background: rgba(226, 178, 74, 0.07);
+  border: 1px solid rgba(var(--pm-amber-rgb), 0.35);
+  background: rgba(var(--pm-amber-rgb), 0.07);
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-field {
   display: block;
@@ -191,8 +191,8 @@
   white-space: nowrap;
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-source-unavailable {
-  border-color: rgba(239, 125, 102, 0.42);
-  background: rgba(239, 125, 102, 0.07);
+  border-color: rgba(var(--pm-red-rgb), 0.42);
+  background: rgba(var(--pm-red-rgb), 0.07);
   color: var(--pm-red);
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-source-empty {
@@ -325,8 +325,8 @@
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--pm-red);
-  border: 1px solid rgba(239, 125, 102, 0.4);
-  background: rgba(239, 125, 102, 0.08);
+  border: 1px solid rgba(var(--pm-red-rgb), 0.4);
+  background: rgba(var(--pm-red-rgb), 0.08);
   border-radius: 8px;
   padding: 7px 10px;
 }
@@ -571,7 +571,7 @@
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-opt-selected {
   background: var(--pm-accent-soft);
-  border-color: rgba(224, 103, 58, 0.5);
+  border-color: rgba(var(--pm-accent-rgb), 0.5);
   color: var(--pm-text);
 }
 [data-pm-surface="workshop"] .pm-ws-gesture-opt-selected .pm-ws-gesture-opt-bx {

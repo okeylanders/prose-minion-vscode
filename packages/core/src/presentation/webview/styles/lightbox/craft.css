@@ -137,7 +137,7 @@
   border: 1px solid var(--pm-border-2);
   white-space: nowrap;
 }
-[data-pm-surface="lightbox"] .pm-lb-craft-tag.is-signature { color: var(--pm-bg, #15110d); background: var(--pm-lb-read); border-color: var(--pm-lb-read); font-weight: 600; }
+[data-pm-surface="lightbox"] .pm-lb-craft-tag.is-signature { color: var(--pm-ink); background: var(--pm-lb-read); border-color: var(--pm-lb-read); font-weight: 600; }
 [data-pm-surface="lightbox"] .pm-lb-craft-tag.is-weighted { color: var(--pm-lb-measured-hi); border-color: var(--pm-lb-measured-line); }
 [data-pm-surface="lightbox"] .pm-lb-craft-tag.is-air-lock,
 [data-pm-surface="lightbox"] .pm-lb-craft-tag.is-echo,
@@ -159,14 +159,14 @@
 [data-pm-surface="lightbox"] .pm-lb-tier-entry i { display: block; height: 100%; }
 /* Scoped to the bar and its key: a familiar phrase's "weighted" tag shares the class name. */
 [data-pm-surface="lightbox"] .pm-lb-tier-bar i.is-functional,
-[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-functional { background: #4a3a2b; }
+[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-functional { background: var(--pm-lb-measured-ramp-4); }
 [data-pm-surface="lightbox"] .pm-lb-tier-bar i.is-decorated,
-[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-decorated { background: #7a5a3c; }
+[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-decorated { background: var(--pm-lb-measured-ramp-3); }
 [data-pm-surface="lightbox"] .pm-lb-tier-bar i.is-weighted,
-[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-weighted { background: #b8694a; }
+[data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-weighted { background: var(--pm-lb-measured-ramp-2); }
 [data-pm-surface="lightbox"] .pm-lb-tier-bar i.is-signature,
 [data-pm-surface="lightbox"] .pm-lb-tier-entry i.is-signature {
-  background: repeating-linear-gradient(135deg, rgba(157, 184, 242, 0.85) 0 4px, rgba(157, 184, 242, 0.45) 4px 8px);
+  background: repeating-linear-gradient(135deg, rgba(var(--pm-lb-read-rgb), 0.85) 0 4px, rgba(var(--pm-lb-read-rgb), 0.45) 4px 8px);
 }
 [data-pm-surface="lightbox"] .pm-lb-tier-key { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 [data-pm-surface="lightbox"] .pm-lb-tier-entry {
@@ -290,7 +290,7 @@
   bottom: 0;
   display: block;
   border-radius: 6px;
-  background: rgba(201, 187, 171, 0.16);
+  background: rgba(var(--pm-text-2-rgb), 0.16);
   border: 1px solid var(--pm-border-2);
 }
 [data-pm-surface="lightbox"] .pm-lb-number-writer {
@@ -311,7 +311,7 @@
   margin-left: -9px;
   border-radius: 50%;
   background: var(--pm-lb-measured);
-  border: 2px solid var(--pm-bg, #15110d);
+  border: 2px solid var(--pm-ink);
 }
 [data-pm-surface="lightbox"] .pm-lb-number-dot.is-within { background: var(--pm-text-2); }
 [data-pm-surface="lightbox"] .pm-lb-number-value { font-family: var(--pm-mono); font-size: 11px; color: var(--pm-muted); text-align: right; }

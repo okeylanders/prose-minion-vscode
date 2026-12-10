@@ -339,6 +339,28 @@ Patterns and conventions:
       (`THEME_KEYS`), so an open tab switches with no reload.
     - Each tab passes the sidebar's `ThemeToggle` among its header actions;
       the shell names no toggle. Every toggle writes the same key.
+    - **Warm-dark never moves.** `fulltab/tokens.css` pins its stops under
+      `[data-pm-frame="fulltab"]`; the follow block re-anchors on
+      `--vscode-editor-background` and mixes surfaces from `--pm-anchor` and
+      `--pm-warm`, in step with the sidebar's. A new value a follow theme
+      must change is a token with warm-dark's exact value in the base block,
+      never a literal in a tab's sheet. `warm-dark-parity.js`
+      (`docs/pr-reviews/evidence/full-tab-theme/`) compares every element's
+      computed colours before and after.
+    - **Washes and lines at an alpha read a triplet**
+      (`rgba(var(--pm-amber-rgb), 0.4)`), so warm-dark computes the same
+      `rgba` and a light theme darkens them with their colour. Ink on a fill
+      that never follows (the coral, the periwinkle, an amber chip) is
+      `--pm-ink`, never `--pm-bg`.
+    - **Light themes get darker shades** of the status, identity, read and
+      Opinion colours, under `body.vscode-light` /
+      `body.vscode-high-contrast-light` and `[data-pm-theme="follow"]`.
+      `followModeContrast.test.ts` holds text at 4.5:1 and identity at 3:1
+      on the light and dark anchors' surfaces, and the primary button.
+    - **Fixed on purpose:** the coral accent, the persona schematic's dark
+      blueprint (`schematic.css`), drawings' paper card, and the HTML
+      transcript export, whose mirrored warm-dark token block must keep
+      every declaration the frame's base block holds.
   - **A rail may collapse, by opt-in** (Everyday Conveniences item D, PR #261).
     `FullTabShell`'s `railCollapse` is optional and only the Workshop passes
     it. Without it the shell's markup is as it was, and

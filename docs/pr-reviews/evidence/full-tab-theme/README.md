@@ -35,3 +35,15 @@ Lightbox board is `../lightbox-slice-5a2-visual/states/boards.json`'s
   hairlines follow; the literal colours that assume a dark backdrop (the
   Lightbox's ribbon block, low-contrast coral text on white, washes) are
   slice 3's.
+
+## Slice 3: the light-theme pass
+
+- `slice-3-{workshop,lightbox}-{dark,light}-{1240,760}.png`: follow mode on
+  Dark Modern and Light Modern after the literal colours moved to tokens:
+  the Lightbox's text ribbon draws from the theme's backdrop, coral and
+  status text take their light shades (4.5:1), the read periwinkle and the
+  Opinion's warm frame darken on light, the Workshop's switched-off pill and
+  error toast draw from the ramp.
+- `warm-dark-parity.json` regenerated: slice 3 against slice 1, **0
+  computed-colour differences** on every element at both widths (pixels are
+  reported only; the base bundle against itself differs as much).

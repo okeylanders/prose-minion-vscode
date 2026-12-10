@@ -174,7 +174,7 @@
 [data-pm-surface="workshop"] .pm-ws-sb-card-selected:hover {
   border-color: var(--pm-accent);
   background: var(--pm-accent-soft);
-  box-shadow: 0 0 0 1px rgba(224, 103, 58, 0.35);
+  box-shadow: 0 0 0 1px rgba(var(--pm-accent-rgb), 0.35);
 }
 [data-pm-surface="workshop"] .pm-ws-sb-card:disabled {
   opacity: 0.6;
@@ -280,15 +280,15 @@
 }
 [data-pm-surface="workshop"] .pm-ws-sb-railtag-oneshot {
   color: var(--pm-accent-hi);
-  border: 1px solid rgba(224, 103, 58, 0.4);
+  border: 1px solid rgba(var(--pm-accent-rgb), 0.4);
 }
 [data-pm-surface="workshop"] .pm-ws-sb-railtag-standing {
   color: var(--pm-amber);
-  border: 1px solid rgba(226, 178, 74, 0.35);
+  border: 1px solid rgba(var(--pm-amber-rgb), 0.35);
 }
 [data-pm-surface="workshop"] .pm-ws-sb-railtag-resource {
   color: var(--pm-blue);
-  border: 1px solid rgba(90, 162, 240, 0.35);
+  border: 1px solid rgba(var(--pm-blue-rgb), 0.35);
 }
 [data-pm-surface="workshop"] .pm-ws-sb-foot {
   flex: none;
@@ -447,8 +447,8 @@
 }
 [data-pm-surface="workshop"] .pm-ws-notice-beta {
   color: var(--pm-amber);
-  border: 1px solid rgba(226, 178, 74, 0.4);
-  background: rgba(226, 178, 74, 0.08);
+  border: 1px solid rgba(var(--pm-amber-rgb), 0.4);
+  background: rgba(var(--pm-amber-rgb), 0.08);
   border-radius: var(--pm-r-pill);
   padding: 2px 8px;
   font-family: var(--pm-mono);
@@ -539,8 +539,8 @@
   border: 2px solid var(--pm-accent-hi);
   border-radius: 8px;
   box-shadow:
-    0 0 0 3px rgba(224, 103, 58, 0.16),
-    0 0 18px rgba(224, 103, 58, 0.3);
+    0 0 0 3px rgba(var(--pm-accent-rgb), 0.16),
+    0 0 18px rgba(var(--pm-accent-rgb), 0.3);
 }
 [data-pm-surface="workshop"] .pm-ws-notice-callout > i {
   position: absolute;
@@ -602,8 +602,8 @@
   border: 2px solid var(--pm-accent-hi);
   color: var(--pm-text-2);
   box-shadow:
-    0 0 0 3px rgba(224, 103, 58, 0.16),
-    0 0 18px rgba(224, 103, 58, 0.3);
+    0 0 0 3px rgba(var(--pm-accent-rgb), 0.16),
+    0 0 18px rgba(var(--pm-accent-rgb), 0.3);
 }
 [data-pm-surface="workshop"] .pm-ws-notice-action > i {
   position: absolute;
@@ -669,7 +669,7 @@
   width: 16px;
   height: 16px;
   border-radius: var(--pm-r-pill);
-  background: rgba(224, 103, 58, 0.14);
+  background: rgba(var(--pm-accent-rgb), 0.14);
   border: 1px solid var(--pm-accent-lo);
   color: var(--pm-accent-hi);
   font: 700 9.5px/15px var(--pm-sans);
