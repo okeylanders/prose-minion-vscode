@@ -822,7 +822,7 @@ describe('WorkshopNoticeModal', () => {
       /* The declared ratios are what turn those widths into heights — the
          cropped shot has an absolutely-positioned image and would otherwise
          collapse to nothing. 180×(1217/797) + 340×(446/882) ≈ 447px, inside the
-         well's 470px cap. */
+         well's room in the fixed-height box (2.19 design patches, item 6). */
       expect(figures.map((figure) => figure.style.getPropertyValue('--pm-notice-ratio'))).toEqual([
         '797 / 1217',
         '882 / 446'
@@ -848,6 +848,24 @@ describe('WorkshopNoticeModal', () => {
       expect(media).not.toMatch(/justify-content/);
       expect(rule('.pm-ws-notice-media > :first-child')).toContain('margin-top: auto');
       expect(rule('.pm-ws-notice-media > :last-child')).toContain('margin-bottom: auto');
+    });
+
+    /* Okey, 2.19 design patches item 6: the box keeps one height on every
+       notice, so the arrows never move under the pointer. */
+    it('sizes the box by the dialog, never by the notice on screen', () => {
+      const css = fs.readFileSync(
+        path.resolve(__dirname, '../../../../../presentation/webview/styles/workshop/session.css'),
+        'utf8'
+      );
+      const rule = (selector: string): string => {
+        const start = css.indexOf(`[data-pm-surface="workshop"] ${selector} {`);
+        expect(start).toBeGreaterThanOrEqual(0);
+        return css.slice(start, css.indexOf('}', start));
+      };
+      expect(rule('.pm-ws-notice-modal')).toMatch(/\bheight: min\(760px, 92vh\)/);
+      expect(rule('.pm-ws-notice-modal')).toContain('overflow: hidden');
+      expect(rule('.pm-ws-notice-body')).toContain('min-height: 0');
+      expect(rule('.pm-ws-notice-media')).not.toMatch(/max-height/);
     });
 
     it('shows the Conversation Controller tabs as three captioned thumbnails', () => {
