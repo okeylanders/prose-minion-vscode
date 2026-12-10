@@ -232,7 +232,7 @@ packages/core/src/presentation/webview/
 │   │   └── useFullTabRailCollapse.ts # Whether a tab's rail is collapsed to its strip: the stored choice when wide, an overlay when narrow (opt-in; the Workshop's)
 │   └── domain/
 │       ├── useAccountBalance.ts        # OpenRouter account balance (ephemeral; empty persistedState)
-│       ├── useThemeSettings.ts         # Sidebar palette (follow-vscode default)
+│       ├── useThemeSettings.ts         # The palette every surface reads, `proseMinion.ui.theme` (follow-vscode default; #80)
 │       ├── useAnalysis.ts              # Analysis results, guides, status ticker
 │       ├── useContext.ts               # Context text, requested resources, loading/status
 │       ├── useContextPathsSettings.ts  # Context paths configuration
@@ -327,6 +327,18 @@ Patterns and conventions:
   root: at 1240px and below the tab scrolls as one page with the aside under
   the rail, and at 760px everything stacks. See
   [ADR 2026-10-19](docs/adr/2026-10-19-lightbox-inspiration-board.md) D1–D2.
+  - **One palette setting for every surface** (#80; ADR 2026-10-19 D2
+    addendum of 2026-12-10). `proseMinion.ui.theme` (`follow-vscode`, the
+    default, or `warm-dark`) sets the sidebar and every full tab together.
+    - `useFullTabChrome` owns it for a tab (`themeSettings`): it asks for
+      `SETTINGS_DATA` on mount, takes the theme from every push, and stamps
+      `data-pm-theme` on `#root` beside the host's `data-pm-frame`, never on
+      a component, so the shell's and the Workshop's parity snapshots don't
+      move.
+    - The settings watcher pushes `SETTINGS_DATA` when the key changes
+      (`THEME_KEYS`), so an open tab switches with no reload.
+    - Each tab passes the sidebar's `ThemeToggle` among its header actions;
+      the shell names no toggle. Every toggle writes the same key.
   - **A rail may collapse, by opt-in** (Everyday Conveniences item D, PR #261).
     `FullTabShell`'s `railCollapse` is optional and only the Workshop passes
     it. Without it the shell's markup is as it was, and

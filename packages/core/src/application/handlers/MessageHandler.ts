@@ -165,8 +165,14 @@ export class MessageHandler {
   ] as const;
 
   private readonly UI_KEYS = [
-    'proseMinion.ui.showTokenWidget',
-    'proseMinion.ui.sidebarTheme'
+    'proseMinion.ui.showTokenWidget'
+  ] as const;
+
+  // The palette every surface reads (ADR 2026-10-19 D2 addendum, #80). A
+  // change goes out as SETTINGS_DATA, which the sidebar and every full tab
+  // route, so an open tab switches with no reload.
+  private readonly THEME_KEYS = [
+    'proseMinion.ui.theme'
   ] as const;
 
   private readonly PUBLISHING_STANDARDS_KEYS = [
@@ -782,13 +788,15 @@ export class MessageHandler {
     const shouldBroadcastWordFreq = this.shouldBroadcastWordFrequencySettings(affects);
     const shouldBroadcastContextPath = this.shouldBroadcastContextPathSettings(affects);
     const shouldBroadcastPublishing = this.shouldBroadcastPublishingSettings(affects);
+    const shouldBroadcastTheme = this.shouldBroadcastThemeSettings(affects);
 
     if (shouldBroadcastGeneral || shouldBroadcastWordSearch || shouldBroadcastWordFreq ||
-        shouldBroadcastContextPath || shouldBroadcastPublishing) {
+        shouldBroadcastContextPath || shouldBroadcastPublishing || shouldBroadcastTheme) {
       this.outputChannel.appendLine(
         `[ConfigWatcher] Broadcasting SETTINGS_DATA (general:${shouldBroadcastGeneral}, ` +
         `wordSearch:${shouldBroadcastWordSearch}, wordFreq:${shouldBroadcastWordFreq}, ` +
-        `contextPath:${shouldBroadcastContextPath}, publishing:${shouldBroadcastPublishing})`
+        `contextPath:${shouldBroadcastContextPath}, publishing:${shouldBroadcastPublishing}, ` +
+        `theme:${shouldBroadcastTheme})`
       );
       void this.configurationHandler.handleRequestSettingsData({
         type: MessageType.REQUEST_SETTINGS_DATA,
@@ -852,6 +860,13 @@ export class MessageHandler {
 
   private shouldBroadcastUISettings(affects: (section: string) => boolean): boolean {
     return this.UI_KEYS.some(key =>
+      affects(key) &&
+      this.configurationHandler.shouldBroadcastConfigChange(key)
+    );
+  }
+
+  private shouldBroadcastThemeSettings(affects: (section: string) => boolean): boolean {
+    return this.THEME_KEYS.some(key =>
       affects(key) &&
       this.configurationHandler.shouldBroadcastConfigChange(key)
     );

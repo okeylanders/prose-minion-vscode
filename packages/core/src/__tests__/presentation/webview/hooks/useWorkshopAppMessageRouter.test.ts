@@ -111,7 +111,8 @@ const makeDeps = (): WorkshopAppMessageRouterDeps => ({
     tokenTracking: { handleTokenUsageUpdate: jest.fn() },
     accountBalance: { handleAccountBalanceData: jest.fn() },
     handleApiKeyStatus: jest.fn(),
-    handleApiKeyConfigured: jest.fn()
+    handleApiKeyConfigured: jest.fn(),
+    themeSettings: { handleSettingsData: jest.fn() }
   },
   startupNotice: { handleStartupNoticeData: jest.fn() } as never,
   handleStatusMessage: jest.fn(),
@@ -353,8 +354,15 @@ describe('buildWorkshopAppMessageRoutes', () => {
 
     expect(Object.keys(chromeRoutes).length).toBeGreaterThan(0);
     for (const [type, handler] of Object.entries(chromeRoutes)) {
+      // SETTINGS_DATA fans out to two owners (models and the palette, #80), so
+      // its route is a fresh closure: prove it reaches both instead.
+      if (type === MessageType.SETTINGS_DATA) continue;
       expect(routes[type as MessageType]).toBe(handler);
     }
+    const settings = { type: MessageType.SETTINGS_DATA, payload: { settings: {} } };
+    routes[MessageType.SETTINGS_DATA]!(settings as never);
+    expect(deps.chrome.modelsSettings.handleSettingsData).toHaveBeenCalledWith(settings);
+    expect(deps.chrome.themeSettings.handleSettingsData).toHaveBeenCalledWith(settings);
   });
 
   it('routes Creative generation and exact subject intake to their named owners', () => {

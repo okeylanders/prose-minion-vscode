@@ -264,6 +264,7 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   --pm-accent-hi:   #ee7d49;
   --pm-accent-lo:   #c8552c;
   --pm-accent-soft: rgba(224, 103, 58, 0.14);
+  --pm-accent-ring: rgba(224, 103, 58, 0.30);
   --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
   --pm-primary:       var(--pm-accent);
   --pm-primary-text:  var(--pm-inset);

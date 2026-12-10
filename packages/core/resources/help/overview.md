@@ -66,9 +66,9 @@ Economy requests a discounted endpoint. Standard uses ordinary routing. Fast req
 
 Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. Opening the picker from a pinned Workshop room lets you change that room’s model, speed and reasoning. Choosing a new model starts a new cache. See [Pin a model to a session](workshop.md#pin-a-model-to-a-session).
 
-## Sidebar appearance and diagnostics
+## Appearance and diagnostics
 
-Use the sidebar header to switch its palette, or set Sidebar Theme to follow VS Code. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
+One setting, Theme, sets the palette for the sidebar and the Workshop and Lightbox tabs together. By default they follow your active VS Code color theme, light, dark or high contrast; the coral accent stays. Turn the toggle off to pin Prose Minion's warm-dark palette instead. The toggle sits below the sidebar's header and among each tab's header controls, and every one of them changes the same setting, so the sidebar and any open tab switch at once. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
 
 ## Project files and context paths
 

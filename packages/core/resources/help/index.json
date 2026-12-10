@@ -2,7 +2,7 @@
   "prose-minion.assistantSelection": "sidebar-tools#assistant",
   "prose-minion.wordLookupSelection": "sidebar-tools#dictionary",
   "prose-minion.openSettingsOverlay": "overview#settings-and-models",
-  "prose-minion.showOutputChannel": "overview#sidebar-appearance-and-diagnostics",
+  "prose-minion.showOutputChannel": "overview#appearance-and-diagnostics",
   "prose-minion.openWorkshop": "workshop#start-a-conversation",
   "prose-minion.newWorkshopTab": "workshop#multiple-workshop-tabs",
   "prose-minion.reopenWorkshopRoom": "workshop#multiple-workshop-tabs",
@@ -37,8 +37,8 @@
   "proseMinion.categoryModel": "sidebar-tools#category-search",
   "proseMinion.passageSearchModel": "sidebar-tools#passage-search",
   "proseMinion.includeCraftGuides": "overview#settings-and-models",
-  "proseMinion.ui.showTokenWidget": "overview#sidebar-appearance-and-diagnostics",
-  "proseMinion.ui.sidebarTheme": "overview#sidebar-appearance-and-diagnostics",
+  "proseMinion.ui.showTokenWidget": "overview#appearance-and-diagnostics",
+  "proseMinion.ui.theme": "overview#appearance-and-diagnostics",
   "proseMinion.temperature": "overview#settings-and-models",
   "proseMinion.maxTokens": "overview#settings-and-models",
   "proseMinion.claudeCacheTtl": "overview#settings-and-models",
@@ -82,7 +82,7 @@
   "proseMinion.wordSearch.caseSensitive": "sidebar-tools#word-search",
   "proseMinion.wordSearch.enableAssistantExpansion": "sidebar-tools#word-search",
   "proseMinion.applyContextWindowTrimming": "overview#settings-and-models",
-  "proseMinion.debugLogging": "overview#sidebar-appearance-and-diagnostics",
+  "proseMinion.debugLogging": "overview#appearance-and-diagnostics",
   "proseMinion.categorySearch.ngramMode": "sidebar-tools#category-search",
   "proseMinion.categorySearch.minPhraseOccurrences": "sidebar-tools#category-search"
 }

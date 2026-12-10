@@ -44,6 +44,7 @@ import {
   type WorkshopSavedScreenRevealResultPayload
 } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
+import { ThemeToggle } from '@components/shared/ThemeToggle';
 import { WorkshopModelPin, WorkshopModelPinUnavailable } from '@components/workshop/WorkshopModelPin';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
 import { WorkshopRail, WorkshopRailProps, workshopRailTabId } from './components/workshop/WorkshopRail';
@@ -1511,6 +1512,10 @@ export const WorkshopApp: React.FC = () => {
         announcement={workshop.modelPinAnnouncement}
         pinRef={modelPinRef}
         onSetPinned={workshop.setModelPinned}
+      />
+      <ThemeToggle
+        following={chrome.themeSettings.following}
+        onChange={chrome.themeSettings.setFollowing}
       />
     </>
   );
