@@ -11,7 +11,7 @@ A writer asks a persona "What's new in this version?" or "When did Find in chat 
 |---|---|---|---|
 | 0 | ADR addendum to ADR 2026-11-17 D21–D25 | `sprint/help-changelog-00-adr` | Merged: PR [#460](https://github.com/okeylanders/prose-minion-vscode/pull/460), `f7beffe` |
 | 1 | The reader: the changelog as its own part, sections per `###`, ranking | `sprint/help-changelog-01-reader` | Merged: PR [#461](https://github.com/okeylanders/prose-minion-vscode/pull/461), `eb91ee9` |
-| 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | In progress |
+| 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | Merged: PR [#462](https://github.com/okeylanders/prose-minion-vscode/pull/462), `6668e8b` |
 | 3 | Gates and help (sync test, vsce-release skill, `overview.md`, AGENTS.md) | `sprint/help-changelog-03-gates` | In progress |
 
 ## Defaults taken
