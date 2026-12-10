@@ -1,6 +1,6 @@
 # Full Tabs Follow the VS Code Theme
 
-**Status:** Decided (Okey, 2026-12-10: "one switch, default follow vscode"). Starts after the 2.19 design patches merge, since both touch the same stylesheets. Targets 2.19 unless Okey says otherwise.
+**Status:** Decided (Okey, 2026-12-10: "one switch, default follow vscode"). Building in 2.19 (2026-12-10): `session_01UrwcesNtf9653bo56Mqv4T` on `epic/full-tab-theme`, from [its kickoff](../../releases/v2.19.0-full-tab-theme-kickoff.md).
 **Priority:** Medium
 **Size:** Medium. A theme pass over the Workshop's and Lightbox's stylesheets, plus an amendment to [ADR 2026-10-19](../../../docs/adr/2026-10-19-lightbox-inspiration-board.md) D2, which pinned the full tabs to warm-dark.
 **Idea number:** 80
