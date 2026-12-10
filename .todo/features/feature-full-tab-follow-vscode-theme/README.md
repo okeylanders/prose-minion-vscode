@@ -1,6 +1,6 @@
 # Full Tabs Follow the VS Code Theme
 
-**Status:** Idea (Okey, 2026-12-10). Waits on Okey's two decisions below, and on the 2.19 design patches, which touch the same stylesheets.
+**Status:** Decided (Okey, 2026-12-10: "one switch, default follow vscode"). Starts after the 2.19 design patches merge, since both touch the same stylesheets. Targets 2.19 unless Okey says otherwise.
 **Priority:** Medium
 **Size:** Medium. A theme pass over the Workshop's and Lightbox's stylesheets, plus an amendment to [ADR 2026-10-19](../../../docs/adr/2026-10-19-lightbox-inspiration-board.md) D2, which pinned the full tabs to warm-dark.
 **Idea number:** 80
@@ -35,14 +35,12 @@ Okey, 2026-12-10:
 4. **Evidence.** Screenshots of the Workshop and Lightbox in warm-dark, Dark+, Light+ and High Contrast, at 760px and 1240px. A contrast test like `sharedRuleTokens.test.ts` for the follow mode's text and button pairs. The Chromium 114 floor holds; `color-mix` is already in use.
 5. **Order.** It runs after the design patches merge, because both edit the same full-tab stylesheets (the save modal, the loading states, the Material tab's pill).
 
-## Okey's decisions needed
+## Okey's decisions (2026-12-10)
 
-- **Q1: one switch or two?**
-  - **(a)** The existing **Editor theme** setting governs the sidebar and every full tab. The key is renamed to cover both, e.g. `proseMinion.ui.theme`; alpha rules allow it, and a writer who pinned warm-dark in the sidebar would need to pin it again.
-  - **(b)** A separate setting for the full tabs, e.g. `proseMinion.ui.fullTabTheme`, with the same two values and a toggle in each tab's header.
+Okey: "one switch, default follow vscode".
 
-  **Lean: (a).** One switch matches how Okey described it ("the sidebar already does").
-- **Q2: the full tabs' default.** Follow VS Code, as the sidebar does, or warm-dark until the light-theme pass has had a live check? **Lean:** follow VS Code, matching the sidebar. The live pass covers a light theme before release, and warm-dark stays one click away.
+- **Q1: one switch.** The existing **Editor theme** setting governs the sidebar and every full tab. Its key is renamed to cover both (lean: `proseMinion.ui.theme`, values `follow-vscode` and `warm-dark`), with no compatibility shim (alpha rules). A writer who pinned warm-dark in the sidebar pins it again. The sidebar's header toggle and each full tab's header toggle (if one is added) write the same key.
+- **Q2: the full tabs' default is follow VS Code,** as the sidebar's is. Warm-dark stays one click away. The live pass covers a light theme and High Contrast before release.
 
 ## Related files
 
@@ -57,6 +55,7 @@ Okey, 2026-12-10:
 
 ## Completion criteria
 
+- [ ] One setting, renamed to cover both surfaces, switches the sidebar and every full tab together, and its default is follow VS Code.
 - [ ] With follow mode on, the Workshop and Lightbox tabs take the active VS Code theme's background, text and buttons in Dark+, Light+ and High Contrast. Every surface stays legible, and the coral accent stays.
 - [ ] Warm-dark mode looks exactly as it does today; screenshots before and after match.
 - [ ] Changing the setting or the toggle updates open tabs at once, with no reload.
