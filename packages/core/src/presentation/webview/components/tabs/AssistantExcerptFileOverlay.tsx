@@ -9,9 +9,17 @@
 import * as React from 'react';
 import type { AssistantExcerptSource } from '@messages';
 
-/** Splits a path so the head can ellipsize and the file's own name stays whole. */
+/** How much of the file's name always shows: enough for its last words and its extension. */
+export const KEPT_NAME_END = 16;
+
+/**
+ * Splits a path for middle truncation: the head (folders, then the start of a
+ * long file name) ellipsizes, and the tail (the name's last characters,
+ * extension included) always shows.
+ */
 export function middleTruncatedPathParts(displayPath: string): { head: string; tail: string } {
-  const cut = displayPath.lastIndexOf('/') + 1;
+  const name = displayPath.slice(displayPath.lastIndexOf('/') + 1);
+  const cut = displayPath.length - Math.min(name.length, KEPT_NAME_END);
   return { head: displayPath.slice(0, cut), tail: displayPath.slice(cut) };
 }
 

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AnalysisTab } from '@components/tabs/AnalysisTab';
+import { middleTruncatedPathParts } from '@components/tabs/AssistantExcerptFileOverlay';
 import { useAnalysis } from '@hooks/domain/useAnalysis';
 import { useContext } from '@hooks/domain/useContext';
 import { useModelsSettings } from '@hooks/domain/useModelsSettings';
@@ -110,6 +111,13 @@ describe('Assistant excerpt source', () => {
     expect(selection.persistedState).toEqual({selectedText:'Down, down, down.'});
     expect(box?.classList.contains('is-whole-file')).toBe(false);
     expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
+  });
+
+  it('middle-truncates a long name: the folders and the name\'s start may go, its end and extension stay', () => {
+    expect(middleTruncatedPathParts('drafts/part-one/chapter-01-the-riverbank.md'))
+      .toEqual({head: 'drafts/part-one/chapter-01-', tail: 'the-riverbank.md'});
+    expect(middleTruncatedPathParts('alice.md')).toEqual({head: '', tail: 'alice.md'});
+    expect(middleTruncatedPathParts('notes/alice.md')).toEqual({head: 'notes/', tail: 'alice.md'});
   });
 
   it('keeps a pasted editor selection\'s source line and an undimmed box', () => {

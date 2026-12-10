@@ -1155,13 +1155,9 @@ select:focus {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--pm-muted);
 }
 .assistant-excerpt-file-tail {
   flex: none;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-weight: 600;
 }
 .assistant-excerpt-file-clear {
