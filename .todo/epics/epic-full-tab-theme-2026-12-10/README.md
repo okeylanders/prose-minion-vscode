@@ -1,0 +1,49 @@
+# Epic: Full Tabs Follow the VS Code Theme (#80)
+
+**Status:** In progress (2026-12-10)
+**Priority:** Medium
+**Release:** 2.19 (`release/v2.19.0`)
+**Branch:** `epic/full-tab-theme`, cut from `release/v2.19.0`
+**Spec:** [the #80 note](../../features/feature-full-tab-follow-vscode-theme/README.md)
+**Kickoff:** [v2.19.0-full-tab-theme-kickoff.md](../../releases/v2.19.0-full-tab-theme-kickoff.md)
+**ADR:** [ADR 2026-10-19, addendum to D2 of 2026-12-10](../../../docs/adr/2026-10-19-lightbox-inspiration-board.md#d2-a-shared-full-tab-shell-is-extracted-first-with-no-behavior-change)
+
+## Problem
+
+The sidebar follows the VS Code theme by default; the Workshop and Lightbox
+full tabs are pinned warm-dark (ADR 2026-10-19 D2). On a light theme a
+writer sees a light sidebar beside two dark tabs. Okey, 2026-12-10: "one
+switch, default follow vscode".
+
+## Slices
+
+| # | Branch | What | PR | Merge |
+|---|--------|------|----|-------|
+| 0 | `sprint/full-tab-theme-00-adr` | ADR 2026-10-19 D2 addendum; this README | | |
+| 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | | |
+| 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | | |
+| 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | | |
+| 4 | `sprint/full-tab-theme-04-contrast` | High contrast; screenshots; live pass | | |
+
+## Defaults taken
+
+| Question | Default | Source |
+|----------|---------|--------|
+| The setting's new key | `proseMinion.ui.theme`, values `follow-vscode` (default) and `warm-dark`, no shim | Note lean; Okey's Q1 |
+| A toggle in each full tab's header | Yes: the sidebar's `ThemeToggle`, writing the same key | Kickoff lean (slice 1) |
+| Where the stamp goes | `data-pm-theme` on `#root`, beside the host's `data-pm-frame`, set by `useFullTabChrome` | Keeps the parity snapshots unchanged (kickoff's watch-for) |
+| How the setting reaches an open tab | The settings watcher pushes `SETTINGS_DATA` when the key changes; each tab asks on mount | `useFullTabChrome` already routes `SETTINGS_DATA` |
+| Warm-dark's stops | Pinned to today's exact hex values; only follow mode derives surfaces from the anchor | "Warm-dark keeps today's exact values" |
+| The primary button in follow mode | Follows the theme's button (`--vscode-button-*`), as the sidebar's does; falls back to coral and dark ink | Kickoff: "follow mode re-points the anchor, text and buttons" |
+| Light-theme variants | Scoped to follow mode under `body.vscode-light` / `body.vscode-high-contrast-light` | VS Code's own webview body classes |
+
+## For the release-prep session (What's New)
+
+- `proseMinion.ui.sidebarTheme` is renamed `proseMinion.ui.theme`. A writer
+  who pinned warm-dark in the sidebar pins it again (alpha, no shim).
+- The Workshop and Lightbox tabs now follow the VS Code theme by default,
+  as the sidebar does; each tab's header has the same toggle.
+
+## Completion criteria
+
+See [the note's](../../features/feature-full-tab-follow-vscode-theme/README.md#completion-criteria).
