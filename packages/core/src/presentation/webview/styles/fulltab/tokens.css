@@ -74,6 +74,31 @@
   --pm-amber:  #e2b24a;
   --pm-red:    #ef7d66;
 
+  /* The palette as RGB triplets, for washes and lines at an alpha:
+     rgba(var(--pm-amber-rgb), 0.4). --pm-text-rgb and --pm-hi-rgb are the
+     light ink a dark backdrop's washes are drawn in. */
+  --pm-accent-rgb:    224, 103, 58;
+  --pm-accent-hi-rgb: 238, 125, 73;
+  --pm-amber-rgb:     226, 178, 74;
+  --pm-green-rgb:     111, 201, 138;
+  --pm-red-rgb:       239, 125, 102;
+  --pm-blue-rgb:      90, 162, 240;
+  --pm-pink-rgb:      224, 88, 158;
+  --pm-text-rgb:      243, 236, 225;
+  --pm-text-2-rgb:    201, 187, 171;
+  --pm-hi-rgb:        255, 255, 255;
+
+  /* Ink on a fill that never follows the theme (the read periwinkle, an
+     amber chip, the coral accent): the frame's dark, in every palette. */
+  --pm-ink: #15110d;
+  /* Amber as a fill (the composer's Stop) under dark ink: never follows. */
+  --pm-amber-fill: #e2b24a;
+  /* Status names some rules read; each was a fallback before #80. */
+  --pm-ok:      var(--pm-green);
+  --pm-warn:    var(--pm-amber);
+  --pm-err:     #e05a4e;
+  --pm-warning: #d7a84a;
+
   --pm-r-card: 12px;
   --pm-r-tile: 9px;
   --pm-r-input: 8px;
@@ -113,4 +138,41 @@
   --pm-primary:       var(--vscode-button-background, var(--pm-accent));
   --pm-primary-text:  var(--vscode-button-foreground, #1b150f);
   --pm-primary-hover: var(--vscode-button-hoverBackground, var(--pm-primary));
+
+  /* A theme's surfaces sit lighter than warm-dark's: the two status colours
+     that fell under 4.5:1 there take lighter shades of their hues
+     (followModeContrast.test.ts). A light theme overrides them below. */
+  --pm-pink:     #ec7fb6;
+  --pm-err:      #ec7a6f;
+  --pm-pink-rgb: 236, 127, 182;
+}
+
+/* ---------- Follow, on a light theme (#80) ----------
+   The status colours and the coral's text shade are drawn for a dark
+   backdrop: on a light one they fall under WCAG's 4.5:1 (amber on white is
+   2:1). Darker shades of the same hues, held to 4.5:1 on the light anchor's
+   surfaces by followModeContrast.test.ts; washes and lines darken with them
+   through the triplets. The light ink of a dark backdrop's washes turns
+   dark. The coral fill (--pm-accent) is the brand mark and stays. */
+body.vscode-light [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-accent-hi: #a8441f;
+  --pm-accent-lo: #9a3d1b;
+  --pm-amber:     #7f5c00;
+  --pm-green:     #2a7140;
+  --pm-red:       #ab3e28;
+  --pm-blue:      #1f64b0;
+  --pm-pink:      #a8306f;
+  --pm-err:       #b3261e;
+  --pm-warning:   #7f5c00;
+
+  --pm-accent-hi-rgb: 168, 68, 31;
+  --pm-amber-rgb:     127, 92, 0;
+  --pm-green-rgb:     42, 113, 64;
+  --pm-red-rgb:       171, 62, 40;
+  --pm-blue-rgb:      31, 100, 176;
+  --pm-pink-rgb:      168, 48, 111;
+  --pm-text-rgb:      42, 32, 24;
+  --pm-text-2-rgb:    74, 60, 47;
+  --pm-hi-rgb:        0, 0, 0;
 }

@@ -37,6 +37,9 @@ switch, default follow vscode".
 | The primary button in follow mode | Follows the theme's button (`--vscode-button-*`), as the sidebar's does; falls back to coral and dark ink | Kickoff: "follow mode re-points the anchor, text and buttons" |
 | The help section's id | Renamed `overview#appearance-and-diagnostics` (was `sidebar-appearance-and-diagnostics`): the old name no longer fits a section that covers the tabs | Kickoff slice 1 |
 | A tab's first paint before its settings arrive | The persisted palette, else follow (the default); the host doesn't stamp `#root` itself. A writer who pinned warm-dark sees one follow frame only on a tab's very first open | Keeps `webviewHtml` free of settings reads |
+| Washes at an alpha | RGB-triplet tokens (`rgba(var(--pm-amber-rgb), .4)`): warm-dark computes the identical `rgba`, and a light theme's triplet darkens the wash with its colour | Keeps warm-dark's computed styles byte-identical |
+| The persona schematic | Stays its own dark blueprint in every theme, like drawings' paper card | Its stylesheet says it is "intentional and theme-independent" |
+| Status colours on a dark follow theme | Kept, except pink and the error red, which take lighter shades: a theme's surfaces sit lighter than warm-dark's and they fell under 4.5:1 | `followModeContrast.test.ts` |
 | Light-theme variants | Scoped to follow mode under `body.vscode-light` / `body.vscode-high-contrast-light` | VS Code's own webview body classes |
 
 ## For the release-prep session (What's New)

@@ -246,9 +246,9 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
     source: 'styles/fulltab/tokens.css',
     css: `
 [data-pm-frame="fulltab"] {
-  --pm-anchor:      #15110d;
+    --pm-anchor:      #15110d;
   --pm-warm:        #cf9a57;
-  --pm-bg:          #15110d;
+    --pm-bg:          #15110d;
   --pm-bg-grad-top: #211910;
   --pm-surface:     #221a13;
   --pm-surface-2:   #2b2017;
@@ -262,13 +262,13 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   --pm-muted:       #a4937f;
   --pm-dim:         #7a6c5b;
   --pm-faint:       #5c5044;
-  --pm-accent:      #e0673a;
+    --pm-accent:      #e0673a;
   --pm-accent-hi:   #ee7d49;
   --pm-accent-lo:   #c8552c;
   --pm-accent-soft: rgba(224, 103, 58, 0.14);
   --pm-accent-ring: rgba(224, 103, 58, 0.30);
   --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
-  --pm-primary:       var(--pm-accent);
+    --pm-primary:       var(--pm-accent);
   --pm-primary-text:  var(--pm-inset);
   --pm-primary-hover: var(--pm-accent-hi);
   --pm-blue:   #5aa2f0;
@@ -276,6 +276,22 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   --pm-pink:   #e0589e;
   --pm-amber:  #e2b24a;
   --pm-red:    #ef7d66;
+    --pm-accent-rgb:    224, 103, 58;
+  --pm-accent-hi-rgb: 238, 125, 73;
+  --pm-amber-rgb:     226, 178, 74;
+  --pm-green-rgb:     111, 201, 138;
+  --pm-red-rgb:       239, 125, 102;
+  --pm-blue-rgb:      90, 162, 240;
+  --pm-pink-rgb:      224, 88, 158;
+  --pm-text-rgb:      243, 236, 225;
+  --pm-text-2-rgb:    201, 187, 171;
+  --pm-hi-rgb:        255, 255, 255;
+    --pm-ink: #15110d;
+    --pm-amber-fill: #e2b24a;
+    --pm-ok:      var(--pm-green);
+  --pm-warn:    var(--pm-amber);
+  --pm-err:     #e05a4e;
+  --pm-warning: #d7a84a;
   --pm-r-card: 12px;
   --pm-r-tile: 9px;
   --pm-r-input: 8px;
@@ -317,7 +333,7 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
     source: 'styles/workshop/tokens.css',
     css: `
 [data-pm-surface="workshop"] {
-  --pm-identity-0:  #ee7d49;
+    --pm-identity-0:  #ee7d49;
   --pm-identity-1:  #5aa2f0;
   --pm-identity-2:  #6fc98a;
   --pm-identity-3:  #e0589e;
@@ -329,6 +345,9 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   --pm-identity-9:  #7db7e8;
   --pm-identity-10: #d99a62;
   --pm-identity-11: #c69cf4;
+    --pm-ws-pill-off-text: #7d6a55;
+  --pm-ws-pill-off-icon: #6a5b4a;
+  --pm-ws-toast-error-bg: #3a1c16;
 }
 `
   },
@@ -653,8 +672,8 @@ export const WORKSHOP_TRANSCRIPT_MIRRORED_STYLES: readonly WorkshopTranscriptMir
   gap: 8px;
   padding: 6px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(224, 103, 58, 0.45);
-  background: linear-gradient(180deg, rgba(224, 103, 58, 0.16), rgba(224, 103, 58, 0.06));
+  border: 1px solid rgba(var(--pm-accent-rgb), 0.45);
+  background: linear-gradient(180deg, rgba(var(--pm-accent-rgb), 0.16), rgba(var(--pm-accent-rgb), 0.06));
   color: var(--pm-text-2);
   font-size: 11.5px;
   font-weight: 500;

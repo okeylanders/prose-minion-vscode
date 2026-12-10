@@ -142,6 +142,8 @@ describe('Workshop stylesheet assembly', () => {
       const unscoped = selectors
         .flatMap((selector) => selector.split(','))
         .map((part) => part.trim())
+        // A light theme's variant (#80) is the same scope under VS Code's body class.
+        .map((part) => part.replace(/^body\.vscode-(?:light|high-contrast-light) /, ''))
         .filter((part) => !part.startsWith('[data-pm-surface="lightbox"]'));
       expect({ file, unscoped }).toEqual({ file, unscoped: [] });
       expect(css).not.toContain('data-pm-surface="workshop"');

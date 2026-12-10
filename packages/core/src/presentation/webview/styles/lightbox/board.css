@@ -329,7 +329,7 @@
   white-space: normal;
 }
 [data-pm-surface="lightbox"] .pm-lb-primary .pm-lb-run-cost {
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(var(--pm-hi-rgb), 0.82);
 }
 [data-pm-surface="lightbox"] .pm-lb-primary:disabled .pm-lb-run-cost,
 [data-pm-surface="lightbox"] .pm-lb-run-secondary:disabled .pm-lb-run-cost {

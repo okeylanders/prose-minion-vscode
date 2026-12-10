@@ -120,7 +120,7 @@
   border: 1px dashed var(--pm-lb-read);
   border-bottom: 0;
   border-radius: 2px 2px 0 0;
-  background: rgba(157, 184, 242, 0.16);
+  background: rgba(var(--pm-lb-read-rgb), 0.16);
 }
 [data-pm-surface="lightbox"] .pm-lb-col-focus.is-lit.is-read {
   background: var(--pm-lb-read);
@@ -457,7 +457,7 @@
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: repeating-linear-gradient(135deg, rgba(157, 184, 242, 0.75) 0 4px, rgba(157, 184, 242, 0.28) 4px 8px);
+  background: repeating-linear-gradient(135deg, rgba(var(--pm-lb-read-rgb), 0.75) 0 4px, rgba(var(--pm-lb-read-rgb), 0.28) 4px 8px);
 }
 [data-pm-surface="lightbox"] .pm-lb-neighbor-miss {
   font-size: 12px;
