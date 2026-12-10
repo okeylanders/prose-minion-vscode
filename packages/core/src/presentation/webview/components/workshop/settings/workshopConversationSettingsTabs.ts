@@ -51,7 +51,7 @@ export const WORKSHOP_CONVERSATION_SETTINGS_TABS: readonly WorkshopConversationS
     label: 'Advanced',
     tabElementId: 'pm-ws-advanced-tab',
     panelElementId: 'pm-ws-advanced-panel',
-    panelClassName: 'pm-ws-behavior-body pm-ws-profile-body'
+    panelClassName: 'pm-ws-behavior-body pm-ws-profile-body pm-ws-advanced-body'
   }
 ];
 

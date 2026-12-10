@@ -35,6 +35,7 @@ import { workshopAttachmentSize } from './workshopAttachmentPills';
 import type {
   WorkshopTextSheetMode
 } from '@hooks/domain/workshop/controllers/useWorkshopContextSheet';
+import { LoadingState } from '@components/shared/LoadingState';
 
 export interface WorkshopTextSheetProps {
   open: boolean;
@@ -423,9 +424,7 @@ export const WorkshopTextSheet: React.FC<WorkshopTextSheetProps> = ({
           </div>
         ) : null}
         {loading ? (
-          <div className="pm-ws-text-sheet-notice" role="status">
-            <Icon name="refresh" size={14} /> {copy.loadingLabel}
-          </div>
+          <LoadingState>{copy.loadingLabel}</LoadingState>
         ) : null}
         {truncated && !loading ? (
           <div className="pm-ws-text-sheet-notice" role="note">

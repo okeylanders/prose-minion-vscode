@@ -19,6 +19,7 @@ import { workshopImageFacts, workshopImageSaid } from '@components/workshop/work
 import type { UseWorkshopImageViewerReturn } from '@hooks/domain/workshop/useWorkshopImageViewer';
 import { WORKSHOP_IMAGE_FOLDER_WORDS, WORKSHOP_IMAGE_OPEN_FAILED_WORDS, workshopImageMissingWords } from '@shared/constants/workshopImageWords';
 import { workshopImageByteWords } from '@shared/constants/workshopImages';
+import { LoadingState } from '@components/shared/LoadingState';
 
 const TITLE_ID = 'workshop-image-viewer-title';
 
@@ -69,7 +70,7 @@ export const WorkshopImageViewer: React.FC<{ viewer: UseWorkshopImageViewerRetur
         </div>
         <div className="pm-ws-text-sheet-body pm-ws-image-viewer-body">
           {loading ? (
-            <div className="pm-ws-text-sheet-notice" role="status"><Icon name="history" size={14} /> Loading the image…</div>
+            <LoadingState>Loading the image…</LoadingState>
           ) : missing || !source ? (
             <div className="pm-ws-text-sheet-notice" role="alert">
               <Icon name="alert" size={14} />

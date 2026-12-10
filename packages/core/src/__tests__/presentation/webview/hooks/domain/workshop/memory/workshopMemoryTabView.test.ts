@@ -231,6 +231,9 @@ describe('workshopMemoryTabView', () => {
   it('while the host reads, when the folder can’t be listed, and when nothing is in effect', () => {
     expect(tab({ workspace: { kind: 'loading' } }).load.name).toBe('Reading this project’s memories…');
     expect(tab({ estimate: undefined }).load.name).toBe('Reading this project’s memories…');
+    expect(tab({ workspace: { kind: 'loading' } }).load.loading).toBe(true);
+    expect(tab({ estimate: undefined }).load.loading).toBe(true);
+    expect(tab({}).load.loading).toBeUndefined();
     expect(tab({ workspace: { kind: 'unknown' } }).load).toMatchObject({
       name: 'This project’s memory folder couldn’t be listed',
       description: 'The folder couldn’t be listed just now, so nothing from it is shown. Your memory files weren’t touched.'

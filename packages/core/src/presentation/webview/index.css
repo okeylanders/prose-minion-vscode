@@ -1111,6 +1111,79 @@ select:focus {
   flex: none;
 }
 
+/* A whole file chosen as the excerpt: the box dims and the file sits centered
+   over it (2.19 design patches, item 1). The overlay passes pointer events
+   through, so typing in the box still edits the excerpt. Dimmed text uses the
+   muted ink, which keeps well over 4.5:1 on the inset. */
+.assistant-excerpt-box {
+  position: relative;
+}
+.assistant-excerpt-box.is-whole-file textarea {
+  color: var(--pm-muted);
+  background-color: color-mix(in oklab, var(--pm-inset) 88%, var(--pm-surface));
+}
+.assistant-excerpt-file-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  pointer-events: none;
+}
+.assistant-excerpt-file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-surface-2);
+  color: var(--pm-text);
+  font-size: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  pointer-events: auto;
+}
+.assistant-excerpt-file-name {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.assistant-excerpt-file-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.assistant-excerpt-file-tail {
+  flex: none;
+  font-weight: 600;
+}
+.assistant-excerpt-file-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pm-r-pill);
+  background: transparent;
+  color: var(--pm-red);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.assistant-excerpt-file-clear:hover {
+  background: var(--pm-primary-soft);
+}
+.assistant-excerpt-file-clear:focus-visible {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: 1px;
+}
+
 .assistant-excerpt-choices summary {
   cursor: pointer;
 }

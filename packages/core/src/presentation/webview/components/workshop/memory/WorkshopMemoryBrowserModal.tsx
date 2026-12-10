@@ -132,9 +132,6 @@ export const WorkshopMemoryBrowserModal: React.FC<WorkshopMemoryBrowserModalProp
               <Icon name="doc" size={16} /> {UNAVAILABLE[workspace.reason]}
             </div>
           )}
-          {workspace.kind === 'loading' && (
-            <div className="pm-ws-sessions-pending" role="status">Reading this project’s memories…</div>
-          )}
           {workspace.kind === 'unknown' && (
             <div className="pm-ws-sessions-unavailable" role="alert">
               <Icon name="x" size={14} /> The memory folder couldn’t be listed just now. Your memory files weren’t touched.
@@ -155,11 +152,12 @@ export const WorkshopMemoryBrowserModal: React.FC<WorkshopMemoryBrowserModalProp
               <Icon name="alert" size={14} /> <span>{view.overNote}</span>
             </div>
           )}
-          <div className="pm-ws-memory-chips">
+          {/* The counts mean something only once the read is done (2.19 design patches, item 4). */}
+          {workspace.kind !== 'loading' && <div className="pm-ws-memory-chips">
             {view.chips.map((chip) => (
               <span key={chip.text} className={`pm-ws-memory-chip${chip.warn ? ' pm-ws-memory-chip-warn' : ''}`}>{chip.text}</span>
             ))}
-          </div>
+          </div>}
         </>
       }
       leading={view.attention.length > 0 && (
@@ -210,6 +208,7 @@ export const WorkshopMemoryBrowserModal: React.FC<WorkshopMemoryBrowserModalProp
       renameRule={titleRule}
       sendOnlyEdits
       returnFocus
+      loading={workspace.kind === 'loading' ? 'Reading this project’s memories…' : undefined}
     />
   );
 };
