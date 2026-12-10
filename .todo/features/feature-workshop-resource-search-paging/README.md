@@ -1,6 +1,6 @@
 # A persona's project search pages past its first 20 matches
 
-**Status:** New idea (Okey, 2026-12-10). Filed with leans R1–R6 and question Q1. Not bundled.
+**Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). Q1 is settled: the persona's `resource.search` only, so the sidebar's Search tab is out of scope. R1–R6 stand. Not bundled yet.
 **Priority:** Medium
 **Size:** Small. It needs a short amendment for the resource family: one optional field, a total count, a hint that decodes, and the sync test.
 **Index row:** 84
@@ -33,7 +33,7 @@ This sits beside #83. A persona's project search stops at 20 matches with no way
 
 **R6. Logs** carry the page, the counts and the outcome, never the query or a path.
 
-## Question for Okey
+## Question for Okey (settled 2026-12-10)
 
 - **Q1. Which search did you mean?** Lean: the persona's project search (`resource.search`), which is where the 20-match cap is. Or did you also mean the sidebar's Search tab? Its report for a whole project is long, as in your paste, but it has no 20 cap. If the sidebar is in scope, the lean there is to collapse each file's detail section by default rather than page it.
 
