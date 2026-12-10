@@ -196,3 +196,21 @@ describe('the primary button in follow mode', () => {
     expect(contrast(hex(label), hex(fill))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('follow mode on a high-contrast theme', () => {
+  const highContrast = block(frame, 'body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"],');
+
+  it('draws every hairline with the theme’s contrast border and every surface on its backdrop', () => {
+    for (const token of ['--pm-border', '--pm-border-soft', '--pm-border-2']) {
+      expect(highContrast[token]).toMatch(/^var\(--vscode-contrastBorder,/);
+    }
+    for (const token of ['--pm-surface', '--pm-surface-2', '--pm-surface-3', '--pm-inset']) {
+      expect(highContrast[token]).toBe('var(--pm-anchor)');
+    }
+  });
+
+  it('rings focus with the theme’s focus border, in dark and light high contrast alike', () => {
+    expect(highContrast['--pm-focus']).toMatch(/^var\(--vscode-focusBorder,/);
+    expect(frame).toMatch(/body\.vscode-high-contrast \[data-pm-frame="fulltab"\]\[data-pm-theme="follow"\] :focus-visible,\s*body\.vscode-high-contrast-light \[data-pm-frame="fulltab"\]\[data-pm-theme="follow"\] :focus-visible \{\s*outline: 1px solid var\(--pm-focus\);/);
+  });
+});
