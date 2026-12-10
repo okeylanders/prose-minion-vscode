@@ -7,6 +7,7 @@
 - **Q4:** a line on the writer's next message, not a reply of its own.
 
 Not bundled yet.
+
 **Priority:** Medium
 **Size:** Medium. It needs a short ADR addendum to [ADR 2026-10-21](../../../docs/adr/2026-10-21-draft-edit-engine-and-document-write-back.md) (Draft Edit) and [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) (Workshop Persona Tools). The parts are one reply trailer, one card, one port into Draft Edit's runs, and a grammar file with its sync test. No new engine.
 **Index row:** 82
