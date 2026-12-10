@@ -220,7 +220,7 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
               onDuplicate={() => undefined}
               onReveal={onReveal}
             />
-          ) : (
+          ) : pending ? null : (
             <div className="pm-ws-sessions-empty">No autosaved Workshop room yet.</div>
           )}
         </section>
