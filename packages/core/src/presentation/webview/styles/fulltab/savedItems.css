@@ -183,6 +183,37 @@
   width: min(860px, 100%);
   overflow-y: auto;
 }
+/* Save session keeps its header and its Save footer in view; the middle (name,
+   summary, snapshot list) scrolls in a well between them (2.19 design
+   patches, item 3). Opt-in by class, so Export and the Lightbox's name sheet,
+   which share these rules, are unchanged. Focus moving into the well scrolls
+   it into view, as any scrolling box does. */
+[data-pm-frame="fulltab"] .pm-ws-save-session-modal.pm-ws-save-session-pinned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-session-sheet-head,
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-session-sheet-foot {
+  flex: none;
+}
+[data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-save-session-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 28px 16px;
+  padding: 16px 20px 6px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-card);
+  background: color-mix(in oklab, var(--pm-surface) 50%, var(--pm-inset));
+}
+@media (max-width: 520px) {
+  [data-pm-frame="fulltab"] .pm-ws-save-session-pinned > .pm-ws-save-session-body {
+    margin: 0 14px 12px;
+    padding: 12px 14px 4px;
+  }
+}
 [data-pm-frame="fulltab"] .pm-ws-session-browser-modal {
   width: min(1180px, calc(100vw - 48px));
   height: min(850px, calc(100vh - 48px));
