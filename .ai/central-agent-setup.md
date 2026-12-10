@@ -2556,8 +2556,9 @@ changes, run `node apps/vscode-extension/scripts/generate-help-tables.js`.
     (`WorkshopHelpChangelog.ts`): id `changelog#2-18-0-added`, heading
     `2.18.0: Added`, body opening with the release line and date.
     `[Unreleased]` and other `##` headings are not read. A part over
-    `sectionCharacters`, a bad id, two parts of one name or notes before the
-    first part refuse that release alone, counted in the load's log.
+    `sectionCharacters`, a bad id, two parts of one name, notes before the
+    first part or a version written twice (the first kept) refuse that
+    release alone, counted in the load's log.
   - **The area is `WORKSHOP_HELP_CHANGELOG_AREA`,** beside
     `WORKSHOP_HELP_AREAS`, which stays the closed list of files.
   - **Reference sections rank first on an equal match,** the search's last

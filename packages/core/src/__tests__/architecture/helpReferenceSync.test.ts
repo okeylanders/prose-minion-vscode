@@ -117,12 +117,20 @@ describe('bundled product help', () => {
     const parsed = parseWorkshopHelpChangelog(document);
     expect(parsed.refused).toBe(0);
     expect(parsed.latest?.version).toBe(manifest.version);
+    // One heading per release: a version written twice would be refused, never merged (PR #463 P3).
+    const versions = [...document.matchAll(/^## \[(\d+\.\d+\.\d+[^\]]*)\]/gm)].map(match => match[1]);
+    expect(new Set(versions).size).toBe(versions.length);
+    const ids = parsed.sections.map(section => section.id);
+    expect(new Set(ids).size).toBe(ids.length);
     for (const section of parsed.sections) {
       expect((`## ${section.heading}\n${section.body}`).length).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopHelp.sectionCharacters);
       expect(section.id.length).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopHelp.sectionIdCharacters);
     }
     const loaded = await bundledHelpReference({ appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() }).load();
     expect(loaded?.changelog).toEqual({ kind: 'loaded', latest: parsed.latest });
+    for (const section of parsed.sections) {
+      expect(loaded?.sections.get(section.id)?.body).toBe(section.body);
+    }
   });
 
   it('names every Workshop rail and conversation settings tab as a control', () => {

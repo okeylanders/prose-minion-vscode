@@ -100,6 +100,19 @@ describe('the changelog section rule', () => {
     expect(parsed.latest?.version).toBe('3.0.0');
   });
 
+  it('refuses a release heading repeated for one version, keeping the first, so Latest changes names only its notes', () => {
+    const repeated = aliceChangelog.replace('## [3.0.0] - 2026-11-01',
+      '## [3.1.0] - 2026-11-15\n\n### Added\n\n- The Mock Turtle\'s old song.\n\n## [3.0.0] - 2026-11-01');
+    const parsed = parseWorkshopHelpChangelog(repeated);
+    expect(parsed.refused).toBe(1);
+    const ids = parsed.sections.map(section => section.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const added = parsed.sections.find(section => section.id === 'changelog#3-1-0-added')!;
+    expect(added.body).toContain('White Rabbit');
+    expect(added.body).not.toContain('Mock Turtle');
+    expect(parsed.latest?.sectionIds).toEqual(['changelog#3-1-0-added', 'changelog#3-1-0-upgrade-notes']);
+  });
+
   it.each([
     ['notes before its first part', '## [3.1.0] - 2026-12-01\n\nThe Duchess sneezed.\n\n### Added'],
     ['two parts with one slug', '## [3.1.0] - 2026-12-01\n\n### Fixed\n\n- Pepper.\n\n### Added'],
