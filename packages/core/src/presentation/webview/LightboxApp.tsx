@@ -59,6 +59,7 @@ import './styles/lightbox/boards.css';
 import * as React from 'react';
 import { MessageType, type LightboxLensId, type ModelDataMessage } from '@messages';
 import { FullTabShell } from '@components/fulltab/FullTabShell';
+import { ThemeToggle } from '@components/shared/ThemeToggle';
 import { FullTabHeaderStatus } from '@components/fulltab/FullTabHeaderStatus';
 import { ProviderPausedBanner } from '@components/fulltab/ProviderPausedBanner';
 import { Icon } from '@components/shared/Icon';
@@ -340,6 +341,10 @@ export const LightboxApp: React.FC = () => {
             modelScope="lightbox"
             tokens={chrome.tokenTracking}
             balance={chrome.accountBalance}
+          />
+          <ThemeToggle
+            following={chrome.themeSettings.following}
+            onChange={chrome.themeSettings.setFollowing}
           />
         </>
       }

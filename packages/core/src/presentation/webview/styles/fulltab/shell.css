@@ -124,6 +124,13 @@
   /* The actions row never squeezes: the brand side truncates instead. */
   flex-shrink: 0;
 }
+/* The palette toggle (ThemeToggle, the sidebar's own control; #80) sits in
+   the actions row: index.css pads it for the sidebar's header band, which a
+   row item doesn't need. */
+[data-pm-frame="fulltab"] .pm-ws-header-actions .pm-theme-toggle {
+  padding: 0;
+  margin: 0;
+}
 /* The shared ModelSelector (trigger + ModelBrowserModal — the same component
    the sidebar uses), reskinned so the trigger reads as a header chip. The
    modal itself keeps its index.css styling: one browser, every surface.

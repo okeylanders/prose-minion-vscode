@@ -163,6 +163,30 @@ describe('WorkshopApp', () => {
     });
   });
 
+  it('carries the palette toggle among its header actions and stamps the frame root live (#80)', () => {
+    const root = document.createElement('div');
+    root.setAttribute('data-pm-frame', 'fulltab');
+    document.body.appendChild(root);
+    try {
+      render(<WorkshopApp />);
+      const actions = document.querySelector('.pm-ws-header-actions') as HTMLElement;
+      const toggle = actions.querySelector('[role="switch"][aria-label="Follow VS Code theme"]');
+      expect(toggle?.getAttribute('aria-checked')).toBe('true');
+      expect(root.getAttribute('data-pm-theme')).toBe('follow');
+
+      act(() => window.dispatchEvent(new MessageEvent('message', { data: {
+        type: MessageType.SETTINGS_DATA,
+        source: 'extension.config_watcher', timestamp: 1,
+        payload: { settings: { 'ui.theme': 'warm-dark' } }
+      } })));
+
+      expect(toggle?.getAttribute('aria-checked')).toBe('false');
+      expect(root.getAttribute('data-pm-theme')).toBe('warm-dark');
+    } finally {
+      root.remove();
+    }
+  });
+
   it('keeps startup loading visible after dismissing the notice before the room arrives', () => {
     render(<WorkshopApp />);
     act(() => window.dispatchEvent(new MessageEvent('message', { data: {
