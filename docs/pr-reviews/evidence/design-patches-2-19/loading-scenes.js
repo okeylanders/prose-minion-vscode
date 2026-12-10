@@ -66,4 +66,29 @@ async function item6(browser, ctx) {
   }
 }
 
-module.exports = { item4, item6 };
+async function item7(browser, ctx) {
+  for (const [width, height] of [[1240, 900], [1240, 700], [760, 900]]) {
+    const page = await openWorkshop(browser, ctx, { width, height, room: ROOM });
+    await page.waitForSelector('.pm-ws-turn-assistant');
+    await page.locator('button.pm-ws-mode-chip').click();
+    const modal = page.locator('.pm-ws-behavior-modal');
+    await modal.waitFor();
+    const tabs = [];
+    for (const name of ['Behavior', 'About you', 'Pinned context', 'Memory', 'Advanced']) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await page.waitForTimeout(200);
+      const box = await modal.boundingBox();
+      const facts = await modal.evaluate((node) => {
+        const rows = [...node.querySelectorAll('.pm-ws-advanced-body > .pm-ws-profile-share-row, [role="tabpanel"] > .pm-ws-profile-share-row')];
+        const gaps = rows.slice(1).map((row, i) => Math.round(row.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom));
+        return { gaps };
+      });
+      tabs.push({ tab: name, height: Math.round(box.height), ...(name === 'Advanced' ? facts : {}) });
+      if (name === 'Advanced' || name === 'Behavior') { await modal.screenshot({ path: ctx.shot(`item7-${name.toLowerCase()}-${width}x${height}`) }); }
+    }
+    ctx.log({ item: 7, label: ctx.label, width, height, tabs, steady: new Set(tabs.map((t) => t.height)).size === 1 });
+    await page.close();
+  }
+}
+
+module.exports = { item4, item6, item7 };

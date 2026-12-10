@@ -8,7 +8,7 @@
  *
  * Items: 1 (Assistant whole-file excerpt), 2 (Cadence source and buttons),
  * 3 (Save session sheet), 4 (loading states), 5 (Open conversation pill),
- * 6 (the notices box keeps one height).
+ * 6 (the notices box keeps one height), 7 (Conversation settings' Advanced tab).
  * Item 2 drives the real Cadence route through the cadence-sidebar harness's
  * fixture host. Every capture prints its layout facts as one JSON line.
  */
@@ -27,7 +27,7 @@ if (!bundleArg || !outArg || !['before', 'after'].includes(label)) {
 }
 const bundle = path.resolve(bundleArg);
 const outDir = path.resolve(outArg);
-const items = only.length ? only.map(Number) : [1, 2, 3, 4, 5, 6];
+const items = only.length ? only.map(Number) : [1, 2, 3, 4, 5, 6, 7];
 fs.mkdirSync(outDir, { recursive: true });
 const errors = [];
 const shot = (name) => path.join(outDir, `${name}-${label}.png`);
@@ -170,6 +170,7 @@ async function item2(browser) {
     if (items.includes(5)) { await workshop.item5(browser, { bundle, shot, log, label, errors }); }
     if (items.includes(4)) { await loading.item4(browser, { bundle, shot, log, label, errors, openSidebar: (w, t, o) => openSidebar(browser, fixture, w, t, o) }); }
     if (items.includes(6)) { await loading.item6(browser, { bundle, shot, log, label, errors }); }
+    if (items.includes(7)) { await loading.item7(browser, { bundle, shot, log, label, errors }); }
   } finally {
     await browser.close();
   }

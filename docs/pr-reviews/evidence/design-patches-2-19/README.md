@@ -48,3 +48,7 @@ The three labels' own widths are 111, 56 and 121 px at every width (the harness'
 `item6-notice-{1,43,47}-{1240x900,1240x700,760x900}`. The harness pages through notices 1, 2, 10, 20, 43, 45 and 47 and prints the box's height and the Next arrow's top. Before at 1240×900: heights from 425 to 760 px, the arrow moving between 617 and 785 px. After: 760 px and 785 px on every notice (644 px and 627 px at a 700 px editor).
 
 The notices' own screenshots draw as broken images here: the harness passes no notice assets. The box's size doesn't depend on them.
+
+## Item 7: Conversation settings keeps one height (`item7/`)
+
+`item7-{behavior,advanced}-{1240x900,1240x700,760x900}`. The harness opens Conversation settings and prints each tab's height. Before at 1240×900: Behavior, About you and Memory 760 px, Pinned context 682 px, Advanced 546 px, with Advanced's three rows touching (0 px apart). After: every tab 760 px (644 px at a 700 px editor), each body scrolling in the room left, and Advanced's rows 12 px apart. "Before" here is this branch just before item 7.

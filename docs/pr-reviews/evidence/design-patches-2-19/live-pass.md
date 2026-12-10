@@ -8,3 +8,4 @@ For Okey, in the Extension Development Host. Use a scratch project with made-up 
 - [ ] **Item 4.** Workshop → Sessions → Memory… on a project with memories: while it reads, a centered accented spinner and no "0 active" or empty text. Do the same for Browse all sessions…, Bookmarks…, To-dos… and Reactions….
 - [ ] **Item 5.** Workshop → New conversation without an excerpt: the Open conversation pill sits clear of the dashed well, at a wide and a narrow rail.
 - [ ] **Item 6.** Open a Workshop tab with the notices showing (they open on first launch after an update until Don't show again is ticked): page with the arrows through several notices; the box and the arrows don't move.
+- [ ] **Item 7.** Workshop → Conversation settings: switch between all five tabs; the sheet, the tabs and Apply don't move, and Advanced's three rows have space between them. In a short editor, a tab's content scrolls inside the sheet.

@@ -41,7 +41,7 @@ function snapshot({ scope, excerpt, turns = TURNS, roomHasMemory = turns.length 
       },
       roomStart: { startedAt: Date.parse('2026-11-05T07:50:00Z'), timezone: 'America/Los_Angeles' },
       description: { changes: CHANGES },
-      writerProfile: {}, webResearch: { enabled: false }, persistence: { available: true, degradedConversationKeys: [] }
+      writerProfile: {}, webResearch: { enabled: false }, optionalInstructions: { drawings: true, nextPrompt: true }, persistence: { available: true, degradedConversationKeys: [] }
     }
   };
 }
