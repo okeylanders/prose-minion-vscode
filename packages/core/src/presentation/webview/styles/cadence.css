@@ -64,7 +64,7 @@
 /* 312px holds the three labels on one line each (111 + 56 + 121 px and two
    8px gaps, measured by the 2.19 evidence harness, plus room for rounding);
    past it each button keeps its own width and the row's spare room is shared.
-   A 374px sidebar is the first that fits. */
+   A 376px sidebar is the first that fits. */
 @container pm-cad-source (min-width: 312px) {
   .pm-cad-source-actions > .btn,
   .pm-cad-source-actions > [data-cadence-scansion] { flex: 1 1 auto; }
