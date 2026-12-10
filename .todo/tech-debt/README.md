@@ -146,7 +146,7 @@ elsewhere.
 | Low | [A staged image's file removed before dispatch goes as a line](2026-12-09-workshop-image-file-gone-before-dispatch.md) (PR #449 release review P3-6) | Identified |
 | Low | ["Choose a model…" opens the header's picker through a DOM query](2026-12-09-workshop-choose-a-model-dom-query.md) (PR #449 release review P3-6) | Identified |
 | Low | [A persona's measure search prints unrounded average gaps](2026-12-09-measure-search-unrounded-gaps.md) (2.18.0 release prep, Fable) | Identified |
-| Low | [The Assistant's "Choose file" button's accessible name doesn't start with its label](2026-12-09-assistant-choose-file-accessible-name.md) (2.18.0 installed smoke) | Identified |
+| Low | [The Assistant's "Choose file" button's accessible name doesn't start with its label](../archive/tech-debt/2026-12-09-assistant-choose-file-accessible-name.md) (2.18.0 installed smoke) | Resolved in 2.19 by [#453](https://github.com/okeylanders/prose-minion-vscode/pull/453) (design patches, item 1) |
 
 ## Review Guidance
 
