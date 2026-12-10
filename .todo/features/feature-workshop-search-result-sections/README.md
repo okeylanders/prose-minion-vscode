@@ -1,6 +1,11 @@
 # A persona's word search gives the stats, and chooses which sections come back (Category Search too)
 
-**Status:** New idea (Okey, 2026-12-10). Filed with leans W1–W9 and questions Q1–Q2. Not bundled.
+**Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). W1–W9 stand, and Q1–Q2 are settled as leaned:
+- **Q1:** `measure.search` defaults to `summary` and `files`, with `context` and `clusters` on request.
+- **Q2:** Category Search keeps today's default (`summary` and `context`), with `files` on request.
+
+Not bundled yet.
+
 **Priority:** Medium
 **Size:** Small to medium. It needs an addendum to [ADR 2026-11-30](../../../docs/adr/2026-11-30-workshop-persona-measures.md) (Persona Measures) and to the Category Search addendum of [ADR 2026-11-20](../../../docs/adr/2026-11-20-passage-search.md). The work is one codec field shared by two operations, row ordering, two prompt files and their sync tests.
 **Index row:** 83
@@ -63,7 +68,7 @@ The list is a shared constant (`WORKSHOP_RESULT_SECTIONS`), and each operation a
 
 **W9. Logs** carry the operation, the section names and counts, never a target, a term or a snippet.
 
-## Questions for Okey
+## Questions for Okey (all settled 2026-12-10, as leaned)
 
 - **Q1. `measure.search`'s default** when the persona names no section. Lean: `summary` and `files`, with context on request. Or keep everything (today's 2.18 behavior), with sections only narrowing it?
 - **Q2. Category Search's default.** Lean: keep today's, the terms with their totals and up to 3 examples each, with `files` added on request. Or match W3, with counts and the file table and no examples unless asked?

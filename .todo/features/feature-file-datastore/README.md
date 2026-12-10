@@ -1,6 +1,14 @@
 # A datastore for each manuscript file: saved reports, and the dictionary, for personas
 
-**Status:** New idea (Okey, 2026-12-10). Filed with leans F1–F12 and questions Q1–Q5. Not bundled. Okey hasn't thought it all through yet, and the architecture is open.
+**Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). F1–F12 stand, and Q1–Q5 are settled as leaned:
+- **Q1:** slices 1 and 2 first (the store, automatic saving, the reads and the dictionary), then the batch card as slice 3 in the same epic.
+- **Q2:** every Assistant analysis tool (all sixteen).
+- **Q3:** every version kept, marked current or earlier by its SHA-256, until the writer deletes it.
+- **Q4:** a persona's lookups go into the dictionary history, marked as from the Workshop.
+- **Q5:** the name is "saved reports" (`reports.*`, the "Saved reports" list).
+
+Not bundled yet; it needs an ADR first.
+
 **Priority:** Medium
 **Size:** Large as a whole, so it needs an ADR first. It splits into four slices, and slices 1 and 2 alone are medium-sized and useful (see **Slices**).
 **Index row:** 81
@@ -99,7 +107,7 @@ Measures (`measure.*`) are cheap and exact to recompute, so they aren't stored. 
 
 Slices 1 and 2 answer "pull the reports already run on chapter-6.13" and the dictionary. Slice 3 is the "run Stock & Signature and Fresh on each chapter in book 2" half.
 
-## Questions for Okey
+## Questions for Okey (all settled 2026-12-10, as leaned)
 
 - **Q1. V1's scope.** Lean: slices 1 and 2 first (store, auto-save, reads, dictionary), then the batch card as slice 3 in the same epic. Or do you want the batch card in v1?
 - **Q2. Which reports.** Lean: every Assistant analysis tool (all sixteen), since each one is already a report on a passage. Or start with a few, such as Stock & Signature and Fresh?
