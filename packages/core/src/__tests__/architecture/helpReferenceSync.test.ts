@@ -7,7 +7,12 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { CADENCE_PRONUNCIATION_LIMITS } from '@shared/constants/cadencePronunciationLimits';
 import { MODEL_SCOPE_FOLLOWS } from '@messages/configuration';
 import { searchWorkshopHelp } from '@/application/services/workshop/help/WorkshopHelpReference';
-import { bundledHelpReference, helpDirectory } from '@/__tests__/application/services/workshop/help/bundledHelpReference';
+import { parseWorkshopHelpChangelog } from '@/application/services/workshop/help/WorkshopHelpChangelog';
+import {
+  bundledHelpReference,
+  changelogPath,
+  helpDirectory
+} from '@/__tests__/application/services/workshop/help/bundledHelpReference';
 
 const appDirectory = path.resolve(helpDirectory, '../../../../apps/vscode-extension');
 interface Manifest {
@@ -101,6 +106,23 @@ describe('bundled product help', () => {
       `${CADENCE_PRONUNCIATION_LIMITS.nameCharacters} characters`, `${CADENCE_PRONUNCIATION_LIMITS.phonemes} phonemes`]) {
       expect(entries.content).toContain(text);
     }
+  });
+
+  it('ships a changelog whose newest release is the manifest version and whose every part fits a help section', async () => {
+    // The release-prep gate (ADR 2026-11-17, addendum 2026-12-10, C6): a long Added list fails here,
+    // never by quietly leaving a release out of the personas' help.
+    const document = fs.readFileSync(changelogPath, 'utf8');
+    const newest = /^## \[(\d+\.\d+\.\d+[^\]]*)\]/m.exec(document)?.[1];
+    expect(newest).toBe(manifest.version);
+    const parsed = parseWorkshopHelpChangelog(document);
+    expect(parsed.refused).toBe(0);
+    expect(parsed.latest?.version).toBe(manifest.version);
+    for (const section of parsed.sections) {
+      expect((`## ${section.heading}\n${section.body}`).length).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopHelp.sectionCharacters);
+      expect(section.id.length).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopHelp.sectionIdCharacters);
+    }
+    const loaded = await bundledHelpReference({ appendLine: jest.fn(), clear: jest.fn(), show: jest.fn() }).load();
+    expect(loaded?.changelog).toEqual({ kind: 'loaded', latest: parsed.latest });
   });
 
   it('names every Workshop rail and conversation settings tab as a control', () => {

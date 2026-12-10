@@ -12,7 +12,7 @@ Use the same VSIX for the installed smoke test, GitHub release asset and Marketp
 ## Prepare the release branch
 
 1. Fetch `origin`. Compare the proposed release with the previous published tag, using merged PRs, commits and memory-bank records to identify the version bump and compatibility implications. For a new release, create `release/vX.Y.Z` from the fetched `origin/main` and switch to it before editing. If the branch already exists, check it out and resume its work.
-2. Update the version in the root, core and VS Code extension manifests and the corresponding `package-lock.json` entries. Update `apps/vscode-extension/CHANGELOG.md` for writers and `docs/CHANGELOG-DETAILED.md` for maintainers. Commit and push the preparation changes to the release branch. Verify its remote commit SHA so another agent can pick up both changelogs.
+2. Update the version in the root, core and VS Code extension manifests and the corresponding `package-lock.json` entries. Update `apps/vscode-extension/CHANGELOG.md` for writers and `docs/CHANGELOG-DETAILED.md` for maintainers. Personas read the writer changelog as help, one section per `###` part of each release, so every part must fit help's section bound (`PROMPT_BUDGETS.workshopHelp.sectionCharacters`, 6,000 characters); `helpReferenceSync.test.ts` checks that and that the newest release is the manifest version. A long part may be split into two `###` parts with distinct headings (two parts of one name refuse the release). Commit and push the preparation changes to the release branch. Verify its remote commit SHA so another agent can pick up both changelogs.
 
 ## Choose who continues after the changelogs
 
