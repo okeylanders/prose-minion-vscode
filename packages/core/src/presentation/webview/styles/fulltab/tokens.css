@@ -1,5 +1,6 @@
 /* ============================================================
-   Prose Minion — full editor-tab design tokens (ADR 2026-10-19 D2)
+   Prose Minion — full editor-tab design tokens (ADR 2026-10-19 D2, and its
+   addendum of 2026-12-10: the full tabs follow the VS Code theme, #80)
 
    Frame Minion design language, ported from docs/design/pm-mock.css
    (warm-brown tokens, coral accent) with layout adapted from the approved
@@ -9,13 +10,28 @@
    for every full editor tab (Workshop, Lightbox) — so the sidebar surface
    (.app-container, styled in index.css) is untouched in both directions.
    The roots never nest, so the --pm-* token names can safely mirror the
-   sidebar's vocabulary while carrying the FM mock's fixed values: full tabs
-   are pinned warm-dark in v1 (no follow-VS-Code mode). Moved unchanged from
-   styles/workshop/tokens.css in Lightbox Slice 1; tab-specific tokens (the
-   Workshop's participant identity palette) stay with their tab.
+   sidebar's vocabulary. Tab-specific tokens (the Workshop's participant
+   identity palette) stay with their tab.
+
+   TWO PALETTES, ONE RAMP — proseMinion.ui.theme, stamped on #root as
+   data-pm-theme by useFullTabChrome:
+     • warm-dark (the frame's own selector, below): the FM mock's fixed
+       values, pinned stop by stop, so its look never moves. --pm-anchor and
+       --pm-warm name the ramp it was drawn from.
+     • follow (the default; [data-pm-theme="follow"], further down): the
+       sidebar's structure. The anchor is re-pointed to the editor
+       background and every surface and hairline is mixed from it and the
+       warm hue by color-mix; text and buttons take the theme's. Keep it in
+       step with index.css's .app-container[data-pm-theme="follow"].
+   The coral accent is the brand mark in both.
    ============================================================ */
 
 [data-pm-frame="fulltab"] {
+  /* The ramp's two dials: the backdrop and the warm hue mixed into surfaces
+     and hairlines. Warm-dark pins its stops below; follow derives them. */
+  --pm-anchor:      #15110d;
+  --pm-warm:        #cf9a57;
+
   /* Warm dark browns (FM language — verbatim from pm-mock.css) */
   --pm-bg:          #15110d;
   --pm-bg-grad-top: #211910;
@@ -38,14 +54,15 @@
   --pm-accent-hi:   #ee7d49;
   --pm-accent-lo:   #c8552c;
   --pm-accent-soft: rgba(224, 103, 58, 0.14);
+  --pm-accent-ring: rgba(224, 103, 58, 0.30);
   --pm-accent-line: linear-gradient(90deg, #e8763f 0%, #d2592f 48%, rgba(210, 89, 47, 0) 100%);
 
   /* The primary button, under the sidebar's names, so a shared rule that reads
      them (.settings-button on the Workshop's paid-search and context-paths
-     cards) draws a button in both frames. Mapped to the coral accent: the full
-     tabs never follow VS Code's theme, so VS Code's button colors are not read
-     here. The label is the frame's dark ink, not white: white on coral is
-     3.4:1 (2.7:1 on hover), under WCAG's 4.5:1 for normal text; the ink is
+     cards) draws a button in both frames. Warm-dark maps it to the coral
+     accent; follow mode reads VS Code's button colors, with these as its
+     fallback. The label is the frame's dark ink, not white: white on coral
+     is 3.4:1 (2.7:1 on hover), under WCAG's 4.5:1 for normal text; the ink is
      5.3:1 and 6.6:1 (PR #398 review P2; sharedRuleTokens.test.ts holds it). */
   --pm-primary:       var(--pm-accent);
   --pm-primary-text:  var(--pm-inset);
@@ -57,6 +74,31 @@
   --pm-amber:  #e2b24a;
   --pm-red:    #ef7d66;
 
+  /* The palette as RGB triplets, for washes and lines at an alpha:
+     rgba(var(--pm-amber-rgb), 0.4). --pm-text-rgb and --pm-hi-rgb are the
+     light ink a dark backdrop's washes are drawn in. */
+  --pm-accent-rgb:    224, 103, 58;
+  --pm-accent-hi-rgb: 238, 125, 73;
+  --pm-amber-rgb:     226, 178, 74;
+  --pm-green-rgb:     111, 201, 138;
+  --pm-red-rgb:       239, 125, 102;
+  --pm-blue-rgb:      90, 162, 240;
+  --pm-pink-rgb:      224, 88, 158;
+  --pm-text-rgb:      243, 236, 225;
+  --pm-text-2-rgb:    201, 187, 171;
+  --pm-hi-rgb:        255, 255, 255;
+
+  /* Ink on a fill that never follows the theme (the read periwinkle, an
+     amber chip, the coral accent): the frame's dark, in every palette. */
+  --pm-ink: #15110d;
+  /* Amber as a fill (the composer's Stop) under dark ink: never follows. */
+  --pm-amber-fill: #e2b24a;
+  /* Status names some rules read; each was a fallback before #80. */
+  --pm-ok:      var(--pm-green);
+  --pm-warn:    var(--pm-amber);
+  --pm-err:     #e05a4e;
+  --pm-warning: #d7a84a;
+
   --pm-r-card: 12px;
   --pm-r-tile: 9px;
   --pm-r-input: 8px;
@@ -66,3 +108,99 @@
   --pm-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --pm-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, system-ui, sans-serif;
 }
+
+/* ---------- Follow the VS Code theme (the default; #80) ----------
+   Same ramp as the sidebar's, re-anchored on the editor background: surfaces
+   step off the anchor toward the warm hue, hairlines are the warm hue at an
+   alpha that reads on any anchor (srgb, to keep the hue as it fades), and
+   text and buttons are the theme's. Fallbacks are warm-dark's values, so a
+   host with no theme variables draws the brand palette. */
+[data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-anchor:      var(--vscode-editor-background, #15110d);
+
+  --pm-bg:          var(--pm-anchor);
+  --pm-bg-grad-top: color-mix(in oklab, var(--pm-anchor) 94%, var(--pm-warm));
+  --pm-surface:     color-mix(in oklab, var(--pm-anchor) 90%, var(--pm-warm));
+  --pm-surface-2:   color-mix(in oklab, var(--pm-anchor) 84%, var(--pm-warm));
+  --pm-surface-3:   color-mix(in oklab, var(--pm-anchor) 76%, var(--pm-warm));
+  --pm-inset:       color-mix(in oklab, var(--pm-anchor) 94%, #000);
+
+  --pm-border:      color-mix(in srgb, var(--pm-warm) 24%, transparent);
+  --pm-border-soft: color-mix(in srgb, var(--pm-warm) 14%, transparent);
+  --pm-border-2:    color-mix(in srgb, var(--pm-warm) 36%, transparent);
+
+  --pm-text:        var(--vscode-foreground, #f3ece1);
+  --pm-text-2:      var(--vscode-foreground, #c9bbab);
+  --pm-muted:       var(--vscode-descriptionForeground, #a4937f);
+  --pm-dim:         var(--vscode-disabledForeground, var(--vscode-descriptionForeground, #7a6c5b));
+  --pm-faint:       var(--vscode-disabledForeground, var(--vscode-descriptionForeground, #5c5044));
+
+  --pm-primary:       var(--vscode-button-background, var(--pm-accent));
+  --pm-primary-text:  var(--vscode-button-foreground, #1b150f);
+  --pm-primary-hover: var(--vscode-button-hoverBackground, var(--pm-primary));
+
+  /* A theme's surfaces sit lighter than warm-dark's: the two status colours
+     that fell under 4.5:1 there take lighter shades of their hues
+     (followModeContrast.test.ts). A light theme overrides them below. */
+  --pm-pink:     #ec7fb6;
+  --pm-err:      #ec7a6f;
+  --pm-pink-rgb: 236, 127, 182;
+}
+
+/* ---------- Follow, on a light theme (#80) ----------
+   The status colours and the coral's text shade are drawn for a dark
+   backdrop: on a light one they fall under WCAG's 4.5:1 (amber on white is
+   2:1). Darker shades of the same hues, held to 4.5:1 on the light anchor's
+   surfaces by followModeContrast.test.ts; washes and lines darken with them
+   through the triplets. The light ink of a dark backdrop's washes turns
+   dark. The coral fill (--pm-accent) is the brand mark and stays. */
+body.vscode-light [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-accent-hi: #a8441f;
+  --pm-accent-lo: #9a3d1b;
+  --pm-amber:     #7f5c00;
+  --pm-green:     #2a7140;
+  --pm-red:       #ab3e28;
+  --pm-blue:      #1f64b0;
+  --pm-pink:      #a8306f;
+  --pm-err:       #b3261e;
+  --pm-warning:   #7f5c00;
+
+  --pm-accent-hi-rgb: 168, 68, 31;
+  --pm-amber-rgb:     127, 92, 0;
+  --pm-green-rgb:     42, 113, 64;
+  --pm-red-rgb:       171, 62, 40;
+  --pm-blue-rgb:      31, 100, 176;
+  --pm-pink-rgb:      168, 48, 111;
+  --pm-text-rgb:      42, 32, 24;
+  --pm-text-2-rgb:    74, 60, 47;
+  --pm-hi-rgb:        0, 0, 0;
+}
+
+/* ---------- Follow, on a high-contrast theme (#80) ----------
+   A high-contrast theme draws structure with borders, not tints: surfaces
+   sit on the theme's own backdrop, every hairline is the theme's contrast
+   border, secondary text is the theme's foreground, and focus is the theme's
+   focus border, drawn over any ring a control brings. */
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-bg-grad-top: var(--pm-anchor);
+  --pm-surface:     var(--pm-anchor);
+  --pm-surface-2:   var(--pm-anchor);
+  --pm-surface-3:   var(--pm-anchor);
+  --pm-inset:       var(--pm-anchor);
+
+  --pm-border:      var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-soft: var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-2:    var(--vscode-contrastBorder, var(--vscode-foreground));
+
+  --pm-text-2:      var(--vscode-foreground);
+  --pm-muted:       var(--vscode-foreground);
+  --pm-focus:       var(--vscode-focusBorder, var(--vscode-contrastActiveBorder, var(--vscode-foreground)));
+}
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible,
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible {
+  outline: 1px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+

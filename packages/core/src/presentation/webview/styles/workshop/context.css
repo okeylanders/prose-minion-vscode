@@ -543,12 +543,12 @@
 [data-pm-surface="workshop"] .pm-ws-comp-pill-off,
 [data-pm-surface="workshop"] .pm-ws-comp-pill-off:hover {
   cursor: default;
-  color: #7d6a55;
+  color: var(--pm-ws-pill-off-text);
   background: color-mix(in srgb, var(--pm-surface-2) 40%, transparent);
   border-color: var(--pm-border-soft);
 }
 [data-pm-surface="workshop"] .pm-ws-comp-pill-off svg {
-  color: #6a5b4a;
+  color: var(--pm-ws-pill-off-icon);
 }
 
 /* ---------- Context pills: clickable labels (§7) ---------- */

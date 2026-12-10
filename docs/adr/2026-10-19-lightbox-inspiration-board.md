@@ -185,6 +185,59 @@ Option rejected: **copying the shell into the Lightbox.** It is cheaper today,
 but the two copies would drift, and the Workshop's header has already changed
 in most recent epics.
 
+**Addendum to D2 (2026-12-10): the full tabs follow the VS Code theme**
+(#80; [epic](../../.todo/epics/epic-full-tab-theme-2026-12-10/README.md);
+Okey, 2026-12-10: "one switch, default follow vscode"). D2's styles pinned
+the full tabs to warm-dark, with no follow-VS-Code mode, while the sidebar
+followed the editor's theme by default. A writer on a light theme got a
+light sidebar beside two dark tabs. This addendum replaces that pin.
+
+- **One setting for every surface.** `proseMinion.ui.sidebarTheme` is
+  renamed `proseMinion.ui.theme`, values `follow-vscode` (the default) and
+  `warm-dark`. The sidebar and every full tab read it. There is no shim and
+  no migration (alpha rules): a writer who pinned warm-dark pins it again.
+  - **It reaches a tab live.** The settings watcher pushes `SETTINGS_DATA`
+    when the key changes, whoever changed it, so an open tab switches with
+    no reload. Each tab asks for it on mount (`useFullTabChrome`).
+  - **The stamp is on the frame root:** `data-pm-theme="follow"` or
+    `"warm-dark"` beside `data-pm-frame="fulltab"` on `#root`, outside any
+    component's markup, so the shell's and the Workshop's parity snapshots
+    are unchanged.
+  - **The same toggle in each tab's header** (`ThemeToggle`), writing the
+    same key. The shell names no tab; each tab passes its toggle among its
+    header actions.
+- **One ramp, two anchors.** `styles/fulltab/tokens.css` gains the
+  sidebar's structure: an anchor (`--pm-anchor`) and a warm hue
+  (`--pm-warm`), with every surface and hairline mixed from them by
+  `color-mix`. Warm-dark keeps today's exact values: its stops stay pinned
+  under the frame's own selector, so its pixels do not move. Follow mode
+  re-points the anchor to `--vscode-editor-background`, the text ladder to
+  the theme's foregrounds and the buttons (`--pm-primary*`, `--pm-btn*`) to
+  the theme's, and derives every surface from the anchor, as the sidebar's
+  follow block does. The two blocks are kept in step.
+  - **The coral accent stays the brand mark** in both modes: the tabs' own
+    accent controls (Send, the active tab, the rail's marks) keep reading
+    `--pm-accent`. Only the shared primary button (`--pm-primary`, which
+    `.settings-button` reads in both frames) follows the theme's button,
+    falling back to warm-dark's coral and dark ink.
+- **Literal colours become tokens.** Status colours, washes, hairlines and
+  shadows in the full-tab stylesheets read tokens that follow mode
+  re-points. A contrast test holds follow mode's text and primary-button
+  pairs against a light and a dark anchor.
+- **High contrast.** In follow mode on a high-contrast theme
+  (`body.vscode-high-contrast`, `body.vscode-high-contrast-light`), borders
+  read `--vscode-contrastBorder` and focus rings `--vscode-focusBorder`.
+- **What stays fixed.** The coral accent, and the identity palettes (the
+  Workshop's participant colours, the Lightbox's gravity orbits, ribbons and
+  status colours). Each identity palette is checked against a light and a
+  dark anchor, and given a light-theme variant where it fails. A variant is
+  scoped to follow mode on a light theme (VS Code's `body.vscode-light` and
+  `body.vscode-high-contrast-light`), so warm-dark and dark themes keep the
+  palette as it is.
+- **Out of scope.** The HTML transcript export keeps its own page palette:
+  its page layer supplies warm-dark's values for any token a mirrored
+  thread rule now reads. Drawings keep their paper card.
+
 ### D3. The board is a closed, ordered JSON document
 
 The renderer sees only a `LightboxBoard`, defined in a new message module

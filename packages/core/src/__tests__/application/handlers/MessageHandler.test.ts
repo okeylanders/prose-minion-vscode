@@ -796,6 +796,41 @@ describe('MessageHandler assembly', () => {
     expect(assembly.services.workshopConversationSettingsService.syncFromSettings).not.toHaveBeenCalled();
   });
 
+  it('pushes SETTINGS_DATA with the palette when proseMinion.ui.theme changes, so an open tab switches live (#80)', async () => {
+    const assembly = createTestAssembly();
+    const postMessage = jest.fn().mockResolvedValue(undefined);
+    const handler = createHandler(assembly, postMessage);
+    postMessage.mockClear();
+
+    handler.handleConfigurationChange(section => section === 'proseMinion' || section === 'proseMinion.ui.theme');
+    await flushQueuedWork();
+
+    const settingsData = postMessage.mock.calls
+      .map(([message]) => message)
+      .find((message) => message.type === MessageType.SETTINGS_DATA);
+    // The stub settings hold no theme, which reads as the default.
+    expect(settingsData?.payload.settings['ui.theme']).toBe('follow-vscode');
+    expect(settingsData?.payload.settings).not.toHaveProperty('ui.sidebarTheme');
+  });
+
+  it('pushes nothing back to the surface whose own toggle changed the palette (echo prevention, #80)', async () => {
+    const assembly = createTestAssembly();
+    const postMessage = jest.fn().mockResolvedValue(undefined);
+    const handler = createHandler(assembly, postMessage);
+    await handler.handleMessage({
+      type: MessageType.UPDATE_SETTING,
+      source: 'webview.workshop',
+      payload: { key: 'ui.theme', value: 'warm-dark' },
+      timestamp: 1
+    });
+    postMessage.mockClear();
+
+    handler.handleConfigurationChange(section => section === 'proseMinion' || section === 'proseMinion.ui.theme');
+    await flushQueuedWork();
+
+    expect(postMessage.mock.calls.map(([message]) => message.type)).not.toContain(MessageType.SETTINGS_DATA);
+  });
+
   it('posts a transient API-key warning clear after successful key-backed self-heal', async () => {
     const assembly = createTestAssembly();
     (assembly.services.secretsService.getApiKey as jest.Mock).mockResolvedValue('configured-key');

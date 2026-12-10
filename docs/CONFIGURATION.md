@@ -79,7 +79,7 @@ Model IDs are curated and verified against the live OpenRouter API. See the Mode
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
 | `proseMinion.ui.showTokenWidget` | boolean | `true` | Show session token usage widget in header |
-| `proseMinion.ui.sidebarTheme` | string | `follow-vscode` | Sidebar palette: `follow-vscode` (default) or a warm-dark option |
+| `proseMinion.ui.theme` | string | `follow-vscode` | Palette for the sidebar and the Workshop and Lightbox tabs: `follow-vscode` (default) or `warm-dark` |
 
 ---
 

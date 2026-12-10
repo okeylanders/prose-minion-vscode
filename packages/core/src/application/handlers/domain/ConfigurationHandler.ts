@@ -196,7 +196,7 @@ export class ConfigurationHandler {
         'claudeCacheTtl': coerceClaudeCacheTtl(this.settings.get<unknown>('proseMinion', 'claudeCacheTtl')),
         'applyContextWindowTrimming': this.settings.get<boolean>('proseMinion', 'applyContextWindowTrimming') ?? true,
         'ui.showTokenWidget': this.settings.get<boolean>('proseMinion', 'ui.showTokenWidget') ?? true,
-        'ui.sidebarTheme': this.settings.get<string>('proseMinion', 'ui.sidebarTheme') ?? 'follow-vscode',
+        'ui.theme': this.settings.get<string>('proseMinion', 'ui.theme') ?? 'follow-vscode',
         // Publishing standards
         'publishingStandards.preset': this.settings.get<string>('proseMinion', 'publishingStandards.preset') ?? 'none',
         'publishingStandards.pageSizeKey': this.settings.get<string>('proseMinion', 'publishingStandards.pageSizeKey') ?? '',

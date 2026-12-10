@@ -126,11 +126,11 @@
 | --- | --- | --- | --- |
 | proseMinion.ui.showTokenWidget | boolean | true | Show the session token usage widget in the header (tokens and optional cost). |
 
-## Setting ui sidebar theme
+## Setting ui theme
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.ui.sidebarTheme | string | "follow-vscode" | Sidebar palette: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from the header. |
+| proseMinion.ui.theme | string | "follow-vscode" | Palette for the sidebar and the Workshop and Lightbox tabs: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from each header. |
 
 ## Setting temperature
 

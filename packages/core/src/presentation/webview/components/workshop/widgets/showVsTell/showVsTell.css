@@ -76,13 +76,13 @@
 }
 [data-pm-surface="workshop"] .pm-ws-svt-banner-seed {
   color: var(--pm-accent-hi);
-  border: 1px solid rgba(224, 103, 58, 0.35);
+  border: 1px solid rgba(var(--pm-accent-rgb), 0.35);
   background: var(--pm-accent-soft);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-banner-clone {
   color: var(--pm-amber);
-  border: 1px solid rgba(226, 178, 74, 0.35);
-  background: rgba(226, 178, 74, 0.07);
+  border: 1px solid rgba(var(--pm-amber-rgb), 0.35);
+  background: rgba(var(--pm-amber-rgb), 0.07);
 }
 
 
@@ -190,13 +190,13 @@
   text-transform: none;
   font-style: normal;
   color: var(--pm-green);
-  border: 1px solid rgba(111, 201, 138, 0.35);
+  border: 1px solid rgba(var(--pm-green-rgb), 0.35);
   border-radius: var(--pm-r-pill);
   padding: 1px 7px;
 }
 [data-pm-surface="workshop"] .pm-ws-svt-src-pasted {
   color: var(--pm-amber);
-  border-color: rgba(226, 178, 74, 0.4);
+  border-color: rgba(var(--pm-amber-rgb), 0.4);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-use-selection {
   margin-left: auto;
@@ -304,8 +304,8 @@
   white-space: nowrap;
 }
 [data-pm-surface="workshop"] .pm-ws-svt-source-unavailable {
-  border-color: rgba(239, 125, 102, 0.42);
-  background: rgba(239, 125, 102, 0.07);
+  border-color: rgba(var(--pm-red-rgb), 0.42);
+  background: rgba(var(--pm-red-rgb), 0.07);
   color: var(--pm-red);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-source-empty {
@@ -382,7 +382,7 @@
 [data-pm-surface="workshop"] .pm-ws-svt-step-on,
 [data-pm-surface="workshop"] .pm-ws-svt-step[aria-checked="true"] {
   background: var(--pm-accent-soft);
-  border-color: rgba(224, 103, 58, 0.5);
+  border-color: rgba(var(--pm-accent-rgb), 0.5);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-step-on .pm-ws-svt-step-n {
   color: var(--pm-text);
@@ -486,8 +486,8 @@
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--pm-red);
-  border: 1px solid rgba(239, 125, 102, 0.4);
-  background: rgba(239, 125, 102, 0.08);
+  border: 1px solid rgba(var(--pm-red-rgb), 0.4);
+  background: rgba(var(--pm-red-rgb), 0.08);
   border-radius: 8px;
   padding: 7px 10px;
 }
@@ -548,7 +548,7 @@
 }
 [data-pm-surface="workshop"] .pm-ws-svt-card-selected {
   background: var(--pm-accent-soft);
-  border-color: rgba(224, 103, 58, 0.5);
+  border-color: rgba(var(--pm-accent-rgb), 0.5);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-card-conflict {
   border-style: dashed;
@@ -698,13 +698,13 @@
 }
 [data-pm-surface="workshop"] .pm-ws-svt-flag-risk {
   color: var(--pm-amber);
-  background: rgba(226, 178, 74, 0.09);
-  border: 1px solid rgba(226, 178, 74, 0.4);
+  background: rgba(var(--pm-amber-rgb), 0.09);
+  border: 1px solid rgba(var(--pm-amber-rgb), 0.4);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-flag-conflict {
   color: var(--pm-red);
-  border: 1px solid rgba(239, 125, 102, 0.42);
-  background: rgba(239, 125, 102, 0.07);
+  border: 1px solid rgba(var(--pm-red-rgb), 0.42);
+  background: rgba(var(--pm-red-rgb), 0.07);
 }
 [data-pm-surface="workshop"] .pm-ws-svt-card-foot {
   display: flex;
@@ -739,7 +739,7 @@
 }
 [data-pm-surface="workshop"] .pm-ws-svt-carry button[aria-pressed="true"] {
   color: var(--pm-accent-hi);
-  border-color: rgba(224, 103, 58, 0.45);
+  border-color: rgba(var(--pm-accent-rgb), 0.45);
   background: var(--pm-accent-soft);
 }
 /* ---- commit payload ---- */
@@ -970,7 +970,7 @@
   letter-spacing: 0.05em;
   text-transform: none;
   color: var(--pm-blue);
-  border: 1px solid rgba(90, 162, 240, 0.35);
+  border: 1px solid rgba(var(--pm-blue-rgb), 0.35);
   border-radius: var(--pm-r-pill);
   padding: 1px 7px;
 }
@@ -1000,7 +1000,7 @@
 [data-pm-surface="workshop"] .pm-ws-svt-ch[aria-pressed="true"],
 [data-pm-surface="workshop"] .pm-ws-svt-ch[aria-checked="true"] {
   background: var(--pm-accent-soft);
-  border-color: rgba(224, 103, 58, 0.5);
+  border-color: rgba(var(--pm-accent-rgb), 0.5);
   color: var(--pm-text);
 }
 /* Only the sheet-wide lock dims a chip (D4): a selected chip is never

@@ -7,12 +7,12 @@
 
 [data-pm-surface="workshop"] {
   --pm-part-persona: #a78bfa;
-  --pm-part-tool-use: #5aa2f0;
-  --pm-part-memory: #6fc98a;
-  --pm-part-todos: #e2b24a;
+  --pm-part-tool-use: var(--pm-blue);
+  --pm-part-memory: var(--pm-green);
+  --pm-part-todos: var(--pm-amber);
   --pm-part-room-notes: #4fc3c8;
-  --pm-part-excerpt-context: #ee7d49;
-  --pm-part-requested: #e0589e;
+  --pm-part-excerpt-context: var(--pm-accent-hi);
+  --pm-part-requested: var(--pm-pink);
   --pm-part-conversation: rgba(160, 160, 160, 0.45);
 }
 
@@ -56,12 +56,12 @@
 }
 
 .pm-context-breakdown-seg-persona { background: var(--pm-part-persona, #a78bfa); }
-.pm-context-breakdown-seg-tool-use { background: var(--pm-part-tool-use, #5aa2f0); }
-.pm-context-breakdown-seg-memory { background: var(--pm-part-memory, #6fc98a); }
-.pm-context-breakdown-seg-todos { background: var(--pm-part-todos, #e2b24a); }
+.pm-context-breakdown-seg-tool-use { background: var(--pm-part-tool-use, var(--pm-blue)); }
+.pm-context-breakdown-seg-memory { background: var(--pm-part-memory, var(--pm-green)); }
+.pm-context-breakdown-seg-todos { background: var(--pm-part-todos, var(--pm-amber)); }
 .pm-context-breakdown-seg-room-notes { background: var(--pm-part-room-notes, #4fc3c8); }
-.pm-context-breakdown-seg-excerpt-context { background: var(--pm-part-excerpt-context, #ee7d49); }
-.pm-context-breakdown-seg-requested { background: var(--pm-part-requested, #e0589e); }
+.pm-context-breakdown-seg-excerpt-context { background: var(--pm-part-excerpt-context, var(--pm-accent-hi)); }
+.pm-context-breakdown-seg-requested { background: var(--pm-part-requested, var(--pm-pink)); }
 .pm-context-breakdown-seg-conversation { background: var(--pm-part-conversation, rgba(160, 160, 160, 0.45)); }
 .pm-context-breakdown-seg-conversation .pm-context-breakdown-seg-label {
   color: var(--pm-text, var(--vscode-foreground));
@@ -70,7 +70,7 @@
 .pm-context-breakdown-note {
   margin: 6px 0 0;
   font-size: 11px;
-  color: var(--pm-amber, #e2b24a);
+  color: var(--pm-amber);
 }
 
 .pm-context-breakdown-note-dim {
@@ -142,7 +142,7 @@
 }
 
 .pm-context-breakdown-toggle:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder, #5aa2f0);
+  outline: 1px solid var(--vscode-focusBorder, var(--pm-blue));
   outline-offset: 1px;
 }
 
