@@ -11,16 +11,46 @@
   overflow-wrap: anywhere;
 }
 .pm-cad-source-line b { color: var(--pm-text); font-weight: 600; }
+/* The file Cadence reads, centered and drawn as a pill so it stands out; the
+   rest of the line ("· the whole file", the selection) stays quiet beside it
+   (2.19 design patches, item 2A). */
+.pm-cad-source-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  text-align: center;
+}
+.pm-cad-source-line .pm-cad-file-pill {
+  max-width: 100%;
+  padding: 2px 10px;
+  border: 1px solid var(--pm-primary-soft-border);
+  border-radius: var(--pm-r-pill);
+  background: var(--pm-primary-soft);
+  color: var(--pm-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pm-cad-source-rest { color: var(--pm-muted); }
 .pm-cad-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: var(--pm-muted); }
 
-/* The free measure and the Listen disclosure share the source they act on. */
+/* The free measure and the Listen disclosure share the source they act on.
+   Scansion Report joins them on one row when the panel is wide enough;
+   otherwise Measure and Listen share the first row and Scansion Report spans
+   the second, never a half-width orphan (2.19 design patches, item 2B). */
+.pm-cad-panel .pm-cad-source {
+  container: pm-cad-source / inline-size;
+}
 .pm-cad-panel .pm-cad-source-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
 }
 .pm-cad-source-actions > .btn {
+  flex: 1 1 calc(50% - 4px);
   min-width: 0;
   min-height: 36px;
   padding: 7px 8px;
@@ -29,6 +59,14 @@
 }
 .pm-cad-source-actions > .btn-secondary[aria-expanded="true"] {
   border-color: var(--pm-primary);
+}
+.pm-cad-source-actions > [data-cadence-scansion] { flex-basis: 100%; }
+/* 310px holds the three labels on one line each (about 111 + 56 + 121 px
+   with the gaps, measured by the 2.19 evidence harness); past it each button
+   keeps its own width and the row's spare room is shared. */
+@container pm-cad-source (min-width: 310px) {
+  .pm-cad-source-actions > .btn,
+  .pm-cad-source-actions > [data-cadence-scansion] { flex: 1 1 auto; }
 }
 .pm-cad-panel .pm-cad-estimate-panel {
   margin-top: 14px;
