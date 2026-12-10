@@ -1,6 +1,6 @@
 # Epic: Personas Read the Changelog (2.19, #79)
 
-**Status:** Started 2026-12-10. **Branch:** `epic/help-changelog`, cut from `release/v2.19.0`. **Reports to:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`).
+**Status:** Slices 0–3 merged into the epic 2026-12-10; release PR open. **Branch:** `epic/help-changelog`, cut from `release/v2.19.0`. **Reports to:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`).
 **Kickoff:** [v2.19.0-help-changelog-kickoff.md](../../releases/v2.19.0-help-changelog-kickoff.md) (what the release reviewer reviews against). **Spec:** [#79 note](../../features/feature-workshop-help-changelog/README.md).
 
 A writer asks a persona "What's new in this version?" or "When did Find in chat arrive?", and the persona answers from the shipped `CHANGELOG.md` through the existing `help.search` and `help.read` calls.
@@ -12,7 +12,7 @@ A writer asks a persona "What's new in this version?" or "When did Find in chat 
 | 0 | ADR addendum to ADR 2026-11-17 D21–D25 | `sprint/help-changelog-00-adr` | Merged: PR [#460](https://github.com/okeylanders/prose-minion-vscode/pull/460), `f7beffe` |
 | 1 | The reader: the changelog as its own part, sections per `###`, ranking | `sprint/help-changelog-01-reader` | Merged: PR [#461](https://github.com/okeylanders/prose-minion-vscode/pull/461), `eb91ee9` |
 | 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | Merged: PR [#462](https://github.com/okeylanders/prose-minion-vscode/pull/462), `6668e8b` |
-| 3 | Gates and help (sync test, vsce-release skill, `overview.md`, AGENTS.md) | `sprint/help-changelog-03-gates` | In progress |
+| 3 | Gates and help (sync test, vsce-release skill, `overview.md`, AGENTS.md) | `sprint/help-changelog-03-gates` | Merged: PR [#463](https://github.com/okeylanders/prose-minion-vscode/pull/463), `d47b8cd` (Astra's P3, a version written twice, fixed in `a77cc2e`) |
 
 ## Defaults taken
 
@@ -28,3 +28,4 @@ A writer asks a persona "What's new in this version?" or "When did Find in chat 
 | Slice 0 | A changelog that reads but holds no usable release | The changelog is unavailable, as if it did not read |
 | Slice 0 | When the newest release was refused | The header names the newest release that loaded, with its version; the sync test keeps the shipped file from reaching this |
 | Slice 0 | Ranking past ties | Unchanged: a changelog section that matches more terms still ranks above a reference section; only equal matches put the reference first |
+| PR #463 P3 | A release heading written twice for one version | The later one is refused and the first kept, so **Latest changes** never names outdated notes; the gate asserts one heading per version |
