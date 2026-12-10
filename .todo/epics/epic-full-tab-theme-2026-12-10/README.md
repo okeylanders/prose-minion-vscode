@@ -20,9 +20,9 @@ switch, default follow vscode".
 | # | Branch | What | PR | Merge |
 |---|--------|------|----|-------|
 | 0 | `sprint/full-tab-theme-00-adr` | ADR 2026-10-19 D2 addendum; this README | #454 | `5278e5e` |
-| 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | | |
-| 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | | |
-| 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | | |
+| 1 | `sprint/full-tab-theme-01-switch` | `proseMinion.ui.theme` (renamed, default follow), live in open tabs, the stamp, a toggle in each tab's header, help | #455 | `ad1f73a` |
+| 2 | `sprint/full-tab-theme-02-tokens` | The full-tab anchor-and-mix ramp, warm-dark unchanged, the follow block | #456 | `b038c33` |
+| 3 | `sprint/full-tab-theme-03-light` | Literal colours to tokens; identity palettes checked; contrast test | #457 | |
 | 4 | `sprint/full-tab-theme-04-contrast` | High contrast; screenshots; live pass | | |
 
 ## Defaults taken
