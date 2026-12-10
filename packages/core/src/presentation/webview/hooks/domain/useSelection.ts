@@ -30,6 +30,8 @@ export interface SelectionState extends SelectionPersistence {
   filePicker: ReturnType<typeof useAssistantExcerptFile>;
   dictionaryInjection: DictionaryInjection | null;
   findingSource: boolean;
+  /** The excerpt is a whole file chosen through Choose file, unedited. View state only: never persisted. */
+  excerptIsWholeFile: boolean;
   sourceChoices?: AssistantExcerptSourceResultMessage['payload'];
 }
 
@@ -78,6 +80,7 @@ export const useSelection = (): UseSelectionReturn => {
   const [findingSource, setFindingSource] = React.useState(false);
   const [sourceChoices, setSourceChoices] = React.useState<AssistantExcerptSourceResultMessage['payload']>();
   const [sourceFound, setSourceFound] = React.useState(!!persisted?.sourceFound && !!excerptSource);
+  const [excerptIsWholeFile, setExcerptIsWholeFile] = React.useState(false);
   const cancelHostSearch = React.useCallback(() => {
     if (searchId.current) {
       vscode.postMessage({type: MessageType.CANCEL_ASSISTANT_EXCERPT_SEARCH, source: 'webview.selection',
@@ -104,6 +107,7 @@ export const useSelection = (): UseSelectionReturn => {
 
   const adopt = React.useCallback((requestId: string, place: AssistantExcerptSource | undefined, outcome: 'applied' | 'chosen' | 'none') => {
     if (requestId !== searchId.current) { return; }
+    setExcerptIsWholeFile(false);
     setExcerptSource(place);
     setSourceFound(!!place);
     resetSearch(false);
@@ -134,6 +138,7 @@ export const useSelection = (): UseSelectionReturn => {
     setText(text);
     setExcerptSource(source);
     setSourceFound(false);
+    setExcerptIsWholeFile(true);
   });
   const { invalidateRead } = filePicker;
 
@@ -142,6 +147,7 @@ export const useSelection = (): UseSelectionReturn => {
     pending.current = undefined;
     setExcerptSource(undefined);
     setSourceFound(false);
+    setExcerptIsWholeFile(false);
     resetSearch();
   }, [resetSearch, invalidateRead]);
 
@@ -154,6 +160,7 @@ export const useSelection = (): UseSelectionReturn => {
     }
     if (!text.trim()) { clearExcerptSource(); }
     else if (text !== selectedText) {
+      setExcerptIsWholeFile(false);
       setExcerptSource(source => source?.startLine !== undefined && source.lineLayoutVerified !== false
         ? { ...source, lineLayoutVerified: false } : source);
     }
@@ -235,7 +242,7 @@ export const useSelection = (): UseSelectionReturn => {
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
   return {
-    filePicker, selectedText, excerptSource, sourceFound, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
+    filePicker, selectedText, excerptSource, sourceFound, excerptIsWholeFile, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
     handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
     handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
     persistedState: { selectedText, excerptSource, ...(sourceFound && { sourceFound }) }

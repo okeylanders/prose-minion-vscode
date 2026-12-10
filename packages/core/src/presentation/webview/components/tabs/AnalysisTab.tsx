@@ -14,6 +14,7 @@ import { Icon } from '../shared/Icon';
 import { ProjectResourcePickerModal } from '@components/fulltab/ProjectResourcePickerModal';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopLauncher } from './WorkshopLauncher';
+import { AssistantExcerptFileOverlay } from './AssistantExcerptFileOverlay';
 import type { RecentWorkshopSessions, UnsavedWorkshopSessions } from '../../hooks/domain/useWorkshopSessions';
 import { AllToolsModal } from './AllToolsModal';
 import { formatAnalysisAsMarkdown } from '../../utils/formatters';
@@ -55,6 +56,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
   onOwnSubmission
 }) => {
   const { selectedText: text, excerptSource, sourceChoices } = selection;
+  const wholeFileSource = selection.excerptIsWholeFile ? excerptSource : undefined;
   const picker = selection.filePicker;
   const closeFilePicker = picker?.close;
   const invalidateFileRead = picker?.invalidateRead;
@@ -314,7 +316,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             Excerpt For Assistance &amp; Analysis
           </label>
           <div className="input-header-actions">
-            <button type="button" className="btn btn-secondary choose-excerpt-file" aria-label="Choose a file for the excerpt"
+            <button type="button" className="btn btn-secondary choose-excerpt-file" aria-label="Choose file for the excerpt"
               title="Choose a file for the excerpt" onClick={() => picker.open()}>Choose file</button>
             <button
               className="icon-button"
@@ -335,7 +337,7 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
             onPick={picker.pick} onExplore={picker.explore} onClose={picker.close} />
         </div>}
         {picker?.notice && <p role="status" className="excerpt-meta">{picker.notice}</p>}
-        {excerptSource && (
+        {excerptSource && !wholeFileSource && (
           <div className="excerpt-meta assistant-excerpt-source">
             <span>Source: {excerptSource.displayPath}{excerptSource.startLine !== undefined && (
               excerptSource.endLine !== undefined && excerptSource.endLine !== excerptSource.startLine
@@ -360,13 +362,16 @@ export const AnalysisTab = React.memo<AnalysisTabProps>(({
           {sourceChoices.totalPlaces > sourceChoices.places.length && <p>and {sourceChoices.totalPlaces - sourceChoices.places.length} more</p>}
           <button type="button" onClick={() => selection.chooseFoundSource()}>None</button>
         </details>}
-        <textarea
-          className="w-full h-32 resize-none"
-          value={text}
-          onChange={e => selection.setSelectedText(e.target.value)}
-          onPaste={handleExcerptNativePaste}
-          placeholder="Select text in your editor or paste text here..."
-        />
+        <div className={`assistant-excerpt-box${wholeFileSource ? ' is-whole-file' : ''}`}>
+          <textarea
+            className="w-full h-32 resize-none"
+            value={text}
+            onChange={e => selection.setSelectedText(e.target.value)}
+            onPaste={handleExcerptNativePaste}
+            placeholder="Select text in your editor or paste text here..."
+          />
+          {wholeFileSource && <AssistantExcerptFileOverlay source={wholeFileSource} onClear={selection.clearExcerptSource} />}
+        </div>
         <WordCounter
           text={text}
           maxWords={2000}
