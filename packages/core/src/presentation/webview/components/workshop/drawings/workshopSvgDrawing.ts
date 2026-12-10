@@ -49,6 +49,9 @@ export function drawWorkshopSvg(source: string, maxBytes?: number): WorkshopSvgD
     KEEP_CONTENT: false,
     RETURN_DOM_FRAGMENT: true
   });
+  if (!fragment) {
+    return notDrawn('unreadable');
+  }
   const root = Array.from(fragment.children).find(
     (child) => child.localName === 'svg' && child.namespaceURI === SVG_NAMESPACE
   );
