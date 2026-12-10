@@ -176,3 +176,31 @@ body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"
   --pm-text-2-rgb:    74, 60, 47;
   --pm-hi-rgb:        0, 0, 0;
 }
+
+/* ---------- Follow, on a high-contrast theme (#80) ----------
+   A high-contrast theme draws structure with borders, not tints: surfaces
+   sit on the theme's own backdrop, every hairline is the theme's contrast
+   border, secondary text is the theme's foreground, and focus is the theme's
+   focus border, drawn over any ring a control brings. */
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] {
+  --pm-bg-grad-top: var(--pm-anchor);
+  --pm-surface:     var(--pm-anchor);
+  --pm-surface-2:   var(--pm-anchor);
+  --pm-surface-3:   var(--pm-anchor);
+  --pm-inset:       var(--pm-anchor);
+
+  --pm-border:      var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-soft: var(--vscode-contrastBorder, var(--vscode-foreground));
+  --pm-border-2:    var(--vscode-contrastBorder, var(--vscode-foreground));
+
+  --pm-text-2:      var(--vscode-foreground);
+  --pm-muted:       var(--vscode-foreground);
+  --pm-focus:       var(--vscode-focusBorder, var(--vscode-contrastActiveBorder, var(--vscode-foreground)));
+}
+body.vscode-high-contrast [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible,
+body.vscode-high-contrast-light [data-pm-frame="fulltab"][data-pm-theme="follow"] :focus-visible {
+  outline: 1px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+

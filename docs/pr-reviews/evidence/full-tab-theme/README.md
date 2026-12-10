@@ -47,3 +47,17 @@ Lightbox board is `../lightbox-slice-5a2-visual/states/boards.json`'s
 - `warm-dark-parity.json` regenerated: slice 3 against slice 1, **0
   computed-colour differences** on every element at both widths (pixels are
   reported only; the base bundle against itself differs as much).
+
+## Slice 4: high contrast and the full set
+
+- `final-{workshop,lightbox}-{warm-dark,dark,light,hc-dark,hc-light}-{1240,760}.png`:
+  every palette the setting can show, at both widths: warm-dark pinned, and
+  follow on Dark Modern, Light Modern, High Contrast and High Contrast
+  Light. `final-facts.json`: 20 captures, no page errors, no sideways
+  scroll; the stamp is `warm-dark` or `follow` as set.
+- On high contrast, surfaces sit on the theme's backdrop and every hairline
+  is `--vscode-contrastBorder` (cyan on High Contrast, navy on High Contrast
+  Light).
+- `final-*-hc-*-1240-focus.png`: keyboard focus on the header's palette
+  toggle: a 1px outline in `--vscode-focusBorder` (orange `#f38518`, blue
+  `#006bbd`; `final-facts.json`'s `focusOutline`).

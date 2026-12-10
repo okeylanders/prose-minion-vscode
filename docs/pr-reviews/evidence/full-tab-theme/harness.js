@@ -148,6 +148,19 @@ const TOKENS = ['--pm-bg', '--pm-surface', '--pm-surface-2', '--pm-inset', '--pm
             horizontalScroll: document.documentElement.scrollWidth > window.innerWidth
           };
         }, TOKENS);
+        if (theme.startsWith('hc-') && width === widths[0]) {
+          // Keyboard focus on the header's palette toggle: the theme's focus border.
+          await tab.keyboard.press('Tab');
+          await tab.focus('.pm-ws-header-actions [role="switch"]');
+          await tab.waitForTimeout(150);
+          const header = await tab.$('.pm-ws-header');
+          await header.screenshot({ path: path.join(outDir, shot.replace(/\.png$/, '-focus.png')) });
+          facts[shot].focusOutline = await tab.evaluate(() => {
+            const el = document.activeElement;
+            const cs = getComputedStyle(el);
+            return { focusVisible: el.matches(':focus-visible'), outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}` };
+          });
+        }
         facts[shot].errors = errors;
         if (process.env.PM_DUMP_STYLES) {
           const dump = await tab.evaluate((props) => {
