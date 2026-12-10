@@ -1,6 +1,12 @@
 # A persona can start Proofread and Craft Flags on a file
 
-**Status:** New idea (Okey, 2026-12-10). Filed with leans P1–P11 and questions Q1–Q4. Not bundled.
+**Status:** **Decided** (Okey, 2026-12-10: "yes on #82's leans, all four"). P1–P11 stand, and Q1–Q4 are settled as leaned:
+- **Q1:** flag only; no Fix on the card.
+- **Q2:** both cards show an approximate price, so Proofread gains an estimate.
+- **Q3:** the whole file by default, with the excerpt's lines as the alternative.
+- **Q4:** a line on the writer's next message, not a reply of its own.
+
+Not bundled yet.
 **Priority:** Medium
 **Size:** Medium. It needs a short ADR addendum to [ADR 2026-10-21](../../../docs/adr/2026-10-21-draft-edit-engine-and-document-write-back.md) (Draft Edit) and [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) (Workshop Persona Tools). The parts are one reply trailer, one card, one port into Draft Edit's runs, and a grammar file with its sync test. No new engine.
 **Index row:** 82
@@ -76,7 +82,7 @@ So the persona can already read flags. What's missing is the start, and the star
 
 **P11. Text and logs.** The trailer's grammar is a new `workshop-personas/draft-edit-run-capability.md`, held to the codec by a sync test, with every taught form decoding as written. Trailer outcomes gain a `draftEditRun` side with typed drop reasons. The help reference gets a section saying how to ask a persona to run them. Logs carry the pass, ids, counts and outcomes, never a path, a quote or a flag's text.
 
-## Questions for Okey
+## Questions for Okey (all settled 2026-12-10, as leaned)
 
 - **Q1. Fix too?** Lean: no. The persona asks for Proofread and Flag or Craft Flags, and fixing stays with the writer's quick fixes and command. Or should the card also offer Proofread and Fix, which opens Refactor Preview (or applies at once, per your setting)?
 - **Q2. A price for Proofread?** Proofread's command shows words and requests, not a price. Lean: the card shows an approximate price for both passes, which means adding an estimate to Proofread. Or keep Proofread's card to words and requests, as its command does?
