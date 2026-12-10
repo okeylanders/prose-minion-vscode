@@ -453,6 +453,16 @@
   border-color: color-mix(in srgb, var(--pm-green) 35%, transparent);
   background: color-mix(in srgb, var(--pm-green) 8%, transparent);
 }
+/* The excerpt's heading row: its pills wrap under the eyebrow on a narrow
+   rail, and the Open conversation pill clears the dashed well below it
+   (2.19 design patches, item 5). */
+[data-pm-surface="workshop"] .pm-ws-excerpt-head {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+[data-pm-surface="workshop"] .pm-ws-excerpt-head + .pm-ws-no-excerpt {
+  margin-top: 12px;
+}
 [data-pm-surface="workshop"] .pm-ws-no-excerpt {
   border: 1px dashed var(--pm-border-2);
   border-radius: 11px;
