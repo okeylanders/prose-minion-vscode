@@ -11,7 +11,7 @@ export function workshopHelpReadCall(sections: readonly string[]): string {
     sections.map(id => `<section>${id}</section>`).join('') + '</prose-minion-tool-call>';
 }
 
-/** `header` is `workshopHelpHeader`'s line, the same for a search and a read. */
+/** `header` is `workshopHelpHeader`'s line and the changelog's line (C5), the same for a search and a read. */
 export function renderWorkshopHelpSearch(
   request: Extract<WorkshopHelpRequest, { capability: 'help.search' }>,
   header: string,

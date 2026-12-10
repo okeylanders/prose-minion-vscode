@@ -1,5 +1,6 @@
 import type { WorkshopHelpRequest } from '@shared/types/workshopCapabilities';
 import { WORKSHOP_QUERY_TERMS } from '@/application/services/workshop/WorkshopTextSearch';
+import type { WorkshopHelpChangelogState } from '@/application/services/workshop/help/WorkshopHelpReference';
 
 /**
  * Every help result's first line: the version the reference describes and,
@@ -11,6 +12,25 @@ export function workshopHelpHeader(referenceVersion: string, installedVersion: s
   return referenceVersion === installedVersion
     ? header
     : `${header} The installed version is ${installedVersion}; these versions differ, so features or controls may not match.`;
+}
+
+/**
+ * A result's second line (ADR 2026-11-17, addendum 2026-12-10, C5): the newest release's
+ * section ids, so "what's new" is one read away. The caveat, like the reference's, says only
+ * that the versions differ. A host with no changelog gets no line.
+ */
+export function workshopHelpChangelogLine(changelog: WorkshopHelpChangelogState, installedVersion: string): string | undefined {
+  switch (changelog.kind) {
+    case 'none':
+      return undefined;
+    case 'unavailable':
+      return 'The changelog could not be read.';
+    case 'loaded': {
+      const { version, sectionIds } = changelog.latest;
+      const line = `Latest changes, version ${version}: ${sectionIds.join(', ')}.`;
+      return version === installedVersion ? line : `${line} The installed version is ${installedVersion}; these versions differ.`;
+    }
+  }
 }
 
 /**
