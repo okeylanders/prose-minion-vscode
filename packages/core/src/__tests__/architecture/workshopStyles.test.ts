@@ -62,6 +62,8 @@ const ENTRY_STYLE_IMPORTS = [
   './styles/settingsSupport.css',
   './styles/contextPathsSuggestion.css',
   './styles/passageSearch.css',
+  // The shared loading state (2.19 design patches, item 4): drawn in the sidebar and the full tabs.
+  './styles/loadingState.css',
   './index.css'
 ] as const;
 
