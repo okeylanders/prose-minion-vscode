@@ -1,0 +1,29 @@
+# Epic: Personas Read the Changelog (2.19, #79)
+
+**Status:** Started 2026-12-10. **Branch:** `epic/help-changelog`, cut from `release/v2.19.0`. **Reports to:** Ada (`session_01UrwcesdFro8eFoEfYjoV9i`).
+**Kickoff:** [v2.19.0-help-changelog-kickoff.md](../../releases/v2.19.0-help-changelog-kickoff.md) (what the release reviewer reviews against). **Spec:** [#79 note](../../features/feature-workshop-help-changelog/README.md).
+
+A writer asks a persona "What's new in this version?" or "When did Find in chat arrive?", and the persona answers from the shipped `CHANGELOG.md` through the existing `help.search` and `help.read` calls.
+
+## Slices
+
+| # | Slice | Branch | State |
+|---|---|---|---|
+| 0 | ADR addendum to ADR 2026-11-17 D21–D25 | `sprint/help-changelog-00-adr` | PR open |
+| 1 | The reader: the changelog as its own part, sections per `###`, ranking | `sprint/help-changelog-01-reader` | Not started |
+| 2 | The grammar and the route (`help-capability.md`, the header line) | `sprint/help-changelog-02-grammar` | Not started |
+| 3 | Gates and help (sync test, vsce-release skill, `overview.md`, AGENTS.md) | `sprint/help-changelog-03-gates` | Not started |
+
+## Defaults taken
+
+| Where | Open point | Default |
+|---|---|---|
+| Kickoff Q1 | How a persona reaches "what's new" | The lean: a second header line on every help result names the newest release's section ids. It costs one short line (about 120 characters for 2.18.0's three parts), so no fallback was needed; no reserved alias |
+| Kickoff Q2 | How many releases | Every release in the file |
+| Kickoff Q3 | A changelog whose newest release is not the installed version | A caveat on the header line, never a refusal; the mismatch is logged once, versions only |
+| Slice 0 | A changelog section's heading | `2.18.0: Added`, so every section's own heading still finds it first (D22's test); the body opens with "Prose Minion 2.18.0, released 2026-12-09." so a "when did…" search can name the release |
+| Slice 0 | Notes under a release but before its first `###` | The release is refused (logged, counted), like an oversized part; the sync test holds the shipped file to zero refused releases |
+| Slice 0 | A `##` heading that is not a release (`## Support & Feedback`) | Ends the release before it and is not read |
+| Slice 0 | A changelog that reads but holds no usable release | The changelog is unavailable, as if it did not read |
+| Slice 0 | When the newest release was refused | The header names the newest release that loaded, with its version; the sync test keeps the shipped file from reaching this |
+| Slice 0 | Ranking past ties | Unchanged: a changelog section that matches more terms still ranks above a reference section; only equal matches put the reference first |
