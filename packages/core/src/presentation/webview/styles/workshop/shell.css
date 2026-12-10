@@ -3145,6 +3145,10 @@
 [data-pm-surface="workshop"] .pm-ws-tools-modal.pm-ws-behavior-modal {
   display: flex;
   flex-direction: column;
+  /* One height for every tab, the dialog's own cap, so a short tab (Advanced)
+     doesn't shrink the sheet and the tabs and footer stay put; each tab's
+     body scrolls in the room left (2.19 design patches, item 7). */
+  height: min(760px, 92vh);
   padding: 0;
   overflow: hidden;
 }
@@ -3319,6 +3323,13 @@
 }
 [data-pm-surface="workshop"] .pm-ws-profile-body {
   padding-top: 18px;
+}
+/* Advanced's rows stand apart, as the other tabs' cards do (item 7). */
+[data-pm-surface="workshop"] .pm-ws-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
 }
 [data-pm-surface="workshop"] .pm-ws-profile-share-row {
   display: flex;
