@@ -525,6 +525,7 @@
             "openai/gpt-6.2-sol-pro",
             "openai/gpt-6.2-astra",
             "openai/gpt-6.2-astra-pro",
+            "openai/gpt-6.3-astra",
             "openai/gpt-oss-120b:nitro",
             "upstage/solar-mini4",
             "google/gemini-3.1-pro-preview",

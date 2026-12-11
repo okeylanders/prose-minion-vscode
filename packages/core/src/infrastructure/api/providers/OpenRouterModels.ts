@@ -252,6 +252,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     description: 'Astra served in Pro reasoning mode. May use substantially more output tokens at the same token rates.'
   },
   {
+    id: 'openai/gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    family: 'GPT-6.3',
+    description: 'Flagship GPT-6.3 model with 1.05M context for complex category matching.'
+  },
+  {
     id: 'openai/gpt-oss-120b:nitro',
     name: 'GPT-OSS 120B Nitro',
     family: 'GPT-OSS',
@@ -1170,6 +1176,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     name: 'GPT-6.2 Astra Pro',
     family: 'GPT-6.2',
     description: 'Astra served in Pro reasoning mode. May use substantially more output tokens at the same token rates.'
+  },
+  {
+    id: 'openai/gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    family: 'GPT-6.3',
+    description: 'Flagship GPT-6.3 model with 1.05M context for complex long-context analysis and editorial work.'
   },
   {
     id: 'openai/gpt-chat-latest',

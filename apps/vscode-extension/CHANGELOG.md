@@ -4,6 +4,10 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ## [Unreleased]
 
+### Added
+
+- **GPT-6.3 Astra** joins the shared model pickers and Category Search as an opt-in choice.
+
 ## [2.18.0] - 2026-12-09
 
 ### Added

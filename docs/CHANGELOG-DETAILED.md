@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Model catalog
+
+- Added `openai/gpt-6.3-astra` to the shared model catalog and the Category Search setting. OpenRouter lists a 1.05M-token context window, up to 128K output tokens, tool calling and structured outputs. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints)
+
 ## [2.18.0] - 2026-12-09 — Cadence, persona measures, session summaries and the saved-item screen
 
 ### Overview

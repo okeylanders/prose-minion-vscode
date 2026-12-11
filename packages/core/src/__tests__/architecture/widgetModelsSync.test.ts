@@ -10,6 +10,7 @@ const EXPECTED_SHARED_MODEL_IDS = [
   'openai/gpt-6.2-sol-pro',
   'openai/gpt-6.2-astra',
   'openai/gpt-6.2-astra-pro',
+  'openai/gpt-6.3-astra',
   'inclusionai/ling-3.2-flash:free',
   'google/gemini-4-hydrogen',
   'tencent/hy4-flash',
