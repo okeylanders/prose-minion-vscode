@@ -6,7 +6,7 @@
 - **Q3:** the whole file by default, with the excerpt's lines as the alternative.
 - **Q4:** a line on the writer's next message, not a reply of its own.
 
-Not bundled yet.
+**In 2.20** (Okey, 2026-12-11: "put 82, 83 and 84 in 2.20").
 
 **Priority:** Medium
 **Size:** Medium. It needs a short ADR addendum to [ADR 2026-10-21](../../../docs/adr/2026-10-21-draft-edit-engine-and-document-write-back.md) (Draft Edit) and [ADR 2026-11-19](../../../docs/adr/2026-11-19-workshop-persona-tools.md) (Workshop Persona Tools). The parts are one reply trailer, one card, one port into Draft Edit's runs, and a grammar file with its sync test. No new engine.

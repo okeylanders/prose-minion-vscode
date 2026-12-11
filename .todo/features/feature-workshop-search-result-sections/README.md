@@ -4,7 +4,7 @@
 - **Q1:** `measure.search` defaults to `summary` and `files`, with `context` and `clusters` on request.
 - **Q2:** Category Search keeps today's default (`summary` and `context`), with `files` on request.
 
-Not bundled yet.
+**In 2.20** (Okey, 2026-12-11: "put 82, 83 and 84 in 2.20").
 
 **Priority:** Medium
 **Size:** Small to medium. It needs an addendum to [ADR 2026-11-30](../../../docs/adr/2026-11-30-workshop-persona-measures.md) (Persona Measures) and to the Category Search addendum of [ADR 2026-11-20](../../../docs/adr/2026-11-20-passage-search.md). The work is one codec field shared by two operations, row ordering, two prompt files and their sync tests.

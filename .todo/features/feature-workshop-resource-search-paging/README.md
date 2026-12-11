@@ -1,6 +1,6 @@
 # A persona's project search pages past its first 20 matches
 
-**Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). Q1 is settled: the persona's `resource.search` only, so the sidebar's Search tab is out of scope. R1–R6 stand. Not bundled yet.
+**Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). Q1 is settled: the persona's `resource.search` only, so the sidebar's Search tab is out of scope. R1–R6 stand. **In 2.20** (Okey, 2026-12-11: "put 82, 83 and 84 in 2.20").
 **Priority:** Medium
 **Size:** Small. It needs a short amendment for the resource family: one optional field, a total count, a hint that decodes, and the sync test.
 **Index row:** 84
