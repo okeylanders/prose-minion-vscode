@@ -1,7 +1,7 @@
 # Feature #77: A Persona Can Ask `resource.read` for Line Numbers
 
 **Date Identified:** 2026-12-08
-**Status:** Idea, filed with leans (N1–N8). Not decided, not scheduled. Small to medium; an amendment to [ADR 2026-11-14](../../../docs/adr/2026-11-14-everyday-conveniences.md) D1–D8 (File Reads), no new ADR.
+**Status:** **Decided, in 2.20** (Okey, 2026-12-11: "add 77 with your leans, plus 81 and the bugs"). N1–N8 stand as written. Small to medium; an amendment to [ADR 2026-11-14](../../../docs/adr/2026-11-14-everyday-conveniences.md) D1–D8 (File Reads), no new ADR.
 **Priority:** Medium
 **Origin:** Okey, 2026-12-08, with a screenshot of Jill's reply after reading `Drafts/chapter-6.11.md` in full: "Okay, 6.11 is read in full, all 323 lines. The read doesn't number lines, so I'm matching the to-do's 11, 105 and 291 by order…". Okey: "can we add an argument to the read tool so that line numbers can be flagged for turn on and the model can see line numbers".
 
@@ -18,7 +18,7 @@ A persona often has to match a line number: from a to-do, a Problem (`problems.r
 - **Every continuation is a complete one-path call that decodes as written** (`resourceReadPromptSync.test.ts`), and the native tool-call translator maps fields through `WORKSHOP_NATIVE_CALL_FIELDS`.
 - **Manifest rows carry each file's line range and fingerprint** (`deliveredSources`), and the writer's Read in reader shows what was read.
 
-## Leans (Ada's, for Okey to decide)
+## Leans (decided 2026-12-11, as written)
 
 | # | Question | Lean |
 |---|---|---|
@@ -38,7 +38,7 @@ A persona often has to match a line number: from a to-do, a Problem (`problems.r
 
 ## Open questions
 
-1. **Which release?** **Lean: the 2.19 round,** with #72 and #75. It's a codec field, a renderer prefix, the fit's measure and a prompt line, plus tests.
+1. **Which release?** **Settled: 2.20** (Okey, 2026-12-11), with #84, which changes `resource.search` in the same family. (The lean had been the 2.19 round.) It's a codec field, a renderer prefix, the fit's measure and a prompt line, plus tests.
 
 ## Completion criteria
 

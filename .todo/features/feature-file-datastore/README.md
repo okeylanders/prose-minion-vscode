@@ -7,7 +7,7 @@
 - **Q4:** a persona's lookups go into the dictionary history, marked as from the Workshop.
 - **Q5:** the name is "saved reports" (`reports.*`, the "Saved reports" list).
 
-Not bundled yet; it needs an ADR first.
+**In 2.20** (Okey, 2026-12-11: "add 77 with your leans, plus 81 and the bugs"). It needs an ADR first; the batch card reuses the run card #82 builds in the same release.
 
 **Priority:** Medium
 **Size:** Large as a whole, so it needs an ADR first. It splits into four slices, and slices 1 and 2 alone are medium-sized and useful (see **Slices**).
