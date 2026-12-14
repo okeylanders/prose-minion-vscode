@@ -36,6 +36,16 @@ describe('WorkshopNoticeModal', () => {
     expect(prev.disabled).toBe(true);
   });
 
+  it('warns about 2.17 compatibility and the whole-folder backup before the first Next', () => {
+    renderModal();
+    const warning = screen.getByText(/Back up your sessions before you continue/).parentElement;
+    expect(warning?.textContent).toContain('prose-minion/sessions/');
+    expect(warning?.textContent).toContain('assets/');
+    expect(warning?.textContent).toContain('unreadable in 2.17');
+    fireEvent.click(screen.getByRole('button', { name: 'Next notice' }));
+    expect(screen.queryByText(/Back up your sessions before you continue/)).toBeNull();
+  });
+
   /* ADR 2026-09-30, Sprint 03 kickoff decision 5: the release's new pages lead. */
 
   /* 2.19.0's pages lead, ahead of 2.18.0's (2.18.0 shipped inside 2.19.0). */

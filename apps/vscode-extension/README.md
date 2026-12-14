@@ -26,6 +26,10 @@
 
 ## What's new in v2.19.0 — Images in the Workshop, tabs that follow your theme, and drawings
 
+> **Before updating from 2.17, back up your Workshop sessions.** Close VS Code and copy each project’s entire `prose-minion/sessions/` folder, including any `assets/` folder, to a safe location. Update every installation that opens those sessions.
+>
+> Workshop rebuilds search indexes (`*.summary.json`) without changing the conversations. Saving topics, images or suggested messages can make a session unreadable in 2.17. If you go back, keep newer work separately and restore the pre-upgrade copy with VS Code closed. Open newer work in 2.19 or later.
+
 **Updating from v2.17.0?** v2.18.0 was not published on its own; it ships inside v2.19.0. Read [what's new in v2.18.0](#whats-new-in-v2180--cadence-persona-measures-and-a-workshop-that-keeps-track) below as well.
 
 ### Show a persona a picture
