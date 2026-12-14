@@ -6,6 +6,8 @@ For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://g
 
 ### Updating from 2.17.0
 
+- **Before updating, close VS Code and copy the entire `prose-minion/sessions/` folder**, including any `assets/` folder. Update every installation that shares sessions. Rebuilding the search indexes leaves conversations intact. Saving topics, images or suggested messages can make a session unreadable in 2.17. To go back, preserve newer work separately and restore the pre-upgrade copy with VS Code closed.
+
 - **2.18.0 was not published on its own.** It ships inside 2.19.0, so if you are updating from 2.17.0, read the 2.18.0 notes below too: Cadence and the Scansion Report, personas that measure your prose, session names and summaries, the To-dos and Reactions screen, request warnings with **Try again**, **Find in chat**, and more.
 - The Workshop startup tour opens again after this update, with the 2.19.0 pages first, then 2.18.0's.
 

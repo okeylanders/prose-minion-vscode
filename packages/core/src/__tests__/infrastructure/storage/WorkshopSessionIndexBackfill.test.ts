@@ -92,6 +92,54 @@ describe('an index names the bytes it describes (B2)', () => {
 });
 
 describe('the backfill (B3–B5)', () => {
+  it.each(['fresh', 'unreadable'] as const)('finishes a directory of 6,001 %s sessions without cycling through earlier batches', async kind => {
+    const bytes = encoder.encode('session');
+    const sha256 = sha(bytes);
+    const files = Array.from({ length: 6_001 }, (_, i) => ({
+      fileName: `${i}.json`, size: bytes.length, mtime: 1, state: 'fresh' as const, sha256
+    }));
+    const read = jest.fn(async () => kind === 'fresh'
+      ? { kind: 'read' as const, bytes, size: bytes.length, mtime: 1 }
+      : { kind: 'unreadable' as const });
+    const filesPerRun = 1_000;
+    const runner = new WorkshopSessionIndexBackfill({
+      folder: () => DIRECTORY, files: async () => files, read, stat: jest.fn(), rebuild: jest.fn()
+    }, recallLog(), { ...WORKSHOP_SESSION_INDEX_BACKFILL_LIMITS, filesPerRun });
+    try {
+      for (let batch = 0; batch < Math.ceil(files.length / filesPerRun); batch++) {
+        await runner.runOnce();
+      }
+      expect(runner.status()).toEqual({ pending: false, unindexable: kind === 'fresh' ? 0 : files.length });
+      await runner.runOnce();
+      expect(read).toHaveBeenCalledTimes(files.length);
+    } finally {
+      await runner.shutDown();
+    }
+  });
+
+  it('forgets a terminal revision when its file disappears or the workspace changes', async () => {
+    const { legacy, store, log } = folder();
+    await legacy('alice');
+    const port = store.indexBackfillPort();
+    const files = await port.files();
+    let listed = files;
+    let directory = DIRECTORY;
+    const read = jest.fn(async () => ({ kind: 'unreadable' as const }));
+    const runner = new WorkshopSessionIndexBackfill({
+      ...port, folder: () => directory, files: async () => listed, read
+    }, log);
+    await runner.runOnce();
+    listed = [];
+    await runner.runOnce();
+    expect(runner.status().unindexable).toBe(0);
+    listed = files;
+    await runner.runOnce();
+    expect(read).toHaveBeenCalledTimes(2);
+    directory = '/another/project';
+    await runner.runOnce();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it('indexes missing, unreadable and stale first, newest name first, then upgrades unverified ones, within its budget', async () => {
     const { fs, legacy, replace, indexPath, indexOf, backfill } = folder();
     const fresh = await legacy('z', 'fresh');
@@ -104,7 +152,8 @@ describe('the backfill (B3–B5)', () => {
     replace(stale.file, text => text.replace('"Alice d"', '"Alice d, after a sync"'));
     const reads = jest.spyOn(fs, 'readFile');
 
-    await backfill({ filesPerRun: 2 }).runOnce();
+    const runner = backfill({ filesPerRun: 2 });
+    await runner.runOnce();
     const sessionReads = reads.mock.calls.map(([file]) => String(file)).filter(file => !file.endsWith('.summary.json'));
     // The stale save (newest name) and the corrupt index come first; the missing one waits for the next run.
     expect(sessionReads).toEqual([stale.file, corrupt.file]);
@@ -112,11 +161,12 @@ describe('the backfill (B3–B5)', () => {
     expect(indexOf(stale.fileName)?.title).toBe('Alice d, after a sync');
     expect(indexOf(missing.fileName)).toBeUndefined();
 
-    await backfill({ filesPerRun: 2 }).runOnce();
+    await runner.runOnce();
     expect(indexOf(missing.fileName)?.source).toBeDefined();
     expect(indexOf(unverified.fileName)?.source).toBeDefined();
     // The legacy-overflow note's third test: in a mixed folder only what needs an index gets one.
-    await backfill().runOnce();
+    await runner.runOnce();
+    await runner.shutDown();
     expect(fs.files.get(indexPath(fresh.fileName))).toBe(freshIndex);
   });
 
@@ -221,6 +271,7 @@ describe('the backfill (B3–B5)', () => {
     await runner.runOnce();
     expect(indexOf(row.fileName)?.title).toBe('Alice, synced in mid-read');
     expect(indexOf(row.fileName)?.source?.bytes).toBe(fs.files.get(row.file)!.byteLength);
+    await runner.shutDown();
   });
 
   it('catches a same-length replacement in its verification pass, once per window', async () => {

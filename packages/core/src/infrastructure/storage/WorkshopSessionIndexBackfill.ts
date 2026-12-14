@@ -34,7 +34,6 @@ export interface WorkshopSessionIndexBackfillLimits {
   readonly pauseMs: number;
   readonly filesPerRun: number;
   readonly bytesPerRun: number;
-  readonly rememberedRevisions: number;
 }
 
 export const WORKSHOP_SESSION_INDEX_BACKFILL_LIMITS: WorkshopSessionIndexBackfillLimits = Object.freeze({
@@ -43,9 +42,7 @@ export const WORKSHOP_SESSION_INDEX_BACKFILL_LIMITS: WorkshopSessionIndexBackfil
   /** Between runs while work is left. */
   pauseMs: 5_000,
   filesPerRun: 25,
-  bytesPerRun: 32 * 1024 * 1024,
-  /** Revisions remembered as verified or unindexable this window. */
-  rememberedRevisions: 5_000
+  bytesPerRun: 32 * 1024 * 1024
 });
 
 /** What an index is, against its session file (B2). */
@@ -92,10 +89,9 @@ export class WorkshopSessionIndexBackfill {
   private timer: Timer | undefined;
   private running: Promise<void> | undefined;
   private readonly abort = new AbortController();
-  /** Revisions that could not be indexed: terminal until the file changes. */
-  private readonly unindexable = new Set<string>();
-  /** Revisions whose digest this window has checked. */
-  private readonly verified = new Set<string>();
+  private activeFolder: string | undefined;
+  /** Evicting a still-listed revision would put it back in the queue on every pass. */
+  private readonly outcomes = new Map<string, 'verified' | 'unindexable'>();
   private current: WorkshopSessionIndexStatus = { pending: false, unindexable: 0 };
   private ranOnce = false;
   private askedAgain = false;
@@ -159,6 +155,10 @@ export class WorkshopSessionIndexBackfill {
   private async run(): Promise<void> {
     const started = Date.now();
     const folder = this.port.folder();
+    if (folder !== this.activeFolder) {
+      this.outcomes.clear();
+      this.activeFolder = folder;
+    }
     if (!folder) { this.current = { pending: false, unindexable: 0 }; return; }
     const holds = () => !this.abort.signal.aborted && this.port.folder() === folder;
     let files: readonly WorkshopSessionIndexFile[];
@@ -170,19 +170,24 @@ export class WorkshopSessionIndexBackfill {
       return;
     }
     const revision = (file: { fileName: string; size: number; mtime: number }) => `${file.fileName}\u0000${file.size}\u0000${file.mtime}`;
+    // Keep only revisions in this listing. Removed and superseded files cost nothing next time.
+    const listed = new Set(files.map(revision));
+    for (const key of this.outcomes.keys()) {
+      if (!listed.has(key)) { this.outcomes.delete(key); }
+    }
     const needsIndex = files.filter((file) => file.state === 'missing' || file.state === 'unreadable' || file.state === 'stale');
     const work = [
       ...needsIndex,
       ...files.filter((file) => file.state === 'unverified'),
-      ...files.filter((file) => file.state === 'fresh' && !this.verified.has(revision(file)))
-    ].filter((file) => !this.unindexable.has(revision(file)));
+      ...files.filter((file) => file.state === 'fresh' && !this.outcomes.has(revision(file)))
+    ].filter((file) => this.outcomes.get(revision(file)) !== 'unindexable');
     const counts = { written: 0, verified: 0, changed: 0, unindexable: 0, gone: 0, failed: 0 };
     const failures = new Set<string>();
     let writeFailed = false;
     let done = 0;
     let bytesRead = 0;
     const failed = (file: WorkshopSessionIndexFile, step: 'read' | 'stat' | 'write', error: unknown) => {
-      this.remember(this.unindexable, revision(file));
+      this.outcomes.set(revision(file), 'unindexable');
       counts.failed += 1;
       failures.add(`${step}:${errorKind(error)}`);
     };
@@ -199,11 +204,11 @@ export class WorkshopSessionIndexBackfill {
       }
       if (!holds()) { break; }
       if (read.kind === 'gone') { counts.gone += 1; continue; }
-      if (read.kind === 'unreadable') { this.remember(this.unindexable, revision(file)); counts.unindexable += 1; continue; }
+      if (read.kind === 'unreadable') { this.outcomes.set(revision(file), 'unindexable'); counts.unindexable += 1; continue; }
       bytesRead += read.bytes.byteLength;
       const read_ = { fileName: file.fileName, size: read.size, mtime: read.mtime };
       if (file.state === 'fresh' && file.sha256 === createHash('sha256').update(read.bytes).digest('hex')) {
-        this.remember(this.verified, revision(read_));
+        this.outcomes.set(revision(read_), 'verified');
         counts.verified += 1;
         continue;
       }
@@ -226,16 +231,16 @@ export class WorkshopSessionIndexBackfill {
         continue;
       }
       if (rebuilt === 'undecodable') {
-        this.remember(this.unindexable, revision(file));
+        this.outcomes.set(revision(file), 'unindexable');
         counts.unindexable += 1;
         continue;
       }
-      this.remember(this.verified, revision(read_));
+      this.outcomes.set(revision(read_), 'verified');
       counts.written += 1;
     }
     const left = work.length - done + counts.changed;
     // Counted against the listing this run read: a file that changed since is not counted until it fails again.
-    const unindexable = files.filter((file) => this.unindexable.has(revision(file))).length;
+    const unindexable = files.filter((file) => this.outcomes.get(revision(file)) === 'unindexable').length;
     // A refused write ends the run with nothing pending: the next ask tries the next file once.
     this.current = { pending: holds() && !writeFailed && left > 0, unindexable };
     this.log.appendLine(
@@ -243,14 +248,6 @@ export class WorkshopSessionIndexBackfill {
       `written=${counts.written} verified=${counts.verified} changed=${counts.changed} unindexable=${counts.unindexable} ` +
       `gone=${counts.gone} failed=${counts.failed}${failures.size ? ` failures=${[...failures].join(',')}` : ''} bytes=${bytesRead} left=${Math.max(0, left)} stopped=${holds() ? 'no' : 'yes'} durationMs=${Date.now() - started}`
     );
-  }
-
-  private remember(set: Set<string>, key: string): void {
-    if (set.size >= this.limits.rememberedRevisions) {
-      const oldest = set.values().next().value;
-      if (oldest !== undefined) { set.delete(oldest); }
-    }
-    set.add(key);
   }
 }
 
