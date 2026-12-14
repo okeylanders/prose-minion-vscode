@@ -456,6 +456,17 @@
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
+/* Keep the upgrade warning above the scrolling screenshots at narrow widths. */
+[data-pm-surface="workshop"] .pm-ws-notice-upgrade {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--pm-amber);
+  background: var(--pm-inset);
+  color: var(--pm-text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 /* Two columns: annotated media well left, copy right. */
 [data-pm-surface="workshop"] .pm-ws-notice-body {
   display: grid;

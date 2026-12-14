@@ -97,6 +97,7 @@ interface NoticeLegendRow {
 interface NoticePage {
   title: string;
   tag: 'new' | 'beta' | 'setup' | 'primer';
+  upgradeWarning?: React.ReactNode;
   body: React.ReactNode;
   /** A second, quieter paragraph under the body, set off like the guide note. */
   note?: React.ReactNode;
@@ -127,6 +128,14 @@ const PAGES: readonly NoticePage[] = [
   {
     title: 'New: Show a persona a picture',
     tag: 'new',
+    upgradeWarning: (
+      <>
+        <b>Coming from 2.17? Back up your sessions before you continue.</b>{' '}
+        Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
+        Update every installation that opens these sessions. Saving topics, images or suggested
+        messages can make a session unreadable in 2.17.
+      </>
+    ),
     body: (
       <>
         Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
@@ -2639,6 +2648,7 @@ export const WorkshopNoticeModal: React.FC<WorkshopNoticeModalProps> = ({
             <span className="pm-ws-eyebrow">Workshop</span>
             <span className="pm-ws-notice-beta">beta</span>
           </div>
+          {page.upgradeWarning && <p className="pm-ws-notice-upgrade">{page.upgradeWarning}</p>}
           <div className="pm-ws-notice-body">
             <div className="pm-ws-notice-well">
               <div className="pm-ws-notice-well-title">{page.wellTitle}</div>
