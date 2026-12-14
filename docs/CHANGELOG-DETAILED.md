@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Personas read the changelog (#79)
 
-- `WorkshopHelpReference` takes an optional second path, `extensionPath/CHANGELOG.md`, loaded and cached apart from the reference. Each `###` part of each `## [x.y.z]` release is a `changelog#…` section; every help result's header names the newest release's ids. `helpReferenceSync.test.ts` gates release prep: the newest release is the manifest version, every part fits `sectionCharacters`, none is refused. [#464](https://github.com/okeylanders/prose-minion-vscode/pull/464)
+- `WorkshopHelpReference` takes an optional second path, `extensionPath/CHANGELOG.md`, loaded and cached apart from the reference. Each `###` part of each `## [x.y.z]` release is a `changelog#…` section; every help result's header names the newest release's ids. vsce packages the changelog as `changelog.md`, so the composition root resolves either spelling (`shippedChangelogPath`); a fixed `CHANGELOG.md` would have left Linux installs with no changelog area (found in release prep). `helpReferenceSync.test.ts` gates release prep: the newest release is the manifest version, every part fits `sectionCharacters`, none is refused. [#464](https://github.com/okeylanders/prose-minion-vscode/pull/464)
 
 ### Fixes and design patches
 

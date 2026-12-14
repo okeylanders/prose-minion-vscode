@@ -16,6 +16,7 @@ import * as path from 'node:path';
 import { ProseToolsViewProvider } from './application/providers/ProseToolsViewProvider';
 import { WorkshopRoomPresence } from './application/WorkshopRoomPresence';
 import { WorkshopRoomRegistry } from './application/WorkshopRoomRegistry';
+import { shippedChangelogPath } from './application/shippedChangelog';
 import { WorkshopPanelProvider, workspaceIdentity } from './application/providers/WorkshopPanelProvider';
 import { openSavedWorkshopSession } from './application/providers/WorkshopSavedSessionOpening';
 import { WorkshopRecentSessions } from './application/providers/WorkshopRecentSessions';
@@ -422,8 +423,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     extensionInfo.version,
     outputChannel,
     // The shipped changelog, read where it ships, so personas can answer "what's new"
-    // (ADR 2026-11-17, addendum 2026-12-10, C1).
-    path.join(platform.workspace.extensionPath, 'CHANGELOG.md')
+    // (ADR 2026-11-17, addendum 2026-12-10, C1). vsce packages it as `changelog.md`.
+    shippedChangelogPath(platform.workspace.extensionPath)
   );
   // The project's context paths (ADR 2026-11-19 D18): one scan, one checker over the real resolver's
   // `matchPatterns`, one user-level writer, shared by the Settings helper, a persona's `locations.*`
