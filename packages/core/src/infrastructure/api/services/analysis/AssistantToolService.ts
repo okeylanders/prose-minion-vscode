@@ -14,6 +14,7 @@
  * - Maintains consistent abstraction level across the codebase
  */
 
+import { coerceWorkshopOptionalInstructions, type WorkshopOptionalInstructionStates } from '@shared/constants/workshopOptionalInstructions';
 import type { PassageAssistantInput } from '@/tools/assist/promptedPassageAssistant';
 import type { ConversationCacheEstimate } from '@orchestration/ConversationCacheMetadata';
 import { LogSink } from '@/platform';
@@ -45,6 +46,7 @@ import {
 } from '@orchestration/AgentRunEngine';
 import {
   AgentRunOptions,
+  AgentUserContentResolver,
   AgentFinalReplyCheck,
   CapabilityContextWindow,
   AnyAgentCapability,
@@ -95,7 +97,7 @@ import type { ScansionReports } from '@services/analysis/scansion/ScansionReport
 /**
  * Options for streaming analysis operations
  */
-export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning'> {
+export interface AnalysisStreamingOptions extends Pick<AgentRunOptions, 'serviceTier' | 'requestedServiceTier' | 'reasoning' | 'userContent'> {
   /** Model captured by the caller for this persona run. */
   model?: string;
   /** AbortSignal for cancellation support */
@@ -272,6 +274,8 @@ export class AssistantToolService {
   private workshopFileEditsGrammar: () => boolean = () => false;
   private scansionReports: ScansionReports | undefined;
   private workshopReactionsGrammar: () => boolean = () => false;
+  /** Which optional instruction sets persona prompts teach (ADR 2026-12-09 D8); each default until bound. */
+  private workshopOptionalInstructions: () => WorkshopOptionalInstructionStates = () => coerceWorkshopOptionalInstructions(() => undefined);
   /** How readily personas suggest notes (`proseMinion.workshop.memory.suggestions`); the default until bound. */
   private workshopMemorySuggestionLevel: () => WorkshopMemorySuggestionLevel = () => DEFAULT_WORKSHOP_MEMORY_SUGGESTION_LEVEL;
   /** Each assembled persona prompt's sections, by its text (ADR 2026-11-18 D4). */
@@ -337,6 +341,11 @@ export class AssistantToolService {
   /** Bind the persona-reaction permission check (ADR 2026-11-07 Q8); called once, in `extension.ts`. */
   setWorkshopReactionsGrammar(teachesGrammar: () => boolean): void {
     this.workshopReactionsGrammar = teachesGrammar;
+  }
+
+  /** Bind the optional instruction sets' states (ADR 2026-12-09 D8); called once, in `extension.ts`. */
+  setWorkshopOptionalInstructions(states: () => WorkshopOptionalInstructionStates): void {
+    this.workshopOptionalInstructions = states;
   }
 
   /** Bind the memory-suggestion level, read when a persona prompt is built; called once, in `extension.ts`. */
@@ -741,7 +750,9 @@ export class AssistantToolService {
         retainedAssistantContentSanitizer: streamingOptions.finalReply?.retained ?? sanitizeWorkshopReplyForRetention,
         finalReplyCheck: streamingOptions.finalReply?.check,
         deferRetention: streamingOptions.finalReply?.deferRetention,
-        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -820,7 +831,9 @@ export class AssistantToolService {
         onToken: streamingOptions.onToken,
         tools: webTools,
         retainedAssistantContentSanitizer: sanitizeWorkshopReplyForRetention,
-        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -897,7 +910,9 @@ export class AssistantToolService {
           ?? (content => sanitizeWorkshopReplyForRetention(content, capability?.catalog === 'workshopPersona')),
         finalReplyCheck: streamingOptions?.finalReply?.check,
         deferRetention: streamingOptions?.finalReply?.deferRetention,
-        contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot())
+        contextTally: streamingOptions?.contextTally && (() => streamingOptions.contextTally?.snapshot()),
+        // What a persona's messages are sent as: an image's marker as the picture or a line (ADR 2026-12-09 D7).
+        ...(streamingOptions?.userContent && { userContent: streamingOptions.userContent })
       }
     });
 
@@ -1073,7 +1088,8 @@ export class AssistantToolService {
         projectMemory: this.workshopProjectMemoryGrammar(),
         memorySuggestions: this.workshopMemorySuggestionLevel(),
         fileEdits: this.workshopFileEditsGrammar(),
-        personaReactions: this.workshopReactionsGrammar()
+        personaReactions: this.workshopReactionsGrammar(),
+        optionalInstructions: this.workshopOptionalInstructions()
       },
       widgetRecommendationInstruction: this.workshopWidgetRecommendationInstruction
     });
@@ -1143,8 +1159,8 @@ export class AssistantToolService {
     return this.currentAssistantEngine()?.getConversationContextSources(conversationId) ?? [];
   }
 
-  estimateConversationInputTokens(conversationId: string | undefined): number | undefined {
-    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId);
+  estimateConversationInputTokens(conversationId: string | undefined, userContent?: AgentUserContentResolver): number | undefined {
+    return this.currentAssistantEngine()?.estimateConversationInputTokens(conversationId, userContent);
   }
 
   /** Host-side only: the line range and fingerprint recorded for one read-in row (Wayfinding D4). */
@@ -1171,9 +1187,14 @@ export class AssistantToolService {
    * The room a retained Workshop conversation has for its next message, were `userMessage` in it: the context
    * preflight's own measure. Undefined for a conversation not yet started, or a model whose window is not known.
    */
-  measureWorkshopReplyWindow(conversationId: string | undefined, userMessage: string, model?: string): CapabilityContextWindow | undefined {
+  measureWorkshopReplyWindow(
+    conversationId: string | undefined,
+    userMessage: string,
+    model?: string,
+    userContent?: AgentUserContentResolver
+  ): CapabilityContextWindow | undefined {
     return conversationId === undefined ? undefined : this.currentAssistantEngine()?.measureConversationWindow(
-      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }) });
+      conversationId, userMessage, { maxTokens: this.toolOptions.getOptions().maxTokens, ...(model && { model }), ...(userContent && { userContent }) });
   }
 
   readWorkshopRetainedHistory(conversationId: string): ConversationHistoryCounts | undefined {

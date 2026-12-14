@@ -410,6 +410,8 @@ export const ModelBrowserModal: React.FC<ModelBrowserModalProps> = ({
                           {model.family && <span className="mb-badge">{model.family}</span>}
                           {releaseDate && <span className="mb-badge">{releaseDate}</span>}
                           {context && <span className="mb-badge accent">{context}</span>}
+                          {/* Which models can take an image on a Workshop message (ADR 2026-12-09 D9; design C15). */}
+                          {model.seesImages && <span className="mb-badge">sees images</span>}
                           <span
                             className={`mb-badge parameter ${parameterCount.confidence}`}
                             title={getParameterCountTitle(parameterCount.confidence)}

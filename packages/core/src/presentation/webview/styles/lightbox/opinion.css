@@ -12,14 +12,22 @@
 
 [data-pm-surface="lightbox"] {
   --pm-lb-opinion: #e9c08f;
-  --pm-lb-opinion-soft: rgba(233, 192, 143, 0.08);
-  --pm-lb-opinion-line: rgba(233, 192, 143, 0.45);
+  --pm-lb-opinion-rgb: 233, 192, 143;
+  --pm-lb-opinion-soft: rgba(var(--pm-lb-opinion-rgb), 0.08);
+  --pm-lb-opinion-line: rgba(var(--pm-lb-opinion-rgb), 0.45);
+}
+/* Follow, on a light theme (#80): the warm frame darkens to 4.5:1 on the
+   light anchor's surfaces (followModeContrast.test.ts). */
+body.vscode-light [data-pm-surface="lightbox"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-surface="lightbox"][data-pm-theme="follow"] {
+  --pm-lb-opinion: #8a5a1c;
+  --pm-lb-opinion-rgb: 138, 90, 28;
 }
 
 [data-pm-surface="lightbox"] .pm-lb-tile.pm-lb-opinion {
   margin-top: 16px;
   border-color: var(--pm-lb-opinion-line);
-  background: linear-gradient(180deg, rgba(233, 192, 143, 0.06) 0%, var(--pm-surface) 140px);
+  background: linear-gradient(180deg, rgba(var(--pm-lb-opinion-rgb), 0.06) 0%, var(--pm-surface) 140px);
 }
 [data-pm-surface="lightbox"] .pm-lb-opinion .pm-lb-tile-eyebrow {
   color: var(--pm-lb-opinion);
@@ -82,7 +90,7 @@
 }
 [data-pm-surface="lightbox"] .pm-lb-op-tab.is-on {
   border-color: var(--pm-lb-opinion);
-  background: rgba(233, 192, 143, 0.10);
+  background: rgba(var(--pm-lb-opinion-rgb), 0.10);
   box-shadow: inset 0 0 0 1px var(--pm-lb-opinion);
 }
 [data-pm-surface="lightbox"] .pm-lb-op-tab-label {
@@ -162,12 +170,12 @@
   text-align: center;
 }
 [data-pm-surface="lightbox"] .pm-lb-op-weight.is-strength {
-  color: #15110d;
+  color: var(--pm-ink);
   background: var(--pm-green);
   font-weight: 600;
 }
 [data-pm-surface="lightbox"] .pm-lb-op-weight.is-concern {
-  color: #15110d;
+  color: var(--pm-ink);
   background: var(--pm-accent-hi);
   font-weight: 600;
 }

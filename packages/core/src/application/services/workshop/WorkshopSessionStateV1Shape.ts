@@ -41,6 +41,7 @@ import { assertWorkshopFileEditProposalShape } from '@/application/services/work
 import { assertWorkshopEditOfferPressShape, assertWorkshopEditOfferShape } from '@/application/services/workshop/session/WorkshopEditOfferRecords';
 import { assertWorkshopMemoryReceiptShape } from '@/application/services/workshop/session/WorkshopMemoryReceiptRecords';
 import { assertWorkshopPastedTextRecord } from './WorkshopPastedText';
+import { assertOptionalWorkshopImageMeta, assertWorkshopImageRecord } from './WorkshopImageAttachment';
 import { assertOptionalWorkshopSelectedTextMeta } from '@/application/services/workshop/selection/WorkshopSelectedTextAttachment';
 import {
   isLiveWorkshopWidgetId,
@@ -88,6 +89,7 @@ import {
 import {
   assertShowVsTellRecommendationSeedShape
 } from '@/application/services/workshop/widgets/showVsTell/ShowVsTellConfigCodec';
+import { decodeWorkshopNextPrompt, isWorkshopNextPromptWithinBounds } from '@/utils/workshopReplyNextPrompt';
 import {
   assertGesturePlaygroundRecommendationSeedShape
 } from '@/application/services/workshop/widgets/gesturePlayground/GesturePlaygroundConfigCodec';
@@ -280,7 +282,7 @@ function assertThreadArtifact(value: unknown, path: string): void {
     value,
     path,
     ['id', 'turnId', 'name', 'content'],
-    ['kind', 'sourcePath', 'truncation']
+    ['kind', 'sourcePath', 'truncation', 'image']
   );
   stringAt(artifact.id, `${path}.id`);
   stringAt(artifact.turnId, `${path}.turnId`);
@@ -295,6 +297,12 @@ function assertThreadArtifact(value: unknown, path: string): void {
     )
   ) {
     shapeError(`${path}.kind`, WORKSHOP_THREAD_ARTIFACT_KIND_EXPECTED);
+  }
+  // An image artifact carries its reference and nothing of a file (ADR 2026-12-09 D6); no other artifact carries one.
+  assertOptionalWorkshopImageMeta(artifact.image, `${path}.image`);
+  if ((artifact.image !== undefined) !== (artifact.kind === 'image')
+    || (artifact.image !== undefined && (artifact.content !== '' || artifact.sourcePath !== undefined || artifact.truncation !== undefined))) {
+    shapeError(path, 'an image reference exactly on an image artifact, with no body and no file provenance');
   }
   if (artifact.truncation !== undefined) {
     const truncation = exactObject(
@@ -387,7 +395,7 @@ function assertMessageAttachment(value: unknown, path: string): void {
     value,
     path,
     ['id', 'label', 'words', 'content'],
-    ['relativePath', 'configuredResource', 'truncation', 'sourceUri', 'lightboxTile', 'selectedText', 'pastedText']
+    ['relativePath', 'configuredResource', 'truncation', 'sourceUri', 'lightboxTile', 'selectedText', 'pastedText', 'image']
   );
   stringAt(attachment.id, `${path}.id`);
   stringAt(attachment.label, `${path}.label`);
@@ -401,6 +409,7 @@ function assertMessageAttachment(value: unknown, path: string): void {
   }
   assertOptionalLightboxTileMeta(attachment.lightboxTile, `${path}.lightboxTile`);
   assertWorkshopPastedTextRecord(attachment, path);
+  assertWorkshopImageRecord(attachment, path);
   assertOptionalWorkshopSelectedTextMeta(attachment.selectedText, `${path}.selectedText`);
 }
 
@@ -663,6 +672,8 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
       'highlights', 'goToTurn',
       // A saved session's link (ADR 2026-12-04 D12; additive).
       'goToSavedSession',
+      // A persona's suggested next message (ADR 2026-12-04, addendum 2026-12-09, N4; additive).
+      'nextPrompt',
       // A persona's passage-search card, a delivery's request turn and its receipt (ADR 2026-11-20 D17–D19a; additive).
       'categorySearchRequest', 'categorySearchResults', 'categorySearchDelivery',
       'passageSearchRequest',
@@ -808,6 +819,15 @@ function assertTurn(value: unknown, path: string, checkpoint: boolean): void {
     if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest') || !ref
       || ref.sessionId !== target.sessionId || ref.turnId !== target.turnId) {
       shapeError(at, 'a saved session id, and a turn id when present, on a persona reply');
+    }
+  }
+  if (turn.nextPrompt !== undefined) {
+    const at = `${path}.nextPrompt`;
+    const suggestion = exactObject(turn.nextPrompt, at, ['text']);
+    if (turn.role !== 'assistant' || (turn.participant !== 'host' && turn.participant !== 'guest')
+      || typeof suggestion.text !== 'string' || suggestion.text !== decodeWorkshopNextPrompt(suggestion.text)
+      || !isWorkshopNextPromptWithinBounds(suggestion.text)) {
+      shapeError(at, 'a trimmed suggestion within its bounds, on a persona reply');
     }
   }
   if (turn.highlights !== undefined) {
@@ -990,7 +1010,7 @@ function assertMessageAttachmentSnapshot(value: unknown, path: string): void {
     value,
     path,
     ['id', 'label', 'words'],
-    ['relativePath', 'configuredResource', 'truncation', 'lightboxTile', 'selectedText', 'pastedText']
+    ['relativePath', 'configuredResource', 'truncation', 'lightboxTile', 'selectedText', 'pastedText', 'image']
   );
   stringAt(attachment.id, `${path}.id`);
   stringAt(attachment.label, `${path}.label`);
@@ -1002,6 +1022,7 @@ function assertMessageAttachmentSnapshot(value: unknown, path: string): void {
   }
   assertOptionalLightboxTileMeta(attachment.lightboxTile, `${path}.lightboxTile`);
   assertWorkshopPastedTextRecord(attachment, path);
+  assertWorkshopImageRecord(attachment, path);
   assertOptionalWorkshopSelectedTextMeta(attachment.selectedText, `${path}.selectedText`);
 }
 

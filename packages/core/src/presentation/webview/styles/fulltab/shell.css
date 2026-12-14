@@ -96,7 +96,7 @@
 [data-pm-frame="fulltab"] .pm-ws-logo svg {
   width: 40px;
   height: 40px;
-  color: #15110d;
+  color: var(--pm-ink);
 }
 [data-pm-frame="fulltab"] .pm-ws-title {
   font-size: 23px;
@@ -123,6 +123,13 @@
   gap: 12px;
   /* The actions row never squeezes: the brand side truncates instead. */
   flex-shrink: 0;
+}
+/* The palette toggle (ThemeToggle, the sidebar's own control; #80) sits in
+   the actions row: index.css pads it for the sidebar's header band, which a
+   row item doesn't need. */
+[data-pm-frame="fulltab"] .pm-ws-header-actions .pm-theme-toggle {
+  padding: 0;
+  margin: 0;
 }
 /* The shared ModelSelector (trigger + ModelBrowserModal — the same component
    the sidebar uses), reskinned so the trigger reads as a header chip. The
@@ -178,11 +185,11 @@
   border-radius: 50%;
   flex-shrink: 0;
   background: var(--pm-blue);
-  box-shadow: 0 0 7px rgba(90, 162, 240, 0.6);
+  box-shadow: 0 0 7px rgba(var(--pm-blue-rgb), 0.6);
 }
 [data-pm-frame="fulltab"] .pm-ws-balance-dot-ok {
   background: var(--pm-green);
-  box-shadow: 0 0 7px rgba(111, 201, 138, 0.6);
+  box-shadow: 0 0 7px rgba(var(--pm-green-rgb), 0.6);
 }
 [data-pm-frame="fulltab"] .pm-ws-balance-dot-off {
   background: var(--pm-faint);

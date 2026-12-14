@@ -41,6 +41,7 @@ import {
   LIGHTBOX_TILE_RENDERERS,
   type LightboxTileActions
 } from '@components/lightbox/LightboxTiles';
+import { LoadingState } from '@components/shared/LoadingState';
 
 export interface LightboxBoardMainProps {
   board: LightboxBoard | null | undefined;
@@ -120,7 +121,7 @@ export const LightboxBoardMain: React.FC<LightboxBoardMainProps> = ({
   );
 
   if (board === undefined) {
-    return <div className="pm-lb-scroll"><p className="pm-lb-loading" role="status">Loading the board…</p></div>;
+    return <div className="pm-lb-scroll"><LoadingState className="pm-lb-loading">Loading the board…</LoadingState></div>;
   }
 
   if (board === null) {

@@ -126,11 +126,11 @@
 | --- | --- | --- | --- |
 | proseMinion.ui.showTokenWidget | boolean | true | Show the session token usage widget in the header (tokens and optional cost). |
 
-## Setting ui sidebar theme
+## Setting ui theme
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.ui.sidebarTheme | string | "follow-vscode" | Sidebar palette: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from the header. |
+| proseMinion.ui.theme | string | "follow-vscode" | Palette for the sidebar and the Workshop and Lightbox tabs: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from each header. |
 
 ## Setting temperature
 
@@ -257,6 +257,18 @@
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | proseMinion.workshop.reactions.personas | boolean | true | Let Workshop personas react to your message with an emoji, rarely and at most once a reply. Turn this off and personas no longer react; your own reactions, and what personas hear of them, stay as they are. |
+
+## Setting workshop instructions drawings
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.instructions.drawings | boolean | false | An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Off by default: drawings cost output tokens and their instructions cost context. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows. |
+
+## Setting workshop instructions next prompt
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| proseMinion.workshop.instructions.nextPrompt | boolean | true | An optional set of Workshop persona instructions (Conversation settings → Advanced). Let a Workshop persona suggest your next message when there's a clear next step. The suggestion shows as faint text in the empty message box: press **Tab** to make it your draft, **Esc** to dismiss it, or just type. It is never sent unless you send it. Turn this off and personas only know that suggestions exist and that you can turn them on, and suggestions already given stop showing. |
 
 ## Setting workshop web research
 

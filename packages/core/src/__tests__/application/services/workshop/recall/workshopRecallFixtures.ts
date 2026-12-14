@@ -6,6 +6,7 @@
 
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import {
   WorkshopSessionPersistenceCoordinator
@@ -15,11 +16,9 @@ import { WorkshopSessionTimeService } from '@/application/services/workshop/Work
 import { messageAttachmentSnapshot } from '@/application/services/workshop/WorkshopSessionRecords';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import type { WorkshopStoredTodoItemV1 } from '@/application/services/workshop/WorkshopSessionStateV1';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
 import type { ArchivedConversationMessage } from '@orchestration/ConversationManager';
 import {
-  DEFAULT_WORKSHOP_WRITER_PROFILE,
   WorkshopPersonaId,
   WorkshopSessionScope,
   WorkshopTurn
@@ -123,9 +122,7 @@ export async function saveRecallRoom(
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = {
-    getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE
-  } as unknown as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   let nextId = 0;
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session,
@@ -306,4 +303,18 @@ export function recallSession(input: RecallSessionInput): WorkshopPersistedSessi
     },
     conversations: []
   };
+}
+
+/**
+ * Make a saved session's index read as one written before it named its
+ * source (unverified, ADR 2026-10-05 amendment 2026-12-09 B2), so a test can
+ * corrupt the session file and still have the index list it, as an index
+ * from an older build would.
+ */
+export function stripSearchIndexSource(fs: MemoryFileSystem, sessionFile: string): void {
+  const indexFile = sessionFile.replace(/\.json$/, '.summary.json');
+  const bytes = fs.files.get(indexFile);
+  if (!bytes) { throw new Error('No index beside this session file.'); }
+  const { source: _source, ...index } = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+  fs.files.set(indexFile, new TextEncoder().encode(JSON.stringify(index)));
 }

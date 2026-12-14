@@ -222,6 +222,16 @@ describe('WorkshopMemoryBrowserModal', () => {
     expect((screen.getByRole('button', { name: 'New memory' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('while the host reads: one centered loading state, no empty text and no counts (2.19 design patches, item 4)', () => {
+    renderManager({ workspace: { kind: 'loading' }, library: { ...managerLibrary(), memories: [] }, estimate: undefined });
+    const status = document.querySelector('.pm-loading-state');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.textContent).toBe('Reading this project’s memories…');
+    expect(screen.queryByText('No active memories yet.')).toBeNull();
+    expect(document.querySelector('.pm-ws-memory-chips')).toBeNull();
+    expect(document.querySelector('.pm-ws-sessions-pending')).toBeNull();
+  });
+
   it('a folder that can’t be listed says the files weren’t touched', () => {
     renderManager({ workspace: { kind: 'unknown' } });
     expect(screen.getByRole('alert').textContent?.trim()).toBe('The memory folder couldn’t be listed just now. Your memory files weren’t touched.');

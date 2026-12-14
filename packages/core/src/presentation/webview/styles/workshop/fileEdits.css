@@ -138,7 +138,7 @@
 [data-pm-surface="workshop"] .pm-ws-file-edit-diff ins {
   color: var(--pm-green);
   text-decoration: none;
-  background: rgba(111, 201, 138, 0.1);
+  background: rgba(var(--pm-green-rgb), 0.1);
 }
 
 [data-pm-surface="workshop"] .pm-ws-file-edit-rewrite summary {

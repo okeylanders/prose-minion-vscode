@@ -12,9 +12,10 @@ import type {
   WorkshopRecallTodosRequest,
   WorkshopRecallTodosResult
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallResults';
+import { renderWorkshopRecallTodos } from '@/application/services/workshop/recall/WorkshopRecallTodoList';
 import { extractWorkshopActionableFindings } from '@/application/services/workshop/WorkshopActionableFindings';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
-import { RECALL_ROOT } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
+import { RECALL_ROOT, stripSearchIndexSource } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   RecallTodoCorpus,
   saveBusyRoom,
@@ -193,6 +194,44 @@ describe('the live room and positions', () => {
     expect(await service.todos({ sessionId: first })).toMatchObject({ outcome: 'unknown-session', liveSession: true });
   });
 
+  it('says when a session the walk had yet to cover became the open room between pages (#418 P3-3)', async () => {
+    const corpus = await saveTodoCorpus();
+    const [oldest, middle, newest] = corpus.sessionIds;
+    replaceBudgets({ sessionWindow: 1 });
+    const service = recallOver(corpus);
+    const first = listed(await service.todos({ status: 'all' }));
+    expect(first.sessions.map((session) => session.header.sessionId)).toEqual([newest]);
+    expect(first.page.openRoom).toBe(0);
+
+    await corpus.coordinator.openNamed(oldest);
+    const second = listed(await service.todos({ status: 'all', cursor: first.page.next }));
+    expect(second.sessions.map((session) => session.header.sessionId)).toEqual([middle]);
+    expect(second.page).toMatchObject({ openRoom: 1 });
+    expect(second.page.next).toBeUndefined();
+    expect(renderWorkshopRecallTodos(second, { now: 0 }).content)
+      .toContain('The session open as this room is never listed; it is the conversation you are in.');
+    // A filter that leaves the open room out says nothing of it.
+    expect(listed(await service.todos({ status: 'all', personaId: 'agnes', cursor: undefined })).page.openRoom).toBe(0);
+  });
+
+  it('says so when the session a continuation still owes to-dos from became the open room (PR #434 review P3)', async () => {
+    const busy = await saveBusyRoom(await saveTodoCorpus(), 1);
+    replaceBudgets({ todoItems: 1 });
+    const service = recallOver(busy);
+    const first = listed(await service.todos({}));
+    expect(shown(first).map(([title, ids]) => [title, ids.length])).toEqual([['Busy room', 1]]);
+    expect(first.page).toMatchObject({ stop: 'items', openRoom: 0 });
+
+    // Opened, not re-saved: the cursor still names it at the same save time.
+    await busy.coordinator.openNamed(busy.savedSessionId);
+    const second = listed(await service.todos({ cursor: first.page.next }));
+    expect(second.sessions.map((session) => session.header.sessionId)).not.toContain(busy.savedSessionId);
+    expect(shown(second).map(([title]) => title)).toEqual(['Endings chat']);
+    expect(second.page.openRoom).toBe(1);
+    expect(renderWorkshopRecallTodos(second, { now: 0 }).content)
+      .toContain('The session open as this room is never listed; it is the conversation you are in.');
+  });
+
   it('resolves turn positions after a real rewind cut and the room went on', async () => {
     const nextSteps = (step: string) => `Here is my read.\n\n### Next steps\n- ${step}`;
     const room = new ScriptedWorkshopRoom().start();
@@ -304,8 +343,34 @@ describe('to-do bounds and failures', () => {
     expect(exact.bounds).toMatchObject({ sessionsScanned: 1, parsedBytes: newestBytes, cacheHits: 0 });
   });
 
+  it('continues after a first session that grew between its size check and its read (#418 P3-2)', async () => {
+    const [, , newest] = corpus.sessionIds;
+    const sizes = corpus.sessionIds.map((id) => corpus.fs.files.get(namedFile(id))!.byteLength);
+    replaceBudgets({ readSourceBytes: Math.max(...sizes) });
+    const grown = namedFile(newest);
+    const read = corpus.fs.readFile.bind(corpus.fs);
+    // A concurrent save lands after `stat` and before `readFile`: the bytes outgrow the page's whole allowance.
+    jest.spyOn(corpus.fs, 'readFile').mockImplementation(async (file: string) => {
+      const bytes = await read(file);
+      return file === grown ? new Uint8Array([...bytes, ...new TextEncoder().encode(' '.repeat(Math.max(...sizes)))]) : bytes;
+    });
+    const service = recallOver(corpus);
+
+    const first = listed(await service.todos({ status: 'all' }));
+    expect(first.bounds).toMatchObject({ unreadableSessions: 1, sessionsScanned: 0 });
+    expect(first.page).toMatchObject({ from: 1, through: 1, stop: 'bytes' });
+    expect(first.page.next?.after.id).toBe(newest);
+
+    const second = listed(await service.todos({ status: 'all', cursor: first.page.next }));
+    expect(second.page.from).toBe(2);
+    expect(second.sessions.map((session) => session.header.sessionId)).not.toContain(newest);
+    expect(second.bounds.sessionsScanned).toBeGreaterThan(0);
+  });
+
   it('counts an unreadable file, charges its actual bytes, and lists the rest', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 2, "broken');
+    // An index from before it named its source still lists the session; its bytes fail to read.
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[1]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[1]), malformed);
 
     const result = listed(await recallOver(corpus).todos({}));
@@ -316,6 +381,7 @@ describe('to-do bounds and failures', () => {
 
   it('spends the byte budget on a failed read too (PR 126 F-02)', async () => {
     const malformed = new TextEncoder().encode('{"schemaVersion": 99}');
+    stripSearchIndexSource(corpus.fs, namedFile(corpus.sessionIds[2]));
     corpus.fs.files.set(namedFile(corpus.sessionIds[2]), malformed);
     replaceBudgets({ readSourceBytes: malformed.byteLength });
     const result = listed(await recallOver(corpus).todos({}));

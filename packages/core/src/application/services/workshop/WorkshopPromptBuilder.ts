@@ -25,6 +25,7 @@ import { workshopToolLabel } from '@shared/constants/workshopTools';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import {
   buildWorkshopGuestTranscript,
+  WorkshopRoomCatchUpFrame,
   WorkshopRoomFrameRenderOptions,
   WorkshopTranscript
 } from '@/application/services/workshop/WorkshopRoomFrameRenderer';
@@ -43,6 +44,7 @@ export {
   buildWorkshopRoomCatchUp
 } from '@/application/services/workshop/WorkshopRoomFrameRenderer';
 export type {
+  WorkshopRoomCatchUpFrame,
   WorkshopRoomFrameRenderOptions,
   WorkshopTranscript
 } from '@/application/services/workshop/WorkshopRoomFrameRenderer';
@@ -130,16 +132,6 @@ export interface WorkshopTodoEvidence {
   omittedItems: number;
 }
 
-function neutralizeTrustedFrame(message: string, frameName: string): string {
-  const opening = `<${frameName}>`;
-  const closing = `</${frameName}>`;
-  if (!message.startsWith(opening) || !message.endsWith(closing)) {
-    return neutralizeReservedPersonaPromptDelimiters(message);
-  }
-  const body = message.slice(opening.length, -closing.length);
-  return `${opening}${neutralizeReservedPersonaPromptDelimiters(body)}${closing}`;
-}
-
 /** Behavior frames riding a persona-directed writer turn (ADR 2026-07-20). */
 export interface WorkshopBehaviorFrames {
   /** Pre-built `<workshop-interaction>` active-behavior frame. */
@@ -155,7 +147,8 @@ export interface WorkshopBehaviorFrames {
 /** Compose a retained guest continuation with an optional room delta. */
 export function buildWorkshopGuestMessage(
   writerMessage: string,
-  roomCatchUp?: string,
+  /** Embedded as written: the renderer neutralized every quoted turn (PR #449 P2-3). */
+  roomCatchUp?: WorkshopRoomCatchUpFrame,
   threadArtifactFrames: readonly string[] = [],
   behaviorFrames: WorkshopBehaviorFrames = {},
   /** Pre-built `<workshop-reactions>` frame (ADR 2026-11-07 D4). */
@@ -175,9 +168,7 @@ export function buildWorkshopGuestMessage(
     ...(behaviorFrames.timeFrame ? [behaviorFrames.timeFrame, ''] : []),
     ...(behaviorFrames.transitionFrame ? [behaviorFrames.transitionFrame, ''] : []),
     ...(behaviorFrames.interactionFrame ? [behaviorFrames.interactionFrame, ''] : []),
-    ...(roomCatchUp
-      ? [neutralizeTrustedFrame(roomCatchUp, 'workshop-room-catch-up'), '']
-      : []),
+    ...(roomCatchUp ? [roomCatchUp, ''] : []),
     ...(reactionsFrame ? [reactionsFrame, ''] : []),
     ...(reactionInviteFrame ? [reactionInviteFrame, ''] : []),
     ...threadArtifactFrames.flatMap((frame) => [frame, '']),
@@ -560,7 +551,8 @@ export function describeWorkshopPendingHostUpdates(
 }
 
 export interface WorkshopHostMessageOptions {
-  roomCatchUp?: string;
+  /** Embedded as written: the renderer neutralized every quoted turn (PR #449 P2-3). */
+  roomCatchUp?: WorkshopRoomCatchUpFrame;
   todoEvidence?: WorkshopTodoEvidence;
   writerMessageIsTrustedEnvelope?: boolean;
   hostUpdate?: string;
@@ -609,9 +601,7 @@ export function buildWorkshopHostMessage(
     options.interactionFrame ? '' : undefined,
     options.hostUpdate,
     options.hostUpdate ? '' : undefined,
-    options.roomCatchUp
-      ? neutralizeTrustedFrame(options.roomCatchUp, 'workshop-room-catch-up')
-      : undefined,
+    options.roomCatchUp,
     options.roomCatchUp ? '' : undefined,
     options.todoEvidence?.message,
     options.todoEvidence ? '' : undefined,

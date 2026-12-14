@@ -718,7 +718,7 @@ describe('app-shell provider assembly', () => {
     // through its one CoreServices field (ADR 2026-11-05 D8). Built once, here.
     expect(source.match(/workshopTranscriptRecallService/g)).toHaveLength(4);
     expect(source.match(/new WorkshopTranscriptRecallService\(/g)).toHaveLength(1);
-    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*workshopSavedScreens,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
+    expect(source).toMatch(/const coreServices: CoreServices = \{[\s\S]*?\bworkshopTranscriptRecallService,\n\s*workshopSavedSessionTodos,\n\s*workshopSavedScreens,\n\s*workshopSessionFiles,\n\s*contextPathProposals: \{[^}]*\},[\s\S]*?\bworkshopPassageSearch: \{[^}]*\}\n\s*\};/);
     // A persona's passage search takes the one engine, the resolver's listing and the report file (ADR 2026-11-20 D20).
     expect(source).toMatch(/workshopPassageSearch: \{\s*engine: passageSearchEngine,\s*listing: contextResourceResolver,/);
     expect(source.match(/new PassageSearchReportExport\(/g)).toHaveLength(1);
@@ -746,6 +746,9 @@ describe('app-shell provider assembly', () => {
     expect(source).toContain('assistantToolService.setWorkshopProjectMemoryGrammar(() => projectMemoryLibrary.teachesGrammar());');
     // Persona reactions' permission rides the prompt only while the setting is on (ADR 2026-11-07 Q8).
     expect(source).toContain('assistantToolService.setWorkshopReactionsGrammar(() => workshopConversationSettingsService.personaReactionsOpen());');
+    // Next prompt suggestions are an optional instruction set (ADR 2026-12-09 D9): the table's one binding carries them, no seam of their own.
+    expect(source).toContain('assistantToolService.setWorkshopOptionalInstructions(() => workshopConversationSettingsService.optionalInstructions());');
+    expect(source).not.toContain('setWorkshopNextPromptGrammar');
     // How readily personas suggest notes picks the proposals prompt, read at each build (Round Two item B).
     expect(source).toContain('assistantToolService.setWorkshopMemorySuggestionLevel(() => workshopConversationSettingsService.memorySuggestionLevel());');
     // The store has one consumer in 2a, the library.

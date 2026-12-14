@@ -55,6 +55,7 @@ import { MetricsHandler } from './domain/MetricsHandler';
 import { SearchHandler } from './domain/SearchHandler';
 import { ConfigurationHandler } from './domain/ConfigurationHandler';
 import { WORKSHOP_MEMORY_SUGGESTIONS_SETTING } from '@shared/constants/workshopMemorySuggestions';
+import { WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION, WORKSHOP_OPTIONAL_INSTRUCTIONS, workshopOptionalInstructionKey } from '@shared/constants/workshopOptionalInstructions';
 import { PublishingHandler } from './domain/PublishingHandler';
 import { SourcesHandler } from './domain/SourcesHandler';
 import { AssistantExcerptFiles } from './domain/AssistantExcerptFiles';
@@ -164,8 +165,14 @@ export class MessageHandler {
   ] as const;
 
   private readonly UI_KEYS = [
-    'proseMinion.ui.showTokenWidget',
-    'proseMinion.ui.sidebarTheme'
+    'proseMinion.ui.showTokenWidget'
+  ] as const;
+
+  // The palette every surface reads (ADR 2026-10-19 D2 addendum, #80). A
+  // change goes out as SETTINGS_DATA, which the sidebar and every full tab
+  // route, so an open tab switches with no reload.
+  private readonly THEME_KEYS = [
+    'proseMinion.ui.theme'
   ] as const;
 
   private readonly PUBLISHING_STANDARDS_KEYS = [
@@ -353,7 +360,8 @@ export class MessageHandler {
         workshopSavedSessionTodos,
         workshopSavedScreens,
         contextPathProposals,
-        workshopPassageSearch
+        workshopPassageSearch,
+        workshopSessionFiles
       } = room;
       this.workshopHandler = new WorkshopRoomHandler(
         assistantToolService,
@@ -397,7 +405,10 @@ export class MessageHandler {
         () => resolveOwnModelSelection(this.platform.settings, 'assistant').trim(),
         id => readModelRunPreferences(this.platform.settings, 'assistant', id),
         prepareWorkshopModelCapabilities,
-        this.uiActions.openSavedWorkshopSession
+        this.uiActions.openSavedWorkshopSession,
+        workshopSessionFiles,
+        this.uiActions.closeWorkshopRoom,
+        room.workshopImageAssets && { assets: room.workshopImageAssets, stagedFiles: room.workshopImageStagedFiles }
       );
       this.disposeCatalogListener = OpenRouterModels.onCatalogChanged(() => this.workshopHandler?.refreshModelState());
     }
@@ -715,9 +726,12 @@ export class MessageHandler {
     const workshopReactionsKey = `${WORKSHOP_PERSONA_REACTIONS_SETTING.section}.${WORKSHOP_PERSONA_REACTIONS_SETTING.key}`;
     // How readily personas suggest notes picks the proposals prompt, so a change rebuilds the persona prompts.
     const workshopMemorySuggestionsKey = `${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.section}.${WORKSHOP_MEMORY_SUGGESTIONS_SETTING.key}`;
+    // Each optional instruction set picks its files or its one line (ADR 2026-12-09 D8).
+    const workshopOptionalInstructionsAffected = WORKSHOP_OPTIONAL_INSTRUCTIONS.some((entry) =>
+      affects(`${WORKSHOP_OPTIONAL_INSTRUCTION_SETTING_SECTION}.${workshopOptionalInstructionKey(entry.id)}`));
     if (affects(workshopBehaviorKey) || affects(workshopWriterProfileKey) || affects(workshopWebResearchKey)
       || affects(workshopProjectMemoryKey) || affects(workshopFileEditsKey) || affects(workshopReactionsKey)
-      || affects(workshopMemorySuggestionsKey)) {
+      || affects(workshopMemorySuggestionsKey) || workshopOptionalInstructionsAffected) {
       void this.workshopHandler?.syncConversationSettingsFromSettings();
     }
     // The helper's memory drafts (ADR 2026-11-05 D5.7): the sheet hears the switch, and off asks for nothing.
@@ -774,13 +788,15 @@ export class MessageHandler {
     const shouldBroadcastWordFreq = this.shouldBroadcastWordFrequencySettings(affects);
     const shouldBroadcastContextPath = this.shouldBroadcastContextPathSettings(affects);
     const shouldBroadcastPublishing = this.shouldBroadcastPublishingSettings(affects);
+    const shouldBroadcastTheme = this.shouldBroadcastThemeSettings(affects);
 
     if (shouldBroadcastGeneral || shouldBroadcastWordSearch || shouldBroadcastWordFreq ||
-        shouldBroadcastContextPath || shouldBroadcastPublishing) {
+        shouldBroadcastContextPath || shouldBroadcastPublishing || shouldBroadcastTheme) {
       this.outputChannel.appendLine(
         `[ConfigWatcher] Broadcasting SETTINGS_DATA (general:${shouldBroadcastGeneral}, ` +
         `wordSearch:${shouldBroadcastWordSearch}, wordFreq:${shouldBroadcastWordFreq}, ` +
-        `contextPath:${shouldBroadcastContextPath}, publishing:${shouldBroadcastPublishing})`
+        `contextPath:${shouldBroadcastContextPath}, publishing:${shouldBroadcastPublishing}, ` +
+        `theme:${shouldBroadcastTheme})`
       );
       void this.configurationHandler.handleRequestSettingsData({
         type: MessageType.REQUEST_SETTINGS_DATA,
@@ -844,6 +860,13 @@ export class MessageHandler {
 
   private shouldBroadcastUISettings(affects: (section: string) => boolean): boolean {
     return this.UI_KEYS.some(key =>
+      affects(key) &&
+      this.configurationHandler.shouldBroadcastConfigChange(key)
+    );
+  }
+
+  private shouldBroadcastThemeSettings(affects: (section: string) => boolean): boolean {
+    return this.THEME_KEYS.some(key =>
       affects(key) &&
       this.configurationHandler.shouldBroadcastConfigChange(key)
     );

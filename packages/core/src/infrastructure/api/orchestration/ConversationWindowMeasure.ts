@@ -11,7 +11,8 @@
 
 import type { OpenRouterMessage } from '@providers/OpenRouterChatContracts';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
-import type { CapabilityContextWindow } from '@orchestration/AgentRunContracts';
+import type { AgentUserContentResolver, CapabilityContextWindow } from '@orchestration/AgentRunContracts';
+import { agentUserContentExtraTokens } from '@orchestration/AgentUserContent';
 import { measureContextWindow } from '@orchestration/RequestContextPreflight';
 
 export interface ConversationWindowRequest {
@@ -21,6 +22,8 @@ export interface ConversationWindowRequest {
   readonly userMessage: string;
   readonly maxTokens?: number;
   readonly tools?: unknown;
+  /** What the run's user messages cost beyond their text (ADR 2026-12-09 D7). */
+  readonly userContent?: AgentUserContentResolver;
 }
 
 export function measureConversationWindow(
@@ -37,5 +40,6 @@ export function measureConversationWindow(
   } catch {
     return undefined;
   }
-  return measureContextWindow([...messages, { role: 'user', content: request.userMessage }], contextLength, request.maxTokens, request.tools);
+  const next: readonly OpenRouterMessage[] = [...messages, { role: 'user', content: request.userMessage }];
+  return measureContextWindow(next, contextLength, request.maxTokens, request.tools, agentUserContentExtraTokens(next, request.userContent));
 }

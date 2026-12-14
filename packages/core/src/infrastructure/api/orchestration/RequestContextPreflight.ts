@@ -12,10 +12,15 @@ export function estimateTextTokens(text: string): number {
   ));
 }
 
-export function estimateRequestTokens(messages: readonly OpenRouterMessage[], tools?: unknown): number {
+/**
+ * A request's estimated input tokens. `extraTokens` is what a message's
+ * parts cost beyond its text (ADR 2026-12-09 D7: an image's estimate), from
+ * the run's content resolver; the engine adds it and names no part.
+ */
+export function estimateRequestTokens(messages: readonly OpenRouterMessage[], tools?: unknown, extraTokens = 0): number {
   return messages.reduce((total, message) =>
     total + estimateTextTokens(message.content) + PROMPT_BUDGETS.inferenceContext.messageOverheadTokens, 0)
-    + (tools ? estimateTextTokens(JSON.stringify(tools)) : 0);
+    + (tools ? estimateTextTokens(JSON.stringify(tools)) : 0) + extraTokens;
 }
 
 /**
@@ -25,9 +30,9 @@ export function estimateRequestTokens(messages: readonly OpenRouterMessage[], to
  * `freeInputTokens` added to these messages still passes the preflight.
  */
 export function measureContextWindow(
-  messages: readonly OpenRouterMessage[], contextLength: number, outputTokens?: number, tools?: unknown
+  messages: readonly OpenRouterMessage[], contextLength: number, outputTokens?: number, tools?: unknown, extraTokens = 0
 ): CapabilityContextWindow {
-  const requestTokens = estimateRequestTokens(messages, tools);
+  const requestTokens = estimateRequestTokens(messages, tools, extraTokens);
   const output = outputTokens ?? PROMPT_BUDGETS.inferenceContext.defaultOutputTokens;
   const headroomTokens = Math.ceil(contextLength * PROMPT_BUDGETS.inferenceContext.headroomFraction);
   return {
@@ -55,9 +60,9 @@ export function exceedsContextWindow(window: CapabilityContextWindow): boolean {
 }
 
 export function assertRequestFitsContext(
-  messages: readonly OpenRouterMessage[], contextLength: number, outputTokens?: number, tools?: unknown
+  messages: readonly OpenRouterMessage[], contextLength: number, outputTokens?: number, tools?: unknown, extraTokens = 0
 ): void {
-  const window = measureContextWindow(messages, contextLength, outputTokens, tools);
+  const window = measureContextWindow(messages, contextLength, outputTokens, tools, extraTokens);
   if (exceedsContextWindow(window)) {
     throw new AgentContextWindowExceededError(window.requestTokens, window.outputTokens, contextLength);
   }

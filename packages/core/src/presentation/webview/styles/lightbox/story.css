@@ -100,7 +100,7 @@
   border: 1px dashed var(--pm-border-2);
 }
 [data-pm-surface="lightbox"] .pm-lb-stance-chip.is-subverts {
-  color: #15110d;
+  color: var(--pm-ink);
   background: var(--pm-lb-read);
   font-weight: 600;
 }

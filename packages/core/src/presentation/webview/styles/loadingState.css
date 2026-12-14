@@ -1,0 +1,55 @@
+/* ============================================================
+   The shared loading state (2.19 design patches, item 4;
+   components/shared/LoadingState.tsx). Drawn in the sidebar and in the full
+   tabs, so every token carries a fallback and reads the accent and ink both
+   roots define. A spinner that respects prefers-reduced-motion: with reduced
+   motion it holds still and only the words say it is loading.
+   ============================================================ */
+.pm-loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 72px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  /* The accent toward the frame's ink: coral on the warm-dark frames, a deeper
+     coral on a light VS Code theme, over 4.5:1 on both. */
+  color: color-mix(in oklab, var(--pm-accent, #e0673a) 72%, var(--pm-text, currentColor));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.pm-loading-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pm-loading-spinner {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: pm-loading-spin 0.8s linear infinite;
+}
+/* In a status row above rows already shown: the same mark, less room. */
+.pm-loading-state.pm-loading-state-compact {
+  min-height: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+@keyframes pm-loading-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-loading-spinner {
+    animation: none;
+    border-color: currentColor;
+    border-right-color: transparent;
+  }
+}

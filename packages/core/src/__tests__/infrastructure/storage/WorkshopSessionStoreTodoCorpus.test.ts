@@ -5,6 +5,7 @@ import { renderWorkshopRecallTodos } from '@/application/services/workshop/recal
 import { WORKSHOP_SESSION_STORE_LIMITS, WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { buildWorkshopSessionSearchIndexV1, workshopSessionSearchIndexFileName } from '@/infrastructure/storage/WorkshopSessionSearchIndexV1';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { WorkshopSessionIndexBackfill } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
 import { RECALL_ROOT, RECALL_WORKSPACE, recallLog, recallSession } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 
@@ -27,7 +28,7 @@ function folder(maximumFiles: number = WORKSHOP_SESSION_STORE_LIMITS.maximumFile
     if (!result.available || result.outcome !== 'todos') { throw new Error('Expected a to-do list'); }
     return result;
   };
-  return { fs, save, list, recall };
+  return { fs, save, list, recall, store };
 }
 
 function budget(bytes: number) {
@@ -119,21 +120,71 @@ it('reports a lock-only source as unidentified, and reads a published named file
   expect(fs.readFileCalls.some(file => file.includes('.lock/'))).toBe(false);
 });
 
-it.each([true, false])('refuses an id also claimed beyond the listing limit (older file indexed=%s)', async indexed => {
+it('refuses an id also claimed beyond the listing limit by a trusted index', async () => {
   const { fs, list, save } = folder(1);
   const visible = save('copied', 'newer');
   await list();
   const older = save('copied', 'earlier');
-  if (!indexed) {
-    fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('earlier.json')}`);
-  }
   fs.readFileCalls.length = 0;
   expect((await list()).bounds).toMatchObject({
-    corpusSessions: 1, sessionsScanned: 0, cacheHits: 0, listingTruncated: true, unreadableSessions: 1,
-    parsedBytes: indexed ? 0 : older.size
+    corpusSessions: 1, sessionsScanned: 0, cacheHits: 0, listingTruncated: true, unreadableSessions: 1, parsedBytes: 0
   });
   expect(fs.readFileCalls).not.toContain(visible.file);
-  if (indexed) { expect(fs.readFileCalls).not.toContain(older.file); }
+  expect(fs.readFileCalls).not.toContain(older.file);
+});
+
+// The legacy-overflow note's first test (ADR 2026-10-05 amendment 2026-12-09 B6).
+it('decodes nothing past the listing, says a copy there is unseen, and refuses the id once the backfill indexes it', async () => {
+  const { fs, list, save, store } = folder(1);
+  save('copied', 'newer');
+  await list();
+  const older = save('copied', 'earlier');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('earlier.json')}`);
+  fs.readFileCalls.length = 0;
+
+  const before = await list();
+  expect(before.bounds).toMatchObject({
+    corpusSessions: 1, sessionsScanned: 1, cacheHits: 1, parsedBytes: 0, unindexedBeyondListing: 1, indexing: 'continuing'
+  });
+  expect(fs.readFileCalls).not.toContain(older.file);
+  expect(renderWorkshopRecallTodos(before, { now: 0 }).content).toContain(
+    "1 older session file isn't indexed yet, so a copy of a listed session among them can't be detected; indexing continues in the background."
+  );
+
+  await new WorkshopSessionIndexBackfill(store.indexBackfillPort(), recallLog()).runOnce();
+  const after = await list();
+  expect(after.bounds).toMatchObject({ sessionsScanned: 0, unreadableSessions: 1 });
+  expect(after.bounds.unindexedBeyondListing).toBeUndefined();
+});
+
+// PR #443 release review P2-2: with only files the backfill can't index left, the page says so, not "indexing continues".
+it("says older files couldn't be read to index once the backfill has nothing left it can do", async () => {
+  const { fs, list, save, store } = folder(1);
+  save('alice', 'newer');
+  const broken = save('rabbit', 'earlier');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('earlier.json')}`);
+  fs.files.set(broken.file, new TextEncoder().encode('{"schemaVersion": 2, "broken'));
+  const backfill = new WorkshopSessionIndexBackfill(store.indexBackfillPort(), recallLog());
+  store.attachIndexBackfill(backfill);
+  await backfill.runOnce();
+
+  const result = await list();
+  expect(result.bounds).toMatchObject({ unindexedBeyondListing: 1, indexing: 'unreadable' });
+  expect(renderWorkshopRecallTodos(result, { now: 0 }).content).toContain(
+    "1 older session file couldn't be read to index, so a copy of a listed session among them can't be detected."
+  );
+  await backfill.shutDown();
+});
+
+// The note's second test: an unrelated old save past the listing hides nothing.
+it('keeps listed to-dos available beside an unrelated unindexed save past the listing', async () => {
+  const { fs, list, save } = folder(1);
+  save('alice', 'newer');
+  save('rabbit', 'earlier');
+  fs.files.delete(`${DIRECTORY}/${workshopSessionSearchIndexFileName('earlier.json')}`);
+  const result = await list();
+  expect(result.bounds).toMatchObject({ corpusSessions: 1, sessionsScanned: 1, unreadableSessions: 0, unindexedBeyondListing: 1 });
+  expect(fs.readFileCalls).not.toContain(`${DIRECTORY}/earlier.json`);
 });
 
 it.each([

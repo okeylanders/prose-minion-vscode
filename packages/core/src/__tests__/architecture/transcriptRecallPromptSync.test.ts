@@ -20,6 +20,7 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { WorkshopTranscriptRecallService } from '@/application/services/workshop/recall/WorkshopTranscriptRecallService';
 import {
+  renderWorkshopRecallCatalog,
   renderWorkshopRecallRead,
   renderWorkshopRecallSearch
 } from '@/application/services/workshop/recall/WorkshopTranscriptRecallRenderer';
@@ -30,7 +31,7 @@ import type { WorkshopRecallTodosRequest } from '@/application/services/workshop
 import { saveBusyRoom, saveTodoCorpus } from '@/__tests__/application/services/workshop/recall/workshopRecallTodoFixtures';
 import { extractWorkshopReplyControls } from '@/utils/workshopReplyControls';
 import type { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
-import { WORKSHOP_RECALL_READ_DETAILS, type WorkshopRecallReadDetail } from '@shared/types/workshopCapabilities';
+import { WORKSHOP_RECALL_READ_DETAILS, type WorkshopRecallReadDetail, type WorkshopTranscriptRecallRequest } from '@shared/types/workshopCapabilities';
 import { RECALL_ROOT, saveRecallRoom } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   renderWorkshopRecallBookmarkMessage,
@@ -62,7 +63,7 @@ describe('session-recall prompt ↔ PROMPT_BUDGETS', () => {
     [/When the size of your context window is unknown, the reads in one user turn share ([\d,]+) instead\./, [budgets.readCharacters]],
     [/One read may name at most ([\d,]+) sessions/, [budgets.readSessions]],
     [/It takes at most ([\d,]+) ranges/, [budgets.turnRanges]],
-    [/The catalog, search and to-do list each consider up to the newest ([\d,]+) eligible saved sessions\./,
+    [/Each page of the catalog, a saved-session search or the to-do list covers up to the next ([\d,]+) eligible saved sessions, newest first\./,
       [budgets.sessionWindow]],
     [/`<recent>` accepts ([\d,]+) to ([\d,]+) and reads that many of the newest sessions that `<match>` and `<persona>` keep\. Without it, each page can cover up to ([\d,]+) sessions\./,
       [1, budgets.sessionWindow, budgets.sessionWindow]],
@@ -543,5 +544,56 @@ describe('to-do continuations as delivered to the persona', () => {
     const shown = pages.flatMap(page => page.shown.map(pair => JSON.stringify(pair)));
     expect(new Set(shown).size).toBe(35);
     expect(shown).toHaveLength(35);
+  });
+});
+
+describe('search and catalog continuations as delivered to the persona (amendment 2026-12-09)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  /** Follow every next call the rendered text ends with, through the real codec, to the end. */
+  async function walk(render: (request: WorkshopTranscriptRecallRequest) => Promise<string>, first: WorkshopTranscriptRecallRequest) {
+    const pages: string[] = [];
+    const calls = new Set<string>();
+    let request = first;
+    for (;;) {
+      const content = await render(request);
+      pages.push(content);
+      const next = content.match(new RegExp(`<prose-minion-tool-call name="${first.capability}">.*</prose-minion-tool-call>$`))?.[0];
+      if (!next) { return pages; }
+      expect(calls.has(next)).toBe(false);
+      expect(calls.size).toBeLessThan(20);
+      calls.add(next);
+      const decoded = codec.inspect(next);
+      if (decoded.kind !== 'request') { throw new Error(`Invalid continuation: ${next}`); }
+      expect(decoded.request).toMatchObject(first);
+      expect(codec.inspect(next.replace('<cursor>', '<cursor>0'))).toMatchObject({ kind: 'invalid', reason: 'invalid-continuation' });
+      request = decoded.request as WorkshopTranscriptRecallRequest;
+    }
+  }
+
+  it('teaches following the printed call, cursor included', () => {
+    expect(prose).toContain('follow it exactly as written, including its `<cursor>`, to continue.');
+    expect(prose).toContain('A saved-only search continues through older sessions with a `<cursor>` instead, never a `<page>`');
+  });
+
+  it('walks a saved search session by session, escaping its filters, with each session searched once', async () => {
+    const corpus = await saveTodoCorpus();
+    const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, sessionWindow: 1 });
+    const pages = await walk(async (request) => renderWorkshopRecallSearch(
+      await service.search(request as Extract<WorkshopTranscriptRecallRequest, { capability: 'transcript.search' }>), { now: 0 }
+    ), { capability: 'transcript.search', query: 'ending & <quiet>' });
+    expect(pages).toHaveLength(corpus.sessionIds.length);
+    pages.forEach((page, index) => expect(page).toContain(`Searched sessions ${index + 1}–${index + 1} of ${corpus.sessionIds.length} saved`));
+  });
+
+  it('walks the catalog session by session, numbering each by its place', async () => {
+    const corpus = await saveTodoCorpus();
+    const service = new WorkshopTranscriptRecallService(corpus.store, corpus.coordinator, corpus.log);
+    jest.replaceProperty(PROMPT_BUDGETS, 'workshopTranscriptRecall', { ...budgets, sessionWindow: 1 });
+    const pages = await walk(async (request) => renderWorkshopRecallCatalog(
+      await service.catalog(request as Extract<WorkshopTranscriptRecallRequest, { capability: 'transcript.catalog' }>), { now: 0 }
+    ), { capability: 'transcript.catalog', personaId: 'jill' });
+    expect(pages.map(page => /^(\d+)\. /m.exec(page)?.[1])).toEqual(corpus.sessionIds.map((_, index) => String(index + 1)));
   });
 });

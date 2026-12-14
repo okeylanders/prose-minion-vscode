@@ -126,7 +126,7 @@ export const ExcerptPanel: React.FC<ExcerptPanelProps> = ({
   if (!excerpt && scope === 'open') {
     return (
       <div className="pm-ws-block">
-        <div className="pm-ws-block-head">
+        <div className="pm-ws-block-head pm-ws-excerpt-head">
           <div className="pm-ws-eyebrow">
             <Icon name="doc" size={12} /> Excerpt
           </div>
@@ -277,7 +277,7 @@ export const ExcerptPanel: React.FC<ExcerptPanelProps> = ({
   );
   return (
     <div className="pm-ws-block">
-      <div className="pm-ws-block-head">
+      <div className="pm-ws-block-head pm-ws-excerpt-head">
         <div className="pm-ws-eyebrow">
           <Icon name="doc" size={12} /> Excerpt
         </div>

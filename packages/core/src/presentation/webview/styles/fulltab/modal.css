@@ -198,7 +198,7 @@
   font-size: 12.5px;
 }
 :is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-file:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--pm-hi-rgb, 255, 255, 255), 0.03);
 }
 :is([data-pm-frame="fulltab"], .assistant-file-picker) .pm-ws-ctxsel-check {
   width: 15px;

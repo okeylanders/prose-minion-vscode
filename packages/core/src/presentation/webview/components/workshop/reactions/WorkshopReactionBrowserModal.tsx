@@ -18,6 +18,7 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import { SavedItemBrowserModal, type SavedItemGrouping } from '@components/fulltab/SavedItemBrowserModal';
 import { SAVED_ITEM_ROW_READ_ONLY_CONTROLS } from '@components/fulltab/SavedItemRow';
 import type { UseWorkshopReactionBrowserReturn } from '@hooks/domain/workshop/useWorkshopReactionBrowser';
@@ -81,6 +82,7 @@ export const WorkshopReactionBrowserModal: React.FC<WorkshopReactionBrowserModal
 
   // "12 messages.", once, after a filter or the search settles.
   const shown = liveItems.length + savedItems.length;
+  const firstRead = saved.loading && allSaved.length === 0;
   const [shownLine, setShownLine] = React.useState('');
   React.useEffect(() => {
     if (!browser.browserOpen) {
@@ -125,11 +127,12 @@ export const WorkshopReactionBrowserModal: React.FC<WorkshopReactionBrowserModal
       status={
         <>
           <div className="pm-ws-reactscreen-filters">
-            <ReactionChips picked={picked} counts={counts} onToggle={browser.toggleReaction} onClear={browser.clearReactions} />
-            <ReactedByFilter by={by} counts={counts.by} onBy={browser.setBy} />
+            {/* The counts mean something only once the first saved page is read (2.19 design patches, item 4). */}
+            <ReactionChips picked={picked} counts={counts} counted={!firstRead} onToggle={browser.toggleReaction} onClear={browser.clearReactions} />
+            <ReactedByFilter by={by} counts={counts.by} counted={!firstRead} onBy={browser.setBy} />
           </div>
           {coverage && <div className="pm-ws-bookmark-browser-coverage" role="status">{coverage}</div>}
-          {saved.loading && <div className="pm-ws-sessions-pending" role="status">Reading saved sessions…</div>}
+          {saved.loading && savedItems.length > 0 && <LoadingState className="pm-loading-state-compact">Reading saved sessions…</LoadingState>}
           {saved.error && (
             <div className="pm-ws-sessions-unavailable" role="alert">
               <Icon name="x" size={14} /> {saved.error}
@@ -167,6 +170,7 @@ export const WorkshopReactionBrowserModal: React.FC<WorkshopReactionBrowserModal
       }
       section={{ id: 'pm-ws-reaction-saved-heading', title: 'Saved sessions', note: 'newest first' }}
       emptyText={savedReactionEmptyText(filtered, query, saved.coverage)}
+      sectionLoading={saved.loading ? 'Reading saved sessions…' : undefined}
       items={savedItems}
       itemKey={(item) => item.key}
       itemTitle={(item) => reactionOpening(reactedRowText(item.row))}
@@ -188,25 +192,26 @@ export const WorkshopReactionBrowserModal: React.FC<WorkshopReactionBrowserModal
 interface ReactionChipsProps {
   picked: ReadonlySet<WorkshopReactionId>;
   counts: WorkshopReactionCounts;
+  counted: boolean;
   onToggle: (reaction: WorkshopReactionId) => void;
   onClear: () => void;
 }
 
 /** Reaction: All, then a toggle per reaction that occurs; several can be pressed at once. */
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const ReactionChips: React.FC<ReactionChipsProps> = ({ picked, counts, onToggle, onClear }) => (
+const ReactionChips: React.FC<ReactionChipsProps> = ({ picked, counts, counted, onToggle, onClear }) => (
   <div className="pm-ws-marks-filter">
     <span aria-hidden="true">Reaction</span>
     <div className="pm-ws-marks-filter" role="group" aria-label="Show reactions">
-      <button type="button" aria-pressed={picked.size === 0} aria-label={`All, ${counts.all}`} onClick={onClear}>
-        All <small aria-hidden="true">{counts.all}</small>
+      <button type="button" aria-pressed={picked.size === 0} aria-label={counted ? `All, ${counts.all}` : 'All'} onClick={onClear}>
+        All{counted && <> <small aria-hidden="true">{counts.all}</small></>}
       </button>
       {counts.reactions.map(({ id, count }) => {
         const reaction = workshopReaction(id);
         return (
-          <button key={id} type="button" aria-pressed={picked.has(id)} aria-label={`${reaction.label}, ${count}`} onClick={() => onToggle(id)}>
+          <button key={id} type="button" aria-pressed={picked.has(id)} aria-label={counted ? `${reaction.label}, ${count}` : reaction.label} onClick={() => onToggle(id)}>
             <span className="pm-ws-reactscreen-glyph" aria-hidden="true">{reaction.glyph}</span>
-            <small aria-hidden="true">{count}</small>
+            {counted && <small aria-hidden="true">{count}</small>}
           </button>
         );
       })}
@@ -217,12 +222,13 @@ const ReactionChips: React.FC<ReactionChipsProps> = ({ picked, counts, onToggle,
 interface ReactedByFilterProps {
   by: WorkshopReactionBy;
   counts: Record<WorkshopReactionBy, number>;
+  counted: boolean;
   onBy: (by: WorkshopReactionBy) => void;
 }
 
 /** By: three chips as one radio group; arrow keys move and choose, as a radio group's do. */
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
-const ReactedByFilter: React.FC<ReactedByFilterProps> = ({ by, counts, onBy }) => {
+const ReactedByFilter: React.FC<ReactedByFilterProps> = ({ by, counts, counted, onBy }) => {
   const chips = React.useRef(new Map<WorkshopReactionBy, HTMLButtonElement>());
   const move = (event: React.KeyboardEvent, from: WorkshopReactionBy) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
@@ -256,7 +262,7 @@ const ReactedByFilter: React.FC<ReactedByFilterProps> = ({ by, counts, onBy }) =
             onClick={() => onBy(entry.key)}
             onKeyDown={(event) => move(event, entry.key)}
           >
-            {entry.label} <small>{counts[entry.key]}</small>
+            {entry.label}{counted && <> <small>{counts[entry.key]}</small></>}
           </button>
         ))}
       </div>

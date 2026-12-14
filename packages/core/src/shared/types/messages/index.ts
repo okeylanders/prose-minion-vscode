@@ -228,6 +228,8 @@ import {
   WorkshopTrailerWarningExtensionMessage,
   WorkshopSavedSessionOpenWebviewMessage,
   WorkshopSavedSessionOpenExtensionMessage,
+  WorkshopSessionFileSyncExtensionMessage,
+  WorkshopSessionFileSyncWebviewMessage,
   WorkshopSaveTurnToMemoryMessage,
   WorkshopSaveSavedTurnToMemoryMessage,
   WorkshopMemoryCreateMessage,
@@ -304,6 +306,8 @@ import {
   WorkshopRevealSessionMessage,
   WorkshopDeleteSessionMessage,
   WorkshopExportSessionMessage,
+  WorkshopExportDiagramsRequestMessage,
+  WorkshopExportDiagramsResultMessage,
   WorkshopTurnMessage,
   WorkshopComposerDraftRestoredMessage,
   WorkshopSessionStateMessage,
@@ -345,6 +349,16 @@ import {
   WorkshopStageSelectedTextMessage,
   WorkshopStageMessageTextMessage,
   WorkshopMessageTextResultMessage,
+  WorkshopPickImageMessage,
+  WorkshopPrepareImageMessage,
+  WorkshopStageImageMessage,
+  WorkshopImageResultMessage,
+  WorkshopRequestImageThumbnailsMessage,
+  WorkshopImageThumbnailsMessage,
+  WorkshopRequestImageMessage,
+  WorkshopImageContentMessage,
+  WorkshopOpenImageFileMessage,
+  WorkshopImageFileOpenedMessage,
   WorkshopSelectedTextOfferedMessage,
   WorkshopAcceptSelectedTextMessage,
   WorkshopSelectedTextStagedMessage,
@@ -472,6 +486,7 @@ export type WebviewToExtensionMessage =
   | WorkshopEditOfferWebviewMessage
   | WorkshopTrailerWarningWebviewMessage
   | WorkshopSavedSessionOpenWebviewMessage
+  | WorkshopSessionFileSyncWebviewMessage
   | WorkshopSaveTurnToMemoryMessage
   | WorkshopSaveSavedTurnToMemoryMessage
   | WorkshopMemoryCreateMessage
@@ -526,6 +541,7 @@ export type WebviewToExtensionMessage =
   | WorkshopRevealSessionMessage
   | WorkshopDeleteSessionMessage
   | WorkshopExportSessionMessage
+  | WorkshopExportDiagramsResultMessage
   | WorkshopGesturePlaygroundGenerateMessage
   | CancelGesturePlaygroundGenerateRequestMessage
   | WorkshopCreativeVariationsGenerateMessage
@@ -544,6 +560,11 @@ export type WebviewToExtensionMessage =
   | WorkshopAcceptLightboxTileMessage
   | WorkshopStageSelectedTextMessage
   | WorkshopStageMessageTextMessage
+  | WorkshopPickImageMessage
+  | WorkshopStageImageMessage
+  | WorkshopRequestImageThumbnailsMessage
+  | WorkshopRequestImageMessage
+  | WorkshopOpenImageFileMessage
   | WorkshopAcceptSelectedTextMessage
   | WorkshopSelectedTextWatchMessage
   | WorkshopRequestWidgetConfigMessage
@@ -556,6 +577,7 @@ export type WebviewToExtensionMessage =
   | CadenceListenWebviewToExtensionMessage;
 
 export type ExtensionToWebviewMessage =
+  | WorkshopExportDiagramsRequestMessage
   | CadenceScansionStartedMessage
   | AnalysisResultMessage
   | MetricsResultMessage
@@ -631,6 +653,7 @@ export type ExtensionToWebviewMessage =
   | WorkshopEditOfferExtensionMessage
   | WorkshopTrailerWarningExtensionMessage
   | WorkshopSavedSessionOpenExtensionMessage
+  | WorkshopSessionFileSyncExtensionMessage
   | WorkshopTodoStatusUndoResultMessage
   | WorkshopLocationsProposalResultMessage
   | WorkshopPassageSearchExtensionMessage
@@ -660,6 +683,11 @@ export type ExtensionToWebviewMessage =
   | WorkshopSelectedTextOfferedMessage
   | WorkshopSelectedTextStagedMessage
   | WorkshopMessageTextResultMessage
+  | WorkshopPrepareImageMessage
+  | WorkshopImageResultMessage
+  | WorkshopImageThumbnailsMessage
+  | WorkshopImageContentMessage
+  | WorkshopImageFileOpenedMessage
   | WorkshopSelectedTextCurrentMessage
   | WorkshopWidgetConfigDataMessage
   | WorkshopWidgetConfigRestoredMessage

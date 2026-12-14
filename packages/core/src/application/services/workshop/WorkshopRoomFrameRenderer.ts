@@ -20,6 +20,19 @@ import {
 } from '@/application/services/workshop/WorkshopThreadArtifactFrame';
 import { workshopMessageAttachmentFrameContext } from '@shared/constants/workshopThreadArtifactKinds';
 
+declare const ROOM_CATCH_UP_FRAME: unique symbol;
+
+/**
+ * A `<workshop-room-catch-up>` frame as `buildWorkshopRoomCatchUp` wrote it,
+ * and nothing else (PR #449 P2-3). Every quoted turn's text in it was
+ * neutralized where the renderer wrote it (`formatWorkshopRoomTurn`), and
+ * every artifact frame is the host's own, so a prompt builder embeds it as
+ * it is. A second pass would encode the host's own image marker
+ * (`<workshop-image ref="ta-N"/>`, reserved so no quoted text can write one),
+ * and the picture would never reach the reader.
+ */
+export type WorkshopRoomCatchUpFrame = string & { readonly [ROOM_CATCH_UP_FRAME]: true };
+
 export interface WorkshopRoomFrameRenderOptions {
   /** Prompt-effective preferred address; raw writer profile never enters session state. */
   writerName?: string;
@@ -204,7 +217,7 @@ export function buildWorkshopRoomCatchUp(
   turns: readonly WorkshopTurn[],
   deferredTurns = 0,
   options: WorkshopRoomFrameRenderOptions = {}
-): string | undefined {
+): WorkshopRoomCatchUpFrame | undefined {
   if (turns.length === 0) {
     return undefined;
   }
@@ -225,5 +238,5 @@ export function buildWorkshopRoomCatchUp(
       ? ['Some later room turns remain pending and have not been witnessed.']
       : []),
     '</workshop-room-catch-up>'
-  ].join('\n');
+  ].join('\n') as WorkshopRoomCatchUpFrame;
 }

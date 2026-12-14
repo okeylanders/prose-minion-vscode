@@ -109,7 +109,8 @@ describe('each transcript.* operation, request to result', () => {
     const sessions = Array.from({ length: 200 }, (_, index) => ({
       ...catalog.sessions[0], sessionId: `test-id-${index}`, title: `Chapter ${index}: Alice <&> the Rabbit`
     }));
-    const listed = { ...catalog, sessions, matchingSessions: 201, listingTruncated: true };
+    const walk = { start: 0, from: 1, remaining: 201, savedSince: 0, openRoom: 0 as const, keys: sessions.map((session, index) => ({ time: -index, id: session.sessionId })) };
+    const listed = { ...catalog, sessions, matchingSessions: 201, walk, listingTruncated: true };
     const listing = jest.spyOn(service, 'catalog').mockResolvedValue(listed);
     const adapter = capabilityOver();
     const request = { capability: 'transcript.catalog' } as const;
@@ -118,7 +119,8 @@ describe('each transcript.* operation, request to result', () => {
     expect(ample).toMatchObject({ status: 'success', metadata: {
       sessionCount: 200, matchingSessions: 201, omittedSessions: 1, truncated: true, listingTruncated: true
     } });
-    expect(ample.content).toContain('Showing 200 of 201 sessions. 1 omitted.');
+    expect(ample.content).toContain('Sessions 1–200 of 201, newest first. Stopped at the session window.');
+    expect(ample.content).toMatch(/\n<prose-minion-tool-call name="transcript.catalog"><cursor>[^<]+<\/cursor><\/prose-minion-tool-call>$/);
     expect(ample.content).toContain('The count covers the listed files only.');
     expect((await adapter.fulfill(request)).content).toBe(ample.content);
 
@@ -128,7 +130,8 @@ describe('each transcript.* operation, request to result', () => {
     expect(shown).toBeLessThan(200);
     expect(small).toMatchObject({ status: 'success', metadata: { omittedSessions: 201 - shown, listingTruncated: true } });
     expect(evidenceTokens(small)).toBeLessThanOrEqual(750);
-    expect(small.content).toContain(`Showing ${shown} of 201 sessions. ${201 - shown} omitted.`);
+    expect(small.content).toContain(`Sessions 1–${shown} of 201, newest first. Stopped where the room ran out of space.`);
+    expect(small.metadata).toMatchObject({ coveredFrom: 1, coveredThrough: shown, stopReason: 'space' });
     const ids = [...small.content!.matchAll(/ · id (test-id-\d+)$/gm)].map(match => match[1]);
     expect(ids).toEqual(sessions.slice(0, shown).map(session => session.sessionId));
     expect(small.content!.match(/ · last turn \d+/g)).toHaveLength(shown);
@@ -139,9 +142,14 @@ describe('each transcript.* operation, request to result', () => {
       rejectionReason: 'recall-context-window', sessionCount: 0, omittedSessions: 201, listingTruncated: true
     } });
     expect(tiny.error).toContain('201 matching sessions omitted.');
+    // No window between the two shows a page of no rows (PR #443 review P3-1): it fits one or is refused.
+    for (let tokens = 2; tokens <= 400; tokens += 2) {
+      const page = await adapter.fulfill(request, windowOf(tokens));
+      if (page.status === 'success') { expect(Number(page.metadata?.sessionCount)).toBeGreaterThan(0); }
+    }
 
     // The file listing's independent limit can hide files even when every known match fits.
-    listing.mockResolvedValue({ ...listed, matchingSessions: 200 });
+    listing.mockResolvedValue({ ...listed, matchingSessions: 200, walk: { ...walk, remaining: 200 } });
     const allKnown = await adapter.fulfill(request, windowOf(150_000));
     expect(allKnown.metadata).toMatchObject({ sessionCount: 200, omittedSessions: 0, listingTruncated: true, truncated: true });
     expect(allKnown.content).toContain('The count covers the listed files only.');

@@ -29,7 +29,8 @@ import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
 import {
   RECALL_ROOT,
   saveRecallRoom,
-  SavedRecallRoom
+  SavedRecallRoom,
+  stripSearchIndexSource
 } from '@/__tests__/application/services/workshop/recall/workshopRecallFixtures';
 import {
   EXCERPT_REPORT_PASSES,
@@ -233,7 +234,7 @@ describe('transcript.catalog <match> disclosure and exhaustiveness', () => {
     expect(result.sessions[0].title).toBe(`Chapter 6.7 take ${total}`);
     expect(titles(result).every((title) => title.startsWith('Chapter 6.7 '))).toBe(true);
     expect(renderWorkshopRecallCatalog(result, { now: NOW }))
-      .toContain(`Showing ${window} of ${window + 1} matching sessions. 1 omitted.`);
+      .toContain(`Sessions 1–${window} of ${window + 1} matching, newest first. Stopped at the session window.`);
     expect(reads).not.toHaveBeenCalled();
 
     // The newest match becomes the live room: it is never listed, nor counted.
@@ -286,6 +287,7 @@ describe('transcript.read of several sessions (D9)', () => {
 
   it('reports an unknown, live, or unreadable session in its place, and reads the rest', async () => {
     const { sessions } = corpus;
+    stripSearchIndexSource(corpus.fs, namedFile(corpus, sessions.decoy));
     corpus.fs.files.set(namedFile(corpus, sessions.decoy), new TextEncoder().encode('{"schemaVersion": 2, "broken'));
     await corpus.coordinator.openNamed(sessions.cliche);
 
@@ -331,6 +333,7 @@ describe('transcript.read of several sessions (D9)', () => {
     expect(warmer.bounds).toMatchObject({ notReadByByteBudget: 1, cacheHits: 1 });
 
     // A failed cold read spends the budget too.
+    stripSearchIndexSource(corpus.fs, namedFile(corpus, sessions.endings));
     corpus.fs.files.set(namedFile(corpus, sessions.endings), new TextEncoder().encode('{"schemaVersion": 99}'));
     const failed = readOf(await recallOver(corpus).read({ sessions: [{ sessionId: sessions.endings }, { sessionId: sessions.stock }] }));
     expect(outcomes(failed)).toEqual([['unreadable'], ['not-read-by-byte-budget']]);

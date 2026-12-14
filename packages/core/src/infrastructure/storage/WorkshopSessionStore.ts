@@ -9,6 +9,8 @@
  */
 
 import * as path from 'path';
+import { createWorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfillPort';
+import type { WorkshopSessionIndexBackfill, WorkshopSessionIndexBackfillPort } from '@/infrastructure/storage/WorkshopSessionIndexBackfill';
 import { openWorkshopTodoCorpus } from '@/infrastructure/storage/WorkshopSessionStoreTodoCorpus';
 import { createHash, randomUUID } from 'crypto';
 import { PRIMARY_WORKSHOP_ROOM_ID, isNamedSessionFileName, roomIdFromWorkshopFile, workshopRoomFileName } from '@/application/services/workshop/WorkshopRoomSlot';
@@ -27,6 +29,7 @@ import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import { formatByteLimit, WorkshopNamedSessionBusyError, WorkshopNamedSessionLock, WorkshopNamedSessionRecoveryRequiredError } from '@/infrastructure/storage/WorkshopNamedSessionLock';
 import { recoverWorkshopNamedSession, type WorkshopNamedSessionRecoveryOutcome } from '@/infrastructure/storage/WorkshopNamedSessionRecovery';
 import { withWorkshopNamedSessionLocks } from '@/infrastructure/storage/WorkshopNamedSessionLockRows';
+import { WORKSHOP_IMAGE_ASSETS_FOLDER, type WorkshopImageAssetsFolder } from '@/infrastructure/storage/WorkshopImageAssetStore';
 import { isRecord } from '@/application/services/workshop/persistedValidation';
 import {
   assertPersistedJsonNestingDepth
@@ -37,6 +40,7 @@ import {
   workshopSessionSearchIndexFileName,
   workshopStoredSessionSummary,
   workshopStoredSummaryFromSearchIndex,
+  workshopSessionSearchIndexSource,
   WorkshopSessionSearchIndexV1,
   WorkshopStoredSessionSummary
 } from '@/infrastructure/storage/WorkshopSessionSearchIndexV1';
@@ -88,6 +92,11 @@ export interface WorkshopSessionStoreLimits {
   maximumNameCollisions: number;
 }
 
+/** What a tab following its rolling slot finds there (ADR 2026-12-09 D3). */
+export type WorkshopRollingSlotSyncRead =
+  | { state: 'unchanged' | 'busy' | 'removed' | 'unreadable' }
+  | { state: 'changed'; checkpoint: WorkshopPersistedSessionCheckpointDecodeResult; revision: string };
+
 export type WorkshopSessionStoreUnavailableReason = 'no-workspace' | 'multi-root';
 
 export type WorkshopSessionStoreAvailability =
@@ -101,6 +110,14 @@ export type WorkshopSessionStoreAvailability =
       available: false;
       reason: WorkshopSessionStoreUnavailableReason;
     };
+
+/** An index whose session file no longer has the length it recorded (amendment 2026-12-09 B2). */
+export class WorkshopSessionSearchIndexStaleError extends Error {
+  constructor() {
+    super('search index describes other bytes than its session file (stale)');
+    this.name = 'WorkshopSessionSearchIndexStaleError';
+  }
+}
 
 export class WorkshopSessionStoreUnavailableError extends Error {
   constructor(readonly reason: WorkshopSessionStoreUnavailableReason) {
@@ -226,6 +243,8 @@ export class WorkshopSessionStore {
   private readonly currentFileName: string;
   /** Exact revisions accepted by this view. Browser previews and read-back checks never advance them. */
   private readonly rollingRevisions = new Map<string, string>();
+  /** A named file's bytes the coordinator accepted as what its tab holds (ADR 2026-12-09 D3): a check's fast path. */
+  private readonly namedRevisions = new Map<string, string>();
   constructor(
     private readonly fileSystem: FileSystem,
     private readonly workspace: Workspace,
@@ -238,7 +257,9 @@ export class WorkshopSessionStore {
     /** Room views share immutable named paths resolved by this store. */
     private readonly namedSessionPaths = new Map<string, CachedNamedSessionPath>(),
     private readonly ensuredStorageDirectories = new Set<string>(),
-    private readonly roomWorkspace?: WorkshopSessionStoreAvailability
+    private readonly roomWorkspace?: WorkshopSessionStoreAvailability,
+    /** The window's index backfill, shared by every room view (amendment 2026-12-09 B5). */
+    private readonly indexHooks: { backfill?: Pick<WorkshopSessionIndexBackfill, 'ask' | 'status'> } = {}
   ) {
     this.currentFileName = workshopRoomFileName(roomId);
   }
@@ -246,7 +267,8 @@ export class WorkshopSessionStore {
   /** Room views share the named catalog and retain their own rolling path. */
   forRoom(roomId: string): WorkshopSessionStore {
     return new WorkshopSessionStore(this.fileSystem, this.workspace, this.log, this.now, this.limits,
-      this.pageLimits, roomId, this.namedSessionPaths, this.ensuredStorageDirectories, this.roomWorkspace ?? this.availability());
+      this.pageLimits, roomId, this.namedSessionPaths, this.ensuredStorageDirectories, this.roomWorkspace ?? this.availability(),
+      this.indexHooks);
   }
 
   /** Only rolling files can select a restore slot. A damaged or large file remains available for recovery. */
@@ -460,6 +482,123 @@ export class WorkshopSessionStore {
     return newRoomId;
   }
 
+  /** The rolling slot's file name, which a tab with no named session follows (ADR 2026-12-09 D2). */
+  rollingFileName(): string {
+    return this.currentFileName;
+  }
+
+  /** A named session's file name as this store last resolved it (immutable for the id), for the window watch. */
+  namedFileNameOf(sessionId: string): string | undefined {
+    const paths = this.availability();
+    return paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId))?.fileName : undefined;
+  }
+
+  /**
+   * The rolling slot as a tab that follows it finds it now (ADR 2026-12-09 D3): its bytes against the
+   * revision this view last read or wrote. Expected absence found absent is unchanged; removed is only
+   * bytes this view knew, now gone with no claim. A held claim is busy; a file that won't decode, unreadable.
+   */
+  async readRollingForSync(): Promise<WorkshopRollingSlotSyncRead> {
+    const paths = this.requireAvailability();
+    const expected = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
+    try {
+      // Unchanged bytes need nothing else: no claim listing, no decode.
+      if (await this.readRollingRevision(paths.currentPath) === expected) { return { state: 'unchanged' }; }
+      let revision = 'absent';
+      const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => { revision = rollingRevision(bytes); });
+      if (revision === expected) { return { state: 'unchanged' }; }
+      // The claim is read after the decode read, so a slot another writer moved aside between the two reads is
+      // busy, never removed (PR #445 release review P3-4).
+      if ((await this.named.rollingClaim(paths.currentPath)).state !== 'none') { return { state: 'busy' }; }
+      if (!checkpoint) { return { state: 'removed' }; }
+      return { state: 'changed', checkpoint, revision };
+    } catch {
+      return { state: 'unreadable' };
+    }
+  }
+
+  /**
+   * The followed file's bytes as they stand now, as a revision: a banner's evidence (ADR 2026-12-09 D5, D7; PR #444
+   * Astra P2-2). `absent` when there is no file. The rolling slot's own; a named session's known file, else the file
+   * that holds the id wherever it now is (`elsewhere:` and its revision).
+   */
+  async rollingRevisionNow(): Promise<string> {
+    return this.readRollingRevision(this.requireAvailability().currentPath);
+  }
+
+  async namedRevisionNow(sessionId: string): Promise<string> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    const known = cached ? await this.readRollingRevision(cached.filePath) : 'absent';
+    if (known !== 'absent') { return known; }
+    const found = await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true });
+    return found ? `elsewhere:${await this.readRollingRevision(found.filePath)}` : 'absent';
+  }
+
+  /** Whether a named session's file holds exactly the bytes this view last wrote or accepted for it: no decode. */
+  async namedBytesUnchanged(sessionId: string): Promise<boolean> {
+    const paths = this.availability();
+    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
+    const expected = cached && this.namedRevisions.get(cached.filePath);
+    if (!cached || !expected) { return false; }
+    return this.readRollingRevision(cached.filePath).then((revision) => revision === expected, () => false);
+  }
+
+  /** A named read with the revision of the bytes it decoded, when they came from the session's known file. */
+  async readNamedWithRevision(sessionId: string): Promise<{ checkpoint: WorkshopPersistedSessionCheckpointDecodeResult; revision?: string } | undefined> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    if (cached) {
+      let revision: string | undefined;
+      const decoded = await this.readSessionFileExact(cached.filePath, cached.fileName, bytes => { revision = bytes ? rollingRevision(bytes) : undefined; });
+      if (decoded?.session.sessionId === sessionId) { return { checkpoint: decoded, ...(revision ? { revision } : {}) }; }
+    }
+    const checkpoint = await this.readNamedWithRecovery(sessionId);
+    return checkpoint && { checkpoint };
+  }
+
+  /** The coordinator accepted bytes (a compared read, or its own write) as what its tab holds. */
+  acceptNamedRevision(sessionId: string, revision: string | undefined): void {
+    const paths = this.availability();
+    const cached = paths.available ? this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId)) : undefined;
+    if (!cached) { return; }
+    if (revision) { this.namedRevisions.set(cached.filePath, revision); } else { this.namedRevisions.delete(cached.filePath); }
+  }
+
+  /**
+   * Save again for a removed named session (ADR 2026-12-09 D7): at its own recorded file name only, under that
+   * name's lock, never over anything and never under another name. Found anywhere already, it is `changed`.
+   */
+  async recreateNamed(
+    sessionId: string,
+    session: WorkshopPersistedSessionV2,
+    wrote?: (revision: string) => void
+  ): Promise<WorkshopStoredSessionSummary> {
+    const paths = this.requireAvailability();
+    const cached = this.namedSessionPaths.get(this.namedSessionCacheKey(paths, sessionId));
+    const decoded = this.validateSessionForWrite(withoutRollingProvenance(session));
+    if (!cached || decoded.sessionId !== sessionId) { throw new WorkshopNamedSessionChangedError(); }
+    if (await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true })) { throw new WorkshopNamedSessionChangedError(); }
+    await this.ensureStorageDirectory(paths);
+    const written = await this.named.recreate({
+      sessionId, filePath: cached.filePath, session: decoded,
+      readExact: () => this.readSessionFileExact(cached.filePath, cached.fileName),
+      // Read again under the session's own lock: another window may remember another name for this id.
+      absentById: async () => !(await this.findNamedSession(sessionId, paths, { ignoreUnreadable: true }))
+    });
+    wrote?.(rollingRevision(written));
+    await this.writeSearchIndexAfterCommit(paths, cached.fileName, decoded, written);
+    return workshopStoredSessionSummary(decoded, cached.fileName);
+  }
+
+  /** Adopt the slot's bytes a reload installed as this view's expected revision; returns the one it replaced. */
+  acceptRollingRevision(revision: string): string {
+    const paths = this.requireAvailability();
+    const previous = this.rollingRevisions.get(paths.currentPath) ?? 'absent';
+    if (revision === 'absent') { this.rollingRevisions.delete(paths.currentPath); } else { this.rollingRevisions.set(paths.currentPath, revision); }
+    return previous;
+  }
+
   /** Every replace or remove of a named file holds its lock (ADR 2026-11-19 D6a, D6b). */
   private readonly named = new WorkshopNamedSessionLock(this.fileSystem, this.log, this.now, this.limits.maximumExactFileBytes,
     { changed: () => new WorkshopNamedSessionChangedError(), missing: (id) => new WorkshopNamedSessionNotFoundError(id) });
@@ -480,6 +619,19 @@ export class WorkshopSessionStore {
       sessionsDirectory,
       currentPath: path.join(sessionsDirectory, this.currentFileName)
     };
+  }
+
+  /**
+   * The image assets folder beside the sessions (ADR 2026-12-09 D5), live:
+   * this store stays the only module that builds the sessions folder's path,
+   * and `WorkshopImageAssetStore` reads its folder from here. Without exactly
+   * one workspace folder there is none, as there are no saved sessions.
+   */
+  imageAssetsFolder(): WorkshopImageAssetsFolder {
+    const paths = this.availability();
+    return paths.available
+      ? { available: true, directory: path.join(paths.sessionsDirectory, WORKSHOP_IMAGE_ASSETS_FOLDER), root: paths.rootPath }
+      : { available: false, reason: paths.reason };
   }
 
   async readCurrent(): Promise<WorkshopPersistedSessionV2 | undefined> {
@@ -573,11 +725,16 @@ export class WorkshopSessionStore {
     throw new Error('Could not allocate a collision-free Workshop session filename.');
   }
 
-  /** Replace one named checkpoint in place without changing its durable identity or path. */
+  /**
+   * Replace one named checkpoint in place without changing its durable identity or path. `wrote` hears the
+   * revision of the bytes landed, at once, before anything else is awaited: only the caller that wrote them
+   * can accept them as what its tab holds (ADR 2026-12-09 D3; PR #445 release review P3-3).
+   */
   async updateNamed(
     sessionId: string,
     session: WorkshopPersistedSessionV2,
-    expected: WorkshopPersistedSessionV2
+    expected: WorkshopPersistedSessionV2,
+    wrote?: (revision: string) => void
   ): Promise<WorkshopStoredSessionSummary> {
     const paths = this.requireAvailability();
     const found = await this.requireNamedSession(sessionId, paths);
@@ -588,8 +745,10 @@ export class WorkshopSessionStore {
     if (decoded.sessionId !== sessionId) {
       throw new Error('Updated Workshop session identity does not match its target.');
     }
-    await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
-    await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded);
+    const written = await this.named.replace({ sessionId, filePath: found.filePath, readExact: () => this.readSessionFileExact(found.filePath, found.fileName), session: decoded, expected });
+    // The lock's replace returns exactly the bytes it wrote.
+    wrote?.(rollingRevision(written));
+    await this.writeSearchIndexAfterCommit(paths, found.fileName, decoded, written);
     this.rememberNamedSessionPath(
       paths,
       decoded.sessionId,
@@ -646,10 +805,46 @@ export class WorkshopSessionStore {
       index: async fileName => {
         const indexPath = this.namedPath(paths, workshopSessionSearchIndexFileName(fileName));
         const index = await this.readSearchIndex(indexPath, fileName).catch(() => undefined);
+        if (!index?.source) { this.noteIndexNeeded(fileName); }
         return index && workshopStoredSummaryFromSearchIndex(index);
       },
+      indexStatus: () => this.indexHooks.backfill?.status() ?? { pending: false, unindexable: 0 },
       decode: (bytes, fileName) => decodeSessionFile(bytes, fileName).session
     });
+  }
+
+  /** Built once per window in `extension.ts`; every room view shares it. */
+  attachIndexBackfill(backfill: Pick<WorkshopSessionIndexBackfill, 'ask' | 'status'>): void {
+    this.indexHooks.backfill = backfill;
+  }
+
+  /** The backfill's port: named files and their index states, whole reads, and the index writer (B2–B5). */
+  indexBackfillPort(): WorkshopSessionIndexBackfillPort {
+    return createWorkshopSessionIndexBackfillPort({
+      fileSystem: this.fileSystem,
+      folder: () => { const paths = this.availability(); return paths.available ? paths.sessionsDirectory : undefined; },
+      maximumFileBytes: this.limits.maximumExactFileBytes,
+      state: async (directory, fileName) => {
+        try {
+          const index = await this.readSearchIndex(path.join(directory, workshopSessionSearchIndexFileName(fileName)), fileName);
+          return index.source ? { state: 'fresh', sha256: index.source.sha256 } : { state: 'unverified' };
+        } catch (error) {
+          return { state: isMissingFileError(error) ? 'missing' : error instanceof WorkshopSessionSearchIndexStaleError ? 'stale' : 'unreadable' };
+        }
+      },
+      rebuild: async (fileName, bytes) => {
+        const paths = this.requireAvailability();
+        let session: WorkshopPersistedSessionV2;
+        try { session = decodeSessionFile(bytes, fileName).session; } catch { return 'undecodable'; }
+        await this.writeSearchIndex(paths, fileName, session, bytes);
+        return 'written';
+      }
+    });
+  }
+
+  /** A listing met an index that is missing, unreadable, stale or names no source: ask for a run (B5). */
+  private noteIndexNeeded(fileName: string): void {
+    if (isNamedSessionFileName(fileName)) { this.indexHooks.backfill?.ask(); }
   }
 
   /** Saved filenames retain their creation date, so the three most recently updated rooms can be anywhere in the directory. */
@@ -855,7 +1050,8 @@ export class WorkshopSessionStore {
     // Exact actions are not browser listing/search: scan all named files so an
     // existing session beyond the browser's safety window cannot be shadowed
     // by a duplicate id or become impossible to open/delete.
-    const entries = await this.readNamedSessions(paths, sessionId);
+    // Existence probes (a fresh id, a room's classification) keep the index's word; an exact read must not end in "missing" on it.
+    const entries = await this.readNamedSessions(paths, sessionId, !options.ignoreUnreadable);
     const matches = entries.sessions.filter((entry) => entry.session.sessionId === sessionId);
     if (matches.length > 1) {
       // A durable identity must select exactly one full authoritative file.
@@ -903,7 +1099,8 @@ export class WorkshopSessionStore {
 
   private async readNamedSessions(
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
-    requestedSessionId: string
+    requestedSessionId: string,
+    verifyMissing: boolean
   ): Promise<{
     sessions: StoredNamedSession[];
     truncated: boolean;
@@ -928,20 +1125,11 @@ export class WorkshopSessionStore {
       .sort((left, right) => right.localeCompare(left));
     const sessions: StoredNamedSession[] = [];
     const failures: WorkshopSessionFileReadError[] = [];
-    for (const fileName of names) {
+    // Files ruled out by an index that names no source: unverified (amendment 2026-12-09 B2).
+    const ruledOutUnverified: string[] = [];
+    const decodeInto = async (fileName: string): Promise<void> => {
       const filePath = this.namedPath(paths, fileName);
       try {
-        const indexFileName = workshopSessionSearchIndexFileName(fileName);
-        const searchIndex = await this.readSearchIndexForBrowser(
-          this.namedPath(paths, indexFileName),
-          indexFileName,
-          fileName
-        );
-        // Modern checkpoints can be ruled out from their bounded index. Only
-        // the requested match (or a legacy/index-less file) needs a full parse.
-        if (searchIndex && searchIndex.sessionId !== requestedSessionId) {
-          continue;
-        }
         const decoded = await this.readSessionFileExact(filePath, fileName);
         if (decoded) {
           sessions.push({ filePath, fileName, ...decoded });
@@ -952,6 +1140,28 @@ export class WorkshopSessionStore {
           : new WorkshopSessionFileReadError(fileName, errorMessage(error));
         failures.push(failure);
         this.skip(fileName, failure.message);
+      }
+    };
+    for (const fileName of names) {
+      const indexFileName = workshopSessionSearchIndexFileName(fileName);
+      const searchIndex = await this.readSearchIndexForBrowser(
+        this.namedPath(paths, indexFileName),
+        indexFileName,
+        fileName
+      );
+      // Modern checkpoints can be ruled out from their bounded index (a stale one reads as
+      // none). Only the requested match (or a legacy/index-less file) needs a full parse.
+      if (searchIndex && searchIndex.sessionId !== requestedSessionId) {
+        if (!searchIndex.source) { ruledOutUnverified.push(fileName); }
+        continue;
+      }
+      await decodeInto(fileName);
+    }
+    // An index never alone makes a "missing" verdict (B2): before answering that no file holds
+    // the session, read the files an unverified index ruled out.
+    if (verifyMissing && !sessions.some((entry) => entry.session.sessionId === requestedSessionId)) {
+      for (const fileName of ruledOutUnverified) {
+        await decodeInto(fileName);
       }
     }
     return {
@@ -1202,11 +1412,14 @@ export class WorkshopSessionStore {
     expectedFullFileName: string
   ): Promise<WorkshopSessionSearchIndexV1 | undefined> {
     try {
-      return await this.readSearchIndex(filePath, expectedFullFileName);
+      const index = await this.readSearchIndex(filePath, expectedFullFileName);
+      if (!index.source) { this.noteIndexNeeded(expectedFullFileName); }
+      return index;
     } catch (error) {
       if (!isMissingFileError(error)) {
         this.skip(displayName, errorMessage(error));
       }
+      this.noteIndexNeeded(expectedFullFileName);
       return undefined;
     }
   }
@@ -1220,15 +1433,25 @@ export class WorkshopSessionStore {
     if (bytes.byteLength > MAXIMUM_SEARCH_INDEX_BYTES) {
       throw new Error(`search index exceeds ${MAXIMUM_SEARCH_INDEX_BYTES} byte browser bound`);
     }
-    return parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
+    const index = parseWorkshopSessionSearchIndexV1(JSON.parse(decoder.decode(bytes)), expectedFullFileName);
+    // An index names the bytes it describes (ADR 2026-10-05, amendment 2026-12-09 B2): one whose
+    // file no longer has that length is stale and read as no index, never trusted.
+    if (index.source) {
+      const session = await this.fileSystem.stat(path.join(path.dirname(filePath), expectedFullFileName));
+      if (session.size !== index.source.bytes) {
+        throw new WorkshopSessionSearchIndexStaleError();
+      }
+    }
+    return index;
   }
 
   private async writeSearchIndex(
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fullFileName: string,
-    session: WorkshopPersistedSessionV2
+    session: WorkshopPersistedSessionV2,
+    written: Uint8Array
   ): Promise<void> {
-    const searchIndex = buildWorkshopSessionSearchIndexV1(session, fullFileName);
+    const searchIndex = buildWorkshopSessionSearchIndexV1(session, fullFileName, workshopSessionSearchIndexSource(written));
     // Re-validate the exact compact contract before it reaches disk; a search index
     // cannot become a permissive parallel session format by accident.
     const decoded = parseWorkshopSessionSearchIndexV1(searchIndex, fullFileName);
@@ -1283,17 +1506,18 @@ export class WorkshopSessionStore {
   ): Promise<Uint8Array> {
     await this.ensureStorageDirectory(paths);
     const bytes = await this.writeAtomically(targetPath, session, overwrite, beforeCommit, replace);
-    await this.writeSearchIndexAfterCommit(paths, fileName, session);
+    await this.writeSearchIndexAfterCommit(paths, fileName, session, bytes);
     return bytes;
   }
 
   private async writeSearchIndexAfterCommit(
     paths: Extract<WorkshopSessionStoreAvailability, { available: true }>,
     fileName: string,
-    session: WorkshopPersistedSessionV2
+    session: WorkshopPersistedSessionV2,
+    written: Uint8Array
   ): Promise<void> {
     try {
-      await this.writeSearchIndex(paths, fileName, session);
+      await this.writeSearchIndex(paths, fileName, session, written);
     } catch (error) {
       try {
         await this.deleteSearchIndexIfPresent(paths, fileName);

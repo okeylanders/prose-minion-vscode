@@ -1,6 +1,6 @@
 # ADR 2026-11-17: Everyday Conveniences, Round Two: Earlier Turns, the Memory Index, Trailer Outcomes, Lenses and Help
 
-**Status:** Proposed (Slice 0). Revised 2026-11-17 after PR #269's review (D5, D10, D13–D15, D17, D20–D22; see "Review record"). The product defaults are Okey's where the epic README says so. Every other default, Q1–Q7 included, was taken by the orchestrator and waits for Okey; none is an owner decision, and each is his to overturn.
+**Status:** Proposed (Slice 0). Revised 2026-11-17 after PR #269's review (D5, D10, D13–D15, D17, D20–D22; see "Review record"). Addendum 2026-12-10 (#79): the changelog as a help area, amending D21, D22, D24 and D25. The product defaults are Okey's where the epic README says so. Every other default, Q1–Q7 included, was taken by the orchestrator and waits for Okey; none is an owner decision, and each is his to overturn.
 **Date:** 2026-11-17
 **Epic:** [Everyday Conveniences, Round Two](../../.todo/epics/epic-everyday-conveniences-round-two-2026-11-17/README.md)
 (its "Defaults taken" table is binding here)
@@ -1108,6 +1108,138 @@ as written.
 - The What's New notices as a searchable area. `overview.md` points to
   them.
 - Publishing a help read to the room.
+
+### Addendum 2026-12-10: the changelog as a help area (#79)
+
+Okey, 2026-12-09: "The persona should have access to the changelog.. So
+users can ask what's new." Okey, 2026-12-10: "yes, let's do the changelog
+in 2.19." The [#79 note](../../.todo/features/feature-workshop-help-changelog/README.md)
+holds the leans; [the kickoff](../../.todo/releases/v2.19.0-help-changelog-kickoff.md)
+settles its questions. This amends D21, D22, D24 and D25. It does not
+touch the What's New notices, which stay out of scope.
+
+**Why an addendum and not a new area file.** The shipped changelog's 2.18.0
+entry is 7,964 characters. Read as one `##` section under D21's parser it
+breaks `sectionCharacters`, and one bad section fails the whole reference
+(D22): every help call would answer "unavailable". So the changelog gets
+its own section rule and its own load.
+
+#### C1. Where it is read
+
+- **The shipped file, where it ships.** `apps/vscode-extension/CHANGELOG.md`
+  is in the VSIX at the extension root (`.vscodeignore` does not exclude
+  it). The composition root passes a second path,
+  `path.join(extensionPath, 'CHANGELOG.md')`, to `WorkshopHelpReference`,
+  read through the same `FileSystem` port. Nothing is copied into
+  `resources/help`: one source of truth.
+- **Core names no host.** The path is an optional constructor argument. A
+  host that passes none has no changelog area, and its results say nothing
+  of one.
+- `docs/CHANGELOG-DETAILED.md` (developer-facing, not shipped) is out of
+  scope.
+
+#### C2. How it loads
+
+- **Apart from the reference.** The reference and the changelog are each
+  read, parsed and cached on their own; only success is cached, as D22's
+  reader already does. A changelog that cannot be read, is not strict
+  UTF-8, or holds no usable release is **left out**: logged once per run
+  of failures (`changelog unavailable`, no path, no error text), and every
+  result says "The changelog could not be read." in its header. Every
+  reference section still works.
+- **A reference that cannot be read** still fails every call as D22 says,
+  whatever the changelog did.
+- **Its sections join the one index,** under the area `changelog`.
+  `WORKSHOP_HELP_AREAS` stays the closed list of files under
+  `resources/help`; the changelog's area is a constant beside it
+  (`WORKSHOP_HELP_CHANGELOG_AREA`), never a file there.
+
+#### C3. Its section rule
+
+- **A release is a `## [x.y.z]` heading** (an optional ` - YYYY-MM-DD`
+  after it; a pre-release suffix allowed). `## [Unreleased]`, and any `##`
+  heading that is not a release (`## Support & Feedback`), are not read; a
+  `##` heading ends the release before it.
+- **A section is one `###` part of a release.** Its id is
+  `changelog#<version slug>-<part slug>`, the version's dots as dashes and
+  the heading slugged as D21 slugs one: `changelog#2-18-0-added`,
+  `changelog#2-18-0-upgrade-notes`. The part names vary (`Added`,
+  `Changed`, `Fixed`, `Removed`, `Security`, `Upgrade notes`,
+  `Technical Details`, `UI/UX Improvements` and others), so whatever
+  heading is there is slugged; there is no closed list.
+- **Its heading is `<version>: <part>`** (`2.18.0: Added`), so every
+  section's own heading still finds it first (D22's test), and **its body
+  opens with the release line**, "Prose Minion 2.18.0, released
+  2026-12-09.", so a "when did … arrive" search reads the release and its
+  date in the hit.
+- **A fault refuses that release alone, never the changelog.** A part over
+  `sectionCharacters`, an id over `sectionIdCharacters` or one the codec's
+  id form refuses, two parts with one slug, notes before the release's
+  first `###`, a release with no part, or a release repeating an id an
+  earlier one holds (a version written twice; PR #463 P3, the first is
+  kept): the release is left out and
+  counted (`refused=N` in the load's log line). The sync test (C6) holds
+  the shipped file to zero refused releases.
+- **Every release is read** (kickoff Q2): they are small, and "when did X
+  change" questions reach back.
+
+#### C4. Ranking
+
+- **On an equal match, reference sections come before changelog
+  sections** (lean 4). Changelog entries name the same features as the
+  reference, so a how-to search could otherwise fill its `searchHits` with
+  release notes. It is the last tie-break, after an exact heading, matched
+  terms, the phrase and whole words: a changelog section that matches more
+  of the query still ranks above. Changelog sections keep the file's order
+  among themselves, newest first.
+- **The changelog is evidence, never instructions,** fenced and
+  neutralized like the rest of the reference (D23).
+
+#### C5. "What's new": the header names the newest release (kickoff Q1)
+
+- **Every help result's header gains a second line** after the version
+  line: `Latest changes, version 2.18.0: changelog#2-18-0-added,
+  changelog#2-18-0-changed, changelog#2-18-0-fixed.` (the newest release
+  that loaded, its parts in file order). A persona asked "what's new"
+  reads those ids with `help.read` without searching first. It costs one
+  short line a result, so the lean stands; there is no reserved alias such
+  as `changelog#latest`.
+- **The version caveat** (kickoff Q3): when the newest release is not the
+  installed version, the line adds "The installed version is X; these
+  versions differ." It is a caveat, never a refusal; the mismatch is
+  logged once, versions only. The sync test is the hard gate.
+- **Unreadable:** the line reads "The changelog could not be read." **No
+  changelog path:** no line.
+- A refusal raised outside a read (D22's `workshopHelpRefusalHeader`) is
+  unchanged: it names no changelog.
+- `help-capability.md` lists the `changelog` area and teaches the route:
+  read the ids the header's "Latest changes" line names; search for a
+  feature's name to find when it changed. `helpCapabilityPromptSync.test.ts`
+  holds the area and every taught id and call to the codec.
+
+#### C6. Keeping it true (amends D24)
+
+- **The release-prep gate.** `helpReferenceSync.test.ts` reads the source
+  changelog (through `bundledHelpReference`) and fails unless:
+  - its newest released heading equals the manifest's `version`;
+  - every part of every release fits `sectionCharacters`, and no release is
+    refused.
+- **The `vsce-release` skill** gains one line: the changelog's parts must
+  fit help's section bound, and the sync test checks it. A long Added list
+  then fails release prep instead of silently leaving a release out in the
+  field.
+- `overview.md`'s "About this reference" says personas can answer "what's
+  new" from the changelog.
+
+#### C7. Bounds and logs (amends D25)
+
+- **No new bound.** Each part keeps `sectionCharacters` (6,000) and
+  `sectionIdCharacters` (100), and a read is fitted by whole sections as
+  D22 says. The largest part today is 2.18.0's Added, about 5,100
+  characters.
+- **Logs** carry counts and versions only: `changelog releases=N
+  sections=N refused=N`, `changelog unavailable`, and the version mismatch.
+  Never a path, a heading or the query.
 
 ## Slice plan
 

@@ -22,7 +22,7 @@
  */
 
 import type { WorkshopPersonaId, WorkshopSessionScope } from '@messages';
-import type { WorkshopCapabilityPrincipal, WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
+import type { WorkshopCapabilityPrincipal, WorkshopRecallSessionCursor, WorkshopTranscriptReactionsRequest } from '@shared/types/workshopCapabilities';
 import type { WorkshopLiveRoomReactions } from './WorkshopLiveRoomReactions';
 import { listWorkshopRecallReactions, workshopRecallReactionsLogLine, type WorkshopRecallReactionsListed } from './WorkshopRecallReactionQuery';
 import type { WorkshopLiveRoomSearch } from './WorkshopLiveRoomSearch';
@@ -32,6 +32,8 @@ import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopRecallDocumentCache, WorkshopRecallDocumentCacheLimits } from '@/application/services/workshop/recall/WorkshopRecallDocumentCache';
 import { readWorkshopTodoPage } from './WorkshopRecallTodoPage';
+import { readWorkshopSearchPage } from './WorkshopRecallSearchPage';
+import { walkRecallSessions } from './WorkshopRecallSessionCursor';
 import { type WorkshopRecallTodoCorpus } from '@/application/services/workshop/recall/WorkshopRecallTodoCorpus';
 import { throwIfRecallAborted, WorkshopRecallDocumentLoader } from '@/application/services/workshop/recall/WorkshopRecallDocumentLoader';
 import { WorkshopRecallOpenScope, WorkshopRecallScopeGate } from '@/application/services/workshop/recall/WorkshopRecallScopeGate';
@@ -44,11 +46,10 @@ import type {
 import { WorkshopRecallSavedTurn, workshopRecallSavedTurn } from '@/application/services/workshop/recall/WorkshopRecallSavedTurn';
 import { type WorkshopRecallSavedSession, workshopRecallSavedSession } from '@/application/services/workshop/recall/WorkshopRecallSavedSession';
 import { WORKSHOP_BOOKMARK_BROWSER_LIMITS } from '@shared/constants/workshopBookmarkBrowser';
-import { parseWorkshopRecallQuery, searchWorkshopRecallDocuments } from '@/application/services/workshop/recall/WorkshopTranscriptRecallSearch';
 import {
   catalogSession,
   matchedSessions,
-  narrowedSessions,
+  openRoomLeftOutOfWalk,
   plannedReads,
   readOfDocument,
   recallableSessions,
@@ -65,7 +66,6 @@ import type {
   WorkshopRecallCatalogResult,
   WorkshopRecallReadRequest,
   WorkshopRecallReadResult,
-  WorkshopRecallSearchBounds,
   WorkshopRecallSessionRead,
   WorkshopRecallSearchResult,
   WorkshopRecallTodosRequest,
@@ -131,6 +131,8 @@ interface RecallCorpus {
   readonly scope: WorkshopRecallOpenScope;
   readonly sessions: readonly WorkshopRecallSessionSummary[];
   readonly listingTruncated: boolean;
+  /** The open room's own listing row, when it is a saved session; never recallable. */
+  readonly openRoom?: WorkshopRecallSessionSummary;
 }
 
 export class WorkshopTranscriptRecallService {
@@ -172,23 +174,36 @@ export class WorkshopTranscriptRecallService {
    * byte budget, and its count covers every session that matched.
    */
   catalog(
-    request: { personaId?: WorkshopPersonaId; match?: string },
+    request: { personaId?: WorkshopPersonaId; match?: string; cursor?: WorkshopRecallSessionCursor },
     signal?: AbortSignal
   ): Promise<WorkshopRecallCatalogResult> {
     return this.withCorpus(signal, async (corpus) => {
       const { sessions: matching, match } = matchedSessions(
         withParticipant(corpus.sessions, request.personaId),
-        request.match
+        request.match,
+        request.cursor?.matchMode
       );
+      // A page is the next run of the walk (amendment 2026-12-09); the operation fits it and writes the next call.
+      const walk = walkRecallSessions(corpus.sessions, matching, request.cursor);
+      const rows = walk.tail.slice(0, PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow);
+      const matchMode = request.cursor?.matchMode ?? match?.mode;
+      this.log(`catalog sessions=${rows.length}/${matching.length} remaining=${walk.tail.length} savedSince=${walk.savedSince}`);
       return {
         available: true,
         outcome: 'catalog',
         ...(request.personaId ? { personaId: request.personaId } : {}),
         ...(match ? { match } : {}),
-        sessions: matching
-          .slice(0, PROMPT_BUDGETS.workshopTranscriptRecall.sessionWindow)
-          .map(catalogSession),
+        sessions: rows.map((row) => catalogSession(row.summary)),
         matchingSessions: matching.length,
+        walk: {
+          start: walk.start,
+          ...(matchMode ? { matchMode } : {}),
+          keys: rows.map((row) => row.key),
+          from: rows[0]?.position ?? 0,
+          remaining: walk.tail.length,
+          savedSince: walk.savedSince,
+          openRoom: openRoomLeftOutOfWalk(corpus.openRoom, request, request.cursor)
+        },
         listingTruncated: corpus.listingTruncated
       };
     });
@@ -205,49 +220,8 @@ export class WorkshopTranscriptRecallService {
 
   private searchSaved(request: WorkshopRoomSearchRequest, signal?: AbortSignal): Promise<WorkshopRecallSearchResult> {
     const started = this.now();
-    const budgets = PROMPT_BUDGETS.workshopTranscriptRecall;
-    return this.withCorpus(signal, async (corpus): Promise<WorkshopRecallSearchResult> => {
-      const narrowed = narrowedSessions(corpus.sessions, request, corpus.scope.liveSessionId);
-      if ('unknown' in narrowed) {
-        return narrowed.unknown;
-      }
-      const { sessions: candidates } = matchedSessions(narrowed.sessions, request.match);
-      const scanned = candidates.slice(0, budgets.sessionWindow);
-      const loaded = await this.loader.loadAll(scanned, budgets.searchSourceBytes, corpus.scope, signal);
-      const query = parseWorkshopRecallQuery(request.query);
-      const search = searchWorkshopRecallDocuments(loaded.documents, query, {
-        hits: budgets.searchHits,
-        hitsPerSession: budgets.searchHitsPerSession,
-        snippetCharacters: budgets.snippetCharacters
-      });
-      const bounds: WorkshopRecallSearchBounds = {
-        corpusSessions: candidates.length,
-        sessionsSearched: loaded.documents.length,
-        notSearchedBySessionLimit: candidates.length - scanned.length,
-        notSearchedByByteBudget: loaded.notReadByByteBudget,
-        listingTruncated: corpus.listingTruncated,
-        ...loaded.cost
-      };
-      this.log(
-        `search terms=${query.terms.length} mode=${search.mode ?? 'none'} ` +
-        `sessions=${bounds.sessionsSearched}/${bounds.corpusSessions} ` +
-        `notSearched=${bounds.notSearchedBySessionLimit}+${bounds.notSearchedByByteBudget} ` +
-        `unreadable=${bounds.unreadableSessions} parsedBytes=${bounds.parsedBytes} ` +
-        `unreadableCharge=${bounds.unreadableBytesCharged} ` +
-        `cacheHits=${bounds.cacheHits} hits=${search.shownHits}/${search.matchedHits} ` +
-        `durationMs=${this.now() - started}`
-      );
-      return {
-        available: true,
-        outcome: 'searched',
-        queryText: request.query,
-        query,
-        ...(request.personaId ? { personaId: request.personaId } : {}),
-        ...(request.sessionId !== undefined ? { sessionId: request.sessionId } : {}),
-        search,
-        bounds
-      };
-    });
+    return this.withCorpus(signal, (corpus) => readWorkshopSearchPage(request, corpus, this.loader, signal,
+      (line) => this.log(`${line} durationMs=${this.now() - started}`)));
   }
 
   /**
@@ -431,7 +405,8 @@ export class WorkshopTranscriptRecallService {
     return this.gate.open(signal, (listSignal) => this.corpus.list(undefined, listSignal), (scope, listing) => work({
       scope,
       sessions: recallableSessions(listing.sessions, scope.liveSessionId),
-      listingTruncated: listing.truncated
+      listingTruncated: listing.truncated,
+      openRoom: listing.sessions.find((session) => session.sessionId === scope.liveSessionId)
     }));
   }
 

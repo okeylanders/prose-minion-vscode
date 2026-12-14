@@ -182,7 +182,8 @@ export const CadencePanel = ({ cadence, modelsSettings, scansion, children }: { 
     <div className="input-container pm-cad-source">
       <span className="field-label">Read:</span>
       <TabBar<CadenceSourceMode> tabs={choices} activeTab={cadence.choice} onTabChange={cadence.setChoice} ariaLabel="What Cadence reads" />
-      {source && <p className="pm-cad-source-line"><b>{source.fileName}</b>{source.label.slice(source.fileName.length)}</p>}
+      {source && <p className="pm-cad-source-line pm-cad-source-file-line"><b className="pm-cad-file-pill" title={source.fileName}>{source.fileName}</b>
+        <span className="pm-cad-source-rest">{source.label.slice(source.fileName.length)}</span></p>}
       <div className="pm-ps-actions pm-cad-source-actions"><button type="button" data-cadence-measure className="btn btn-primary" aria-disabled={cadence.measuring || cadence.writingPronunciation || readingActive}
         aria-describedby={readingActive ? hintId + '-reading' : cadence.writingPronunciation ? hintId + '-writing' : initial || cadence.measuring ? hintId : undefined}
         onClick={() => { if (!cadence.measuring && !cadence.writingPronunciation && !readingActive) { setResultTab('measured'); cadence.measure(); } }}>

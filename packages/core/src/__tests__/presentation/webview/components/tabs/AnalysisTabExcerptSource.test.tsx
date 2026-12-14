@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AnalysisTab } from '@components/tabs/AnalysisTab';
+import { middleTruncatedPathParts } from '@components/tabs/AssistantExcerptFileOverlay';
 import { useAnalysis } from '@hooks/domain/useAnalysis';
 import { useContext } from '@hooks/domain/useContext';
 import { useModelsSettings } from '@hooks/domain/useModelsSettings';
@@ -55,7 +56,7 @@ describe('Assistant excerpt source', () => {
     render(<Assistant />);
     pasteSelection();
     const request = () => message(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST).payload;
-    const open = () => fireEvent.click(screen.getByRole('button', {name: 'Choose a file for the excerpt'}));
+    const open = () => fireEvent.click(screen.getByRole('button', {name: 'Choose file for the excerpt'}));
     open();
     act(() => selection.filePicker.handleReply({...host, type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:request().requestId,kind:'catalog',entries:[{
@@ -68,7 +69,11 @@ describe('Assistant excerpt source', () => {
     act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:request().requestId,kind:'file',source:fileSource,text:'A new chapter.\nThe end.'}}));
     expect(selection.persistedState).toEqual({selectedText:'A new chapter.\nThe end.',excerptSource:fileSource});
-    expect(screen.getByText(/chapters\/new.md · lines 1–2/)).toBeTruthy();
+    // A whole file covers the dimmed box with its name and ×, in place of the source line.
+    expect(selection.excerptIsWholeFile).toBe(true);
+    expect(screen.queryByText(/Source:/)).toBeNull();
+    expect(screen.getByTitle('chapters/new.md').textContent).toContain('new.md');
+    expect(screen.getByRole('button', {name: 'Clear chapters/new.md'})).toBeTruthy();
     open();
     fireEvent.click(screen.getByRole('button',{name:/Explore project folders/}));
     expect(request()).toEqual({action:'explore',requestId:expect.any(String)});
@@ -83,6 +88,44 @@ describe('Assistant excerpt source', () => {
     act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
       payload:{requestId:oldId,kind:'file',source,text:excerpt}}));
     expect(selection.persistedState).toEqual({selectedText:'Newer words',excerptSource:{...fileSource,lineLayoutVerified:false}});
+    // An edit ends the whole-file state: the source line comes back, and the box is the writer's again.
+    expect(selection.excerptIsWholeFile).toBe(false);
+    expect(screen.getByText(/Source: chapters\/new.md · lines 1–2/)).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Clear chapters/new.md'})).toBeNull();
+  });
+
+  it('clears a whole-file excerpt\'s source with its × and keeps the text', () => {
+    render(<Assistant />);
+    fireEvent.click(screen.getByRole('button', {name: 'Choose file for the excerpt'}));
+    const requestId = () => message(MessageType.ASSISTANT_EXCERPT_FILE_REQUEST).payload.requestId;
+    fireEvent.click(screen.getByRole('button', {name: 'Close project picker'}));
+    act(() => selection.filePicker.explore());
+    const fileSource = {uri:'file:///draft/chapters/rabbit-hole.md',displayPath:'chapters/part-one/rabbit-hole.md',startLine:1,endLine:1};
+    act(() => selection.filePicker.handleReply({...host,type:MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload:{requestId:requestId(),kind:'file',source:fileSource,text:'Down, down, down.'}}));
+    const box = document.querySelector('.assistant-excerpt-box');
+    expect(box?.classList.contains('is-whole-file')).toBe(true);
+    expect(document.querySelector('.assistant-excerpt-file-head')?.textContent).toBe('chapters/part-one/');
+    expect(document.querySelector('.assistant-excerpt-file-tail')?.textContent).toBe('rabbit-hole.md');
+    fireEvent.click(screen.getByRole('button', {name: 'Clear chapters/part-one/rabbit-hole.md'}));
+    expect(selection.persistedState).toEqual({selectedText:'Down, down, down.'});
+    expect(box?.classList.contains('is-whole-file')).toBe(false);
+    expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
+  });
+
+  it('middle-truncates a long name: the folders and the name\'s start may go, its end and extension stay', () => {
+    expect(middleTruncatedPathParts('drafts/part-one/chapter-01-the-riverbank.md'))
+      .toEqual({head: 'drafts/part-one/chapter-01-', tail: 'the-riverbank.md'});
+    expect(middleTruncatedPathParts('alice.md')).toEqual({head: '', tail: 'alice.md'});
+    expect(middleTruncatedPathParts('notes/alice.md')).toEqual({head: 'notes/', tail: 'alice.md'});
+  });
+
+  it('keeps a pasted editor selection\'s source line and an undimmed box', () => {
+    render(<Assistant />);
+    pasteSelection();
+    expect(selection.excerptIsWholeFile).toBe(false);
+    expect(screen.getByText(/Source: chapters\/alice.md · lines 7–8/)).toBeTruthy();
+    expect(document.querySelector('.assistant-excerpt-file-overlay')).toBeNull();
   });
 
   function findFromClipboard(content: string) {

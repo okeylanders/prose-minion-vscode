@@ -87,6 +87,8 @@ export interface WorkshopToolSidePassEvents {
   fileEdits?: (reply: string, signal: AbortSignal) => Promise<WorkshopReplyEditsContext | undefined>;
   /** Whether personas may react (ADR 2026-11-07 Q8); a synthesis answers no writer message, so its trailer is `no-target`. */
   reactionsOpen?: () => boolean;
+  /** Whether suggested next messages are on (ADR 2026-12-04, addendum 2026-12-09, N3): the host's synthesis may carry one. */
+  nextPromptOpen?: () => boolean;
   /** The synthesis's to-do status frames, resolved before completion (ADR 2026-11-19 D5); the pass awaits their writes as its tail. */
   todoStatus?: (reply: string) => Promise<WorkshopReplyTodoStatusContext | undefined>;
   /** The synthesis's context-paths proposal, checked before completion (ADR 2026-11-19 D27). */
@@ -346,6 +348,7 @@ export class RunWorkshopToolSidePass {
         locations,
         passageSearch, categorySearch,
         reactionsOpen: events.reactionsOpen?.(),
+        nextPromptOpen: events.nextPromptOpen?.(),
         memoryAutoSave: events.memoryAutoSave && ((turn, indexes) => {
           memorySave = events.memoryAutoSave!(turn, indexes);
         }),

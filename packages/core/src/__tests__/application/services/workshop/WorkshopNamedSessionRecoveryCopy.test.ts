@@ -9,15 +9,14 @@
  */
 
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { WorkshopSessionTimeService } from '@/application/services/workshop/WorkshopSessionTimeService';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import type { LogSink, Workspace } from '@/platform';
 
 const root = '/workspace/novel';
@@ -35,7 +34,7 @@ function window(fs: MemoryFileSystem, id: string) {
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = { getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session, assistant, settings, new WorkshopSessionTimeService({ now }), store, WORKSHOP_NO_ROOM_SEED, log,
     { now, idFactory: () => `${id}-${++next}`, ensureAssistantReady: async () => undefined }
@@ -95,7 +94,10 @@ describe('a refused room keeps its work in its own recovery session (D6c)', () =
     const third = window(fs, 'third');
     await third.store.readCurrent();
     await third.store.writeCurrent({ ...polish(), sessionId: 'someone-else', title: 'Elsewhere' });
-    await expect(a.coordinator.refreshNamedSession()).rejects.toMatchObject({ name: 'WorkshopRollingCheckpointConflictError' });
+    // A's reveal asks (#72, ADR 2026-12-09 D5) and its Reload's mirror can't overwrite the third writer's file.
+    expect(await a.coordinator.refreshNamedSession()).toBe(false);
+    expect(a.coordinator.sessionFileBanner()?.state).toBe('changed');
+    await expect(a.coordinator.resolveSessionFileBanner('reload')).resolves.not.toBe('done');
     expect((await third.store.readCurrent())?.title).toBe('Elsewhere');
 
     const reloaded = window(fs, 'reloaded');

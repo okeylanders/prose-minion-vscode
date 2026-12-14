@@ -143,6 +143,8 @@ describe.each([
     Object.assign(vscode.workspace, {
       onDidChangeConfiguration: unsub, onDidChangeTextDocument: unsub,
       onDidCloseTextDocument: unsub, onDidChangeWorkspaceFolders: unsub,
+      // The session folder's watch (ADR 2026-12-09 D1): nothing fires here.
+      createFileSystemWatcher: () => ({ onDidCreate: unsub, onDidChange: unsub, onDidDelete: unsub, dispose() {} }),
       workspaceFolders: folders.map(name => ({ name, uri: vscode.Uri.file('/' + name) })),
       asRelativePath: (uri: vscode.Uri) => uri.fsPath.replace(/^\/Book\//, ''),
       findFiles: async () => [], openTextDocument: async () => ({}),
@@ -216,6 +218,9 @@ describe.each([
     }
     await create();
     const panel = panels.find(candidate => candidate.active)!;
+    // The tab's load (its webview's own request) checks its session file and scans its context as a session
+    // operation, which refuses room changes until it ends (ADR 2026-12-09 D6): a writer's first send follows it.
+    await panel.send(MessageType.WORKSHOP_REQUEST_SESSION);
     await panel.send(MessageType.WORKSHOP_SET_EXCERPT, { text: excerpt, source: { kind: 'manual' } });
     expect(panel.snapshot().excerpt?.text).toBe(excerpt);
     return panel;

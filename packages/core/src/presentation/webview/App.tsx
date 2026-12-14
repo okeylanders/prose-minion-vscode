@@ -40,7 +40,7 @@ import { usePublishingSettings } from './hooks/domain/usePublishingSettings';
 import { useWordSearchSettings } from './hooks/domain/useWordSearchSettings';
 import { useWordFrequencySettings } from './hooks/domain/useWordFrequencySettings';
 import { useTokensSettings } from './hooks/domain/useTokensSettings';
-import { useThemeSettings } from './hooks/domain/useThemeSettings';
+import { themeStamp, useThemeSettings } from './hooks/domain/useThemeSettings';
 import { useTokenTracking } from './hooks/domain/useTokenTracking';
 import { useAccountBalance } from './hooks/domain/useAccountBalance';
 import { useContextPathsSettings } from './hooks/domain/useContextPathsSettings';
@@ -239,7 +239,7 @@ export const App: React.FC = () => {
   return (
     <div
       className="app-container"
-      data-pm-theme={themeSettings.settings.sidebarTheme === 'follow-vscode' ? 'follow' : 'warm-dark'}
+      data-pm-theme={themeStamp(themeSettings.settings.theme)}
     >
       <header className="app-header pm-header">
         <div className="pm-brand">
@@ -264,10 +264,8 @@ export const App: React.FC = () => {
       {balancesExpanded && <AccountBalanceStrip balance={accountBalance} />}
 
       <ThemeToggle
-        following={themeSettings.settings.sidebarTheme === 'follow-vscode'}
-        onChange={(following) =>
-          themeSettings.updateSetting('sidebarTheme', following ? 'follow-vscode' : 'warm-dark')
-        }
+        following={themeSettings.following}
+        onChange={themeSettings.setFollowing}
       />
 
       <TabBar

@@ -24,6 +24,8 @@ export async function openWorkshopTodoCorpus(options: {
   maximumExactFileBytes: number;
   check(): void;
   index(fileName: string): Promise<WorkshopRecallSessionSummary | undefined>;
+  /** The window's index backfill, as the result labels coverage (amendment 2026-12-09 B3). */
+  indexStatus(): { readonly pending: boolean; readonly unindexable: number };
   decode(bytes: Uint8Array, fileName: string): WorkshopPersistedSessionV2;
 }): Promise<WorkshopRecallTodoCorpus> {
   const { fs, directory, check } = options;
@@ -31,6 +33,7 @@ export async function openWorkshopTodoCorpus(options: {
   let unreadableBytesCharged = 0;
   let unidentifiedByBudget = 0;
   let unidentifiedUnreadable = 0;
+  let unindexedBeyondListing = 0;
 
   async function readFile(fileName: string, ceiling: number, expected?: WorkshopRecallSessionSummary): Promise<WorkshopRecallTodoFileRead> {
     check();
@@ -96,6 +99,11 @@ export async function openWorkshopTodoCorpus(options: {
     check();
     let summary = await options.index(fileName);
     let session: WorkshopPersistedSessionV2 | undefined;
+    // Past the listing a file's identity comes from a trusted index only; its bytes are never read (B6).
+    if (!summary && !insideListing) {
+      unindexedBeyondListing++;
+      continue;
+    }
     if (!summary) {
       const read = await readFile(fileName, options.maximumFileBytes);
       if (read.kind !== 'loaded') {
@@ -120,6 +128,7 @@ export async function openWorkshopTodoCorpus(options: {
   }
   return {
     sessions, truncated: names.length > options.maximumFiles, unidentifiedByBudget, unidentifiedUnreadable,
+    unindexedBeyondListing, indexing: options.indexStatus(),
     get parsedBytes() { return parsedBytes; },
     get unreadableBytesCharged() { return unreadableBytesCharged; },
     sourceOf(id) {

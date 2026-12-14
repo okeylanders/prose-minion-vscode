@@ -33,6 +33,8 @@ const WORKSHOP_STYLE_IMPORTS = [
   './styles/workshop/reactions.css',
   './styles/workshop/editOffers.css',
   './styles/workshop/trailerWarning.css',
+  './styles/workshop/drawings.css',
+  './styles/workshop/imageAttachments.css',
   './components/workshop/widgets/gesturePlayground/gesturePlayground.css',
   './components/workshop/widgets/lexicalGravity/lexicalGravity.css',
   './components/workshop/widgets/creativeVariations/creativeVariations.css',
@@ -60,6 +62,8 @@ const ENTRY_STYLE_IMPORTS = [
   './styles/settingsSupport.css',
   './styles/contextPathsSuggestion.css',
   './styles/passageSearch.css',
+  // The shared loading state (2.19 design patches, item 4): drawn in the sidebar and the full tabs.
+  './styles/loadingState.css',
   './index.css'
 ] as const;
 
@@ -138,6 +142,8 @@ describe('Workshop stylesheet assembly', () => {
       const unscoped = selectors
         .flatMap((selector) => selector.split(','))
         .map((part) => part.trim())
+        // A light theme's variant (#80) is the same scope under VS Code's body class.
+        .map((part) => part.replace(/^body\.vscode-(?:light|high-contrast-light) /, ''))
         .filter((part) => !part.startsWith('[data-pm-surface="lightbox"]'));
       expect({ file, unscoped }).toEqual({ file, unscoped: [] });
       expect(css).not.toContain('data-pm-surface="workshop"');

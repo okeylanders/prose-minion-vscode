@@ -85,6 +85,18 @@ describe('projectWorkshopTranscript', () => {
     expect(JSON.stringify(project([turn]))).not.toMatch(/tile-a-motif-1|board-1/);
   });
 
+  it('exports a sent image as its label with format and size, never its file, digest or pixels (ADR 2026-12-09 D12)', () => {
+    const asset = 'e'.repeat(64);
+    const turn = writerTurn('u-10', {
+      content: '',
+      messageAttachments: [{ id: 'ta-10', label: 'Image', words: 0, image: { asset, format: 'png', width: 1200, height: 800, bytes: 412_000 } }]
+    });
+    const entry = projectWorkshopTranscriptTurn(turn);
+
+    expect(entry).toMatchObject({ kind: 'writer', attachmentLabels: ['Image: PNG, 1200×800'] });
+    expect(JSON.stringify(project([turn]))).not.toContain(asset);
+  });
+
   it('collapses persona-requested capability artifacts to a one-line request', () => {
     const transcript = project();
     const capability = turnEntries(transcript).find((entry) => entry.turnId === 'cap-1');

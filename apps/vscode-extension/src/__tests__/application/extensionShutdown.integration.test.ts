@@ -329,4 +329,29 @@ describe('deactivation and pinned context\'s owed writes (ADR 2026-11-04 D5; Sli
     expect(await writing).toMatchObject({ ok: true, list: list('Characters/alice.md') });
     expect(pinned.fileSystem.files.has(PINNED_FILE)).toBe(true);
   });
+
+  it('stops the session index backfill with the other drains, and waits for its file in hand (ADR 2026-10-05 amendment 2026-12-09 B5)', async () => {
+    const calls: string[] = [];
+    const indexed = deferred<void>();
+    const shutdown = shutDownExtension({
+      workshopPanel: undefined, lightboxPanel: undefined, lightboxBoards: undefined, projectMemory: undefined, pinnedContext: undefined,
+      workshopSessions: { flush: async () => { calls.push('workshop flush'); } },
+      sessionIndexBackfill: {
+        shutDown: () => {
+          calls.push('index backfill stopped');
+          return indexed.promise.then(() => { calls.push('index backfill drained'); });
+        }
+      }
+    });
+    await quiet();
+    // It takes no lock, so it never holds up the flush.
+    expect(calls).toEqual(['index backfill stopped', 'workshop flush']);
+    let settled = false;
+    void shutdown.then(() => { settled = true; });
+    await quiet();
+    expect(settled).toBe(false);
+    indexed.resolve();
+    await shutdown;
+    expect(calls.at(-1)).toBe('index backfill drained');
+  });
 });

@@ -27,9 +27,11 @@ import { resolveWorkshopReplyPassageSearch } from '@/application/services/worksh
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
 import { WorkshopSavedSessionOpenHandler } from '@handlers/domain/workshop/WorkshopSavedSessionOpenHandler';
+import { WorkshopImageAttachmentHandler } from '@handlers/domain/workshop/WorkshopImageAttachmentHandler';
 import { WorkshopEarlierTurnsHandler } from '@handlers/domain/workshop/WorkshopEarlierTurnsHandler';
 import { WorkshopReactionHandler } from '@handlers/domain/workshop/WorkshopReactionHandler';
 import { WorkshopTrailerWarningHandler } from '@handlers/domain/workshop/WorkshopTrailerWarningHandler';
+import { WorkshopSessionFileSyncHandler } from '@handlers/domain/workshop/WorkshopSessionFileSyncHandler';
 import { WorkshopTrailerRetryHandler } from '@handlers/domain/workshop/WorkshopTrailerRetryHandler';
 import { WorkshopTrailerRetryAidService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerRetryAid';
 import { WorkshopTrailerFrameHelperService } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerFrameHelperService';
@@ -101,9 +103,11 @@ export class WorkshopSliceComposition {
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
   private readonly savedSessionOpenHandler: WorkshopSavedSessionOpenHandler;
+  private readonly imageAttachmentHandler?: WorkshopImageAttachmentHandler;
   private readonly earlierTurnsHandler: WorkshopEarlierTurnsHandler;
   private readonly reactionHandler: WorkshopReactionHandler;
   private readonly trailerWarningHandler: WorkshopTrailerWarningHandler;
+  private readonly sessionFileSyncHandler: WorkshopSessionFileSyncHandler;
   private readonly trailerRetryHandler: WorkshopTrailerRetryHandler;
   private readonly bookmarkBrowserHandler: WorkshopBookmarkBrowserHandler;
   private readonly todoBrowserHandler: WorkshopTodoBrowserHandler;
@@ -169,9 +173,20 @@ export class WorkshopSliceComposition {
           host.reportRouteError('workshop', message, details, 'WorkshopContextHandler'),
         sendStatus: host.sendStatus,
         findReadInRecord: host.findReadInRecord,
-        runRoomOperation: work => sessionPersistence.runContextRefresh(work)
+        runRoomOperation: work => sessionPersistence.runContextRefresh(work),
+        afterRunSettled: () => this.afterRoomRunSettled(),
+        messageAttachmentRemoved: (removed) => { void this.imageAttachmentHandler?.releaseRemoved(removed); }
       }
     );
+    // Images on a message (ADR 2026-12-09 D3, D10): the picker, the stage and thumbnails; only where the window keeps image files.
+    if (dependencies.images) {
+      this.imageAttachmentHandler = new WorkshopImageAttachmentHandler(session, dependencies.images, shell, postMessage, outputChannel, {
+        postSessionState: host.postSessionState,
+        markDirty,
+        isRoomRunActive: host.isRoomRunActive,
+        trackStage: (room, stage) => this.contextHandler.trackMessageAttachmentRead(room, stage)
+      });
+    }
     this.excerptScopeHandler = new WorkshopExcerptScopeHandler(
       session,
       shell,
@@ -201,6 +216,8 @@ export class WorkshopSliceComposition {
         postSessionState: () => { host.postSessionState(); void this.todoHandler.reconcileTodoStatus(); },
         refreshContextFiles: (origin) => this.contextHandler.refreshChangedContextFiles(origin),
         flushDeferredConversationSettings: host.flushDeferredConversationSettings,
+        // A load's check of the followed file (ADR 2026-12-09 D6) leaves a banner, or clears one.
+        postSessionFileBanner: () => this.sessionFileSyncHandler.postCurrentBanner(),
         reportError: (message, details) =>
           host.reportRouteError('workshop', message, details, 'WorkshopSessionMessageHandler'),
         revealWorkshopRoom: dependencies.revealWorkshopRoom,
@@ -325,7 +342,7 @@ export class WorkshopSliceComposition {
       session,
       passageSearch,
       { activeRunLabel: host.activeRunLabel, sessionOperationPending: () => sessionPersistence.isSessionOperationPending(), runDirected: host.runDirected, openRoomInstance: sessionPersistence.openRoomInstance, onRoomReplaced: sessionPersistence.onRoomReplaced },
-      { postSessionState: host.postSessionState, markDirty },
+      { postSessionState: host.postSessionState, markDirty, searchSettled: () => this.afterRoomRunSettled() },
       postMessage,
       outputChannel
     );
@@ -356,6 +373,19 @@ export class WorkshopSliceComposition {
       isRoomBusy: () => host.isRoomRunActive() || this.contextHandler.isRunning(),
       reportError: (message, details) => host.reportRouteError('workshop.reaction', message, details, 'WorkshopReactionHandler')
     });
+    // A tab follows its session file on disk (ADR 2026-12-09; #72): the window watch, this room's check, the tab's update.
+    this.sessionFileSyncHandler = new WorkshopSessionFileSyncHandler({
+      room: sessionPersistence,
+      ...(dependencies.sessionFiles ? { watch: dependencies.sessionFiles } : {}),
+      session,
+      // A reply, the Context wizard or a running paid search defers the check (ADR 2026-12-09 D6). A paid search,
+      // running or holding a result not yet sent, holds a clean reload: the tab says it waits for Send or Discard.
+      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running',
+      reloadHeld: () => this.passageSearchHandler.searchState() !== undefined,
+      postSessionState: host.postSessionState,
+      postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
+      ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
+    }, postMessage, outputChannel);
     // A dropped trailer's warning (ADR 2026-12-04 D2): Dismiss, behind the gate; a run doesn't block it.
     this.trailerWarningHandler = new WorkshopTrailerWarningHandler(session, {
       postSessionState: host.postSessionState, markDirty,
@@ -574,11 +604,13 @@ export class WorkshopSliceComposition {
     this.earlierTurnsHandler.registerRoutes(router);
     this.findInChatHandler.registerRoutes(router);
     this.savedSessionOpenHandler.registerRoutes(router);
+    this.imageAttachmentHandler?.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopImageAttachmentHandler'));
     this.bookmarkBrowserHandler.registerRoutes(router);
     this.todoBrowserHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopTodoBrowserHandler'));
     this.reactionBrowserHandler.registerRoutes(router);
     this.reactionHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopReactionHandler'));
     this.trailerWarningHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerWarningHandler'));
+    this.sessionFileSyncHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopSessionFileSyncHandler'));
     this.trailerRetryHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopTrailerRetryHandler'));
     this.lightboxTileHandler.registerRoutes(
       router,
@@ -662,6 +694,17 @@ export class WorkshopSliceComposition {
     return this.contextHandler.isRunning();
   }
 
+  /** The room's run settled: a change to its session file noted during the run is checked now (ADR 2026-12-09 D6). */
+  afterRoomRunSettled(): void {
+    this.sessionFileSyncHandler.afterRoomRunSettled();
+  }
+
+  /** Before a writer-started run stages anything (ADR 2026-12-09 D6): false refuses it, and the caller gives the draft back. */
+  /** D6: `true`, or the words a refused run gives the writer (PR #444 Astra P2-1). */
+  sessionFileAllowsRun(): true | Promise<true | string> {
+    return this.sessionFileSyncHandler.checkBeforeRun();
+  }
+
   cancelContextRun(requestId: string): boolean {
     return this.contextHandler.cancelRun(requestId);
   }
@@ -675,6 +718,7 @@ export class WorkshopSliceComposition {
     this.lexicalGravityHandler.dispose();
     this.lightboxTileHandler.dispose();
     this.selectedTextHandler.dispose();
+    this.imageAttachmentHandler?.dispose();
     this.bookmarkBrowserHandler.dispose();
     this.todoBrowserHandler.dispose();
     this.reactionBrowserHandler.dispose();
@@ -683,6 +727,7 @@ export class WorkshopSliceComposition {
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();
+    this.sessionFileSyncHandler.dispose();
     this.host.disposeRoomSubscriptions();
     this.sessionMessageHandler.dispose();
     this.host.disposeActiveRoomRun();

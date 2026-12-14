@@ -31,6 +31,7 @@ import { Icon } from '@components/shared/Icon';
 import { WorkshopModalShell } from '../WorkshopModalShell';
 import type { WorkshopMemorySheetState } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import { WORKSHOP_MEMORY_HELPER_DRAFT_COPY, workshopMemoryHelperPlaceholder } from '@hooks/domain/workshop/memory/workshopMemoryHelperDraft';
+import { LoadingState } from '@components/shared/LoadingState';
 
 const KIND_CARDS: Readonly<Record<ProjectMemoryKind, { label: string; help: string }>> = Object.freeze({
   decision: { label: 'Decision', help: 'A choice the project made.' },
@@ -124,7 +125,7 @@ export const WorkshopMemorySheet: React.FC<WorkshopMemorySheetProps> = ({ sheet,
 
       <div className="pm-ws-sheet-body pm-ws-memory-sheet-body" aria-busy={sheet.loading}>
         {sheet.loading ? (
-          <p className="pm-ws-memory-sheet-loading" role="status">Reading the memory…</p>
+          <LoadingState className="pm-ws-memory-sheet-loading">Reading the memory…</LoadingState>
         ) : (
           <>
             <label className="pm-ws-memory-field">

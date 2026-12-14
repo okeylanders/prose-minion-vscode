@@ -5,7 +5,62 @@ All notable changes to the Prose Minion VSCode extension will be documented in t
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.19.0] - 2026-12-14 — Images, the full-tab theme, drawings, next-prompt suggestions and session-file sync
+
+### Overview
+
+2.19.0 is the first Marketplace release since v2.17.0 (`6e8aff227`). 2.18.0 was prepared, smoke-tested and merged into `main` (`2c0f6f3`, to be tagged `v2.18.0`) but not published on its own (Okey, 2026-12-14), so its entry below ships inside this release and every upgrade comes from 2.17.0. `release/v2.19.0` was cut from `release/v2.18.0`. Eleven PRs merged into it, each approved by the release reviewer at its merged head with CI green ([handoff](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.19.0/.todo/releases/v2.19.0-handoff.md), [review queue](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.19.0/.todo/releases/v2.19.0-review-queue.md)). The GPT-6.3 Astra catalog entry (`b671111`) was committed directly.
+
+### Images on a Workshop message (#78)
+
+- New attachment kind `image` ([ADR 2026-12-09](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.19.0/docs/adr/2026-12-09-workshop-image-attachments.md), P1–P15). The meta is a reference (asset SHA-256, format, width, height, bytes, optional `scaledFrom`): optional, exact and forward-only on a pending attachment, a turn's reference and the thread artifact, with no `schemaVersion` bump. No file name, path, hash or pixels reach a log, export or recall result.
+- `WorkshopImageAssetStore` (built in `extension.ts`) keeps content-addressed `<sha256>.<ext>` and `<sha256>.thumb.webp` files in `prose-minion/sessions/assets/`. Every read re-proves the name, regular-file status, size and digest; containment refuses a symbolic link between the workspace root and `sessions/assets`. Without exactly one workspace folder there is no store (P11). A sent image is never deleted (P10); a removed, never-sent pill deletes only the file its own stage created (`WorkshopImageStagedFiles`, per-stage claims).
+- Intake checks size, leading bytes, pixel area (`decodePixels`, `gifPixels`) and room bounds (4 images, 7 slots, 20 per room; `PROMPT_BUDGETS.workshopImages`) in the webview, then again on the host. The webview canvas scales and re-encodes PNG, JPEG and WebP (no EXIF); GIFs are sent as given.
+- The engine gains one feature-neutral seam, `AgentRunOptions.userContent`. `OpenRouterUserContentBlocks` turns parts into `image_url` blocks with `data:` URLs; base64 exists only in the outgoing request. Retained history holds the host-written marker `<workshop-image ref="ta-N"/>` (reserved). `workshopPersonaAdmission` carries the resolver on every persona run.
+- The model gate (`WorkshopImageSendGate`) reads `architecture.input_modalities`; unknown means no. Refusals ride `WORKSHOP_SEND_ACKNOWLEDGED`'s optional `refusal`. `ModelOption.seesImages` badges the model browser. Images past `requestBytes` per request, or whose file is missing, go as a host line.
+- `WorkshopImageAttachmentHandler` is the 36th composed route owner: picker, thumbnails, the viewer's image and Open in editor tab as reads; the stage behind the mutation gate. Room catch-ups embed through a branded `WorkshopRoomCatchUpFrame`. [#449](https://github.com/okeylanders/prose-minion-vscode/pull/449)
+
+### The full tabs follow the VS Code theme (#80)
+
+- `proseMinion.ui.sidebarTheme` is renamed `proseMinion.ui.theme` (`follow-vscode` default, `warm-dark`), with no migration. The settings watcher pushes `SETTINGS_DATA` on change (`THEME_KEYS`); `useFullTabChrome` stamps `data-pm-theme` on `#root`; each tab passes the sidebar's `ThemeToggle` among its header actions.
+- The full-tab ramp is built from `--pm-anchor` and `--pm-warm`. Warm-dark's stops are pinned (`warm-dark-parity.js`: 0 computed-colour differences across 2,122 Lightbox and ~380 Workshop elements). Alpha washes read RGB triplets; light themes take darker status, identity, read and Opinion shades; High Contrast uses `--vscode-contrastBorder` and `--vscode-focusBorder`. `followModeContrast.test.ts` holds text at 4.5:1 and identity at 3:1. The coral accent, the persona schematic, drawings' card and the HTML export stay fixed. The help id moved to `overview#appearance-and-diagnostics`. [#459](https://github.com/okeylanders/prose-minion-vscode/pull/459)
+
+### Drawings in replies (#45) and the optional instructions (D8, D9)
+
+- A settled persona reply's top-level ` ```svg ` or ` ```mermaid ` block draws as a `data:` image through `HostSuppliedImage`. One policy (`workshopDrawingPolicy`) backs DOMPurify on a private instance in the webview and `saxes` on the host. Mermaid loads on demand (+7.1 KB up front, 707 KB on the first diagram), strict, trimmed to seven writer types (`scripts/mermaidDiagrams.js`). The HTML export asks the open webview for diagrams (`WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT`) and gains `img-src data:` only. [#442](https://github.com/okeylanders/prose-minion-vscode/pull/442)
+- `WORKSHOP_OPTIONAL_INSTRUCTIONS` is one closed table of optional persona instruction sets, `proseMinion.workshop.instructions.<id>`, each with an Advanced row and one off line. Drawings is the first entry, off by default (D6); Next prompt suggestions the second, on by default (D9). `optionalInstructionsSync.test.ts` holds each entry to the manifest, files, help and breakdown. [#452](https://github.com/okeylanders/prose-minion-vscode/pull/452)
+
+### Recommended Next Prompt (#75)
+
+- `<prose-minion-next-prompt>` is judged in `extractWorkshopReplyControls`' pass (600 characters, 4 lines), host and guest replies and Try again's answer only; other runs drop it as `wrong-run`. The turn field `nextPrompt: { text }` is optional, exact and forward-only; outcomes count on `trailerOutcomes.nextPrompt`. Export and recall omit it. The composer's ghost is derived (`workshopComposerGhostSource`): Tab accepts, Escape dismisses per reply. [#435](https://github.com/okeylanders/prose-minion-vscode/pull/435), folded into the optional instructions by [#452](https://github.com/okeylanders/prose-minion-vscode/pull/452) (`proseMinion.workshop.nextPrompt.suggestions` never shipped and is removed without migration).
+
+### A tab follows its session file on disk (#72)
+
+- New `FileWatcher` platform port (VS Code adapter; `NO_FILE_WATCHER` otherwise). `WorkshopSessionFileWatch` watches `prose-minion/sessions/*.json` once per window, debounced 500 ms per file name, and tells only the room that follows that file ([ADR 2026-12-09](https://github.com/okeylanders/prose-minion-vscode/blob/release/v2.19.0/docs/adr/2026-12-09-workshop-session-file-sync.md) D1–D9).
+- A clean room reloads through the replacement transaction and rescans no context file. A dirty room is kept in its recovery session first, then shows `changed` (Reload, Save mine as a copy); a removed file shows `removed` (Save again under the session-id and name locks, Close). Replies, the Context wizard and paid searches defer the check; a held search result raises `waiting` (`addReloadHold`). Sends and guest invites check first (`sessionFileAllowsRun`). Choices carry ids only (`WORKSHOP_SESSION_FILE_SYNC_CHOICE`) and act only on the revision the banner described. [#445](https://github.com/okeylanders/prose-minion-vscode/pull/445), [#448](https://github.com/okeylanders/prose-minion-vscode/pull/448)
+
+### Session recall paging and index sources (#55)
+
+- `transcript.search` and `transcript.catalog` page by sessions with one keyset walk and cursor shared with to-dos (`WorkshopRecallSessionCursor`), signed with the operation; `current` and `all` refuse `<cursor>`. A continued page names the open room it leaves out.
+- `*.summary.json` indexes record `source: { bytes, sha256 }`. `WorkshopSessionIndexBackfill` (no lock, drained at shutdown) writes missing, stale and unverified indexes in bounded runs; exact reads decode before answering "missing". [#443](https://github.com/okeylanders/prose-minion-vscode/pull/443)
+
+### Personas read the changelog (#79)
+
+- `WorkshopHelpReference` takes an optional second path, `extensionPath/CHANGELOG.md`, loaded and cached apart from the reference. Each `###` part of each `## [x.y.z]` release is a `changelog#…` section; every help result's header names the newest release's ids. vsce packages the changelog as `changelog.md`, so the composition root resolves either spelling (`shippedChangelogPath`); a fixed `CHANGELOG.md` would have left Linux installs with no changelog area (found in release prep). `helpReferenceSync.test.ts` gates release prep: the newest release is the manifest version, every part fits `sectionCharacters`, none is refused. [#464](https://github.com/okeylanders/prose-minion-vscode/pull/464)
+
+### Fixes and design patches
+
+- About you turned off while an install (Open, Rewind, Branch, hydration) was building prompts no longer leaves the bio in persona prompts: `WorkshopPromptedProfile` records the profile an install built with and rebuilds on drift; a failed rebuild refuses the send. ADR 2026-11-25 D2a. [#427](https://github.com/okeylanders/prose-minion-vscode/pull/427)
+- Okey's design patches 1–7, presentation only: the Assistant's whole-file excerpt overlay and the Choose file accessible name; Cadence's pill and container-query button row; the Save sheet's pinned header and footer; one shared loading state (`role="status"`) across browsers and sheets; the Open conversation pill's spacing; fixed-height notices and Conversation settings. [#453](https://github.com/okeylanders/prose-minion-vscode/pull/453)
+
+### Model catalog
+
+- Added `openai/gpt-6.3-astra` to the shared model catalog and the Category Search setting. OpenRouter lists a 1.05M-token context window, up to 128K output tokens, tool calling and structured outputs. [OpenRouter endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.3-astra/endpoints)
+
+### Session compatibility
+
+- Workshop still writes session `schemaVersion: 2`. New optional, exact, forward-only additions: the `image` meta (pending attachments, turn references, thread artifacts) and the turn field `nextPrompt`. Authentic fixtures `workshop-session-v2-before-image-attachments{,-rolling}.json` and `workshop-session-v2-before-next-prompt.json` keep reading. The 2.18.0 additions listed below also apply to anyone upgrading from 2.17.0.
+- The Workshop startup notice advances to `v16`: 2.19 pages first, then 2.18's, then the earlier primers.
 
 ## [2.18.0] - 2026-12-09 — Cadence, persona measures, session summaries and the saved-item screen
 

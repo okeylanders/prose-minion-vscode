@@ -13,6 +13,7 @@
  */
 
 import { cloneWorkshopPastedTextMeta } from './WorkshopPastedText';
+import { cloneWorkshopImageMeta } from './WorkshopImageAttachment';
 import type { WorkshopContextDeliveryBaseline } from '@/application/services/workshop/WorkshopContextDelivery';
 import type {
   ContextSourceEntry,
@@ -330,7 +331,8 @@ export function cloneMessageAttachmentSnapshot(
     truncation: snapshot.truncation ? { ...snapshot.truncation } : undefined,
     lightboxTile: snapshot.lightboxTile ? { ...snapshot.lightboxTile } : undefined,
     ...(snapshot.pastedText ? { pastedText: cloneWorkshopPastedTextMeta(snapshot.pastedText) } : {}),
-    ...(snapshot.selectedText ? { selectedText: { ...snapshot.selectedText } } : {})
+    ...(snapshot.selectedText ? { selectedText: { ...snapshot.selectedText } } : {}),
+    ...(snapshot.image ? { image: cloneWorkshopImageMeta(snapshot.image) } : {})
   };
 }
 
@@ -343,7 +345,8 @@ export function cloneMessageAttachmentInput(
     truncation: input.truncation ? { ...input.truncation } : undefined,
     lightboxTile: input.lightboxTile ? { ...input.lightboxTile } : undefined,
     ...(input.pastedText ? { pastedText: cloneWorkshopPastedTextMeta(input.pastedText) } : {}),
-    ...(input.selectedText ? { selectedText: { ...input.selectedText } } : {})
+    ...(input.selectedText ? { selectedText: { ...input.selectedText } } : {}),
+    ...(input.image ? { image: cloneWorkshopImageMeta(input.image) } : {})
   };
 }
 
@@ -359,14 +362,16 @@ export function cloneMessageAttachment(
     // A tile's meta is flat: one level of copy keeps the caller's object out of the session.
     lightboxTile: attachment.lightboxTile ? { ...attachment.lightboxTile } : undefined,
     ...(attachment.pastedText ? { pastedText: cloneWorkshopPastedTextMeta(attachment.pastedText) } : {}),
-    ...(attachment.selectedText ? { selectedText: { ...attachment.selectedText } } : {})
+    ...(attachment.selectedText ? { selectedText: { ...attachment.selectedText } } : {}),
+    ...(attachment.image ? { image: cloneWorkshopImageMeta(attachment.image) } : {})
   };
 }
 
 export function cloneThreadArtifact(artifact: WorkshopThreadArtifact): WorkshopThreadArtifact {
   return {
     ...artifact,
-    truncation: artifact.truncation ? { ...artifact.truncation } : undefined
+    truncation: artifact.truncation ? { ...artifact.truncation } : undefined,
+    ...(artifact.image ? { image: cloneWorkshopImageMeta(artifact.image) } : {})
   };
 }
 
