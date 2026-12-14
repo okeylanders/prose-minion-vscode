@@ -123,6 +123,117 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
+  /*
+   * 2.19.0 pages. Their screenshots, call-outs and legends come with the
+   * release artwork (the 2.19 tour hand-off): until then each page shows its
+   * copy alone.
+   */
+  {
+    title: 'New: Show a persona a picture',
+    tag: 'new',
+    body: (
+      <>
+        Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
+        <b>Attach image…</b> in the composer&rsquo;s <b>+</b> menu, paste an image, or drop image
+        files on the composer. Up to four PNG, JPEG, WebP, or GIF images ride one message, and a
+        model that can see images is sent the picture.
+      </>
+    ),
+    note: (
+      <>
+        The model browser marks the models that can see images <b>sees images</b>. If this
+        conversation&rsquo;s model can&rsquo;t, a line under the pills says so and nothing is
+        sent. Click a sent image to open it, or <b>Open in editor tab</b> to zoom. Images are
+        kept in <code>prose-minion/sessions/assets/</code> and need one project folder open.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: The tabs follow your VS Code theme',
+    tag: 'new',
+    body: (
+      <>
+        The Workshop and Lightbox tabs now draw in your VS Code theme, light, dark, or high
+        contrast, as the sidebar does, and the coral accent stays. One <b>Theme</b> setting
+        covers the sidebar and every tab, and the toggle in this tab&rsquo;s header switches
+        them all at once.
+      </>
+    ),
+    note: (
+      <>
+        The setting was renamed, so if you had pinned Prose Minion&rsquo;s warm-dark palette,
+        pin it again with the toggle. Warm-dark looks exactly as it did.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: A suggested next message',
+    tag: 'new',
+    body: (
+      <>
+        When a persona sees a clear next step, it can suggest your next message as faint text in
+        the empty message box. Press <b>Tab</b> to make it your draft, or <b>Esc</b> to dismiss
+        it. It is never sent unless you send it, and most replies carry none.
+      </>
+    ),
+    note: (
+      <>
+        Turn suggestions off under <b>Conversation settings → Advanced → Next prompt
+        suggestions</b>. The choice saves at once and applies from your next message.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: Drawings in replies, and “What’s new?”',
+    tag: 'new',
+    body: (
+      <>
+        Turn on <b>Conversation settings → Advanced → Drawings in replies</b> and a persona can
+        draw when a picture explains better than prose: a flowchart of plot beats, a timeline, a
+        mind map, or a small sketch. Prose Minion removes anything in a drawing that could run or
+        load. Drawings are off by default, because they cost output tokens.
+      </>
+    ),
+    note: (
+      <>
+        Ask a host or guest &ldquo;What&rsquo;s new?&rdquo; or &ldquo;When did Find in chat
+        arrive?&rdquo; and it answers from the release notes that ship with Prose Minion.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
+  {
+    title: 'New: A tab that keeps up with git pull',
+    tag: 'new',
+    body: (
+      <>
+        A Workshop tab follows its session file on disk. After a <code>git pull</code>, a
+        checkout, or a save in another window, a tab with nothing unsaved reloads in place and
+        keeps your draft. A tab with unsaved work keeps it as a &ldquo;(local recovery)&rdquo;
+        session first, then asks: <b>Reload</b> or <b>Save mine as a copy</b>.
+      </>
+    ),
+    note: (
+      <>
+        A reply in progress, or a persona&rsquo;s search with results you haven&rsquo;t sent, is
+        never interrupted. If the file is removed, choose <b>Save again</b> or <b>Close</b>.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [],
+    legend: []
+  },
   {
     title: 'New: Hear how a passage moves with Cadence',
     tag: 'new',

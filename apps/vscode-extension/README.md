@@ -24,6 +24,52 @@
 
 ---
 
+## What's new in v2.19.0 — Images in the Workshop, tabs that follow your theme, and drawings
+
+**Updating from v2.17.0?** v2.18.0 was not published on its own; it ships inside v2.19.0. Read [what's new in v2.18.0](#whats-new-in-v2180--cadence-persona-measures-and-a-workshop-that-keeps-track) below as well.
+
+### Show a persona a picture
+
+Attach a map, a marked-up page, or a screenshot to your next message. Choose **Attach image…** in the composer's **+** menu, paste an image, or drop image files on the composer. Up to four PNG, JPEG, WebP, or GIF images ride one message. A model that can see images is sent the picture, and the model browser marks those models **sees images**. If the conversation's model can't see them, Prose Minion says so and keeps your draft rather than sending. A sent message shows its images above the bubble; click one to open it, or **Open in editor tab** to zoom. PNG, JPEG, and WebP images are re-encoded, so no camera details or location go with them.
+
+<!-- ARTWORK: workshop-image-attachments.png (Fable) -->
+
+### The Workshop and Lightbox follow your VS Code theme
+
+Light, dark, High Contrast, and High Contrast Light now draw in the Workshop and Lightbox tabs as they do in the sidebar, and the coral accent stays. One **Theme** setting covers the sidebar and every tab, with a toggle in each tab's header; an open tab switches at once. The setting was renamed (`proseMinion.ui.theme`), so if you had pinned Prose Minion's warm-dark palette, pin it again with the toggle.
+
+<!-- ARTWORK: full-tab-theme.png (Fable) -->
+
+### A suggested next message
+
+When a persona sees a clear next step, it can suggest your next message as faint text in the empty message box. Press **Tab** to make it your draft, or **Esc** to dismiss it. It is never sent unless you send it. Turn suggestions off under **Conversation settings → Advanced → Next prompt suggestions**.
+
+<!-- ARTWORK: workshop-next-prompt.png (Fable) -->
+
+### Drawings in replies
+
+Turn on **Conversation settings → Advanced → Drawings in replies** and a persona can draw when a picture explains better than prose: plot beats as a flowchart, who knows what as a sequence diagram, a timeline, a mind map, or a small sketch of an arc. Prose Minion removes anything in a drawing that could run or load and shows the rest as a picture; the HTML export draws it too. Drawings are off by default, because they cost output tokens and their instructions take room in each persona's context.
+
+<!-- ARTWORK: workshop-drawings.png (Fable) -->
+
+### A tab that keeps up with `git pull`
+
+A Workshop tab now follows its session file on disk. After a `git pull`, a checkout, or a save in another window, a tab with nothing unsaved reloads in place and keeps your draft. A tab with unsaved work keeps it as a "(local recovery)" session first, then asks: **Reload** or **Save mine as a copy**. A reply in progress, or a persona's search with results you haven't sent, is never interrupted.
+
+<!-- ARTWORK: workshop-session-reload.png (Fable) -->
+
+**Ask a persona "What's new?"** A host or guest answers from the release notes that ship with Prose Minion, and can tell you when a feature arrived.
+
+**Personas page through every saved session.** A persona's session search and session list no longer stop at the newest 200.
+
+**Design touches.** A whole file chosen as the Assistant's excerpt shows its name over the box, Cadence's buttons share one row, Save session keeps **Save** in view, and loading lists say so plainly.
+
+**New model.** GPT-6.3 Astra joins the model pickers as an opt-in choice.
+
+**Sharing Workshop sessions?** v2.19.0 opens every existing session. A session holding an image or a suggested next message needs v2.19.0 or later, so update each installation that opens them, and move `prose-minion/sessions/assets/` along with any session that holds images. Before downgrading, back up `prose-minion/sessions/`.
+
+**What calls a model.** Images add input tokens to each message that carries them, and drawings add output tokens when they're on. Suggested next messages ride the persona's own reply, with no extra call.
+
 ## What's new in v2.18.0 — Cadence, persona measures, and a Workshop that keeps track
 
 ### Hear how a passage moves
@@ -98,7 +144,7 @@ In the sidebar's Assistant, **Choose file** beside **Paste** browses your config
 
 **New models.** GLM 5.4, MiniMax M4, and Amazon Ergo join the model pickers as opt-in choices.
 
-**Sharing Workshop sessions?** v2.18.0 opens existing sessions. A session saved with a summary, a persona's measurement, a reaction list, a persona's link to a message or saved session, or a dismissed or retried request warning may need v2.18.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
+**Sharing Workshop sessions (v2.18.0)?** v2.18.0 opens existing sessions. A session saved with a summary, a persona's measurement, a reaction list, a persona's link to a message or saved session, or a dismissed or retried request warning may need v2.18.0 or later, so update each installation that opens them. Before downgrading, back up `prose-minion/sessions/`.
 
 **What calls a model.** Cadence **Measure** and personas' measures run locally. **Listen** and the Scansion Report each make one model call. Session name and topic suggestions and request corrections each make a small call on the helper model. Turn those off with **Workshop › Helper Drafts** and **Workshop › Tool Call Repair**.
 

@@ -2,11 +2,41 @@
 
 For detailed technical documentation, see [docs/CHANGELOG-DETAILED.md](https://github.com/okeylanders/prose-minion-vscode/blob/main/docs/CHANGELOG-DETAILED.md).
 
-## [Unreleased]
+## [2.19.0] - 2026-12-14
+
+### Updating from 2.17.0
+
+- **2.18.0 was not published on its own.** It ships inside 2.19.0, so if you are updating from 2.17.0, read the 2.18.0 notes below too: Cadence and the Scansion Report, personas that measure your prose, session names and summaries, the To-dos and Reactions screen, request warnings with **Try again**, **Find in chat**, and more.
+- The Workshop startup tour opens again after this update, with the 2.19.0 pages first, then 2.18.0's.
 
 ### Added
 
+- **Images on a Workshop message.** Choose **Attach image…** in the composer's **+** menu, paste an image, or drop image files on the composer. Up to 4 PNG, JPEG, WebP or GIF images ride one message. A model that can see images is sent the picture; the model browser marks those models **sees images**, and a send to a model that can't see them is refused before anything goes out, with your draft and pills kept. A sent message shows its images above the bubble; click one to open it in a viewer, or **Open in editor tab** to zoom. Images are kept in `prose-minion/sessions/assets/`, and PNG, JPEG and WebP images are re-encoded, so no camera details or location go with them. Images need exactly one project folder open in the window.
+- **The Workshop and Lightbox tabs follow your VS Code theme.** Light, dark, High Contrast and High Contrast Light all draw in the tabs as in the sidebar, and the coral accent stays. One **Theme** setting sets the sidebar and every tab together; the toggle sits in each tab's header as well as the sidebar's, and an open tab switches at once. Pin Prose Minion's warm-dark palette to keep the look you had.
+- **Suggested next messages.** When a persona sees a clear next step, it can suggest your next message as faint text in the empty message box. Press **Tab** to make it your draft, or **Esc** to dismiss it. It is never sent unless you send it. Turn suggestions off under **Conversation settings → Advanced → Next prompt suggestions**.
+- **Drawings in replies.** Turn on **Conversation settings → Advanced → Drawings in replies** and a persona can draw when a picture explains better than prose: a flowchart, sequence, state, timeline, mind map, quadrant or journey diagram, or a small SVG sketch. Prose Minion removes anything in a drawing that could run or load. Drawings are off by default; the HTML export draws them too.
+- **Ask a persona "What's new?"** A host or guest can answer "What's new in this version?" or "When did Find in chat arrive?" from the release notes that ship with Prose Minion, and names the release it read.
+- **A tab follows its session file on disk.** After a `git pull`, a checkout, or a save in another window, a tab with nothing unsaved reloads the session in place and keeps your draft. A tab with unsaved work keeps it as a "(local recovery)" session first, then asks: **Reload** or **Save mine as a copy**. If the file is removed, choose **Save again** or **Close**. A reply in progress, or a persona's search with results you haven't sent, is never interrupted.
 - **GPT-6.3 Astra** joins the shared model pickers and Category Search as an opt-in choice.
+
+### Changed
+
+- The theme setting is now **Theme** (`proseMinion.ui.theme`), and it covers the Workshop and Lightbox tabs as well as the sidebar. The tabs follow VS Code by default. The old sidebar setting is not carried over: if you pinned warm-dark, pin it again with the toggle.
+- **Conversation settings → Advanced** holds optional sets of persona instructions, **Drawings in replies** and **Next prompt suggestions**. Turning one off frees room in each persona's context; the persona still knows the feature exists and can tell you where to turn it on.
+- A persona's search of your saved sessions, and its list of them, now page through every session rather than stopping at the newest 200. Each page ends with the exact call for the next one.
+- Older session index files (`*.summary.json` beside your sessions) are rewritten once, in the background, to record which version of the session they describe. If you commit your sessions folder, expect one round of changes to those files.
+- **Design touches.** A whole file chosen as the Assistant's excerpt shows its name over the dimmed box. Cadence's file name is a pill, and its three buttons share one row in a wider sidebar. Save session keeps its name and **Save** in view while the middle scrolls. Lists and sheets that are loading show one clear loading line. The startup tour and Conversation settings keep one height from page to page.
+
+### Fixed
+
+- Turning off **About you** while a saved session was opening, or during a Rewind or Branch, now stops your writer profile being sent with later messages.
+- The Open conversation pill no longer crowds the context well below it on a narrow rail.
+
+### Upgrade notes
+
+- Existing Workshop sessions remain readable. A session holding an image or a suggested next message requires 2.19.0 or later; one with a summary, a measurement, a reaction list or a request warning requires 2.18.0 or later. Update every installation that opens shared sessions, and before downgrading, back up `prose-minion/sessions/`, including its `assets/` folder.
+- If you move or share a session that holds images, bring `prose-minion/sessions/assets/` along with it. An image whose file is missing shows as a dashed tile, and the conversation goes on.
+- Images are sent only to models that can see them, and each image adds input tokens. Drawings cost output tokens when they are on.
 
 ## [2.18.0] - 2026-12-09
 
