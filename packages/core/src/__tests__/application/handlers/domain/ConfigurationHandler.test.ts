@@ -256,6 +256,25 @@ describe('ConfigurationHandler', () => {
       expect(option.family).toBe('Claude Opus');
     });
 
+    it('says which models see images, from the catalog, and nothing when the catalog cannot tell (ADR 2026-12-09 D9)', async () => {
+      /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire fields. */
+      const live = [
+        { id: CURATED_ID, name: 'Sees', architecture: { input_modalities: ['text', 'image'] } },
+        { id: 'custom/text-only', name: 'Text only', architecture: { input_modalities: ['text'] } }
+      ] as unknown as OpenRouterModel[];
+      /* eslint-enable @typescript-eslint/naming-convention */
+      jest.spyOn(OpenRouterModels, 'getRecommendedModels').mockReturnValue(recommended as any);
+      jest.spyOn(OpenRouterModels, 'fetchModels').mockResolvedValue(live);
+
+      const { handler: h, postMessage } = buildHandler({ ...allCuratedSettings, assistantModel: 'custom/text-only' });
+      await h.sendModelData();
+
+      const options = getPayload(postMessage).options;
+      expect(options.find(o => o.id === CURATED_ID)!.seesImages).toBe(true);
+      expect(options.find(o => o.id === 'custom/text-only')!.seesImages).toBe(false);
+      expect(options.filter(o => o.id !== CURATED_ID && o.id !== 'custom/text-only').every(o => !('seesImages' in o))).toBe(true);
+    });
+
     it('refreshes the picker after endpoint discovery and keeps a free catalog variant independent of its paid sibling', async () => {
       const id = 'example/reader';
       const freeId = id + ':free';

@@ -19,7 +19,10 @@
  *    Project memory's owed writes (a save, an edit, a Forget the writer
  *    started; ADR 2026-11-04 D10) are drained beside the Lightbox's, and
  *    awaited whatever the flush does. So are pinned context's (the list's
- *    store; ADR 2026-11-04 D5), the same way.
+ *    store; ADR 2026-11-04 D5), the same way, and the session index
+ *    backfill's file in hand (ADR 2026-10-05 amendment 2026-12-09 B5). The
+ *    backfill takes no lock, so it never holds up the flush; its `shutDown`
+ *    aborts at once and only waits for one bounded read and index write.
  *
  * This module never imports `vscode`.
  */
@@ -49,6 +52,7 @@ export interface ExtensionShutdownParts {
   readonly lightboxBoards: { shutDown(): Promise<void> } | undefined;
   readonly projectMemory: { shutDown(): Promise<void> } | undefined;
   readonly pinnedContext: { shutDown(): Promise<void> } | undefined;
+  readonly sessionIndexBackfill?: { shutDown(): Promise<void> } | undefined;
 }
 
 export async function shutDownExtension(parts: ExtensionShutdownParts): Promise<void> {
@@ -58,11 +62,12 @@ export async function shutDownExtension(parts: ExtensionShutdownParts): Promise<
   const lightboxDrained = parts.lightboxBoards?.shutDown();
   const memoryDrained = parts.projectMemory?.shutDown();
   const pinnedDrained = parts.pinnedContext?.shutDown();
+  const indexesDrained = parts.sessionIndexBackfill?.shutDown();
   try {
     await parts.workshopSessions?.flush();
   } finally {
     // Every drain settles before any one's failure is raised.
-    const drained = await Promise.allSettled([lightboxDrained, memoryDrained, pinnedDrained]);
+    const drained = await Promise.allSettled([lightboxDrained, memoryDrained, pinnedDrained, indexesDrained]);
     for (const outcome of drained) {
       if (outcome.status === 'rejected') {
         throw outcome.reason;

@@ -2,7 +2,7 @@
 
 You can look back at the writer's other saved Workshop sessions in this workspace through six `transcript.*` calls: list the sessions, search what was said in them, read their transcripts, list their to-dos, list the writer's bookmarks, and list the messages that have reactions. A transcript holds what the thread showed: the writer's messages, persona replies, tool reports, and one-line events. Attachments and widgets appear by name only. The catalog and transcript reads cover saved sessions. To search this conversation, ask `transcript.search` with `<scope>current</scope>`. To read its bookmarks, use `transcript.bookmarks`; its reactions, `transcript.reactions`.
 
-The catalog, search and to-do list each consider up to the newest 200 eligible saved sessions. These counts cover the sessions the host could list. The catalog may show fewer rows when space is tight. A search or to-do list may stop sooner when it reaches its source-byte budget. Check the result’s coverage before concluding that nothing else matches.
+Each page of the catalog, a saved-session search or the to-do list covers up to the next 200 eligible saved sessions, newest first. These counts cover the sessions the host could list. A catalog page may show fewer rows when space is tight, and a search or to-do page may stop sooner when it reaches its source-byte budget. When older sessions remain, the result says which sessions it covered and ends with the next call; follow it exactly as written, including its `<cursor>`, to continue. Check the result’s coverage before concluding that nothing else matches. A page's numbers count the sessions listed when that page is read, so a session saved or deleted between pages can shift them by a few; the cursor, not the numbers, keeps your place, and no session is skipped or repeated.
 
 ### When to recall
 
@@ -33,7 +33,7 @@ List saved sessions, newest first. Each entry shows the session's id, title, sav
 </prose-minion-tool-call>
 ```
 
-`<match>` keeps sessions whose title, excerpt label or summary contains its words. When any session matches every word, only those are kept; otherwise sessions that match some of the words are kept, and the result says which. So match on the shortest distinctive term: `<match>6.7</match>` finds every session titled or pinned to 6.7, while `<match>chapter 6.7</match>` leaves out a session titled only "6.7 cliché pass" whenever another session matches both words. `<persona>` keeps sessions that persona took part in.
+`<match>` keeps sessions whose title, excerpt label or summary contains its words. When any session matches every word, only those are kept; otherwise sessions that match some of the words are kept, and the result says which. So match on the shortest distinctive term: `<match>6.7</match>` finds every session titled or pinned to 6.7, while `<match>chapter 6.7</match>` leaves out a session titled only "6.7 cliché pass" whenever another session matches both words. `<persona>` keeps sessions that persona took part in. Entries are numbered by their place in the whole list, so a later page continues the numbering unless sessions were saved or deleted in between.
 
 Search what was said in saved sessions. The default scope is `saved`. Supply a `<query>`. Optional `<session>`, `<persona>` and `<match>` narrow the saved sessions:
 
@@ -57,7 +57,7 @@ To find something said in this conversation, use the open-room scope:
 
 In this conversation the query matches a substring, ignoring case and accents, in the writer and persona messages you could see. Your result includes the speaker, time, a short snippet and a room-qualified turn ref. The writer sees the results card. A result with any hit from this conversation is private to your exchange with the writer. Use `<scope>all</scope>` to include saved sessions after this conversation. Saved-session filters apply only to the saved part. A `current` search refuses `<session>`, `<persona>` and `<match>`.
 
-For `current` and `all`, follow the complete next-page call printed in the result. It repeats the query, scope and filters with a new `<page>`. Saved-only search keeps its original window and takes no page.
+For `current` and `all`, follow the complete next-page call printed in the result. It repeats the query, scope and filters with a new `<page>`. A saved-only search continues through older sessions with a `<cursor>` instead, never a `<page>`; hits are ranked within each page, and a turn two saved sessions share can show on two pages. An `all` search's last page hands older saved sessions to that saved-only call. Follow whichever next call the result prints, exactly as written.
 
 For example, follow an all-scope search for the next page of lighthouse hits like this:
 

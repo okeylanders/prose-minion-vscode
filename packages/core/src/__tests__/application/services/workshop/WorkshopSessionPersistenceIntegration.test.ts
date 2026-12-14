@@ -1,4 +1,5 @@
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopNamedSessionOwners, WorkshopSessionOwnedError } from '@/application/services/workshop/WorkshopNamedSessionOwners';
 import { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
@@ -10,9 +11,7 @@ import { WorkshopSessionTimeService } from '@/application/services/workshop/Work
 import { decodeWorkshopPersistedSessionCheckpoint, WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
 import { hasSameWorkshopCheckpoint } from '@/application/services/workshop/WorkshopSessionCheckpointEquality';
 import { isCleanRollingCheckpoint } from '@/application/services/workshop/WorkshopRollingCheckpoint';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import { LogSink, Workspace } from '@/platform';
 
 const root = '/workspace/novel';
@@ -51,7 +50,7 @@ function setup(fs = new MemoryFileSystem(), idPrefix = 'room',
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = { getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session, assistant, settings, new WorkshopSessionTimeService({ now }), store, WORKSHOP_NO_ROOM_SEED, log,
     { now, idFactory: () => `${idPrefix}-${++nextId}`, ensureAssistantReady: ready, roomId: slot?.roomId, namedOwners: slot?.namedOwners }
@@ -567,7 +566,12 @@ describe('Workshop persistence with the real store', () => {
     await coordinator.flush();
     const local = await store.readCurrent();
     if (action === 'reveal') {
-      await coordinator.refreshNamedSession();
+      // #72 (ADR 2026-12-09 D5): the reveal asks instead of loading; the work is kept first, and Reload loads.
+      expect(await coordinator.refreshNamedSession()).toBe(false);
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'named (local recovery)', evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(session.getExcerpt()?.text).toBe('Local work');
+      await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
+      expect(coordinator.sessionFileBanner()).toBeUndefined();
     } else {
       await coordinator.openNamed('named');
     }
@@ -602,11 +606,14 @@ describe('Workshop persistence with the real store', () => {
       expect(coordinator.isCurrentCheckpointProtected()).toBe(true);
     } else {
       // ADR 2026-11-19 D6c: the refused flush already kept the local work in its own recovery session,
-      // so the reveal needs no second copy and promotes.
+      // so the reveal's banner (#72 D5) updates that copy, never a second, and Reload loads.
       const kept = (await store.list()).sessions.find((entry) => entry.sessionId !== 'named')!;
       expect((await store.readNamed(kept.sessionId))?.workshop.excerpt?.text).toBe('Local work');
-      expect(await coordinator.refreshNamedSession()).toBe(true);
+      expect(await coordinator.refreshNamedSession()).toBe(false);
+      expect(coordinator.sessionFileBanner()?.state).toBe('changed');
+      await expect(coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
       expect(session.getExcerpt()?.text).toBe('Incoming');
+      expect((await store.list()).sessions).toHaveLength(2);
       return;
     }
     await coordinator.flush();
@@ -662,7 +669,11 @@ describe('Workshop persistence with the real store', () => {
     expect(coordinator.hasPendingWrite()).toBe(true);
     expect(await store.readCurrent()).toMatchObject({ workshop: { excerpt: { text: 'After deletion' } } });
     if (action === 'reveal') {
+      // #72 (ADR 2026-12-09 D7): the reveal asks; Close ends the room's link to the gone file, never recreating it.
       await coordinator.refreshNamedSession();
+      expect(coordinator.sessionFileBanner()).toEqual({ state: 'removed', evidence: 'absent' });
+      expect(fs.files.has(`${directory}/${saved.fileName}`)).toBe(false);
+      await expect(coordinator.resolveSessionFileBanner('close')).resolves.toBe('done');
     } else {
       await coordinator.deleteNamed(saved.sessionId);
     }

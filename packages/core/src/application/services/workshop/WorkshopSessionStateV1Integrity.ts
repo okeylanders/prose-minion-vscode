@@ -4,6 +4,7 @@
 
 import { assertWorkshopCategorySearchLinks } from './categorySearch/WorkshopCategorySearchRecords';
 import { assertWorkshopPastedTextRecord } from './WorkshopPastedText';
+import { sameWorkshopImageMeta } from './WorkshopImageAttachment';
 import { WorkshopPersonaId, WorkshopToolId } from '@messages';
 import { isWorkshopPersonaId } from '@shared/constants/workshopPersonas';
 import { isWorkshopToolId } from '@shared/constants/workshopTools';
@@ -268,6 +269,11 @@ export function validateWorkshopSessionStateV1(
         throw new Error('A pasted-text artifact must keep its attachment label and carry no file provenance');
       }
       assertWorkshopPastedTextRecord({ ...attachment, content: artifact.content }, 'Workshop pasted-text artifact');
+    }
+    // An image artifact names the same stored picture its reference does (ADR 2026-12-09 D6).
+    if (attachment?.image && (!artifact.image || !sameWorkshopImageMeta(artifact.image, attachment.image)
+      || artifact.name !== attachment.label)) {
+      throw new Error(`Persisted Workshop image artifact ${artifact.id} does not match its attachment reference`);
     }
   }
   // Conversation Widgets (ADR 2026-07-22): `wc-N` ids are monotonic like

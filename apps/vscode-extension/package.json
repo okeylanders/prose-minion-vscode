@@ -2,7 +2,7 @@
   "name": "prose-minion",
   "displayName": "Prose Minion: Writing Toolkit",
   "description": "AI prose analysis and writing assistant for fiction authors. Dialogue suggestions, context-aware dictionary, comprehensive prose metrics, style flags, word frequency, and manuscript search. Metrics/search work offline—no API key needed.",
-  "version": "2.18.0",
+  "version": "2.19.0",
   "license": "SEE LICENSE IN LICENSE",
   "publisher": "OkeyLanders",
   "repository": {
@@ -525,6 +525,7 @@
             "openai/gpt-6.2-sol-pro",
             "openai/gpt-6.2-astra",
             "openai/gpt-6.2-astra-pro",
+            "openai/gpt-6.3-astra",
             "openai/gpt-oss-120b:nitro",
             "upstage/solar-mini4",
             "google/gemini-3.1-pro-preview",
@@ -596,7 +597,7 @@
           "description": "Show the session token usage widget in the header (tokens and optional cost).",
           "order": 6
         },
-        "proseMinion.ui.sidebarTheme": {
+        "proseMinion.ui.theme": {
           "type": "string",
           "enum": ["follow-vscode", "warm-dark"],
           "enumDescriptions": [
@@ -604,7 +605,7 @@
             "Prose Minion's pinned warm-dark brand palette."
           ],
           "default": "follow-vscode",
-          "description": "Sidebar palette: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from the header.",
+          "description": "Palette for the sidebar and the Workshop and Lightbox tabs: follow your active VS Code color theme (the default), or pin Prose Minion's warm-dark brand look. Also toggleable from each header.",
           "order": 6
         },
         "proseMinion.temperature": {
@@ -843,6 +844,16 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Let Workshop personas react to your message with an emoji, rarely and at most once a reply. Turn this off and personas no longer react; your own reactions, and what personas hear of them, stay as they are."
+        },
+        "proseMinion.workshop.instructions.drawings": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "An optional set of Workshop persona instructions (Conversation settings → Advanced). Teach personas to draw in their replies: a small SVG picture when it explains better than prose (an arc, a timeline, a map of who wants what). Off by default: drawings cost output tokens and their instructions cost context. Off, personas only know that drawings exist and that you can turn them on; a drawing a persona writes anyway still shows."
+        },
+        "proseMinion.workshop.instructions.nextPrompt": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "An optional set of Workshop persona instructions (Conversation settings → Advanced). Let a Workshop persona suggest your next message when there's a clear next step. The suggestion shows as faint text in the empty message box: press **Tab** to make it your draft, **Esc** to dismiss it, or just type. It is never sent unless you send it. Turn this off and personas only know that suggestions exist and that you can turn them on, and suggestions already given stop showing."
         },
         "proseMinion.workshop.webResearch": {
           "type": "object",

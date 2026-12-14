@@ -65,6 +65,10 @@ function warningRows(outcomes: WorkshopTrailerOutcomes): WorkshopTrailerWarningR
   add('locations', outcomes.locations?.cards ?? 0, outcomes.locations);
   add('todos', outcomes.todos?.changes ?? 0, outcomes.todos);
   add('go-to', outcomes.goTo?.kept ?? 0, outcomes.goTo, outcomes.goTo?.saved);
+  // A suggestion in a fixed-format run (`wrong-run`) is the host's rule, told only to the persona: the writer
+  // could ask for nothing again, since such an answer keeps no frames (addendum 2026-12-09, N5; PR #435 P3-1).
+  const nextPrompt = outcomes.nextPrompt && { dropped: outcomes.nextPrompt.dropped.filter(({ reason }) => reason !== 'wrong-run') };
+  add('next-prompt', outcomes.nextPrompt?.kept ?? 0, nextPrompt);
   const highlights = outcomes.highlights;
   // A set the writer declined is the writer's choice, never a drop to warn about.
   const rejected = highlights?.rejected.filter(({ reason }) => reason !== 'skipped') ?? [];

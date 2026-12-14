@@ -9,19 +9,18 @@ import {
   type WorkshopRoomSeed
 } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
 import { WorkshopSessionService } from '@/application/services/workshop/WorkshopSessionService';
 import { WorkshopSessionTimeService } from '@/application/services/workshop/WorkshopSessionTimeService';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type {
   WorkshopConversationExportTarget,
   WorkshopConversationImportTarget,
   AssistantToolService
 } from '@services/analysis/AssistantToolService';
 import { ConversationManager } from '@orchestration/ConversationManager';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import type { LogSink, Workspace } from '@/platform';
 import type { WorkshopConversationLogicalKey } from '@/application/services/workshop/WorkshopSessionStateV1';
 import { runCanonicalScriptedRoom, ScriptedWorkshopRoom } from './ScriptedWorkshopRoom';
@@ -94,9 +93,7 @@ export function setupCoordinator(
     discardConversation: jest.fn((id: string) => manager.deleteConversation(id)),
     readWorkshopRetainedHistory: jest.fn((id: string) => manager.getCommittedHistoryCounts(id))
   };
-  const settings = {
-    getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE
-  } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const time = new WorkshopSessionTimeService({ now: harnessNow });
   let nextId = 0;
   const ensureAssistantReady = jest.fn(() => Promise.resolve());

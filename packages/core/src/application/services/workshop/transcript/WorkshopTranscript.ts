@@ -59,6 +59,9 @@
  * - A persona reply's `trailerOutcomes` (ADR 2026-11-17 D13) are omitted, by
  *   decision: host bookkeeping for the persona's next message, never thread
  *   content. No entry carries the record, a count or a reason; a test pins it.
+ * - A persona reply's suggested next message (`nextPrompt`; ADR 2026-12-04,
+ *   addendum 2026-12-09, N11) is omitted, by decision: a composer aid, not
+ *   part of the conversation. No entry carries its text; a test pins it.
  * - Neither slices, `model` nor `fileEdits` come from
  *   `projectWorkshopTranscriptTurn`, so session recall and the turn
  *   preview, which read turns only through it, never see them.
@@ -66,6 +69,7 @@
  * Pure and deterministic: the caller supplies the turns and the clock.
  */
 
+import { workshopImageFormatAndSize } from '@shared/constants/workshopThreadArtifactKinds';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
 import { workshopTodoReceiptHeading } from '@shared/constants/workshopTodoStatusWords';
 import { workshopPassageSearchCardTranscriptLine } from '@shared/constants/workshopPassageSearchWords';
@@ -376,7 +380,9 @@ function writerEntry(turn: WorkshopTurn): WorkshopTranscriptWriterEntry | undefi
     timestamp: turn.timestamp,
     content: turn.content,
     ...privateWith(turn),
-    attachmentLabels: (turn.messageAttachments ?? []).map((attachment) => attachment.label),
+    // An image is its label and what the session knows of it, "Image: PNG, 1200×800" (ADR 2026-12-09 D12, I8): never a picture.
+    attachmentLabels: (turn.messageAttachments ?? []).map((attachment) =>
+      attachment.image ? `${attachment.label}: ${workshopImageFormatAndSize(attachment.image)}` : attachment.label),
     ...(widgetCommit
       ? {
           widget: {

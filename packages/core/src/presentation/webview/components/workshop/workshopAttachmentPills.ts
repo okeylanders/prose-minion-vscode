@@ -7,7 +7,24 @@
  * only.
  */
 
-import type { WorkshopMessageAttachmentSnapshot } from '@messages';
+import type { WorkshopImageAttachmentMeta, WorkshopMessageAttachmentSnapshot } from '@messages';
+import { WORKSHOP_IMAGE_FORMAT_TABLE, workshopImageByteWords } from '@shared/constants/workshopImages';
+
+/** An image's facts as the pill shows them (design C3): "PNG · 1200×800". Never a file name. */
+export function workshopImageFacts(image: Pick<WorkshopImageAttachmentMeta, 'format' | 'width' | 'height'>): string {
+  return `${WORKSHOP_IMAGE_FORMAT_TABLE[image.format].label} · ${image.width}×${image.height}`;
+}
+
+/** The same, as a screen reader hears it (C27): "PNG, 1200 by 800". */
+export function workshopImageSaid(image: Pick<WorkshopImageAttachmentMeta, 'format' | 'width' | 'height'>): string {
+  return `${WORKSHOP_IMAGE_FORMAT_TABLE[image.format].label}, ${image.width} by ${image.height}`;
+}
+
+/** The pill's tooltip (C4): facts and bytes, and the size it was scaled from. */
+export function workshopImageTitle(image: WorkshopImageAttachmentMeta): string {
+  const scaled = image.scaledFrom ? `\nScaled for sending, from ${image.scaledFrom.width}×${image.scaledFrom.height}.` : '';
+  return `Image · ${workshopImageFacts(image)} · ${workshopImageByteWords(image.bytes)}${scaled}`;
+}
 
 /** What a Selected Text pill says of its selection, staged, sent or live. */
 export interface WorkshopSelectedTextPillFacts {
@@ -40,6 +57,9 @@ const selectedTextFacts = (attachment: WorkshopMessageAttachmentSnapshot): Works
 
 /** The pill's tooltip. */
 export function workshopAttachmentTitle(attachment: WorkshopMessageAttachmentSnapshot): string {
+  if (attachment.image) {
+    return workshopImageTitle(attachment.image);
+  }
   const selection = selectedTextFacts(attachment);
   if (selection) {
     const where = attachment.relativePath ? `${attachment.relativePath} · ` : '';
@@ -58,6 +78,9 @@ export function workshopAttachmentSize(
   attachment: WorkshopMessageAttachmentSnapshot,
   surface: 'composer' | 'turn'
 ): string {
+  if (attachment.image) {
+    return `${workshopImageFacts(attachment.image)}${attachment.image.scaledFrom ? ' · scaled' : ''}`;
+  }
   const selection = selectedTextFacts(attachment);
   if (selection) {
     return workshopSelectedTextDetail(selection);

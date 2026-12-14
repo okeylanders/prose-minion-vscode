@@ -16,6 +16,7 @@ import * as path from 'node:path';
 import { ProseToolsViewProvider } from './application/providers/ProseToolsViewProvider';
 import { WorkshopRoomPresence } from './application/WorkshopRoomPresence';
 import { WorkshopRoomRegistry } from './application/WorkshopRoomRegistry';
+import { shippedChangelogPath } from './application/shippedChangelog';
 import { WorkshopPanelProvider, workspaceIdentity } from './application/providers/WorkshopPanelProvider';
 import { openSavedWorkshopSession } from './application/providers/WorkshopSavedSessionOpening';
 import { WorkshopRecentSessions } from './application/providers/WorkshopRecentSessions';
@@ -61,9 +62,11 @@ import {
   WorkshopWriterProfileService,
   WorkshopSessionTimeService,
   WorkshopSessionStore,
+  WorkshopSessionIndexBackfill,
   WorkshopNamedSessionOwners,
   WorkshopOpenRoomTodos,
   WorkshopSavedScreenPager,
+  WorkshopSessionFileWatch,
   WorkshopSessionPersistenceCoordinator,
   WorkshopTranscriptRecallService,
   WorkshopLiveRoomBookmarkReader,
@@ -127,6 +130,8 @@ import {
   coerceWorkshopConversationBehavior,
   toInclusiveLineRange,
   WorkshopPinnedContextStore,
+  WorkshopImageAssetStore,
+  WorkshopImageStagedFiles,
   WorkshopPinnedContextLibrary,
   WorkshopPinnedContextRoomSeed,
   workshopPinnedContextPlatformOf,
@@ -134,6 +139,7 @@ import {
 // VS Code adapters (app-local; the composition root wires them into the ports)
 import { VsCodeSettingsStore } from './platform/vscode/VsCodeSettingsStore';
 import { VsCodeFileSystem } from './platform/vscode/VsCodeFileSystem';
+import { VsCodeFileWatcher } from './platform/vscode/VsCodeFileWatcher';
 import { VsCodeWorkspace } from './platform/vscode/VsCodeWorkspace';
 import { VsCodeShellService } from './platform/vscode/VsCodeShellService';
 import { VsCodeFileHistory } from './platform/vscode/VsCodeFileHistory';
@@ -183,6 +189,7 @@ let lightboxPanelProvider: LightboxPanelProvider | undefined;
 let workshopRoomsForShutdown: WorkshopRoomRegistry | undefined;
 let lightboxBoardLibrary: LightboxBoardLibrary | undefined;
 let workshopPinnedContextStoreForShutdown: WorkshopPinnedContextStore | undefined;
+let sessionIndexBackfillForShutdown: WorkshopSessionIndexBackfill | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   // Create output channel for logging
@@ -242,6 +249,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     settings: new VsCodeSettingsStore(),
     globalState: context.globalState,
     fileSystem: new VsCodeFileSystem(),
+    // A Workshop tab follows its session file on disk (ADR 2026-12-09 D1).
+    fileWatcher: new VsCodeFileWatcher(),
     workspace: new VsCodeWorkspace(context.extensionUri),
     shell: new VsCodeShellService(),
     editor: editorContext,
@@ -384,6 +393,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.workspace,
     sessionLog
   );
+  // The window's one writer of missing, broken or stale session indexes (ADR 2026-10-05 amendment 2026-12-09).
+  // It takes no lock and writes no session file; recall never reaches it.
+  const sessionIndexBackfill = new WorkshopSessionIndexBackfill(sessionStore.indexBackfillPort(), sessionLog);
+  sessionStore.attachIndexBackfill(sessionIndexBackfill);
+  sessionIndexBackfillForShutdown = sessionIndexBackfill;
+  // One watch per window on the sessions folder; each tab follows its own file through it (ADR 2026-12-09 D2).
+  const workshopSessionFiles = new WorkshopSessionFileWatch(platform.fileWatcher, () => {
+    const availability = sessionStore.availability();
+    return availability.available ? availability.sessionsDirectory : undefined;
+  }, outputChannel);
+  workshopSessionFiles.start();
+  context.subscriptions.push(workshopSessionFiles);
   const projectMemoryStore = new ProjectMemoryStore(
     platform.fileSystem,
     platform.workspace,
@@ -400,7 +421,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform.fileSystem,
     path.join(platform.workspace.extensionPath, 'resources', 'help'),
     extensionInfo.version,
-    outputChannel
+    outputChannel,
+    // The shipped changelog, read where it ships, so personas can answer "what's new"
+    // (ADR 2026-11-17, addendum 2026-12-10, C1). vsce packages it as `changelog.md`.
+    shippedChangelogPath(platform.workspace.extensionPath)
   );
   // The project's context paths (ADR 2026-11-19 D18): one scan, one checker over the real resolver's
   // `matchPatterns`, one user-level writer, shared by the Settings helper, a persona's `locations.*`
@@ -631,7 +655,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     lightboxBoardLibrary: boardLibrary,
     lightboxBoardStore,
     contextPathSuggestions,
-    passageSearchEngine
+    passageSearchEngine,
+    // Images attached to Workshop messages (ADR 2026-12-09 D5): one store, its folder the session store's.
+    workshopImageAssets: new WorkshopImageAssetStore(platform.fileSystem, sessionStore, outputChannel),
+    // Which of them a removed, never-sent pill may take (P10): one record for every room of the window.
+    workshopImageStagedFiles: new WorkshopImageStagedFiles()
   };
   const namedOwners = new WorkshopNamedSessionOwners();
   // The To-dos screen reaches a session another tab has open through that tab's room (ADR 2026-12-04 D5).
@@ -744,6 +772,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // The file-edit trailer is taught only while `workshop.fileEdits` is `ask` (ADR 2026-11-05 D9).
     assistantToolService.setWorkshopFileEditsGrammar(() => workshopConversationSettingsService.fileEditsOpen());
     assistantToolService.setWorkshopReactionsGrammar(() => workshopConversationSettingsService.personaReactionsOpen());
+    // Optional instruction sets (drawings, …) are taught only while on; off leaves one line each (ADR 2026-12-09 D8).
+    assistantToolService.setWorkshopOptionalInstructions(() => workshopConversationSettingsService.optionalInstructions());
     // How readily personas suggest notes picks the proposals prompt (`workshop.memory.suggestions`), read at each build.
     assistantToolService.setWorkshopMemorySuggestionLevel(() => workshopConversationSettingsService.memorySuggestionLevel());
     // A file's git history for personas (ADR 2026-11-19 D11): the host's history port, the saved
@@ -862,6 +892,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       workshopTranscriptRecallService,
       workshopSavedSessionTodos,
       workshopSavedScreens,
+      workshopSessionFiles,
       contextPathProposals: { checker: contextPathChecker, settings: contextPathSettings },
       // A persona's passage-search card (ADR 2026-11-20 D20): the same engine, the resolver's authoritative
       // listing a request is settled against, and the shared report export the sidebar's Save uses.
@@ -927,6 +958,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     platform,
     {
       revealWorkshopRoom: (roomId) => workshopPanelProvider?.revealRoom(roomId) ?? false,
+      // A removed session file's Close (ADR 2026-12-09 D7): the tab closes as its X closes it.
+      closeWorkshopRoom: (roomId) => workshopPanelProvider?.closeRoom(roomId) ?? false,
       // A persona's saved-session link (ADR 2026-12-04 D13): the provider's reveal-or-open, then the landing.
       openSavedWorkshopSession: (sessionId, turnId, part) => workshopPanelProvider
         ? openSavedWorkshopSession(workshopPanelProvider, sessionId, turnId, workspaceIdentity, part)
@@ -1204,13 +1237,15 @@ export async function deactivate(): Promise<void> {
     workshopSessions: workshopRoomsForShutdown,
     lightboxBoards: lightboxBoardLibrary,
     projectMemory: undefined, // Each room drains its pending memory writes together with its checkpoint.
-    pinnedContext: workshopPinnedContextStoreForShutdown
+    pinnedContext: workshopPinnedContextStoreForShutdown,
+    sessionIndexBackfill: sessionIndexBackfillForShutdown
   };
   workshopPanelProvider = undefined;
   lightboxPanelProvider = undefined;
   workshopRoomsForShutdown = undefined;
   lightboxBoardLibrary = undefined;
   workshopPinnedContextStoreForShutdown = undefined;
+  sessionIndexBackfillForShutdown = undefined;
   await shutDownExtension(parts);
   console.log('Prose Minion extension is now deactivated');
 }

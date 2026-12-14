@@ -77,7 +77,8 @@ export class WorkshopNamedSessionRecoveryCopy {
     };
     const saved = await this.store.saveNamed(copy);
     this.episode = { sessionId: saved.sessionId, written: copy, room };
-    this.log.appendLine(`[WorkshopSessionPersistence] Refused save kept in a new recovery session ${saved.fileName}`);
+    // The log names the session by id only: a file name carries a title slug (PR #445 release review P3-8).
+    this.log.appendLine(`[WorkshopSessionPersistence] Refused save kept in a new recovery session (id=${saved.sessionId})`);
     this.notify({
       code: 'local-session-preserved',
       sessionId: saved.sessionId,

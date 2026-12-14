@@ -20,6 +20,16 @@ function forbidModule(pattern, reason) {
 }
 const rawDictionary = /(?:^|[\\/])cmu-pronouncing-dictionary(?:[\\/]|$)/;
 const rawDictionaryReason = 'The source dictionary belongs in the resource generator.';
+const { trimmedMermaidRequest } = require('./scripts/mermaidDiagrams');
+
+// Mermaid ships only the writer diagram types; the rest, and KaTeX, become a refusing stub (ADR 2026-12-09 D7).
+const trimMermaid = new NormalModuleReplacementPlugin(/(?:^katex$|\.mjs$)/, (resource) => {
+  const context = resource.context || '';
+  if (resource.request === 'katex' || /[\\/]node_modules[\\/]mermaid[\\/]/.test(context)) {
+    const stub = trimmedMermaidRequest(resource.request);
+    if (stub) resource.request = stub;
+  }
+});
 
 const watchPollOverride = Number(process.env.PM_WATCH_POLL);
 const usePollingWatch = process.platform === 'darwin'
@@ -82,13 +92,18 @@ const webviewConfig = {
   target: 'web',
   plugins: [
     forbidModule(rawDictionary, rawDictionaryReason),
-    forbidModule(/(?:^|[\\/])(?:tools[\\/]measure[\\/]cadence|syllable)(?:[\\/]|$)/, 'Cadence scanning belongs in the extension host.')
+    forbidModule(/(?:^|[\\/])(?:tools[\\/]measure[\\/]cadence|syllable)(?:[\\/]|$)/, 'Cadence scanning belongs in the extension host.'),
+    trimMermaid
   ],
   mode: 'none',
   entry: path.resolve(CORE_SRC, 'presentation/webview/index.tsx'),
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: 'webview.js',
+    // Mermaid and its diagram types load on demand from beside webview.js (ADR 2026-12-09 D7):
+    // `auto` reads the script's own webview URI, which the page's script-src already allows.
+    chunkFilename: 'webview-chunks/[id].[contenthash:8].js',
+    publicPath: 'auto',
     devtoolModuleFilenameTemplate: '../[resource-path]'
   },
   devtool: 'source-map',

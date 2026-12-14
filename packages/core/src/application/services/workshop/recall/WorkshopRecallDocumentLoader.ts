@@ -37,7 +37,7 @@ export type WorkshopRecallLoadOutcome =
   | { readonly kind: 'not-read-by-byte-budget' };
 
 export interface WorkshopRecallLoadedDocuments {
-  /** One per session given, in the same order. */
+  /** One per session given, in the same order; with `prefix`, one per session covered. */
   readonly outcomes: readonly WorkshopRecallLoadOutcome[];
   /** The documents among them, in the same order. */
   readonly documents: WorkshopRecallDocument[];
@@ -70,13 +70,17 @@ export class WorkshopRecallDocumentLoader {
 
   /**
    * In the order given. Cached documents are free; a cold read spends the
-   * byte budget whether or not it produces a document.
+   * byte budget whether or not it produces a document. With `prefix`, a
+   * paged read (ADR 2026-10-05, amendment 2026-12-09) stops at the first
+   * session the budget cannot open, so what it covered is a run its next
+   * page can resume after; the first session is always attempted.
    */
   async loadAll(
     sessions: readonly WorkshopRecallSessionSummary[],
     byteBudget: number,
     scope: WorkshopRecallReadScope,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options: { readonly prefix?: boolean } = {}
   ): Promise<WorkshopRecallLoadedDocuments> {
     const outcomes: WorkshopRecallLoadOutcome[] = [];
     const documents: WorkshopRecallDocument[] = [];
@@ -98,6 +102,10 @@ export class WorkshopRecallDocumentLoader {
         continue;
       }
       if (parsedBytes + unreadableBytesCharged >= byteBudget) {
+        if (options.prefix) {
+          notReadByByteBudget = sessions.length - outcomes.length;
+          break;
+        }
         outcomes.push({ kind: 'not-read-by-byte-budget' });
         notReadByByteBudget += 1;
         continue;
@@ -140,7 +148,8 @@ export class WorkshopRecallDocumentLoader {
     } catch (error) {
       // A read that failed because the call was cancelled is a cancellation.
       throwIfRecallAborted(signal);
-      this.log(`Skipped unreadable session ${sessionId}: ${errorMessage(error)}`);
+      // The error's kind only: a parse error's message can quote the file, a read error's can name its path.
+      this.log(`Skipped unreadable session ${sessionId}: ${errorKind(error)}`);
       // Matched by name: recall knows the store only as a type. Not found and not locked (D6e) reads as missing: recall only reads.
       const name = error instanceof Error ? error.name : '';
       return {
@@ -186,6 +195,6 @@ function estimatedSourceBytes(session: WorkshopPersistedSessionV2): number {
   return Buffer.byteLength(JSON.stringify(session, undefined, 2), 'utf8');
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function errorKind(error: unknown): string {
+  return error instanceof Error && /^[A-Za-z]{1,60}$/.test(error.name) ? error.name : 'error';
 }

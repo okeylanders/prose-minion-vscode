@@ -49,15 +49,24 @@ export function workshopRoomWork(facts: WorkshopRoomWorkFacts): WorkshopRoomWork
  * Whether an in-tab Open may load over this room: only with nothing to lose,
  * an empty room or a named session with nothing unsaved. Otherwise the
  * session opens in another tab and this room stays as it is.
+ *
+ * "Nothing unsaved" is the host's Saved status for this room's own named
+ * session (PR #420 P3-3): a status for another session, or none yet, is not
+ * Saved, so the Open goes to another tab, the side that loses nothing.
  */
 export function workshopOpenReplacesRoom(
   work: Pick<WorkshopRoomWork, 'holdsWork'>,
-  room: { named: boolean; saveStatus?: 'unsaved' | 'saving' | 'saved' | 'error' }
+  room: {
+    namedSessionId?: string;
+    saveStatus?: { sessionId: string; status: 'unsaved' | 'saving' | 'saved' | 'error' };
+  }
 ): boolean {
   if (!work.holdsWork) {
     return true;
   }
-  return room.named && (room.saveStatus ?? 'saved') === 'saved';
+  return room.namedSessionId !== undefined
+    && room.saveStatus?.sessionId === room.namedSessionId
+    && room.saveStatus.status === 'saved';
 }
 
 /** The host's "Session started" / "Session resumed" divider: a marker, never work. */

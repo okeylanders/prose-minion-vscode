@@ -19,6 +19,7 @@ import {
   WorkshopSessionSummary
 } from '@messages';
 import { Icon } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import {
   getWorkshopPersona,
   workshopPersonaLabel
@@ -178,10 +179,8 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
               <Icon name="doc" size={16} /> {unavailableCopy(unavailableReason)}
             </div>
           )}
-          {pending && (
-            <div className="pm-ws-sessions-pending" role="status">
-              Loading session summaries…
-            </div>
+          {pending && sessions.length > 0 && (
+            <LoadingState className="pm-loading-state-compact">Loading session summaries…</LoadingState>
           )}
           {error && (
             <div className="pm-ws-sessions-unavailable" role="alert">
@@ -221,13 +220,14 @@ export const WorkshopSessionBrowserModal: React.FC<WorkshopSessionBrowserModalPr
               onDuplicate={() => undefined}
               onReveal={onReveal}
             />
-          ) : (
+          ) : pending ? null : (
             <div className="pm-ws-sessions-empty">No autosaved Workshop room yet.</div>
           )}
         </section>
       }
       section={{ id: 'named-sessions-heading', title: 'Named sessions', note: 'newest first' }}
       emptyText="No named sessions match this view."
+      sectionLoading={pending ? 'Loading session summaries…' : undefined}
       items={sessions}
       itemKey={(session) => session.sessionId}
       itemTitle={(session) => session.title}

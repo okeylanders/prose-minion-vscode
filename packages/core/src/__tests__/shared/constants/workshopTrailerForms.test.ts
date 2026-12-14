@@ -16,6 +16,7 @@ import { WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsP
 import { WORKSHOP_TODO_STATUS_TAG } from '@/utils/workshopReplyTodoStatus';
 import { WORKSHOP_GO_TO_TAG } from '@/utils/workshopReplyGoTo';
 import { WORKSHOP_HIGHLIGHTS_TAG } from '@/utils/workshopReplyHighlights';
+import { WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
 
 const TAGS = {
   'passage-search': WORKSHOP_PASSAGE_SEARCH_TAG,
@@ -25,11 +26,12 @@ const TAGS = {
   locations: WORKSHOP_LOCATIONS_PROPOSAL_TAG,
   todos: WORKSHOP_TODO_STATUS_TAG,
   'go-to': WORKSHOP_GO_TO_TAG,
+  'next-prompt': WORKSHOP_NEXT_PROMPT_TAG,
   highlights: WORKSHOP_HIGHLIGHTS_TAG
 } as const;
 
 const controlsOf = (form: string) => extractWorkshopReplyControls(`Here it is.\n\n${form}`, {
-  memoryOpen: true, fileEditsOpen: true, todoStatus: { openRoomIds: [] }
+  memoryOpen: true, fileEditsOpen: true, todoStatus: { openRoomIds: [] }, nextPrompt: { open: true, allowedRun: true }
 });
 
 describe('the trailer forms (D10)', () => {
@@ -50,6 +52,7 @@ describe('the trailer forms (D10)', () => {
       locations: () => [controls.locations?.proposal, controls.locations?.rejections],
       todos: () => [controls.todoStatus?.changes?.[0], controls.todoStatus?.rejections],
       'go-to': () => [controls.goTo?.ref, controls.goTo?.rejections],
+      'next-prompt': () => [controls.nextPrompt?.text, controls.nextPrompt?.rejections],
       highlights: () => [controls.highlights?.set, controls.highlights?.rejections]
     }[kind]() as [unknown, readonly unknown[] | undefined];
     expect(decoded[0]).toBeDefined();
@@ -66,7 +69,8 @@ describe('a trailer written as a call', () => {
     ['memory.proposal', 'memory'],
     ['go.to.turn', 'go-to'],
     ['todo_status', 'todos'],
-    ['prose-minion-highlights', 'highlights']
+    ['prose-minion-highlights', 'highlights'],
+    ['next.prompt', 'next-prompt']
   ])('reads %s as the %s trailer', (name, kind) => {
     expect(workshopTrailerWrittenAsCall(name)).toBe(kind);
   });

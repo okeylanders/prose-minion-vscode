@@ -15,7 +15,7 @@
   position: sticky;
   top: -24px;
   z-index: 5;
-  background: rgba(21, 17, 13, 0.95);
+  background: var(--pm-lb-ribbon-bg);
   backdrop-filter: blur(6px);
   border: 1px solid var(--pm-border);
   border-radius: 12px;

@@ -84,6 +84,8 @@ export interface WorkshopMemoryLoadView {
   readonly meters: readonly WorkshopMemoryMeterView[];
   /** The amber lines under the row: what doesn't fit, and where it went. */
   readonly more: readonly string[];
+  /** The row is still waiting on a read: drawn as the shared loading state, `name` its words. */
+  readonly loading?: true;
 }
 
 export interface WorkshopMemoryAttentionView {
@@ -173,7 +175,7 @@ function loadView(input: WorkshopMemoryTabInput, budgets: WorkshopMemoryBudgets)
         more: []
       };
     case 'loading':
-      return { name: 'Reading this project’s memories…', description: '', chips: [], meters: [], more: [] };
+      return { name: 'Reading this project’s memories…', description: '', chips: [], meters: [], more: [], loading: true };
     case 'unknown':
       return {
         name: 'This project’s memory folder couldn’t be listed',
@@ -210,7 +212,7 @@ function loadView(input: WorkshopMemoryTabInput, budgets: WorkshopMemoryBudgets)
   }
   const estimate = input.estimate;
   if (!estimate) {
-    return { name: 'Reading this project’s memories…', description: '', chips: [], meters: [], more: [] };
+    return { name: 'Reading this project’s memories…', description: '', chips: [], meters: [], more: [], loading: true };
   }
   if (estimate.memories === 0) {
     return {

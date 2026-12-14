@@ -260,7 +260,9 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
     bytes: ' Stopped at the reading budget.', window: ' Stopped at the session window.',
     items: ' Stopped at the to-do limit.', space: ' Stopped at the listing size limit.',
     resaved: ' Finished the re-saved session. Continue with the older sessions.',
-    discovery: ' Identifying session files left too little reading budget to continue.'
+    discovery: bounds.indexing === 'unreadable'
+      ? " Identifying older session files left too little reading budget to continue. Some of them couldn't be read to index, so asking again won't help until they are fixed or removed."
+      : ' Identifying older session files left too little reading budget to continue. Indexing is under way in the background; ask again shortly.'
   };
   const byStatus = (['open', 'completed', 'dismissed'] as const)
     .filter((status) => bounds.notShownByStatus[status] > 0)
@@ -269,12 +271,16 @@ function footerLines(result: Listed, notShownForSpace: number): string[] {
     (page.from ? `Sessions ${page.from}–${page.through} of ${bounds.corpusSessions}, newest first.` :
       `No sessions covered out of ${bounds.corpusSessions}.`) + stopWords[page.stop],
     ...(page.savedSince ? [`${recallCount(page.savedSince, 'session')} ${page.savedSince === 1 ? 'was' : 'were'} saved after this list began. Ask again from the start to include the latest changes.`] : []),
+    ...(page.openRoom ? ['The session open as this room is never listed; it is the conversation you are in.'] : []),
     ...(page.restarted ? ['The unfinished session was saved again. Its to-dos restart from the first match.'] : []),
     ...(bounds.unreadableSessions > 0
       ? [`${recallCount(bounds.unreadableSessions, 'session')} could not be read and ${bounds.unreadableSessions === 1 ? 'was' : 'were'} skipped.`]
       : []),
     ...(bounds.unidentifiedByBudget ? [`${recallCount(bounds.unidentifiedByBudget, 'additional file')} could not be identified within the reading budget.`] : []),
     ...(bounds.unidentifiedUnreadable ? [`${recallCount(bounds.unidentifiedUnreadable, 'additional file')} could not be identified or checked for to-dos.`] : []),
+    ...(bounds.unindexedBeyondListing ? [bounds.indexing === 'unreadable'
+      ? `${recallCount(bounds.unindexedBeyondListing, 'older session file')} couldn't be read to index, so a copy of a listed session among them can't be detected.`
+      : `${recallCount(bounds.unindexedBeyondListing, 'older session file')} ${bounds.unindexedBeyondListing === 1 ? "isn't" : "aren't"} indexed yet, so a copy of a listed session among them can't be detected; indexing continues in the background.`] : []),
     ...recallListingNote(bounds.listingTruncated),
     ...(bounds.sessionsWithoutMatchingTodos > 0
       ? [`${recallCount(bounds.sessionsWithoutMatchingTodos, 'scanned session')} had no to-do matching the filters.`]

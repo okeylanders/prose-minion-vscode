@@ -13,6 +13,10 @@ import type {
   WorkshopRelationalDepth
 } from '@messages';
 import type { WorkshopMemorySuggestionLevel } from '@shared/constants/workshopMemorySuggestions';
+import {
+  WORKSHOP_OPTIONAL_INSTRUCTIONS,
+  type WorkshopOptionalInstructionStates
+} from '@shared/constants/workshopOptionalInstructions';
 
 export interface WorkshopPersonaDescriptor {
   id: WorkshopPersonaId;
@@ -278,6 +282,11 @@ export function workshopPersonaSystemPromptPaths(
     readonly memorySuggestions?: WorkshopMemorySuggestionLevel;
     readonly fileEdits?: boolean;
     readonly personaReactions?: boolean;
+    /**
+     * Each optional instruction set's state (ADR 2026-12-09 D8): on adds its
+     * files, off its one line. An absent id reads as the entry's default.
+     */
+    readonly optionalInstructions?: Partial<WorkshopOptionalInstructionStates>;
   } = {}
 ): string[] {
   const participant = basePromptPath === WORKSHOP_HOST_BASE_PROMPT_PATH
@@ -320,9 +329,18 @@ export function workshopPersonaSystemPromptPaths(
       ? [WORKSHOP_PERSONA_REACTIONS_PROMPT_PATH, WORKSHOP_REACTION_FREQUENCY_PROMPT_PATHS[behavior.expressionLevel]]
       : []),
     ...(participant ? [WORKSHOP_REPLY_SPLIT_PROMPT_PATH] : []),
+    ...(participant ? workshopOptionalInstructionPaths(options.optionalInstructions) : []),
     ...(behavior.expressionLevel === 'subtle' ? [] : [persona.expressionProfilePath]),
     ...(behavior.expressionLevel === 'amplified' ? [persona.expressionCalibrationPath] : [])
   ];
+}
+
+/** The optional instruction sets' files, in table order: an entry's files while on, its one line while off. */
+export function workshopOptionalInstructionPaths(
+  states: Partial<WorkshopOptionalInstructionStates> = {}
+): string[] {
+  return WORKSHOP_OPTIONAL_INSTRUCTIONS.flatMap((entry) =>
+    (states[entry.id] ?? entry.default) ? [...entry.onPaths] : [entry.offPath]);
 }
 
 const PERSONAS_BY_ID: ReadonlyMap<WorkshopPersonaId, WorkshopPersonaDescriptor> = new Map(

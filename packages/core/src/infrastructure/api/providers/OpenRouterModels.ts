@@ -29,6 +29,11 @@ export interface OpenRouterModel {
    * always reasons and rejects `effort: 'none'` (PR #181 F-01).
    */
   reasoning?: unknown;
+  /**
+   * What the model takes and gives, as the catalog states it; read only
+   * through `getCachedSeesImages` (`input_modalities`, ADR 2026-12-09 D9).
+   */
+  architecture?: unknown;
 }
 
 export interface OpenRouterModelsResponse {
@@ -245,6 +250,12 @@ export const CATEGORY_MODELS: CuratedOpenRouterModel[] = [
     name: 'GPT-6.2 Astra Pro',
     family: 'GPT-6.2',
     description: 'Astra served in Pro reasoning mode. May use substantially more output tokens at the same token rates.'
+  },
+  {
+    id: 'openai/gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    family: 'GPT-6.3',
+    description: 'Flagship GPT-6.3 model with 1.05M context for complex category matching.'
   },
   {
     id: 'openai/gpt-oss-120b:nitro',
@@ -1167,6 +1178,12 @@ export const RECOMMENDED_MODELS: CuratedOpenRouterModel[] = [
     description: 'Astra served in Pro reasoning mode. May use substantially more output tokens at the same token rates.'
   },
   {
+    id: 'openai/gpt-6.3-astra',
+    name: 'GPT-6.3 Astra',
+    family: 'GPT-6.3',
+    description: 'Flagship GPT-6.3 model with 1.05M context for complex long-context analysis and editorial work.'
+  },
+  {
     id: 'openai/gpt-chat-latest',
     name: 'GPT Chat Latest',
     family: 'GPT Chat',
@@ -1514,6 +1531,29 @@ export class OpenRouterModels {
       return undefined;
     }
     return parameters.some(parameter => parameter === 'reasoning' || parameter === 'reasoning_effort' || parameter === 'include_reasoning');
+  }
+
+  /**
+   * Whether the live catalog says `model` takes images as input
+   * (`architecture.input_modalities` includes `image`; ADR 2026-12-09 D9):
+   * true or false only as the catalog states it. Undefined for the offline
+   * fallback, a custom id, a model the catalog does not list, or an entry
+   * without a list of text modalities. Unknown means no to the caller.
+   */
+  static getCachedSeesImages(model: string): boolean | undefined {
+    return this.seesImagesOf(this.findCachedModel(model));
+  }
+
+  /** The same answer for a catalog row in hand (the model browser's options, ADR 2026-12-09 D9). */
+  static seesImagesOf(live: OpenRouterModel | undefined): boolean | undefined {
+    if (!live || live.isFallback || typeof live.architecture !== 'object' || live.architecture === null) {
+      return undefined;
+    }
+    const modalities: unknown = (live.architecture as { input_modalities?: unknown }).input_modalities;
+    if (!Array.isArray(modalities) || modalities.length === 0 || !modalities.every((entry) => typeof entry === 'string')) {
+      return undefined;
+    }
+    return modalities.some((entry) => entry.trim().toLowerCase() === 'image');
   }
 
   private static findCachedModel(model: string): OpenRouterModel | undefined {

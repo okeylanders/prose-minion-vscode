@@ -71,6 +71,25 @@ describe('LightboxApp', () => {
     expect(posted.filter((entry) => entry.startsWith('workshop_'))).toEqual([]);
   });
 
+  it('carries the palette toggle in its header, writing the one shared key (#80)', () => {
+    render(<LightboxApp />);
+    const toggle = within(document.querySelector('.pm-ws-header-actions') as HTMLElement)
+      .getByRole('switch', { name: 'Follow VS Code theme' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    vscode.postMessage.mockClear();
+
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(vscode.postMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: MessageType.UPDATE_SETTING,
+      source: 'webview.lightbox',
+      payload: { key: 'ui.theme', value: 'warm-dark' }
+    }));
+    fromHost(MessageType.SETTINGS_DATA, { settings: { 'ui.theme': 'follow-vscode' } });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('invites a source when nothing is boarded yet', () => {
     render(<LightboxApp />);
     fromHost(MessageType.LIGHTBOX_BOARD, { board: null, refusal: null });

@@ -14,10 +14,17 @@
  * is traceable as itself (`webview.workshop`, `webview.lightbox`). The
  * matching inbound routes live in {@link buildFullTabChromeRoutes}; a root
  * merges that fragment into its own route table rather than redeclaring them.
+ *
+ * It also owns the palette (`proseMinion.ui.theme`; ADR 2026-10-19 D2
+ * addendum of 2026-12-10, #80): it asks for the settings on mount, takes the
+ * theme from every SETTINGS_DATA, and stamps `data-pm-theme` on the frame
+ * root (`#root`, beside the host's `data-pm-frame`), so the full-tab tokens
+ * follow the VS Code theme or pin warm-dark, live, with no reload.
  */
 import * as React from 'react';
 import { MessageType } from '@messages';
-import type { ApiKeyStatusMessage } from '@messages';
+import type { ApiKeyStatusMessage, SettingsDataMessage } from '@messages';
+import { PM_FRAME_ATTR, PM_FRAME_FULLTAB } from '@shared/types/surface';
 import { useVSCodeApi } from '@hooks/useVSCodeApi';
 import type { MessageHandlerMap } from '@hooks/useMessageRouter';
 import { UseAccountBalanceReturn, useAccountBalance } from '@hooks/domain/useAccountBalance';
@@ -26,6 +33,12 @@ import {
   UseModelsSettingsReturn,
   useModelsSettings
 } from '@hooks/domain/useModelsSettings';
+import {
+  ThemeSettingsPersistence,
+  UseThemeSettingsReturn,
+  themeStamp,
+  useThemeSettings
+} from '@hooks/domain/useThemeSettings';
 import {
   TokenTrackingPersistence,
   UseTokenTrackingReturn,
@@ -50,6 +63,8 @@ export interface FullTabChromeState {
   hasSavedKey: boolean | null;
   /** True only once the host has said no key is saved: show the paused banner. */
   providerPaused: boolean;
+  /** The palette every surface reads; each tab's header toggle writes it. */
+  themeSettings: UseThemeSettingsReturn;
 }
 
 export interface FullTabChromeActions {
@@ -67,7 +82,8 @@ export interface FullTabChromeActions {
  * because a persisted credit figure could only be stale (and intersecting its
  * `Record<string, never>` would erase every other key's type).
  */
-export type FullTabChromePersistence = ModelsSettingsPersistence & TokenTrackingPersistence;
+export type FullTabChromePersistence =
+  ModelsSettingsPersistence & TokenTrackingPersistence & ThemeSettingsPersistence;
 
 export type UseFullTabChromeReturn = FullTabChromeState & FullTabChromeActions & {
   persistedState: FullTabChromePersistence;
@@ -80,6 +96,7 @@ export interface FullTabChromeRouteDeps {
   accountBalance: Pick<UseAccountBalanceReturn, 'handleAccountBalanceData'>;
   handleApiKeyStatus: FullTabChromeActions['handleApiKeyStatus'];
   handleApiKeyConfigured: FullTabChromeActions['handleApiKeyConfigured'];
+  themeSettings: Pick<UseThemeSettingsReturn, 'handleSettingsData'>;
 }
 
 /**
@@ -89,7 +106,10 @@ export interface FullTabChromeRouteDeps {
 export function buildFullTabChromeRoutes(chrome: FullTabChromeRouteDeps): MessageHandlerMap {
   return {
     [MessageType.MODEL_DATA]: chrome.modelsSettings.handleModelData,
-    [MessageType.SETTINGS_DATA]: chrome.modelsSettings.handleSettingsData,
+    [MessageType.SETTINGS_DATA]: (message: SettingsDataMessage) => {
+      chrome.modelsSettings.handleSettingsData(message);
+      chrome.themeSettings.handleSettingsData(message);
+    },
     [MessageType.TOKEN_USAGE_UPDATE]: chrome.tokenTracking.handleTokenUsageUpdate,
     [MessageType.ACCOUNT_BALANCE_DATA]: chrome.accountBalance.handleAccountBalanceData,
     [MessageType.API_KEY_STATUS]: chrome.handleApiKeyStatus,
@@ -103,6 +123,8 @@ export function useFullTabChrome({ source }: UseFullTabChromeArgs): UseFullTabCh
   const tokenTracking = useTokenTracking();
   const [hasSavedKey, setHasSavedKey] = React.useState<boolean | null>(null);
   const accountBalance = useAccountBalance({ apiKeyConfigured: hasSavedKey === true });
+  const themeSettings = useThemeSettings(source);
+  const stamp = themeStamp(themeSettings.settings.theme);
 
   const handleApiKeyStatus = React.useCallback((message: ApiKeyStatusMessage) => {
     setHasSavedKey(!!message.payload?.hasSavedKey);
@@ -136,6 +158,23 @@ export function useFullTabChrome({ source }: UseFullTabChromeArgs): UseFullTabCh
     });
   }, [source, vscode]);
 
+  // The palette comes from the settings; ask once on mount. Later changes,
+  // from any surface or the Settings UI, arrive as SETTINGS_DATA pushes.
+  React.useEffect(() => {
+    vscode.postMessage({
+      type: MessageType.REQUEST_SETTINGS_DATA,
+      source,
+      payload: {},
+      timestamp: Date.now()
+    });
+  }, [source, vscode]);
+
+  // Stamp the frame root before paint, so a tab never draws a frame in the
+  // other palette. The root is the host's, outside any component's markup.
+  React.useLayoutEffect(() => {
+    stampFullTabTheme(stamp);
+  }, [stamp]);
+
   return {
     modelsSettings,
     tokenTracking,
@@ -145,10 +184,26 @@ export function useFullTabChrome({ source }: UseFullTabChromeArgs): UseFullTabCh
     handleApiKeyStatus,
     handleApiKeyConfigured,
     openAssistantSettings,
+    themeSettings,
     persistedState: {
       ...modelsSettings.persistedState,
       ...tokenTracking.persistedState,
+      ...themeSettings.persistedState,
       ...accountBalance.persistedState
     }
   };
+}
+
+/** The attribute the full-tab tokens read beside `data-pm-frame`. */
+export const PM_THEME_ATTR = 'data-pm-theme';
+
+/**
+ * Sets `data-pm-theme` on every full-tab frame root in the document (there
+ * is one: `#root`). No root, as in a component test, is no work.
+ */
+export function stampFullTabTheme(stamp: ReturnType<typeof themeStamp>): void {
+  if (typeof document === 'undefined') return;
+  document
+    .querySelectorAll(`[${PM_FRAME_ATTR}="${PM_FRAME_FULLTAB}"]`)
+    .forEach((root) => root.setAttribute(PM_THEME_ATTR, stamp));
 }

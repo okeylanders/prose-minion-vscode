@@ -27,4 +27,36 @@
   --pm-identity-9:  #7db7e8;
   --pm-identity-10: #d99a62;
   --pm-identity-11: #c69cf4;
+
+  /* Workshop surfaces drawn for a dark backdrop, named so follow mode can
+     draw them from the ramp (#80): a switched-off composer pill and the
+     error toast. */
+  --pm-ws-pill-off-text: #7d6a55;
+  --pm-ws-pill-off-icon: #6a5b4a;
+  --pm-ws-toast-error-bg: #3a1c16;
+}
+
+[data-pm-surface="workshop"][data-pm-theme="follow"] {
+  --pm-ws-pill-off-text: var(--pm-dim);
+  --pm-ws-pill-off-icon: var(--pm-faint);
+  --pm-ws-toast-error-bg: color-mix(in srgb, var(--pm-red) 16%, var(--pm-surface));
+}
+
+/* Follow, on a light theme (#80): the same hues, darkened to 3:1 on the
+   light anchor's surfaces (followModeContrast.test.ts), since the palette
+   marks dots, rings and bars, never body text. Slot order is unchanged. */
+body.vscode-light [data-pm-surface="workshop"][data-pm-theme="follow"],
+body.vscode-high-contrast-light [data-pm-surface="workshop"][data-pm-theme="follow"] {
+  --pm-identity-0:  #c2541f;
+  --pm-identity-1:  #2f6fbf;
+  --pm-identity-2:  #2f8a4d;
+  --pm-identity-3:  #b8327a;
+  --pm-identity-4:  #946a00;
+  --pm-identity-5:  #7353d6;
+  --pm-identity-6:  #1f8489;
+  --pm-identity-7:  #c2456d;
+  --pm-identity-8:  #5f7d1d;
+  --pm-identity-9:  #2f76b3;
+  --pm-identity-10: #a3622a;
+  --pm-identity-11: #8a55c8;
 }

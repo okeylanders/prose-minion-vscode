@@ -5,6 +5,7 @@
  * SPRINT 05 REFACTOR: Now injects AIResourceManager and analysis services directly (facade removed)
  */
 
+import { workshopOptionalInstructionOfKey } from '@shared/constants/workshopOptionalInstructions';
 import { LogSink, SettingsStore, ShellService } from '@/platform';
 import { AIResourceManager } from '@orchestration/AIResourceManager';
 import type { AIResourceRefresh } from '@orchestration/AIResourceRefresh';
@@ -64,6 +65,12 @@ import {
   isWorkshopMemorySuggestionLevel,
   WORKSHOP_MEMORY_SUGGESTIONS_SETTING
 } from '@shared/constants/workshopMemorySuggestions';
+
+/** Whether a model sees images, from the catalog (ADR 2026-12-09 D9, P1): absent when the catalog can't tell. */
+function seesImagesOption(live: OpenRouterModel | undefined): Pick<ModelOption, 'seesImages'> {
+  const seesImages = OpenRouterModels.seesImagesOf(live);
+  return seesImages === undefined ? {} : { seesImages };
+}
 
 export class ConfigurationHandler {
   // Track webview-originated config updates to prevent echo-back
@@ -189,7 +196,7 @@ export class ConfigurationHandler {
         'claudeCacheTtl': coerceClaudeCacheTtl(this.settings.get<unknown>('proseMinion', 'claudeCacheTtl')),
         'applyContextWindowTrimming': this.settings.get<boolean>('proseMinion', 'applyContextWindowTrimming') ?? true,
         'ui.showTokenWidget': this.settings.get<boolean>('proseMinion', 'ui.showTokenWidget') ?? true,
-        'ui.sidebarTheme': this.settings.get<string>('proseMinion', 'ui.sidebarTheme') ?? 'follow-vscode',
+        'ui.theme': this.settings.get<string>('proseMinion', 'ui.theme') ?? 'follow-vscode',
         // Publishing standards
         'publishingStandards.preset': this.settings.get<string>('proseMinion', 'publishingStandards.preset') ?? 'none',
         'publishingStandards.pageSizeKey': this.settings.get<string>('proseMinion', 'publishingStandards.pageSizeKey') ?? '',
@@ -257,7 +264,9 @@ export class ConfigurationHandler {
         WORKSHOP_HELPER_DRAFTS_SETTING.key
       ]);
 
-      const isAllowed = allowedTop.has(key) || allowedPrefixes.some(prefix => key.startsWith(prefix));
+      // Advanced's optional instruction rows (ADR 2026-12-09 D8): one boolean per table entry, checked below.
+      const optionalInstruction = workshopOptionalInstructionOfKey(key);
+      const isAllowed = allowedTop.has(key) || optionalInstruction !== undefined || allowedPrefixes.some(prefix => key.startsWith(prefix));
       if (!isAllowed) {
         throw new Error(`Unsupported setting key: ${key}`);
       }
@@ -271,6 +280,10 @@ export class ConfigurationHandler {
 
       if (key === WORKSHOP_HELPER_DRAFTS_SETTING.key && typeof value !== 'boolean') {
         throw new Error('Helper drafts must be on or off');
+      }
+
+      if (optionalInstruction && typeof value !== 'boolean') {
+        throw new Error(`${optionalInstruction.label} must be on or off`);
       }
 
       if (key === WORKSHOP_MEMORY_LIST_SIZE_SETTING.key && !isWorkshopProjectMemoryListSize(value)) {
@@ -468,7 +481,8 @@ export class ConfigurationHandler {
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(curated.id),
       ...this.modelPrice(curated.id, live),
-      liveDataAvailable: Boolean(live && !live.isFallback)
+      liveDataAvailable: Boolean(live && !live.isFallback),
+      ...seesImagesOption(live)
     };
   }
 
@@ -485,7 +499,8 @@ export class ConfigurationHandler {
       contextLength: live && !live.isFallback ? live.context_length : undefined,
       parameterCount: getModelParameterMetadata(modelId),
       ...this.modelPrice(modelId, live),
-      liveDataAvailable: Boolean(live && !live.isFallback)
+      liveDataAvailable: Boolean(live && !live.isFallback),
+      ...seesImagesOption(live)
     };
   }
 

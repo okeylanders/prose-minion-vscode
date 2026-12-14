@@ -39,6 +39,7 @@
 
 import * as React from 'react';
 import { Icon } from '@components/shared/Icon';
+import { LoadingState } from '@components/shared/LoadingState';
 import { WorkshopModalShell } from '@components/workshop/WorkshopModalShell';
 import type { SavedItemGroup } from '@utils/savedItemGroups';
 import type { SavedItemRowControls } from '@components/fulltab/SavedItemRow';
@@ -94,6 +95,19 @@ export interface SavedItemBrowserModalProps<T> {
   renameRule?: (draft: string) => string | undefined;
   sendOnlyEdits?: boolean;
   returnFocus?: boolean;
+  /**
+   * Opt-in (2.19 design patches, item 4): while set, the list area shows the
+   * shared loading state with these words in place of the sections and the
+   * empty text, which only mean something once the read is done. Without it
+   * the markup is as it was.
+   */
+  loading?: React.ReactNode;
+  /**
+   * Opt-in, beside `loading`: while set and the section has no rows yet, the
+   * section shows the shared loading state with these words in place of its
+   * empty text. The leading section and the rows already read stay.
+   */
+  sectionLoading?: React.ReactNode;
 }
 
 type FocusTarget = { kind: 'rename' | 'delete' | 'keep'; key: string } | { kind: 'search' };
@@ -127,7 +141,9 @@ export function SavedItemBrowserModal<T>({
   renameRule,
   sendOnlyEdits = false,
   returnFocus = false,
-  readOnly = false
+  readOnly = false,
+  loading,
+  sectionLoading
 }: SavedItemBrowserModalProps<T>): React.ReactElement {
   const [groupBy, setGroupBy] = React.useState(groupings[0]?.key ?? '');
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -392,6 +408,7 @@ export function SavedItemBrowserModal<T>({
         </div>
 
         <div className="pm-ws-session-browser-scroll">
+          {loading ? <LoadingState className="pm-ws-browser-loading">{loading}</LoadingState> : <>
           {leading}
 
           <section className="pm-ws-session-browser-section" aria-labelledby={section.id}>
@@ -408,7 +425,9 @@ export function SavedItemBrowserModal<T>({
                   <React.Fragment key={itemKey(item)}>{renderRow(item, controlsFor(item))}</React.Fragment>
                 ))}
               </div>
-            )) : (
+            )) : sectionLoading ? (
+              <LoadingState className="pm-ws-browser-loading">{sectionLoading}</LoadingState>
+            ) : (
               <div className="pm-ws-sessions-empty">{emptyText}</div>
             )}
           </section>
@@ -423,6 +442,7 @@ export function SavedItemBrowserModal<T>({
               ))}
             </section>
           )}
+          </>}
         </div>
 
         <footer className="pm-ws-session-sheet-foot pm-ws-session-browser-foot">

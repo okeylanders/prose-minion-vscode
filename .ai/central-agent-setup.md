@@ -25,7 +25,7 @@ prose-minion-vscode/
 ```
 
 **The two rules that define this architecture:**
-- **`packages/core` never imports `vscode`.** It depends only on the `Platform` ports (`packages/core/src/platform/`: `LogSink`, `SecretStore`, `SettingsStore`, `FileSystem`, `Workspace`, `ShellService`, `EditorContext`, `DocumentEditor`, `IssueAnnotator`, `FileHistory`). `SettingsStore.levelOf` says which level holds a setting's value, and `FileHistory` reads a file's git log, blob sizes and blobs ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md) D11, D25). `EditorContext` also reports the current selection, empty included (`currentSelection`, `onDidChangeSelection`), beside the remembered one `getActiveSelection` serves ([ADR 2026-11-14](docs/adr/2026-11-14-everyday-conveniences.md) D10). A non-VS-Code host (e.g. a console app) can reuse core by implementing these ports. **Verify before adding host-coupled code: no `from 'vscode'` in `packages/core/src`.**
+- **`packages/core` never imports `vscode`.** It depends only on the `Platform` ports (`packages/core/src/platform/`: `LogSink`, `SecretStore`, `SettingsStore`, `FileSystem`, `Workspace`, `ShellService`, `EditorContext`, `DocumentEditor`, `IssueAnnotator`, `FileHistory`, `FileWatcher`). `SettingsStore.levelOf` says which level holds a setting's value, and `FileHistory` reads a file's git log, blob sizes and blobs ([ADR 2026-11-19](docs/adr/2026-11-19-workshop-persona-tools.md) D11, D25). `EditorContext` also reports the current selection, empty included (`currentSelection`, `onDidChangeSelection`), beside the remembered one `getActiveSelection` serves ([ADR 2026-11-14](docs/adr/2026-11-14-everyday-conveniences.md) D10). `FileWatcher` reports changes to a directory's files; a host without one passes `NO_FILE_WATCHER` ([ADR 2026-12-09](docs/adr/2026-12-09-workshop-session-file-sync.md) D1). A non-VS-Code host (e.g. a console app) can reuse core by implementing these ports. **Verify before adding host-coupled code: no `from 'vscode'` in `packages/core/src`.**
 - **`apps/vscode-extension` is the only composition root.** `extension.ts` constructs concrete services + the VS Code Platform implementations and threads them inward. The app imports core *only* through the `@prose-minion/core` barrel (enforced via `eslint no-restricted-imports`); core never imports the app.
 
 `extension.ts` builds a typed `CoreServices` bundle alongside `Platform`.
@@ -50,6 +50,7 @@ packages/core/src/
 │   │   ├── workshop/memory/ProjectMemoryCatalogFrame.ts # The `<project-memory>` frame: pinned, entries, `<title-only>`, `<unlisted>`, `<more>`; sized by `ProjectMemoryListSize` (ADR 2026-11-17 D8, D9)
 │   │   ├── workshop/selection/ # EditorSelectionSnapshots (the editor's selection by host-minted id, newest 8) and the Selected Text attachment's input (ADR 2026-11-14 D11)
 │   │   ├── workshop/todos/     # A persona's to-do status trailer settled, the saved-session write port (`WorkshopSavedSessionTodos`, implemented by `WorkshopSavedSessionTodoStore`), receipt rows, the post-commit writes and Undo (ADR 2026-11-19 D1–D10)
+│   │   ├── workshop/sessionSync/  # A tab follows its session file on disk: the window's one watch on the sessions folder, debounced and fanned out by file name (`WorkshopSessionFileWatch`), each room's check and run deferral (`WorkshopSessionFileSync`), the closed outcomes (ADR 2026-12-09)
 │   │   ├── workshop/savedScreens/ # The saved-item screen (To-dos and Reactions tabs): one pager over the store's paged walk for any tab (`WorkshopSavedScreenPager`, a row port per tab), the To-dos tab's changes and Undo (`WorkshopTodoScreenChanges`), the Reactions tab's rows (`WorkshopReactedMessages`), and the window's open rooms (`WorkshopOpenRoomTodos`) a change or reveal for a session open in another tab goes through (ADR 2026-12-04)
 │   │   ├── workshop/history/   # The personas' read-only `history.*` family: codec, files, commits, sides, the prose-aware diff (`WorkshopHistoryDiff`, the only importer of `diff`), its per-window cache, renderer, copy (ADR 2026-11-19 D11–D17)
 │   │   ├── workshop/locations/ # The personas' read-only `locations.*` family and the proposal trailer's settlement and records (ADR 2026-11-19 D26–D27)
@@ -82,7 +83,7 @@ packages/core/src/
 │           ├── LightboxContextIntake.ts   # Context files by the system picker or the project picker, under the shelf's rules
 │           ├── LightboxPassageHandler.ts  # The inspector's passages: a pinned paragraph's text, a counted item's sentences, by board id and hash (Slice 4E)
 │           ├── LightboxBoardsHandler.ts   # The saved boards' routes: shelf, open, delete, rename (5A.1), open a board file through the host's picker (5A.2), and each committed save pushed (Slice 5A)
-│           └── workshop/                  # Room owner + 34 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
+│           └── workshop/                  # Room owner + 36 composed route owners (`WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES` in `boundaries.test.ts` is the list)
 │               ├── WorkshopRoomHandler.ts # Room/run orchestrator + session-state envelope
 │               ├── WorkshopSliceComposition.ts # Sibling construction + guarded route assembly
 │               ├── WorkshopRouteContracts.ts
@@ -112,6 +113,8 @@ packages/core/src/
 │               ├── WorkshopTrailerRetryHandler.ts # Try again on it: a host-directed run to the reply's author, by request id (the 33rd; ADR 2026-12-04 D5)
 │               ├── WorkshopSavedSessionOpenHandler.ts # A persona's saved-session link opened: this room, the tab that holds it, or a new tab at the message; a read (the 34th; ADR 2026-12-04 D13)
 │               ├── WorkshopSavedSessionDestination.ts # Where a saved session opens without replacing this room: this room, its tab, or read then a new tab; the persona link's and the saved-item screens' one copy (#74)
+│               ├── WorkshopSessionFileSyncHandler.ts # The tab follows its session file on disk: the window watch for its room, a clean reload told as reloading, state, reloaded; the changed and removed banners, their choices, and the send check (the 35th; ADR 2026-12-09)
+│               ├── WorkshopImageAttachmentHandler.ts # Images on a message: Attach image…, the stage, thumbnails, the viewer's image, Open in editor tab, and a removed pill's file (the 36th; ADR 2026-12-09 D3, D10, D11, P10)
 │               └── widgets/
 │                   ├── WorkshopWidgetHostHandler.ts
 │                   ├── creativeVariations/WorkshopCreativeVariationsHandler.ts
@@ -196,6 +199,7 @@ packages/core/src/
                 ├── lightboxTiles.ts
                 ├── selectedText.ts
                 ├── pastedText.ts
+                ├── images.ts            # An image attachment's meta: the stored file's address, format and size (ADR 2026-12-09)
                 ├── todoBrowser.ts
                 ├── reactionBrowser.ts
                 ├── todoStatus.ts
@@ -205,6 +209,7 @@ packages/core/src/
                 ├── categorySearch.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
+                ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded, the changed and removed banners, a banner's choice and its answer (ADR 2026-12-09 D8)
                 ├── sessionRecovery.ts
                 └── settings.ts
 ```
@@ -227,7 +232,7 @@ packages/core/src/presentation/webview/
 │   │   └── useFullTabRailCollapse.ts # Whether a tab's rail is collapsed to its strip: the stored choice when wide, an overlay when narrow (opt-in; the Workshop's)
 │   └── domain/
 │       ├── useAccountBalance.ts        # OpenRouter account balance (ephemeral; empty persistedState)
-│       ├── useThemeSettings.ts         # Sidebar palette (follow-vscode default)
+│       ├── useThemeSettings.ts         # The palette every surface reads, `proseMinion.ui.theme` (follow-vscode default; #80)
 │       ├── useAnalysis.ts              # Analysis results, guides, status ticker
 │       ├── useContext.ts               # Context text, requested resources, loading/status
 │       ├── useContextPathsSettings.ts  # Context paths configuration
@@ -286,6 +291,9 @@ packages/core/src/presentation/webview/
 │           ├── useWorkshopNamedSessionRecovery.ts # Recover…: confirm, request by id, the outcome (ADR 2026-11-19 D6e)
 │           ├── useWorkshopLocationsProposal.ts # A context-paths card's Apply and Decline by request id; persists nothing (ADR 2026-11-19 D27)
 │           ├── useWorkshopSavedSessionOpen.ts # A saved-session link's press by request id (ids only), its answer, and this tab's landing once its session is on screen; persists nothing (ADR 2026-12-04 D13)
+│           ├── useWorkshopSessionFileSync.ts # A tab following its session file on disk: a reload's landing, the changed and removed banners, a choice by request id; persists nothing (ADR 2026-12-09)
+│           ├── useWorkshopImages.ts    # Images on the next message: a paste's, drop's or pick's files checked, bounded, prepared and staged in one message; the line, the thumbnails by reference; persists nothing (ADR 2026-12-09 D3, D10)
+│           ├── useWorkshopImageViewer.ts # The image viewer: the images it steps through, the one on screen by request id, Open in editor tab; persists nothing (ADR 2026-12-09 D11)
 │           ├── controllers/            # Transient modal/surface state machines
 │           │   ├── useWorkshopRailTabs.ts  # The rail's tabs and unseen-arrival badges; `railHidden` when the rail is collapsed
 │           │   ├── useWorkshopComposerMentions.ts # `@` in the composer: the file list's state, keys and picks; stages through injected callbacks (round two, item G)
@@ -319,6 +327,40 @@ Patterns and conventions:
   root: at 1240px and below the tab scrolls as one page with the aside under
   the rail, and at 760px everything stacks. See
   [ADR 2026-10-19](docs/adr/2026-10-19-lightbox-inspiration-board.md) D1–D2.
+  - **One palette setting for every surface** (#80; ADR 2026-10-19 D2
+    addendum of 2026-12-10). `proseMinion.ui.theme` (`follow-vscode`, the
+    default, or `warm-dark`) sets the sidebar and every full tab together.
+    - `useFullTabChrome` owns it for a tab (`themeSettings`): it asks for
+      `SETTINGS_DATA` on mount, takes the theme from every push, and stamps
+      `data-pm-theme` on `#root` beside the host's `data-pm-frame`, never on
+      a component, so the shell's and the Workshop's parity snapshots don't
+      move.
+    - The settings watcher pushes `SETTINGS_DATA` when the key changes
+      (`THEME_KEYS`), so an open tab switches with no reload.
+    - Each tab passes the sidebar's `ThemeToggle` among its header actions;
+      the shell names no toggle. Every toggle writes the same key.
+    - **Warm-dark never moves.** `fulltab/tokens.css` pins its stops under
+      `[data-pm-frame="fulltab"]`; the follow block re-anchors on
+      `--vscode-editor-background` and mixes surfaces from `--pm-anchor` and
+      `--pm-warm`, in step with the sidebar's. A new value a follow theme
+      must change is a token with warm-dark's exact value in the base block,
+      never a literal in a tab's sheet. `warm-dark-parity.js`
+      (`docs/pr-reviews/evidence/full-tab-theme/`) compares every element's
+      computed colours before and after.
+    - **Washes and lines at an alpha read a triplet**
+      (`rgba(var(--pm-amber-rgb), 0.4)`), so warm-dark computes the same
+      `rgba` and a light theme darkens them with their colour. Ink on a fill
+      that never follows (the coral, the periwinkle, an amber chip) is
+      `--pm-ink`, never `--pm-bg`.
+    - **Light themes get darker shades** of the status, identity, read and
+      Opinion colours, under `body.vscode-light` /
+      `body.vscode-high-contrast-light` and `[data-pm-theme="follow"]`.
+      `followModeContrast.test.ts` holds text at 4.5:1 and identity at 3:1
+      on the light and dark anchors' surfaces, and the primary button.
+    - **Fixed on purpose:** the coral accent, the persona schematic's dark
+      blueprint (`schematic.css`), drawings' paper card, and the HTML
+      transcript export, whose mirrored warm-dark token block must keep
+      every declaration the frame's base block holds.
   - **A rail may collapse, by opt-in** (Everyday Conveniences item D, PR #261).
     `FullTabShell`'s `railCollapse` is optional and only the Workshop passes
     it. Without it the shell's markup is as it was, and
@@ -480,6 +522,9 @@ useMessageRouter({
 | useContextPathsSuggestion | ContextPathsSuggestionRoute (in ConfigurationHandler; + `ContextPathSuggestionService`) | Settings' context-path suggestion |
 | useWorkshopLocationsProposal | WorkshopLocationsProposalHandler (+ `applyContextPathProposal`) | A persona's context-paths card |
 | useWorkshopSavedSessionOpen | WorkshopSavedSessionOpenHandler (+ recall's `savedSession`, the panel's `openSavedWorkshopSession`) | A persona's saved-session link opened in a tab, and a destination's landing |
+| useWorkshopSessionFileSync | WorkshopSessionFileSyncHandler (+ `WorkshopSessionFileWatch`, `WorkshopSessionFileSync`) | A tab following its session file on disk: reload, banners and their choices |
+| useWorkshopImages | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore`, `WorkshopImageStagedFiles`) | Images on the next message: Attach image…, a paste or a drop, the stage, thumbnails |
+| useWorkshopImageViewer | WorkshopImageAttachmentHandler (+ `WorkshopImageAssetStore.read`, `locate`) | The image viewer: a staged or sent image, and Open in editor tab |
 | useWorkshopPassageSearch | WorkshopPassageSearchHandler (+ `WorkshopPassageSearchResults`, `PassageSearchEngine`) | A persona's Passage Search or Category Search card, with a shared run slot and held results |
 
 **Benefits**:
@@ -976,7 +1021,7 @@ npm run test:tier1
 
 **What's Tested**:
 - ✅ **Tier 1 - Infrastructure Patterns**: MessageRouter (Strategy pattern), domain hooks (Tripartite Interface), message routing
-- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 34 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
+- ✅ **Tier 2 - Domain Handlers**: Route registration for all 12 flat domain handlers and Workshop's 36 composed route owners (the list is `WORKSHOP_COMPOSED_SLICE_HANDLER_NAMES`)
 - ✅ **Tier 3 - Business Logic**: Word clustering algorithm, publishing standards lookup, prose statistics calculations
 
 **What's NOT Tested** (intentionally deferred):
@@ -1145,6 +1190,17 @@ Follow [ADR 2026-11-25](docs/adr/2026-11-25-workshop-tabs.md) for a change that 
 
 - The extension binds each panel's message handler, reply target, session services and cancellation to its room. Resolve the destination of an editor or Lightbox command before the first asynchronous step. Later focus changes apply to future gestures.
 - Capture the initiating room revision for a mutation that awaits a file picker, catalog read or network operation. A session replacement within the same tab can displace an earlier result.
+- **An install records the writer profile its prompts hold** (ADR 2026-11-25 D2a). `installRoom` reads the profile before its import's await and, as it binds, calls `adoptInstalledPrompts`, which rebuilds when About you moved meanwhile. A rollback after an install calls `forgetInstalledPrompts`, so the next send rebuilds. An apply during the await rebuilds only the conversations being replaced, so a new path that installs persona prompts outside a run records them the same way.
+- **A tab follows its session file on disk** ([ADR 2026-12-09](docs/adr/2026-12-09-workshop-session-file-sync.md); #72). One window watch (`WorkshopSessionFileWatch`, built in `extension.ts`, in `CoreServices`) watches `prose-minion/sessions/*.json` through the `FileWatcher` port, debounced per file name, and tells only the room that follows that exact file: its named session's file, else its rolling slot. Index files, lock and staging paths never reach a room.
+  - **A change is a hint.** The room's `syncFollowedSessionFile` reads its file again on the session-operation queue after its own writes drain, and compares what the tab last read or wrote: the rolling revision, or the accepted checkpoint by `hasSameWorkshopCheckpoint`. The tab's own writes are never a change. Removed is a file the tab knew, now gone under the lock or claim; expected absence (a fresh Branch's slot) is no change.
+  - **Clean is "every committed revision written to the followed file"** (`followsItsFile`), never `localWorkPending`, which stays set on any autosaved unnamed room. A clean room reloads through the replacement transaction (`promoteNamedSession`, or activation's rule for a slot: a slot's own work its named file lacks is kept as a recovery session first) and rescans no context file, so a reload never writes back the file it read. A run in progress is never interrupted: the change is checked when the run settles. A reply, the Context wizard (`activeRunLabel()`) or a running paid search defers the check; each settles into it. A paid search, running or holding a result not yet sent, holds the reload in the coordinator (`addReloadHold`), on every path that would replace a clean room (watch, load and send checks), so a git pull never costs a paid search. A held check reads `held` and the banner's `waiting` line names Send or Discard, with no choice; a banner's Reload waits too (PR #445 P2-1 and its follow-up).
+  - **A dirty tab's work is kept before it is asked** (D5). The check keeps the room in its episode's recovery session (`WorkshopNamedSessionRecoveryCopy.keep`, D6c) and raises `changed`: Reload or Save mine as a copy. A removed file raises `removed`: Save again or Close (D7). The banner is the coordinator's (`sessionFileBanner`), cleared by any room replacement; the handler posts it and the webview shows it only for the room revision it names.
+  - **Nothing writes the synced file.** Save mine as a copy goes on as the recovery session; a rolling slot's synced version is first kept whole in a fresh slot (`keepClosedRoom`). Save again publishes at the session's own recorded name under its lock (`recreateNamed`, never `saveNamed`'s slug-and-retry), or the slot expecting absence. Close never writes the gone file back; an unnamed room is kept as an Unsaved Session first.
+  - **A choice carries ids only** (`WORKSHOP_SESSION_FILE_SYNC_CHOICE`, behind the gate, answered by request id): `done`, `stale`, `room-changed`, `run-active`, `busy` or `failed`. A stale choice checks again and posts what is on disk now.
+  - **A choice acts only on the disk its banner described** (PR #444 P2-2): the banner records the followed file's revision (`evidence`, host-only) and each choice reads it again first. Save again runs under a lock of the session id as well as the name's (`.<id hash>.recreate.lock`, P2-3). Close keeps an unnamed room and then counts every revision written, keeping the slot's last-known revision, so nothing writes the gone file back (P2-4).
+  - **A send or guest invite checks the file first** (`sessionFileAllowsRun`, D6); a reload or a banner refuses it and gives the draft back. A change confirmed but not settled (`failed`) refuses it in its own retryable words, claiming no copy was saved; a check that could not run lets it go (PR #444 P2-1). A directed run's press is not checked: it dispatches with nothing awaited after its room check, and its refused save starts a check instead (`addSessionFileSuspectListener`). Never add an await between a directed run's check and its dispatch.
+  - **No session check waits on the live write queue** (PR #438 P2-1): the session-operation queue already waits for the writes queued before it, and a write queued after waits for the check.
+  - **A new writer of session files** is covered for free: its writes reach the tab that follows the file. A new file beside the sessions must fail both session-name rules, or a tab will read it as its own.
 - A rolling checkpoint belongs to a durable room slot. The legacy slot uses `current.json`. The named session id keeps its identity across tabs, renames and restore. A named open reveals the tab that owns it.
 - Disk writes to any rolling slot, legacy or UUID, check the expected bytes or absence under a slot-specific on-disk claim. A conflict forks the latest losing edit to a separate named recovery. The registry keeps dirty rooms discoverable when a close fails and retains folderless/multi-root rooms for same-host reopen.
 - An Open from inside a tab never destroys a room with work (#74; ADR 2026-11-25 D6). Work is New's rule: a conversation, to-dos, a live guest, an excerpt, a shelved excerpt or context files (`workshopRoomWork` in the webview, `workshopRoomHoldsWork` on the host). The in-tab Open replaces the room only when there is nothing to lose: an empty room, or a named session whose autosave shows Saved. Otherwise it goes to the tab that has the session, or a new one, through `openWorkshopSavedSessionElsewhere`. A new door that opens a saved session from a tab goes through that function. As a safety net, `promoteNamedSession` keeps a displaced room with another identity and work in a fresh UUID rolling slot (`WorkshopSessionStore.keepClosedRoom`, the claimed rolling write), so it lists under Unsaved Sessions. A failed write stops the Open.
@@ -1373,7 +1429,8 @@ Workshop:
   has one owner, a widget commit or a message attachment, and each owner's
   kind is checked (PR #151 F-05).
 - **Attachment identity.** A tile is its board and tile ids. A selection is
-  its snapshot id (`selected-text:<snapshotId>`). Staging,
+  its snapshot id (`selected-text:<snapshotId>`). An image is its stored
+  file's digest (`image.asset`; ADR 2026-12-09 D1). Staging,
   Rewind's restage and hydration all ask `WorkshopMessageAttachmentIdentity`
   whether two attachments are one source, so no whole-room operation puts a
   tile or a selection above the composer twice (PR #151 F-01).
@@ -1465,6 +1522,209 @@ toggle, or how the editor's selection reaches a message:
   text, the path or the lines (D16). A test pins the projection.
 - **Logs** carry the kind, ids and counts (words, cut or not), never the
   text, a path or lines.
+
+### Workshop Image Attachments
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-image-attachments.md)
+(#78, lane E of 2.19) when touching an image on a Workshop message, the
+image files beside the sessions, or the `image` attachment kind:
+
+- **`image` is an attachment kind** in `workshopThreadArtifactKinds`, read
+  from the attachment's `image` key. Its label is the constant `Image`;
+  `words` is 0 and `content` is empty: it has no text body and no file
+  provenance. **No file name is kept anywhere** (P2).
+- **Identity is the asset** (`sameWorkshopMessageAttachmentSource`): the
+  same picture staged twice is one pill, and a Rewind never restages it
+  beside itself.
+- **Bounds are `PROMPT_BUDGETS.workshopImages`.** An image takes one of a
+  message's 7 slots, and at most `perMessage` (4) are images; Rewind's
+  restage holds both.
+- **The meta is a reference, never bytes** (`WorkshopImageAttachmentMeta`:
+  asset, format, width, height, bytes, optional `scaledFrom`). It rides a
+  pending attachment, a turn's reference and the thread artifact, all read by
+  `assertOptionalWorkshopImageMeta` (`WorkshopImageAttachment.ts`): optional,
+  exact, forward-only, no `schemaVersion` bump. The codec checks shape, never
+  a bound a release may change. An image artifact's meta equals its
+  reference's, its `content` is empty, and only an image artifact carries
+  one. `workshop-session-v2-before-image-attachments{,-rolling}.json` must
+  keep reading.
+- **The frame holds a marker, not a body:** `<workshop-image ref="ta-N"/>`,
+  written only by `buildWorkshopThreadArtifactFrame`. `workshop-image` is in
+  `RESERVED_PERSONA_FRAME`, so no writer, file or model text can write or
+  close one. The marker names the artifact, never the file.
+  - **A room catch-up embeds as the renderer wrote it** (PR #449 P2-3).
+    `buildWorkshopRoomCatchUp` returns a `WorkshopRoomCatchUpFrame` (a
+    branded string): every quoted turn neutralized where it was written, every
+    artifact frame the host's. The host's and the guest's builders take only
+    that type and add no second pass, which would encode the host's own
+    marker; a raw string does not compile there.
+- **The files** (`WorkshopImageAssetStore`, built once in `extension.ts`, in
+  `CoreServices.workshopImageAssets`) live in `prose-minion/sessions/assets/`,
+  content-addressed: `<sha256>.<ext>` and `<sha256>.thumb.webp`. Its folder
+  comes from `WorkshopSessionStore.imageAssetsFolder()`, so the session store
+  stays the only module that builds the sessions folder's path; the asset
+  store imports no session module (`boundaries.test.ts`).
+  - A write stages privately and renames without overwriting; a file already
+    under the name is verified and reused (`created: false`).
+  - **Every read re-proves the reference:** a name built only from a 64-hex
+    asset and a format in the table, a regular file (never a link) directly
+    in the folder, its size checked before it is read, its bytes hashing to
+    its name. Otherwise `missing` or `damaged`, never bytes.
+  - **A sent image is never deleted** (P10). Only a pill removed before it
+    was ever sent, whose stage created the file and which nothing else in the
+    window holds, takes its file with it.
+  - **Without exactly one workspace folder there is no folder** (P11).
+  - **The folder is the project's own** (PR #449 P3-6): the folder answer
+    carries its workspace `root`, and every read, write and removal first
+    checks that no symbolic link stands between the root and
+    `sessions/assets`.
+  - **Asset files are not session files:** no named-session lock, and a
+    watcher or listing of sessions passes over `assets/`.
+- **The host trusts nothing it is handed** (`shared/utils/workshopImageHeader.ts`,
+  pure): leading bytes prove the format; the header's size equals the claim;
+  the long edge is within `longEdge` (a GIF aside, held to `gifPixels`
+  instead); a thumbnail is WebP within its bounds.
+- **Pixels are bounded from the header, before anything decodes**
+  (`workshopImagePixelFault`, PR #449 P3-3): `decodePixels` for a picture the
+  canvas will decode, `gifPixels` for a GIF, which is sent as given. The
+  webview checks a file's and a picked file's bytes, and the pixel port checks
+  again before `createImageBitmap`; refused as `too-many-pixels` or
+  `gif-too-many-pixels`.
+- **The engine has a seam, never a branch** (D7).
+  `AgentRunOptions.userContent` (`AgentUserContentResolver`: `parts` and
+  `extraTokens`) goes to the client with the round's options; the engine adds
+  `extraTokens` to the preflight, the capability read window,
+  `estimateConversationInputTokens` and `measureConversationWindow`, and
+  names no feature (`boundaries.test.ts`). `OpenRouterUserContentBlocks` is the
+  one place a part becomes a block (`image_url` with a `data:` URL); a cache
+  mark moves to the message's last text block. **Base64 exists only in the
+  outgoing request:** `OpenRouterMessage.content`, the archive and the session
+  file stay strings.
+- **The Workshop's resolver** (`images/WorkshopImageContentParts.ts`) splits a
+  message at each host-written marker and resolves it against the room's own
+  images: the ledger's (`readRoomImageArtifacts`) and those staged for this
+  send, whose artifacts are recorded only when the run completes. It sends the picture only when the run's
+  model sees images and the file reads, else one host line (D8, words in
+  `shared/constants/workshopImageWords.ts`): never written into history, and
+  a missing file never refuses a later send (P4). One read per picture per run.
+- **Every persona run carries it through the admitted choice.**
+  `workshopPersonaAdmission` puts `userContent` on the choice every persona
+  run spreads (host, guest, tool synthesis, the directed runs);
+  `boundaries.test.ts` pins the call sites. A tool sidecar gets none (I8).
+- **The model gate** (D9, `images/WorkshopImageSendGate.ts`). The catalog's
+  `getCachedSeesImages` (`architecture.input_modalities`) answers true, false
+  or unknown, and **unknown means no**. A send carrying an image is refused
+  before the first await unless the answer is true, and again before
+  dispatch; a message to an analysis tool is refused while it carries one
+  (P12); a staged image whose file no longer reads refuses its own send.
+  Nothing is consumed. A correlated send's refusal rides
+  `WORKSHOP_SEND_ACKNOWLEDGED`'s optional `refusal { code, message }` with no
+  error line; an uncorrelated one keeps the error line and the draft restore.
+- **The estimate is an estimate:** `ceil(width × height / 750)` per image
+  sent, at most `tokensPerImage`, recorded in the tally as `room.images`
+  ("Images"). It counts in the Context panel's held-request estimate too.
+- **One request carries at most `requestBytes` of images** (P15, measured):
+  the newest first, by base64 size, over the room's sent and staged images;
+  an older one past it is sent as a host line. A run's set is read once, at
+  its first use, so every round agrees. A file whose size is not its
+  reference's `bytes` goes as D8's missing line, so the budget counted what
+  is sent (PR #449 P3-6).
+  - **A send's staged images are the ones it captured** (PR #449 P3-5):
+    `stagedRoomImages` from the attachments the send collected, taken in the
+    same synchronous stretch, never a live read at dispatch; a pill removed
+    meanwhile still goes as its picture.
+- **Three ways in, one stage** (D3, slice 3). Attach image… (the `+` menu's
+  second item), a paste of image files with no non-empty `text/plain` (P6),
+  or a drop anywhere on the composer hand files to `useWorkshopImages`.
+  - **The webview checks first:** the size against `intakeBytes` before it
+    reads, then the format the leading bytes prove
+    (`utils/workshop/workshopImageIntake.ts`), then the room's bounds
+    (`shared/utils/workshopImageAdmission.ts`, the host's own rule), so no
+    pixel work or bytes go to an image the room cannot take.
+  - **The pixel work is the webview's canvas** (D4, P7),
+    `utils/workshop/workshopImagePixels.ts`, behind a port tests replace.
+    Jest covers the arithmetic; the slice 3 evidence harness runs the real
+    canvas in the built bundle.
+  - **One `WORKSHOP_STAGE_IMAGE` a gesture,** bytes as typed arrays, with
+    the webview's own refusal counts. The host's one `WORKSHOP_IMAGE_RESULT`
+    counts both; the words come from `workshopImageIntakeWords`, never the
+    answer.
+  - **A picked file is read on the host** (`WORKSHOP_PICK_IMAGE`; the
+    store's `readPicked`, bounded, its format proved) and its bytes go to the
+    asking webview (`WORKSHOP_PREPARE_IMAGE`). A window with no project
+    folder, or several, refuses before the picker opens (P11).
+- **`WorkshopImageAttachmentHandler`** (the 36th composed route owner)
+  registers the picker and thumbnails directly, as reads, and the stage
+  behind the mutation gate. It is built only where the window keeps image
+  files (`CoreServices.workshopImageAssets`).
+  - **The stage verifies everything again** (`checkWorkshopStoredImage`, the
+    thumbnail check; a GIF is never scaled), writes, and stages only while
+    the room is the one that asked, no reply runs, and the bounds still
+    hold, read with nothing awaited before the pill lands. Otherwise the
+    image is dropped and a file its stage created goes with it.
+  - **It joins the message-attachment reads** (the context handler's
+    `trackMessageAttachmentRead`), so a send that arrives during a stage
+    waits, and one whose image was not staged is refused whole, draft back.
+  - **Thumbnails** (`WORKSHOP_REQUEST_IMAGE_THUMBNAILS`) are named by
+    attachment id or by turn and artifact, resolved against this room only,
+    answered as `data:image/webp` URLs or `missing`. The webview holds them
+    in memory, never in `setState`.
+- **A removed pill's file** (P10). `WorkshopImageStagedFiles` (one per
+  window, built in `extension.ts`, in `CoreServices`) records each open
+  room's holdings and every image sent; the room handler marks a send's
+  images sent at dispatch, before any reply.
+  - **A created file belongs to the stage that created it** (PR #449 P2-1):
+    the stage takes a claim (`noteCreated`), the handler keeps it by pending
+    attachment id and room revision, and only that pill's removal presents
+    it. A stage that found the file already there takes none.
+  - **A claim ends when its pill leaves the room any other way:** a room
+    replaced (its revision moved) or closed (`dispose`) keeps its unsent pill
+    in a saved session, so its file is no one's to delete.
+  - Only a claimed file, never sent and held by no open room, is removed,
+    after the context handler's removal (`messageAttachmentRemoved`); a stage
+    refused for any reason, slots included, takes its new file with it.
+- **The webview is told which models see images** (D9, P1):
+  `ModelOption.seesImages` (`ConfigurationHandler`, from
+  `OpenRouterModels.seesImagesOf`) badges the model browser's cards, and
+  `WorkshopEffectiveModel.seesImages` drives the composer's line before a
+  send (Send off but focusable, `aria-disabled`) and the quiet note when the
+  conversation holds images its model can't see (`sentImages` on the session
+  state). Each is absent when the catalog can't tell, and decides nothing:
+  the host's gate does.
+- **One line under the pills** (design C9–C12,
+  `components/workshop/WorkshopComposerImages.tsx`): an intake refusal or a
+  send's `refusal`, its lead bold (`workshopImageLineParts`), with a ×; it
+  clears on the next attach, remove or send.
+- **The sent bubble and the viewer** (D11, slice 4). `WorkshopTurnImages`
+  draws a message's images above its bubble, 96 px thumbnails that open the
+  viewer, and they leave the chip row; a thumbnail answered `missing` keeps
+  its place as a dashed tile. A message of images alone keeps today's
+  "Shared N attachments". The bubble asks for its own thumbnails
+  (`ensureThumbnails`), so an earlier page's turns get them; thumbnails are
+  keyed by `workshopImageRefKey` (an attachment id, or turn/artifact).
+  - **The viewer** (`WorkshopImageViewer`, `useWorkshopImageViewer`) is
+    the text sheet's chrome on `WorkshopModalShell`, the image fitted, no
+    zoom (P3): Previous and Next and the arrow keys, the facts in its foot,
+    **Open in editor tab**, and C24's words for a missing file
+    (`workshopImageMissingWords`). A staged pill's thumbnail opens it too.
+  - **Its routes are reads** on `WorkshopImageAttachmentHandler`:
+    `WORKSHOP_REQUEST_IMAGE` answers one image as a `data:` URL of its own
+    type or `missing`, only the pending answer taken;
+    `WORKSHOP_OPEN_IMAGE_FILE` opens the stored file through the shell once
+    the store's `locate` re-proves it. Its path never reaches a log or the
+    webview.
+- **Export, recall and the transcript show the label only** (D12): the
+  projection writes `Image: PNG, 1200×800` as the attachment's label, which
+  the Markdown, JSON and HTML exports and recall render. Find in chat reads
+  no image.
+- **Help:** `help/workshop.md#images-on-a-message`. The lane adds no command
+  or setting, so `help/index.json` gains nothing.
+- **A writer's image draws only through lane D's `HostSuppliedImage`,**
+  from `writerImageSource` in `hostImageSource.ts` (kind `writer`): a raster
+  `data:` URL the host answered with, never SVG, never a remote address.
+  `hostSuppliedImages.test.ts` lists the modules that build one.
+- **Logs** carry formats, byte sizes, dimensions and outcomes; never a name,
+  a path, an asset's hash or pixels.
 
 ### Workshop Transcript Export
 
@@ -1591,6 +1851,78 @@ sessions:
   With no window estimate, the session count still bounds the list.
   Count known matching sessions omitted by either limit and report a
   truncated source listing separately.
+- **Search and the catalog page too** (ADR 2026-10-05, amendment
+  2026-12-09; #55). One walk and one cursor for all three reads:
+  `WorkshopRecallSessionCursor` (`walkRecallSessions`, the keyset token,
+  the next call). A page is the next run of sessions after the cursor, to
+  the window or the byte budget, so a page that stopped at the budget
+  never skips to the next window.
+  - **Search** opens a page with the loader's `prefix` read, so what it
+    covered is a run its cursor can resume after. Hits stay ranked within
+    the page; lineage de-duplication is the page's.
+  - **The catalog's** operation fits rows to the room, then writes the
+    cursor after the last row that fit (`walk.keys`).
+  - **One next call at a time.** `<cursor>` goes with saved-only search;
+    `current` and `all` refuse it (`conflicting-scope`). An `all` search's
+    last room page hands older saved sessions to the saved-only call
+    (`olderSaved`).
+  - **Signed with the operation** (`WorkshopRecallPagedCursors`): a search
+    or catalog cursor elsewhere, or beside an edited filter, is
+    `invalid-continuation`. To-dos' tokens are unchanged.
+  - **The checksum is unkeyed** (#418 P3-1): it catches edits and copy
+    mistakes, not forgery. A forged cursor reads nothing a fresh call
+    couldn't; don't treat it as a secret.
+  - **A continued page names the open room it leaves out**
+    (`openRoomLeftOutOfWalk`, #418 P3-3): when the room is a saved session
+    the walk would still have covered, or the one a to-do cursor still owes
+    items from, the page says it is never listed.
+  - **A page's numbers count the listing it reads** (PR #443 review P3-2): a
+    session saved or deleted between pages can shift them; the cursor still
+    skips and repeats nothing, and the grammar says so.
+  - **A catalog page that fits no row is refused** and writes no cursor.
+- **Session indexes name their source** (ADR 2026-10-05, amendment
+  2026-12-09; the legacy-overflow backfill). A `<name>.summary.json` records
+  `source: { bytes, sha256 }` of the session file it was built from: saves
+  write it from the bytes they committed, the backfill from the bytes it read.
+  - **Five states.** Missing, unreadable and stale read as no index;
+    unverified (no `source`, an older build's) is trusted as before; fresh
+    is trusted. The store's `readSearchIndex` refuses one whose length
+    differs, so every reader gets that check; only the backfill checks the
+    digest (PR #443 review P3-4).
+  - **An index never alone makes "missing".** An exact read of a known id
+    decodes the files an unverified index ruled out before it answers
+    missing. Existence probes (`ignoreUnreadable`: a fresh id, a room's
+    classification) keep the index's word.
+  - **The residue is a same-length replacement:** the size check can't see
+    it. It's caught by any reader that decodes the file, by the backfill's
+    once-per-window verification pass (it hashes files that look fresh by
+    size; it runs only when a listing asks, so an all-fresh folder is never
+    verified), and by the negative-verdict rule. Until then a same-length
+    swap that also changes the id can hide a duplicate: the stated limit.
+- **The backfill writes indexes only, and takes no lock**
+  (`WorkshopSessionIndexBackfill`, `infrastructure/storage/`; built once per
+  window in `extension.ts`, drained by `shutDownExtension`). Recall never
+  reaches it.
+  - **No `WorkshopNamedSessionLock`:** a named autosave never meets it, so
+    it never takes the recovery-copy fork. Freshness comes from `source` and
+    a re-stat before each write. Never add a lock to it.
+  - **Asked by listings** that meet a missing, unreadable, stale or
+    unverified index (`noteIndexNeeded`), debounced; one run at a time,
+    `filesPerRun` and `bytesPerRun` a run, newest file name first, then
+    upgrades, then verification.
+  - **Every case ends:** an unindexable session file is terminal for its
+    revision (name, size, mtime) and counted in `status()`, which the to-do
+    corpus reads to label coverage. So is one whose read, stat or index
+    write throws; a thrown write also ends the run, and a run never rejects
+    (PR #443 review P2-1). `status().pending` is what the last run left,
+    never an ask, so "couldn't be read to index" can show (P2-2).
+  - **The to-do corpus decodes nothing past the 500-file listing.** An
+    unindexed file there is `unindexedBeyondListing`, and the page says a
+    copy among them can't be detected yet. Writes never relied on recall's
+    listing.
+  - **Lane B's watcher ignores it** (ADR 2026-12-09 session file sync D9):
+    `*.summary.json` fails `isNamedSessionFileName`, so no index write
+    reloads a tab.
 - **The engine's window seam.** `AgentCapability.fulfill(request, window?)`
   is the one change outside the Workshop: the engine measures the free
   context window with the preflight's estimator. Recall and `resource.read`
@@ -2102,6 +2434,59 @@ is told of them:
   - **Logs** carry ids, kinds, counts and closed outcomes; never a frame,
     a name, a correction or "What changed".
 
+### Workshop Recommended Next Prompt
+
+Follow [ADR 2026-12-04](docs/adr/2026-12-04-workshop-trailer-repair.md)'s
+addendum of 2026-12-09 (N1–N12; #75) when touching a persona's suggested
+next message, its trailer, or the composer's ghost:
+
+- **One trailer, one a reply.** `<prose-minion-next-prompt>` holds plain
+  text, judged in `extractWorkshopReplyControls`' one pass
+  (`utils/workshopReplyNextPrompt.ts`): `\r\n` read as `\n`, trimmed, then
+  held to `PROMPT_BUDGETS.workshopNextPrompt`. Empty, over-bound and second
+  frames are dropped and counted, never cut.
+- **Host and guest replies only** (a Try again's answer included). A
+  pressed edit offer's answer, a search-results delivery and a tool sidecar
+  drop it as `wrong-run`; completion decides from the run, never the frame.
+- **The setting is an optional instruction set** (ADR 2026-12-09 D9,
+  ADR 2026-12-04 N13): the `nextPrompt` entry of
+  `WORKSHOP_OPTIONAL_INSTRUCTIONS`, `proseMinion.workshop.instructions.nextPrompt`,
+  on by default, its row under Conversation settings → Advanced. The table
+  adds `next-prompt.md` while on and `next-prompt-off.md`'s one line while
+  off, and rebuilds the system message on a change.
+  - **The table's state gates the rest:** completion drops a stray frame as
+    `off`, and the room view (`nextPromptOpen`, from
+    `optionalInstructions().nextPrompt`) leaves `nextPrompt` out of
+    `workshopTurnForWebview`. Nothing else reads a setting for it;
+    `nextPromptPromptSync.test.ts` greps for a seam of its own.
+- **The field** `nextPrompt: { text }` is optional, exact and forward-only,
+  on host and guest replies, written in the reply's own commit
+  (`recordNextPrompt`); `workshop-session-v2-before-next-prompt.json` must
+  keep reading.
+- **Outcomes are a side like any other:** `trailerOutcomes.nextPrompt`,
+  its reasons in `WORKSHOP_NEXT_PROMPT_DROP_REASONS`, each with a persona
+  phrase and a writer phrase, so the warning, the kept frames and Try
+  again cover it. `wrong-run` never warns the writer: a fixed-format answer
+  keeps no frames to ask for again. The persona is never told whether the
+  writer used it.
+- **Untrusted text.** The webview gets it neutralized (control characters
+  out, reserved markers encoded) and clipped again; the tag is reserved.
+- **Export and recall omit it** (`projectWorkshopTranscriptTurn`, pinned
+  by a test). **Logs** carry the turn id, counts and reasons, never the text.
+- **The ghost is derived, never an event** (N7). `workshopComposerGhostSource`
+  (`utils/workshop/workshopComposerGhost.ts`, pure) reads the latest turn
+  (dividers and session lines aside) and the chat target; the composer adds
+  an empty draft and a dismissal by turn id (component state, never
+  persisted). The placeholder and hint live in that util, so a pill above
+  the composer changes nothing in them.
+- **Keys keep their old rules first** (N9): IME, then the `@` list, then the
+  ghost. No ghost while a send awaits its acknowledgement
+  (`submissionPending`). Plain Tab on a showing ghost makes it the draft,
+  caret at its end; Escape dismisses it for that reply and stops there (the
+  find bar keeps its own); Shift+Tab, Tab with a draft and Enter
+  in an empty composer are untouched. Accepting writes the draft directly,
+  never through `seedComposerDraft`.
+
 ### Workshop help reference
 
 Follow [ADR 2026-11-17](docs/adr/2026-11-17-everyday-conveniences-round-two.md)
@@ -2156,6 +2541,36 @@ changes, run `node apps/vscode-extension/scripts/generate-help-tables.js`.
   areas and every taught form and hint to the codec.
 - **Logs** carry the operation, counts and the host's section ids, never
   the query.
+- **The changelog is a help area** ([addendum 2026-12-10](docs/adr/2026-11-17-everyday-conveniences-round-two.md),
+  #79), so a persona can answer "What's new?" and "When did X arrive?".
+  - **Read where it ships.** `extension.ts` passes
+    `extensionPath/CHANGELOG.md` as the reader's optional second path; core
+    names no host, and a host that passes none has no changelog area.
+    Nothing is copied into `resources/help`.
+  - **Loaded apart from the reference**, each cached on success only. A
+    changelog that fails to read or parse is left out and logged once
+    (`changelog unavailable`, no path); every result says "The changelog
+    could not be read." and every how-to section still answers. Never let a
+    changelog fault fail the reference.
+  - **One section per `###` part of each `## [x.y.z]` release**
+    (`WorkshopHelpChangelog.ts`): id `changelog#2-18-0-added`, heading
+    `2.18.0: Added`, body opening with the release line and date.
+    `[Unreleased]` and other `##` headings are not read. A part over
+    `sectionCharacters`, a bad id, two parts of one name, notes before the
+    first part or a version written twice (the first kept) refuse that
+    release alone, counted in the load's log.
+  - **The area is `WORKSHOP_HELP_CHANGELOG_AREA`,** beside
+    `WORKSHOP_HELP_AREAS`, which stays the closed list of files.
+  - **Reference sections rank first on an equal match,** the search's last
+    tie-break, so release notes never crowd out how-to answers.
+  - **"What's new" is in the header.** Every result's second line names the
+    newest release's ids (`workshopHelpChangelogLine`), with the version
+    caveat when it isn't the installed version; no reserved alias.
+    `help-capability.md` teaches the route, and its sync test holds every
+    taught changelog id to the shipped file and the codec.
+  - **The release-prep gate:** `helpReferenceSync.test.ts` fails unless the
+    changelog's newest release is the manifest version and every part of
+    every release fits, with none refused. The `vsce-release` skill says so.
 
 ### Workshop persona measures
 
@@ -2512,6 +2927,78 @@ in a persona reply. Store one turn with marker-free content and the optional
 start offsets of parts two through four. Validate offsets against the stored
 content on load. Reactions may address a part. Copy, Save and Bookmark act
 on the whole reply. [Reply splitting addendum](docs/adr/2026-11-07-workshop-message-reactions.md#addendum-2026-11-29--one-persona-reply-drawn-as-several-messages)
+
+### Workshop Drawings
+
+Follow [ADR 2026-12-09](docs/adr/2026-12-09-workshop-drawings.md) (#45)
+when touching how a reply draws a picture, the drawings setting, or any
+image a reply's content shows:
+
+- **A drawing is a fenced block in a settled reply.** ` ```svg ` and
+  ` ```mermaid ` are `WORKSHOP_DRAWING_FENCE_LANGUAGES` and draw only
+  through `WORKSHOP_REPLY_FENCED_BLOCKS`, which `WorkshopTurnBubble` passes
+  for a persona's reply body and split parts. Streaming replies, capability
+  cards and writer messages pass none: a fence still arriving is unfinished.
+  Nothing is stored; recall and the Markdown and JSON exports see code.
+- **Only host-supplied images draw** (D3). `HostSuppliedImage` is the one
+  place a reply's content writes an `<img>`, from a `HostImageSource` that
+  only `components/shared/hostImageSource.ts` builds. Markdown images stay
+  stripped by `sanitizeMarkdownHtml`. A new kind of image (lane E's writer
+  images) adds its builder there; `hostSuppliedImages.test.ts` lists every
+  module that writes `<img`.
+- **One policy, two parsers** (D2, D6). `shared/utils/workshopDrawingPolicy`
+  holds the rules: the closed allowlist (`shared/constants/workshopDrawings`,
+  a strict subset of DOMPurify's SVG profile), `href` only `#fragment`,
+  `url()` only `url(#…)`, CSS that loads nothing, the byte bound
+  (`PROMPT_BUDGETS.workshopDrawings`), the size rule and the `data:` URI.
+  The webview applies it after DOMPurify on a private instance
+  (`workshopSvgDrawing`); the export applies it over `saxes`
+  (`WorkshopTranscriptDrawings`). A rule changes in the policy, never in
+  one parser.
+- **Never live markup.** A drawing is shown only as an image from a `data:`
+  URI, in the bubble and in the export (whose policy gains `img-src data:`
+  and nothing else). Over the bound or not well-formed, it is the code it
+  was with the host line (`workshopDrawingNotDrawnLine`).
+- **Mermaid is loaded on demand and trimmed** (D7). `workshopMermaidDrawing`
+  imports it as its own chunk on the first diagram (`publicPath: 'auto'`),
+  strict, plain-text labels, every loosening key in `secure`
+  (`WORKSHOP_MERMAID_LOCKED_KEYS`: each writer type's block and
+  `dompurifyConfig` too), and a render past `renderWaitMs` is code. Its SVG
+  goes through the drawing sanitizer, never into the DOM. The Markdown
+  sanitizer keeps its own DOMPurify instance, so no hook Mermaid adds to the
+  default one reaches it. The build ships only
+  `WORKSHOP_MERMAID_DIAGRAM_TYPES`: `scripts/mermaidDiagrams.js` stubs every
+  other diagram chunk and KaTeX, held by `mermaidBuildSync.test.ts`. A new
+  type joins both, and the PR records the bytes it adds.
+- **The HTML export asks the webview for its diagrams** (D7):
+  `WORKSHOP_EXPORT_DIAGRAMS_REQUEST` / `_RESULT` by request id, bounded by
+  `exportDiagrams` and `exportWaitMs`. Each diagram answers for itself, and
+  the webview answers before the host's wait ends; a request the panel
+  cannot take (hidden, disposed) is given up at once. The host sanitizes each
+  SVG again; an answer missing, late or malformed leaves the diagram code.
+- **The setting shapes the prompt, not the renderer** (D4, D5). Drawings
+  is the first entry of the optional instructions (below); a block written
+  while it is off still draws.
+
+**Optional instructions** (ADR 2026-12-09 D8). Sets of persona tool
+instructions the writer can turn off to save context:
+
+- **One closed table,** `WORKSHOP_OPTIONAL_INSTRUCTIONS`
+  (`shared/constants/workshopOptionalInstructions.ts`): id, label, default,
+  files on, one line off, help section. A new optional set is a new entry,
+  never a second path. Drawings is the first; Next prompt suggestions the
+  second (D9), which needed no new field. An entry that needs more extends
+  the table generally, with its sync test.
+- **One boolean each,** `proseMinion.workshop.instructions.<id>`. The entry's
+  `default` is the only default; the manifest repeats it.
+- **One reader each:** the prompt assembly (`workshopOptionalInstructionPaths`,
+  host and guest), `WorkshopPromptedGrammars` (a change rebuilds from the
+  next turn), the session state's `optionalInstructions`, and one Advanced
+  row component. No per-tool branch.
+- **Off keeps one line** that names the row, so a persona can ask for it.
+- **`optionalInstructionsSync.test.ts`** holds every entry to the manifest,
+  its files, its help section, the breakdown's names and its row.
+- **Logs** carry counts and closed outcomes, never a drawing's text.
 
 ### Workshop Message Reactions
 

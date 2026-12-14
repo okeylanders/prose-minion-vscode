@@ -6,7 +6,8 @@
  * D2). Pure; the service owns scope, reads, and the cache.
  */
 
-import { compareTodoKeys, todoSessionKey } from './WorkshopRecallTodoCursor';
+import { compareRecallSessionKeys, recallSessionKey, walkRecallSessions } from './WorkshopRecallSessionCursor';
+import type { WorkshopRecallSessionCursor, WorkshopRecallSessionKey, WorkshopTodoCursor } from '@shared/types/workshopCapabilities';
 import type { WorkshopPersonaId } from '@messages';
 import { workshopPersonaLabel } from '@shared/constants/workshopPersonas';
 import {
@@ -217,6 +218,29 @@ export interface WorkshopRecallBookmarkCandidates {
 }
 
 /**
+ * 1 when the open room is a saved session a continued walk would still have
+ * covered: it passes the call's filters and stands after the cursor (or was
+ * saved since the walk began), within `end`, or it is the session a to-do
+ * cursor still owes items from (`partial`), which `todoCandidates` reads
+ * first whatever `end` says (PR #434 review P3). Recall never lists the open
+ * room, so a page says why it is missing (#418 P3-3). 0 on a first page,
+ * which has no walk to have left it out of, and for a `<session>` call.
+ */
+export function openRoomLeftOutOfWalk(
+  openRoom: WorkshopRecallSessionSummary | undefined,
+  filters: { readonly sessionId?: string; readonly personaId?: WorkshopPersonaId; readonly match?: string },
+  cursor: WorkshopRecallSessionCursor & Pick<WorkshopTodoCursor, 'partial'> | undefined,
+  end?: WorkshopRecallSessionKey
+): 0 | 1 {
+  if (!openRoom || !cursor || filters.sessionId !== undefined || !withParticipant([openRoom], filters.personaId).length) { return 0; }
+  if (filters.match !== undefined && !matchedSessions([openRoom], filters.match, cursor.matchMode).sessions.length) { return 0; }
+  const key = recallSessionKey(openRoom);
+  if (cursor.partial && key.id === cursor.after.id) { return 1; }
+  const ahead = key.time > cursor.start || compareRecallSessionKeys(key, cursor.after) > 0;
+  return ahead && (!end || key.time > cursor.start || compareRecallSessionKeys(key, end) <= 0) ? 1 : 0;
+}
+
+/**
  * Choose a to-do call's sessions (D6). Throws on a `<recent>` outside
  * 1–`sessionWindow`, or on both `<recent>` and `<session>`: the codec
  * refuses both first, so either is a programming error here.
@@ -236,15 +260,13 @@ export function todoCandidates(
     return narrowed;
   }
   const { sessions: candidates, match } = matchedSessions(narrowed.sessions, request.match, request.cursor?.matchMode);
-  const ordered = candidates.map(summary => ({ summary, key: todoSessionKey(summary) }))
-    .sort((a, b) => compareTodoKeys(a.key, b.key))
-    .map((row, index) => ({ ...row, position: index + 1 }));
   const cursor = request.cursor;
-  const start = cursor?.start ?? (sessions.length ? Date.parse(sessions[0].updatedAt) : 0);
+  // The recent boundary and an unfinished session are read from the whole order, then narrow the tail.
+  const { ordered } = walkRecallSessions(sessions, candidates, cursor);
   const end = cursor?.end ?? (recent === undefined ? undefined : ordered.slice(0, recent).at(-1)?.key);
   const pending = cursor?.partial && ordered.find(row => row.key.id === cursor.after.id);
-  const tail = ordered.filter(({ key }) => key.time <= start && (!end || compareTodoKeys(key, end) <= 0) &&
-    (!cursor || compareTodoKeys(key, cursor.after) > 0) && key.id !== pending?.key.id);
+  const { tail, start, savedSince } = walkRecallSessions(sessions, candidates, cursor,
+    ({ key }) => (!end || compareRecallSessionKeys(key, end) <= 0) && key.id !== pending?.key.id);
   // A re-saved partial session can now be far from the tail. Give it its own
   // page so the displayed positions remain a contiguous range.
   const moved = pending !== undefined && pending.key.time !== cursor?.after.time;
@@ -252,8 +274,8 @@ export function todoCandidates(
   const scanned = remaining.slice(0, moved ? 1 : sessionWindow);
   return {
     candidates, scanned, moved, remaining: remaining.length, start, end, match, sessionLimit: recent ?? sessionWindow,
-    outsideRecent: end ? ordered.filter(row => compareTodoKeys(row.key, end) > 0).length : 0,
-    savedSince: ordered.filter(({ key }) => key.time > start).length,
+    outsideRecent: end ? ordered.filter(row => compareRecallSessionKeys(row.key, end) > 0).length : 0,
+    savedSince,
     restarted: Boolean(pending && pending.key.time !== cursor?.partial?.version)
   };
 }

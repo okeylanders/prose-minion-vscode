@@ -13,7 +13,7 @@ describe('selected cache duration', () => {
     'openai/gpt-6.1-sol', '~openai/gpt-5.6-terra:nitro',
     'openai/gpt-6.1-terra', 'openai/gpt-6.1-terra-pro',
     'openai/gpt-6.2-sol', 'openai/gpt-6.2-sol-pro',
-    'openai/gpt-6.2-astra', 'openai/gpt-6.2-astra-pro'
+    'openai/gpt-6.2-astra', 'openai/gpt-6.2-astra-pro', 'openai/gpt-6.3-astra'
   ])('recognizes %s native 30-minute window without changing its request', model => {
     const messages: OpenRouterMessage[] = [{ role: 'user', content: 'Hello' }];
     expect(getOpenRouterPromptCacheTtlSeconds(model, '1h')).toBe(1800);

@@ -16,6 +16,7 @@ import type {
   WorkshopHighlightFrameReason,
   WorkshopGoToDropReason,
   WorkshopLocationsTrailerDropReason,
+  WorkshopNextPromptDropReason,
   WorkshopMemoryTrailerDropReason,
   WorkshopPassageSearchTrailerDropReason,
   WorkshopTodoTrailerDropReason,
@@ -23,6 +24,7 @@ import type {
 } from '@shared/types/workshopTrailerOutcomes';
 import type { WorkshopTodoStatusDropCode } from '@/application/services/workshop/todos/WorkshopReplyTodoStatus';
 import type { WorkshopReplyHighlightsControl } from '@/utils/workshopReplyHighlights';
+import type { WorkshopReplyNextPromptRejection } from '@/utils/workshopReplyNextPrompt';
 import type { WorkshopReplyMemoryRejection } from '@/utils/workshopReplyControls';
 import type { WorkshopReplyFileEditRejection } from '@/utils/workshopReplyFileEdits';
 import type { WorkshopLocationsDropCode } from '@/application/services/workshop/locations/WorkshopReplyLocations';
@@ -41,7 +43,9 @@ export type WorkshopTodoTrailerDropCode = WorkshopTodoStatusDropCode;
 export type WorkshopLocationsTrailerDropCode = WorkshopLocationsDropCode;
 /** Every reason code a passage-search request frame can end with no card for (ADR 2026-11-20 D17). */
 export type WorkshopPassageSearchTrailerDropCode = WorkshopPassageSearchDropCode;
-type DropCode = WorkshopGoToDropReason | WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
+/** Every reason code a next-prompt frame can be dropped for (addendum 2026-12-09, N5). */
+export type WorkshopNextPromptTrailerDropCode = WorkshopReplyNextPromptRejection;
+type DropCode = WorkshopGoToDropReason | WorkshopNextPromptTrailerDropCode | WorkshopMemoryTrailerDropCode | WorkshopFileEditTrailerDropCode | WorkshopTodoTrailerDropCode
   | WorkshopLocationsTrailerDropCode | WorkshopPassageSearchTrailerDropCode;
 
 const isMalformed = <Code extends string>(code: Code): code is Extract<Code, `malformed:${string}`> => code.startsWith('malformed:');
@@ -53,6 +57,7 @@ export function workshopTrailerDropReason(code: WorkshopTodoTrailerDropCode): Wo
 export function workshopTrailerDropReason(code: WorkshopLocationsTrailerDropCode): WorkshopLocationsTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopPassageSearchTrailerDropCode): WorkshopPassageSearchTrailerDropReason;
 export function workshopTrailerDropReason(code: WorkshopGoToDropReason): WorkshopGoToDropReason;
+export function workshopTrailerDropReason(code: WorkshopNextPromptTrailerDropCode): WorkshopNextPromptDropReason;
 export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropReason {
   if (isMalformed(code)) {
     return 'malformed';
@@ -77,7 +82,12 @@ export function workshopTrailerDropReason(code: DropCode): WorkshopTrailerDropRe
       return 'over-cap';
     case 'memory-off':
     case 'file-edits-off':
+    case 'off':
       return 'off';
+    // A suggested next message, read (addendum 2026-12-09, N5).
+    case 'empty':
+    case 'wrong-run':
+      return code;
     // Read, a file edit.
     case 'oversized':
       return 'oversized';

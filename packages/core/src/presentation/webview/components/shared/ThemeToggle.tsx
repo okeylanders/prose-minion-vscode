@@ -7,10 +7,12 @@ interface ThemeToggleProps {
 }
 
 /**
- * Sidebar palette toggle that sits just below the balance pill in the header.
- * Off (default) keeps Prose Minion's pinned warm-dark brand palette; on follows
- * the user's active VS Code color theme via [data-pm-theme="follow"] on
- * .app-container. A compact thumb switch that goes coral when following.
+ * The palette toggle (`proseMinion.ui.theme`): in the sidebar, just below the
+ * balance pill; in each full tab, among its header actions (#80). On (the
+ * default) follows the user's active VS Code color theme via
+ * [data-pm-theme="follow"]; off pins Prose Minion's warm-dark brand palette.
+ * Every surface's toggle writes the same setting. A compact thumb switch that
+ * goes coral when following.
  */
 export const ThemeToggle = React.memo<ThemeToggleProps>(({ following, onChange }) => {
   return (

@@ -13,6 +13,7 @@
  */
 
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
@@ -23,9 +24,7 @@ import { WorkshopTodoStatusWrites } from '@/application/services/workshop/todos/
 import { workshopTrailerOutcomesFrameFor } from '@/application/services/workshop/trailerOutcomes/WorkshopTrailerOutcomesFrame';
 import { WORKSHOP_TODO_STATUS_WRITE_REFUSAL_WORDS } from '@shared/constants/workshopTrailerOutcomeWords';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import type { LogSink, Workspace } from '@/platform';
 import { replyWith, todoFrame } from './todoStatusFixtures';
 
@@ -60,7 +59,7 @@ async function room() {
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = { getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session, assistant, settings, new WorkshopSessionTimeService({ now }), store, WORKSHOP_NO_ROOM_SEED, log,
     { now, idFactory: () => `room-${++next}`, ensureAssistantReady: async () => undefined }

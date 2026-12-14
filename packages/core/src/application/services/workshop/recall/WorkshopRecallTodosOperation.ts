@@ -63,9 +63,10 @@ export async function runWorkshopRecallTodos(
       notScannedByByteBudget: bounds.notScannedByByteBudget,
       ...(bounds.unidentifiedByBudget && { unidentifiedByBudget: bounds.unidentifiedByBudget }),
       ...(bounds.unidentifiedUnreadable && { unidentifiedUnreadable: bounds.unidentifiedUnreadable }),
+      ...(bounds.unindexedBeyondListing && { unindexedBeyondListing: bounds.unindexedBeyondListing, indexing: bounds.indexing }),
       truncated: Boolean(result.page.next) || rendered.notShownForSpace > 0 || bounds.omittedByItemLimit > 0 ||
         bounds.notScannedBySessionLimit > 0 || bounds.notScannedByByteBudget > 0 || bounds.listingTruncated ||
-        bounds.unreadableSessions > 0 || Boolean(bounds.unidentifiedByBudget || bounds.unidentifiedUnreadable),
+        bounds.unreadableSessions > 0 || Boolean(bounds.unidentifiedByBudget || bounds.unidentifiedUnreadable || bounds.unindexedBeyondListing),
       characters: rendered.content.length
     }
   };

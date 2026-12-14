@@ -1273,6 +1273,27 @@ describe('useWorkshopRoom + useWorkshopSessions', () => {
     });
   });
 
+  it('says whether an acknowledgement answers the send still pending, the only one a composer line may take (PR #449 P3-6)', () => {
+    const { result } = renderHook(() => useWorkshop());
+    let answers: boolean[] = [];
+    const acknowledge = (submissionId: string) => act(() => {
+      answers = [...answers, result.current.handleSendAcknowledged({
+        type: MessageType.WORKSHOP_SEND_ACKNOWLEDGED, source: 'extension.workshop', timestamp: 0,
+        payload: { submissionId, roomRevision: 7, accepted: false }
+      })];
+    });
+    act(() => { result.current.handleSessionState(sessionState({ roomRevision: 7 })); });
+    act(() => { result.current.sendMessage('First.', undefined, 7); });
+    const first = posted(MessageType.WORKSHOP_SEND_MESSAGE)[0].payload;
+    acknowledge(first.submissionId);
+    act(() => { result.current.sendMessage('Second.', undefined, 7); });
+    const second = posted(MessageType.WORKSHOP_SEND_MESSAGE)[1].payload;
+    acknowledge('someone-else');
+    acknowledge(second.submissionId);
+    acknowledge(second.submissionId);
+    expect(answers).toEqual([true, false, true, false]);
+  });
+
   it.each([true, false])('settles a draft from a replaced room once without unlocking a new submission (accepted=%s)', (accepted) => {
     const { result } = renderHook(() => useWorkshop());
     const acknowledge = (submissionId: string, roomRevision: number, accepted: boolean) =>

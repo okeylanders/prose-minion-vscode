@@ -123,6 +123,228 @@ interface NoticePage {
 const COMPOSER_CONTROLS_ALT = 'The Workshop composer control bar';
 
 const PAGES: readonly NoticePage[] = [
+  /* 2.19.0 pages. */
+  {
+    title: 'New: Show a persona a picture',
+    tag: 'new',
+    body: (
+      <>
+        Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
+        <b>Attach image…</b> in the composer&rsquo;s <b>+</b> menu, paste an image, or drop image
+        files on the composer. Up to four PNG, JPEG, WebP, or GIF images ride one message, and a
+        model that can see images is sent the picture.
+      </>
+    ),
+    note: (
+      <>
+        The model browser marks the models that can see images <b>sees images</b>. If this
+        conversation&rsquo;s model can&rsquo;t, a line under the pills says so and nothing is
+        sent. Click a sent image to open it, or <b>Open in editor tab</b> to zoom. Images are
+        kept in <code>prose-minion/sessions/assets/</code> and need one project folder open.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'image-pills-staged',
+        alt: 'The composer with two image pills, PNG 1200×800 and JPEG 1176×1568 scaled, beside a file pill, above a message about a garden map',
+        maxWidthPx: 440,
+        ratio: '1524 / 534',
+        callouts: [
+          { label: '1', leftPercent: 4.2, topPercent: 9.7, widthPercent: 27.7, heightPercent: 15 },
+          { label: '2', leftPercent: 5.1, topPercent: 66.5, widthPercent: 4.7, heightPercent: 13.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'image-sent-thumbnails',
+        alt: 'The sent message with its two image thumbnails and a file chip above the bubble',
+        maxWidthPx: 440,
+        ratio: '1464 / 592',
+        callouts: [
+          { label: '3', leftPercent: 67.9, topPercent: 4.7, widthPercent: 30.2, heightPercent: 32.4 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'An image', detail: 'press its thumbnail to open it, or × to remove it.' },
+      { label: '2', term: '+', detail: 'holds Attach image…. You can also paste or drop one.' },
+      { label: '3', term: 'Sent images', detail: 'sit above the message. Click one to open it.' }
+    ]
+  },
+  {
+    title: 'New: The tabs follow your VS Code theme',
+    tag: 'new',
+    body: (
+      <>
+        The Workshop and Lightbox tabs now draw in your VS Code theme, light, dark, or high
+        contrast, as the sidebar does, and the coral accent stays. One <b>Theme</b> setting
+        covers the sidebar and every tab, and the toggle in this tab&rsquo;s header switches
+        them all at once.
+      </>
+    ),
+    note: (
+      <>
+        The setting was renamed, so if you had pinned Prose Minion&rsquo;s warm-dark palette,
+        pin it again with the toggle. Warm-dark looks exactly as it did.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'theme-toggle-light',
+        alt: 'The Workshop header under a light VS Code theme, with the Editor theme toggle on at its right',
+        maxWidthPx: 440,
+        ratio: '1400 / 344',
+        callouts: [
+          { label: '1', leftPercent: 77.5, topPercent: 62, widthPercent: 20, heightPercent: 26 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'theme-toggle-high-contrast',
+        alt: 'The same header under VS Code’s High Contrast theme: black, with bright borders around each control and the coral toggle',
+        maxWidthPx: 440,
+        ratio: '1400 / 344',
+        callouts: [
+          { label: '2', leftPercent: 6, topPercent: 62, widthPercent: 71.5, heightPercent: 27 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Editor theme', detail: 'on, the sidebar and every tab follow your VS Code theme. Off, they use warm-dark.' },
+      { label: '2', term: 'High Contrast', detail: 'borders come from your theme, and the coral accent stays.' }
+    ]
+  },
+  {
+    title: 'New: A suggested next message',
+    tag: 'new',
+    body: (
+      <>
+        When a persona sees a clear next step, it can suggest your next message as faint text in
+        the empty message box. Press <b>Tab</b> to make it your draft, or <b>Esc</b> to dismiss
+        it. It is never sent unless you send it, and most replies carry none.
+      </>
+    ),
+    note: (
+      <>
+        Turn suggestions off under <b>Conversation settings → Advanced → Next prompt
+        suggestions</b>. The choice saves at once and applies from your next message.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'next-prompt-ghost',
+        alt: 'The empty message box showing a faint suggested message, with the hint Tab to use Jill’s suggestion, Esc to dismiss',
+        maxWidthPx: 440,
+        ratio: '1524 / 490',
+        callouts: [
+          { label: '1', leftPercent: 5.1, topPercent: 16.3, widthPercent: 89, heightPercent: 21.6 },
+          { label: '2', leftPercent: 30, topPercent: 40.5, widthPercent: 40, heightPercent: 9.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'advanced-drawings-next-prompt',
+        alt: 'Conversation settings, Advanced: the Drawings in replies and Next prompt suggestions rows, each with a switch',
+        maxWidthPx: 440,
+        ratio: '1180 / 560',
+        callouts: [
+          { label: '3', leftPercent: 89.3, topPercent: 51.4, widthPercent: 8.1, heightPercent: 13.5 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'The suggestion', detail: 'faint text in the empty message box.' },
+      { label: '2', term: 'Tab or Esc', detail: 'Tab makes it your draft. Esc dismisses it.' },
+      { label: '3', term: 'Next prompt suggestions', detail: 'turns them off, under Conversation settings → Advanced.' }
+    ]
+  },
+  {
+    title: 'New: Drawings in replies, and “What’s new?”',
+    tag: 'new',
+    body: (
+      <>
+        Turn on <b>Conversation settings → Advanced → Drawings in replies</b> and a persona can
+        draw when a picture explains better than prose: a flowchart of plot beats, a timeline, a
+        mind map, or a small sketch. Prose Minion removes anything in a drawing that could run or
+        load. Drawings are off by default, because they cost output tokens.
+      </>
+    ),
+    note: (
+      <>
+        Ask a host or guest &ldquo;What&rsquo;s new?&rdquo; or &ldquo;When did Find in chat
+        arrive?&rdquo; and it answers from the release notes that ship with Prose Minion.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'advanced-drawings-next-prompt',
+        alt: 'Conversation settings, Advanced: the Drawings in replies and Next prompt suggestions rows, each with a switch',
+        maxWidthPx: 440,
+        ratio: '1180 / 560',
+        callouts: [
+          { label: '1', leftPercent: 89.3, topPercent: 5.2, widthPercent: 8.1, heightPercent: 13.5 }
+        ]
+      },
+      {
+        kind: 'figure',
+        shot: 'drawing-in-reply',
+        alt: 'Jill’s reply with a flowchart of four plot beats drawn on a light card between two paragraphs',
+        maxWidthPx: 440,
+        ratio: '1448 / 884',
+        callouts: [
+          { label: '2', leftPercent: 3.7, topPercent: 25.3, widthPercent: 92.5, heightPercent: 37.1 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Drawings in replies', detail: 'turns drawings on, under Conversation settings → Advanced.' },
+      { label: '2', term: 'A drawing', detail: 'shown as a picture on a light card.' }
+    ]
+  },
+  {
+    title: 'New: A tab that keeps up with git pull',
+    tag: 'new',
+    body: (
+      <>
+        A Workshop tab follows its session file on disk. After a <code>git pull</code>, a
+        checkout, or a save in another window, a tab with nothing unsaved reloads in place and
+        keeps your draft. A tab with unsaved work keeps it as a &ldquo;(local recovery)&rdquo;
+        session first, then asks: <b>Reload</b> or <b>Save mine as a copy</b>.
+      </>
+    ),
+    note: (
+      <>
+        A reply in progress, or a persona&rsquo;s search with results you haven&rsquo;t sent, is
+        never interrupted. If the file is removed, choose <b>Save again</b> or <b>Close</b>.
+      </>
+    ),
+    wellTitle: 'Where to look',
+    media: [
+      {
+        kind: 'figure',
+        shot: 'session-file-changed',
+        alt: 'A banner under the Workshop header: This session changed on disk. Your unsaved changes are kept as a local recovery session, with Reload and Save mine as a copy',
+        maxWidthPx: 440,
+        ratio: '1120 / 214',
+        callouts: [
+          { label: '1', leftPercent: 5.6, topPercent: 51, widthPercent: 11.1, heightPercent: 30 },
+          { label: '2', leftPercent: 17.2, topPercent: 51, widthPercent: 22.9, heightPercent: 30 }
+        ]
+      }
+    ],
+    legend: [
+      { label: '1', term: 'Reload', detail: 'shows the session as it is on disk now.' },
+      { label: '2', term: 'Save mine as a copy', detail: 'goes on in the “(local recovery)” session that holds your work.' }
+    ]
+  },
   {
     title: 'New: Hear how a passage moves with Cadence',
     tag: 'new',

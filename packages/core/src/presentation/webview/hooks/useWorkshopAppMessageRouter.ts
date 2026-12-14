@@ -23,6 +23,8 @@ import {
 } from '@hooks/fulltab/useFullTabChrome';
 import type { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHighlightPrompt';
 import type { useWorkshopPastedText } from '@hooks/domain/workshop/useWorkshopPastedText';
+import type { UseWorkshopImagesReturn } from '@hooks/domain/workshop/useWorkshopImages';
+import type { UseWorkshopImageViewerReturn } from '@hooks/domain/workshop/useWorkshopImageViewer';
 import type { UseWorkshopRoomReturn } from '@hooks/domain/workshop/useWorkshopRoom';
 import type { UseWorkshopSessionsReturn } from '@hooks/domain/workshop/useWorkshopSessions';
 import type { useWorkshopSentAttachments } from '@hooks/domain/workshop/useWorkshopSentAttachments';
@@ -79,6 +81,8 @@ import { MessageHandlerMap, useMessageRouter } from '@hooks/useMessageRouter';
 import type { UseWorkshopProjectMemoryReturn } from '@hooks/domain/workshop/useWorkshopProjectMemory';
 import type { UseWorkshopMemoryManagerReturn } from '@hooks/domain/workshop/useWorkshopMemoryManager';
 import type { UseWorkshopMemorySuggestionsReturn } from '@hooks/domain/workshop/memory/useWorkshopMemorySuggestions';
+import type { UseWorkshopOptionalInstructionsReturn } from '@hooks/domain/workshop/useWorkshopOptionalInstructions';
+import type { UseWorkshopExportDiagramsReturn } from '@hooks/domain/workshop/useWorkshopExportDiagrams';
 import type { UseWorkshopPinnedContextReturn } from '@hooks/domain/workshop/useWorkshopPinnedContext';
 import type { UseWorkshopFileEditsReturn } from '@hooks/domain/workshop/useWorkshopFileEdits';
 import type { UseWorkshopEditOffersReturn } from '@hooks/domain/workshop/useWorkshopEditOffers';
@@ -95,6 +99,11 @@ export interface WorkshopAppMessageRouterDeps {
   readIn: UseWorkshopReadInReturn;
   highlightPrompts: Pick<ReturnType<typeof useWorkshopHighlightPrompt>, 'handleSessionState'>;
   pastedText?: Pick<ReturnType<typeof useWorkshopPastedText>, 'handleResult' | 'handleSessionState'>;
+  /** Images on the next message (ADR 2026-12-09 D3, D10): the picker's bytes, the stage's answer, thumbnails, a refused send. */
+  images?: Pick<UseWorkshopImagesReturn,
+    'handleSessionState' | 'handlePrepare' | 'handleResult' | 'handleThumbnails' | 'handleSendAcknowledged'>;
+  /** The image viewer (ADR 2026-12-09 D11): its image, Open in editor tab's answer, and a new room. */
+  imageViewer?: Pick<UseWorkshopImageViewerReturn, 'handleContent' | 'handleFileOpened' | 'handleSessionState'>;
   /** Bookmarks and the turn preview (Wayfinding Slice 5). */
   bookmarks: UseWorkshopBookmarksReturn;
   /** Message reactions (ADR 2026-11-07 D8): the snapshot's summaries. */
@@ -118,6 +127,10 @@ export interface WorkshopAppMessageRouterDeps {
     & Partial<Pick<UseWorkshopMemoryManagerReturn, 'noteListSizeSetting'>>;
   /** How readily personas suggest notes, heard with each session state (Round Two item B); absent reads as none. */
   memorySuggestions?: Pick<UseWorkshopMemorySuggestionsReturn, 'handleSessionState'>;
+  /** The optional instruction sets, heard with each session state (ADR 2026-12-09 D8); absent reads as none. */
+  optionalInstructions?: Pick<UseWorkshopOptionalInstructionsReturn, 'handleSessionState'>;
+  /** The HTML export's diagrams, rendered here on the host's request (ADR 2026-12-09 D7); absent reads as none. */
+  exportDiagrams?: Pick<UseWorkshopExportDiagramsReturn, 'handleRequest'>;
   /** The Pinned context tab's list (Pinned Context Slice 3). */
   pinnedContext: Pick<UseWorkshopPinnedContextReturn, 'handlePinnedContext'>;
   /** A suggested file edit's answers (Persona File Edits Slice 4b); absent reads as none. */
@@ -164,6 +177,8 @@ export function buildWorkshopAppMessageRoutes(
     sessionDraft,
     highlightPrompts,
     pastedText,
+    images,
+    imageViewer,
     sentAttachments,
     readIn,
     bookmarks,
@@ -176,6 +191,8 @@ export function buildWorkshopAppMessageRoutes(
     projectMemory,
     memoryManager,
     memorySuggestions,
+    optionalInstructions,
+    exportDiagrams,
     pinnedContext,
     fileEdits,
     editOffers,
@@ -207,6 +224,8 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_SESSION_STATE]: (message) => {
       highlightPrompts.handleSessionState(message);
       pastedText?.handleSessionState(message);
+      images?.handleSessionState(message);
+      imageViewer?.handleSessionState(message);
       roomSearch?.handleSessionState(message);
       workshopRoom.handleSessionState(message);
       bookmarks.handleSessionState(message);
@@ -217,11 +236,13 @@ export function buildWorkshopAppMessageRoutes(
       widgetHost.handleSessionState(message);
       memoryManager.noteSessionState(message);
       memorySuggestions?.handleSessionState(message);
+      optionalInstructions?.handleSessionState(message);
       editOffers?.noteSessionState();
       find?.handleRoomRevision(message.payload.session.roomRevision);
       earlierTurns?.handleSessionState(message);
       searched?.handleSessionState(message);
     },
+    ...(exportDiagrams ? { [MessageType.WORKSHOP_EXPORT_DIAGRAMS_REQUEST]: exportDiagrams.handleRequest } : {}),
     [MessageType.WORKSHOP_TURN]: (message) => {
       roomSearch?.handleTurn(message);
       workshopRoom.handleTurn(message);
@@ -229,7 +250,10 @@ export function buildWorkshopAppMessageRoutes(
     },
     [MessageType.WORKSHOP_SEND_ACKNOWLEDGED]: message => {
       roomSearch?.handleAcknowledged(message);
-      workshopRoom.handleSendAcknowledged(message);
+      // The image line takes only the answer to the send still pending, by its submission id (PR #449 P3-6).
+      if (workshopRoom.handleSendAcknowledged(message)) {
+        images?.handleSendAcknowledged(message);
+      }
     },
     [MessageType.WORKSHOP_COMPOSER_DRAFT_RESTORED]:
       workshopRoom.handleComposerDraftRestored,
@@ -253,6 +277,11 @@ export function buildWorkshopAppMessageRoutes(
     [MessageType.WORKSHOP_CONTEXT_CATALOG]: workshopRoom.handleContextCatalog,
     [MessageType.WORKSHOP_CONTEXT_ATTACHMENT_CONTENT]: workshopRoom.handleContextAttachmentContent,
     [MessageType.WORKSHOP_MESSAGE_TEXT_RESULT]: (message) => pastedText?.handleResult(message),
+    [MessageType.WORKSHOP_PREPARE_IMAGE]: (message) => images?.handlePrepare(message),
+    [MessageType.WORKSHOP_IMAGE_RESULT]: (message) => images?.handleResult(message),
+    [MessageType.WORKSHOP_IMAGE_THUMBNAILS]: (message) => images?.handleThumbnails(message),
+    [MessageType.WORKSHOP_IMAGE_CONTENT]: (message) => imageViewer?.handleContent(message),
+    [MessageType.WORKSHOP_IMAGE_FILE_OPENED]: (message) => imageViewer?.handleFileOpened(message),
     [MessageType.WORKSHOP_MESSAGE_ATTACHMENT_CONTENT]: sentAttachments.receive,
     [MessageType.WORKSHOP_READ_IN_RESOURCE_CONTENT]: readIn.handleReadInResourceContent,
     // The reader's preview, and a memory sheet prefilled from a bookmark outside the window; each takes only its own requests.

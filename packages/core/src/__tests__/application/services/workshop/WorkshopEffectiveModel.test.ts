@@ -34,6 +34,19 @@ describe('the model of a Workshop room', () => {
     });
   });
 
+  it('says whether the room\'s model sees images only when the catalog can tell (ADR 2026-12-09 D9)', async () => {
+    /* eslint-disable @typescript-eslint/naming-convention -- OpenRouter's wire fields. */
+    global.fetch = jest.fn().mockResolvedValue(response([
+      { id: setting, name: 'Current', architecture: { input_modalities: ['text', 'image'] } },
+      { id: pin.modelId, name: 'Saved', architecture: { input_modalities: ['text'] } }
+    ]));
+    /* eslint-enable @typescript-eslint/naming-convention */
+    await OpenRouterModels.fetchModels();
+    expect(resolveWorkshopEffectiveModel(undefined, setting).seesImages).toBe(true);
+    expect(resolveWorkshopEffectiveModel(pin, setting).seesImages).toBe(false);
+    expect(resolveWorkshopEffectiveModel({ modelId: 'test/unlisted' }, setting)).not.toHaveProperty('seesImages');
+  });
+
   it('resolves each side of the chip independently, including a model-only pin on a mandatory model', () => {
     jest.spyOn(capabilities, 'getCachedModelRunCapabilities').mockReturnValue({
       tiers: ['standard', 'economy', 'fast'], percentChange: {}, reducedPrecisionEconomy: false,

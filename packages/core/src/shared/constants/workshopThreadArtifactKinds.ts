@@ -14,9 +14,10 @@ import {
   workshopWidgetArtifactKind,
   workshopWidgetIdFromArtifactKind
 } from '@shared/constants/workshopWidgets';
+import { WORKSHOP_IMAGE_FORMAT_TABLE, isWorkshopImageFormat, type WorkshopImageFormat } from '@shared/constants/workshopImages';
 
 /** Message-attachment kinds: a staged attachment that is not a file. */
-export const WORKSHOP_MESSAGE_ATTACHMENT_KINDS = ['lightbox-tile', 'selected-text', 'pasted-text'] as const;
+export const WORKSHOP_MESSAGE_ATTACHMENT_KINDS = ['lightbox-tile', 'selected-text', 'pasted-text', 'image'] as const;
 
 export type WorkshopMessageAttachmentKind = (typeof WORKSHOP_MESSAGE_ATTACHMENT_KINDS)[number];
 
@@ -39,8 +40,11 @@ export const WORKSHOP_THREAD_ARTIFACT_KIND_EXPECTED =
 
 /** The kind a message attachment's frame carries, from its host-owned shape; undefined for a file or note. */
 export function workshopMessageAttachmentKind(
-  attachment: { lightboxTile?: unknown; selectedText?: unknown; pastedText?: unknown }
+  attachment: { lightboxTile?: unknown; selectedText?: unknown; pastedText?: unknown; image?: unknown }
 ): WorkshopMessageAttachmentKind | undefined {
+  if (attachment.image !== undefined) {
+    return 'image';
+  }
   if (attachment.pastedText !== undefined) {
     return 'pasted-text';
   }
@@ -55,15 +59,31 @@ export function workshopMessageAttachmentKind(
 export interface WorkshopMessageAttachmentFrameContext {
   /** A Selected Text attachment's lines, from its meta (1-based, inclusive). */
   selectedText?: { startLine: number; endLine: number };
+  /** An image attachment's format and size as sent, from its meta (ADR 2026-12-09 D6). */
+  image?: { format: WorkshopImageFormat; width: number; height: number };
 }
 
 /** The frame context of one artifact, from the message attachments of the turn it rode. */
 export function workshopMessageAttachmentFrameContext(
   artifactId: string,
-  attachments: readonly { id: string; selectedText?: { startLine: number; endLine: number } }[] | undefined
+  attachments: readonly {
+    id: string;
+    selectedText?: { startLine: number; endLine: number };
+    image?: { format: WorkshopImageFormat; width: number; height: number };
+  }[] | undefined
 ): WorkshopMessageAttachmentFrameContext {
-  const selectedText = attachments?.find((attachment) => attachment.id === artifactId)?.selectedText;
-  return selectedText ? { selectedText: { startLine: selectedText.startLine, endLine: selectedText.endLine } } : {};
+  const attachment = attachments?.find((candidate) => candidate.id === artifactId);
+  const selectedText = attachment?.selectedText;
+  const image = attachment?.image;
+  return {
+    ...(selectedText ? { selectedText: { startLine: selectedText.startLine, endLine: selectedText.endLine } } : {}),
+    ...(image ? { image: { format: image.format, width: image.width, height: image.height } } : {})
+  };
+}
+
+/** An image's format and size in the host's words: `PNG, 1200×800`. */
+export function workshopImageFormatAndSize(image: { format: WorkshopImageFormat; width: number; height: number }): string {
+  return `${WORKSHOP_IMAGE_FORMAT_TABLE[image.format].label}, ${image.width}×${image.height}`;
 }
 
 /**
@@ -81,6 +101,14 @@ export const WORKSHOP_MESSAGE_ATTACHMENT_KIND_PREAMBLES: Readonly<
   'lightbox-tile': () =>
     'A reading the writer brought from the Lightbox. Its claim is a model\'s reading of the chapter, offered to discuss, ' +
     'not a finding. Its quotes were found in the chapter when it was brought.',
+  image: (context) => {
+    const image = context.image;
+    if (!image || !isWorkshopImageFormat(image.format) || !Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height)) {
+      // The format and size are the meta's, host-written; a frame that cannot say them is never built.
+      throw new Error('An image thread artifact needs its format and size');
+    }
+    return `An image the writer attached to this message (${workshopImageFormatAndSize(image)}).`;
+  },
   // eslint-disable-next-line @typescript-eslint/naming-convention -- attachment kinds are kebab-case protocol literals.
   'selected-text': (context) => {
     const lines = context.selectedText;

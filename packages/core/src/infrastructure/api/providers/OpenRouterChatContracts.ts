@@ -15,10 +15,42 @@ export interface OpenRouterTextContentBlock {
   cache_control?: OpenRouterCacheControl;
 }
 
-/** Provider wire content; cache metadata never enters the retained transcript. */
+/** An image sent inline as a `data:` URL (ADR 2026-12-09 D7). Built only by the wire builder; never retained. */
+export interface OpenRouterImageContentBlock {
+  type: 'image_url';
+  image_url: { url: string };
+}
+
+export type OpenRouterWireContentBlock = OpenRouterTextContentBlock | OpenRouterImageContentBlock;
+
+/** Provider wire content as a cache policy prepares it; cache metadata never enters the retained transcript. */
 export interface OpenRouterWireMessage {
   role: OpenRouterMessage['role'];
   content: string | OpenRouterTextContentBlock[];
+}
+
+/** A message as the request finally sends it: a prepared message, or a user message sent as its parts (ADR 2026-12-09 D7). */
+export interface OpenRouterRequestMessage {
+  role: OpenRouterMessage['role'];
+  content: string | OpenRouterWireContentBlock[];
+}
+
+/**
+ * One part of a user message as the request sends it (ADR 2026-12-09 D7):
+ * text, or an image's bytes in base64. Base64 exists only in the outgoing
+ * request; the retained message stays a string.
+ */
+export type OpenRouterContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image'; mediaType: string; base64: string };
+
+/**
+ * The parts one retained user message is sent as, decided at each request.
+ * Undefined sends the message's text as it is. The client asks it once per
+ * user message, while it builds the request; it names no feature.
+ */
+export interface OpenRouterUserContentParts {
+  parts(content: string): Promise<readonly OpenRouterContentPart[] | undefined>;
 }
 
 /**

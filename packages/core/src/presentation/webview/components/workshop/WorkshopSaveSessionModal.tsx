@@ -161,7 +161,7 @@ export const WorkshopSaveSessionModal: React.FC<WorkshopSaveSessionModalProps> =
       open={open}
       titleId="workshop-save-session-title"
       closeLabel="Close Save session"
-      className="pm-ws-save-session-modal"
+      className="pm-ws-save-session-modal pm-ws-save-session-pinned"
       onClose={closeIfIdle}
     >
       <div className="pm-ws-session-sheet-head">

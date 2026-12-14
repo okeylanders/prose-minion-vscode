@@ -460,6 +460,9 @@ function composerRestoreFor(
   );
   let capacity = PROMPT_BUDGETS.workshopThreadArtifacts.itemsPerMessage
     - source.pendingMessageAttachments.length;
+  // An image takes one of the slots, and at most `perMessage` of them are images (ADR 2026-12-09 D2).
+  let imageCapacity = PROMPT_BUDGETS.workshopImages.perMessage
+    - source.pendingMessageAttachments.filter((pending) => pending.image !== undefined).length;
   const restaged: WorkshopMessageAttachment[] = [];
   const unrestoredAttachmentLabels: string[] = [];
   for (const ref of writerTurn.messageAttachments ?? []) {
@@ -472,13 +475,16 @@ function composerRestoreFor(
     if (alreadyStaged) {
       continue;
     }
-    if (!body || capacity <= 0) {
+    if (!body || capacity <= 0 || (ref.image !== undefined && imageCapacity <= 0)) {
       unrestoredAttachmentLabels.push(ref.label);
       continue;
     }
-    // A tile's source key follows from its ids, so it is rebuilt here.
+    // A tile's source key follows from its ids, so it is rebuilt here. An image's meta is its reference's.
     restaged.push(withWorkshopMessageAttachmentSourceKey({ ...ref, content: body.content }));
     capacity -= 1;
+    if (ref.image !== undefined) {
+      imageCapacity -= 1;
+    }
   }
   return {
     composer: {

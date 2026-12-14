@@ -2,11 +2,25 @@
 
 ## About this reference
 
-Reference version: 2.18.0
+Reference version: 2.19.0
 
 Open Prose Minion in the VS Code activity bar for the Assistant, Search, Metrics and Dictionary. Open Workshop for an ongoing conversation about a draft. Use **New Workshop Tab** to keep a second room open beside it. Open Lightbox for a board of measurements and readings about one chapter. For proofreading and line notes, right-click a Markdown or plain-text editor and open the Prose Minion submenu.
 
-Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+Any Workshop host or guest can look up a product question with help.search and read the matching section with help.read. Ask for the section behind an answer. A persona can also answer "What's new?" or "When did this change?" from the release notes that ship with Prose Minion: it reads the newest release's notes, or searches every release for a feature's name, and names the release it read. See the [Prose Minion README](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/README.md) for the latest release highlights and the [extension changelog](https://github.com/okeylanders/prose-minion-vscode/blob/main/apps/vscode-extension/CHANGELOG.md) for every release.
+
+## What's new in 2.19.0
+
+2.18.0 was not published on its own, so if you are updating from 2.17.0, read **What's new in 2.18.0** below too.
+
+Attach images to a Workshop message: choose **Attach image…** in the composer's **+** menu, paste an image, or drop image files on the composer. A model that can see images is sent the picture; the model browser marks those models **sees images**, and a send to one that can't is refused before anything goes out. See **Images on a message** in the Workshop help.
+
+The Workshop and Lightbox tabs now follow your VS Code theme, light, dark or high contrast, as the sidebar does. One **Theme** setting covers them all, with a toggle in each tab's header. The setting was renamed, so if you had pinned warm-dark, pin it again. See **Appearance and diagnostics**.
+
+When a persona sees a clear next step, it can suggest your next message as faint text in the empty message box: **Tab** takes it, **Esc** dismisses it. Turn on **Drawings in replies** under **Conversation settings → Advanced** and a persona can draw a diagram or a small sketch in its reply; drawings are off by default. Ask a persona "What's new?" and it answers from these release notes.
+
+A Workshop tab now follows its session file on disk. After a `git pull` or a save in another window, a tab with nothing unsaved reloads; one with unsaved work keeps it and asks. See **When a session file changes on disk**. A persona's search of your saved sessions now pages through all of them.
+
+The Workshop startup tour opens again after this update, with the 2.19.0 pages first and 2.18.0's after them. See **Saved sessions across versions and windows** in the Workshop help for upgrade and rollback guidance.
 
 ## What's new in 2.18.0
 
@@ -18,7 +32,7 @@ When a persona's request can't be used, a warning under its reply says why, with
 
 In the Assistant, **Choose file** uses a whole file as the excerpt, and a pasted excerpt can find its file in your Chapters and Manuscript. Branch from any room into a new tab, remove all context files before the first message, and let personas highlight any configured file. **Using your OpenAI or Claude account** explains Bring Your Own Key billing through OpenRouter.
 
-The Workshop startup tour opens again after this update, with the 2.18.0 pages first. See **Earlier turns and saved sessions** in the Workshop help for upgrade and rollback guidance.
+The Workshop startup tour that came with 2.18.0 listed its pages first. See **Saved sessions across versions and windows** in the Workshop help for upgrade and rollback guidance.
 
 ## What's new in 2.17.0
 
@@ -66,9 +80,9 @@ Economy requests a discounted endpoint. Standard uses ordinary routing. Fast req
 
 Reasoning shows the levels the model supports. A model that requires reasoning starts at its lowest supported level. A speed change starts another cache. Opening the picker from a pinned Workshop room lets you change that room’s model, speed and reasoning. Choosing a new model starts a new cache. See [Pin a model to a session](workshop.md#pin-a-model-to-a-session).
 
-## Sidebar appearance and diagnostics
+## Appearance and diagnostics
 
-Use the sidebar header to switch its palette, or set Sidebar Theme to follow VS Code. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
+One setting, Theme, sets the palette for the sidebar and the Workshop and Lightbox tabs together. By default they follow your active VS Code color theme, light, dark or high contrast; the coral accent stays. Turn the toggle off to pin Prose Minion's warm-dark palette instead. The toggle sits below the sidebar's header and among each tab's header controls, and every one of them changes the same setting, so the sidebar and any open tab switch at once. Show Token Usage Widget controls the sidebar’s **Tokens Processed** display. The same count appears in the Lightbox header and below the Workshop composer. It totals prompt and completion tokens across all Prose Minion activity in the current VS Code window. Show Debug Output in the sidebar title bar opens the extension's Output channel. The Debug Logging setting may include rejected model replies containing manuscript text in that channel.
 
 ## Project files and context paths
 

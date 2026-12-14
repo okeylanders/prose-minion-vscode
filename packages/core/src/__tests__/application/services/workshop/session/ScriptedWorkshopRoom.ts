@@ -545,6 +545,8 @@ export class ScriptedWorkshopRoom {
       discardConversation: (id) => this.conversations.deleteConversation(id),
       readRetainedHistory: (id) => this.conversations.getCommittedHistoryCounts(id),
       settleCommittedRun: () => this.delivery.commit(roomDelivery),
+      // Suggestions on, as the room handler reads the setting (addendum 2026-12-09, N2): an answer still drops one.
+      nextPromptOpen: true,
       ...(fileEdits ? { fileEdits } : {}),
       log: (entry) => this.log.push(entry),
       events: silentEvents()
@@ -819,7 +821,9 @@ export class ScriptedWorkshopRoom {
             id: attachment.id,
             ...(kind ? { kind } : {}),
             name: attachment.label,
-            content: attachment.content
+            content: attachment.content,
+            // An image's artifact keeps its reference, as the room handler records it (ADR 2026-12-09 D6).
+            ...(attachment.image ? { image: { ...attachment.image } } : {})
           };
         })
       );

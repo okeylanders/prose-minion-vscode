@@ -519,6 +519,10 @@ successful inference in Prose Minion.
 - **Astra** is the flagship tier for complex analysis. Base rates are $8/M input and $40/M output tokens. [Astra](https://openrouter.ai/openai/gpt-6.2-astra) · [Astra Pro](https://openrouter.ai/openai/gpt-6.2-astra-pro)
 - All four have 1,050,000 tokens of context, up to 128,000 output tokens, and mandatory reasoning. The Pro variants share their base model's token rates and can use substantially more reasoning tokens. Long prompts, faster routes, and cache reads and writes have separate rates. [November 18 catalog audit](model-audit-2026-11-18.md)
 
+### OpenAI GPT-6.3 Astra — Long-Context Analysis
+
+- GPT-6.3 Astra offers a 1,050,000-token context window and up to 128,000 output tokens. Standard routes start at $8/M input and $40/M output tokens. Long prompts, priority routing and cache usage have separate rates. [GPT-6.3 Astra on OpenRouter](https://openrouter.ai/openai/gpt-6.3-astra)
+
 ### Ling 3.2 Flash (free)
 
 - The rate-limited free route offers 1,048,576 tokens of context, optional reasoning, tools, and structured outputs. [Ling 3.2 Flash on OpenRouter](https://openrouter.ai/inclusionai/ling-3.2-flash%3Afree)

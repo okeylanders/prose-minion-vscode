@@ -158,7 +158,7 @@ describe('renderWorkshopTranscriptHtml', () => {
 
     expect(html.startsWith('<!doctype html>')).toBe(true);
     expect(html).toContain(
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`
     );
     expect(html).toContain('<body data-pm-surface="workshop" data-pm-frame="fulltab">');
     expect(html).toContain('<title>Dock scene</title>');

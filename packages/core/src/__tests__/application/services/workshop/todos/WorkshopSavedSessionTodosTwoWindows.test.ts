@@ -14,6 +14,7 @@
  */
 
 import { MemoryFileSystem } from '@/__tests__/mocks/MemoryFileSystem';
+import { workshopPromptSettingsFake } from '@/__tests__/mocks/workshopPromptSettings';
 import { WORKSHOP_NO_ROOM_SEED } from '@/application/services/workshop/pinnedContext/WorkshopRoomSeed';
 import { WorkshopSessionStore } from '@/infrastructure/storage/WorkshopSessionStore';
 import { WorkshopSessionPersistenceCoordinator } from '@/application/services/workshop/WorkshopSessionPersistenceCoordinator';
@@ -22,9 +23,7 @@ import { WorkshopSessionTimeService } from '@/application/services/workshop/Work
 import { WorkshopSavedSessionTodoStore } from '@/application/services/workshop/todos/WorkshopSavedSessionTodoStore';
 import { buildWorkshopRecallDocument } from '@/application/services/workshop/recall/WorkshopRecallDocument';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
-import type { WorkshopConversationSettingsService } from '@/application/services/workshop/WorkshopConversationSettingsService';
 import type { AssistantToolService } from '@services/analysis/AssistantToolService';
-import { DEFAULT_WORKSHOP_WRITER_PROFILE } from '@messages';
 import type { LogSink, Workspace } from '@/platform';
 
 const root = '/workspace/novel';
@@ -43,7 +42,7 @@ function window(fs: MemoryFileSystem, id: string) {
     importWorkshopConversationArchive: jest.fn(async () => []),
     discardConversation: jest.fn()
   } as unknown as AssistantToolService;
-  const settings = { getWriterProfile: () => DEFAULT_WORKSHOP_WRITER_PROFILE } as WorkshopConversationSettingsService;
+  const settings = workshopPromptSettingsFake();
   const coordinator = new WorkshopSessionPersistenceCoordinator(
     session, assistant, settings, new WorkshopSessionTimeService({ now }), store, WORKSHOP_NO_ROOM_SEED, log,
     { now, idFactory: () => `${id}-${++next}`, ensureAssistantReady: async () => undefined }
@@ -122,8 +121,11 @@ describe('the saved-session write port, with the real store (D6)', () => {
     expect(named.workshop.excerpt?.text).toBe('Alice was beginning to get very tired.');
     expect((await right.store.readCurrent())?.workshop.excerpt?.text).toBe('Alice, edited in the other window.');
 
-    // Reloading the right window promotes the file and keeps its local work as a recovery session.
-    expect(await right.coordinator.refreshNamedSession()).toBe(true);
+    // Reloading the right window asks (#72, ADR 2026-12-09 D5): its work is already in the recovery session,
+    // and Reload loads the file.
+    expect(await right.coordinator.refreshNamedSession()).toBe(false);
+    expect(right.coordinator.sessionFileBanner()).toEqual({ state: 'changed', recoveryTitle: 'Polish 6.11 (local recovery)', evidence: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    await expect(right.coordinator.resolveSessionFileBanner('reload')).resolves.toBe('done');
     expect(right.session.getSnapshot().todos[0]).toMatchObject({ status: 'completed' });
     const sessions = (await right.store.list()).sessions;
     expect(sessions.map((entry) => entry.title).sort()).toEqual(['Polish 6.11', 'Polish 6.11 (local recovery)']);

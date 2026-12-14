@@ -14,7 +14,12 @@ export const WORKSHOP_HELP_FIELD_POLICY: Pick<WorkshopCapabilityXmlFieldPolicy, 
 };
 
 // Unknown but well-formed ids are the reader's per-section outcome.
-const SECTION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*#[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const WORKSHOP_HELP_SECTION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*#[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A heading as an id names it: the reference's and the changelog's sections alike (ADR 2026-11-17 D21, C3). */
+export function workshopHelpSlug(heading: string): string {
+  return heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
 
 export function inspectWorkshopHelpCall(
   operation: WorkshopHelpRequest['capability'],
@@ -48,7 +53,7 @@ export function inspectWorkshopHelpCall(
         return reject('too-many-sections');
       }
       const sections = elements.map(element => element.value);
-      if (sections.some(id => id.length > bounds.sectionIdCharacters || !SECTION_ID.test(id))) {
+      if (sections.some(id => id.length > bounds.sectionIdCharacters || !WORKSHOP_HELP_SECTION_ID.test(id))) {
         return reject('invalid-section');
       }
       if (new Set(sections).size !== sections.length) {
