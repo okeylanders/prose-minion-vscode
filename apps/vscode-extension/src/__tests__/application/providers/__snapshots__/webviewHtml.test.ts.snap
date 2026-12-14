@@ -108,7 +108,15 @@ exports[`getWebviewHtml pins the sidebar surface output — the extraction promi
         "saved-session-link": "https://webview.test/ext/assets/workshop-notices/saved-session-link.png",
         "find-in-chat": "https://webview.test/ext/assets/workshop-notices/find-in-chat.png",
         "searched-well": "https://webview.test/ext/assets/workshop-notices/searched-well.png",
-        "assistant-excerpt-source": "https://webview.test/ext/assets/workshop-notices/assistant-excerpt-source.png"
+        "assistant-excerpt-source": "https://webview.test/ext/assets/workshop-notices/assistant-excerpt-source.png",
+        "image-pills-staged": "https://webview.test/ext/assets/workshop-notices/image-pills-staged.png",
+        "image-sent-thumbnails": "https://webview.test/ext/assets/workshop-notices/image-sent-thumbnails.png",
+        "theme-toggle-light": "https://webview.test/ext/assets/workshop-notices/theme-toggle-light.png",
+        "theme-toggle-high-contrast": "https://webview.test/ext/assets/workshop-notices/theme-toggle-high-contrast.png",
+        "next-prompt-ghost": "https://webview.test/ext/assets/workshop-notices/next-prompt-ghost.png",
+        "advanced-drawings-next-prompt": "https://webview.test/ext/assets/workshop-notices/advanced-drawings-next-prompt.png",
+        "drawing-in-reply": "https://webview.test/ext/assets/workshop-notices/drawing-in-reply.png",
+        "session-file-changed": "https://webview.test/ext/assets/workshop-notices/session-file-changed.png"
       }
     };
   </script>

@@ -106,7 +106,15 @@ export const WORKSHOP_NOTICE_SHOTS = [
   'saved-session-link',
   'find-in-chat',
   'searched-well',
-  'assistant-excerpt-source'
+  'assistant-excerpt-source',
+  'image-pills-staged',
+  'image-sent-thumbnails',
+  'theme-toggle-light',
+  'theme-toggle-high-contrast',
+  'next-prompt-ghost',
+  'advanced-drawings-next-prompt',
+  'drawing-in-reply',
+  'session-file-changed'
 ] as const;
 
 export type WorkshopNoticeShot = (typeof WORKSHOP_NOTICE_SHOTS)[number];

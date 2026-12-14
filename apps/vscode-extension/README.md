@@ -32,31 +32,41 @@
 
 Attach a map, a marked-up page, or a screenshot to your next message. Choose **Attach image…** in the composer's **+** menu, paste an image, or drop image files on the composer. Up to four PNG, JPEG, WebP, or GIF images ride one message. A model that can see images is sent the picture, and the model browser marks those models **sees images**. If the conversation's model can't see them, Prose Minion says so and keeps your draft rather than sending. A sent message shows its images above the bubble; click one to open it, or **Open in editor tab** to zoom. PNG, JPEG, and WebP images are re-encoded, so no camera details or location go with them.
 
-<!-- ARTWORK: workshop-image-attachments.png (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/f2ac2ba8c7b1f1c675dd1339043ed7910b246881/screenshots/readme/workshop-image-attachments.png" alt="Top: the Workshop composer with two image pills and a file pill above a message about a garden map. A line under the pills reads Llama 3.3 70B can’t see images, with Choose a model. Bottom: the sent message with its two image thumbnails above the bubble and the file chip, then Jill’s reply comparing the map with chapter 8. The map, the marked-up page, the model line, and the reply are demo content." width="100%"/>
+</p>
 
 ### The Workshop and Lightbox follow your VS Code theme
 
 Light, dark, High Contrast, and High Contrast Light now draw in the Workshop and Lightbox tabs as they do in the sidebar, and the coral accent stays. One **Theme** setting covers the sidebar and every tab, with a toggle in each tab's header; an open tab switches at once. The setting was renamed (`proseMinion.ui.theme`), so if you had pinned Prose Minion's warm-dark palette, pin it again with the toggle.
 
-<!-- ARTWORK: full-tab-theme.png (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/f2ac2ba8c7b1f1c675dd1339043ed7910b246881/screenshots/readme/full-tab-theme.png" alt="Top: a Workshop header under VS Code’s Light theme with the Editor theme toggle circled. Below, four tabs: the Workshop and the Lightbox under the Light theme, the Workshop under High Contrast, and the Lightbox under High Contrast Light, each keeping the coral accent. The conversation and the board are demo content from Alice’s Adventures in Wonderland." width="100%"/>
+</p>
 
 ### A suggested next message
 
 When a persona sees a clear next step, it can suggest your next message as faint text in the empty message box. Press **Tab** to make it your draft, or **Esc** to dismiss it. It is never sent unless you send it. Turn suggestions off under **Conversation settings → Advanced → Next prompt suggestions**.
 
-<!-- ARTWORK: workshop-next-prompt.png (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/f2ac2ba8c7b1f1c675dd1339043ed7910b246881/screenshots/readme/workshop-next-prompt.png" alt="Jill’s reply about the opening’s pace, and below it the empty message box showing faint text: Can you show me where the Rabbit’s hurry first slows down, line by line? Under it a hint reads Tab to use Jill’s suggestion, Esc to dismiss. The reply and the suggestion are demo content." width="100%"/>
+</p>
 
 ### Drawings in replies
 
 Turn on **Conversation settings → Advanced → Drawings in replies** and a persona can draw when a picture explains better than prose: plot beats as a flowchart, who knows what as a sequence diagram, a timeline, a mind map, or a small sketch of an arc. Prose Minion removes anything in a drawing that could run or load and shows the rest as a picture; the HTML export draws it too. Drawings are off by default, because they cost output tokens and their instructions take room in each persona's context.
 
-<!-- ARTWORK: workshop-drawings.png (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/f2ac2ba8c7b1f1c675dd1339043ed7910b246881/screenshots/readme/workshop-drawings.png" alt="The writer asks Jill to draw the beats of the hall of doors. Jill’s reply holds a flowchart on a light card: Finds the golden key, Small enough for the door?, no, Drinks and shrinks, The key is left on the table. The question, the reply, and the diagram are demo content." width="100%"/>
+</p>
 
 ### A tab that keeps up with `git pull`
 
 A Workshop tab now follows its session file on disk. After a `git pull`, a checkout, or a save in another window, a tab with nothing unsaved reloads in place and keeps your draft. A tab with unsaved work keeps it as a "(local recovery)" session first, then asks: **Reload** or **Save mine as a copy**. A reply in progress, or a persona's search with results you haven't sent, is never interrupted.
 
-<!-- ARTWORK: workshop-session-reload.png (Fable) -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/okeylanders/prose-minion-vscode/f2ac2ba8c7b1f1c675dd1339043ed7910b246881/screenshots/readme/workshop-session-reload.png" alt="A Workshop tab with a banner under its header: This session changed on disk. Your unsaved changes are kept as “Alice and the watch (local recovery)”, with Reload and Save mine as a copy. The thread and a half-typed draft in the message box are still there. The conversation and the session name are demo content." width="100%"/>
+</p>
 
 **Ask a persona "What's new?"** A host or guest answers from the release notes that ship with Prose Minion, and can tell you when a feature arrived.
 

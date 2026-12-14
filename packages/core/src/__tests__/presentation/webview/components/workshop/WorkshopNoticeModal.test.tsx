@@ -45,7 +45,7 @@ describe('WorkshopNoticeModal', () => {
     ['Notice 3', ['faint text', 'Tab', 'Esc', 'never sent unless you send it', 'Conversation settings → Advanced → Next prompt suggestions']],
     ['Notice 4', ['Drawings in replies', 'off by default', 'What’s new?', 'release notes']],
     ['Notice 5', ['git pull', 'reloads in place', '(local recovery)', 'Reload', 'Save mine as a copy', 'never interrupted', 'Save again', 'Close']]
-  ])('explains the 2.19 change on %s as new', (dot, terms) => {
+  ])('explains the 2.19 change on %s as new and labels its call-outs', (dot, terms) => {
     renderModal();
     fireEvent.click(screen.getByRole('button', { name: dot }));
     const prose = copy().textContent?.replace(/\s+/g, ' ');
@@ -53,8 +53,12 @@ describe('WorkshopNoticeModal', () => {
       expect(prose).toContain(term);
     }
     expect(screen.getByText(new RegExp(`^${dot.replace('Notice ', '')} / 52`)).parentElement?.textContent).toMatch(/· new$/);
-  });
 
+    const callouts = Array.from(document.querySelectorAll('.pm-ws-notice-callout'));
+    expect(callouts.length).toBeGreaterThan(0);
+    const rows = within(legend()).getAllByRole('listitem');
+    expect(rows.map((row) => row.firstChild?.textContent)).toEqual(callouts.map((box) => box.textContent));
+  });
 
   it.each([
     ['Notice 6', ['Metrics → Cadence', 'Selection', 'Active File', 'Measure', 'on your machine, for free', 'sags, consonant pileups, breaths, and twin sentences', 'for the whole project']],
@@ -756,6 +760,11 @@ describe('WorkshopNoticeModal', () => {
     });
 
     it.each([
+      ['Notice 1', ['image-pills-staged', 'image-sent-thumbnails']],
+      ['Notice 2', ['theme-toggle-light', 'theme-toggle-high-contrast']],
+      ['Notice 3', ['next-prompt-ghost', 'advanced-drawings-next-prompt']],
+      ['Notice 4', ['advanced-drawings-next-prompt', 'drawing-in-reply']],
+      ['Notice 5', ['session-file-changed']],
       ['Notice 20', ['passage-search-scope', 'passage-search-estimate']],
       ['Notice 21', ['workshop-passage-search-proposal', 'workshop-passage-search-partial']],
       ['Notice 22', ['todo-status-receipt']],
