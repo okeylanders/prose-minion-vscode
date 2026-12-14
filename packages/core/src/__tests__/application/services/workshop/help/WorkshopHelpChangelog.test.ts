@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as path from 'path';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { normalizeWorkshopText } from '@/application/services/workshop/WorkshopTextSearch';
@@ -64,7 +65,12 @@ describe('the changelog section rule', () => {
     expect(added.body.split('\n')[0]).toBe('Prose Minion 2.18.0, released 2026-12-09.');
     expect(added.body).toContain('Find in chat');
     expect(added.body).not.toContain('### Changed');
-    expect(parsed.latest).toEqual({ version: '2.18.0', sectionIds: ids.filter(id => id.startsWith('changelog#2-18-0-')) });
+    /* The newest release is the manifest's version (the release-prep gate), never a pinned one. */
+    const manifestVersion: string = JSON.parse(
+      fs.readFileSync(path.join(path.dirname(changelogPath), 'package.json'), 'utf8')
+    ).version;
+    const latestPrefix = `changelog#${manifestVersion.replace(/\./g, '-')}-`;
+    expect(parsed.latest).toEqual({ version: manifestVersion, sectionIds: ids.filter(id => id.startsWith(latestPrefix)) });
     for (const section of parsed.sections) {
       expect(section.id.startsWith(WORKSHOP_HELP_CHANGELOG_AREA + '#')).toBe(true);
       expect((`## ${section.heading}\n${section.body}`).length).toBeLessThanOrEqual(PROMPT_BUDGETS.workshopHelp.sectionCharacters);
