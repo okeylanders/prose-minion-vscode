@@ -97,6 +97,7 @@ interface NoticeLegendRow {
 interface NoticePage {
   title: string;
   tag: 'new' | 'beta' | 'setup' | 'primer';
+  upgradeWarning?: React.ReactNode;
   body: React.ReactNode;
   /** A second, quieter paragraph under the body, set off like the guide note. */
   note?: React.ReactNode;
@@ -127,6 +128,14 @@ const PAGES: readonly NoticePage[] = [
   {
     title: 'New: Show a persona a picture',
     tag: 'new',
+    upgradeWarning: (
+      <>
+        <b>Coming from 2.17? Back up your sessions before you continue.</b>{' '}
+        Copy the entire <code>prose-minion/sessions/</code> folder, including <code>assets/</code>.
+        Update every installation that opens these sessions. Saving topics, images or suggested
+        messages can make a session unreadable in 2.17.
+      </>
+    ),
     body: (
       <>
         Attach a map, a marked-up page, or a screenshot to your next message. Choose{' '}
@@ -2639,15 +2648,13 @@ export const WorkshopNoticeModal: React.FC<WorkshopNoticeModalProps> = ({
             <span className="pm-ws-eyebrow">Workshop</span>
             <span className="pm-ws-notice-beta">beta</span>
           </div>
-          <div className="pm-ws-notice-body">
+          {/* Reset the stacked page and the media scroller together so the warning
+              and first screenshot are visible when returning to a page. */}
+          <div className="pm-ws-notice-body" key={index}>
+            {page.upgradeWarning && <p className="pm-ws-notice-upgrade">{page.upgradeWarning}</p>}
             <div className="pm-ws-notice-well">
               <div className="pm-ws-notice-well-title">{page.wellTitle}</div>
-              {/* `key` on the scroller, not just its children: it is one DOM
-                  node across a page change, so without this a writer who
-                  scrolled the setup page's tall figures lands on the next
-                  notice already scrolled past its lead screenshot, with nothing
-                  saying to scroll up (PR #94 review, Sam). */}
-              <div className="pm-ws-notice-media" key={`media-${index}`}>
+              <div className="pm-ws-notice-media">
                 <NoticeMediaWell media={page.media} />
               </div>
               {page.legend.length > 0 && (

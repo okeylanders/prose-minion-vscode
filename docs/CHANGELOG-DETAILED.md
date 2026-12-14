@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Session recall paging and index sources (#55)
 
+- Index verification now remembers the outcome for each revision in the current folder listing. The previous 5,000-entry limit could cause another batch to run indefinitely in large libraries. Deleted files, superseded revisions and previous workspaces are forgotten. The first Workshop tour page warns users to back up before saving sessions with newer fields.
+
 - `transcript.search` and `transcript.catalog` page by sessions with one keyset walk and cursor shared with to-dos (`WorkshopRecallSessionCursor`), signed with the operation; `current` and `all` refuse `<cursor>`. A continued page names the open room it leaves out.
 - `*.summary.json` indexes record `source: { bytes, sha256 }`. `WorkshopSessionIndexBackfill` (no lock, drained at shutdown) writes missing, stale and unverified indexes in bounded runs; exact reads decode before answering "missing". [#443](https://github.com/okeylanders/prose-minion-vscode/pull/443)
 
