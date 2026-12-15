@@ -23,6 +23,10 @@ Follow up the [design check](../../releases/v2.20.0-design-check.md) before merg
 
 Use group/path resolution and reauthorize IDs against current scope. Page catalog results and fit whole neutralized reports or entries to half the remaining window. Emit complete decodable continuations and avoid repeating an impossible request. Keep reads private, host/guest only, outside publication and sidecars. Reuse `DictionaryHistoryStore` for word/definition queries, file narrowing and entry reads. Read operations record nothing. A successful paid lookup or full entry records once as Workshop. Teach checking history first. Test cross-group access, missing or deleted ids, frozen prompts and prompt/native sync.
 
+## 02b · Shared exclusive publication
+
+Use the same synchronous `FileSystem.publishExclusive` operation as Create. Primary recovery is deferred. Exercise an occupied target, restoration and an unsupported provider. The report handler still owns preparation, validation, cleanup and session-only storage. Teach dictionary history to copy the file name exactly as recorded, whether or not a folder prefix is present.
+
 ## 03 · Batch after B lands
 
 Sync B from release. Use one `<prose-minion-report-batch>` trailer with tools and group, narrowed group, configured file or excerpt scopes. Display the files, tools, call count and approximate price. Replan on Run and reject any changed key before dispatch. Share room admission with searches and B. One request per tool per whole file. Never cut a file. Persist successes individually and keep them on Stop. Distinguish too large, failed, unsent and stopped work and actual reported charges. The thread receives one receipt by tool and the next writer message carries a short discovery hint. Exclude report bodies, Proofread, Craft Flags and a sidebar batch launcher.

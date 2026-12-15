@@ -51,6 +51,7 @@ import type { WorkshopPassageSearchListing } from '@/application/services/worksh
 import { workshopEditOfferAuthorTarget } from '@handlers/domain/workshop/WorkshopEditOfferHandler';
 import type { WorkshopMutationRouteRegistrar } from '@handlers/domain/workshop/WorkshopRouteContracts';
 import type { WorkshopRoomReplacement } from '@/application/services/workshop/WorkshopOpenRoomInstance';
+import type { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchRunSlot, type WorkshopPassageSearchOperation as RunningSearch } from '@handlers/domain/workshop/WorkshopPassageSearchRunSlot';
 import {
   WorkshopPassageSearchResults,
@@ -90,9 +91,7 @@ const LOG = '[WorkshopPassageSearchHandler]';
 const ID_CHARACTERS = 256;
 
 export class WorkshopPassageSearchHandler {
-  /** The one search this window runs, by operation. */
   private readonly slot: WorkshopPassageSearchRunSlot;
-  /** What this window holds for its cards, and their delivery. */
   private readonly results: WorkshopPassageSearchResults;
   private readonly stopListening: () => void;
 
@@ -102,10 +101,11 @@ export class WorkshopPassageSearchHandler {
     private readonly room: WorkshopPassageSearchRoomGate,
     private readonly effects: WorkshopPassageSearchEffects,
     private readonly postMessage: MessageTransport,
-    private readonly outputChannel: LogSink
+    private readonly outputChannel: LogSink,
+    paidRuns?: WorkshopPaidRunSlot
   ) {
     this.results = new WorkshopPassageSearchResults(session, room, (line) => this.log(line));
-    this.slot = new WorkshopPassageSearchRunSlot({ readRoomRevision: () => session.readRoomRevision(), openRoomInstance: () => room.openRoomInstance() });
+    this.slot = new WorkshopPassageSearchRunSlot({ readRoomRevision: () => session.readRoomRevision(), openRoomInstance: () => room.openRoomInstance() }, paidRuns);
     this.stopListening = room.onRoomReplaced((replacement) => this.roomReplaced(replacement));
   }
 
@@ -192,9 +192,9 @@ export class WorkshopPassageSearchHandler {
       return this.refuse('run', payload, { reason: 'results-full' });
     }
     // The slot is taken before anything awaits, so a second Run during the plan is refused too.
-    const search = this.slot.take(payload.turnId, payload.requestId);
+    const search = this.slot.take(payload.turnId, payload.requestId, 'category' in found.card ? 'category-search' : 'passage-search');
     if (!search) {
-      return;
+      return this.refuse('run', payload, { reason: 'search-running', message: 'Wait for the current paid run to finish.' });
     }
     let result: WorkshopPaidSearchHeld;
     try {
@@ -348,7 +348,6 @@ export class WorkshopPassageSearchHandler {
     if ('category' in card && (!this.ports.category || !this.session.cancelCategorySearch || !this.session.markCategorySearchResultsTurn)) {
       return { reason: 'unavailable', message: 'Category Search isn’t available here.' };
     }
-    // Only a search in this room is busy: one begun in a replaced room let go of the slot when the room went.
     const running = this.slot.live();
     if (running && !(besideASearch && running.turnId !== payload.turnId)) {
       return { reason: 'search-running' };

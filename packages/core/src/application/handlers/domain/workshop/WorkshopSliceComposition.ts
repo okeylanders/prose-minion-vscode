@@ -21,8 +21,11 @@ import { WorkshopLocationsProposalHandler } from '@handlers/domain/workshop/Work
 import { WorkshopHighlightProposal } from './WorkshopHighlightProposal';
 import { WorkshopHighlightRestore } from './WorkshopHighlightRestore';
 import { WorkshopHighlightHandler } from '@handlers/domain/workshop/WorkshopHighlightHandler';
+import { WorkshopDraftEditHandler } from '@handlers/domain/workshop/WorkshopDraftEditHandler';
+import { WorkshopPaidRunSlot } from '@handlers/domain/workshop/WorkshopPaidRunSlot';
 import { WorkshopPassageSearchHandler } from '@handlers/domain/workshop/WorkshopPassageSearchHandler';
 import { resolveWorkshopReplyCategorySearch } from '@/application/services/workshop/categorySearch/WorkshopReplyCategorySearch';
+import { resolveWorkshopReplyDraftEdit } from '@/application/services/workshop/draftEdit/WorkshopReplyDraftEdit';
 import { resolveWorkshopReplyPassageSearch } from '@/application/services/workshop/passageSearch/WorkshopReplyPassageSearch';
 import { WorkshopBookmarkHandler } from '@handlers/domain/workshop/WorkshopBookmarkHandler';
 import { WorkshopFindInChatHandler } from '@handlers/domain/workshop/WorkshopFindInChatHandler';
@@ -99,6 +102,8 @@ export class WorkshopSliceComposition {
   private readonly lexicalGravityHandler: WorkshopLexicalGravityHandler;
   private readonly todoHandler: WorkshopTodoHandler;
   private readonly locationsProposalHandler: WorkshopLocationsProposalHandler;
+  private readonly draftEdit: WorkshopDraftEditHandler;
+  private readonly paidRuns: WorkshopPaidRunSlot;
   private readonly passageSearchHandler: WorkshopPassageSearchHandler;
   private readonly bookmarkHandler: WorkshopBookmarkHandler;
   private readonly findInChatHandler: WorkshopFindInChatHandler;
@@ -338,14 +343,24 @@ export class WorkshopSliceComposition {
       markDirty
     }, sessionPersistence);
     // A persona's passage-search card: its price, Run, Stop, Cancel, Send, Discard and Open report (ADR 2026-11-20 D20).
+    this.paidRuns = new WorkshopPaidRunSlot({
+      readRoomRevision: () => session.readRoomRevision(), openRoomInstance: () => sessionPersistence.openRoomInstance()
+    });
     this.passageSearchHandler = new WorkshopPassageSearchHandler(
       session,
       passageSearch,
       { activeRunLabel: host.activeRunLabel, sessionOperationPending: () => sessionPersistence.isSessionOperationPending(), runDirected: host.runDirected, openRoomInstance: sessionPersistence.openRoomInstance, onRoomReplaced: sessionPersistence.onRoomReplaced },
       { postSessionState: host.postSessionState, markDirty, searchSettled: () => this.afterRoomRunSettled() },
       postMessage,
-      outputChannel
+      outputChannel,
+      this.paidRuns
     );
+    this.draftEdit = new WorkshopDraftEditHandler({
+      paid: this.paidRuns, session, persistence: sessionPersistence, starter: dependencies.draftEditRunStarter,
+      files: { intake: contextIntakeService, getExcerpt: () => session.getExcerpt() },
+      postMessage, postSessionState: host.postSessionState, settled: () => this.afterRoomRunSettled(),
+      log: line => outputChannel.appendLine(line)
+    });
     this.bookmarkHandler = new WorkshopBookmarkHandler(
       session,
       outputChannel,
@@ -380,8 +395,8 @@ export class WorkshopSliceComposition {
       session,
       // A reply, the Context wizard or a running paid search defers the check (ADR 2026-12-09 D6). A paid search,
       // running or holding a result not yet sent, holds a clean reload: the tab says it waits for Send or Discard.
-      runActive: () => host.activeRunLabel() !== undefined || this.passageSearchHandler.searchState() === 'running',
-      reloadHeld: () => this.passageSearchHandler.searchState() !== undefined,
+      runActive: () => host.activeRunLabel() !== undefined || this.paidRuns.live() !== undefined,
+      reloadHeld: () => this.paidRuns.live() !== undefined || this.passageSearchHandler.searchState() !== undefined,
       postSessionState: host.postSessionState,
       postRecoveryNotices: () => this.sessionMessageHandler.postRecoveryNotices(),
       ...(dependencies.closeWorkshopRoom ? { closeRoom: () => dependencies.closeWorkshopRoom!(sessionPersistence.roomSlotId()) } : {})
@@ -596,6 +611,7 @@ export class WorkshopSliceComposition {
       this.createMutationRegistrar(router, 'WorkshopTodoHandler')
     );
     this.locationsProposalHandler.registerRoutes(this.createMutationRegistrar(router, 'WorkshopLocationsProposalHandler'));
+    this.draftEdit.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopDraftEditHandler'));
     this.passageSearchHandler.registerRoutes(router, this.createMutationRegistrar(router, 'WorkshopPassageSearchHandler'));
     this.bookmarkHandler.registerRoutes(
       router,
@@ -650,6 +666,10 @@ export class WorkshopSliceComposition {
   replyTodoStatus = (reply: string) => this.todoHandler.replyTodoStatus(reply);
 
   /** A reply's passage-search request, checked before completion (ADR 2026-11-20 D17); no await without the tag. */
+  replyDraftEditRun = (reply: string, signal: AbortSignal) => resolveWorkshopReplyDraftEdit(reply, {
+    intake: this.dependencies.contextIntakeService, getExcerpt: () => this.dependencies.session.getExcerpt()
+  }, signal);
+
   replyCategorySearch = (reply: string, signal: AbortSignal) => resolveWorkshopReplyCategorySearch(reply, {
     hasExcerpt: this.host.hasExcerpt(), listing: this.passageSearchHandler.listing(), signal
   });
@@ -663,6 +683,8 @@ export class WorkshopSliceComposition {
     resolveWorkshopReplySavedGoTo(reply, { wasSavedDelivered, savedSession: (...read) => this.dependencies.bookmarkBrowser.savedSession(...read) }, signal);
 
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): read when a turn is sent to the webview. */
+  runningDraftEdit = (turnId: string) => this.draftEdit.running(turnId);
+
   passageSearchWindowCard = (turnId: string) => this.passageSearchHandler.windowCard(turnId);
 
   /** The room's automatic saves, landed and in flight, for Save and tell me's cap (PR #201 F-04). */
@@ -724,6 +746,7 @@ export class WorkshopSliceComposition {
     this.reactionBrowserHandler.dispose();
     this.memoryDraftHandler.dispose();
     this.sessionDraftHandler.dispose();
+    this.draftEdit.dispose();
     this.passageSearchHandler.dispose();
     this.trailerRetryHandler.dispose();
     this.highlightHandler.dispose();

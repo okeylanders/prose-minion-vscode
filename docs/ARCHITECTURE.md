@@ -333,6 +333,7 @@ workshop/
 ├── highlights.ts             # Reply highlight Show and Clear, addressed by room revision and turn ID
 ├── passageSearch.ts         # A persona passage-search card: scopes, the derived view, the receipt, its routes (ADR 2026-11-20 D16–D21)
 ├── categorySearch.ts        # Category Search request, count-only receipt and derived card view
+├── draftEditRun.ts          # Flag-only request, durable claim and counts
 ├── sessionDescription.ts    # A session's summary: topics with provenance, and the derived changes performed (ADR 2026-12-04)
 ├── sessionDraft.ts          # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
 ├── sessionFileSync.ts       # A tab following its session file on disk: reloading, reloaded (ADR 2026-12-09 D8)

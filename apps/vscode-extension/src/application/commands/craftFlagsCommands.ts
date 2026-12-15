@@ -45,7 +45,7 @@ import {
   type CraftFlagsRunPlan,
   type DraftEditTarget
 } from '@prose-minion/core';
-import { OPEN_SETTINGS_COMMAND, SHOW_PROBLEMS_COMMAND, type ProofreadCommandHost } from './proofreadCommands';
+import { draftEditTarget, type ProofreadEditorSnapshot, OPEN_SETTINGS_COMMAND, SHOW_PROBLEMS_COMMAND, type ProofreadCommandHost } from './proofreadCommands';
 
 export const CRAFT_FLAGS_COMMAND = 'prose-minion.craftFlags';
 export const CRAFT_FLAGS_CLEAR_COMMAND = 'prose-minion.clearCraftFlags';
@@ -90,48 +90,55 @@ export async function runCraftFlags(host: CraftFlagsCommandHost, runner: CraftFl
   if (!DRAFT_EDIT_LANGUAGE_IDS.includes(editor.languageId)) {
     return refuse(host, 'Craft Flags reads Markdown and plain-text files.');
   }
-  const target: DraftEditTarget = {
-    uri: editor.uri,
-    version: editor.version,
-    text: editor.text,
-    languageId: editor.languageId,
-    relativePath: editor.label,
-    ...(editor.selection ? { range: editor.selection } : {})
-  };
-  const categories = craftFlagCategoriesOf(host.craftFlagCategories());
-  if (categories.length === 0) {
+  const pass = craftFlagsPass(host);
+  if (pass.categories.length === 0) {
     return refuse(host, 'No Craft Flags category is on. Choose one in the setting Prose Minion › Craft Flags: Categories.');
   }
-  const pass: CraftFlagsPass = {
+  const result = await withCraftFlagsGesture<CraftFlagsOutcome | undefined>(editor, pass, runner, async (plan, run) => {
+    if (!(await host.confirm(describeCraftFlagsPlan(plan, editor.label), RUN))) {
+      return undefined;
+    }
+    return host.withProgress(
+      `Craft Flags: reading ${editor.label}${editor.selection ? ' (selection)' : ''}…`,
+      signal => run(signal)
+    );
+  });
+  if (!result) {
+    return { kind: 'declined' };
+  }
+  present(host, result, editor.label);
+  return { kind: 'ran', outcome: result };
+}
+
+export type CraftPassSettings = Pick<CraftFlagsCommandHost, 'craftFlagCategories' | 'craftFlagsReasoning'>;
+
+export function craftFlagsPass(host: CraftPassSettings): CraftFlagsPass {
+  return {
     kind: 'craft',
-    categories,
+    categories: craftFlagCategoriesOf(host.craftFlagCategories()),
     reasoning: craftFlagsReasoningLevelOf(host.craftFlagsReasoning())
   };
+}
 
-  // Taken before anything is awaited: the gesture's document is watched from this read on (PR #177 F-02).
-  const begun = runner.begin(target, pass);
+/** Keep the priced route beside the gesture until the writer's decision. */
+export async function withCraftFlagsGesture<T>(
+  editor: ProofreadEditorSnapshot, pass: CraftFlagsPass, runner: CraftFlagsRunner,
+  ready: (plan: Extract<CraftFlagsRunPlan, { kind: 'ready' }>, run: (signal: AbortSignal, source?: 'card') => Promise<CraftFlagsOutcome>) => Promise<T>
+): Promise<T | Exclude<CraftFlagsBegin, { kind: 'gesture' }> | Exclude<CraftFlagsRunPlan, { kind: 'ready' }>> {
+  const begun = runner.begin(draftEditTarget(editor), pass);
   if (begun.kind !== 'gesture') {
-    present(host, begun, editor.label);
-    return { kind: 'ran', outcome: begun };
+    return begun;
   }
   const { gesture } = begun;
   try {
     const plan = await runner.plan(gesture);
     if (plan.kind !== 'ready') {
-      present(host, plan, editor.label);
-      return { kind: 'ran', outcome: plan };
-    }
-    if (!(await host.confirm(describeCraftFlagsPlan(plan, editor.label), RUN))) {
-      return { kind: 'declined' };
+      return plan;
     }
     const { model, reasoningBudgeted, serviceTier, requestedServiceTier } = plan.estimate;
     const approval: CraftFlagsApproval = { model, reasoningBudgeted, serviceTier, requestedServiceTier };
-    const outcome = await host.withProgress(
-      `Craft Flags: reading ${editor.label}${editor.selection ? ' (selection)' : ''}…`,
-      (signal) => runner.run(gesture, approval, signal)
-    );
-    present(host, outcome, editor.label);
-    return { kind: 'ran', outcome };
+    return await ready(plan, (signal, source) =>
+      runner.run(gesture, source === 'card' ? { ...approval, approvedCard: true } : approval, signal));
   } finally {
     runner.release(gesture);
   }
