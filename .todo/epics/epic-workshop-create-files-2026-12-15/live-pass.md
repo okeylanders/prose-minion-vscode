@@ -1,0 +1,8 @@
+# Extension Development Host · C · Create a file in a project location
+
+Okey, use a disposable Alice workspace. Check these on the integrated release. Record the build, result and any failure beside the step.
+
+- [ ] Ask for a nested character note and a new chapter. Expand the proposed text and folders. Check off suppresses the operation, ask writes only on Create, and the new file joins its catalog.
+- [ ] Create a competing file after the card appears, then press Create. Check the competing contents survive. Try an unmatched pattern, duplicate root and linked parent.
+- [ ] Use Remove on an unchanged creation. Check the trash and pre-existing folders. Repeat with dirty text, a disk change and another file in a created folder. Preserve all later work.
+- [ ] Reopen a saved room and inspect card state, export and retry after a failed creation. No duplicate write or exported body.

@@ -1,0 +1,29 @@
+# E · Workshop tab recovery
+
+**2.20 · Medium · Planned** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+
+Keep a Branch destination’s editable draft through a failed opening and give a primary room with a stale rolling claim an explicit way back to autosave.
+
+[Tabs · 0b and 1](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md)
+
+[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md)
+
+## Order and acceptance
+
+| Slice | Sprint branch | Required evidence |
+|---|---|---|
+| 0 | `sprint/workshop-tab-recovery-00-adr` | Reconcile the Branch note with unsaved rooms. Record the destination consumption point and D6e recovery protocol. |
+| 1 | `sprint/workshop-tab-recovery-01-branch` | 0b · Failed delivery and reopen restore composer and widget exactly once without changing the source. |
+| 2 | `sprint/workshop-tab-recovery-02-recover` | 1 · Crash, reload, explicit confirmation, protected copy and fenced settlement restore primary autosave. |
+
+**Owners and dependencies.** E owns the destination handoff, rolling claims and primary notice. Coordinate shared session keys and ADR 2026-11-19 with B. Only Medium items 0b and 1 are in scope.
+
+## Defaults taken
+
+| Implementation choice | Reason |
+|---|---|
+| Keep Branch unsaved and seed only its destination. | ADR 2026-11-25 and the current tabs integration test supersede the older named-branch description. |
+
+## Finish
+
+Record each sprint PR and merge SHA here. Close after current-head release review, green CI and Ada’s release merge. Update the source note, help, agent guidance and [manual checks](live-pass.md).

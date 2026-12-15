@@ -1,0 +1,30 @@
+# D · Persona reads and search
+
+**2.20 · Medium · Planned** · `epic/workshop-reads-search` → `release/v2.20.0`
+
+A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
+
+[#84 · R1–R6](../../features/feature-workshop-resource-search-paging/README.md) · [#77 · N1–N8](../../features/feature-workshop-read-line-numbers/README.md) · [#83 · W1–W9](../../features/feature-workshop-search-result-sections/README.md)
+
+[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md)
+
+## Order and acceptance
+
+| Slice | Sprint branch | Required evidence |
+|---|---|---|
+| 0 | `sprint/workshop-reads-search-00-adr` | Amend 2026-11-14 for #84 then #77. Add #83 to 2026-11-30 and 2026-11-20’s Category addendum. |
+| 1 | `sprint/workshop-reads-search-01-paging` | #84 · Totals, live 20-match pages, explicit lower bounds, no changes to the sidebar. |
+| 2 | `sprint/workshop-reads-search-02-numbers` | #77 · Numbered reads, byte and room fit, exact hints and unmodified source identity. |
+| 3 | `sprint/workshop-reads-search-03-sections` | #83 · Two defaults, requested sections, cursor and persisted Category choice, unmodified full report. |
+
+**Owners and dependencies.** D owns the resource family, measurement rows and Category delivery. Keep the sidebar report stable. Reserve native fields before A’s reads, and reconcile shared run controls with B.
+
+## Defaults taken
+
+| Implementation choice | Reason |
+|---|---|
+| Put each file's own name hit before its lines. | Preserve existing name matches while applying R3’s file-first ordering. |
+
+## Finish
+
+Record each sprint PR and merge SHA here. Close after current-head release review, green CI and Ada’s release merge. Update the source note, help, agent guidance and [manual checks](live-pass.md).
