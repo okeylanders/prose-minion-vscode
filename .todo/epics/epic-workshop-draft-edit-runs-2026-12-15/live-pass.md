@@ -9,3 +9,11 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] Withdraw the file key or change the selection while pricing. Confirm the old approval sends nothing and the new price needs a fresh Run.
 - [ ] Interrupt a claimed run before a response. Reopen the room and check that the operation cannot run twice or invent counts.
 - [ ] Invite a guest before the host speaks. Complete a guest request, dismiss the guest and choose that persona as host. Send a message and check that the guest receipt stays with the guest. Save and reopen.
+
+## Preliminary Linux check
+
+At [ab701bcd1](https://github.com/okeylanders/prose-minion-vscode/commit/ab701bcd1685e9a676c25c89b34663b532ee4660), an isolated VS Code 1.148.0 host on Linux x64 exercised the Workshop handler, paid slot, document watch and diagnostics. Estimate left the current editor alone and dispatched no pass. Run opened the intended file beside it without taking focus. Craft Flags added one result on the selected line, excluded a disabled category and left both spelling diagnostics intact. Repricing, revoked permission and a second Run blocked stale dispatch. Stop preserved existing flags. Both files retained their original hashes and modification times.
+
+Closing the last tab left VS Code's document alive for at least ten seconds. A language-mode change triggered a real document close. The delayed result left no flags on the reopened document at the same address. Closing the Workshop handler after dispatch allowed flags on the live document without late room messages.
+
+The check used local replies for pricing, pass results, excerpt authorization and the checkpoint. It incurred no provider charges. Keep the integrated checks above open for the actual Workshop controls, persisted rooms and provider responses.
