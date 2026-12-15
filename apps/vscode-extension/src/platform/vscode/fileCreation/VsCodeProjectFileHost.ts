@@ -1,0 +1,70 @@
+import * as fs from 'node:fs';
+import * as vscode from 'vscode';
+import type {
+  ProjectFileAuthority, ProjectFileHost, ProjectFileInspection, ProjectFilePublication, ProjectFileReceipt,
+  ProjectFileRemoval, StagedProjectFile
+} from '@prose-minion/core';
+import { checkRegular, requireNoEditor } from './ProjectFileBytes';
+import { inspectEntry, ProjectFilePath, refusal } from './ProjectFilePath';
+import { publishProjectFile } from './publishProjectFile';
+import { removeProjectFile, revealRecoveredFile } from './removeProjectFile';
+
+export class VsCodeProjectFileHost implements ProjectFileHost {
+  available(): boolean {
+    const folders = vscode.workspace.workspaceFolders;
+    return vscode.workspace.isTrusted && !vscode.env.remoteName && vscode.env.uiKind === vscode.UIKind.Desktop &&
+      !!folders?.length && folders.every(({ uri }) => uri.scheme === 'file' && !uri.authority) &&
+      vscode.workspace.fs.isWritableFileSystem('file') === true &&
+      typeof fs.linkSync === 'function' && typeof fs.realpathSync.native === 'function' &&
+      (process.platform === 'win32' || ((process.platform === 'darwin' || process.platform === 'linux') &&
+        !!fs.constants.O_NOFOLLOW && !!fs.constants.O_DIRECTORY));
+  }
+
+  private local(root: string): boolean {
+    return this.available() && vscode.workspace.workspaceFolders?.length === 1 &&
+      vscode.workspace.workspaceFolders[0].uri.fsPath === root;
+  }
+
+  inspect(root: string, relative: string): ProjectFileInspection {
+    if (!this.local(root)) { return { kind: 'refused', reason: 'unavailable' }; }
+    const chain = new ProjectFilePath();
+    try {
+      chain.root(root, relative);
+      chain.walk(relative);
+      if (!chain.missing.length && inspectEntry(chain.target)) { return { kind: 'refused', reason: 'exists' }; }
+      requireNoEditor(chain.absolute);
+      chain.check(() => this.local(root));
+      return { kind: 'ready', parents: chain.parents, missing: chain.missing };
+    } catch (error) { return refusal(error); } finally { chain.close(); }
+  }
+
+  publish(file: StagedProjectFile, id: string, current: ProjectFileAuthority): ProjectFilePublication {
+    if (!this.local(file.root) || !current()) { return { kind: 'refused', reason: 'changed' }; }
+    return publishProjectFile(file, id, () => this.local(file.root) && current());
+  }
+
+  async trash(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<ProjectFileRemoval> {
+    if (!this.local(file.root) || !current()) { return { kind: 'refused', reason: 'changed' }; }
+    // Stable VS Code desktop passes useTrash to the main disk provider. Unsupported providers reject.
+    if (typeof vscode.workspace.fs.delete !== 'function') { return { kind: 'refused', reason: 'no-trash' }; }
+    return removeProjectFile(file, receipt, attempt, () => this.local(file.root) && current());
+  }
+
+  async open(file: StagedProjectFile, receipt: ProjectFileReceipt, current: ProjectFileAuthority): Promise<boolean> {
+    if (!this.local(file.root)) { return false; }
+    const chain = new ProjectFilePath();
+    try {
+      chain.root(file.root, file.path);
+      chain.walk(file.path, receipt.parents);
+      checkRegular(chain.target, receipt);
+      chain.check(() => this.local(file.root) && current());
+      await vscode.window.showTextDocument(vscode.Uri.file(chain.absolute), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true });
+      return true;
+    } catch { return false; } finally { chain.close(); }
+  }
+
+  async reveal(file: StagedProjectFile, receipt: ProjectFileReceipt, attempt: string, current: ProjectFileAuthority): Promise<boolean> {
+    if (!this.local(file.root)) { return false; }
+    return revealRecoveredFile(file, receipt, attempt, () => this.local(file.root) && current());
+  }
+}

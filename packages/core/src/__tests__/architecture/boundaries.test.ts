@@ -2108,6 +2108,27 @@ describe('architectural boundaries', () => {
     expect(workshop.filter((file) => documentPorts.test(fs.readFileSync(path.join(SRC_ROOT, file), 'utf8')))).toEqual([]);
   });
 
+  it('reserves the project creation host for one window service (File Edits D15)', () => {
+    const files = collectSourceFiles(SRC_ROOT).map(file => ({
+      name: path.relative(SRC_ROOT, file).split(path.sep).join('/'),
+      source: fs.readFileSync(file, 'utf8')
+    }));
+    const hostOwners = files.filter(file => /\bProjectFileHost\b|\bhost\.(?:publish|trash)\(/.test(file.source));
+    expect(hostOwners.map(file => file.name).sort()).toEqual([
+      'application/services/fileCreation/ProjectFileCreate.ts',
+      'application/services/fileCreation/ProjectFileCreateService.ts',
+      'index.ts'
+    ]);
+    // Existing storage adapters own session files. Room code, handlers and the webview own no file operations.
+    const workshop = files.filter(file => !file.name.startsWith('infrastructure/storage/') &&
+      /(?:^|\/)workshop\/|(?:^|\/)Workshop\w*\.tsx?$/.test(file.name));
+    const writes = /(?:fileSystem|\bfs)\.(?:writeFile|createDirectory|rename|delete)\(|\b(?:ProjectFileHost|linkExclusive)\b|from ['"](?:node:)?fs(?:\/promises)?['"]/;
+    expect(workshop.filter(file => writes.test(file.source)).map(file => file.name)).toEqual([]);
+    expect(files.find(file => file.name === 'index.ts')!.source).toContain('export { ProjectFileCreateService }');
+    expect(files.find(file => file.name === 'application/handlers/MessageHandlerContracts.ts')!.source)
+      .toMatch(/projectFileCreateService: import\(.+\)\.ProjectFileCreation;/);
+  });
+
   it('never saves a document: file edits read files and write only through the applier (ADR 2026-11-05 D7)', () => {
     const root = path.join(SRC_ROOT, 'application', 'services', 'fileEdits');
     const saves = /\b(?:writeFile|createDirectory|rename|copy|save)\b|\.save\(|\.delete\(/;
