@@ -6,7 +6,7 @@ import {
   type DraftEditUseCase
 } from '@prose-minion/core';
 import {
-  proofreadFlagPass, withProofreadGesture, type ProofreadPassSettings, type ProofreadEditorSnapshot
+  proofreadFlagPass, withProofreadGesture, type ProofreadPassSettings, type ProofreadEditorSnapshot, type ProofreadCommandHost
 } from './proofreadCommands';
 import { craftFlagsPass, withCraftFlagsGesture, type CraftPassSettings, type CraftFlagsRunner } from './craftFlagsCommands';
 
@@ -16,7 +16,7 @@ export interface DraftEditBuffer {
   read(): ProofreadEditorSnapshot | undefined;
 }
 
-export interface PricedDraftEditHost extends ProofreadPassSettings, CraftPassSettings {
+export interface PricedDraftEditHost extends ProofreadPassSettings, CraftPassSettings, Pick<ProofreadCommandHost, 'withProgress'> {
   canonicalUri(uri: string): string;
   openBuffer(uri: string, beside: boolean): Promise<DraftEditBuffer | undefined>;
   priceCurrent(scope: 'proofread' | 'craft', quote: DraftEditModelEstimate): boolean;
@@ -150,7 +150,9 @@ export class PricedDraftEditRuns implements DraftEditRunStarter {
       // No await between the last ownership check and handing the gesture to the document.
       const running = start(approval.signal);
       approval.dispatched();
-      return running;
+      const action = pass.kind === 'proofread' ? 'Proofreading' : 'Craft Flags: reading';
+      const title = `${action} ${live.label}${range ? ' (selection)' : ''}…`;
+      return this.follow(title, running, approval);
     };
 
     if (pass.kind === 'proofread') {
@@ -172,5 +174,33 @@ export class PricedDraftEditRuns implements DraftEditRunStarter {
       decide(plan.estimate, plan.words, plan.reads, async signal => ({
         kind: 'ran', pass: 'craft-flags', outcome: await run(signal, 'card')
       })));
+  }
+
+  /** Observe the dispatched promise. Even a missing notification cannot start it twice or release the watch early. */
+  private async follow(title: string, running: Promise<DraftEditRunResult>, approval: DraftEditRunApproval): Promise<DraftEditRunResult> {
+    let active = true;
+    const cancel = () => {
+      if (active) {
+        approval.stop();
+      }
+    };
+    const notify = async () => this.host.withProgress(title, async signal => {
+      if (signal.aborted) {
+        cancel();
+      }
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        await running;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+      }
+    });
+    // The caller handles the pass outcome. A failed progress UI must not replace it.
+    void notify().catch(() => undefined);
+    try {
+      return await running;
+    } finally {
+      active = false;
+    }
   }
 }

@@ -41,6 +41,8 @@ export interface DraftEditRunApproval {
   readonly planKey: string;
   /** Explicit Stop. Room disposal withdraws permission to start only. */
   readonly signal: AbortSignal;
+  /** Native progress can stop this same operation after the room releases its slot. */
+  stop(): void;
   /** Resolve the same catalog key or pinned file again after all asynchronous pricing. */
   revalidate(): Promise<boolean>;
   /** Check the room, single-use claim and excerpt version synchronously. */
