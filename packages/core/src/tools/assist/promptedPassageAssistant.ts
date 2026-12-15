@@ -82,11 +82,11 @@ export class PromptedPassageAssistant {
 
   /** Render once so a priced request can bind and send the exact same messages. */
   async render<Focus extends string>(
-    profile: PromptedPassageProfile<Focus>, input: PassageAssistantInput, selected?: Focus
+    profile: PromptedPassageProfile<Focus>, input: PassageAssistantInput, selected?: Focus, log?: LogSink
   ) {
     const focus = selected ?? profile.defaultFocus;
     const sharedPrompts = await this.promptLoader.loadSharedPrompts();
-    const toolPrompts = await this.loadToolPrompts(profile, focus);
+    const toolPrompts = await this.loadToolPrompts(profile, focus, log);
     return {
       toolName: profile.toolName(focus),
       systemMessage: this.buildSystemMessage(profile, focus, sharedPrompts, toolPrompts),
@@ -99,7 +99,7 @@ export class PromptedPassageAssistant {
     input: PassageAssistantInput,
     options: PassageAssistantOptions<Focus> = {}
   ): Promise<ExecutionResult> {
-    const rendered = await this.render(profile, input, options.focus);
+    const rendered = await this.render(profile, input, options.focus, this.outputChannel);
     const retained = options.retainConversation === true;
     const usesGuides = options.includeCraftGuides !== false;
     // Retained (Workshop) runs use the caller-minted composite catalog;
@@ -130,16 +130,16 @@ export class PromptedPassageAssistant {
 
   private async loadToolPrompts<Focus extends string>(
     profile: PromptedPassageProfile<Focus>,
-    focus: Focus
+    focus: Focus, log?: LogSink
   ): Promise<string> {
     const paths = profile.promptPaths(focus);
     try {
-      this.outputChannel?.appendLine(`[${profile.name}] Loading prompts:`);
-      paths.forEach((path, index) => this.outputChannel?.appendLine(`  ${index + 1}. ${path}`));
+      log?.appendLine(`[${profile.name}] Loading prompts:`);
+      paths.forEach((path, index) => log?.appendLine(`  ${index + 1}. ${path}`));
       return await this.promptLoader.loadPrompts([...paths]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.outputChannel?.appendLine(`[${profile.name}] Could not load prompts, using defaults: ${message}`);
+      log?.appendLine(`[${profile.name}] Could not load prompts, using defaults: ${message}`);
       return profile.fallbackInstructions(focus);
     }
   }
