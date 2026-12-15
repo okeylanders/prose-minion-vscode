@@ -1,0 +1,235 @@
+/** @jest-environment jsdom */
+
+import * as React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { AnalysisTab } from '@components/tabs/AnalysisTab';
+import { useSavedReports } from '@hooks/domain/useSavedReports';
+import { useAnalysis } from '@hooks/domain/useAnalysis';
+import { useContext } from '@hooks/domain/useContext';
+import { useModelsSettings } from '@hooks/domain/useModelsSettings';
+import { useSelection } from '@hooks/domain/useSelection';
+import { useSettings } from '@hooks/domain/useSettings';
+import { useRecentWorkshopSessions, useUnsavedWorkshopSessions } from '@hooks/domain/useWorkshopSessions';
+import { useVSCodeApi } from '@hooks/useVSCodeApi';
+import { MessageType } from '@messages';
+import { createMockVSCode } from '@/__tests__/mocks/vscode';
+
+jest.mock('@hooks/useVSCodeApi');
+
+const excerpt = { reportSourceRef: 'host-issuer', uri: 'file:///novel/tea.md', displayPath: 'tea.md', startLine: 1, endLine: 1 };
+const source = { kind: 'source', sourceKey: 'file-1', displayPath: 'tea.md', total: 3, durability: 'project' };
+const row = { id: 'id-1', revision: 'old', toolId: 'fresh', origin: 'workshop', standing: 'current',
+  createdAt: '2026-12-01T12:00:00.000Z', costUsd: 0, model: 'served' };
+const page = { ...source, kind: 'list', all: false, page: 1, pages: 1, matching: 1,
+  entries: [row], unreadable: 0, recoveryNeeded: 0 };
+const host = { source: 'extension.analysis', timestamp: 1 } as const;
+
+describe('Saved reports entry and browser', () => {
+  let bridge: ReturnType<typeof createMockVSCode>;
+  let reports: ReturnType<typeof useSavedReports>;
+  let selection: ReturnType<typeof useSelection>;
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- React component
+  function Assistant() {
+    selection = useSelection();
+    reports = useSavedReports(selection.excerptSource ? selection.reportSourceRef ?? null : undefined);
+    const settings = useSettings();
+    return <AnalysisTab vscode={bridge} selection={selection} savedReports={reports} analysis={useAnalysis()} context={useContext()}
+      modelsSettings={useModelsSettings()} settings={settings} recentSessions={useRecentWorkshopSessions()}
+      unsavedSessions={useUnsavedWorkshopSessions()} onManageUnsavedSessions={settings.open} />;
+  }
+  const last = () => bridge.postMessage.mock.calls.map(([value]) => value)
+    .filter(value => value.type === MessageType.SAVED_REPORTS_REQUEST).at(-1).payload;
+  const reply = (data: any, requestId = last().requestId) => act(() => reports.handleReply({
+    ...host, type: MessageType.SAVED_REPORTS_REPLY, payload: { requestId, ...data }
+  }));
+  const button = (name: RegExp | string) => screen.getByRole('button', { name });
+  const start = () => {
+    render(<Assistant />);
+    reply(source);
+    fireEvent.click(button('Saved reports (3)'));
+    expect(last()).toMatchObject({ action: 'list', sourceKey: 'file-1', all: false, page: 1 });
+    reply(page);
+  };
+  beforeEach(() => {
+    bridge = createMockVSCode();
+    (useVSCodeApi as jest.Mock).mockReturnValue(bridge);
+  });
+
+  it('keeps guidance visible without a file, then exposes even an empty active file', () => {
+    render(<Assistant />);
+    reply({ kind: 'unavailable' });
+    expect(screen.getByText(/No file is open/).textContent).toContain('Choose file');
+    reply({ kind: 'refresh', reason: 'source-changed' });
+    reply({ ...source, total: 0 });
+    expect(screen.getByText(/Active file/).textContent).toContain('tea.md');
+    fireEvent.click(button('Saved reports (0)'));
+    reply({ ...page, entries: [], total: 0, matching: 0 });
+    expect(screen.getByText(/No saved reports for this file yet/)).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByText('Group by')).toBeNull();
+  });
+
+  it('prefers a selected excerpt then rebinds to the editor after Clear, ignoring a late file reply', () => {
+    bridge.getState.mockReturnValue({ selectedText: 'Tea.', excerptSource: excerpt });
+    render(<Assistant />);
+    expect(last()).toMatchObject({ action: 'source', excerptRef: excerpt.reportSourceRef });
+    const stale = last().requestId;
+    reply(source);
+    expect(button('Saved reports (3)').closest('.assistant-excerpt-source')).toBeTruthy();
+    fireEvent.click(button('Clear excerpt source'));
+    expect(last().excerptRef).toBeUndefined();
+    reply({ ...source, sourceKey: 'file-2', displayPath: 'pepper.md', total: 1 });
+    reply(source, stale);
+    expect(screen.getByText(/Active file/).textContent).toContain('pepper.md');
+    expect(button('Saved reports (1)')).toBeTruthy();
+  });
+
+  it('never sends an absolute locator and keeps an unknown explicit source distinct from the active file', () => {
+    bridge.getState.mockReturnValue({ selectedText: 'Tea.', excerptSource: { ...excerpt, reportSourceRef: undefined } });
+    render(<Assistant />);
+    expect(last().excerptRef).toBeNull();
+    reply({ kind: 'unavailable' });
+    expect(screen.getByText(/File unavailable/).textContent).toContain('Choose file');
+    act(() => selection.handleSelectionUpdated({ ...host, type: MessageType.SELECTION_UPDATED, payload: {
+      sourceUri: excerpt.uri, relativePath: excerpt.displayPath, reportSourceRef: 'new-reference', text: 'Updated.'
+    } }, jest.fn()));
+    expect(last().excerptRef).toBe('new-reference');
+    act(() => selection.setSelectedText('Editing a sentence.'));
+    expect(selection.reportSourceRef).toBe('new-reference');
+    expect(selection.excerptSource?.reportSourceRef).toBeUndefined();
+    const wire = bridge.postMessage.mock.calls.map(([value]) => value)
+      .filter(value => value.type === MessageType.SAVED_REPORTS_REQUEST);
+    expect(JSON.stringify(wire)).not.toMatch(/file:|sourceUri|novel/);
+  });
+
+  it('offers Saved reports beside a whole file in its overlay', () => {
+    render(<Assistant />);
+    fireEvent.click(button('Choose file for the excerpt'));
+    const picker = () => bridge.postMessage.mock.calls.map(([value]) => value)
+      .filter(value => value.type === MessageType.ASSISTANT_EXCERPT_FILE_REQUEST).at(-1).payload;
+    act(() => selection.filePicker.handleReply({ ...host, type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload: { requestId: picker().requestId, kind: 'catalog', entries: [
+        { group: 'chapters', path: 'tea.md', fileKey: 'tea', label: 'tea.md', sizeBytes: 4 }
+      ] } }));
+    act(() => selection.filePicker.pick({ group: 'chapters', path: 'tea.md' }));
+    act(() => selection.filePicker.handleReply({ ...host, type: MessageType.ASSISTANT_EXCERPT_FILE_REPLY,
+      payload: { requestId: picker().requestId, kind: 'file', text: 'Tea.', source: { ...excerpt, wholeFile: true } } }));
+    reply(source);
+    expect(button('Saved reports (3)').closest('.assistant-excerpt-file-overlay')).toBeTruthy();
+  });
+
+  it('pages earlier versions, opens inert Markdown and shows session and recovery states', () => {
+    start();
+    expect(screen.getByText('Current')).toBeTruthy();
+    fireEvent.click(button('All versions'));
+    expect(last()).toMatchObject({ action: 'list', all: true, page: 1 });
+    reply({ ...page, all: true, matching: 3, pages: 2 });
+    fireEvent.click(button('Next page'));
+    expect(last().page).toBe(2);
+    reply({ ...page, all: true, matching: 3, page: 2, pages: 2, durability: 'session', unreadable: 1, recoveryNeeded: 1,
+      entries: [{ ...row, standing: 'earlier' }] });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Session only/)).toBeTruthy();
+    expect(dialog.getByText(/unreadable/i)).toBeTruthy();
+    expect(dialog.getByText(/recovery/i)).toBeTruthy();
+    expect(dialog.getByText('From an earlier version')).toBeTruthy();
+    fireEvent.click(button(/Open Fresh/));
+    expect(last()).toMatchObject({ action: 'open', sourceKey: source.sourceKey, id: row.id, revision: row.revision });
+    reply({ kind: 'open', sourceKey: source.sourceKey, entry: { ...row, standing: 'earlier' }, markdown: '<img src="spy">' });
+    expect(screen.getByText('<img src="spy">').tagName).toBe('PRE');
+    expect(document.querySelector('img[src=spy]')).toBeNull();
+  });
+
+  it('requires confirmation, cancels with Escape, and refreshes just the bound file after Delete', () => {
+    start();
+    fireEvent.click(button(/Delete Fresh/));
+    expect(last().action).toBe('list');
+    fireEvent.keyDown(button('Cancel'), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Delete report' })).toBeNull();
+    fireEvent.click(button(/Delete Fresh/));
+    fireEvent.click(button('Delete report'));
+    expect(last()).toMatchObject({ action: 'delete', sourceKey: source.sourceKey, id: row.id, revision: row.revision });
+    reply({ kind: 'deleted', sourceKey: source.sourceKey });
+    expect(last()).toMatchObject({ action: 'list', sourceKey: source.sourceKey });
+    reply({ ...page, total: 2, entries: [{ ...row, id: 'prior' }] });
+    expect(button('Saved reports (2)')).toBeTruthy();
+  });
+
+  it('cancels a confirmation if a refresh replaces the observed version and refetches on failure', () => {
+    start();
+    fireEvent.click(button(/Delete Fresh/));
+    expect(document.activeElement).toBe(button('Cancel'));
+    reply({ kind: 'refresh', reason: 'saved', sourceKey: source.sourceKey });
+    expect(last().action).toBe('list');
+    reply({ ...page, entries: [{ ...row, revision: 'new' }] });
+    expect(screen.queryByRole('button', { name: 'Delete report' })).toBeNull();
+    fireEvent.click(button(/Delete Fresh/));
+    fireEvent.click(button('Delete report'));
+    expect(last().revision).toBe('new');
+    reply({ kind: 'record-changed', sourceKey: source.sourceKey, action: 'delete' });
+    expect(last().action).toBe('list');
+    expect(screen.getByText(/Couldn’t delete/)).toBeTruthy();
+    reply({ ...page, entries: [], total: 0 });
+    expect(document.activeElement).toBe(button('Close saved reports'));
+    expect(button('Saved reports (0)')).toBeTruthy();
+  });
+
+  it('keeps focus inside the active dialog, confirmation and current page through refresh', async () => {
+    render(<Assistant />);
+    reply(source);
+    const opener = button('Saved reports (3)');
+    opener.focus();
+    fireEvent.click(opener);
+    reply(page);
+    const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey });
+    expect(document.activeElement).toBe(button('Close saved reports'));
+    tab(true);
+    expect(document.activeElement).toBe(button(/Delete Fresh/));
+    tab();
+    expect(document.activeElement).toBe(button('Close saved reports'));
+    const filter = button('All versions');
+    filter.focus();
+    fireEvent.click(filter);
+    expect(document.activeElement).toBe(filter);
+    const pending = last();
+    fireEvent.click(button('Newest per tool'));
+    expect(last()).toBe(pending);
+    reply({ ...page, all: true, pages: 2 });
+    expect(document.activeElement).toBe(filter);
+    const next = button('Next page');
+    next.focus();
+    fireEvent.click(next);
+    reply({ ...page, all: true, pages: 2, page: 2 });
+    expect(document.activeElement).toBe(next);
+    fireEvent.click(next);
+    expect(last().page).toBe(2);
+    fireEvent.click(button(/Delete Fresh/));
+    tab(true);
+    expect(document.activeElement).toBe(button('Delete report'));
+    tab();
+    expect(document.activeElement).toBe(button('Cancel'));
+    fireEvent.click(button('Cancel'));
+    expect(document.activeElement).toBe(button(/Delete Fresh/));
+    fireEvent.click(button(/Open Fresh/));
+    reply({ kind: 'open', sourceKey: source.sourceKey, entry: row, markdown: 'An observation' });
+    tab(true);
+    expect(document.activeElement).toBe(button('Back to list'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(button(/Open Fresh/));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(async () => { await Promise.resolve(); });
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('closes a stale list when its file changes and refuses late snapshots', () => {
+    start();
+    fireEvent.click(button(/Open Fresh/));
+    const stale = last().requestId;
+    reply({ kind: 'refresh', reason: 'source-changed' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    reply({ ...source, sourceKey: 'file-2', displayPath: 'pepper.md', total: 0 });
+    reply({ kind: 'open', sourceKey: source.sourceKey, entry: row, markdown: 'Old snapshot' }, stale);
+    expect(screen.queryByText('Old snapshot')).toBeNull();
+    expect(button('Saved reports (0)')).toBeTruthy();
+  });
+});

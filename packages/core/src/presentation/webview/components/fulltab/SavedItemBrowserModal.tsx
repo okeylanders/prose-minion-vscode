@@ -110,6 +110,9 @@ export interface SavedItemBrowserModalProps<T> {
   sectionLoading?: React.ReactNode;
 }
 
+/** The Assistant supplies its own report version controls in status. */
+type WithoutToolbar<T> = Omit<SavedItemBrowserModalProps<T>, 'search'> & { search?: never };
+
 type FocusTarget = { kind: 'rename' | 'delete' | 'keep'; key: string } | { kind: 'search' };
 
 // eslint-disable-next-line @typescript-eslint/naming-convention -- React components are PascalCase.
@@ -144,7 +147,7 @@ export function SavedItemBrowserModal<T>({
   readOnly = false,
   loading,
   sectionLoading
-}: SavedItemBrowserModalProps<T>): React.ReactElement {
+}: SavedItemBrowserModalProps<T> | WithoutToolbar<T>): React.ReactElement {
   const [groupBy, setGroupBy] = React.useState(groupings[0]?.key ?? '');
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [renameDraft, setRenameDraft] = React.useState('');
@@ -153,6 +156,7 @@ export function SavedItemBrowserModal<T>({
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null);
   const cancelingRenameRef = React.useRef(false);
   const searchRef = React.useRef<HTMLInputElement>(null);
+  const layout = React.useRef<HTMLDivElement>(null);
   const buttons = React.useRef(new Map<string, HTMLButtonElement>());
   const pendingFocus = React.useRef<FocusTarget | null>(null);
   // A confirmed delete: focus moves on once its row has gone.
@@ -201,7 +205,7 @@ export function SavedItemBrowserModal<T>({
       pendingFocus.current = gone.next && keys.includes(gone.next) ? { kind: 'delete', key: gone.next } : { kind: 'search' };
     }
     const target = pendingFocus.current;
-    const element = target?.kind === 'search' ? searchOrClose(searchRef.current, closeLabel) : target && buttons.current.get(`${target.kind}:${target.key}`);
+    const element = target?.kind === 'search' ? searchOrClose(searchRef.current, closeLabel, layout.current) : target && buttons.current.get(`${target.kind}:${target.key}`);
     if (element) {
       pendingFocus.current = null;
       element.focus();
@@ -360,7 +364,7 @@ export function SavedItemBrowserModal<T>({
       className={className}
       onClose={onClose}
     >
-      <div className="pm-ws-session-browser-layout" onKeyDown={handleNestedEscape}>
+      <div ref={layout} className="pm-ws-session-browser-layout" onKeyDown={handleNestedEscape}>
         <div className="pm-ws-session-sheet-head pm-ws-session-browser-head">
           <div>
             <div className="pm-ws-eyebrow">{eyebrow}</div>
@@ -371,7 +375,7 @@ export function SavedItemBrowserModal<T>({
           <WorkshopModalShell.CloseButton />
         </div>
 
-        <div className="pm-ws-session-browser-toolbar">
+        {search && <div className="pm-ws-session-browser-toolbar">
           <label className="pm-ws-sessions-search">
             <Icon name="search" size={16} />
             <span className="sr-only">{search.label}</span>
@@ -401,7 +405,7 @@ export function SavedItemBrowserModal<T>({
               ))}
             </div>
           </div>
-        </div>
+        </div>}
 
         <div className="pm-ws-session-browser-status">
           {status}
@@ -458,10 +462,10 @@ export function SavedItemBrowserModal<T>({
  * the search field, or, when it is disabled (no rows left to search), the
  * dialog's close button, so focus never falls out of the open dialog.
  */
-function searchOrClose(search: HTMLInputElement | null, closeLabel: string): HTMLElement | null {
-  if (!search || !search.disabled) {
+function searchOrClose(search: HTMLInputElement | null, closeLabel: string, layout: HTMLElement | null): HTMLElement | null {
+  if (search && !search.disabled) {
     return search;
   }
-  const dialog = search.closest('[role="dialog"]');
+  const dialog = (search ?? layout)?.closest('[role="dialog"]');
   return [...(dialog?.querySelectorAll('button') ?? [])].find((button) => button.getAttribute('aria-label') === closeLabel) ?? null;
 }

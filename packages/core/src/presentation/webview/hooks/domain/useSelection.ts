@@ -32,6 +32,7 @@ export interface SelectionState extends SelectionPersistence {
   findingSource: boolean;
   /** The excerpt is a whole file chosen through Choose file, unedited. View state only: never persisted. */
   excerptIsWholeFile: boolean;
+  reportSourceRef?: string;
   sourceChoices?: AssistantExcerptSourceResultMessage['payload'];
 }
 
@@ -50,10 +51,10 @@ export interface SelectionActions {
 export type UseSelectionReturn = SelectionState & SelectionActions & { persistedState: SelectionPersistence };
 
 function sourceFromSelection({
-  sourceUri: uri, relativePath: displayPath, startLine, endLine
-}: Pick<SelectionDataMessage['payload'], 'sourceUri' | 'relativePath' | 'startLine' | 'endLine'>): AssistantExcerptSource | undefined {
+  sourceUri: uri, relativePath: displayPath, startLine, endLine, reportSourceRef
+}: Pick<SelectionDataMessage['payload'], 'sourceUri' | 'relativePath' | 'startLine' | 'endLine' | 'reportSourceRef'>): AssistantExcerptSource | undefined {
   if (!uri || !displayPath) { return undefined; }
-  return { uri, displayPath, startLine, endLine };
+  return { uri, displayPath, startLine, endLine, ...(reportSourceRef && { reportSourceRef }) };
 }
 
 export const useSelection = (): UseSelectionReturn => {
@@ -63,7 +64,7 @@ export const useSelection = (): UseSelectionReturn => {
     selectedRelativePath?: string;
   }>();
   const [selectedText, setText] = React.useState(persisted?.selectedText ?? '');
-  const [excerptSource, setExcerptSource] = React.useState(() => {
+  const [selectedSource, setExcerptSource] = React.useState(() => {
     const saved = persisted?.excerptSource;
     if (saved && persisted.sourceFound && saved.lineLayoutVerified === undefined) {
       return { ...saved, lineLayoutVerified: false };
@@ -72,6 +73,12 @@ export const useSelection = (): UseSelectionReturn => {
       sourceUri: persisted?.selectedSourceUri, relativePath: persisted?.selectedRelativePath
     });
   });
+  // A report reference belongs to sidebar state only. Do not send it into a prompt, chat or saved session.
+  const excerptSource = React.useMemo(() => {
+    if (!selectedSource?.reportSourceRef) { return selectedSource; }
+    const { reportSourceRef: _, ...source } = selectedSource;
+    return source;
+  }, [selectedSource]);
   const [dictionaryInjection, setDictionaryInjection] = React.useState<DictionaryInjection | null>(null);
   const nextRequest = React.useRef(0);
   const pending = React.useRef<{ requestId: string; completeExcerpt?: string }>();
@@ -242,9 +249,9 @@ export const useSelection = (): UseSelectionReturn => {
   const handleDictionaryInjectionHandled = React.useCallback(() => setDictionaryInjection(null), []);
 
   return {
-    filePicker, selectedText, excerptSource, sourceFound, excerptIsWholeFile, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
+    filePicker, selectedText, excerptSource, reportSourceRef: selectedSource?.reportSourceRef, sourceFound, excerptIsWholeFile, sourceChoices, findingSource, chooseFoundSource, handleFoundSource, dictionaryInjection,
     handleSelectionUpdated, handleSelectionData, requestSelection, requestSelectionVerify,
     handleDictionaryInjectionHandled, setSelectedText, clearExcerptSource,
-    persistedState: { selectedText, excerptSource, ...(sourceFound && { sourceFound }) }
+    persistedState: { selectedText, excerptSource: selectedSource, ...(sourceFound && { sourceFound }) }
   };
 };
