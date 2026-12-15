@@ -26,6 +26,7 @@ Keep a Branch destination’s editable draft through a failed opening and give a
 | Keep `branchEdit` on the rolling destination envelope. Require interprocess exclusion for primary settlement. | A stale last check cannot stop a suspended owner from resuming a write. Prove the adapter with two processes before enabling settlement. |
 | Keep the accepted edit in memory when a close cannot prove that a reopened slot still holds the edit or its receipt. | A replaced or deleted checkpoint leaves no durable copy even when the in-memory revision appears clean. |
 | Use a stable per-slot lock through a pinned Node-API adapter. Fall back to copy-only recovery where unsupported. | A paused process must remain excluded during publication. The SQLite test lost exclusion after an unrelated descriptor closed. |
+| Recover an interrupted first publication only under the recorded ownership protocol. Preserve undecodable and partial checkpoints. | The current checkpoint and a temporary name can point to the same file after an interruption. Ambiguous observations remain copy-only. |
 
 ## Progress
 

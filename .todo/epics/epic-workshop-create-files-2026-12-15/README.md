@@ -32,6 +32,7 @@ In a two-process test, a replacement directory arrived between creation and the 
 | Record invalid creates as closed drops at reply commit. Resolve later conflicts on the existing card. | Preserve retry counts and keep a durable outcome for an authorized operation. |
 | On a trusted local disk, publish the private stage with an exclusive hard link and then remove the private name. Require a verified no-replace primitive on each supported provider. | The desktop disk provider can overwrite a competing file between the existence check and rename. On Linux, 125 two-worker races produced one complete winner and one refusal each. |
 | Verify absent paths against the catalog matcher without creating a probe file. Treat ambiguous Unicode wildcard matches as incomplete. | The Linux VS Code matcher and ordinary character matching differ for some non-ASCII single-character names. |
+| Reserve a private regular file before moving an unchanged creation to Trash. Keep a verified holding folder discoverable if another file arrives and rollback no longer has a free name. | A competing directory must stay put. A later writer’s file must survive even if a second writer takes the original name. |
 
 ## Progress
 
