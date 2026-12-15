@@ -93,6 +93,28 @@ describe('numbered resource.read evidence', () => {
     expect(hintsIn(next)).toEqual([]);
   });
 
+  it.each([
+    { names: ['manuscript/book-1/part-1/Drafts/Chapter One - The White Rabbit, the Duchess, the Mad Hatter and the Queen of Hearts.md', 'b.md'], free: 6_920 },
+    { names: Array.from({ length: 6 }, (_, i) => `Drafts/chapter-${i}.md`), free: 7_380 }
+  ])('measures all hints and the actual solo read before offering a retry with $free tokens', async ({ names, free }) => {
+    const { capability } = aliceCapability(names.map(name => manuscript(name, 'a'.repeat(12_000))));
+    for (const room of [free, free + 1_000]) {
+      const result = await capability.fulfill(numbered(names), windowWith(room));
+      const hints = hintsIn(result).map(decodeHint);
+      const left = room - workshopReadEvidenceTokens(result);
+      for (const hint of hints) {
+        const next = await capability.fulfill(hint, windowWith(left));
+        expect(next.metadata).toMatchObject({ startLine: 1, endLine: 1, bytes: 12_002 });
+        expect(workshopReadEvidenceTokens(next)).toBeLessThanOrEqual(Math.floor(left / 2));
+      }
+      if (room > free) {
+        expect(hints).toHaveLength(names.length);
+      } else {
+        expect(hints.length).toBeLessThan(names.length);
+      }
+    }
+  });
+
   it('offers the same line only with fewer files when its numbered size fits alone', async () => {
     const files = Array.from({ length: 5 }, (_, i) => manuscript(i + '.md', 'A'.repeat(readBytes - (i ? 2 : 1))));
     const { capability } = aliceCapability(files);

@@ -38,6 +38,7 @@ import {
 import {
   prepareWorkshopResourceFiles,
   WorkshopResourceFaultedFile,
+  WorkshopResourcePreparedFile,
   WorkshopResourceFileSource
 } from './WorkshopResourceReadFiles';
 import {
@@ -68,12 +69,10 @@ export interface WorkshopResourceReadOutcome {
   readonly sources?: readonly CapabilityDeliveredSource[];
 }
 
-/**
- * What a one-path read costs beyond its text, in tokens: its header and its
- * metadata. An estimate for one question only, whether a long line would fit
- * a read of its file alone; a wrong guess costs a call, never progress.
- */
-const SOLO_READ_OVERHEAD_TOKENS = 256;
+interface PlannedRead {
+  readonly rendered: WorkshopResourceRenderedRead;
+  readonly plan: WorkshopResourceReadPlan;
+}
 
 const count = (value: number): string => value.toLocaleString('en-US');
 const files = (named: number): string => `${named} ${named === 1 ? 'file' : 'files'}`;
@@ -97,28 +96,17 @@ export class WorkshopResourceReadOperation {
     }
     const readable = prepared.some(file => file.kind === 'ready');
     const minimum = workshopResourceReadMinimumBytes(prepared, budgets.readMinimumBytes);
-    const limit = this.readLimit(single ? budgets.readBytes : budgets.readBytesMulti, window);
+    const half = window ? Math.floor(window.freeInputTokens / 2) : undefined;
+    const limit = this.readLimit(single ? budgets.readBytes : budgets.readBytesMulti, half);
     if (readable && limit.bytes < minimum) {
       return { result: this.tooSmall(request, limit, minimum) };
     }
 
-    const renderedOf = new Map<WorkshopCapabilityResult, { rendered: WorkshopResourceRenderedRead; plan: WorkshopResourceReadPlan }>();
-    const render = (size: number): WorkshopMeasuredRead => {
-      // Below the first guess, only the window limits a read.
-      const readLimit: WorkshopResourceReadLimit = size === limit.bytes ? limit : { bytes: size, by: 'context-window' };
-      const plan = planWorkshopResourceRead(prepared, readLimit);
-      const rendered = this.render(request, plan, window);
-      renderedOf.set(rendered.result, { rendered, plan });
-      return { size, outcome: rendered.result, tokens: window ? workshopReadEvidenceTokens(rendered.result) : 0 };
-    };
-    const half = window ? Math.floor(window.freeInputTokens / 2) : undefined;
-    const fitted: WorkshopReadWindowFit = half === undefined || !readable
-      ? { fit: render(limit.bytes), renders: 1 }
-      : fitWorkshopReadToWindow(render, limit.bytes, half, minimum);
+    const fitted = this.fit(prepared, limit, half, minimum, plan => this.render(request, plan, window));
     if (!fitted.fit) {
       return { result: this.windowTooSmall(request, minimum, half!, fitted.minimum) };
     }
-    const { rendered, plan } = renderedOf.get(fitted.fit.outcome)!;
+    const { rendered, plan } = fitted.fit.outcome;
     const { tokens } = fitted.fit;
     stageDelivery(() => {
       this.turnBytes += plan.deliveredBytes;
@@ -132,14 +120,32 @@ export class WorkshopResourceReadOperation {
   }
 
   /** The tightest of the read's own bound and, by the window: half of it, or what is left of the turn's total. */
-  private readLimit(bound: number, window: CapabilityContextWindow | undefined): WorkshopResourceReadLimit {
-    if (window) {
+  private readLimit(bound: number, halfTokens: number | undefined): WorkshopResourceReadLimit {
+    if (halfTokens !== undefined) {
       // A first guess, at the estimate's bytes per token; the rendered read is measured after.
-      const half = Math.floor(window.freeInputTokens / 2) * PROMPT_BUDGETS.inferenceContext.bytesPerToken;
+      const half = halfTokens * PROMPT_BUDGETS.inferenceContext.bytesPerToken;
       return half < bound ? { bytes: half, by: 'context-window' } : { bytes: bound, by: 'read-budget' };
     }
     const left = Math.max(0, PROMPT_BUDGETS.workshopResource.readBytesMulti - this.turnBytes);
     return left < bound ? { bytes: left, by: 'per-turn-total' } : { bytes: bound, by: 'read-budget' };
+  }
+
+  /** Use the same whole-line packing and measured fit for delivery and for previewing a retry. */
+  private fit(
+    prepared: readonly WorkshopResourcePreparedFile[],
+    limit: WorkshopResourceReadLimit,
+    half: number | undefined,
+    minimum: number,
+    render: (plan: WorkshopResourceReadPlan) => WorkshopResourceRenderedRead
+  ): WorkshopReadWindowFit<PlannedRead> {
+    const measure = (size: number): WorkshopMeasuredRead<PlannedRead> => {
+      const plan = planWorkshopResourceRead(prepared, size === limit.bytes ? limit : { bytes: size, by: 'context-window' });
+      const rendered = render(plan);
+      return { size, outcome: { rendered, plan }, tokens: half === undefined ? 0 : workshopReadEvidenceTokens(rendered.result) };
+    };
+    return half === undefined || !prepared.some(file => file.kind === 'ready')
+      ? { fit: measure(limit.bytes), renders: 1 }
+      : fitWorkshopReadToWindow(measure, limit.bytes, half, minimum);
   }
 
   private render(
@@ -148,35 +154,46 @@ export class WorkshopResourceReadOperation {
     window: CapabilityContextWindow | undefined
   ): WorkshopResourceRenderedRead {
     const options = { requestedEndLine: request.endLine, limitNote: this.limitNote(plan), lineNumbers: request.lineNumbers };
-    const provisional = renderWorkshopResourceRead(plan, { ...options, fitsAlone: () => false });
-    // A one-path read never hints its own first line; the renderer holds that too.
-    if (plan.files.length === 1 || !plan.files.some(file => file.kind === 'line-too-long')) {
-      return provisional;
-    }
-    // What this read costs is known only once it is written, so it is written twice.
-    return renderWorkshopResourceRead(plan, { ...options, fitsAlone: this.soloRoom(plan, provisional.result, window) });
-  }
-
-  /**
-   * Whether a line would fit a later read of its file alone, once this
-   * read's evidence is in the window (D2a): within half the room left, or,
-   * with no window, within what is left of the turn's total.
-   */
-  private soloRoom(
-    plan: WorkshopResourceReadPlan,
-    result: WorkshopCapabilityResult,
-    window: CapabilityContextWindow | undefined
-  ): (file: WorkshopResourceLongLineFile) => boolean {
     if (!window) {
       const left = PROMPT_BUDGETS.workshopResource.readBytesMulti - this.turnBytes - plan.deliveredBytes;
-      return (file) => file.lineBytes <= left;
+      return renderWorkshopResourceRead(plan, { ...options, fitsAlone: file => file.lineBytes <= left });
     }
-    const halfAfter = Math.floor(Math.max(0, window.freeInputTokens - workshopReadEvidenceTokens(result)) / 2);
-    return (file) => {
-      const line = (file.file.lineNumbers ? `${file.line}\t` : '') + file.file.lines[file.line - 1];
-      const lineTokens = workshopReadEvidenceTokens({ capability: 'resource.read', status: 'success', requestSummary: '', content: line });
-      return lineTokens + SOLO_READ_OVERHEAD_TOKENS <= halfAfter;
-    };
+    // Start with every possible retry. Each removal changes the cost of the
+    // evidence and may add a skip hint. Recheck survivors against the final
+    // message. Each extra pass drops at least one file (at most ten).
+    const retries = new Set(plan.files.filter((file): file is WorkshopResourceLongLineFile =>
+      plan.files.length > 1 && file.kind === 'line-too-long' && file.lineBytes <= PROMPT_BUDGETS.workshopResource.readBytes));
+    const render = () => renderWorkshopResourceRead(plan, { ...options, fitsAlone: file => retries.has(file) });
+    let rendered = render();
+    while (retries.size) {
+      const halfLeft = Math.floor(Math.max(0, window.freeInputTokens - workshopReadEvidenceTokens(rendered.result)) / 2);
+      const before = retries.size;
+      for (const retry of retries) {
+        if (!this.fitsAlone(retry, halfLeft)) {
+          retries.delete(retry);
+        }
+      }
+      if (retries.size === before) {
+        break;
+      }
+      rendered = render();
+    }
+    return rendered;
+  }
+
+  /** Reuse the prepared file. A multi-file read and its one-path hint both select the default line window. */
+  private fitsAlone(retry: WorkshopResourceLongLineFile, half: number): boolean {
+    const budgets = PROMPT_BUDGETS.workshopResource;
+    const limit = this.readLimit(budgets.readBytes, half);
+    const minimum = workshopResourceReadMinimumBytes([retry.file], budgets.readMinimumBytes);
+    if (limit.bytes < Math.max(minimum, retry.lineBytes)) {
+      return false;
+    }
+    const fitted = this.fit([retry.file], limit, half, minimum, plan =>
+      renderWorkshopResourceRead(plan, {
+        lineNumbers: retry.file.lineNumbers, limitNote: this.limitNote(plan), fitsAlone: () => false
+      }));
+    return fitted.fit?.outcome.plan.files[0].kind === 'read';
   }
 
   private limitNote(plan: WorkshopResourceReadPlan): string | undefined {
@@ -241,7 +258,7 @@ export class WorkshopResourceReadOperation {
     request: ResourceReadRequest,
     minimum: number,
     half: number,
-    measured: WorkshopMeasuredRead | undefined
+    measured: WorkshopMeasuredRead<PlannedRead> | undefined
   ): WorkshopCapabilityResult {
     const named = request.files.length;
     return this.ports.rejected(
