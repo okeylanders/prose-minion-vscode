@@ -1,6 +1,6 @@
 # D · Persona reads and search
 
-**2.20 · Medium · Numbered reads in review** · `epic/workshop-reads-search` → `release/v2.20.0`
+**2.20 · Medium · Search sections next** · `epic/workshop-reads-search` → `release/v2.20.0`
 
 A persona needs the next match, the exact line number and control over which statistics or examples use the room’s remaining space.
 
@@ -33,7 +33,7 @@ A persona needs the next match, the exact line number and control over which sta
 - [#470](https://github.com/okeylanders/prose-minion-vscode/pull/470) · Slice 01 merged into `epic/workshop-reads-search` at [`4673477ae`](https://github.com/okeylanders/prose-minion-vscode/commit/4673477aedba1aeb4c363892d1e33430ca80dab3).
 | Escape carriage return and line feed as numeric references in continuations. | A line break can split a call, and XML can change a carriage return on the second read. |
 | Report bytes delivered with numbers separately from source size. | Added line prefixes can make the delivered text longer than the source. |
-- [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 is in review.
+- [#474](https://github.com/okeylanders/prose-minion-vscode/pull/474) · Slice 02 merged into `epic/workshop-reads-search` at [`978a7f0ac`](https://github.com/okeylanders/prose-minion-vscode/commit/978a7f0ac25405ebc6ea51a693c1601dcc9b7aae).
 
 ## Finish
 

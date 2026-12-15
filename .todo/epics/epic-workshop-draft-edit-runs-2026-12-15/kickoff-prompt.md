@@ -14,7 +14,7 @@ Build one `DraftEditRunStarter` through `extension.ts` and `CoreServices`. Share
 
 ## 02 · Writer consent and outcome
 
-One `<prose-minion-draft-edit-run>` per reply for a verified excerpt file or configured key. Default whole file. Offer verified selection lines only when applicable. Intersect requested categories with settings and count exclusions. Refuse none enabled and over-bound Craft Flags. Show approximate cost for both. No Fix or automatic call. Get Okey’s design approval before implementing the card.
+One `<prose-minion-draft-edit-run>` per reply for a verified excerpt file or configured key. Default whole file. Offer verified selection lines only when applicable. Intersect requested categories with settings and count exclusions. Refuse none enabled and over-bound Craft Flags. Show approximate cost for both. No Fix or automatic call. Okey approved both run cards in the design review.
 
 Run once per card through shared admission. Stop cancels. Started work survives tab close and room replacement, with no receipt leaking into a new room. Preserve the other pass’s flags and flags outside the selection. Persist the optional exact card and outcome counts, derive running on the host. Export one event. On the writer’s next message to that persona deliver the pass, file, counts and `problems.read` hint once. No flag text or automatic reply. Include typed `draftEditRun` outcomes, grammar, sync tests and both commit paths.
 
