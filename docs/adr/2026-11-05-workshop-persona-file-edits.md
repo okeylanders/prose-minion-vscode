@@ -247,8 +247,12 @@ A frame's operations must all be fresh.
 **Resource quotes (2026-12-14).** Staging prefers a literal match in the
 live text. If absent, it can undo one layer of the resource reader's
 `&amp;`, `&lt;` and `&gt;` escaping when the decoded quote occurs exactly
-once. It decodes the same entities in that replacement. The card, saved
-session and Apply use this one pair. Apply always requires an exact match.
+once. In the replacement, each escape must match an occurrence in the
+quote by spelling and at least one adjacent word with its exact spacing.
+Two matching neighbors outrank one. Each occurrence must be the other's
+unique best match. New and ambiguous escapes stay literal, even when the
+quote contains that entity type. The card, saved session and Apply use
+this one pair. Apply always requires an exact match.
 
 **The card's before and after for a rewrite** come from the host on request
 (D9). The host returns them only while the baseline holds; otherwise the card

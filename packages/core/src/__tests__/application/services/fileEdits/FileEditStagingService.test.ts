@@ -49,6 +49,53 @@ describe('FileEditStagingService', () => {
     expect(fromBuffer).toMatchObject({ baseline: { sha256: sha('Alice is bold.') } });
   });
 
+  it.each([
+    ['new literal first', 'Write &amp; here. Tea &amp; cake', 'Write &amp; here. Tea & cake'],
+    ['new literal last', 'Tea &amp; cake. Write &amp; here.', 'Tea & cake. Write &amp; here.'],
+    ['two neighbors beat one', 'Tea &amp; pie or Tea &amp; cake', 'Tea &amp; pie or Tea & cake'],
+    ['one neighbor changed', 'Tea &amp; pie. Write &amp; here.', 'Tea & pie. Write &amp; here.'],
+    ['both neighbors changed', 'Write &amp; here.', 'Write &amp; here.'],
+    ['two identical contexts', 'Tea &amp; cake, Tea &amp; cake', 'Tea &amp; cake, Tea &amp; cake'],
+    ['competing neighbors', 'Tea &amp; pie or milk &amp; cake', 'Tea &amp; pie or milk &amp; cake']
+  ])('decodes only copied escapes in a replacement: %s', async (_case, proposed, expected) => {
+    const fakes = hostFakes({ candidates: [candidate('characters', 'characters/alice.md')], files: { [NOTE]: 'Tea & cake' } });
+    const result = await staging(fakes).stage(resource('characters', 'characters/alice.md'), {
+      operations: [{ op: 'replace', find: 'Tea &amp; cake', with: proposed }]
+    });
+    expect(result).toMatchObject({ operations: [{ op: 'replace', find: 'Tea & cake', with: expected }] });
+  });
+
+  it('matches mixed escapes independently and keeps new entities of each kind', async () => {
+    const text = 'Tea & cake <today> or tea & toast';
+    const fakes = hostFakes({ candidates: [candidate('characters', 'characters/alice.md')], files: { [NOTE]: text } });
+    const find = 'Tea &amp; cake &lt;today&gt; or tea &amp; toast';
+    const result = await staging(fakes).stage(resource('characters', 'characters/alice.md'), {
+      operations: [{ op: 'replace', find, with: `&lt;print&gt; &amp; show: ${find}` }]
+    });
+    expect(result).toMatchObject({ operations: [{ op: 'replace', find: text, with: `&lt;print&gt; &amp; show: ${text}` }] });
+  });
+
+  it('keeps a replacement literal when the quote has two equally good sources', async () => {
+    const text = 'Tea & cake or Tea & pie';
+    const fakes = hostFakes({ candidates: [candidate('characters', 'characters/alice.md')], files: { [NOTE]: text } });
+    const result = await staging(fakes).stage(resource('characters', 'characters/alice.md'), {
+      operations: [{ op: 'replace', find: 'Tea &amp; cake or Tea &amp; pie', with: 'Tea &amp; toast' }]
+    });
+    expect(result).toMatchObject({ operations: [{ op: 'replace', find: text, with: 'Tea &amp; toast' }] });
+  });
+
+  it('keeps unanchored entities literal even at the quote and replacement bounds', async () => {
+    const bounds = PROMPT_BUDGETS.workshopFileEdits;
+    const find = '&lt;'.repeat(bounds.findCharacters / 4);
+    const proposed = '&lt;'.repeat(bounds.replaceWithCharacters / 4);
+    const text = '<'.repeat(find.length / 4);
+    const fakes = hostFakes({ candidates: [candidate('characters', 'characters/alice.md')], files: { [NOTE]: text } });
+    const result = await staging(fakes).stage(resource('characters', 'characters/alice.md'), {
+      operations: [{ op: 'replace', find, with: proposed }]
+    });
+    expect(result).toMatchObject({ operations: [{ op: 'replace', find: text, with: proposed }] });
+  });
+
   it('matches without letter case, as resource.read does', async () => {
     const fakes = hostFakes({ candidates: [candidate('characters', 'characters/Alice.md')], files: { [`${ROOT}/characters/Alice.md`]: 'Alice.' } });
     await expect(staging(fakes).stage(resource('characters', 'characters/alice.md')))

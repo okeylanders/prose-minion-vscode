@@ -36,7 +36,6 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isContextPathGroup } from '@shared/types/context';
 import { findExactlyOnce } from '@/utils/textEdits/findExactlyOnce';
 import type { TextEditOperation } from '@/utils/textEdits/textEditOperations';
-import { decodeXmlCharacterReferences } from '@/utils/xmlCharacterReferences';
 import { isSafeConfiguredResourcePath } from '@/application/services/workshop/WorkshopConfiguredResourceLookup';
 import {
   classOf,
@@ -52,6 +51,7 @@ import {
   type FileEditExcerptPort
 } from './fileEditIdentity';
 import { fileEditLineEndings } from './fileEditLineEndings';
+import { decodeCopiedEntities, decodeResourceQuote } from './fileEditResourceQuotes';
 
 export interface FileEditStagingDependencies {
   readonly candidates: ContextResourceCandidateReader;
@@ -73,8 +73,7 @@ function stageOperation(text: string, operation: TextEditOperation): TextEditOpe
   if (operation.op !== 'replace' || !operation.find.includes('&')) {
     return operation;
   }
-  const transportEntities = /&(?:amp|lt|gt);/g;
-  const find = operation.find.replace(transportEntities, decodeXmlCharacterReferences);
+  const find = decodeResourceQuote(operation.find);
   const inDocument = fileEditLineEndings(text);
   if (
     find === operation.find
@@ -83,10 +82,7 @@ function stageOperation(text: string, operation: TextEditOperation): TextEditOpe
   ) {
     return operation;
   }
-  // A new entity in the replacement may be intentional Markdown.
-  const replacement = operation.with.replace(transportEntities, entity =>
-    operation.find.includes(entity) ? decodeXmlCharacterReferences(entity) : entity);
-  return { op: 'replace', find, with: replacement };
+  return { op: 'replace', find, with: decodeCopiedEntities(operation.find, operation.with) };
 }
 
 export class FileEditStagingService implements FileEditStaging {
