@@ -658,7 +658,8 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   private async mirrorNamedCheckpoint(
-    checkpoint: WorkshopPersistedSessionV2
+    checkpoint: WorkshopPersistedSessionV2,
+    explicitOpenRevision?: string
   ): Promise<void> {
     // Hydration/provider setup may already have awaited. Recheck the named source before replacing the
     // rolling cache, and preserve its original payload rather than a hydrated projection.
@@ -666,7 +667,7 @@ export class WorkshopSessionPersistenceCoordinator {
     if (!latest || !hasSameWorkshopCheckpoint(latest.session, checkpoint)) {
       throw new WorkshopNamedSessionChangedError();
     }
-    await this.store.writeCurrent(cleanRollingCheckpoint(checkpoint));
+    await this.store.writeCurrent(cleanRollingCheckpoint(checkpoint), { explicitOpenRevision });
   }
 
   /** A named commit/load succeeded; failure of its cache copy is independently retryable. */
@@ -1409,11 +1410,13 @@ export class WorkshopSessionPersistenceCoordinator {
     return this.serializeNamedOperation(async () => {
       if (this.pendingBranchEdit()) { throw new Error('Wait for the branch draft to open before replacing this room.'); }
       this.requireWritableSession(sessionId);
+      // Only the writer's Open may replace an unreadable checkpoint, and only the exact original bytes.
+      const explicitOpenRevision = this.currentCheckpointError ? this.store.protectedRevisionForOpen?.() : undefined;
       const persisted = await this.readNamedCheckpoint(sessionId);
       if (!persisted) {
         throw new WorkshopNamedSessionNotFoundError(sessionId);
       }
-      const result = await this.promoteNamedSession(persisted);
+      const result = await this.promoteNamedSession(persisted, explicitOpenRevision);
       await afterLoad?.();
       this.recordHighlightRestoreOpening();
       return result;
@@ -1421,7 +1424,8 @@ export class WorkshopSessionPersistenceCoordinator {
   }
 
   private async promoteNamedSession(
-    persisted: WorkshopPersistedSessionCheckpointDecodeResult
+    persisted: WorkshopPersistedSessionCheckpointDecodeResult,
+    explicitOpenRevision?: string
   ): Promise<WorkshopSessionHydrateResult> {
     const hydration = await this.replaceLiveRoom(async () => {
       if (this.identity.sessionId === persisted.session.sessionId) {
@@ -1435,7 +1439,7 @@ export class WorkshopSessionPersistenceCoordinator {
       }
       const promoted = await this.hydrate(persisted.session, false, persisted);
       this.activeNamedSessionId = persisted.session.sessionId;
-      await this.mirrorNamedCheckpoint(persisted.session);
+      await this.mirrorNamedCheckpoint(persisted.session, explicitOpenRevision);
       this.acceptedNamedCheckpoint = persisted.session;
       this.recoveryCopy.end();
       this.localWorkPending = false;

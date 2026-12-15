@@ -658,16 +658,23 @@ export class WorkshopSessionStore {
     WorkshopPersistedSessionCheckpointDecodeResult | undefined
   > {
     const paths = this.requireAvailability();
-    let revision = 'absent';
+    let firstRead = false;
     const checkpoint = await this.readSessionFileExact(paths.currentPath, this.currentFileName, bytes => {
-      revision = rollingRevision(bytes);
-    });
-    // A thrown read can never supply an overwrite baseline. Later reads cannot lift this protection.
-    if (!this.rollingRevisions.has(paths.currentPath)) {
+      if (this.rollingRevisions.has(paths.currentPath)) { return; }
+      firstRead = true;
+      const revision = rollingRevision(bytes);
       this.rollingRevisions.set(paths.currentPath, revision);
-      if (checkpoint && needsCheckpointRecovery(checkpoint)) { this.protectedRollingRevision = revision; }
-    }
+      // Start protected before decoding. An exception leaves a fingerprint for an explicit Open only.
+      if (bytes) { this.protectedRollingRevision = revision; }
+    });
+    if (firstRead && checkpoint && !needsCheckpointRecovery(checkpoint)) { this.protectedRollingRevision = undefined; }
     return checkpoint;
+  }
+
+  protectedRevisionForOpen(): string | undefined {
+    const paths = this.requireAvailability();
+    return this.rollingRevisions.get(paths.currentPath) === this.protectedRollingRevision
+      ? this.protectedRollingRevision : undefined;
   }
 
   /**
@@ -677,7 +684,7 @@ export class WorkshopSessionStore {
    */
   async writeCurrent(
     session: WorkshopPersistedSessionV2,
-    options: { beforeCommit?: () => Promise<void>; canCommit?: () => boolean } = {}
+    options: { beforeCommit?: () => Promise<void>; canCommit?: () => boolean; explicitOpenRevision?: string } = {}
   ): Promise<void> {
     const paths = this.requireAvailability();
     if (session.branchEdit && session.branchEdit.roomId !== roomIdFromWorkshopFile(this.currentFileName)) {
@@ -690,7 +697,10 @@ export class WorkshopSessionStore {
         const verify = async () => {
           await options.beforeCommit?.();
           const latest = await this.readRollingRevision(paths.currentPath);
-          if (latest !== expected || latest === this.protectedRollingRevision || options.canCommit?.() === false) {
+          const replacingProtected = options.explicitOpenRevision !== undefined;
+          if (latest !== expected || options.canCommit?.() === false ||
+              (replacingProtected && latest !== options.explicitOpenRevision) ||
+              (latest === this.protectedRollingRevision && !replacingProtected)) {
             throw new WorkshopRollingCheckpointConflictError();
           }
         };
@@ -698,6 +708,7 @@ export class WorkshopSessionStore {
           paths, paths.currentPath, this.currentFileName, decoded, expected !== 'absent', verify, local
         );
         this.rollingRevisions.set(paths.currentPath, rollingRevision(written));
+        this.protectedRollingRevision = undefined;
       });
     } catch (error) {
       if (error instanceof WorkshopNamedSessionBusyError) {
