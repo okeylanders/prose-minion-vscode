@@ -92,7 +92,7 @@ function setup() {
     if (price.kind !== 'ready') {
       throw new Error(price.kind);
     }
-    return { planKey: price.planKey, signal: controller.signal, stillAuthorized: () => settings.authorized, dispatched };
+    return { planKey: price.planKey, signal: controller.signal, stillAuthorized: () => settings.authorized, revalidate: jest.fn(async () => true), dispatched };
   };
   return {
     live, settings, quote, events, dispose, documents, proofs, crafts, proofPass, craftPass, proofread,
@@ -182,6 +182,17 @@ describe('a priced flag gesture', () => {
     await expect(s.starter.run(request, approval)).resolves.toEqual({ kind: 'unavailable' });
     expect(s.documents.watch).toHaveBeenCalledTimes(1);
     expect(s.proofPass.proofread).not.toHaveBeenCalled();
+  });
+
+  it.each([proof, craft])('checks file authority again after pricing a $pass run and dispatches nothing when revoked', async request => {
+    const s = setup();
+    const approval = await s.approval(request);
+    approval.revalidate.mockResolvedValueOnce(false);
+    await expect(s.starter.run(request, approval)).resolves.toEqual({ kind: 'withdrawn' });
+    expect(approval.revalidate).toHaveBeenCalledTimes(1);
+    expect(s.dispatched).not.toHaveBeenCalled();
+    expect(s.proofPass.proofread).not.toHaveBeenCalled();
+    expect(s.craftPass.flag).not.toHaveBeenCalled();
   });
 
   it('uses only a unique match across the verified lines and checks again at Run', async () => {

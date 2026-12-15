@@ -126,11 +126,12 @@ export class PricedDraftEditRuns implements DraftEditRunStarter {
     const categories = pass.kind === 'craft' ? pass.categories.filter(id => !wanted || wanted.includes(id)) : undefined;
     const excluded = wanted && categories ? wanted.length - categories.length : 0;
 
-    const decide = (
+    const decide = async (
       quote: DraftEditModelEstimate, words: number, reads: DraftEditRunEstimate['reads'],
       start: (signal: AbortSignal) => Promise<DraftEditRunResult>
-    ): Visit | Promise<Visit> => {
-      if (withdrawn(approval)) {
+    ): Promise<Visit> => {
+      // The catalog or excerpt can change while pricing. Re-authorize before the final synchronous checks.
+      if (withdrawn(approval) || (approval && !await approval.revalidate()) || withdrawn(approval)) {
         return { kind: 'withdrawn' };
       }
       if (quote.usd === undefined || !Number.isFinite(quote.usd) || quote.usd < 0 || !quote.rates) {

@@ -162,7 +162,12 @@ export class WorkshopDraftEditHandler {
         return;
       }
       const result = await starter.run({ ...card, uri: target.uri, selection: target.selection }, {
-        planKey: shown.estimate.planKey, signal, stillAuthorized, dispatched: () => { dispatched = true; }
+        planKey: shown.estimate.planKey, signal, stillAuthorized,
+        revalidate: async () => {
+          const freshTarget = await authorizeDraftEditPress(card, press.scope, this.room.files);
+          return !!freshTarget && freshTarget.uri === target.uri && freshTarget.authorized();
+        },
+        dispatched: () => { dispatched = true; }
       });
       if (result.kind === 'ran') {
         settlement = draftEditReport(result, shown.estimate.excluded);

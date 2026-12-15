@@ -1506,7 +1506,7 @@ export class WorkshopRoomHandler {
     // A persona's run measures what it writes (ADR 2026-11-18 D6); a tool sidecar's does not.
     const contextTally = roomReader ? new WorkshopContextTallyRecorder() : undefined;
     const reports = roomReader && executeOptions?.writerComposed && !directedRun && !widgetArtifact
-      ? pendingDraftEditReports(this.session.readRoomLedger(), guestPersonaId ?? personaId)
+      ? pendingDraftEditReports(this.session.readRoomLedger(), roomReader, personaId)
       : [];
     const threadArtifactFrames = tallyWorkshopThreadFrames(contextTally, {
       // A Selected Text frame reads its lines from its attachment's meta (ADR 2026-11-14 D13).

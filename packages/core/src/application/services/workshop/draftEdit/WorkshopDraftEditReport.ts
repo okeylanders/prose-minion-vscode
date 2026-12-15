@@ -1,5 +1,6 @@
 /** Only fixed words and counts cross from a run to its durable outcome and the requesting persona. */
 import type { WorkshopDraftEditCard, WorkshopDraftEditResult, WorkshopPersonaId, WorkshopTurn } from '@messages';
+import type { WorkshopCapabilityPrincipal } from '@shared/types/workshopCapabilities';
 import type { DraftEditRunResult, DraftEditRunRefusal } from '@/application/services/DraftEditRunStarter';
 import { describeCraftFlagsOutcome } from '@/application/services/draftEdit/craftFlagsSummary';
 import { describeDraftEditOutcome } from '@/application/services/draftEdit/draftEditSummary';
@@ -75,10 +76,14 @@ export function draftEditEvent(card: WorkshopDraftEditCard): string {
   return `${name} on ${label} · ${parts.join(' · ')}.`;
 }
 
-export function pendingDraftEditReports(ledger: readonly WorkshopTurn[], personaId: WorkshopPersonaId) {
+export function pendingDraftEditReports(
+  ledger: readonly WorkshopTurn[], reader: WorkshopCapabilityPrincipal, host: WorkshopPersonaId
+) {
+  const participant = reader.kind === 'host' ? 'host' : 'guest';
+  const personaId = reader.kind === 'host' ? host : reader.personaId;
   return ledger.flatMap(turn => {
     const card = turn.draftEditRun;
-    return turn.personaId === personaId && card?.claim?.result && !card.claim.result.deliveredWith
+    return turn.participant === participant && turn.personaId === personaId && card?.claim?.result && !card.claim.result.deliveredWith
       ? [{ turnId: turn.id, claimId: card.claim.id, line: `${draftEditEvent(card)} Use problems.read to inspect current flags.` }]
       : [];
   });
