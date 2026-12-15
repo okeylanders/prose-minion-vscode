@@ -10,6 +10,8 @@ import { ContextPathGroup } from '../context';
 export interface AssistantExcerptSource {
   readonly uri: string;
   readonly displayPath: string;
+  /** The file picker read a whole saved file. Editing the excerpt invalidates that provenance. */
+  readonly wholeFile?: true;
   readonly startLine?: number;
   readonly endLine?: number;
   /** False when the file range is known but excerpt offsets cannot identify sentence lines. */

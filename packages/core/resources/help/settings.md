@@ -124,7 +124,7 @@
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| proseMinion.reports.saveAutomatically | boolean | true | Save a copy of completed Assistant and Workshop analyses of a file or selection. In a single-folder workspace, reports can travel with the project through Git. With no folder or several folders, they last for this window only. |
+| proseMinion.reports.saveAutomatically | boolean | true | Save a copy of completed Assistant and Workshop analyses of a file or selection. Turn this off in User settings to disable automatic copies in every project, or in Workspace settings for this project. In a single-folder workspace, reports can travel with the project through Git. With no folder or several folders, they last for this window only. |
 
 ## Setting ui show token widget
 

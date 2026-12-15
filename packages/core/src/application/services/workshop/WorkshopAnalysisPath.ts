@@ -1,4 +1,4 @@
-import type { ConfiguredResourceRef } from '@messages';
+import type { ConfiguredResourceRef, WorkshopToolId } from '@messages';
 import type { ProjectScopeFiles } from '@/application/services/projectScopes/ProjectScopeFiles';
 import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import { isContextPathGroup } from '@shared/types/context';
@@ -6,14 +6,14 @@ import { assistantSourceDisplayPath } from '@/utils/assistantSourceDisplayPath';
 import { isSafeConfiguredResourcePath } from '@/utils/configuredResourcePath';
 import { countWords } from '@/utils/textUtils';
 
-export type WorkshopScansionFiles = Pick<ProjectScopeFiles, 'resolve'>;
+export type WorkshopAnalysisFiles = Pick<ProjectScopeFiles, 'resolve'>;
 
-type ScansionFileRead =
-  | { kind: 'file'; text: string; file: ConfiguredResourceRef; displayPath: string }
+type AnalysisFileRead =
+  | { kind: 'file'; text: string; file: ConfiguredResourceRef; displayPath: string; absolutePath?: string }
   | { kind: 'refused'; reason: 'invalid-path' | 'unavailable-file' | 'ambiguous-file' | 'oversized-input' };
 
-/** Only one configured file in its authorized group may supply a whole-file Scansion origin. */
-export async function readWorkshopScansionPath(path: ConfiguredResourceRef, files?: WorkshopScansionFiles): Promise<ScansionFileRead> {
+/** One whole configured file per analysis. The host path stays outside prompt inputs. */
+export async function readWorkshopAnalysisPath(toolId: WorkshopToolId, path: ConfiguredResourceRef, files?: WorkshopAnalysisFiles): Promise<AnalysisFileRead> {
   if (!path || !isContextPathGroup(path.group) || typeof path.path !== 'string'
     || path.path.length > PROMPT_BUDGETS.workshopResource.pathCharacters || !isSafeConfiguredResourcePath(path.path)) {
     return { kind: 'refused', reason: 'invalid-path' };
@@ -21,7 +21,8 @@ export async function readWorkshopScansionPath(path: ConfiguredResourceRef, file
   if (!files) {
     return { kind: 'refused', reason: 'unavailable-file' };
   }
-  const fileBytes = PROMPT_BUDGETS.workshopMeasure.cadenceBytes;
+  const scansion = toolId === 'scansion';
+  const fileBytes = scansion ? PROMPT_BUDGETS.workshopMeasure.cadenceBytes : PROMPT_BUDGETS.fileExcerpt.bytes;
   try {
     const read = await files.resolve([{ kind: 'file', file: path }], { editor: undefined }, { scopes: 1, files: 1, fileBytes });
     if (read.kind === 'refused') {
@@ -38,11 +39,11 @@ export async function readWorkshopScansionPath(path: ConfiguredResourceRef, file
       return { kind: 'refused', reason: 'unavailable-file' };
     }
     const bounds = PROMPT_BUDGETS.personaExcerpt;
-    const maxWords = Math.min(bounds.words, PROMPT_BUDGETS.cadence.scansion.passageWords);
+    const maxWords = scansion ? Math.min(bounds.words, PROMPT_BUDGETS.cadence.scansion.passageWords) : bounds.words;
     if (Buffer.byteLength(file.text, 'utf8') > fileBytes || file.text.length > bounds.characters || countWords(file.text) > maxWords) {
       return { kind: 'refused', reason: 'oversized-input' };
     }
-    return { kind: 'file', text: file.text, file: { ...path }, displayPath };
+    return { kind: 'file', text: file.text, file: { ...path }, displayPath, absolutePath: file.absolutePath };
   } catch {
     return { kind: 'refused', reason: 'unavailable-file' };
   }

@@ -1,3 +1,4 @@
+import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
 import {
   createWorkshopCapabilityInstruction,
   WorkshopCapabilityXmlCodec
@@ -88,8 +89,15 @@ describe('WorkshopCapabilityXmlCodec', () => {
     });
   });
 
+  it.each(WORKSHOP_TOOL_CATALOG)('accepts one configured file for $id', ({ id }) => {
+    const call = analysisCall(`<toolId>${id}</toolId><path group="chapters">Alice.md</path><contextMode>omit</contextMode>`);
+    expect(codec.inspect(call)).toMatchObject({ kind: 'request', request: {
+      toolId: id, excerpt: { mode: 'inherit' }, path: { group: 'chapters', path: 'Alice.md' }
+    } });
+  });
+
   it.each([
-    ['wrong tool', '<toolId>prose</toolId><path group="chapters">Alice.md</path>', 'unexpected-field'],
+    ['unknown tool', '<toolId>unavailable</toolId><path group="chapters">Alice.md</path>', 'unknown-tool-id'],
     ['explicit excerpt', '<toolId>scansion</toolId><excerptMode>inherit</excerptMode><path group="chapters">Alice.md</path>', 'unexpected-field'],
     ['supplied excerpt', '<toolId>scansion</toolId><excerptText>Alice spoke.</excerptText><path group="chapters">Alice.md</path>', 'unexpected-field'],
     ['second file', '<toolId>scansion</toolId><path group="chapters">A.md</path><path group="chapters">B.md</path>', 'duplicate-field'],

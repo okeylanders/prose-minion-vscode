@@ -1,0 +1,196 @@
+/** Window service for the Assistant, Workshop and the writer's file browser (ADR 2026-12-15 D1–D5). */
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { AssistantExcerptSource, WorkshopExcerpt, WorkshopToolId } from '@messages';
+import type { WorkshopAnalysisInputMode } from '@shared/types/workshopCapabilities';
+import type { AnalysisResult } from '@/domain/models/AnalysisResult';
+import { FileType, type Platform } from '@/platform';
+import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
+import { checkReportRoot } from '@/infrastructure/storage/SavedReportFiles';
+import type { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import { hostFileIdentity } from '@/infrastructure/context/ContextGroupFiles';
+import { inspectWorkspaceResource } from '@/infrastructure/context/inspectWorkspaceResource';
+import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
+import { type SavedReportStore, type SavedReportAddress, type ReportSave } from '@/infrastructure/storage/SavedReportStore';
+import type { SavedReportDraft } from '@/infrastructure/storage/SavedReportCodec';
+import { reportStanding, verifyReportText, type ReportProvenance } from './SavedReportProvenance';
+
+type ReportPorts = Pick<Platform, 'workspace' | 'fileSystem' | 'editor' | 'settings' | 'shell'>;
+type Origin = SavedReportDraft['origin'];
+export interface ReportCapture {
+  readonly address: SavedReportAddress;
+  readonly provenance: ReportProvenance;
+  readonly toolId: WorkshopToolId;
+  readonly origin: Origin;
+}
+
+interface Source {
+  readonly uri: string;
+  readonly startLine?: number;
+  readonly endLine?: number;
+}
+
+/** Reject aliases such as a URL fragment or a non-file scheme before touching a file. */
+function sourcePath(uri: string): string | undefined {
+  // URL normalisation would erase a raw or escaped parent segment.
+  if (!uri.startsWith('file:///') || /[\\?#\u0000-\u0020]|%(?:00|2f|5c)/i.test(uri)
+    || uri.slice(8).split('/').some(part => !part || /^(?:\.|%2e){1,2}$/i.test(part))) { return undefined; }
+  const url = new URL(uri);
+  return url.protocol === 'file:' && !url.host && !url.search && !url.hash
+    ? fileURLToPath(url) : undefined;
+}
+
+export class SavedReports {
+  constructor(
+    private readonly store: SavedReportStore,
+    private readonly ports: ReportPorts,
+    private readonly openText: (uri: string) => string | undefined
+  ) {}
+
+  private enabled(): boolean {
+    const { settings } = this.ports;
+    const key = 'reports.saveAutomatically';
+    const user = settings.getUserValue?.<boolean>('proseMinion', key);
+    return (user === undefined || user === true) && settings.get<boolean>('proseMinion', key, true) === true;
+  }
+
+  private async savedText(file: string): Promise<string | undefined> {
+    const { workspace, editor, fileSystem } = this.ports;
+    const folders = workspace.workspaceFolders();
+    const folder = folders.find(item => !item.nonLocal && isPathWithinRoot(item.path, file));
+    const active = editor.currentSelection();
+    if (!folder && (folders.length || !active || hostFileIdentity(active.fsPath) !== hostFileIdentity(file))) { return undefined; }
+    const root = folder?.path ?? path.dirname(file);
+    await checkReportRoot(fileSystem, root);
+    const inspected = await inspectWorkspaceResource(fileSystem, root, file);
+    const max = PROMPT_BUDGETS.fileExcerpt.bytes;
+    if (inspected.kind !== 'ok' || inspected.fileType !== FileType.File || !Number.isSafeInteger(inspected.sizeBytes)
+      || inspected.sizeBytes < 0 || inspected.sizeBytes > max) { return undefined; }
+    const bytes = await (fileSystem.readFileBounded?.(file, max) ?? fileSystem.readFile(file));
+    return bytes !== 'too-large' && bytes.byteLength === inspected.sizeBytes ? new TextDecoder('utf-8', { fatal: true }).decode(bytes) : undefined;
+  }
+
+  private async capture(
+    toolId: WorkshopToolId, origin: Origin, source: Source, text: string, mode: 'auto' | 'file' | 'selection',
+    savedFile = false
+  ): Promise<ReportCapture | undefined> {
+    try {
+      if (!this.enabled()) { return undefined; }
+      const absolute = sourcePath(source.uri);
+      if (!absolute) { return undefined; }
+      const address = this.store.address(absolute);
+      if (!address) { return undefined; }
+      const live = savedFile ? undefined : this.openText(source.uri);
+      const disk = await this.savedText(absolute);
+      if (disk === undefined || !this.store.current(address)) { return undefined; }
+      const provenance = verifyReportText(live ?? disk, text, source, mode);
+      return provenance && { address, toolId, origin, provenance };
+    } catch { return undefined; }
+  }
+
+  async assistant(
+    toolId: WorkshopToolId, source: Omit<AssistantExcerptSource, 'uri'> & { uri?: string } | undefined, text: string,
+    measured?: ReturnType<CadenceSnapshots['reportSource']>
+  ) {
+    if (measured) {
+      return this.capture(toolId, 'assistant', measured, text, measured.choice === 'selection' ? 'selection' : 'file');
+    }
+    if (!source?.uri || source.lineLayoutVerified === false) { return undefined; }
+    const { uri, startLine, endLine, wholeFile } = source;
+    return this.capture(toolId, 'assistant', { uri, startLine, endLine }, text, wholeFile ? 'file' : 'auto', wholeFile);
+  }
+
+  async workshop(toolId: WorkshopToolId, text: string, mode: WorkshopAnalysisInputMode, excerpt?: WorkshopExcerpt, configured?: { absolutePath?: string }) {
+    if (mode !== 'inherit') { return undefined; }
+    if (configured) {
+      if (!this.enabled() || !configured.absolutePath) { return undefined; }
+      // ProjectScopeFiles already verified and read the configured file. Keep that exact input.
+      const address = this.store.address(configured.absolutePath);
+      const provenance = verifyReportText(text, text, {});
+      return address && provenance ? { address, toolId, origin: 'workshop' as const, provenance } : undefined;
+    }
+    if (!excerpt || excerpt.truncation || excerpt.text !== text || excerpt.source.kind === 'manual') { return undefined; }
+    const { source } = excerpt;
+    const selection = source.kind === 'editor-selection';
+    return this.capture(toolId, 'workshop', {
+      uri: source.sourceUri, ...(selection && { startLine: source.startLine, endLine: source.endLine })
+    }, text, selection ? 'selection' : 'file', !selection);
+  }
+
+  /** Only an adopted result calls this. Queue synchronously so shutdown can drain the accepted write. */
+  async completed(capture: ReportCapture | undefined, result: AnalysisResult): Promise<ReportSave | undefined> {
+    if (!capture || !result.model || result.replySource !== 'provider' || result.hostRefusal
+      || (result.finishReason !== undefined && result.finishReason !== 'stop') || !result.content.trim()) { return undefined; }
+    const { origin, toolId, address, provenance } = capture;
+    const usage = result.usage?.isEstimate ? undefined : result.usage;
+    const counts = usage && {
+      promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, totalTokens: usage.totalTokens,
+      ...(usage.requestCount !== undefined && { requestCount: usage.requestCount }),
+      ...(usage.cachedTokens !== undefined && { cachedTokens: usage.cachedTokens }),
+      ...(usage.cacheWriteTokens !== undefined && { cacheWriteTokens: usage.cacheWriteTokens })
+    };
+    const costsKnown = !result.inferenceCalls?.length || (
+      result.inferenceCalls.length >= (usage?.requestCount ?? 1)
+      && result.inferenceCalls.every(call => call.billedCostUsd !== undefined && Number.isFinite(call.billedCostUsd)
+        && call.billedCostUsd >= 0)
+    );
+    let outcome: ReportSave;
+    try {
+      outcome = await this.store.save(address, {
+        toolId, origin, ...provenance, createdAt: result.timestamp.toISOString(),
+        model: { requestedModelId: result.model.requestedModelId, servedModelIds: [...result.model.servedModelIds] },
+        markdown: result.content,
+        ...(counts && { usage: counts }),
+        ...(costsKnown && usage?.costUsd !== undefined && { costUsd: usage.costUsd })
+      }, () => origin === 'batch' || this.enabled());
+    } catch { outcome = { kind: 'failed' }; }
+    if (origin !== 'batch') {
+      if (outcome.kind === 'failed') {
+        void this.ports.shell.showWarningMessage('Couldn’t save this report. The result is still available.').catch(() => undefined);
+      } else if (outcome.kind === 'session') {
+        void this.ports.shell.showInformationMessage('Saved reports · Session only. Closing this window clears these reports.').catch(() => undefined);
+      }
+    }
+    return outcome;
+  }
+
+  /** Callers must first resolve the source on the host. Never accept an absolute path from a view or persona. */
+  async list(file: string, allVersions = false) {
+    const address = this.store.address(file);
+    if (!address) { return undefined; }
+    const listing = await this.store.list(address);
+    if (!listing) { return undefined; }
+    const standing = reportStanding(await this.savedText(file).catch(() => undefined));
+    if (!this.store.current(address)) { return undefined; }
+    const seen = new Set<WorkshopToolId>();
+    const entries = listing.entries.filter(row => {
+      if (!allVersions && seen.has(row.toolId)) { return false; }
+      seen.add(row.toolId);
+      return true;
+    }).map(row => ({ ...row, standing: standing(row) }));
+    return { entries, total: listing.entries.length, unreadable: listing.unreadable,
+      recoveryNeeded: listing.recoveryNeeded, durability: address.kind };
+  }
+
+  async open(file: string, id: string) {
+    const address = this.store.address(file);
+    if (!address) { return undefined; }
+    const read = await this.store.get(address, id);
+    if (!read) { return undefined; }
+    const standing = reportStanding(await this.savedText(file).catch(() => undefined));
+    return this.store.current(address) ? { ...read, standing: standing(read.report) } : undefined;
+  }
+
+  delete(file: string, id: string, revision: string): Promise<boolean> {
+    const address = this.store.address(file);
+    if (!address) { return Promise.resolve(false); }
+    return this.store.delete(address, id, revision, () => {
+      const active = this.ports.editor.currentSelection();
+      return !!active && hostFileIdentity(active.fsPath) === hostFileIdentity(file);
+    });
+  }
+
+  workspaceChanged(): void { this.store.workspaceChanged(); }
+
+  shutDown(): Promise<void> { return this.store.shutDown(); }
+}

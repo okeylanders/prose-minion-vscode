@@ -1,0 +1,261 @@
+import { gzipSync } from 'node:zlib';
+import { CadenceSnapshots } from '@/application/services/cadence/CadenceSnapshots';
+import { CadenceService } from '@services/measurement/CadenceService';
+import { pathToFileURL } from 'node:url';
+import { MessageType, type WorkshopExcerpt, type WorkshopToolId } from '@messages';
+import type { AssistantToolService } from '@services/analysis/AssistantToolService';
+import { WORKSHOP_TOOL_CATALOG } from '@shared/constants/workshopTools';
+import type { AnalysisResult } from '@/domain/models/AnalysisResult';
+import { AnalysisHandler } from '@/application/handlers/domain/AnalysisHandler';
+import { SavedReports } from '@/application/services/savedReports/SavedReports';
+import { SavedReportStore } from '@/infrastructure/storage/SavedReportStore';
+import { reportDigest } from '@/infrastructure/storage/SavedReportCodec';
+import { SavedReportFileSystem } from '@/__tests__/mocks/SavedReportFileSystem';
+import { createFakeEditorContext, createFakeSettings, createFakeShellService, createFakeWorkspace } from '@/__tests__/mocks/platform';
+
+const path = '/novel/Alice.md';
+const uri = pathToFileURL(path).toString();
+const text = 'Alice read.\r\nThen she paused.';
+const source = { uri, displayPath: 'the label is not an identity', startLine: 1, endLine: 2 };
+const reply: AnalysisResult = {
+  toolName: 'a display name', content: 'A measured pause.', timestamp: new Date('2026-12-15T12:00:00Z'),
+  model: { scope: 'assistant', requestedModelId: 'requested', servedModelIds: ['served'] },
+  replySource: 'provider', usage: { promptTokens: 11, completionTokens: 3, totalTokens: 14, costUsd: 0 }
+};
+const excerpt: WorkshopExcerpt = {
+  source: { kind: 'file', sourceUri: uri, relativePath: 'Alice.md' }, text, version: 1, pinnedAt: 7
+};
+
+function setup(roots = ['/novel'], snapshots?: CadenceSnapshots) {
+  const settings = createFakeSettings();
+  const workspace = createFakeWorkspace({ workspaceFolders: () => roots.map(root => ({ name: 'novel', path: root })) });
+  const fileSystem = new SavedReportFileSystem();
+  const write = (value: string) => { fileSystem.files.set(path, new TextEncoder().encode(value)); };
+  write(text);
+  const editor = createFakeEditorContext({ currentSelection: () => ({
+    fsPath: path, uriString: uri, relativePath: 'Alice.md', isEmpty: true, text: ''
+  }) });
+  const shell = createFakeShellService({
+    showInformationMessage: jest.fn().mockResolvedValue(undefined), showWarningMessage: jest.fn().mockResolvedValue(undefined)
+  });
+  const live = jest.fn<string | undefined, [string]>().mockReturnValue(undefined);
+  const store = new SavedReportStore(fileSystem, workspace, { appendLine: jest.fn() });
+  const reports = new SavedReports(store, { editor, fileSystem, shell, settings, workspace }, live);
+  const send = jest.fn().mockResolvedValue(undefined);
+  const run = jest.fn().mockResolvedValue(reply);
+  const assistant = { addStatusListener: () => () => undefined, analyzeDialogue: run, analyzeProse: run, analyzeWritingTools: run };
+  const handler = new AnalysisHandler(assistant as unknown as AssistantToolService, send, settings, snapshots, reports);
+  const analyze = (id: WorkshopToolId) => {
+    const base = { source: 'webview.analysis.tab' as const, payload: { text, excerptSource: source }, timestamp: 10 };
+    switch (id) {
+      case 'dialogue': return handler.handleAnalyzeDialogue({ ...base, type: MessageType.ANALYZE_DIALOGUE });
+      case 'prose': return handler.handleAnalyzeProse({ ...base, type: MessageType.ANALYZE_PROSE });
+      default: return handler.handleAnalyzeWritingTools({ ...base, type: MessageType.ANALYZE_WRITING_TOOLS, payload: { ...base.payload, focus: id } });
+    }
+  };
+  return { reports, analyze, fileSystem, run, live, settings, shell, send, write, handler };
+}
+
+describe('file report provenance and adoption', () => {
+  it('saves each catalog id once across all three Assistant paths and retains both UI messages', async () => {
+    const { analyze, reports, send } = setup();
+    await Promise.all(WORKSHOP_TOOL_CATALOG.map(tool => analyze(tool.id)));
+    const listing = (await reports.list(path))!;
+    expect(listing.total).toBe(16);
+    expect(listing.entries.map(row => row.toolId).sort()).toEqual(WORKSHOP_TOOL_CATALOG.map(tool => tool.id).sort());
+    expect(listing.entries.every(row => row.origin === 'assistant' && row.standing === 'current')).toBe(true);
+    for (const type of [MessageType.ANALYSIS_RESULT, MessageType.STREAM_COMPLETE]) {
+      expect(send.mock.calls.filter(([message]) => message.type === type)).toHaveLength(16);
+    }
+    const row = (await reports.open(path, listing.entries[0].id))!;
+    expect(row.report).toMatchObject({ model: { requestedModelId: 'requested', servedModelIds: ['served'] },
+      markdown: reply.content, usage: { promptTokens: 11, totalTokens: 14 }, costUsd: 0 });
+  });
+
+  it('runs Scansion by held Cadence id and associates the original occurrence without sending a URI', async () => {
+    const snapshots = new CadenceSnapshots({
+      cadenceFileMetadata: () => undefined,
+      captureCadenceSource: () => ({
+        text: 'Tea.', startUtf16: 5, endUtf16: 9, startLine: 1, endLine: 1, uriString: uri,
+        fileName: 'Alice.md', fileRevision: 'revision', version: 1, dispose: jest.fn(), reveal: jest.fn()
+      })
+    }, new CadenceService(async () => gzipSync('PM-CADENCE\t2\t2\nbush\t1:1:1:SH\ntea\t1:1:0:IY1\n'), () => ({})));
+    const { handler, reports, write, run, send } = setup(['/novel'], snapshots);
+    write('Tea. Tea.');
+    const measured = await snapshots.measure('selection');
+    if (measured.status !== 'measured') { throw new Error('Missing measurement'); }
+    expect(JSON.stringify(measured.snapshot)).not.toContain(uri);
+    await handler.handleCadenceScansionReport({ type: MessageType.CADENCE_SCANSION_REPORT, source: 'webview.analysis.tab',
+      payload: { snapshotId: measured.snapshot.id }, timestamp: 1 });
+    expect(JSON.stringify([send.mock.calls, run.mock.calls])).not.toContain(uri);
+    expect((await reports.list(path))?.entries).toMatchObject([{ toolId: 'scansion', origin: 'assistant',
+      selection: { startLine: 1, endLine: 1, startCharacter: 5, length: 4 } }]);
+    snapshots.dispose();
+  });
+
+  it('preserves the exact dispatch digest across edits and defaults to the latest per tool', async () => {
+    const { reports, run, analyze, write } = setup();
+    run.mockImplementationOnce(async () => { write('Alice closed the book.'); return reply; });
+    await analyze('fresh');
+    const old = (await reports.list(path))!.entries[0];
+    expect(old).toMatchObject({ sha256: reportDigest(text), standing: 'earlier' });
+    write(text);
+    run.mockResolvedValueOnce({ ...reply, timestamp: new Date(reply.timestamp.getTime() + 1000) });
+    await analyze('fresh');
+    const latest = (await reports.list(path))!;
+    expect(latest.total).toBe(2);
+    expect(latest.entries).toHaveLength(1);
+    expect(latest.entries[0].id).not.toBe(old.id);
+    expect((await reports.list(path, true))!.entries[1]).toEqual({ ...old, standing: 'current' });
+    expect(await reports.delete(path, latest.entries[0].id, latest.entries[0].revision)).toBe(true);
+    expect((await reports.list(path))?.entries[0].id).toBe(old.id);
+  });
+
+  it('verifies exact partial lines with CRLF and ignores changes outside the selected span', async () => {
+    const { reports, write } = setup();
+    const selection = 'read.\r\nThen';
+    const captured = await reports.assistant('fresh', source, selection);
+    expect(captured?.provenance.selection).toEqual({ startLine: 1, endLine: 2, startCharacter: 6, length: selection.length });
+    await reports.completed(captured, reply);
+    write('Alice read.\r\nThen the sky cleared.');
+    expect((await reports.list(path))?.entries[0].standing).toBe('current');
+    write('Alice read.\nThen the sky cleared.');
+    expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
+    write('Alice read.\r\nWhen the sky cleared.');
+    expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
+    write('Alice Alice');
+    expect(await reports.assistant('fresh', { ...source, endLine: 1 }, 'Alice')).toBeUndefined();
+  });
+
+  it('verifies live unsaved text but compares it to the saved source on read', async () => {
+    const { reports, live } = setup();
+    live.mockReturnValue('Alice read quickly.');
+    const captured = await reports.assistant('prose', { ...source, endLine: 1 }, 'quickly');
+    await reports.completed(captured, reply);
+    expect((await reports.list(path))?.entries[0].standing).toBe('earlier');
+  });
+
+  it('refuses edited excerpts, aliases and ambiguity in the live editor while preserving a whole-file pick', async () => {
+    const { reports, write, live, fileSystem } = setup();
+    write('Alice read.');
+    const range = { ...source, endLine: 1 };
+    expect(await reports.assistant('fresh', { ...range, lineLayoutVerified: false }, 'Alice')).toBeUndefined();
+    for (const prefix of ['sub/../', 'sub/%2E%2e/', 'sub/%2e./', './', '../novel/', '%2f']) {
+      expect(await reports.assistant('fresh', { ...range, uri: 'file:///novel/' + prefix + 'Alice.md' }, 'Alice')).toBeUndefined();
+    }
+    expect(fileSystem.readFileCalls).toEqual([]);
+    expect((await reports.assistant('fresh', range, 'Alice'))?.provenance.selection).toMatchObject({ startCharacter: 0 });
+    live.mockReturnValue('Alice read. Alice read.');
+    expect(await reports.assistant('fresh', range, 'Alice')).toBeUndefined();
+    live.mockReturnValue('Preface Alice read.');
+    const picker = await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice read.');
+    expect(picker?.provenance).toEqual({ sha256: reportDigest('Alice read.') });
+    expect(await reports.assistant('fresh', { ...range, wholeFile: true }, 'Alice')).toBeUndefined();
+  });
+
+  it('requires a verified file and excludes supplied, manual, modified, prepended and sourceless input', async () => {
+    const { reports, fileSystem } = setup();
+    expect(await reports.assistant('fresh', undefined, text)).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, uri: 'file:///outside.md' }, text)).toBeUndefined();
+    expect(await reports.assistant('fresh', { ...source, uri: 'untitled:Alice' }, text)).toBeUndefined();
+    expect(await reports.workshop('fresh', text, 'replace', excerpt)).toBeUndefined();
+    expect(await reports.workshop('fresh', text, 'prepend', excerpt)).toBeUndefined();
+    expect(await reports.workshop('fresh', text, 'inherit', { ...excerpt, source: { kind: 'manual' } })).toBeUndefined();
+    expect(await reports.workshop('fresh', 'Alice', 'inherit', excerpt)).toBeUndefined();
+    expect(fileSystem.readFileCalls).toEqual([]);
+    expect(await reports.assistant('fresh', source, 'Alice read. Then she paused.')).toBeUndefined();
+  });
+
+  it('charges no extra file read for a configured report and never falls back when its identity is absent', async () => {
+    const { reports, fileSystem } = setup();
+    expect(await reports.workshop('fresh', text, 'inherit', excerpt, {})).toBeUndefined();
+    const captured = await reports.workshop('fresh', text, 'inherit', excerpt, { absolutePath: path });
+    await reports.completed(captured, reply);
+    expect(fileSystem.readFileCalls).not.toContain(path);
+    await reports.completed(await reports.workshop('prose', text, 'inherit', excerpt), reply);
+    expect((await reports.list(path))!.entries.map(row => row.origin)).toEqual(['workshop', 'workshop']);
+  });
+
+  it('keeps reported counts when the engine leaves aggregate cache fields undefined', async () => {
+    const { reports } = setup();
+    const capture = await reports.assistant('prose', source, text);
+    await reports.completed(capture, { ...reply, usage: {
+      promptTokens: 9, completionTokens: 4, totalTokens: 13, requestCount: 2,
+      cachedTokens: undefined, cacheWriteTokens: undefined, costUsd: undefined
+    } });
+    const saved = (await reports.list(path))?.entries[0];
+    expect(saved?.usage).toEqual({ promptTokens: 9, completionTokens: 4, totalTokens: 13, requestCount: 2 });
+    expect(saved).not.toHaveProperty('costUsd');
+  });
+
+  it('does not save a partial, failed, refused or cancelled result', async () => {
+    const { reports, analyze, run, handler } = setup();
+    const capture = await reports.assistant('prose', source, text);
+    for (const invalid of [{ finishReason: 'length' }, { hostRefusal: true as const },
+      { replySource: 'host-fallback' as const }, { content: '' }, { model: undefined }]) {
+      expect(await reports.completed(capture, { ...reply, ...invalid })).toBeUndefined();
+    }
+    run.mockImplementationOnce(async () => { handler.dispose(); return reply; });
+    await analyze('fresh');
+    expect((await reports.list(path))?.total).toBe(0);
+  });
+
+  it.each(['assistant', 'workshop'])('excludes explicitly failed %s replies and omits partial cost sums', async origin => {
+    const { reports } = setup();
+    const capture = origin === 'assistant' ? await reports.assistant('fresh', source, text)
+      : await reports.workshop('fresh', text, 'inherit', excerpt);
+    for (const finishReason of ['content_filter', 'error', 'cancelled', 'tool_calls']) {
+      expect(await reports.completed(capture, { ...reply, finishReason })).toBeUndefined();
+    }
+    await reports.completed(capture, { ...reply, finishReason: 'stop',
+      usage: { ...reply.usage!, requestCount: 2, costUsd: 0.02 },
+      inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0.02 }, { purpose: 'correction' }] });
+    const listing = await reports.list(path);
+    expect(listing?.total).toBe(1);
+    expect(listing?.entries[0]).not.toHaveProperty('costUsd');
+    expect(listing?.entries[0].usage?.requestCount).toBe(2);
+    await reports.completed(capture, { ...reply, usage: { ...reply.usage!, requestCount: 2 },
+      inferenceCalls: [{ purpose: 'reply', billedCostUsd: 0 }, { purpose: 'correction', billedCostUsd: 0 }] });
+    expect((await reports.list(path, true))?.entries.some(entry => entry.costUsd === 0)).toBe(true);
+  });
+
+  it('honours a user opt-out even when workspace settings turn automatic reports on', async () => {
+    const { reports, settings, fileSystem } = setup();
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', true);
+    const capture = await reports.assistant('prose', source, text);
+    settings.getUserValue = jest.fn().mockReturnValue(false);
+    expect(await reports.assistant('prose', source, text)).toBeUndefined();
+    expect(await reports.workshop('fresh', text, 'inherit', excerpt, { absolutePath: path })).toBeUndefined();
+    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn' });
+    expect(fileSystem.files.size).toBe(1);
+  });
+
+  it('honours an opt-out at capture and a later one at commit', async () => {
+    const { reports, settings, fileSystem } = setup();
+    const capture = await reports.assistant('prose', source, text);
+    await settings.updateWorkspace('proseMinion', 'reports.saveAutomatically', false);
+    expect(await reports.completed(capture, reply)).toEqual({ kind: 'withdrawn' });
+    expect(await reports.assistant('prose', source, text)).toBeUndefined();
+    expect(fileSystem.files.size).toBe(1);
+  });
+
+  it('keeps the original result when saving fails and tells the writer once', async () => {
+    const { fileSystem, shell, analyze, send, reports } = setup();
+    jest.spyOn(fileSystem, 'writeFile').mockRejectedValueOnce(new Error('Private Alice text'));
+    await analyze('fresh');
+    expect((await reports.list(path))?.total).toBe(0);
+    expect(shell.showWarningMessage).toHaveBeenCalledWith('Couldn’t save this report. The result is still available.');
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: MessageType.ANALYSIS_RESULT,
+      payload: expect.objectContaining({ result: reply.content }) }));
+  });
+
+  it('keeps rootless report ids private and never exposes the editor locator', async () => {
+    const { reports, shell, fileSystem } = setup([]);
+    await reports.completed(await reports.assistant('prose', source, text), reply);
+    const listing = await reports.list(path);
+    expect(listing).toMatchObject({ durability: 'session', total: 1 });
+    expect(shell.showInformationMessage).toHaveBeenCalledWith(expect.stringContaining('Session only'));
+    expect(JSON.stringify(listing)).not.toMatch(/Alice.md|novel|relativePath/);
+    expect(fileSystem.files.size).toBe(1);
+  });
+});

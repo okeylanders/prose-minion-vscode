@@ -229,7 +229,8 @@ export class MessageHandler {
       assistantToolService,
       this.postMessage.bind(this),
       this.platform.settings,
-      services.cadenceSnapshots
+      services.cadenceSnapshots,
+      services.savedReports
     );
 
     this.dictionaryHandler = new DictionaryHandler(

@@ -24,6 +24,8 @@ export interface SettingsStore {
   get<T>(section: string, key: string, defaultValue: T): T;
   /** Persists at the global/user level. */
   update(section: string, key: string, value: unknown): PromiseLike<void>;
+  /** The active host profile's user value before workspace overrides, when exposed by the host. */
+  getUserValue?<T>(section: string, key: string): T | undefined;
   getWorkspaceValue<T>(section: string, key: string): T | undefined;
   updateWorkspace(section: string, key: string, value: unknown): PromiseLike<void>;
   /**
