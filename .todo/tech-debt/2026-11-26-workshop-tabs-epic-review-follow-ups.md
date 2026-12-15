@@ -2,7 +2,7 @@
 
 **Date Identified**: 2026-11-26
 **Reviewed**: 2026-11-26
-**Status**: Item 0 resolved (2026-12-09, `fix/about-you-import-bio` into `release/v2.19.0`). **Items 0b and 1 are in 2.20** (Okey, 2026-12-11: "add 77 with your leans, plus 81 and the bugs"). The Low items (0c, 2–7) are identified and wait
+**Status**: Item 0 resolved (2026-12-09, `fix/about-you-import-bio` into `release/v2.19.0`). **Item 0b resolved in 2.20** by [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) (`d6aa048`, 2026-12-15). **Item 1 deferred out of 2.20** (Okey, 2026-12-15: "go with lean - #1"; see below). The Low items (0c, 2–7) are identified and wait
 **Priority**: High (item 0, resolved), Medium (items 0b and 1), Low (the rest)
 **Estimated Effort**: Items 0 and 1 are each about a day. Each of the rest is a small patch with a test.
 
@@ -69,6 +69,8 @@ the destination consumes it. Do this without creating a duplicate room or
 touching the source's draft.
 
 ## 1. A stale rolling lock leaves the primary room stuck in recovery (Medium)
+
+**Deferred out of 2.20 (Okey, 2026-12-15: "go with lean - #1").** The 2.20 lane's two-process tests showed that staging inside the claim directory alone still lets a late rename win (1 in 1,500 races: the writer had resolved its parent before recovery retired it). The only fix that held used a native OS lock, which Okey declined. Item 1 stays open with today's manual workaround (delete `prose-minion/sessions/.current.json.lock/`). A later fix without native code can try a recovery that only ever copies and never restores over the room. Item 0b shipped in 2.20 (sprint #472).
 
 **No native dependency (Okey, 2026-12-15).** The 2.20 lane's ADR (2026-11-25 D9a) added `fs-native-extensions` for an OS lock. The [2.20 design check](../releases/v2.20.0-design-check.md) (P2-1) proposed the repo's own fence instead, and Okey agreed: stage inside the claim's private directory (`.current.json.lock/<token>/next.json`) so that a recovered claim leaves a stalled writer nothing to publish. No guard file and no native module.
 

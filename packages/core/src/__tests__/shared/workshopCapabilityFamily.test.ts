@@ -14,6 +14,10 @@ describe('workshopCapabilityFamily', () => {
     ).toEqual([
       ['dictionary.lookup', 'dictionary'],
       ['dictionary.full-entry', 'dictionary'],
+      ['dictionary.history', 'saved'],
+      ['dictionary.entry', 'saved'],
+      ['reports.catalog', 'saved'],
+      ['reports.read', 'saved'],
       ['analysis.run', 'analysis'],
       ['resource.catalog', 'resource'],
       ['resource.search', 'resource'],

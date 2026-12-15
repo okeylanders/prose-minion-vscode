@@ -532,6 +532,7 @@ describe('DictionaryHandler', () => {
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
         payload: {
+          workspaceVersion: 0,
           entries: [{
             id: 'hist-1',
             createdAt: '2026-10-14T14:02:00.000Z',
@@ -579,7 +580,7 @@ describe('DictionaryHandler', () => {
       await flushQueuedWork();
       postMessage.mockClear();
 
-      await route(MessageType.DELETE_DICTIONARY_HISTORY_ENTRY, { id: 'hist-1' });
+      await route(MessageType.DELETE_DICTIONARY_HISTORY_ENTRY, { id: 'hist-1', workspaceVersion: 0 });
       await flushQueuedWork();
 
       const afterDelete = posted(MessageType.DICTIONARY_HISTORY);
@@ -588,7 +589,7 @@ describe('DictionaryHandler', () => {
         .toEqual(['beta']);
 
       postMessage.mockClear();
-      await route(MessageType.CLEAR_DICTIONARY_HISTORY, {});
+      await route(MessageType.CLEAR_DICTIONARY_HISTORY, { workspaceVersion: 0 });
       await flushQueuedWork();
 
       expect(posted(MessageType.DICTIONARY_HISTORY).map((message) => message.payload))

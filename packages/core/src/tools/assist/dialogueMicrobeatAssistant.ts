@@ -70,6 +70,10 @@ export class DialogueMicrobeatAssistant {
     this.runner = new PromptedPassageAssistant(agentRunEngine, promptLoader, createGuideCapability, outputChannel);
   }
 
+  render(input: DialogueMicrobeatInput) {
+    return this.runner.render(DIALOGUE_PROFILE, input, 'both');
+  }
+
   analyze(input: DialogueMicrobeatInput, options?: DialogueMicrobeatOptions): Promise<ExecutionResult> {
     return this.runner.analyze(DIALOGUE_PROFILE, input, options);
   }

@@ -11,6 +11,10 @@
  * only the live streaming bubble rides the token clock.
  */
 
+import { WorkshopDraftEditCard } from './draftEdit/WorkshopDraftEditCard';
+import { WorkshopReportBatchCard } from './reportBatch/WorkshopReportBatchCard';
+import type { WorkshopDraftEditControls } from '@hooks/domain/workshop/useWorkshopDraftEdit';
+import type { WorkshopReportBatchControls } from '@hooks/domain/workshop/useWorkshopReportBatch';
 import { WorkshopTurnImages, type WorkshopTurnImageControls } from '@components/workshop/WorkshopTurnImages';
 import { WorkshopRoomSearchResults, type WorkshopRoomSearchNavigation } from './WorkshopRoomSearchResults';
 import { modelTierFallbackNotice } from '@shared/utils/modelTierFallback';
@@ -130,6 +134,9 @@ interface WorkshopTurnBubbleProps {
   todoReceipt?: WorkshopTodoReceiptControls;
   /** A persona's context-paths card and its Apply (ADR 2026-11-19 D27). */
   locationsProposal?: WorkshopLocationsProposalControls;
+  /** A priced flag request in this room (ADR 2026-11-19 D29). */
+  draftEdit?: WorkshopDraftEditControls;
+  reportBatch?: WorkshopReportBatchControls;
   /** A persona's passage-search card: its price, Run and results (ADR 2026-11-20 D19). */
   passageSearch?: WorkshopPassageSearchControls;
   onOpenSentAttachment?: (turnId: string, attachment: WorkshopMessageAttachmentSnapshot) => void;
@@ -325,6 +332,8 @@ const capabilityTruncationNote = (operation: WorkshopCapabilityOperation | undef
       return 'Result was bounded by the session-recall limits';
     case 'memory':
       return 'Result was bounded by the project-memory limits';
+    case 'saved':
+      return 'This read returned only the saved items that fit in the conversation';
     case 'lens':
       return 'Result was bounded by the lens-library limits';
     case 'help':
@@ -397,7 +406,9 @@ const capabilityMetadataRows = (turn: WorkshopTurn): string[] => {
   ) {
     rows.push(`lines ${metadata.startLine}–${metadata.endLine} of ${metadata.totalLines}`);
   }
-  if (typeof metadata?.bytes === 'number' && typeof metadata.totalBytes === 'number') {
+  if (turn.capability?.operation === 'resource.read' && metadata?.lineNumbers === true) {
+    rows.push(typeof metadata.bytes === 'number' ? `${metadata.bytes.toLocaleString()} bytes delivered with line numbers` : 'Line numbers requested');
+  } else if (typeof metadata?.bytes === 'number' && typeof metadata.totalBytes === 'number') {
     rows.push(`${metadata.bytes.toLocaleString()} of ${metadata.totalBytes.toLocaleString()} bytes read`);
   } else if (typeof metadata?.bytesScanned === 'number' && metadata.bytesScanned > 0) {
     rows.push(`${metadata.bytesScanned.toLocaleString()} bytes searched`);
@@ -437,7 +448,7 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
   onToggleBookmark,
   modelLabel = workshopRawModelId,
   memory,
-  fileEdits, todoReceipt, locationsProposal, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
+  fileEdits, todoReceipt, locationsProposal, draftEdit, reportBatch, passageSearch, onOpenSentAttachment, turnImages, onHighlightAction,
   reactions,
   editOffers,
   trailerWarning,
@@ -835,6 +846,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
       {fileEdits && <WorkshopTurnFileEdits turn={turn} controls={fileEdits} onCopy={onCopy} />}
       {todoReceipt && <WorkshopTodoReceipt turn={turn} controls={todoReceipt} />}
       {locationsProposal && turn.locationsProposal && <WorkshopLocationsProposalCard turn={turn} controls={locationsProposal} />}
+      {draftEdit && turn.draftEditRun && <WorkshopDraftEditCard turn={turn} controls={draftEdit} />}
+      {reportBatch && turn.reportBatch && <WorkshopReportBatchCard turn={turn} controls={reportBatch} />}
       {passageSearch && (turn.passageSearchRequest || turn.categorySearchRequest) && <WorkshopPaidSearchCard turn={turn} controls={passageSearch} />}
       {/* A trailer-only Try again's cards land in the reply that asked for them (ADR 2026-12-04 D6); each stays its own turn's. */}
       {mergedRetries?.map((answer) => (
@@ -844,6 +857,8 @@ export const WorkshopTurnBubble: React.FC<WorkshopTurnBubbleProps> = React.memo(
           {fileEdits && <WorkshopTurnFileEdits turn={answer} controls={fileEdits} onCopy={onCopy} />}
           {todoReceipt && <WorkshopTodoReceipt turn={answer} controls={todoReceipt} />}
           {locationsProposal && answer.locationsProposal && <WorkshopLocationsProposalCard turn={answer} controls={locationsProposal} />}
+          {draftEdit && answer.draftEditRun && <WorkshopDraftEditCard turn={answer} controls={draftEdit} />}
+          {reportBatch && answer.reportBatch && <WorkshopReportBatchCard turn={answer} controls={reportBatch} />}
           {passageSearch && (answer.passageSearchRequest || answer.categorySearchRequest) && <WorkshopPaidSearchCard turn={answer} controls={passageSearch} />}
         </div>
       ))}

@@ -1,0 +1,93 @@
+/* Whole-file estimates and compact receipts share the Draft Edit control layout. */
+[data-pm-surface="workshop"] .pm-ws-report-batch {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--pm-accent) 65%, var(--pm-border));
+  border-radius: var(--pm-r-tile);
+  background: color-mix(in srgb, var(--pm-bg) 58%, var(--pm-surface));
+  color: var(--pm-text);
+  font: 13px/1.5 var(--pm-sans);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-row > * { min-width: 0; }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-end { margin-inline-start: auto; }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-title { font-size: 15px; }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-muted { font-size: 12px; color: var(--pm-muted); }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-warn { color: var(--pm-warn); }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-success { color: var(--pm-ok); }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-price { font: 700 16px/1.5 var(--pm-mono); }
+[data-pm-surface="workshop"] .pm-ws-report-batch svg { color: var(--pm-accent-hi); }
+
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-status {
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-pill);
+  font: 600 11px/1.5 var(--pm-mono);
+  padding: 3px 9px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-r-input);
+  padding: 11px 12px;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-batch code {
+  font: 12px/1.5 var(--pm-mono);
+  color: var(--pm-text);
+  white-space: pre-wrap;
+  background: none;
+  padding: 0;
+  unicode-bidi: isolate;
+}
+
+[data-pm-surface="workshop"] .pm-ws-report-batch ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 13rem;
+  overflow-y: auto;
+}
+[data-pm-surface="workshop"] .pm-ws-report-batch li { padding-block: 6px; margin: 0; }
+[data-pm-surface="workshop"] .pm-ws-report-batch li + li { border-top: 1px solid var(--pm-border); }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-tools { border-top: 1px solid var(--pm-border); padding-top: 10px; }
+[data-pm-surface="workshop"] .pm-ws-report-batch .pm-rb-foot { border-top: 1px solid var(--pm-border); padding-top: 12px; }
+[data-pm-surface="workshop"] .pm-ws-report-batch progress { accent-color: var(--pm-accent); width: 100%; }
+
+[data-pm-surface="workshop"] .pm-ws-report-batch button.settings-button {
+  color: var(--pm-text);
+  background: var(--pm-surface-2);
+  border: 1px solid var(--pm-border-2);
+  border-radius: var(--pm-r-button);
+  font: 600 12px/1.5 var(--pm-sans);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+[data-pm-surface="workshop"] .pm-ws-report-batch button[data-action="run"] {
+  background: var(--pm-primary);
+  color: var(--pm-primary-text);
+  border-color: var(--pm-primary);
+  padding-inline: 16px;
+}
+[data-pm-surface="workshop"] .pm-ws-report-batch button[data-action="run"]::before { content: '▷' / ''; padding-inline-end: 6px; }
+[data-pm-surface="workshop"] .pm-ws-report-batch button[data-action="stop"] { background: var(--pm-amber-fill); color: var(--pm-ink); }
+[data-pm-surface="workshop"] .pm-ws-report-batch button:enabled:hover { border-color: var(--pm-accent-hi); }
+[data-pm-surface="workshop"] .pm-ws-report-batch button[data-action="run"]:enabled:hover { background: var(--pm-primary-hover); }
+[data-pm-surface="workshop"] .pm-ws-report-batch button:disabled { opacity: .65; cursor: default; }
+[data-pm-surface="workshop"] .pm-ws-report-batch :focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--pm-accent-hi)); outline-offset: 3px; }

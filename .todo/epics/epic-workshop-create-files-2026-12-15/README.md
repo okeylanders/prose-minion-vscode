@@ -46,15 +46,15 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 - [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 merged into `epic/workshop-create-files` at [`3cd106658`](https://github.com/okeylanders/prose-minion-vscode/commit/3cd1066589721dbed74d414e95e7ba4007d27e0a).
 - [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) · Slice 01 merged into `epic/workshop-create-files` at [`6cc77f12f`](https://github.com/okeylanders/prose-minion-vscode/commit/6cc77f12f407e75ca4ba5656103d4797130852a0).
-- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49471741728) at `0b239794227efbc8e14d3385e9799d21cb34c6a8`. Hold for Okey’s D20 results on the updated Mac build.
+- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49477349805) and all 17,632 local tests. Hold for Okey’s [Mac D20 check](https://github.com/okeylanders/prose-minion-vscode/blob/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b/scripts/workshop-create-files-mac/README.md) on [`da8c8b16a`](https://github.com/okeylanders/prose-minion-vscode/commit/da8c8b16adfd5a4852ef63f6f4ac3e840b381d1b). Independent review covered the provider refusal, restored cards, publication and rollback. The 488 focused Linux checks in 22 suites passed. A simulated Windows refusal leaves Decline available.
 
 ## Release integration
 
-A disposable checkout combined reads and search (d813613a9), Draft Edit with the consent fix (544e21bd7), tabs (849564f65) and the creation cards (9bc29228a). Type checks and 907 tests in 43 suites passed. Repeat against the actual release branch.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) with batch and the Mac candidate passed all three type checks, 18,204 tests in 1,294 suites and six additional room checks. The package excluded the Mac test kit. Repeat the checks after the actual release sync.
 
-- Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) if both runs and recovery are present.
-- Resolve the four collisions with Draft Edit by keeping its starter and then the creation service in `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`. Keep both independent ownership checks in `boundaries.test.ts`. Preserve both sets of outcome words.
-- With only these four changes, expect 138 room handlers and 143 owner pairs. Check again after the reports work lands.
+- Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) when integrating Draft Edit with Branch retry.
+- In `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`, keep `draftEditRunStarter`, `reportBatch` and creation in that order. Keep both ownership checks in `boundaries.test.ts` and preserve each trailer’s outcome words.
+- With batch the integrated build has 141 room message types and 146 ownership entries. Check that only an explicit Create reaches the file service. A paid action cannot create a file.
 
 ## Finish
 

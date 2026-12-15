@@ -11,6 +11,7 @@ import {
   type WorkshopSessionDraftHelper,
   type WorkshopSessionDraftRoomFacts
 } from '@handlers/domain/workshop/WorkshopSessionDraftHandler';
+import { workshopTurnsHoldExchange } from '@utils/workshop/workshopSessionDraftSheet';
 import type { HelperRunResult } from '@services/helper/HelperAgentService';
 import type { SessionDraft } from '@services/helper/tasks/SessionDraftTask';
 import type { WorkshopPersistedSessionV2 } from '@/application/services/workshop/WorkshopPersistedSession';
@@ -29,6 +30,24 @@ const EXCHANGE = [
   writer('turn-1', 'Should the White Rabbit’s watch run backward from the start?'),
   jill('turn-2', 'Only after the fall, so the first backward tick is a jolt.')
 ];
+const RUN: WorkshopTurn = {
+  ...writer('run', 'Run **Dialogue & Beats** on the pinned excerpt.'),
+  kind: 'tool_run', artifact: 'tool_request', toolId: 'dialogue', toolLabel: 'Dialogue & Beats'
+};
+const REPORT: WorkshopTurn = {
+  ...RUN, id: 'report', role: 'assistant', participant: 'tool', artifact: 'tool_report',
+  reportTurnId: 'report', content: 'RAW REPORT'
+};
+const SYNTHESIS: WorkshopTurn = {
+  ...jill('reply', 'Leave a beat before the watch ticks.'), kind: 'tool_run', artifact: 'persona_synthesis', reportTurnId: 'report'
+};
+const PRIVATE: WorkshopTurn[] = [
+  { ...RUN, id: 'aside', kind: 'message', artifact: 'direct_tool_message', content: 'PRIVATE QUESTION' },
+  { ...REPORT, id: 'answer', kind: 'message', artifact: 'direct_tool_response', content: 'PRIVATE ANSWER' }
+];
+const CAPABILITY: WorkshopTurn = {
+  ...REPORT, id: 'analysis', content: 'CAPABILITY EVIDENCE', capability: { operation: 'analysis.run', status: 'success' } as never
+};
 // 23:50 on Nov 4 in Los Angeles: already Nov 5 in UTC.
 const START = { startedAt: Date.parse('2026-11-05T07:50:00Z'), timezone: 'America/Los_Angeles' };
 const DRAFT: SessionDraft = { nameSummary: 'The Rabbit’s watch runs backward', topics: 'When the watch starts running backward, and why.' };
@@ -138,11 +157,67 @@ describe('WorkshopSessionDraftHandler (ADR 2026-12-04 D7; ADR 2026-11-05 amendme
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it('says there is nothing to draft from before an exchange, with no call', async () => {
-    const { ask, run, posted } = setup({ turns: [writer('turn-1', 'Hello?')] });
+  it.each<[string, WorkshopTurn[], string]>([
+    ['ordinary conversation', EXCHANGE, 'ready'],
+    ['Tools and a synthesis', [RUN, SYNTHESIS], 'ready'],
+    ['Tools and a report', [RUN, REPORT], 'ready'],
+    ['Tools, report, synthesis and private asides', [RUN, REPORT, SYNTHESIS, ...PRIVATE], 'ready'],
+    ['guest', [EXCHANGE[0], { ...EXCHANGE[1], participant: 'guest' }], 'ready'],
+    ['empty', [], 'empty'],
+    ['private conversation', PRIVATE, 'private-only'],
+    ['private question and public reply', [...PRIVATE, SYNTHESIS], 'needs-writer'],
+    ['writer alone', [EXCHANGE[0]], 'needs-reply'],
+    ['blank writer', [writer('blank', '  '), SYNTHESIS], 'needs-writer'],
+    ['no public reply', [RUN, ...PRIVATE], 'runs-only'],
+    ['blank report', [RUN, { ...REPORT, content: '  ' }], 'runs-only'],
+    ['capability report', [RUN, CAPABILITY], 'runs-only'],
+    ['reaction only', [RUN, { ...SYNTHESIS, reactionOnly: 'heart' }], 'runs-only'],
+    ['no message', [RUN, { ...SYNTHESIS, noMessage: true }], 'runs-only'],
+    ['divider', [RUN, { ...SYNTHESIS, kind: 'divider' }], 'runs-only'],
+    ['event', [{ ...RUN, artifact: 'session_start', participant: 'session' }, SYNTHESIS], 'needs-writer'],
+    ['button press', [{ ...EXCHANGE[0], editOfferRequest: {} as never }, SYNTHESIS], 'needs-writer']
+  ])('agrees with the webview on %s', async (_label, turns, status) => {
+    expect(workshopTurnsHoldExchange(turns)).toBe(status === 'ready');
+    const { ask, run, posted } = setup({ turns });
     await ask({ trigger: 'press' });
+    expect(run).toHaveBeenCalledTimes(status === 'ready' ? 1 : 0);
+    if (status === 'ready') {
+      expect(posted[0]).toMatchObject({ outcome: 'drafted', name: expect.any(String), topics: { text: DRAFT.topics } });
+    } else {
+      expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'nothing-to-draft', reason: status }]);
+    }
+  });
+
+  it('drafts on opening a Tools room from the run label and Jill’s synthesis, even after private asides', async () => {
+    const { ask, run } = setup({ turns: [RUN, REPORT, SYNTHESIS, ...PRIVATE, CAPABILITY] });
+    await ask({});
+    expect(run).toHaveBeenCalledTimes(1);
+    const input = run.mock.calls[0][1];
+    expect(input.messages).toEqual([
+      { from: 'writer', text: expect.stringContaining('Dialogue & Beats') },
+      { from: 'persona', persona: 'Jill', text: SYNTHESIS.content }
+    ]);
+    expect(JSON.stringify(input)).not.toMatch(/PRIVATE|RAW REPORT|CAPABILITY/);
+  });
+
+  it.each([[], EXCHANGE])('uses a report label for a run without a synthesis (case %#)', async (...earlier) => {
+    const { ask, run } = setup({ turns: [...earlier, RUN, REPORT] });
+    await ask({});
+    expect(run).toHaveBeenCalledTimes(1);
+    const input = run.mock.calls[0][1];
+    expect(input.messages.at(-1)).toEqual({ from: 'tool', text: expect.stringContaining('Dialogue & Beats') });
+    expect(JSON.stringify(input)).not.toContain(REPORT.content);
+  });
+
+  it('explains a private-only saved room without asking the helper', async () => {
+    const saved = {
+      workshop: { turns: PRIVATE, todos: [], scope: 'open' },
+      temporal: { startedAt: '2026-10-29T15:00:00.000Z', timezone: 'UTC' }
+    } as unknown as WorkshopPersistedSessionV2;
+    const { ask, run, posted } = setup({ saved });
+    await ask({ trigger: 'press', sessionId: 'saved-tea', roomRevision: undefined });
     expect(run).not.toHaveBeenCalled();
-    expect(posted).toEqual([{ requestId: 'draft-1', outcome: 'nothing-to-draft' }]);
+    expect(posted[0]).toMatchObject({ outcome: 'nothing-to-draft', reason: 'private-only' });
   });
 
   it('refuses a request for a room already replaced, and an answer that lands after the room moved', async () => {

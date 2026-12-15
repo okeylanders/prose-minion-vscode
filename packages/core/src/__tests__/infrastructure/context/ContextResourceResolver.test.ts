@@ -42,6 +42,7 @@ describe('ContextResourceResolver configured-resource boundary', () => {
     );
 
     const provider = await resolver.createProvider(['characters']);
+    expect(provider.incompleteGroups?.size).toBe(0);
     expect(provider.listResources()).toEqual([{
       group: 'characters',
       path: 'characters/raven.md',
@@ -61,6 +62,29 @@ describe('ContextResourceResolver configured-resource boundary', () => {
     }]);
     expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('outside its workspace root'));
     expect(log.appendLine).toHaveBeenCalledWith(expect.stringContaining('Skipped symbolic-link resource'));
+  });
+
+  it('marks failed lookups and unreadable matches in the counts-only listing by group', async () => {
+    const appendLine = jest.fn();
+    const resolver = new ContextResourceResolver(
+      createFakeSettings({
+        'contextPaths.characters': 'private/*.md',
+        'contextPaths.general': 'notes/*.md',
+        'contextPaths.chapters': 'draft/*.md'
+      }),
+      createFakeFileSystem({ stat: async () => { throw new Error('private error'); } }),
+      createFakeWorkspace({
+        workspaceFolders: () => [{ path: '/ws', name: 'novel' }],
+        findFiles: async (_root, pattern) => {
+          if (pattern.includes('private')) { throw new Error('private lookup'); }
+          return pattern.includes('notes') ? ['/ws/notes/private.md'] : [];
+        }
+      }),
+      { appendLine } as unknown as LogSink
+    );
+    const provider = await resolver.createProvider(['characters', 'general', 'chapters'], 'counts');
+    expect(provider.incompleteGroups).toEqual(new Set(['characters', 'general']));
+    expect(appendLine.mock.calls.flat().join(' ')).not.toContain('private');
   });
 
   it('never turns an absolute, traversal, or unknown requested key into a filesystem read', async () => {

@@ -26,6 +26,8 @@ import { PROMPT_BUDGETS } from '@shared/constants/promptBudgets';
 import type { WorkshopReplyTrailerFrame } from '@/utils/workshopReplyTrailerFrames';
 import { judgeWorkshopReplyPassageSearch, WORKSHOP_PASSAGE_SEARCH_TAG } from '@/utils/workshopReplyPassageSearch';
 import { judgeWorkshopReplyCategorySearch, WORKSHOP_CATEGORY_SEARCH_TAG } from '@/utils/workshopReplyCategorySearch';
+import { judgeWorkshopReplyDraftEditRun, WORKSHOP_DRAFT_EDIT_RUN_TAG } from '@/utils/workshopReplyDraftEditRun';
+import { judgeWorkshopReplyReportBatch, WORKSHOP_REPORT_BATCH_TAG } from '@/utils/workshopReplyReportBatch';
 import { judgeWorkshopReplyLocations, WORKSHOP_LOCATIONS_PROPOSAL_TAG } from '@/utils/workshopReplyLocationsProposal';
 import { judgeWorkshopReplyGoTo, WORKSHOP_GO_TO_TAG } from '@/utils/workshopReplyGoTo';
 import { judgeWorkshopReplyNextPrompt, WORKSHOP_NEXT_PROMPT_TAG } from '@/utils/workshopReplyNextPrompt';
@@ -61,6 +63,16 @@ const RULES: Readonly<Record<string, KindRule>> = Object.freeze({
     kind: 'category-search',
     counts: (o) => o.categorySearch && { kept: o.categorySearch.cards, dropped: dropped(o.categorySearch) },
     keepsAlone: (placed) => judgeWorkshopReplyCategorySearch([placed]).request !== undefined
+  },
+  [WORKSHOP_DRAFT_EDIT_RUN_TAG]: {
+    kind: 'draft-edit-run',
+    counts: (o) => o.draftEditRun && { kept: o.draftEditRun.cards, dropped: dropped(o.draftEditRun) },
+    keepsAlone: (placed) => judgeWorkshopReplyDraftEditRun([placed]).request !== undefined
+  },
+  [WORKSHOP_REPORT_BATCH_TAG]: {
+    kind: 'report-batch',
+    counts: (o) => o.reportBatch && { kept: o.reportBatch.cards, dropped: dropped(o.reportBatch) },
+    keepsAlone: (placed) => judgeWorkshopReplyReportBatch([placed]).request !== undefined
   },
   [WORKSHOP_LOCATIONS_PROPOSAL_TAG]: {
     kind: 'locations',

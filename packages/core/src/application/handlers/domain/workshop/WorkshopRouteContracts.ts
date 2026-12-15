@@ -190,6 +190,8 @@ export type WorkshopMutationRouteOwner =
   | 'WorkshopStandingDirectiveHandler'
   | 'WorkshopTodoHandler'
   | 'WorkshopLocationsProposalHandler'
+  | 'WorkshopDraftEditHandler'
+  | 'WorkshopReportBatchHandler'
   | 'WorkshopPassageSearchHandler'
   | 'WorkshopBookmarkHandler'
   | 'WorkshopReactionHandler'
@@ -284,6 +286,8 @@ export interface WorkshopSliceCompositionDependencies {
   locationsProposals?: WorkshopLocationsProposalPorts;
   /** A persona's passage search (ADR 2026-11-20 D20): the one engine, the listing and the report file, built in extension.ts. */
   passageSearch?: WorkshopPassageSearchPorts;
+  draftEditRunStarter?: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
+  reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   workshopHighlights?: import('@/application/services/workshop/highlights/WorkshopHighlightEditor').WorkshopHighlightEditor;
   reserveWorkshopBranch?: WorkshopUiActions['reserveWorkshopBranch'];
   revealWorkshopRoom?: (roomId: string) => boolean;

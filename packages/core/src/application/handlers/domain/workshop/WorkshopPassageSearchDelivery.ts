@@ -37,6 +37,7 @@
  * - **Logs** carry turn ids, counts and closed reasons only.
  */
 
+import { WORKSHOP_CATEGORY_DEFAULT_SECTIONS } from '@shared/constants/workshopResultSections';
 import type {
   PassageSearchUnsearchedReasons,
   WorkshopChatTarget,
@@ -71,7 +72,7 @@ export interface WorkshopPassageSearchRoomGate extends WorkshopOpenRoomInstanceP
 
 /** A card as it was searched: what a Rewind must leave unchanged for its result to stay. */
 const cardKey = (card: WorkshopPaidSearchRequest): string => 'category' in card
-  ? JSON.stringify([card.category, card.scopes, card.relevance, card.ngramMode, card.wordLimit])
+  ? JSON.stringify([card.category, card.scopes, card.relevance, card.ngramMode, card.wordLimit, card.sections ?? WORKSHOP_CATEGORY_DEFAULT_SECTIONS])
   : JSON.stringify([card.question, card.scopes]);
 
 export type WorkshopPassageSearchRefused = { readonly reason: WorkshopPassageSearchRefusal; readonly message?: string };

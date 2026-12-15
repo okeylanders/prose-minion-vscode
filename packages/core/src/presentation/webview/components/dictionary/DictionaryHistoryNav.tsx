@@ -25,6 +25,7 @@ export type DictionaryHistoryNavModel = Pick<
   | 'olderSummary'
   | 'newerSummary'
   | 'draft'
+  | 'workspaceVersion'
   | 'entries'
   | 'cursorId'
   | 'durability'
@@ -108,6 +109,7 @@ export const DictionaryHistoryNav: React.FC<DictionaryHistoryNavProps> = ({ hist
       </button>
       {history.durability && (
         <DictionaryHistoryModal
+          key={history.workspaceVersion}
           open={historyOpen}
           entries={history.entries}
           cursorId={history.cursorId}

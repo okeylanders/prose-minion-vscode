@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Release review** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Merged into release** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
@@ -48,7 +48,7 @@ Use `sprint/workshop-draft-edit-runs-04-stop` for the [design check](../../relea
 - [#477](https://github.com/okeylanders/prose-minion-vscode/pull/477) · Slice 02 merged into `epic/workshop-draft-edit-runs` at [`503875554`](https://github.com/okeylanders/prose-minion-vscode/commit/503875554d9765ca74bad52cc05f324147a7773e).
 - [#485](https://github.com/okeylanders/prose-minion-vscode/pull/485) · Slice 03 merged into `epic/workshop-draft-edit-runs` at [`426bbd4e3`](https://github.com/okeylanders/prose-minion-vscode/commit/426bbd4e3794119752545e656fa62deca83e7e85).
 - [#486](https://github.com/okeylanders/prose-minion-vscode/pull/486) · Slice 04 merged into `epic/workshop-draft-edit-runs` at [`de67815d1`](https://github.com/okeylanders/prose-minion-vscode/commit/de67815d1cfdebff035a554401b70e3b71e4893b).
-- [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · Release review at [`748200087`](https://github.com/okeylanders/prose-minion-vscode/commit/7482000870306dee2b59686447fd253dc13016ce).
+- [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481) · [Approved](https://github.com/okeylanders/prose-minion-vscode/pull/481#issuecomment-7725499982) at [`748200087`](https://github.com/okeylanders/prose-minion-vscode/commit/7482000870306dee2b59686447fd253dc13016ce). Ada merged this into `release/v2.20.0` at [`72a7bee7c`](https://github.com/okeylanders/prose-minion-vscode/commit/72a7bee7cb1107271ae8aaaa9fd5da2d63a0e1fe).
 
 ## Finish
 

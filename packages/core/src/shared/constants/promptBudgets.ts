@@ -202,6 +202,13 @@ export interface PromptBudgets {
     catalogItems: number;
     readSections: number;
   }>;
+  /** Saved evidence is indivisible. Unknown input windows share one fallback per participant turn. */
+  readonly workshopSaved: Readonly<{
+    catalogItems: number;
+    readItems: number;
+    itemBytes: number;
+    fallbackTokens: number;
+  }>;
   /** Bounds for a page of current file diagnostics. Text limits use UTF-16 code units. */
   readonly workshopProblems: Readonly<{
     rowsPerPage: number;
@@ -817,6 +824,8 @@ export interface PromptBudgets {
     concurrency: number;
     /** Output ceiling per chunk; a reply that reaches it is rejected, never salvaged. */
     outputTokens: number;
+    /** Typical reply tokens per chunk for the Workshop price, before reasoning. */
+    typicalOutputTokens: number;
     /** A whole-file run over this many words asks first; a selection never does. */
     confirmWholeFileWords: number;
     /** A reply longer than this is refused before it is read. */
@@ -1144,6 +1153,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
   },
   workshopCapabilityPaging: { pageDigits: 9 },
   workshopLens: { catalogItems: 50, readSections: 7 },
+  workshopSaved: { catalogItems: 20, readItems: 8, itemBytes: 256 * 1024, fallbackTokens: 16_000 },
   workshopProblems: { rowsPerPage: 16, sourceCharacters: 80, messageCharacters: 800, quoteCharacters: 240 },
   workshopHistory: {
     logPageCommits: 20,
@@ -1460,6 +1470,7 @@ export const PROMPT_BUDGETS: PromptBudgets = {
     chunkWords: 1_200,
     concurrency: 3,
     outputTokens: 4_000,
+    typicalOutputTokens: 750,
     confirmWholeFileWords: 15_000,
     responseCharacters: 40_000,
     quoteCharacters: 300,

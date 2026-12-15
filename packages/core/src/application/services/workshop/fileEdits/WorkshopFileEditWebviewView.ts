@@ -37,6 +37,8 @@ import { workshopTodoStatusChangesForWebview } from '@/application/services/work
 import {
   workshopEditOfferForWebview,
   workshopFileEditProposalForWebview,
+  type WorkshopReportBatchCard,
+  type WorkshopDraftEditCard,
   type WorkshopEditOfferStatus,
   type WorkshopTurn
 } from '@messages';
@@ -65,6 +67,9 @@ export interface WorkshopEditOfferRoomView {
   readonly authorPresent: (turn: WorkshopTurn) => boolean;
   /** The open room's session id: a saved to-do row made in another room offers no Undo (ADR 2026-11-19 D5). */
   readonly liveSessionId?: () => string | undefined;
+  /** Only a dispatched run can survive closing this window (ADR 2026-11-19 D30). */
+  readonly runningReportBatch?: (turnId: string) => WorkshopReportBatchCard['running'];
+  readonly runningDraftEdit?: (turnId: string) => WorkshopDraftEditCard['running'];
   /** What this window is doing for a passage-search card (ADR 2026-11-20 D19): searching it, or holding its result. */
   readonly passageSearch?: (turnId: string) => WorkshopPassageSearchWindowCard | undefined;
 }
@@ -84,16 +89,18 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     };
   }
   if (!turn.highlights && !turn.fileEditProposals && !turn.editOffers && !turn.reactionDelivery && !turn.trailerOutcomes && !turn.todoStatusChanges
-    && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
+    && !turn.draftEditRun && !turn.reportBatch && !turn.passageSearchRequest && !turn.passageSearchDelivery && !turn.categorySearchRequest && !turn.categorySearchDelivery
     && !turn.trailerWarningDismissed && !turn.droppedTrailerFrames && !turn.nextPrompt) {
     return turn;
   }
   const {
     highlights, editOffers, reactionDelivery: _hostOnly, trailerOutcomes: _hostOnlyOutcomes, todoStatusChanges,
-    passageSearchRequest: _card, passageSearchDelivery: _receipt,
+    draftEditRun, reportBatch, passageSearchRequest: _card, passageSearchDelivery: _receipt,
     categorySearchRequest: _categoryCard, categorySearchDelivery: _categoryReceipt,
     trailerWarningDismissed: _dismissed, trailerWarning: _staleView, droppedTrailerFrames: _frames, nextPrompt, ...rest
   } = turn;
+  const batch = reportBatch && room?.runningReportBatch?.(turn.id);
+  const running = draftEditRun && room?.runningDraftEdit?.(turn.id);
   const suggestion = nextPrompt && room?.nextPromptOpen !== false ? workshopNextPromptForWebview(nextPrompt.text) : undefined;
   const trailerWarning = workshopTrailerWarningView(turn, room);
   const searchRoom = room && {
@@ -109,6 +116,8 @@ export function workshopTurnForWebview(turn: WorkshopTurn, room?: WorkshopEditOf
     ...(highlights ? { highlightSummary: { title: highlights.set.title, count: highlights.set.places.length } } : {}),
     ...(trailerWarning ? { trailerWarning } : {}),
     ...(suggestion ? { nextPrompt: { text: suggestion } } : {}),
+    ...(reportBatch ? { reportBatch: { ...reportBatch, ...(batch && { running: batch }) } } : {}),
+    ...(draftEditRun ? { draftEditRun: { ...draftEditRun, ...(running && { running }) } } : {}),
     ...(categorySearchRequest ? { categorySearchRequest } : {}),
     ...(passageSearchRequest ? { passageSearchRequest } : {}),
     ...(turn.fileEditProposals ? { fileEditProposals: turn.fileEditProposals.map(card => {

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention -- the operation names are wire keys. */
+import { WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS } from '@shared/constants/workshopResultSections';
 import type { WorkshopMeasureRequest } from '@shared/types/workshopCapabilities';
 
 const MEASURE_NAMES: Record<WorkshopMeasureRequest['capability'], string> = {
@@ -26,5 +27,6 @@ export const workshopMeasureRequestSummary = (request: WorkshopMeasureRequest): 
 export function workshopMeasureRequestLogSummary(request: WorkshopMeasureRequest): string {
   const scopes = 'scopes' in request ? request.scopes.length : 0;
   const targets = 'targets' in request ? request.targets.length : 0;
-  return `operation=${request.capability} scopes=${scopes} targets=${targets}`;
+  const sections = 'targets' in request ? ` sections=${(request.sections ?? WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS).join(',')}` : '';
+  return `operation=${request.capability} scopes=${scopes} targets=${targets}${sections}`;
 }

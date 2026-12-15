@@ -31,9 +31,11 @@ import type {
   WorkshopResourcePlannedFile,
   WorkshopResourceReadPlan
 } from './WorkshopResourceReadPlan';
-import { workshopResourceReadSummary } from './WorkshopResourceRequestCopy';
+import { resourceHintText, workshopResourceReadSummary } from './WorkshopResourceRequestCopy';
+import { resourcePrefixBytes } from './WorkshopResourceReadFiles';
 
 export interface WorkshopResourceReadRenderOptions {
+  readonly lineNumbers?: true;
   /** Lines the request named, which only a one-path read carries. */
   readonly requestedEndLine?: number;
   /**
@@ -63,12 +65,13 @@ export function neutralizeWorkshopResourceFence(value: string): string {
 
 /** The plain one-path call that reads a file on from `startLine`: complete, on one line. */
 export function workshopResourceContinuationCall(
-  file: { readonly group: ContextPathGroup; readonly path: string },
+  file: { readonly group: ContextPathGroup; readonly path: string; readonly lineNumbers?: true },
   startLine: number
 ): string {
-  const escaped = file.path.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escaped = resourceHintText(file.path);
+  const numbering = file.lineNumbers ? '<lineNumbers>on</lineNumbers>' : '';
   return `<prose-minion-tool-call name="resource.read"><group>${file.group}</group><path>${escaped}</path>` +
-    `<startLine>${startLine}</startLine></prose-minion-tool-call>`;
+    `<startLine>${startLine}</startLine>${numbering}</prose-minion-tool-call>`;
 }
 
 export function renderWorkshopResourceRead(
@@ -85,8 +88,11 @@ export function renderWorkshopResourceRead(
         kind: 'resource',
         label: planned.file.path,
         configuredResource: { group: planned.file.group, path: planned.file.path },
-        // This file's own section, never the whole card's.
-        sizeChars: section.length,
+        // Measure the same range with its original text, plain size label and plain hint.
+        sizeChars: planned.file.lineNumbers ? deliveredSection({
+          ...planned, file: { ...planned.file, lineNumbers: undefined },
+          bytes: planned.bytes - resourcePrefixBytes(planned.file.startLine, planned.endLine)
+        }, plan, options, []).length : section.length,
         lineRange: { start: planned.file.startLine, end: planned.endLine },
         sourceFingerprint: planned.file.fingerprint
       });
@@ -100,6 +106,7 @@ export function renderWorkshopResourceRead(
   const content = [
     ...(single ? [] : [`# Project resources · ${delivered} of ${plan.files.length} files read`]),
     ...(options.limitNote && plan.limited ? [options.limitNote] : []),
+    ...(options.lineNumbers && delivered ? ['Numbered lines start with the source line number and a tab. Omit this prefix when quoting the file.'] : []),
     ...sections
   ].join('\n\n');
   return {
@@ -109,6 +116,7 @@ export function renderWorkshopResourceRead(
       requestSummary: workshopResourceReadSummary(plan.files.map((planned) => planned.file.path)),
       content,
       metadata: {
+        ...(options.lineNumbers && { lineNumbers: true }),
         ...(single ? singleFileMetadata(plan.files[0], options) : {}),
         files: plan.files.map(fileRow),
         filesNamed: plan.files.length,
@@ -165,6 +173,11 @@ function deliveredSection(
   const { file, endLine } = planned;
   const single = plan.files.length === 1;
   const reachedDefaultEnd = !planned.truncated && options.requestedEndLine === undefined && endLine < file.totalLines;
+  const text = file.lines.slice(file.startLine - 1, endLine);
+  const width = String(endLine).length;
+  const evidence = file.lineNumbers
+    ? text.map((line, index) => `${String(file.startLine + index).padStart(width)}\t${line}`)
+    : text;
   const lines = [
     ...header(file),
     `Lines: ${file.startLine}-${endLine} of ${file.totalLines}.`,
@@ -175,7 +188,7 @@ function deliveredSection(
         : `Read size: ${planned.bytes} UTF-8 bytes.`,
     '',
     '```markdown',
-    neutralizeWorkshopResourceFence(file.lines.slice(file.startLine - 1, endLine).join('\n')),
+    neutralizeWorkshopResourceFence(evidence.join('\n')),
     '```'
   ];
   // Stopped before the file's end without the request asking it to.

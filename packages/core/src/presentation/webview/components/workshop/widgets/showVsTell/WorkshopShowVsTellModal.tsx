@@ -117,6 +117,7 @@ const GENERATE_BLOCKER_COPY: Record<ShowVsTellGenerateBlocker, string> = {
 const COMMIT_BLOCKER_COPY: Record<ShowVsTellCommitBlocker, string> = {
   'generation-in-flight': 'Generation is still running.',
   'commit-in-flight': 'Committing…',
+  'branch-pending': 'Wait for the branch draft to finish opening before committing.',
   'room-run-active': 'Wait for the current Workshop response to finish before committing.',
   'tool-target': 'Switch to a persona target before committing — tool sidecars do not take craft directions.',
   'no-workup': 'Generate a workup before committing.',

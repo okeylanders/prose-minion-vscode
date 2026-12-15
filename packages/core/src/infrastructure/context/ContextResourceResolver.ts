@@ -103,7 +103,8 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
   }
 
   async createProvider(groups: ContextPathGroup[], diagnostics: 'detailed' | 'counts' = 'detailed'): Promise<ContextResourceProvider> {
-    const resources = await this.collectResources(groups, diagnostics);
+    const incompleteGroups = new Set<ContextPathGroup>();
+    const resources = await this.collectResources(groups, diagnostics, group => incompleteGroups.add(group));
     const summaries = resources.map(resource => this.toSummary(resource));
     const resourceMap = new Map<string, InternalContextResource>();
 
@@ -115,6 +116,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
     }
 
     return {
+      incompleteGroups,
       listResources: () => [...summaries],
       loadResources: async (paths: string[]): Promise<ContextResourceContent[]> => {
         const contents: ContextResourceContent[] = [];
@@ -337,8 +339,8 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
             if (mode === 'authoritative') {
               throw new ContextCandidateReadIncomplete('search');
             }
+            incomplete(group, pattern);
             if (mode === 'check') {
-              incomplete(group, pattern);
               continue;
             }
             if (mode === 'browse-counts') {
@@ -361,7 +363,9 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
               discovery.seen.add(key);
             }
             if (mode === 'browse' || mode === 'browse-counts') {
-              const sizeBytes = await this.safeWorkspaceResourceSize(workspaceFolder.path, match, mode === 'browse');
+              const sizeBytes = await this.safeWorkspaceResourceSize(
+                workspaceFolder.path, match, mode === 'browse', () => incomplete(group, pattern)
+              );
               if (sizeBytes !== undefined) {
                 visit(group, workspaceFolder, match, sizeBytes, pattern);
               }
@@ -387,7 +391,9 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
     return true;
   }
 
-  private async collectResources(groups: ContextPathGroup[], diagnostics: 'detailed' | 'counts'): Promise<InternalContextResource[]> {
+  private async collectResources(
+    groups: ContextPathGroup[], diagnostics: 'detailed' | 'counts', incomplete: (group: ContextPathGroup) => void
+  ): Promise<InternalContextResource[]> {
     const resources: InternalContextResource[] = [];
     const seenPaths = new Set<string>();
 
@@ -413,7 +419,7 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
         workspaceFolder: workspaceFolder.name,
         absolutePath: match
       });
-    });
+    }, undefined, undefined, incomplete);
     if (!searched) {
       return [];
     }
@@ -467,9 +473,12 @@ export class ContextResourceResolver implements ContextResourceProviderFactory, 
    * lexical escapes and any symlink in the workspace-relative ancestor chain
    * before a model-visible key can enter the configured catalog.
    */
-  private async safeWorkspaceResourceSize(root: string, candidate: string, detailed = true): Promise<number | undefined> {
+  private async safeWorkspaceResourceSize(
+    root: string, candidate: string, detailed: boolean, unreadable: () => void
+  ): Promise<number | undefined> {
     const inspected = await inspectWorkspaceResource(this.fileSystem, root, candidate);
     const relativePath = path.relative(root, candidate).replace(/\\/g, '/');
+    if (inspected.kind === 'unreadable') { unreadable(); }
     if (!detailed && inspected.kind !== 'ok') {
       this.outputChannel?.appendLine('[ContextResourceResolver] Skipped a configured-resource match.');
       return undefined;

@@ -166,6 +166,8 @@ export interface WorkshopRouteTestHarnessOptions {
   /** Selected Text's snapshots (ADR 2026-11-14 D11); by default nothing is ever selected. */
   selectedText?: WorkshopSelectedTextSnapshotsPort;
   /** A persona's passage search (ADR 2026-11-20 D20); absent by default, so a card's routes answer `unavailable`. */
+  draftEditRunStarter?: import('@/application/services/DraftEditRunStarter').DraftEditRunStarter;
+  reportBatch?: import('@/application/services/workshop/reportBatch/WorkshopReportBatch').ReportBatchPorts;
   passageSearch?: import('@handlers/domain/workshop/WorkshopPassageSearchHandler').WorkshopPassageSearchPorts;
   /** A persona's and the To-dos screen's saved-session writes (ADR 2026-11-19 D6); absent by default. */
   savedSessionTodos?: import('@/application/services/workshop/todos/WorkshopSavedSessionTodos').WorkshopSavedSessionTodos;
@@ -375,6 +377,7 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       '/workspace/prose-minion/sessions/saved-1.json'
     ),
     deleteNamed: jest.fn().mockResolvedValue(undefined),
+    checkpointDraftEditRun: jest.fn().mockResolvedValue({ ok: true }),
     checkpointFileEdit: jest.fn().mockResolvedValue({ ok: true }),
     checkpointProjectFile: jest.fn().mockResolvedValue({ ok: true }),
     ...options.persistence
@@ -461,6 +464,8 @@ export const createWorkshopRouteTestHarness = (options: WorkshopRouteTestHarness
       assets: options.imageAssets as import('@handlers/domain/workshop/WorkshopImageAttachmentHandler').WorkshopImageAssets,
       stagedFiles: options.imageStagedFiles
     },
+    options.draftEditRunStarter,
+    options.reportBatch,
     options.creation
   );
   const router = new MessageRouter();

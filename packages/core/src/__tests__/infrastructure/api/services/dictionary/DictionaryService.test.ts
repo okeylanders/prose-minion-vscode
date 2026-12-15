@@ -229,6 +229,19 @@ describe('DictionaryService', () => {
       expect(result.modelIds).toEqual(['model/A', 'model/B']);
     });
 
+    it.each(['length', 'content_filter', 'interrupted', 'error'])(
+      'keeps paid partial text but marks an incomplete %s block without a second dispatch', async finishReason => {
+        const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => ({
+          content: toolName === 'dictionary-fast-definition' ? 'Truncated marker' : '# Complete',
+          modelId: 'reader', finishReason: toolName === 'dictionary-fast-definition' ? finishReason : 'stop'
+        }));
+        const { service } = await buildLookupService(runInitial);
+        const result = await service.generateParallelDictionary('plosive');
+        expect(result.result).toContain('Truncated marker');
+        expect(result).toMatchObject({ incomplete: true });
+        expect(runInitial).toHaveBeenCalledTimes(result.metadata.totalBlocks);
+      });
+
     it('lists only the models of blocks that produced content', async () => {
       const runInitial = jest.fn(async ({ toolName }: { toolName: string }) => {
         if (toolName.startsWith('dictionary-fast-definition')) {

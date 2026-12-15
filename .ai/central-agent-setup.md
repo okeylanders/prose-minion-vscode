@@ -179,6 +179,7 @@ packages/core/src/
                 ├── bookmarks.ts
                 ├── bookmarkBrowser.ts
                 ├── reactions.ts
+                ├── reportBatch.ts          # Workshop report requests, prices, progress and receipts
                 ├── searched.ts
                 ├── projectMemory.ts
                 ├── memoryDraft.ts
@@ -207,6 +208,7 @@ packages/core/src/
                 ├── highlights.ts
                 ├── passageSearch.ts
                 ├── categorySearch.ts
+                ├── draftEditRun.ts
                 ├── sessionDescription.ts # A session's summary: topics with provenance, derived changes (ADR 2026-12-04)
                 ├── sessionDraft.ts      # The helper's draft of a session's name and topics, by request id (ADR 2026-12-04 D7)
                 ├── sessionFileSync.ts   # A tab following its session file on disk: reloading, reloaded, the changed and removed banners, a banner's choice and its answer (ADR 2026-12-09 D8)
@@ -1237,6 +1239,13 @@ touching retained histories or whole-room operations:
   keeps its named claim, file, held results and composer. Folderless and
   multi-root branches use the ordinary in-memory tab rules. Rewind's
   **Branch in new tab instead** uses the same operation.
+- **A Branch keeps its pending edit until the editor acknowledges it** ([Tabs D8](docs/adr/2026-11-25-workshop-tabs.md#d8-keep-the-edit-with-the-branch-until-the-editor-accepts-it)).
+  The registry accepts the cut before creating its panel. The coordinator
+  carries `branchEdit` on that slot's rolling checkpoint. Seed Delivery's
+  `branch-edit` grant is one attempt. The composer or widget answers once
+  its editable state is installed. Hold Send and widget commit until the
+  coordinator settles the edit on its queue. A retry keeps the edit id but
+  refreshes the grant. Keep the field out of named saves and copies.
 - **The composer's restore keeps newer typing.** The message a Rewind or
   Branch gives back to the composer goes ahead of anything the writer has
   typed since, a blank line between; it never replaces it (PR #264 P2-1;
@@ -1564,7 +1573,7 @@ image files beside the sessions, or the `image` attachment kind:
   comes from `WorkshopSessionStore.imageAssetsFolder()`, so the session store
   stays the only module that builds the sessions folder's path; the asset
   store imports no session module (`boundaries.test.ts`).
-  - A write stages privately and renames without overwriting; a file already
+  - A write stages privately and requests a rename with `overwrite: false`. A file already
     under the name is verified and reused (`created: false`).
   - **Every read re-proves the reference:** a name built only from a 64-hex
     asset and a format in the table, a regular file (never a link) directly
@@ -1798,6 +1807,12 @@ and the [helper ADR's amendment of 2026-12-04](docs/adr/2026-11-05-helper-agent.
   `sessionId`); the host samples the ledger through the transcript
   projection (`sessionDraft/WorkshopSessionDraftInput`), calls the
   `session-draft` task, and builds the name with `workshopSessionName`.
+  - `workshopSessionDraftStatus` checks for a public writer message or
+    direct Tools run and a public persona reply, synthesis or tool report.
+    The live description carries this result from the full ledger. A refusal
+    explains what is missing and keeps **Suggest a draft** available. Prefer
+    a synthesis to a report label. Keep report bodies, private instrument
+    turns and capability evidence out of the sample.
   - **On opening** (`trigger: 'open'`) only an unnamed room with an
     exchange drafts, and only while `proseMinion.workshop.helperDrafts` is
     on; a press (Draft again, Suggest a draft, Try again) is its own
@@ -2081,6 +2096,14 @@ card records:
     path. This is deliberately stricter than `resolveConfiguredResource`,
     which prefers an exact match: a case-distinct configured pair is read
     in two calls.
+- **Numbered reads** (ADR 2026-11-14, #77). Only `resource.read` takes
+  `<lineNumbers>on</lineNumbers>` or `true` (case insensitive). Only this
+  field accepts a native boolean. Include padded real file numbers and
+  tabs in window need, shares, minimum, whole-line packing, fit, solo
+  retries and admitted turn bytes. Recompute width per file at the last
+  delivered line. Keep the flag on every hint. Keep fingerprints, manifest
+  rows, Read in and exact quotes free of prefixes. Pin the instruction
+  and continuations in `resourceReadPromptSync.test.ts`.
 - **One call, one card, a row per file.** A read is one call against the
   turn's ceiling and one capability card whose metadata lists each file.
   - Manifest rows come from `WorkshopResourceCapability.deliveredSources`,
@@ -2158,9 +2181,16 @@ card records:
   - Stated limits (S52): the instruction's per-group counts and a
     group-scoped `resource.search` still read the browse listing, so a file
     in two groups counts once there.
-- **Logs.** A read naming several files logs counts and groups, never a
-  path. A one-path read keeps the line it has always had, which names its
-  configured path (`workshopResourceRequestLogSummary`). A catalog logs its
+- **Live project search** (ADR 2026-11-14, #84). Each `resource.search`
+  page scans the current browse catalog in order, one name hit before
+  each file's matching lines. Keep only the requested page's snippets.
+  Report lower bounds with reasons for skipped or cut input. Only
+  `workshopCapabilityPageOf`'s next page gets a complete escaped call.
+  Log page, counts and outcomes, use counts-only provider diagnostics,
+  and direct occurrence counts to `measure.search`. Keep the XML and
+  native fields and `resourceReadPromptSync.test.ts` together.
+- **Logs.** Create one fresh counts-only provider per read or availability
+  check. Keep paths out of logs, including single-file requests. A catalog logs its
   group, page and pattern and file counts, never a pattern.
 
 ### Workshop Composer `@` Mentions
@@ -2584,12 +2614,19 @@ supplies the pinned excerpt and the Selected Text actually attached to the trigg
 writer message. Code adding a source or field must extend both the XML/native tests
 and the grammar sync test. [Family ADR, D1–D3](docs/adr/2026-11-30-workshop-persona-measures.md)
 
+For `measure.search`, validate repeated `section` fields and native `sections` against
+`WORKSHOP_RESULT_SECTIONS`. Omission selects summary and files. Canonicalize the
+order and reject duplicates. Project rows by section before paging and use
+`wordSearchSummaryRows` for the sidebar and Workshop table. Freeze the sections,
+rows and omission guidance in the participant's turn. Fit the guidance and cursor
+alongside the evidence. Only an admitted page grants its next cursor.
+
 Keep the per-turn code under `application/services/workshop/measure/`. List new
 modules in `WORKSHOP_MEASURE_MODULES` in `boundaries.test.ts`. `extension.ts`
 builds the window's `ProjectWorkshopMeasures` once and passes the same read-only
 port to each room's persona factory. Use the existing participant commit to publish
 admitted results, and tally the delivered frame under Requested content. Logs carry
-operation, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
+operation, section names, closed outcome and numerical counters. [Family ADR, D4](docs/adr/2026-11-30-workshop-persona-measures.md)
 
 ### Assistant Excerpt Source
 
@@ -2600,6 +2637,83 @@ An unmatched native paste and the Paste button’s clipboard fallback ask the ho
 **Choose file** uses the shared project picker and a host-owned workspace file dialog. A configured choice sends only the file key. The host checks it against the current catalog. Both paths require a workspace text file and share the bounded, strict UTF-8 read. Success replaces the text and records inclusive lines from 1. A refusal, dismissal or stale answer preserves the previous excerpt and source. The 100,000-character limit applies to the complete file.
 
 Before reading the source document, `ContextAssistantService` admits local file URIs within a workspace folder. It checks the 1 MiB source ceiling before reading through the `FileSystem` port and checks the returned bytes before decoding. Local file reads are bounded even if the file grows. The existing word limit still applies through `boundSourceContent`. The prompt identifies the file by its workspace-relative display path. A refused or unreadable source gets a fixed explanation and the excerpt remains available. [Assistant source decision](docs/adr/2025-11-11-prose-analysis-service-refactor.md)
+
+### Saved reports
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D1–D5.
+`extension.ts` builds one `SavedReportStore` and `SavedReports` per window.
+The sidebar and every room use the same service. Deactivation drains its
+queued work even when the Workshop checkpoint fails.
+
+- With `proseMinion.reports.saveAutomatically` on, verify the exact file or
+  selection before dispatch. A label or a prepended excerpt’s
+  `workshopSource` cannot establish provenance. Keep absolute paths on
+  the host. Hash the exact text sent, including line endings. Check the
+  saved span again when reading.
+- `WorkshopAnalysisPath` admits one configured file for any catalog tool.
+  The XML and native forms share the same exclusive path or excerpt choice.
+  Keep Scansion’s own stricter bounds.
+- Save once at the Assistant’s successful completion or after Workshop
+  adopts its report. Ignore a cancelled, refused or replaced result. Keep
+  Copy, dated Save, and the in-thread report independent of storage.
+- Use one immutable file per version in `prose-minion/reports/files/`.
+  Use [the shared publication operation](docs/adr/2026-12-15-exclusive-file-publication.md)
+  for the volume probe, a new version and restoration of a deletion claim.
+  The adapter pins the source and checks its identity, directory and bytes
+  before calling `FileSystem.publishExclusive` synchronously. The caller
+  still owns the private stage. Never retry with a provider rename.
+  A corrupt or newer version stays in place. With
+  zero or multiple workspace folders, Remote, WSL, a linked ancestor,
+  or an unsupported provider or volume, show Session only. Use the
+  window store’s decision for all producers, reads and batch planning.
+  Keep actual save failures visible. Preserve unsaved selection evidence,
+  compare against the saved span and use canonical directory spelling.
+  Keep temporary and recovery directories out of Git per the overview.
+  Log ids, counts and closed outcomes only.
+- `SavedReportsHandler` belongs to the sidebar. Bind the excerpt source
+  first and use the active editor only when no excerpt source is set.
+  Correlate each page and reply to that binding. Check the observed row
+  revision before opening or deleting. Invalidate stale actions on source
+  or workspace changes. The shared `SavedItemBrowserModal` shows summaries.
+  Only an explicit Open brings one report’s inert Markdown into the view.
+
+### Private saved records in Workshop
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D6–D8.
+
+- Host and guest personas use `reports.catalog`, `reports.read`,
+  `dictionary.history` and `dictionary.entry`. Keep these reads off
+  sidecars, publication, manifests and Read in. The caller receives a
+  private card. Keep names, paths, queries and content out of logs.
+- Share a fresh configured listing per group within one operation. Verify
+  the group, path and current workspace again before delivery. A report
+  id alone grants no file access.
+- Use the window’s one `DictionaryHistoryStore` with `inspect` for
+  discovery. Match the recorded file label exactly, with a folder prefix
+  only if it appears in history. Keep virtual ledgers in the window and
+  guard their provider identity. Preserve bad files unchanged. On adoption of a successful
+  paid standard or full entry, record once with `origin: 'workshop'`.
+  Old rows have no origin field. Reading, replaying, cancelling and
+  rejecting leave the ledger unchanged.
+- Bound the entire evidence frame with `PROMPT_BUDGETS.workshopSaved`.
+  Keep items whole and measure the next call and notices. Preserve filters
+  on paging. Charge unknown-window allowance only after settlement.
+
+### Workshop report batches
+
+Follow [ADR 2026-12-15](docs/adr/2026-12-15-saved-reports.md) D9–D13.
+
+- Resolve one host or guest request with Passage Search scopes and a
+  verified whole-file pin. Settlement checks names only.
+- WorkshopReportBatchHandler owns consent, progress, Stop and the receipt.
+  Share WorkshopPaidRunSlot with Draft Edit and paid searches. Replan
+  before dispatch. A changed approval requires a new press.
+- Freeze each actual Assistant request once per plan. Include the route
+  limits and tier in the pricing comparison. Dispatch one call at a time
+  with no retry or follow-up. Explicit Run authorizes each eligible save.
+- Persist only the request, receipt and delivery state on the original
+  turn. Check exact counts, preserve accepted saves and keep the discovery
+  hint with its requesting persona. Never replay a consumed hint.
 
 ### Scansion writing tool
 
@@ -2793,6 +2907,9 @@ settings tab, or how a room start attaches it:
   - Every list answer carries the store's `observation`. The hook never
     replaces a list with an older one, but still shows that answer's own
     outcome (PR #210 F03).
+- In `ContextPanel`, keep the remove buttons aligned. Follow an activated ×
+  when its row leaves the list, unless the writer moved focus. The pending
+  wizard’s Cancel button shares the column but stays out of the removal sequence.
 - **A pill's Pin outcome belongs to its room and attachment**
   (`roomRevision`, `workshopPillOwnerKey`). Focus returns only when the
   removed Pin held it (PR #213).
@@ -3181,6 +3298,9 @@ native call may become:
     under its own name or, for a field that repeats, its listed plural.
   - **Values.** Text or a number; a list for a field that repeats; an object
     of text and attributes for a field that carries attributes.
+  - **Boolean exception.** Translate JSON booleans only for
+    `resource.read`'s `lineNumbers`. The resource codec rejects
+    `false` as `invalid-line-numbers`. Keep shared scalars strict.
   - **A list written as text.** For a field that repeats, text that is a
     whole JSON array is read as that list (`listWrittenAsText`): a live
     model sent several paths that way (2026-11-17). Any other text, and
@@ -3311,11 +3431,16 @@ and a recovery copy's update. A new named-session writer joins it.
 
 A new module that renames or deletes joins the pinned list on purpose.
 
-- **The lock is `.<name>.lock/`,** taken by renaming a staged directory,
-  never over anything. It holds `owner-<token>.json` and the owner's own
+- **Provider limits.** The image store, Lightbox boards, named-session
+  creates and recovery copies request `overwrite: false`. VS Code 1.148’s
+  desktop provider checks the destination before renaming. A competing
+  file can arrive in between and be replaced. Verify directory behavior
+  separately. See the [tracked migration](.todo/tech-debt/2026-12-15-never-overwrite-rename-is-check-then-rename.md).
+- **The lock is `.<name>.lock/`,** taken by requesting a non-replacing
+  rename of a staged directory. It holds `owner-<token>.json` and the owner's own
   `<token>/` folder, where its staged `next.json` and its `prior.json`
-  live. Claim and publish are renames into and out of that folder, never
-  over anything, and renames never create a missing parent.
+  live. Claim and publish request non-replacing renames into and out of that
+  folder. Renames never create a missing parent.
 - **No automatic takeover** (D6e). A lock within its lease
   (`STORED_FILE_CLAIM_LEASE_MS`) is busy; one past it is
   `recovery-required`, in host words. Nothing in it is touched. Never add
@@ -3346,7 +3471,7 @@ A new module that renames or deletes joins the pinned list on purpose.
   `abandoned-<token>.json` (a rename), and answers recovery-required. A
   marker move that fails still keeps both copies.
 - **A refused room keeps its work in its own recovery session** (D6c), a
-  non-overwriting "<title> (local recovery)" create, one per refusal
+  "<title> (local recovery)" create requesting `overwrite: false`, one per refusal
   episode (`WorkshopNamedSessionRecoveryCopy`). Never rely on
   `current.json`: it is the workspace's, not the window's.
 - **The pinned-context lock is unchanged.** It still fences its own
@@ -3607,6 +3732,13 @@ D19a (Passage Search Slice 4) when touching a persona's passage-search
 request, its card, or how its results reach the persona. The
 [Category Search addendum](docs/adr/2026-11-20-passage-search.md#addendum-2026-11-29--persona-category-search-requests)
 extends this same card to a persona's Category Search request.
+
+- Category Search accepts summary, files and context from `WORKSHOP_RESULT_SECTIONS`.
+  The trailer and saved request keep an optional canonical list. Omission means
+  summary and context. Bind the effective choice to the estimate and the Rewind
+  card identity. Show it on the card and fit the same prefix of whole terms across
+  all chosen sections. Always include coverage. Keep the writer’s report complete
+  and receipts and exports limited to counts.
 
 - `WorkshopPaidSearchPlan` adapts each search kind to Estimate and Run.
   Category Search owns its category, scope options, candidate batches and
@@ -4166,9 +4298,9 @@ records, when it saves, or how a saved one comes back:
 - **One store, one queue.** `LightboxBoardStore` is built only in
   `extension.ts`. It writes a new file per save through its queue: staged
   under a name with a random UUID (another window's store shares the
-  folder, not the queue), a synchronous commit point, then a rename that
-  never overwrites; a taken final name is never reported as this save. It
-  never deletes or overwrites a file it cannot read. Availability is read
+  folder), a synchronous commit point, then a rename requesting
+  `overwrite: false`. Treat a reported collision as a refusal. A provider
+  can still replace a file created after its destination check. Availability is read
   live: one folder saves; none, or several, is session-only.
 - **One folder per source, read whole.** `<source-slug>-<source-hash>/`:
   never a folder by slug alone. `LightboxBoardFiles` lists every board of
@@ -4201,7 +4333,7 @@ records, when it saves, or how a saved one comes back:
   keeps it and every save writes it. A rename, and a spark set aside,
   rewrite the file that holds the board through `LightboxBoardStore.replace`
   (`LightboxBoardRewrite`): checked, staged privately, the file *claimed*
-  by an atomic rename that never overwrites, then committed. Never rewrite
+  by a rename requesting `overwrite: false`, then committed. Never rewrite
   a saved file another way: a plain overwrite can bring back a board
   another window deleted. A new in-place change joins `LightboxBoardEdits`,
   finds its file at the rewrite's turn in the queue, changes only what the

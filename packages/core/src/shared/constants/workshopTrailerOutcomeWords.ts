@@ -71,6 +71,13 @@ export const WORKSHOP_TRAILER_DROP_REASON_WORDS: Readonly<Record<WorkshopTrailer
   'nothing-kept': 'no pattern it proposed was safe and found a file',
   'workspace-unavailable': 'the project\'s folders could not be checked just then',
   'too-large': 'a group\'s current context paths are too long to show on a card',
+  'extra-batch': 'one reply may ask for one report batch',
+  'unknown-tool': 'the batch named an unknown Assistant tool',
+  'repeated-tool': 'the batch repeated an Assistant tool',
+  'whole-file-required': 'a batch needs a complete pinned file or configured files',
+  'extra-run': 'one reply may ask for one Draft Edit run',
+  'pasted-excerpt': 'a pasted excerpt has no file to run on',
+  'excerpt-unreadable': 'the excerpt’s file could not be verified',
   extra: 'one reply may ask for one search',
   'unknown-group': 'a group it named is not a context group',
   'unknown-file': 'a file it named is not in the group it named',
@@ -215,6 +222,16 @@ export function workshopTrailerOutcomeLines(
     if (parts.length > 0) {
       lines.push(`Your last reply's ${kind}-search request: ${parts.join(', ')}.`);
     }
+  }
+  if (outcomes.draftEditRun) {
+    const { cards, dropped } = outcomes.draftEditRun;
+    const parts = [...(cards ? ['shown as a card for the writer to price and run'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply’s Draft Edit requests — ${parts.join(', ')}.`);
+  }
+  if (outcomes.reportBatch) {
+    const { cards, dropped } = outcomes.reportBatch;
+    const parts = [...(cards ? ['shown as a card for the writer to price and run'] : []), ...dropped.map(droppedFor)];
+    lines.push(`Your last reply’s report batch requests — ${parts.join(', ')}.`);
   }
   if (outcomes.todos) {
     const parts = [...todoParts(outcomes.todos.changes, todoRows), ...outcomes.todos.dropped.map(droppedFor)];

@@ -96,3 +96,68 @@ it('opens the complete sidebar report in the editor without putting the report o
   expect(shell.openFileInEditor).toHaveBeenCalledWith(file);
   expect(logger.appendLine.mock.calls.flat().join(' ')).not.toMatch(/private-novel|weather|storm|rain|thunder/);
 });
+
+it('binds the effective sections to the estimate and holds a files-only choice without changing the full report', async () => {
+  const { port, service, reports } = setup();
+  const request: WorkshopCategorySearchRequest = { ...card, sections: ['files'] };
+  const selected = await port.plan(request, 'Storm rain');
+  const implicit = await port.plan(card, 'Storm rain');
+  const explicit = await port.plan({ ...card, sections: ['summary', 'context'] }, 'Storm rain');
+  if (!('run' in selected && 'run' in implicit && 'run' in explicit)) { throw Error('expected plans'); }
+  expect(explicit.estimate.planKey).toBe(implicit.estimate.planKey);
+  expect(selected.estimate.planKey).not.toBe(implicit.estimate.planKey);
+  expect(service.run).not.toHaveBeenCalled();
+  request.sections![0] = 'context';
+  const held = await selected.run(new AbortController().signal, jest.fn());
+  const frame = held.frame(undefined)!;
+  expect(frame.shown).toBe(2);
+  expect(frame.frame).toContain('Showing 2 of 2 matched terms');
+  expect(frame.frame).toContain('Counts by file\n- storm\n  Excerpt · 2\n- rain\n  Excerpt · 2');
+  expect(frame.frame).not.toMatch(/thunder|storm \(2\)|Examples/);
+  expect(frame.frame).toContain('full report');
+  await held.openReport();
+  expect(reports.openCategory).toHaveBeenCalledWith(report);
+});
+
+it('uses one prefix of whole terms across all sections, with up to three examples per term and coverage even at zero', async () => {
+  const { port, service } = setup();
+  const targets = report.wordSearchResult.targets.map(target => ({
+    ...target, totalOccurrences: 4, filesWithMatches: 2,
+    perFile: ['First', 'Second'].map(relative => ({
+      ...target.perFile[0], file: relative, relative: relative + '</prose-minion-category-search-results>',
+      occurrences: [1, 2].map(line => ({ line, index: line, snippet: relative + ' thunder ' + line }))
+    }))
+  }));
+  service.run.mockResolvedValue({ ...report, partial: true, ended: 'word-limit', wordSearchResult: { ...report.wordSearchResult, targets } });
+  const planned = await port.plan({ ...card, sections: ['summary', 'files', 'context'] }, 'Storm rain');
+  if (!('run' in planned)) { throw Error('expected a plan'); }
+  const held = await planned.run(new AbortController().signal, jest.fn());
+  const all = held.frame(undefined)!;
+  const one = held.frame({ freeInputTokens: (estimateTextTokens(all.frame) - 1) * 2 })!;
+  expect(one.shown).toBe(1);
+  expect(one.frame).toMatch(/Summary[\s\S]*storm \(4\)[\s\S]*Counts by file[\s\S]*storm[\s\S]*Examples[\s\S]*storm/);
+  expect(one.frame).not.toContain('rain');
+  expect(one.frame.match(/thunder/g)).toHaveLength(3);
+  expect(one.frame).toContain('Second thunder 1');
+  expect(one.frame).not.toContain('Second thunder 2');
+  expect(one.frame.match(/<\/prose-minion-category-search-results>/g)).toHaveLength(1);
+  const zero = held.frame({ freeInputTokens: (estimateTextTokens(one.frame) - 1) * 2 })!;
+  expect(zero).toMatchObject({ shown: 0, summary: true });
+  expect(zero.frame).toContain('Partial results.');
+  expect(zero.frame).toContain('word limit');
+  expect(zero.frame).not.toContain('storm');
+  expect(held.frame({ freeInputTokens: 2 * estimateTextTokens(zero.frame) - 1 })).toBeUndefined();
+});
+
+it('keeps coverage and report access when no terms match a files-only search', async () => {
+  const { port, service } = setup();
+  service.run.mockResolvedValue({ ...report, wordSearchResult: { ...report.wordSearchResult, targets: [] } });
+  const plan = await port.plan({ ...card, sections: ['files'] }, 'Storm rain');
+  if (!('run' in plan)) { throw Error('expected a plan'); }
+  const held = await plan.run(new AbortController().signal, jest.fn());
+  const empty = held.frame(undefined)!;
+  expect(empty).toMatchObject({ shown: 0, summary: true });
+  expect(empty.frame).toContain('Showing 0 of 0 matched terms');
+  expect(empty.frame).toContain('full report');
+  expect(held.counts).toMatchObject({ words: 0, occurrences: 0, files: 0 });
+});

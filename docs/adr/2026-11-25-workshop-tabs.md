@@ -82,6 +82,50 @@ Before this addendum, the session browser's **Open** and the saved-item screens'
 
 A tab's named session file or rolling slot can change under it (a git pull, another window). A window-wide watcher, a check at send and at load, and a host-started reload through the room-replacement transaction keep the tab current: a clean tab reloads, a dirty one asks, a removed file asks, and a running reply is never interrupted. [ADR 2026-12-09](2026-12-09-workshop-session-file-sync.md)
 
+## Proposed amendment · 2026-12-15 · Workshop tab recovery
+
+Only [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) is in 2.20. D8 covers the editable Branch draft. Item 1 remains open. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
+
+### D8. Keep the edit with the Branch until the editor accepts it
+
+Today [`branchFrom`](../../packages/core/src/application/services/workshop/WorkshopSessionPersistenceCoordinator.ts) returns the edit separately from the checkpoint. [`WorkshopPanelTab.receive`](../../apps/vscode-extension/src/application/providers/WorkshopPanelTab.ts) clears the opening before posting the edit. A failed post loses the only route back to the text. The cut itself can be empty when the writer chose the first message.
+
+**One destination.** D5 and [Rewind and Branch §7](2026-09-30-workshop-rewind-and-branch.md#7-branch-installs-the-live-cut-in-an-unsaved-tab) apply to both Branch gestures. After the source checks pass, the registry accepts the validated cut and its edit together under the reserved UUID, before panel creation or hydration can fail. Before acceptance, unwind the reservation on failure. Afterwards, keep that slot even if the shell, import or mount fails. Run D3a's close and flush against the accepted cut if installation never finished. Keep a failed flush in the registry. Tell the writer where to reopen it. Concurrent retries join that slot. Never export again, make a named save or change the source.
+
+**One pending edit.** The destination coordinator owns an optional, exact `branchEdit` on the v2 rolling envelope. All variants have `editId`, `roomId`, `sessionId` and `kind`. The host mints the edit id and binds it to the destination slot and session. A `composer` adds `text`. A `widget` adds `widgetConfigId` for a released config in this cut. A `consumed` receipt adds nothing. The attachments already belong to the cut.
+
+Count a pending edit as work in the registry, on disk and at Open, even before the first turn. Carry it through ordinary autosaves, close and rollback. Keep Branch's no-write gesture. Restart can recover the edit from the first successful rolling checkpoint onward. Before that, or throughout D3b's in-memory lifetime, only the host holds it.
+
+| Step | Owner and evidence |
+|---|---|
+| Offer | After the destination's session arrives and a listening receiver announces itself, the attached panel uses Seed Delivery's offer, claim and grant for this kind. Bind each attempt to the edit, slot, session, open-room instance, room revision and receiver. A synthetic focus refresh cannot claim it. |
+| Apply | On the current grant, the composer installs the text ahead of newer typing with one blank line between them. A widget waits until its matching config has loaded and its editable sheet has opened. A busy sheet, a failed fetch or a mere request for a config leaves the edit pending. |
+| Acknowledge | Record the edit id with the applied editor state in the same update. Send the ids of the grant and receiver only after that update commits. If the answer is lost, the same editor answers again by edit id without inserting text or opening a sheet again. Keep this id through later typing and any restoration of that editor state. |
+| Settle | The panel checks the current grant. On the session-operation queue the coordinator checks the binding again and replaces the pending payload with an id-only receipt. For a checkpointed slot, commit this change under D3c against the accepted bytes before confirming consumption. For a purely in-memory edit, commit in the registry and include the receipt in the next ordinary checkpoint. Serialize a first write racing this transition with it. |
+
+**Lost answers.** The grant authorizes one attempt. A successful post, grant, timeout or disconnect alone clears nothing. On a lost confirmation, read the receipt and acknowledge again. On an uncertain write, read the exact slot back. Only a matching committed receipt proves consumption. Keep a failed transition retryable and hold Send or widget commit until settlement, so an already sent message cannot return as a draft.
+
+A new receiver gets a new grant for a still pending edit. A surviving editor uses its recorded id. If the editor itself died before settlement, a fresh editor can rebuild one draft from the pending checkpoint. A receipt alone never seeds an editor. This guarantees one committed handoff and one insertion per surviving draft. The editor may have displayed the draft before a crash. Later keystrokes retain the ordinary composer's lifetime.
+
+**Replacement.** Close invalidates the attempt. A room replacement invalidates it even on Rewind, which keeps the same instance. Ignore late grants, widget loads and answers. Restore a rolled-back room's pending edit under a fresh binding. Keep Open in another tab under D6b while the edit is pending. Resolve the handoff before Save or a cut that would discard it. An explicit confirmed reset can discard the old room. For D7, treat an unsettled handoff as a reload hold. Retain the room under D3a if a conflict prevents settlement. A copy in a different slot cannot acknowledge or replay the original's edit.
+
+**Compatibility.** [The v2 codec](2026-07-30-workshop-session-codec-evolution.md) reads absent as no handoff. Validate the exact pending or receipt shape, ids, text limits and released config reference. Protect unreadable or mismatched data. Keep the field out of named sessions, exports, indexes, prompts and further branches. Older readers can reject a file carrying it. Keep original checkpoints when rolling back.
+
+### D9. Deferred · Recovering a stale primary rolling claim
+
+[Okey deferred item 1 on December 15](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7725345988). The proposed save notice would have let a writer confirm a recovery copy, clear a stalled primary claim and retry autosave. Version 2.20 leaves the existing [lease and explicit recovery rules](2026-11-19-workshop-persona-tools.md) unchanged. [Opening a recovery copy](../../packages/core/src/infrastructure/storage/WorkshopSessionStore.ts) leaves the original claim alone. A picker token or expired lease never authorizes removal.
+
+#### D9a. Deferred · Excluding a paused writer
+
+The [two-process Linux check](../../.todo/releases/v2.20.0-design-check.md) found one late overwrite in 1,500 races. A rename had already resolved its parent directory before recovery moved that directory. Moving the directory alone cannot protect the next writer. The [experimental OS lock and its test results](https://github.com/okeylanders/prose-minion-vscode/blob/1f7b48b736bca359cdabc510110d0a6f7880d8db/docs/pr-reviews/evidence/workshop-tab-recovery/README.md) depended on a native module that Okey declined. The [original proposal](https://github.com/okeylanders/prose-minion-vscode/blob/1f7b48b736bca359cdabc510110d0a6f7880d8db/docs/adr/2026-11-25-workshop-tabs.md) remains available for future review.
+
+Any future settlement must prove that a resumed writer cannot change a successor's checkpoint, index or claim, including after an interrupted first publication. A recovery that only makes an independent copy can leave the original untouched.
+
+### Required witnesses for 2.20
+
+- Extend [the tab integration cases](../../apps/vscode-extension/src/__tests__/application/workshopTabs.integration.test.ts) for both editors. Fail the opening, lose a post and each acknowledgement, reopen from Unsaved Sessions and restart after a flush. Exercise replacement, stale and duplicate answers, newer typing, a failed receipt write and a folderless reopen. Assert one applied edit, no replay after settlement and unchanged source draft, claims, held results and files.
+- Read authentic pre-field named and rolling fixtures. Reject mixed variants, wrong identities and invalid widget references without overwriting the originals.
+
 ## Review and release witnesses
 
 - Start two unsaved rooms with distinguishable excerpts and turns. Pin, rewind, abort and export in A; check B's history, pins, export, and active run.

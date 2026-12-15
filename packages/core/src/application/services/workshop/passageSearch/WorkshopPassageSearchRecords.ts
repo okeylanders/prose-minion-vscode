@@ -150,7 +150,7 @@ export function assertWorkshopPassageSearchShapes(turn: Record<string, unknown>,
   }
 }
 
-export function assertWorkshopSearchScope(value: unknown, path: string): void {
+export function assertWorkshopSearchScope(value: unknown, path: string): asserts value is WorkshopPassageSearchScope {
   const kind = (value as { kind?: unknown } | null)?.kind;
   enumAt(kind, `${path}.kind`, ['group', 'file', 'excerpt']);
   if (kind === 'excerpt') {

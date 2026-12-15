@@ -99,6 +99,7 @@ const CONTRACT_GROUPS = CONTEXT_PATH_GROUPS.map((group) => ({ group, fileCount: 
 /** Each family's grammar: its persona prompt file, or `undefined` where the grammar is the capability contract in code. */
 const GRAMMAR_FILES: Readonly<Record<WorkshopCapabilityFamily, string | undefined>> = Object.freeze({
   dictionary: undefined,
+  saved: undefined,
   resource: undefined,
   analysis: 'workshop-personas/analysis-capability.md',
   transcript: 'workshop-personas/transcript-recall-capability.md',
@@ -120,8 +121,9 @@ const CALL_CLOSE = '</prose-minion-tool-call>';
 
 /** Today's words (moved from `WorkshopPersonaCapability`), unchanged. */
 export function workshopCapabilityCorrectionWords(rejection: Rejection): string {
-  const measure = isWorkshopCapabilityOperation(rejection.operation) && workshopCapabilityFamily(rejection.operation) === 'measure';
-  const field = !measure && rejection.field ? ` Field: ${rejection.field}.` : '';
+  const privateField = isWorkshopCapabilityOperation(rejection.operation)
+    && ['measure', 'saved'].includes(workshopCapabilityFamily(rejection.operation));
+  const field = !privateField && rejection.field ? ` Field: ${rejection.field}.` : '';
   const multipleCalls = rejection.callMarkerCount !== undefined
     ? `Your response contained ${rejection.callMarkerCount} tool-call opening tags. ` +
       'None of those requests ran. Send exactly one bare XML tool call with no other calls or prose, ' +
@@ -178,7 +180,7 @@ export class WorkshopCapabilityCorrection {
     }
     const words = workshopCapabilityCorrectionWords(rejection);
     const operation = rejection.operation;
-    if (!this.repair || !isWorkshopCapabilityOperation(operation) || NOT_FORM.has(rejection.reason)
+    if (!this.repair || !isWorkshopCapabilityOperation(operation) || workshopCapabilityFamily(operation) === 'saved' || NOT_FORM.has(rejection.reason)
       || rejection.callMarkerCount !== undefined || candidate === undefined || this.signal.aborted) {
       return words;
     }

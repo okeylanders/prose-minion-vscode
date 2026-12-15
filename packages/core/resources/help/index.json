@@ -37,6 +37,7 @@
   "proseMinion.categoryModel": "sidebar-tools#category-search",
   "proseMinion.passageSearchModel": "sidebar-tools#passage-search",
   "proseMinion.includeCraftGuides": "overview#settings-and-models",
+  "proseMinion.reports.saveAutomatically": "overview#saved-reports",
   "proseMinion.ui.showTokenWidget": "overview#appearance-and-diagnostics",
   "proseMinion.ui.theme": "overview#appearance-and-diagnostics",
   "proseMinion.temperature": "overview#settings-and-models",

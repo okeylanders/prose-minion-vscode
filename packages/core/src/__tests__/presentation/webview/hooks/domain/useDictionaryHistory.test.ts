@@ -62,10 +62,11 @@ const entryFor = (id: string, word: string): DictionaryHistoryEntry => ({
   result: `# ${word} result`
 });
 
-const historyMessage = (entries: DictionaryHistorySummary[]): DictionaryHistoryMessage => ({
+const historyMessage = (entries: DictionaryHistorySummary[], workspaceVersion = 0): DictionaryHistoryMessage => ({
   type: MessageType.DICTIONARY_HISTORY,
   source: 'extension.dictionary',
   payload: {
+    workspaceVersion,
     entries,
     durability: { kind: 'project', displayPath: 'prose-minion/history/dictionary.json' },
     limit: 50
@@ -382,6 +383,31 @@ describe('useDictionaryHistory', () => {
     expect(result.current.history.cursorSummary?.word).toBe('petrichor');
   });
 
+  it('drops navigation, pending reads and stale clicks on a switch even when all ids match', () => {
+    const { result } = renderOnNewestEntry();
+    act(() => result.current.history.goOlder());
+    const old = result.current.history;
+    expect(old.pendingEntryId).toBe('h2');
+    expect(old.draft).not.toBeNull();
+    act(() => {
+      old.searchDefinitions('tea');
+      old.handleHistory(historyMessage(SUMMARIES, 1));
+      old.clearHistory();
+      old.deleteEntry('h2');
+      old.handleHistoryEntry(foundMessage(entryFor('h2', 'former')));
+      old.handleHistory(historyMessage([], 0));
+    });
+    expect(result.current.history).toMatchObject({
+      entries: SUMMARIES, workspaceVersion: 1, cursorId: null, pendingEntryId: null,
+      draft: null, definitionSearch: { status: 'idle' }
+    });
+    expect(result.current.dictionary.word).not.toBe('former');
+    expect(postedOfType(MessageType.CLEAR_DICTIONARY_HISTORY)).toEqual([]);
+    expect(postedOfType(MessageType.DELETE_DICTIONARY_HISTORY_ENTRY)).toEqual([]);
+    act(() => result.current.history.clearHistory());
+    expect(postedOfType(MessageType.CLEAR_DICTIONARY_HISTORY)[0].payload).toEqual({ workspaceVersion: 1 });
+  });
+
   it('posts delete and clear, and clearing drops the draft at once', () => {
     const { result } = renderOnNewestEntry();
 
@@ -389,10 +415,10 @@ describe('useDictionaryHistory', () => {
     act(() => result.current.history.clearHistory());
 
     expect(postedOfType(MessageType.DELETE_DICTIONARY_HISTORY_ENTRY)).toEqual([
-      expect.objectContaining({ payload: { id: 'h2' } })
+      expect.objectContaining({ payload: { id: 'h2', workspaceVersion: 0 } })
     ]);
     expect(postedOfType(MessageType.CLEAR_DICTIONARY_HISTORY)).toEqual([
-      expect.objectContaining({ payload: {} })
+      expect.objectContaining({ payload: { workspaceVersion: 0 } })
     ]);
     expect(result.current.history.draft).toBeNull();
   });

@@ -57,7 +57,7 @@ import { countWords } from '@/utils/textUtils';
 import { findProtectedRegions, maskProtectedRegions } from '@/utils/draftEdit/protectedRegions';
 import { findSpeechSpansOutsideProtected } from '@/utils/draftEdit/speechSpans';
 import type { CraftFlagsEstimate, CraftFlagsModelEstimate, CraftFlagsRunRequest, CraftFlagsRunResult } from '@services/craftFlags/CraftFlagsService';
-import { moveIssues, outsideProtected } from '@/application/services/draftEdit/draftEditIssues';
+import { moveIssues, outsideProtected, shownByCategory } from '@/application/services/draftEdit/draftEditIssues';
 import {
   craftFlagAnnotation,
   noCraftFlagDrops,
@@ -103,7 +103,8 @@ export type CraftFlagsRunPlan =
     };
 
 /** What the writer approved: the model, routing choice and reasoning decision. */
-export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted' | 'serviceTier' | 'requestedServiceTier'>;
+export type CraftFlagsApproval = Pick<CraftFlagsModelEstimate, 'model' | 'reasoningBudgeted' | 'serviceTier' | 'requestedServiceTier'>
+  & Pick<CraftFlagsRunRequest, 'approvedCard'>;
 
 interface Held {
   readonly target: DraftEditTarget;
@@ -229,6 +230,7 @@ export class CraftFlagsUseCase {
       reasoningBudgeted: approval.reasoningBudgeted,
       serviceTier: approval.serviceTier,
       requestedServiceTier: approval.requestedServiceTier,
+      ...(approval.approvedCard ? { approvedCard: approval.approvedCard } : {}),
       ...(held.pass.reasoning ? { reasoning: held.pass.reasoning } : {}),
       stillCurrent: () => !watch.ended(),
       ...(signal ? { signal } : {})
@@ -294,6 +296,7 @@ export class CraftFlagsUseCase {
     return {
       kind: 'completed',
       flagged,
+      ...(approval.approvedCard ? { byCategory: shownByCategory(flagged ? current : []) } : {}),
       reads: prepared.reads,
       dropped,
       notesWithheld,

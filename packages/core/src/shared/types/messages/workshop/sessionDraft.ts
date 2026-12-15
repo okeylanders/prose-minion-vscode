@@ -7,7 +7,7 @@
  */
 
 import type { MessageEnvelope, MessageType } from '../base';
-import type { WorkshopSessionTopics } from './sessionDescription';
+import type { WorkshopSessionDraftReason, WorkshopSessionTopics } from './sessionDescription';
 
 /** `open`: a sheet opened (gated by the helper-drafts setting); `press`: Draft again, Suggest a draft, Try again. */
 export type WorkshopSessionDraftTrigger = 'open' | 'press';
@@ -30,7 +30,7 @@ export interface WorkshopSessionDraftRequestMessage extends MessageEnvelope<Work
  * - `drafted`: the name and topics below.
  * - `off`: an opening while helper drafts are off; nothing was read or sent.
  * - `named`: an opening on a named room, which drafts nothing (N4).
- * - `nothing-to-draft`: no exchange yet (a writer message and a reply).
+ * - `nothing-to-draft`: no public exchange yet (a message or Tools run and a reply).
  * - `refused`: the room changed, or the request named nothing it could read.
  * - `failed`: no key, an error, a timeout or a faulty answer; the sheet shows nothing for the name.
  */
@@ -39,6 +39,8 @@ export type WorkshopSessionDraftOutcome = 'drafted' | 'off' | 'named' | 'nothing
 export interface WorkshopSessionDraftResultPayload {
   requestId: string;
   outcome: WorkshopSessionDraftOutcome;
+  /** Why there is nothing to draft. Absent from older answers. */
+  reason?: WorkshopSessionDraftReason;
   /** The full name, built by the host from the excerpt's file name, the draft's middle and the room's start date. */
   name?: string;
   /** The topics as the helper drafted them, with their provenance. */

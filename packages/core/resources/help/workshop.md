@@ -4,7 +4,19 @@
 
 Run **Open Workshop** from the Command Palette. Choose a host, such as Jill, to discuss a passage or start an open chat. Invite a specialist guest for a different perspective and choose the participant you want to address. The thread identifies the speaker and the model that wrote each reply. Writer and persona messages show their time in your local format. Hover over the time for the full date and time. Tools run a focused writing pass in the room. The host can synthesize its findings and you can keep actions as to-dos.
 
+Ask a persona to run an analysis such as Fresh on a chapter from your configured project files. The tool reads the whole file if it fits its limits. It can also analyze your pinned excerpt. The report still appears in the conversation. By default, a verified file or selection also gets a copy in [Saved reports](overview.md#saved-reports).
+
+Ask your host or a guest to check saved reports before running another analysis. Name the configured chapter and ask for the latest report or an earlier version. You can also ask about a previous dictionary entry by word, definition or recorded file name. Only the participant you ask receives those records. Checking saved results adds no lookup or analysis charge. The conversation itself still uses your model.
+
 Press **Enter** to send your message. For a new line at the cursor, press **Shift+Enter** or **Alt+Enter** (**⌥+Enter** on macOS). The reminder above the composer buttons stays visible as you type. To [find a message in the open conversation](#earlier-turns-and-saved-sessions), press **Ctrl+F** (**⌘F** on macOS).
+
+## Run a batch of reports
+
+Ask your host or a guest to run one or more Assistant tools on a group of files, a configured chapter or a complete pinned file. For example, ask for Fresh on each chapter. A selection or shortened pin needs a whole file first.
+
+Check the files, tools, skipped items, storage and price on the card. Each eligible file and tool uses one call. The estimate can differ from the final charge. **Run** authorizes the calls and saves the results, even with automatic saving off. If anything changes, review the new estimate and press **Run** again.
+
+**Cancel** dismisses a request before it starts. **Stop** keeps completed saves. A call already in progress can still cost money. The receipt shows results by tool, gaps and reported charges. Open [Saved reports](overview.md#saved-reports) for the full text, or ask the requesting persona about the results in your next message.
 
 ## Pin a model to a session
 
@@ -112,7 +124,9 @@ To pin a file, open **Conversation settings → Pinned context** in the Workshop
 
 Each new conversation copies these files once, in order, subject to its context limits. The project list holds up to 50 files in prose-minion/pinned-context.json. To bring newly pinned files into the current room, choose **Attach missing to this conversation** after the current reply finishes. Removing a room attachment leaves the pin in place. Unpinning leaves existing conversations as they were. **New session: full reset, empty context** skips the template.
 
-Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place. After the first message, use the remove button on each context file you want to drop.
+Before the room’s first message, choose **Remove all** at the top of the Context panel and confirm the file count to clear every context attachment in this room. The project’s pinned list, the room’s excerpt and any attachments staged above the composer stay in place.
+
+Use **×** at the end of any Context row to remove that attachment. While the list stays in place, click the same spot to remove several files. You can also press Enter or Space repeatedly. Focus moves to the next **×**, back to the previous one at the end of the list, or to **Add from project…** when the list is empty.
 
 ## What a participant's context holds
 
@@ -121,6 +135,10 @@ The context gauge in the Workshop shows how much of the selected participant's c
 ## Side pane and bookmarks
 
 Use **Side pane** in the Workshop header to fold or reveal the rail. The **Material** tab holds the excerpt, standing context and **Read in** entries for the selected participant. The **Notes** tab holds to-dos and bookmarks. A badge can tell you about additions while a tab is hidden. Attach standing context in the Context panel for the whole conversation, up to its 100,000-word budget. Ask a persona to look up configured project files on demand. One file-read card can cover up to ten files. Large reads may continue across multiple calls as the conversation window allows. If a result a persona asked for does not fit the room left in its conversation, the result is left out, its card says it did not fit, and the persona can ask for a narrower read.
+
+When you refer to a line in a to-do, a Problem or a search result, a persona can request line numbers for a file read. Each file keeps its own line numbers, including blank lines. The numbers take some space, so fewer lines may fit. Expand the read card to see whether it included line numbers. **Read in** still shows the original text. Quotes for edits and highlights use the text without the added numbers.
+
+Ask a persona where a word or phrase appears in your project files. It can follow the results 20 matches at a time. Each file’s name match comes before its matching lines. Each line counts once even if the phrase appears twice. The persona sees the total and how many files matched. If a file couldn’t be read or the scan reached a limit (100 files, 256 KiB per file, 2 MiB overall), it sees “at least” and the reason. Every page reads live files, so edits can move matches between pages. For an exact count of occurrences, ask the persona to measure the text instead.
 
 Under **Read in**, the **Searched** well lists the searches personas ran in this conversation, oldest first: each Passage Search and Category Search whose results were sent to the persona, and each session search. A row shows the kind of search, what it asked on one line, what it found, when it ran and which persona asked. A session search says whether it looked in this conversation, in saved sessions or in both. Press a row to scroll to its card in the thread, which holds the full question; a card from earlier in a long conversation loads the earlier messages first, and Escape on the row stops that. A search that arrives while the Material tab is hidden badges the tab. A search card you cancelled or never ran isn't listed, nor are file reads and project file searches, which show under **Read in** or only in the thread. The well is read from the conversation itself, so a session saved before it existed lists its searches too.
 
@@ -139,6 +157,8 @@ At the top of a long conversation, press **Show earlier turns** to load the prec
 **Save session** opens with a name already filled in: the excerpt's file name, the host persona and the day the room started, such as `alice-ch3.md - Jill - Nov 4, 2026`. The date is the room's start in the time zone it started in, not the day you save. An open conversation, or a pasted excerpt, leaves out the file name: `Jill - Nov 4, 2026`. Type over it to name the session yourself. **Export…** starts from the same name.
 
 To explore another direction, choose **Branch from here** under a turn in any saved or unsaved room. A new tab opens with a copy through that reply. On a writer message the copy ends just before the message, and its text returns to the new composer for editing, or its widget reopens there. The original tab keeps its conversation, draft and unsent search results. In a single-folder workspace, choose **Sessions → Save session…** in the new tab when you want to name the branch.
+
+If the new tab fails to open, find the branch under **Unsaved Sessions**. Reopen it to pick up the message or widget. The message goes above anything you have already typed in the new tab. Wait for the draft to open before sending. Once it opens, edits to the draft have the usual composer or widget lifetime. With no folder or several folders open, reopen the branch before closing the window.
 
 Choose **Rewind to here** to remove later turns from the current room, or **Edit from here** on a writer message to edit it and send again. In either confirmation, choose **Branch in new tab instead** to try the same cut in a new room and keep the original.
 
@@ -200,7 +220,7 @@ When a persona sees a clear next step, it can suggest your next message. The sug
 
 ## Suggested session names
 
-When Save session or Export… opens on a room you have not named yet, and you and a persona have each said something, the helper suggests a name while you look: "Suggesting a name…" shows under the field. Its name keeps the file name and the date and puts a few words about the session between them, such as `alice-ch3.md - The Rabbit's watch runs backward - Nov 4, 2026`. If you have not touched the field, the suggestion replaces the default, still selected, so typing replaces it; **Undo** puts the default back. If you already typed, your name stays and the suggestion waits beside it with **Use it**. Save is available throughout: saving before the suggestion arrives keeps what is on screen. A named room suggests nothing on opening. The helper's model is **Helper model** in Settings, and **Helper drafts** on the Memory tab of Conversation settings turns these automatic suggestions off.
+Open Save session or Export… in an unnamed room after you send a message to a persona or run a tool and get a reply. A public report or a persona’s take on it counts, even if you never typed a message. The helper suggests a name while you look. “Suggesting a name…” shows under the field. Its name keeps the file name and the date and puts a few words about the session between them, such as `alice-ch3.md - The Rabbit's watch runs backward - Nov 4, 2026`. If you have not touched the field, the suggestion replaces the default, still selected, so typing replaces it; **Undo** puts the default back. If you already typed, your name stays and the suggestion waits beside it with **Use it**. Save is available throughout: saving before the suggestion arrives keeps what is on screen. A named room suggests nothing on opening. The helper's model is **Helper model** in Settings, and **Helper drafts** on the Memory tab of Conversation settings turns these automatic suggestions off.
 
 ## Session summaries
 
@@ -208,7 +228,9 @@ Each saved session can carry a summary: **Topics discussed**, what the session w
 
 **Open prior session…** shows each session's topics and changes under its name, and who wrote the topics. Search reads summaries too; a session found by its summary says **Matched in summary**, with the matching words marked. A session saved before summaries keeps its preview line until it is saved again.
 
-**Save session** has a **Summary** section under the name. In an unnamed room with a conversation, the helper drafts **Topics discussed** from a few of the session's messages while the sheet is open; **Changes performed** is listed from the session's records at once. **Draft again** asks for a new draft, **Suggest a draft** asks for one beside your own words, and **Try again** follows a draft that failed. These buttons work even with Helper drafts off. A named room's topics say how many turns have passed since they were drafted, and **Draft again** refreshes them.
+**Save session** has a **Summary** section under the name. In an unnamed room with a conversation, the helper drafts **Topics discussed** from a few of the session's messages while the sheet is open; **Changes performed** is listed from the session's records at once. **Draft again** asks for a new draft, **Suggest a draft** asks for one beside your own words, and **Try again** follows a draft that failed. These buttons work even with Helper drafts off. If there is too little to draft from, the sheet explains why. **Suggest a draft** stays available to try again. A named room's topics say how many turns have passed since they were drafted, and **Draft again** refreshes them.
+
+The helper can read the name of a tool you ran and the persona’s public reply. It skips report bodies and private conversations with an instrument.
 
 To write or change a session's topics, press **Edit the summary** on its row, type at most 600 characters, and press **Save summary**. **Draft again** (or **Suggest a draft**) asks the helper to draft from the saved session. Leaving the box does not save; **Cancel** or **Escape** leaves the summary as it was. Your own words are never replaced by a draft: a draft beside them is shown as **The helper's draft**, with **Use this draft** and **Keep mine**.
 
@@ -219,6 +241,18 @@ Personas see a session's topics when they look through past sessions: the sessio
 A host or guest can mark your to-dos **Done** or **Dismissed** once they are handled, here and in saved sessions. Ask it to gather open to-dos from a chapter's sessions, work through them together, and it marks each one as you finish. It copies each to-do's id from the to-do list it was shown, so it never guesses. One reply can change up to 20 to-dos in up to 10 saved sessions. Only you reopen a to-do.
 
 The change lands at once. A receipt under the reply lists each to-do, its session and its new status, with **Undo** beside each. A saved session's change shows **Saving…** until it is written. If that session changed on disk since the persona read it, or another window is writing it, nothing is overwritten and the receipt says so. If Prose Minion closed before the change was saved, the receipt says so when the room opens again; the change is never retried. A closed to-do then reads, for example, "Done · by Jill in Polish 6.11". Your own tick or reopen clears that line. Undo works only in the room that made the change, and only while the to-do still has the status it set. If a saved session is open in another window, that window's next save is refused rather than writing the old status back; reopen the session there to load the change.
+
+## Ask for Proofread or Craft Flags
+
+Try “Proofread the file behind this excerpt” or “Check Chapter 7 for gestures and continuity.” A host or guest can request one file per reply. Pin an excerpt from the editor or name a file in a configured context group. Pasted text has no file to check.
+
+The card estimates a whole-file pass. If you pinned a selection from that file, you can choose its lines instead. Craft Flags uses only categories enabled in Settings. It may read the whole chapter for context while flagging only your selection. When the chapter is too long, choose a shorter selection to read it alone.
+
+Review the file, scope, model, requests and estimated cost. **Run** opens the file beside Workshop and starts the pass. **Cancel** dismisses the request without sending text. A changed price needs another press. Only one paid run can use the room at a time.
+
+**Stop** on the card cancels the run. Once it starts, the editor can finish it even if you close Workshop or switch rooms. To stop it then, choose **Cancel** in the VS Code progress notification for that file. Requests already sent may cost money. If a reopened card has no confirmed result, it cannot run again.
+
+Look in the editor and **Problems** for flags. You choose whether to fix anything. Your next message to the requesting persona carries counts. Ask that persona to read Problems to discuss individual flags.
 
 ## A passage search a persona asks for
 
@@ -242,9 +276,9 @@ Each Workshop room can hold up to four results that have not been sent. With fou
 
 Ask your host or guest to look for a category such as emotion verbs, or for two- or three-word phrases that convey hesitation. A Category Search model picks possible matches, and Workshop counts the matches in your text. The persona can search this room’s excerpt, configured groups or files in those groups. A request can set relevance, words or phrases, and a maximum number of terms.
 
-The card shows the category, places, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
+The card shows the category, places, sections for the persona, number of planned calls and an approximate price when available. The search uses the **Category Search** model from Settings. Press **Run** to approve it. If the files or the estimate changed, review the new plan and press **Run** again. Use **Stop** on the card to stop this room’s search. The sidebar has its own Stop control.
 
-When it completes in an idle room, the persona receives matched terms, counts and some occurrence context. If the word limit cut the search short, a batch failed or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
+When it completes in an idle room, the persona normally receives a summary with each term’s count and up to three examples per term. Ask for counts by file or for just the summary to save space. The search sends whole terms that fit in the conversation. If it skipped files, reached the word limit, lost a batch or you stopped it, use **Send partial results** to share what it found. **Open report** opens the full results, including terms that did not fit in the persona’s conversation. The same room and rewind rules apply to both kinds of search. For an incomplete search, the report shows how many candidates were checked in completed batches and how many never reached the model.
 
 ## When a persona's request doesn't go through
 
@@ -362,6 +396,10 @@ A whole-word entry in `proseMinion.cadence.pronunciations` takes precedence, fol
 The part-of-speech tagger can soften function words or choose a noun or verb reading of *record*. Unfamiliar words get a fallback count with unknown stress and at least one beat each. **1984** contributes one **?**, and **3.5** contributes two, one for each group of digits. Reading a number aloud can take more syllables. Dictionary entries describe words spoken in isolation. Dialect and emphasis can change a reading. See **Project pronunciations** for the Workspace Settings example.
 
 The persona can continue through a long table in the same turn. A page holds up to 200 complete rows and may be shorter to fit the available conversation window. Each page uses the original measurement, even if you edit the document. Once the persona's reply commits, the other participants can read the measurements it shared, including a partial table.
+
+## Word search in Workshop
+
+**Word search** answers questions like “How often do I use this phrase?” and “Which chapters use it most?” By default the persona gets a summary and a table of counts by word and file. Ask for context to see individual hits or clusters to see nearby groups. A follow-up page keeps the same sections and measured text. Start a new measurement to change sections.
 
 ## Project pronunciations
 

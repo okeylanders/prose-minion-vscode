@@ -52,12 +52,33 @@ export interface LocalRollingClaim {
   release(): boolean;
 }
 
+/** A pinned local file, held through the final authority check and native operation. */
+export interface PrivateFileOperation {
+  /** Publish without replacement, or remove the exact bytes inside a private claim. */
+  commit(): void;
+  /** Close the handle, recovering a failed claim if the original name is available. */
+  release(): Promise<void>;
+}
+
+/** Closed outcomes for storage of immutable reports. Deferred inspection can read existing history while auto-save is off. */
+export type ReportStorage = 'project' | 'remote' | 'linked' | 'provider' | 'volume' | 'deferred';
+
 export interface FileSystem {
+  /** No project writes. A host can prove same-volume publication outside the workspace if allowed. */
+  reportStorage?(root: string, allowProbe: boolean): ReportStorage;
+  /** Use the actual directory spelling. Undefined means the source is unsafe or ambiguous. */
+  reportSourceSpelling?(root: string, absolutePath: string): string | undefined;
   /**
    * Optional operations bound to the exact local rolling file and acquired writer token.
    * Keep remote/provider operations on the regular port. Release after publication settles.
    */
   prepareRollingClaim?(filePath: string, token: string): LocalRollingClaim | undefined;
+
+  /**
+   * Optional local support for immutable files. Hold the exact file identity until release.
+   * Unsupported providers must refuse the operation. Callers must always release.
+   */
+  preparePrivateFile?(filePath: string, bytes: Uint8Array, action: 'publish' | 'delete'): Promise<PrivateFileOperation>;
 
   /** Read a file's bytes. Throws if missing (mirrors workspace.fs). */
   readFile(path: string): Promise<Uint8Array>;

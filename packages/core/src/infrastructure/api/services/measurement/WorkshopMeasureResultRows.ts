@@ -1,3 +1,5 @@
+import { wordSearchSummaryRows } from '@shared/utils/wordSearchSummaryRows';
+import { WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS, type WorkshopResultSection } from '@shared/constants/workshopResultSections';
 import type { WordSearchResult } from '@messages';
 import type { StyleFlagsOutput } from '@/tools/measure/styleFlags';
 import type { WordFrequencyEntry, WordFrequencyOutput } from '@/tools/measure/wordFrequency';
@@ -45,24 +47,52 @@ export function workshopFrequencyRows(result: WordFrequencyOutput): string[] {
   return rows;
 }
 
-/** A target, its source and its line stay together even when a page opens midway through occurrences. */
-export function workshopSearchRows(result: WordSearchResult): string[] {
+/** Project in section order before pagination. Each detail identifies its own target and source. */
+export function workshopSearchRows(
+  result: WordSearchResult, sections: readonly WorkshopResultSection[] = WORKSHOP_WORD_SEARCH_DEFAULT_SECTIONS,
+  labels?: ReadonlyMap<string, string>
+): string[] {
   if (!result.targets.length) { return ['No searchable words or phrases in the requested targets.']; }
-  const rows = result.targets.map(target =>
-    `${measureField(target.target)}: ${target.totalOccurrences} occurrences in ${target.filesWithMatches} sources`);
-  for (const target of result.targets) {
-    const term = measureField(target.target);
-    if (typeof target.overallAverageGap === 'number') { rows.push(`${term} average gap: ${target.overallAverageGap} words`); }
-    for (const file of target.perFile) {
-      const origin = `${term} · ${measureField(file.relative)}`;
-      const gap = typeof file.averageGap === 'number' ? `; average gap ${file.averageGap} words` : '';
-      rows.push(`${origin}: ${file.count} occurrences; ${file.clusters.length} clusters${gap}`);
-      for (const hit of file.occurrences) {
-        rows.push(`${origin} hit ${hit.index}, line ${hit.line}: ${measureField(hit.snippet)}`);
-      }
-      for (const cluster of file.clusters) {
-        rows.push(`${origin} cluster, lines ${cluster.startLine}–${cluster.endLine}: ` +
-          `${cluster.count} hits spanning ${cluster.spanWords} words · ${measureField(cluster.snippet)}`);
+  // Keep each source identifiable on every page, even when two display labels clip to the same text.
+  const source = (id: string) => {
+    const label = labels?.get(id);
+    return label ? `${measureField(id)} · ${measureField(label)}` : measureField(id);
+  };
+  const rows: string[] = [];
+  if (sections.includes('summary')) {
+    const criteria = result.options;
+    rows.push(`Targets: ${result.targets.map(target => measureField(target.target)).join(', ')}`,
+      `Case sensitive: ${criteria.caseSensitive ? 'yes' : 'no'}. Context: ${criteria.contextWords} words. ` +
+      `Cluster window: ${criteria.clusterWindow} words (minimum ${criteria.minClusterSize} hits).`);
+    for (const target of result.targets) {
+      const term = measureField(target.target);
+      rows.push(`${term}: ${target.totalOccurrences} occurrences in ${target.filesWithMatches} sources`);
+      if (typeof target.overallAverageGap === 'number') { rows.push(`${term} average gap: ${target.overallAverageGap} words`); }
+    }
+  }
+  if (sections.includes('files')) {
+    const cell = (text: string) => text.replace(/\|/g, '\\u007c').replace(/`/g, '\\u0060');
+    const table = wordSearchSummaryRows(result, {
+      labels, source: id => cell(source(id)), field: value => cell(measureField(value))
+    });
+    if (table.length) { rows.push('| File | Word | Hits | Cluster Count | Average gap |', '|:-----|:-----|-----:|--------------:|------------:|', ...table); }
+  }
+  for (const section of ['context', 'clusters'] as const) {
+    if (!sections.includes(section)) { continue; }
+    for (const target of result.targets) {
+      const term = measureField(target.target);
+      for (const file of target.perFile) {
+        const origin = `${term} · ${source(file.relative)}`;
+        if (section === 'context') {
+          for (const hit of file.occurrences) {
+            rows.push(`${origin} hit ${hit.index}, line ${hit.line}: ${measureField(hit.snippet)}`);
+          }
+        } else {
+          for (const cluster of file.clusters) {
+            rows.push(`${origin} cluster, lines ${cluster.startLine}–${cluster.endLine}: ` +
+              `${cluster.count} hits spanning ${cluster.spanWords} words · ${measureField(cluster.snippet)}`);
+          }
+        }
       }
     }
   }

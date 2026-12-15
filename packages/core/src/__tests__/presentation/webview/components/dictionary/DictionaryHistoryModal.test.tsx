@@ -86,6 +86,12 @@ describe('DictionaryHistoryModal', () => {
     __resetOverlayFocusStateForTests();
   });
 
+  it('labels only the lookup that came from Workshop', () => {
+    renderModal({ entries: [{ ...ENTRIES[0], origin: 'workshop' }, ENTRIES[1]] });
+    expect(within(rows()[0]).getByText('Workshop')).toBeTruthy();
+    expect(within(rows()[1]).queryByText('Workshop')).toBeNull();
+  });
+
   it('renders nothing when closed', () => {
     const { view } = renderModal({ open: false });
     expect(view.container.innerHTML).toBe('');
@@ -277,6 +283,11 @@ describe('DictionaryHistoryModal', () => {
       'a multi-root workspace',
       { kind: 'session', reason: 'multi-root' },
       'Not saved: history is kept for single-folder workspaces'
+    ],
+    [
+      'a virtual workspace folder',
+      { kind: 'session', reason: 'provider' },
+      'History for this virtual folder stays in this window.'
     ],
     [
       'a failed write',

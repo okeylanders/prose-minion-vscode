@@ -268,7 +268,7 @@ describe('UtilitiesTab dictionary history', () => {
       <button onClick={() => dictionaryHistory.handleHistory({
         type: MessageType.DICTIONARY_HISTORY,
         source: 'extension.dictionary',
-        payload: { entries: SUMMARIES, durability: { kind: 'session', reason: 'no-workspace' }, limit: 50 },
+        payload: { workspaceVersion: 0, entries: SUMMARIES, durability: { kind: 'session', reason: 'no-workspace' }, limit: 50 },
         timestamp: 1
       })}>Host sends list</button>
       <button onClick={() => dictionaryHistory.handleHistoryEntry({
@@ -295,6 +295,7 @@ describe('UtilitiesTab dictionary history', () => {
 
   /** A history model with every action stubbed, for rendering fixed nav states. */
   const stubHistory = (overrides: Partial<UseDictionaryHistoryReturn> = {}): UseDictionaryHistoryReturn => ({
+    workspaceVersion: 0,
     entries: SUMMARIES,
     durability: { kind: 'project', displayPath: 'prose-minion/history/dictionary.json' },
     limit: 50,
@@ -570,6 +571,23 @@ describe('UtilitiesTab dictionary history', () => {
 
     expect(history.deleteEntry).toHaveBeenCalledWith('h2');
     expect(history.clearHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a pending clear and search when a different nonempty project history arrives', () => {
+    const history = stubHistory();
+    const { rerender } = render(<StubHarness history={history} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lookup history' }));
+    const search = () => screen.getByRole('searchbox', { name: 'Search lookup history' }) as HTMLInputElement;
+    fireEvent.change(search(), { target: { value: 'umbra' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+
+    const next = { ...history, workspaceVersion: 1 };
+    rerender(<StubHarness history={next} />);
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(search().value).toBe('');
+    expect(screen.getByRole('button', { name: 'Clear history' })).toBeTruthy();
+    expect(history.clearHistory).not.toHaveBeenCalled();
   });
 
   it('locks row selection in the popup while a lookup is generating', () => {

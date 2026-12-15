@@ -1500,3 +1500,82 @@ changes a decision above:
 - Draft edits on `manual` Workshop excerpts (no document to write).
 - Proofreading several files or a folder in one run.
 - Persisting flags across reloads (decided against).
+
+## Addendum, 2026-12-15 · A priced flag run from Workshop
+
+[Draft Edit runs, P2 and P6–P8](../../.todo/features/feature-workshop-persona-draft-edit-runs/README.md)
+extend D3 and D5. The [Workshop card](2026-11-19-workshop-persona-tools.md#addendum-2026-12-15--a-persona-asks-for-a-draft-edit-run)
+can ask for **Proofread and Flag** or **Craft Flags** on one authorized file.
+Fix, review and quick fixes stay with the writer in the editor.
+
+**One way to start each pass.** `extension.ts` builds one `DraftEditRunStarter` for
+the window and supplies it through `CoreServices`. The port takes the host's
+resolved target, scope and pass, returns an estimate, and accepts Run against
+that estimate with a cancellation signal. Its implementation shares the start
+functions with `proofreadAndFlag` and `runCraftFlags`, including the same
+busy checks, watches and flag owners. The card supplies confirmation. The
+commands keep their own prompts and selection rules. Workshop sees counts and
+outcomes. Keep the editor and annotation ports, both use cases and the applier
+out of Workshop in `boundaries.test.ts`.
+
+**What the price covers.** Estimate can load a buffer without showing it.
+Use its live text, unsaved changes included, and keep an opaque identity for
+that document object on the host. Pricing sends no model request and holds
+no busy claim while the writer decides. Proofread prices the masked chunks,
+including each chunk's prompt and context. Craft Flags prices one call per
+admitted category over the passage its command would read. Both show words,
+requests, model and approximate cost. Use the selected tier's rates, estimated
+input tokens, typical output and the applicable reasoning allowance. The
+price is an estimate. If rates are unavailable, offer Estimate again and
+keep Run unavailable.
+
+The host's `planKey` binds the file identity, document lifetime, version,
+language, text digest, whole file or verified range, pass, spelling convention,
+normalized word list, enabled and chosen categories, model, requested and
+effective tier, reasoning choice and support, calls, token assumptions and
+rates. Equal displayed totals can cover different work. Each call uses the
+approved model, routing and reasoning, including Proofread's later chunks.
+Reading the engine's current model again could send the chapter
+to a model the writer never approved.
+
+**From Run to the watch.** Open beside Workshop with `preserveFocus`. Check
+the returned editor's document against the authorized target and its priced
+lifetime. Another editor can still be active. In one synchronous turn read
+that returned document and the pass settings and call `begin`, watch included.
+Use the card's scope even if the editor has another selection.
+
+Replan on the held gesture. After pricing, check the live version and settings
+again, the watch, the approval and the room's right to start. A changed plan
+returns `price-changed` with a fresh estimate where possible. It takes another
+press. A failed open, ended watch, lost authority or Stop sends nothing.
+Dispatch `run` once on that gesture, with no await after the last check.
+Release in `finally` on every exit, including refusal and thrown failure.
+
+After dispatch the document owns the run. The watch follows edits and
+`stillCurrent` guards each call. Closing, reopening or changing the language
+ends that lifetime. No further calls start and no flags land on a successor.
+A whole-file pass replaces its own flags. A lines pass replaces only those
+overlapping the range at the gesture, keeping only outside flags still shown.
+Neither revives a cleared or dismissed flag or disturbs the other pass.
+
+Extend both command lifetime tests with focus left elsewhere, an edit during
+pricing, a reopen at the same URI and version, and a changed model or tier
+at the same price. Assert zero stale calls, release on every exit, one send
+per approved call, and the surviving flags after Clear and a selection run.
+
+## Addendum, 2026-12-15 · Keep Cancel with the document
+
+A pass can outlive its Workshop tab. Give each dispatched card run the
+command's cancellable VS Code progress notification. Name the pass and
+the opened document so the writer can distinguish simultaneous runs.
+Estimate, repricing and refusal open no notification.
+
+Start the approved gesture synchronously as above. Progress observes that
+same promise. A delay or failure in the notification cannot postpone the
+handoff, start a second pass or release the watch early. Cancel reaches
+the same controller as Stop on the card. Remove the listener when the pass
+settles. A late Cancel has no effect on a later run, even at the same URI.
+
+Exercise both passes with the tab closed and the room replaced. Check
+completion without intervention, cancellation from the notification alone,
+and an old Cancel while the replacement room is running.

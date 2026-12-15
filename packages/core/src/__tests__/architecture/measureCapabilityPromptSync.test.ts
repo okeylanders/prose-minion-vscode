@@ -1,5 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { projectWorkshopMeasureHost } from '../infrastructure/api/services/measurement/projectWorkshopMeasureHost';
+import { WorkshopMeasureCapability } from '@/application/services/workshop/measure/WorkshopMeasureCapability';
 import { translateWorkshopNativeToolCall } from '@/application/services/workshop/WorkshopNativeToolCallTranslator';
 import { WorkshopCapabilityXmlCodec } from '@/application/services/workshop/WorkshopCapabilityXmlCodec';
 import { countProseSentences } from '@/tools/measure/passageProseStats';
@@ -37,6 +39,7 @@ describe('measure grammar', () => {
       { kind: 'request', request: { capability: 'measure.search', scopes: [
         { kind: 'file', file: { group: 'chapters', path: 'Drafts/Tea.md' } }, { kind: 'excerpt' }
       ], targets: ['just', 'white rabbit'] } },
+      { kind: 'request', request: { capability: 'measure.search', scopes: [{ kind: 'excerpt' }], targets: ['tea'], sections: ['context', 'clusters'] } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'summary' } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes } },
       { kind: 'request', request: { capability: 'measure.cadence', scopes: cadenceScopes, view: 'words', sentences: ['F1:S2', 'F2:S1'] } }
@@ -53,6 +56,48 @@ describe('measure grammar', () => {
       expect(prose).toContain(phrase);
     }
     expect(publishedLimits.reduce((remaining, phrase) => remaining.replace(phrase, ''), prose)).not.toMatch(/\d/);
+  });
+
+  it('teaches local counts and keeps the snapshot cursor separate from section selection', () => {
+    for (const text of ['how often', 'where is it densest', 'which chapters use it most', 'resource.search to locate', 'By default you get summary and files']) {
+      expect(prompt).toContain(text);
+    }
+    const op = 'measure.search';
+    const fields = '<excerpt/><target>tea</target>';
+    const section = '<section>files</section>';
+    expect(inspect(fields + section + section, op)).toMatchObject({ reason: 'invalid-section' });
+    expect(inspect(fields + '<section/>', op)).toMatchObject({ reason: 'invalid-section' });
+    expect(inspect(fields + '<section other="word">files</section>', op)).toMatchObject({ reason: 'field-attributes' });
+    expect(inspect('<cursor>' + cursor + '</cursor>' + section, op)).toMatchObject({ reason: 'invalid-cursor' });
+    expect(inspect('<excerpt/>' + section, 'measure.frequency')).toMatchObject({ kind: 'invalid' });
+  });
+
+  it('follows the omission guidance with a fresh search that keeps both defaults and requests context', async () => {
+    const { measures } = projectWorkshopMeasureHost();
+    const reader = new WorkshopMeasureCapability(measures, {
+      excerpt: 'Alice poured tea.', selectedTexts: [], signal: new AbortController().signal
+    });
+    const search = (sections: string) => {
+      const decoded = inspect('<excerpt/><target>tea</target>' + sections, 'measure.search');
+      if (decoded.kind !== 'request' || decoded.request.capability !== 'measure.search' || 'cursor' in decoded.request) {
+        throw new Error('Expected a fresh Word Search call');
+      }
+      return reader.fulfill(decoded.request);
+    };
+    const first = await search('');
+    expect(first.metadata?.sections).toEqual(['summary', 'files']);
+    expect(first.content).toContain('For omitted sections (context, clusters), start a new measure.search.');
+    expect(first.content).toContain('List every section you want. An explicit list replaces the defaults.');
+    const hit = 'hit 1, line 1: "Alice poured **tea**"';
+    expect(first.content).not.toContain(hit);
+    const fresh = await search('<section>summary</section><section>files</section><section>context</section>');
+    expect(fresh.metadata?.sections).toEqual(['summary', 'files', 'context']);
+    for (const page of [first, fresh]) {
+      expect(page.content).toContain('tea: 1 occurrences in 1 sources');
+      expect(page.content).toContain('| F1 · Excerpt | `tea` | 1');
+    }
+    expect(fresh.content).toContain(hit);
+    expect(fresh.content).toContain('For omitted sections (clusters)');
   });
 
   it('gives hosts and writers the same counting bounds, separate text sources and input costs', () => {
