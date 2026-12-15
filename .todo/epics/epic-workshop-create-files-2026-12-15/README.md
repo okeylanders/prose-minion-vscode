@@ -50,11 +50,11 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 
 ## Release integration
 
-The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) at the #484 Mac candidate passed three type checks and 2,916 tests in 158 suites. The merged tree matched with reports before or after creation. Repeat against the actual release branch, especially after batch.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) with batch and the Mac candidate passed all three type checks, 4,119 tests in 213 suites and six additional room checks. Repeat against the actual release branch.
 
 - Apply the [tabs integration checks](../epic-workshop-tab-recovery-2026-12-15/README.md#integration-with-draft-edit) when integrating Draft Edit with Branch retry.
-- Resolve the four collisions with Draft Edit by keeping its starter and then the creation service in `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`. Keep both independent ownership checks in `boundaries.test.ts`. Preserve both sets of outcome words.
-- Before batch the integrated build had 137 registered message types and 142 ownership entries. Compare the live inventory again after the other lanes land.
+- In `WorkshopRouteTestHarness`, `MessageHandler` and `WorkshopRoomHandler`, keep `draftEditRunStarter`, `reportBatch` and creation in that order. Keep both ownership checks in `boundaries.test.ts` and preserve each trailer’s outcome words.
+- With batch the integrated build has 141 room message types and 146 ownership entries. Check that only an explicit Create reaches the file service. A paid action cannot create a file.
 
 ## Finish
 
