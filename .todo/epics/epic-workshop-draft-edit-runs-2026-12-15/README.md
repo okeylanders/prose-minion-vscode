@@ -1,12 +1,12 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Planned** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Starter in progress** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 
 [#82 · P1–P11](../../features/feature-workshop-persona-draft-edit-runs/README.md)
 
-[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md)
+[Build and review kickoff](kickoff-prompt.md) · [Architecture runway](../../releases/v2.20.0-bundle-runway.md) · [Live pass](live-pass.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 ## Order and acceptance
 
@@ -23,6 +23,12 @@ Let a persona suggest a priced Proofread or Craft Flags run on one file. The wri
 | Implementation choice | Reason |
 |---|---|
 | Separate slot admission from document cancellation after dispatch. | Search aborts on replacement, while P8 keeps the started document run alive. |
+| Require a price before Run. Keep a spent card with missing counts unavailable after reopen. | An unanswered dispatch can still cost money. |
+| Start Proofread pricing at 750 typical output tokens per 1,200-word chunk plus half the selected reasoning allowance. | Initial estimate following the Craft Flags ratio. Compare with reported usage in the live pass. |
+
+## Progress
+
+- [#466](https://github.com/okeylanders/prose-minion-vscode/pull/466) · Slice 00 merged into `epic/workshop-draft-edit-runs` at [`9373e77d7`](https://github.com/okeylanders/prose-minion-vscode/commit/9373e77d7721991e18d55101add072c273b53dff).
 
 ## Finish
 

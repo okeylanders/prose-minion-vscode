@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Create a file · Prose Minion</title>
+<style>
+/* Self-contained study. Warm-dark follows fulltab/tokens.css. Light simulates VS Code follow mode. */
+:root{color-scheme:dark;--bg:#15110d;--surface:#221a13;--raised:#2b2017;--line:#4d3a28;--soft:#3a2c1f;--inset:#1b150f;
+ --ink:#f3ece1;--body:#c9bbab;--muted:#b1a18e;--accent:#ee7d49;--primary:#e0673a;--on:#1b150f;
+ --ok:#82d69c;--warn:#e2b24a;--bad:#ff9987;--focus:#79baff;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+:root.light{color-scheme:light;--bg:#fff;--surface:#fdfaf6;--raised:#f5efe9;--line:#d5c5b8;--soft:#e8ded4;--inset:#fff;
+ --ink:#252525;--body:#4f4842;--muted:#6b6159;--accent:#a13b13;--primary:#0069b4;--on:#fff;
+ --ok:#1e7043;--warn:#835600;--bad:#ac2b1a;--focus:#0069b4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+:is(h1,h2,h3,p,pre){margin:0}
+h1{font-size:17px;letter-spacing:-.02em}
+h2{font-size:16px;letter-spacing:-.015em}
+h3{font-size:14px}
+code,pre{font:12px/1.55 var(--mono)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+svg{width:16px;height:16px;flex:none;vertical-align:middle}
+button,select,input{font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:6px 11px;max-width:100%}
+button,select,summary{cursor:pointer;font-size:12px;font-weight:550}
+button,.inline{display:inline-flex;gap:6px;align-items:center;justify-content:center}
+button:hover:enabled,select:hover,summary:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--primary);border-color:var(--primary);color:var(--on);font-weight:650;padding-inline:15px}
+button.primary:hover:enabled{color:var(--on);filter:brightness(1.09)}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--surface));border-color:var(--accent);color:var(--ink)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button:disabled{cursor:default;opacity:.63}
+button.danger{color:var(--bad);background:none}
+button.danger:hover:enabled{border-color:var(--bad);color:var(--bad)}
+button.stop{background:#e2b24a;color:#15110d}
+.row,.stack{display:flex;gap:9px}
+.row{align-items:center;flex-wrap:wrap}
+.stack{flex-direction:column}
+.push{margin-left:auto}
+.grow{flex:1 1 auto}
+.small,small{font-size:12px;color:var(--muted)}
+.label{font:600 11px/1.5 var(--mono);letter-spacing:.075em;text-transform:uppercase;color:var(--muted)}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.brand{color:var(--accent)}
+main,header{width:min(calc(100% - 40px),805px);margin:auto}
+header{margin:clamp(15px,4vw,44px) auto 24px}
+header .tools{margin:14px 0 9px;gap:6px}
+.tools label{gap:8px}
+#preview{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px #0001}
+.ribbon{border-bottom:1px solid var(--line);padding:12px 20px;color:var(--body);font-size:13px}
+.thread{padding:22px;gap:15px}
+.byline{gap:7px;color:var(--ink);font-weight:600;font-size:13px}
+.byline::before{content:"";width:9px;height:9px;background:var(--accent);border-radius:50%}
+.byline small{font-weight:400}
+.byline+p{color:var(--body);margin-top:6px}
+.card{padding:16px;gap:12px;background:var(--inset);border-radius:9px;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));font-size:13px}
+.card>h2 svg{color:var(--accent)}
+.pill{font:600 11px/1.5 var(--mono);padding:3px 8px;border:1px solid var(--line);border-radius:99px}
+.foot{padding-top:12px;border-top:1px solid var(--soft)}
+.strip{border-left:2px solid currentColor;padding:3px 0 3px 11px;font-size:12px}
+summary{color:var(--body)}
+details[open]>summary{margin-bottom:8px}
+.list{gap:5px}
+.list>div{padding-block:3px}
+.list>div+div{border-top:1px solid var(--soft)}
+.sub{background:var(--raised);border:1px solid var(--soft);border-radius:8px;padding:10px 12px}
+.price{font:600 16px/1.5 var(--mono);white-space:nowrap}
+progress{display:block;width:100%;height:9px;accent-color:var(--primary)}
+input[type=radio]{accent-color:var(--primary);margin:0}
+label:has(input[type=radio]){cursor:pointer;padding:3px}
+footer{padding:14px 0 42px}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(520px,94%);padding:20px}
+dialog::backdrop{background:#0009}
+.visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:540px){
+ main,header{width:calc(100% - 20px)}
+ header{margin-bottom:14px}
+ .thread,.ribbon,.card,dialog{padding:12px}
+ .row{gap:7px}
+ #views{width:100%}
+ button,select{padding:6px 9px}
+ .tools label{flex:1 1 185px;justify-content:flex-start}
+ .tools select{flex:1 1 110px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><div class="grow"><p class="label brand">Prose Minion · 2.20 · #85</p><h1>Create a file</h1></div><button id="theme"></button></div>
+  <div class="row tools"><div class="row" id="views" role="group" aria-label="Choose a preview"></div>
+    <label class="small push inline">Example <select id="example"></select></label>
+    <button id="reset">Reset</button>
+  </div>
+  <p class="small">Offline design preview · Sample text and simulated actions only.</p>
+</header>
+<main>
+  <section id="preview" aria-label="Preview"></section>
+  <footer class="small" id="hint"></footer>
+</main>
+<span id="notice" class="visually-hidden" role="status"></span>
+<dialog aria-labelledby="dialog-title"></dialog>
+<script>
+const $=selector=>document.querySelector(selector)
+const glyphs={
+ book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
+ file:'M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6',
+ flag:'M5 22V4c5-5 9 4 15 0v11c-6 4-10-5-15 0',
+ add:'M14 2H5v20h14V7zM14 2v5h5M8 14h8M12 10v8',
+ folder:'M2 5h8l2 3h10v12H2zM12 11v6m-3-3h6',
+ check:'M4 12l5 5L20 6',play:'M6 3v18l14-9z',stop:'M5 5h14v14H5z',
+ trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ stack:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5'
+}
+const icon=name=>name?'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+glyphs[name]+'"/></svg>':''
+const btn=(action,label,style='',symbol='',extra='')=>`<button data-action="${action}" class="${style}" ${extra}>${icon(symbol)}${label}</button>`
+const state=(label,kind='')=>`<span class="pill push ${kind}">${label}</span>`
+const activeFile='chapters/book-2/07-the-tea-party.md'
+const room=(reply,card)=>`<div class="ribbon row">${icon('book')} <strong>Workshop</strong><span>／</span> The tea party</div>
+  <div class="thread stack">
+    <div><div class="row byline">Jill <small>Claude Sonnet 5</small></div><p>${reply}</p></div>
+    <section class="card stack" aria-labelledby="title">${card}</section>
+  </div>`
+function pop(title,body,buttons=btn('close','Close')){
+ const modal=$('dialog')
+ modal.innerHTML=`<div class="stack"><h2 id="dialog-title">${title}</h2>${body}<div class="row foot">${buttons}</div></div>`
+ modal.showModal()
+}
+function draw(html,hint,focus,announcement){
+ $('#preview').innerHTML=html
+ $('#hint').textContent=hint
+ if(focus) $(focus)?.focus({preventScroll:false})
+ $('#notice').textContent=announcement||''
+}
+function toggleTheme(light){
+ document.documentElement.classList.toggle('light',light)
+ $('#theme').textContent=light?'Dark theme':'Light theme'
+}
+const theme=new URLSearchParams(location.search).get('theme')
+toggleTheme(theme?theme==='light':matchMedia('(prefers-color-scheme: light)').matches)
+$('#theme').onclick=()=>toggleTheme(!document.documentElement.classList.contains('light'))
+let view,example,timer
+function setup(key){
+ view=key
+ $('#views').innerHTML=Object.entries(options).map(([id,item])=>btn('view-'+id,item.name,'','',`aria-pressed="${id===key}"`)).join('')
+ $('#example').innerHTML=Object.entries(options[key].cases).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')
+ restart()
+}
+function restart(){
+ clearTimeout(timer)
+ example=$('#example').value
+ start()
+}
+$('#example').onchange=restart
+$('#reset').onclick=()=>{ $('#example').selectedIndex=0; restart() }
+document.addEventListener('click',event=>{
+ const target=event.target.closest('[data-action]')
+ if(!target||target.disabled||target.getAttribute('aria-disabled')==='true')return
+ const action=target.dataset.action
+ if(action==='close')return $('dialog').close()
+ if(action.startsWith('view-')){
+   setup(action.slice(5))
+   $(`[data-action="${action}"]`).focus()
+ }else act(action)
+})
+/* Fixture cases describe proposed card states. All contents live in this page. */
+const options={
+ note:{name:'Character note',cases:{pending:'Pending',creating:'Creating',created:'Created',exists:'Name taken on Create',refused:'Outside location',link:'Linked folder',unknown:'Outcome unknown',dirty:'Unsaved edits',changed:'Changed on disk',trash:'Trash unavailable'}},
+ prose:{name:'New chapter',cases:{pending:'Pending',created:'Created',exists:'Name taken on Create',unknown:'Outcome unknown'}}
+}
+const note=`# The Hatter
+
+At six o’clock the Hatter sets a fresh place for a guest he insists is already late.
+
+## A tell
+He folds his napkin into a watch whenever Alice asks about time.`
+const chapter=`# A Minute to Six
+
+The hands of the clock pointed to a minute before six. Alice held her breath.
+
+“Don’t be silly,” said the Hatter. “It takes much longer than that.”`
+let phase,expanded
+function start(){
+ phase=['exists','trash'].includes(example)?'pending':example
+ expanded=false
+ render()
+}
+function act(action){
+ const prose=view==='prose'
+ expanded=$('details')?.open
+ if(action==='create'&&phase==='pending'){
+   phase='creating'
+   render('[data-action="create"]','Creating file')
+   timer=setTimeout(()=>{
+     const focus=$('#preview').contains(document.activeElement)
+     expanded=$('details').open
+     phase=example==='exists'?'exists':example==='trash'?'trash':'created'
+     render(focus?'#result':null)
+   },1250)
+ }else if(action==='decline'&&phase==='pending'){
+   phase='declined'
+   render('#result')
+ }else if(action==='open'){
+   pop(prose?'08-a-minute-to-six.md':'the-hatter.md','<p class="small">Editor beside Workshop · Preview</p><pre class="sub">'+(prose?chapter:note)+'</pre>')
+ }else if(action==='remove'&&phase==='created'){
+   pop('Move to Trash?',`<code>${pathFor(prose)}</code><p>Remove checks for changes again. It moves the unchanged file and any folders created with it that are still empty to the trash.</p>`,btn('close','Cancel')+btn('confirm','Move to Trash','danger','trash'))
+ }else if(action==='confirm'&&phase==='created'){
+   $('dialog').close()
+   phase='removed'
+   render('#result')
+ }
+}
+function pathFor(prose){
+ return prose?'chapters/book-2/08-a-minute-to-six.md':(example==='refused'?'notes':'characters')+'/supporting/tea-party/the-hatter.md'
+}
+function render(focus,notice){
+ const prose=view==='prose'
+ const group=prose?'Chapters':'Characters'
+ const path=pathFor(prose)
+ const content=prose?chapter:note
+ const reply=prose?'I’ve drafted an opening for the chapter after the tea party.':'The Hatter has appeared in three scenes. I’ve drafted a note for the next time Alice meets him.'
+ const why=prose?'Open with Alice watching the clock to carry the question of time into chapter eight.':'Keep the Hatter’s habit of folding napkin watches consistent across scenes.'
+ const statuses={
+   pending:['Pending','Create saves a new file to disk and opens it beside Workshop. Existing files stay untouched.'],
+   creating:['Creating','Checking the path and creating the file…'],
+   created:['Created','Saved and opened beside Workshop. Remove moves the unchanged file to the trash.','ok'],
+   exists:['Already exists','Another file took this name. Nothing was overwritten. Ask Jill to suggest an edit to the existing file.','warn'],
+   refused:['Refused','This path falls outside Characters. Ask Jill to suggest a project location first. Nothing was created.','warn'],
+   link:['Refused','The supporting folder is a link. Choose a folder inside the project. Nothing was created.','warn'],
+   unknown:['Unknown','Workshop lost confirmation. Check the file in Explorer before asking again. This action will not repeat.','warn'],
+   declined:['Declined','Nothing was created.'],
+   removed:['Moved to Trash',prose?'The file went to the trash. Existing folders stayed in place.':'The file and both new, empty folders went to the trash.'],
+   dirty:['Created','There are unsaved edits. Remove is unavailable to protect your work.','warn'],
+   changed:['Created','The file changed on disk. Remove is unavailable to protect your work.','warn'],
+   trash:['Created','Trash is unavailable here. The file stays in place.','warn']
+ }
+ const [label,message,kind='']=statuses[phase]
+ const canOpen=['created','dirty','changed','trash'].includes(phase)
+ const creating=phase==='creating'
+ const busy=creating?'aria-disabled="true"':''
+ const buttons=phase==='pending'||creating?
+   btn('create',creating?'Creating…':'Create','primary','add',busy)+btn('decline','Decline','','',busy):
+   canOpen?btn('open','Open','primary','file')+(phase==='created'?btn('remove','Remove','danger','trash'):''):''
+ const folders=!prose&&(phase==='pending'||creating||canOpen)?
+   `<p class="small">${icon('folder')} ${canOpen?'Created folders':'New folders'} · <code>supporting/</code> and <code>tea-party/</code></p>`:''
+ const card=`
+  <h2 class="row" id="title">${icon('add')} New file ${state(label,kind)}</h2>
+  <div class="stack sub"><div class="row"><span class="label">${group}</span><small class="push">${prose?'Prose':'Notes'}</small></div>
+    <code>${path}</code>${folders}</div>
+  <p>${why}</p>
+  <details ${expanded?'open':''}><summary>Proposed contents · ${content.length} characters</summary><pre class="sub">${content}</pre></details>
+  <p tabindex="-1" id="result" class="small foot ${kind}">${message}</p>
+  ${buttons?`<div class="row" aria-busy="${creating}">${buttons}</div>`:''}`
+ draw(room(reply,card),'Expand the contents before Create. Try Open and Remove after creation. Choose “Name taken on Create” to see a competing write.',focus,notice||message)
+}
+
+setup(Object.keys(options)[0])
+</script>
+</body>
+</html>
