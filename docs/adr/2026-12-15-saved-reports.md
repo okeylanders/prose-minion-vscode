@@ -253,6 +253,14 @@ separate request.
   out-of-scope details. Never reuse a previous room’s authorization.
   The writer can still open a local report outside configured groups.
 
+The configured catalog returns filesystem paths. A Remote or WSL extension
+host that exposes a file-scheme root can use that identity with session
+storage. A virtual workspace URI requires its original provider, authority
+and path. Decline a path-only lookup when a virtual root could own the
+same file, even alongside a local namesake. A distinct file-scheme folder
+remains eligible. The writer can still use the original verified URI in
+the Assistant browser.
+
 ### D7. Use the existing dictionary history
 
 ```xml

@@ -2271,7 +2271,7 @@ describe('architectural boundaries', () => {
       './WorkshopSavedEvidence', './WorkshopSavedRecords', './WorkshopSavedXmlCodec',
       '../WorkshopConfiguredResourceLookup', '../../ConfiguredResourceLookup',
       '../WorkshopCapabilityPaging', '../reads/WorkshopReadWindowFit',
-      '@/infrastructure/storage/SavedReportCodec', '@/domain/models/ContextGeneration',
+      '@/infrastructure/storage/SavedReportCodec', '@/infrastructure/storage/pathContainment', '@/domain/models/ContextGeneration',
       '@shared/constants/promptBudgets', '@shared/constants/dictionaryHistory',
       '@shared/utils/foldedTextSearch', '@shared/types/context', '@/utils/workshopPromptFrames'
     ]);

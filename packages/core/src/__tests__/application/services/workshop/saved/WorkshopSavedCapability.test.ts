@@ -147,6 +147,29 @@ describe('Private report discovery and opening', () => {
       expect(groups.listGroupFiles).toHaveBeenCalledTimes(2);
     });
 
+  it.each(['virtual only', 'same path', 'nested alias'])(
+    'refuses virtual provider identities that a configured path cannot authorize (%s)', async scope => {
+      const { run, groups, reports, createProvider } = fixture();
+      const local = { name: 'Novel', path: '/novel' };
+      const remote = { name: 'WSL', path: scope === 'nested alias' ? '/' : '/novel', nonLocal: true as const };
+      groups.openWorkspaceFolders = () => scope === 'virtual only' ? [remote] : [local, remote];
+      for (const request of [catalog, { ...catalog, path }, { capability: 'reports.read' as const, ids: [reportId(1)] }]) {
+        expect((await run(request)).status).toBe('failed');
+      }
+      if (scope === 'virtual only') { expect(createProvider).not.toHaveBeenCalled(); }
+      expect(reports.count).not.toHaveBeenCalled();
+      expect(reports.list).not.toHaveBeenCalled();
+      expect(reports.open).not.toHaveBeenCalled();
+    });
+
+  it('keeps a distinct file-scheme root available alongside an unrelated virtual provider', async () => {
+    const { run, groups, reports } = fixture();
+    const remote = { name: 'Virtual', path: '/virtual', nonLocal: true as const };
+    groups.openWorkspaceFolders = () => [remote, { name: 'Book', path: '/novel' }];
+    expect((await run({ capability: 'reports.read', ids: [reportId(1)] })).status).toBe('success');
+    expect(reports.open).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses ambiguous group inventories for both catalog scopes', async () => {
     const { run, files, reports } = fixture();
     files.push({ ...file, absolutePath: '/other/' + path });

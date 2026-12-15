@@ -2,6 +2,8 @@
 import { DEFAULT_CONTEXT_GROUPS } from '@/domain/models/ContextGeneration';
 import type { ContextPathGroup } from '@shared/types/context';
 import type { WorkshopSavedRequest } from '@shared/types/workshopCapabilities';
+import type { WorkspaceFolderInfo } from '@/platform';
+import { isPathWithinRoot } from '@/infrastructure/storage/pathContainment';
 import type { DictionaryHistoryStore } from '@/infrastructure/storage/DictionaryHistoryStore';
 import { DICTIONARY_HISTORY_SEARCH_QUERY_CHARS } from '@shared/constants/dictionaryHistory';
 import { foldSearchQuery, foldSearchText } from '@shared/utils/foldedTextSearch';
@@ -40,9 +42,9 @@ export class WorkshopReportRecords {
   }
 
   private currentRoots(): string {
-    const folders = this.sources.openWorkspaceFolders();
-    if (!folders.length || this.signal.aborted) { throw unavailable(); }
-    return JSON.stringify(folders.map(folder => folder.path));
+    const folders: readonly WorkspaceFolderInfo[] = this.sources.openWorkspaceFolders();
+    if (!folders.some(folder => !folder.nonLocal) || this.signal.aborted) { throw unavailable(); }
+    return JSON.stringify(folders.map(folder => [folder.path, !!folder.nonLocal]));
   }
 
   private async authorize(group: ContextPathGroup, path: string): Promise<string> {
@@ -50,6 +52,11 @@ export class WorkshopReportRecords {
     const result = await resolveConfiguredResource(await this.browse, group, path, this.groups);
     if (result.kind !== 'found') { throw unavailable(); }
     const file = result.resource.absolutePath;
+    // A configured result has only an absolute path. The writer's browser
+    // can carry a verified provider URI, but this path cannot establish one.
+    const folders: readonly WorkspaceFolderInfo[] = this.sources.openWorkspaceFolders();
+    const owners = folders.filter(folder => isPathWithinRoot(folder.path, file));
+    if (!owners.length || owners.some(folder => folder.nonLocal)) { throw unavailable(); }
     const verified = this.selected.get(group) ?? new Map<string, string>();
     verified.set(path, file);
     this.selected.set(group, verified);
