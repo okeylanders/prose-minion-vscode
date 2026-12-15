@@ -1,6 +1,6 @@
 # B · Persona Draft Edit runs
 
-**2.20 · Medium · Run request next** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
+**2.20 · Medium · Request handling in progress** · `epic/workshop-draft-edit-runs` → `release/v2.20.0`
 
 Let a persona suggest a priced Proofread or Craft Flags run on one file. The writer starts it and owns any later edit.
 

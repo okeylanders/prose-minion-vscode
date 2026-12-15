@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Store in progress** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Store in review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -13,11 +13,14 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | Slice | Sprint branch | Required evidence |
 |---|---|---|
 | 0 | `sprint/saved-reports-00-adr` | New saved-reports ADR covering all three slices, storage failures, consent, reads, deletion and compatibility. |
-| 1 | `sprint/saved-reports-01-store` | All sixteen tools, exact file provenance, automatic saving, Saved reports list with approved design, Open and Delete. |
+| 1a | `sprint/saved-reports-01-store` | All sixteen tools, exact file provenance, automatic saving, storage and recovery. |
+| 1b | `sprint/saved-reports-01-list` | Saved reports list with approved design, count, Open and Delete for the selected file. |
 | 2 | `sprint/saved-reports-02-reads` | Private `reports.catalog`, `reports.read`, `dictionary.history`, `dictionary.entry` and Workshop attribution on paid lookups. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
 **Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
+
+**Slice 1 review order.** Review storage and automatic producers first. Review the approved list in a separate increment. Private reads can use the verified store in the meantime. Slice 1 remains open until the writer can open and delete reports from that list.
 
 ## Defaults taken
 
@@ -30,6 +33,8 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 ## Progress
 
 - [#468](https://github.com/okeylanders/prose-minion-vscode/pull/468) · Slice 00 merged into `epic/saved-reports` at [`a9c898ba3`](https://github.com/okeylanders/prose-minion-vscode/commit/a9c898ba3d65270702c400079cca574fc4eaa3fc).
+- [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475) · Slice 01a is in review.
+| Show Saved reports and a count beside the file name in Assistant. Open the existing modal for that source. | Keep reports from all three producers together and make the active file explicit. |
 
 ## Finish
 
