@@ -135,7 +135,12 @@ describe('WorkshopRoomHandler routing — cross-owner seams', () => {
     expect(router.hasHandler(MessageType.WORKSHOP_SESSION_FILE_SYNC_CHOICE)).toBe(true);
     // Workshop Drawings slice 2 added the HTML export's diagram answers (ADR 2026-12-09 D7).
     expect(router.hasHandler(MessageType.WORKSHOP_EXPORT_DIAGRAMS_RESULT)).toBe(true);
-    expect(router.handlerCount).toBe(133);
+    // A Draft Edit request prices, starts, stops or dismisses one card (ADR 2026-11-19 D29–D31).
+    expect(router.hasHandler(MessageType.WORKSHOP_DRAFT_EDIT_ESTIMATE)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_DRAFT_EDIT_RUN)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_DRAFT_EDIT_STOP)).toBe(true);
+    expect(router.hasHandler(MessageType.WORKSHOP_DRAFT_EDIT_CANCEL)).toBe(true);
+    expect(router.handlerCount).toBe(137);
   });
 
   it('refuses a live non-one-shot wire id through the real closed generation adapter', async () => {
