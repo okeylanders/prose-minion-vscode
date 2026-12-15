@@ -1,6 +1,6 @@
 # E · Workshop tab recovery
 
-**2.20 · Medium · Primary recovery in review** · `epic/workshop-tab-recovery` → `release/v2.20.0`
+**2.20 · Medium · Release review** · `epic/workshop-tab-recovery` → `release/v2.20.0`
 
 Keep a Branch destination’s editable draft through a failed opening and give a primary room with a stale rolling claim an explicit way back to autosave.
 
@@ -32,7 +32,8 @@ Keep a Branch destination’s editable draft through a failed opening and give a
 
 - [#469](https://github.com/okeylanders/prose-minion-vscode/pull/469) · Slice 00 merged into `epic/workshop-tab-recovery` at [`54868cb50`](https://github.com/okeylanders/prose-minion-vscode/commit/54868cb502769d33905df3827cd7411ac99cdc57).
 - [#472](https://github.com/okeylanders/prose-minion-vscode/pull/472) · Slice 01 merged into `epic/workshop-tab-recovery` at [`4e492250c`](https://github.com/okeylanders/prose-minion-vscode/commit/4e492250cb1346063daeaea0f6ae0a5cbf543cbb).
-- [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 is in review.
+- [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 merged into `epic/workshop-tab-recovery` at [`1f7b48b73`](https://github.com/okeylanders/prose-minion-vscode/commit/1f7b48b736bca359cdabc510110d0a6f7880d8db).
+- [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · Release review at [`849564f65`](https://github.com/okeylanders/prose-minion-vscode/commit/849564f65d66c47beeaa348c1cb91134035d2f10).
 
 ## Finish
 
