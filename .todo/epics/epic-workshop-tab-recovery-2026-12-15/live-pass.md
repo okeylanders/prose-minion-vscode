@@ -10,3 +10,7 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] Inspect the packaged VSIX. Confirm the native locking dependency, prebuilt guard binaries and build hook are absent. Verify ordinary autosave and reload on a new, disposable room.
 
 The primary stale-lock fix, D9 and D9a, is [deferred](../../tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md). D8 remains in scope.
+
+## Preliminary Linux check
+
+The packaged [#491](https://github.com/okeylanders/prose-minion-vscode/pull/491) build ran in VS Code 1.148.0 on Linux. Primary autosave, reopen, the composer and widget receipts and delayed startup passed. Branch created no named save and left the original bytes alone. With a synthetic stale primary claim, opening a recovery copy produced one independent copy and retained both the claim and the original bytes. The VSIX contained no native locking module or build hook. Repeat the integrated checks above after release review.

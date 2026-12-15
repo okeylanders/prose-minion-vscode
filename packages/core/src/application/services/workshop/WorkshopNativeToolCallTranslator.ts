@@ -38,6 +38,8 @@ import {
 } from '@shared/types/workshopCapabilities';
 
 export interface WorkshopNativeCallFieldRule {
+  /** Only resource.read lineNumbers may spell a JSON boolean as XML text. */
+  readonly booleanText?: true;
   /** The field may appear more than once: an argument may be a list. */
   readonly repeatable?: boolean;
   /** Another argument name read as this field (a repeating field's plural). */
@@ -83,12 +85,13 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   },
   // A narrowing's `<match>` repeats (ADR 2026-11-20 S47): a native array maps to one element per list.
   'resource.catalog': { group: TEXT, page: TEXT, match: { repeatable: true, plural: 'matches' } },
-  'resource.search': { query: TEXT, group: TEXT },
+  'resource.search': { query: TEXT, group: TEXT, page: TEXT },
   'resource.read': {
     group: TEXT,
     path: { repeatable: true, plural: 'paths', attributes: ['group'] },
     startLine: TEXT,
-    endLine: TEXT
+    endLine: TEXT,
+    lineNumbers: { booleanText: true }
   },
   'transcript.catalog': { persona: TEXT, match: TEXT, cursor: TEXT },
   'transcript.search': { query: TEXT, session: TEXT, persona: TEXT, match: TEXT, scope: TEXT, page: TEXT, cursor: TEXT },
@@ -129,7 +132,7 @@ export const WORKSHOP_NATIVE_CALL_FIELDS: Readonly<Record<
   'measure.stats': { ...MEASURE_FIELDS, view: TEXT },
   'measure.flags': MEASURE_FIELDS,
   'measure.frequency': MEASURE_FIELDS,
-  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' } },
+  'measure.search': { ...MEASURE_FIELDS, target: { repeatable: true, plural: 'targets' }, section: { repeatable: true, plural: 'sections' } },
   'measure.cadence': { ...MEASURE_FIELDS, view: TEXT, sentence: { repeatable: true, plural: 'sentences' } },
   'problems.read': { group: TEXT, path: TEXT, start: TEXT },
   'locations.current': {},
@@ -207,7 +210,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 /** One element from one value: text, or for a field with attributes an object of its text and attributes. */
 function element(name: string, rule: WorkshopNativeCallFieldRule, value: unknown): Element {
   if (!isPlainObject(value)) {
-    return { name, attributes: [], text: scalar(value) };
+    return { name, attributes: [], text: rule.booleanText && typeof value === 'boolean' ? String(value) : scalar(value) };
   }
   const allowedAttributes = rule.attributes ?? [];
   if (allowedAttributes.length === 0) {

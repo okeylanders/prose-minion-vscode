@@ -308,6 +308,134 @@ New in `PROMPT_BUDGETS.workshopResource`:
   - `WorkshopResourceRead.ts`: the read operation and its renderer.
   - `WorkshopResourceInstruction.ts`: the resource half of the instruction.
 
+### Amendment 2026-12-15 · Live search pages (#84)
+
+[Decisions R1–R6](../../.todo/features/feature-workshop-resource-search-paging/README.md)
+apply only to the persona's `resource.search`. The sidebar stays unchanged.
+The existing search gathers all name hits first and can stop before reading a
+single body. A persona needs to see the next match and know how much was
+searched.
+
+**Request.** Keep the required literal `query` (up to 200 characters) and
+optional configured `group`. Add one optional `page` to the XML and native
+field maps. `WorkshopResourceXmlCodec` uses `workshopCapabilityPage` under
+[D10](2026-11-17-everyday-conveniences-round-two.md). Omission means page 1.
+Accept one to nine decimal digits starting with 1–9. Reject an invalid value
+as `invalid-page`. Keep the existing duplicate-field rejection.
+
+**One bounded scan per page.** `WorkshopResourceCapability` walks the current
+browse listing in catalog order, filtered to the group when supplied. Keep
+the browse listing's single entry for a file in several groups (S52).
+For each file, count at most one configured path or label hit using today's
+term and stop-word rules. Count it first, then count each matching line
+once in ascending line order, even if the literal occurs twice on that line.
+Keep case-insensitive matching. Count a file with either kind of hit once.
+
+- Check names across the listing even when a body is skipped. Under
+  `PROMPT_BUDGETS.workshopResource`, examine bodies only for the first
+  `searchFiles` (100) entries, up to `searchFileBytes` (256 KiB) each and
+  `searchTotalBytes` (2 MiB) in all. Preserve size checks before load,
+  UTF-8 bounds after load and cancellation checks.
+- `searchMatches` (20) is the page size. Keep only this page's matches,
+  with one neighboring line on each side where available. Continue counting
+  after filling the page. This costs a bounded scan even for page 1.
+- Use `workshopCapabilityPageOf` with the observed count. Give the shown
+  range, total hits and distinct matching files. Say when there are zero
+  hits or the page is past the observed end. If a body was skipped or cut,
+  report **at least** the observed hits and files, even at zero, with the
+  applicable reasons (file count, per-file size, remaining bytes or read
+  failure). Hitting a limit exactly with all inputs covered gives an exact
+  total. A full page alone says nothing about input coverage.
+
+**Continuation.** Every result warns that pages read live files and edits
+can shift matches. Keep no result snapshot. Emit one complete escaped call
+with the same query and group, if supplied, and the next page exactly when
+`next` exists. Skipped input alone never promises another page.
+
+```xml
+<prose-minion-tool-call name="resource.search"><query>tea &amp; cake</query><group>chapters</group><page>2</page></prose-minion-tool-call>
+```
+
+Teach passage location in `WorkshopResourceInstruction`. Point counting
+questions to [`measure.search`](2026-11-30-workshop-persona-measures.md)
+there and in bounded results. Log page, counts and closed outcomes only.
+Keep queries, names, paths, snippets and raw errors out of diagnostics,
+including provider failures.
+
+**Checks.** Extend `WorkshopResourceCapability.test.ts` with 0, 20, 21,
+last and past-end cases, more than 20 name hits, a name and lines in the
+same file, each skipped-input reason and a file edited between calls.
+Check distinct totals, retained page size and private logs. Decode each
+taught and emitted call verbatim in `resourceReadPromptSync.test.ts`.
+Check XML/native parity, malformed pages and a frozen old instruction.
+
+### Amendment 2026-12-15 · Numbered file reads (#77)
+
+[Decisions N1–N8](../../.todo/features/feature-workshop-read-line-numbers/README.md)
+extend D1–D8. A persona looking up a to-do or Problem on line 105 needs
+the source line number even when a read starts halfway through a chapter.
+
+```xml
+<prose-minion-tool-call name="resource.read"><group>chapters</group><path>Tea.md</path><startLine>99</startLine><lineNumbers>on</lineNumbers></prose-minion-tool-call>
+```
+
+**Grammar.** Only `resource.read` gains one optional `lineNumbers` field.
+Absence preserves the existing output and cost. `WorkshopResourceXmlCodec`
+accepts `on` or `true`, ignoring case. Reject other values, including empty,
+`off`, `false` and `1`, as `invalid-line-numbers`. Preserve duplicate and
+attribute checks. In `WORKSHOP_NATIVE_CALL_FIELDS` allow a JSON boolean
+only for this field on this operation. Translate both booleans to text so
+the codec rejects false. Keep the translator's shared scalar, attribute
+and list rules unchanged. Keep D4's one-path range rule.
+
+**Rendering and cost.** `WorkshopResourceReadFiles` keeps the source lines
+and their UTF-8 lengths. `WorkshopResourceReadPlan` and
+`WorkshopResourceReadRenderer` share the following rule for each file.
+
+1. Use the file's one-based line numbers, including blank lines. Pad on
+   the left with spaces to the width of the last number delivered for
+   that file. Add one tab before the original line. Explain the prefix
+   once per call, outside the neutralized fences.
+2. For a candidate of *n* lines ending at *b*, add
+   `n × (digits(b) + 1)` bytes to the original lines joined by LF.
+   At line 100 the earlier lines in that candidate also grow. If line
+   100 fails to fit, the candidate ending at 99 uses two digits.
+3. Use the full selected window's numbered cost for need, fair shares and
+   the minimum (2,048 bytes or that smaller need per readable file).
+   Recompute the candidate cost when packing whole lines under each share.
+   Keep the 400-line default, 64 KiB one-path ceiling and 256 KiB shared
+   across up to ten files, with D5's larger shares still possible.
+4. Fit the complete rendered evidence, including explanation and hints,
+   to half the known room left. With an unknown window debit only admitted
+   deliveries, including prefix bytes, against the 256 KiB turn allowance.
+   Keep D3's refusal and recovery when the minimum cannot fit.
+
+**Progress.** Test the first line with its own prefix for `line-too-long`
+and the solo retry under D2a. A retry at the same line requires fewer files
+and room for that numbered line alone. Otherwise explain the skipped line
+and advance when another line exists. After a delivered range, continue at
+the first unread line when D6 calls for a hint. Every numbered hint is one
+complete, escaped one-path call with the file's own group and
+`<lineNumbers>on</lineNumbers>`. Never repeat a failed request.
+
+**Source identity.** Keep the 2 MiB source limit and SHA-256 over the
+original file. Derive manifest ranges and sizes from the unnumbered read,
+excluding all added prefixes. A file delivering no lines gets no manifest
+row. Note “line numbers” in card metadata. Keep Read in, the excerpt and
+`history.diff` unchanged. Log counts and closed outcomes without paths
+or source text, including for one file.
+
+**Checks.** In new conversations teach `on` for locating and citing lines.
+Never copy a prefix into a quote for an edit, highlight or offer. Preserve
+exact anchoring and frozen older instructions. Pin this wording and decode
+all hints in `resourceReadPromptSync.test.ts`. Exercise boolean isolation
+in `WorkshopNativeToolCallTranslator.test.ts`. Cover 9→10 and 99→100,
+multibyte text, blank lines, ranges, different widths across files,
+exact and one-byte-short limits, unknown windows and declined delivery.
+Follow solo and impossible-line hints to termination in
+`WorkshopResourceReadLongLines.test.ts`. Compare raw fingerprints, manifest
+rows for identical ranges, reader text and unnumbered output.
+
 ## Item B: decisions
 
 ### D9. One pill, two ways in

@@ -143,16 +143,16 @@ describe('Workshop measure parity', () => {
     await searchTab.handleMeasureWordSearch({ ...tab, type: MessageType.RUN_WORD_SEARCH,
       payload: { ...tab.payload, options: { ...options.getWordSearchOptions(), wordsOrPhrases: ['just'] } } });
     const search: WordSearchResult = post.mock.calls[2][0].payload.result;
-    const found = await measure({ capability: 'measure.search', scopes, targets: ['just'] });
+    const found = await measure({ capability: 'measure.search', scopes, targets: ['just'], sections: ['summary', 'files', 'context', 'clusters'] });
     const target = search.targets[0];
     const file = target.perFile[0];
     expect(file.clusters.length).toBeGreaterThan(0);
     expect(found.rows).toContain(`just: ${target.totalOccurrences} occurrences in ${target.filesWithMatches} sources`);
     expect(found.rows).toContain(`just average gap: ${target.overallAverageGap} words`);
     for (const occurrence of file.occurrences) {
-      expect(found.rows).toContain(`just · F2 hit ${occurrence.index}, line ${occurrence.line}: ${measureField(occurrence.snippet)}`);
+      expect(found.rows).toContain(`just · F2 · ${measureField(file.relative)} hit ${occurrence.index}, line ${occurrence.line}: ${measureField(occurrence.snippet)}`);
     }
-    expect(found.rows).toContain(`just · F2 cluster, lines ${file.clusters[0].startLine}–${file.clusters[0].endLine}: ` +
+    expect(found.rows).toContain(`just · F2 · ${measureField(file.relative)} cluster, lines ${file.clusters[0].startLine}–${file.clusters[0].endLine}: ` +
       `${file.clusters[0].count} hits spanning ${file.clusters[0].spanWords} words · ${measureField(file.clusters[0].snippet)}`);
   });
 

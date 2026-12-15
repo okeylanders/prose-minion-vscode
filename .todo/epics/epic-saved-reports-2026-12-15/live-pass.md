@@ -11,5 +11,13 @@ Okey, use a disposable Alice workspace. Check these on the integrated release. R
 - [ ] In a multi-root fixture add a second file with the same relative path while a read is pending. Verify the response withholds ambiguous results. Change folders before a dictionary lookup returns and check neither project receives a misplaced history entry.
 - [ ] Ask for a configured file analysis in chat and retrieve it from another room. Supplied or prepended text must leave no extra report.
 - [ ] Ask for an old dictionary entry and search by definition. Check that reads add no cost or history rows and a fresh lookup adds one Workshop row.
-- [ ] After #82 lands, ask for two tools over two chapters. Change a file after Estimate. Confirm no dispatch on stale price. Run again, Stop midway and verify the count, saved successes and short receipt. Check the next message for a hint without report text.
+- [ ] Ask for two tools over two chapters. Check that Estimate shows file names, skipped pairs, call count, storage mode and price. A missing price must leave Run unavailable. Change a file after Estimate. Confirm no dispatch on stale price. Run again, Stop midway and verify the count, saved successes and short receipt. Compare the reported charges and any missing charges with the provider response. Check the next message for a hint without report text. Close and reopen the room. Confirm no replay and no duplicate hint.
 - [ ] In the storage harness, interrupt Delete after its claim and before the reply. Make sure a lost reply leaves a recoverable record. A competing replacement must never be deleted.
+
+## Batch card checks
+
+Compare the [batch screens](https://github.com/okeylanders/prose-minion-vscode/blob/60f932891b74c8ce8540b01acbeb3f9f5add037f/docs/pr-reviews/evidence/report-batch/README.md) with the Workshop card in both themes. The screenshots use a simulated host and a production webview at 760 and 1,240 pixels.
+
+- [ ] Read a pinned chapter saved with a UTF-8 byte order mark and CRLF endings. Check that the estimate names the original file. A selection must never expand into a whole-file run.
+- [ ] Check the active request count while a response is delayed. Stop during the first request. Check the saved count, unstarted requests, known subtotal and missing charges separately.
+- [ ] Replace the room during a run and open a different persona at the same turn position. The old receipt must stay out of the new room. Returning, reopening or cutting a turn must never replay a paid request.

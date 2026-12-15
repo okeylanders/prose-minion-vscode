@@ -87,3 +87,71 @@ Look up the whole normalized word in the project list first, then the dictionary
 Pass the 65,536-byte cadence budget to the resolver as the per-file limit. A catalog file whose reported size exceeds the limit triggers a refusal before any file body is read. The same budget applies to the combined UTF-8 texts after resolution.
 
 The summary flags each sentence with a twin, a sag or a boundary of at least five consonants. The `workshopMeasure.summaryPileupConsonants` budget sets this threshold. Source totals report all pileups and the subset reaching that threshold. The sentences view still counts every pileup, and the words view gives every boundary in each requested sentence.
+
+## Amendment 2026-12-15 · Word Search result sections (#83)
+
+[Decisions W1–W9](../../.todo/features/feature-workshop-search-result-sections/README.md)
+amend D2–D4. A writer asking which chapters use a word most often can
+receive the counts before any examples. Keep the local
+`WordSearchService.searchFrozenWords` measurement and B3a's input limits
+of eight scopes, 100 sources of up to 1 MiB each and eight targets of up
+to 120 characters each.
+
+**One vocabulary.** Share one closed `WORKSHOP_RESULT_SECTIONS` list with
+[Category Search](2026-11-20-passage-search.md#addendum-2026-11-29--persona-category-search-requests).
+Both codecs read repeated `<section>` elements. Omission selects the
+operation's defaults. An explicit list replaces those defaults. Validate
+each name against the operation's subset. Reject empty, duplicate or
+unsupported entries so each selected section has one unambiguous place.
+Emit requested sections in the order below regardless of request order.
+
+| Section | `measure.search` | Category Search |
+|---|---|---|
+| `summary` | **Default.** Targets, case, context and cluster settings, then each target's total, matching file count and average gap when available | **Default.** Category, coverage and each matched term's total |
+| `files` | **Default.** One row per target and file, with hits, cluster count and available average gap | Counts by file for each matched term |
+| `context` | Each hit with line and context | **Default.** Up to three examples per matched term |
+| `clusters` | Line range, hit count, span and snippet per cluster | Refused |
+
+**Initial call.** Only `measure.search` gains this field among measures.
+Keep scopes in their original order. Map native `section` and its plural
+`sections` through `WORKSHOP_NATIVE_CALL_FIELDS` to repeated escaped XML.
+Retain the empty-list fault for both native `[]` and the text `"[]"`.
+`WorkshopMeasureXmlCodec` decides validity. Category uses its reply trailer.
+
+```xml
+<prose-minion-tool-call name="measure.search"><excerpt/><target>tea</target><section>files</section><section>context</section></prose-minion-tool-call>
+```
+
+**Rows before pages.** `workshopSearchRows` projects the chosen sections
+from the complete measurement. Extract a pure shared formatter for the
+sidebar Summary's target-then-file rows. Keep the sidebar Markdown unchanged.
+Include the average gap when available in the persona's table. Bound and
+neutralize free text. Repeat target and source on detail rows so each page can stand
+alone. Keep source omissions, clipped-input notices and zero-hit reporting
+accurate for every choice. End the result with the omitted section names
+and their exact tags for a fresh measurement when anything was left out.
+
+**Continuation.** Freeze the choice, ordered rows and omission guidance
+in `WorkshopMeasureCapability` for this participant turn. Fit at most
+200 whole rows to half the room left, or 1,200 tokens with an unknown
+window. Include the escaped frame, metadata, guidance and complete next
+call in the fit. Refuse if the next whole row cannot fit. With no rows,
+report that fact and coverage without a cursor.
+
+A continuation names the same operation with a single `cursor` child.
+A section, target or scope beside it is `invalid-cursor`. Preserve the
+UUIDv4 and positive one-based next row separated by a dot. Grant that
+cursor through `stageDelivery` only after admission. Reject cursors that
+were never issued, expired or belong to another operation. Replay
+starts at the same frozen row after edits. The terminal page has no hint.
+Start a new measurement to change sections or continue in another turn.
+
+**Checks.** Teach frequency, density and chapter comparisons in
+`measure-capability.md`. Use `resource.search` for locating passages.
+Decode all forms in `measureCapabilityPromptSync.test.ts` and the native
+tests. Compare two targets across multiple files against the sidebar.
+Test defaults, reordered and individual sections, an old call without the
+field, invalid input, missing sources, no hits, budget edges, replay after
+an edit and a declined page. Keep D4 publication and accounting. Logs may
+carry selected section names, operation, counts and closed outcomes only.
+Keep targets, snippets, paths and raw errors private.

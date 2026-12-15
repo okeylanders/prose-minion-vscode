@@ -2352,6 +2352,7 @@ describe('architectural boundaries', () => {
     const shared = new Set([
       'crypto', // Host-issued continuation ids.
       '@shared/constants/promptBudgets',
+      '@shared/constants/workshopResultSections', // Local and paid search share only the section vocabulary and validation.
       '@shared/types/context',
       '@shared/types/workshopCapabilities',
       '@/application/services/ContextGroupNarrowing',

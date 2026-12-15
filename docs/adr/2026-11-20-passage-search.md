@@ -922,6 +922,78 @@ Use counts, ids and closed outcomes in telemetry for both surfaces. `CategorySea
 
 [Settled decisions for #46](../../.todo/features/feature-workshop-persona-category-search/README.md) · [Workshop tab ownership](2026-11-25-workshop-tabs.md)
 
+### Amendment 2026-12-15 · Category Search delivery sections (#83)
+
+A writer may want the full report while the persona needs only counts by
+file. [W6](../../.todo/features/feature-workshop-search-result-sections/README.md)
+extends the request above. Keep the writer's approval, paid work, full
+held result and **Open report** unchanged, including coverage warnings.
+
+```xml
+<prose-minion-category-search><category>tea things</category><group>chapters</group><section>files</section></prose-minion-category-search>
+```
+
+**Trailer and card.** `decodeWorkshopCategorySearch` reads repeated
+`section` children separately from scopes and scalar options. Use the
+[shared section order](2026-11-30-workshop-persona-measures.md#amendment-2026-12-15--word-search-result-sections-83)
+from `WORKSHOP_RESULT_SECTIONS`. With no field, use `summary` and
+`context`. An explicit choice replaces the defaults. Accept `summary`,
+`files` and `context`. Drop a trailer containing `clusters`, unknown,
+empty or duplicate values as malformed, with no card or model dispatch.
+Keep this a trailing request. The native `sections` alias for Word Search
+adds no native paid operation. Show the effective sections on the card.
+
+**Persistence.** Carry a supplied choice through scope settlement, copy it
+when stamping the reply in `WorkshopCategorySearchRecords` and preserve it
+on cancellation. Add only the optional exact `categorySearchRequest.sections`
+field, an array of one to three distinct allowed names in canonical order.
+Read older requests with the default choice. Keep `schemaVersion` at 2.
+Reject malformed saves and preserve them for recovery. Older builds may
+refuse a newer save. Keep named writes under `WorkshopNamedSessionLock`.
+
+**Estimate, Run and Rewind.** Bind the normalized choice to the Workshop
+`planKey` in `ProjectWorkshopCategorySearch`, alongside the service key,
+scopes and omissions. On a changed key return the new estimate with zero
+sends. Capture the choice in the held directive. Include it in `cardKey`
+in `WorkshopPassageSearchDelivery` alongside the category, scopes and
+options. Omission and explicit defaults compare equal. Rewind within the
+same room may reuse the result only for the unchanged, uncancelled card.
+A surviving receipt keeps the card delivered. Cutting that reply restores
+ready and lets Send retry without another paid search. A changed selection
+drops the held result. Reopening restores the saved choice and receipts
+without restoring live results.
+
+**Delivery.** Require **Send partial results** for skipped files, a word
+limit, Stop or incomplete batches. Always show coverage, partial status,
+terms shown out of all matches and how to reach the report, even for
+`files` alone. `WorkshopCategorySearchDirective` selects a prefix of whole
+matched terms, then renders all requested sections over that same prefix.
+Include totals in `summary`, counts by file in `files` and up to three
+checked examples per term across all files in `context`. Label each term.
+Neutralize the category, terms, display labels and snippets.
+
+Measure the whole frame, including coverage, against half the room left
+or `workshopPassageSearch.resultsTokens` (6,000 tokens) when unknown. A coverage
+frame alone can fit with zero terms. If even that fails, return
+`results-too-large`, send nothing and keep the card ready.
+
+**Receipt and verification.** Preserve the writer-role
+`categorySearchResults` link by `cardTurnId`. Only the requesting persona's
+adopted reply commits the matching `categorySearchDelivery` once. Keep
+the full counts and coverage. `shown` counts distinct terms delivered,
+including zero, independent of the number of rows or examples. Roll back
+the provisional turn on non-adoption. Transcript and export keep counts
+only. Logs allow ids, closed kinds, section names and counts. Exclude
+categories, terms, paths, snippets and reports.
+
+Decode the taught trailers in `categorySearchRequestPromptSync.test.ts`.
+Exercise authentic pre-field named and rolling sessions, invalid saves,
+round trips, receipt links and Rewind in the records and delivery tests.
+Verify a changed choice at Run, files-only consent, no matches, whole-term
+fit, reserved delimiters, rollback and unchanged report and export output.
+Update Workshop help and check `helpReferenceSync.test.ts` for all three
+features.
+
 ## Amendment, 2026-12-01 — Passage Search read reliability
 
 A transient provider failure can leave an otherwise completed search with gaps. Retry a rate limit or unavailable provider up to twice per chunk, with jittered exponential backoff starting at two seconds and waits bounded at thirty seconds. Honor a provider's Retry-After within that bound and give up on the chunk if it exceeds the bound. A rate limit sets a common admission deadline and reduces concurrency to one for the rest of the run. If the provider asks for more than thirty seconds, let in-flight calls finish and leave queued reads unsent with the rate-limited reason. The writer can price those reads later. Retry an unparseable reply or a reply missing its instances once at temperature zero, within the same attempt budget. Other failures end the read. Check the key before every dispatch and interrupt waits on Stop. A stop during a wait leaves the chunk unsent. Count a failed chunk toward the streak only at its terminal outcome.

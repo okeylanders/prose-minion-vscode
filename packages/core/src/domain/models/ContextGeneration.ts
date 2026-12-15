@@ -39,6 +39,8 @@ export interface ContextResourceContent extends ContextResourceSummary {
 }
 
 export interface ContextResourceProvider {
+  /** Browse groups with a failed lookup or unreadable metadata. Deliberate exclusions do not count. */
+  readonly incompleteGroups?: ReadonlySet<ContextPathGroup>;
   listResources(): ContextResourceSummary[];
   loadResources(paths: string[]): Promise<ContextResourceContent[]>;
 }

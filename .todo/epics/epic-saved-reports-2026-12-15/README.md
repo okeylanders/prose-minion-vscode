@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Shared publication in review · Batch unlocked by #481** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Batch in sprint review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -20,7 +20,7 @@ A writer needs a report from an earlier chat or the Assistant tab, associated wi
 | 2b | `sprint/saved-reports-02b-publication` | Shared exclusive publication with C, competing destination and error tests. |
 | 3 | `sprint/saved-reports-03-batch` | Reused #82 controls, same-key Estimate and Run, per-file outcomes, stored results, receipt and next-message line. |
 
-**Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Slice 3 waits for B’s card in `release/v2.20.0` and an approved batch design.
+**Owners and dependencies.** A owns the new report store, Assistant completion, file input to `analysis.run`, dictionary integration and report reads. Coordinate composition with B and C and native fields with D. Okey approved the batch design. Slice 3 started at [`2767a2ab6`](https://github.com/okeylanders/prose-minion-vscode/commit/2767a2ab61a0bbfe88aae7c210a5c169b6a3e75b), which includes B’s merged card from [#481](https://github.com/okeylanders/prose-minion-vscode/pull/481).
 
 **Slice 1 review order.** Review storage and automatic producers first. Review the approved list in a separate increment. Private reads can use the verified store in the meantime. Slice 1 remains open until the writer can open and delete reports from that list.
 
@@ -44,6 +44,11 @@ Finding numbers refer to the [2.20 design check](../../releases/v2.20.0-design-c
 | P3-2 · Use the spelling returned by the host directory for a verified entry. | Alternate case or Unicode spellings may refer to the same file on an insensitive volume. Keep distinct entries separate. |
 | P3-3 · Match the recorded dictionary file name exactly, including the workspace folder prefix when present. | The dictionary filter uses recorded history paths. The tests cover a matching name and a miss. |
 | P3-5 · Document ignore patterns for `.stage-*` and `.claim-*` inside `prose-minion/reports/files/`. | An interrupted operation can leave recovery data. Avoid sweeping it or editing a writer’s ignore file. |
+| Price the rendered request and the configured maximum output for each tool. Recheck model, tier, token ceilings and rates before dispatch. | A provider can accept fewer tokens than the model catalog advertises. Missing prices block Run. A changed plan requires a new confirmation. |
+| Send one request at a time. Keep accepted reports on Stop and separate reported costs from missing charges. | Serial dispatch limits Stop to one outstanding request. A started call can incur a charge even on failure. |
+| Preserve a charge reported with an unusable provider reply. Distinguish an explicit zero from an unknown cost. | A provider can return a successful HTTP response with no answer. The failed report can still cost money. |
+| Keep one immutable source per file. Share identical system prompts within the plan and assemble the frozen messages on demand. | Ten large files across sixteen tools retained 6.62 MiB after collection, down from 90.87 MiB. The sixteen reference payloads were byte-identical. This is a fixture result. |
+| Use the host’s verified name for a pinned file when showing the estimate and preparing its request. | A restored label can be stale even when the file bytes still match. |
 | P3-11 · Reconcile the shared lists against the actual release after every merge. | The [integration checks](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) cover route registration, native fields, prompts, session shapes, help and composition. |
 
 ## Large project performance
@@ -54,7 +59,7 @@ Keep exact counts in 2.20. Another window can save or delete a report without no
 
 ## Integration checks
 
-The earlier five-lane rehearsal passed all three type checks before the deferral of item 1. Retain shared publication, private report preparation, storage admission, canonical spelling, source notifications and workspace identity. Keep reports and dictionary services in order. Check the native fields alongside paging, numbered reads and result sections. Recount the routes after the recovery removal.
+The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-the-five-branches) passed with one publication operation. Retain private report preparation, storage admission, canonical spelling, source notifications and workspace identity. Keep reports and dictionary services in order. Check the native fields alongside paging, numbered reads and result sections. Recount the routes with batch included.
 
 ## Progress
 
@@ -63,7 +68,8 @@ The earlier five-lane rehearsal passed all three type checks before the deferral
 - [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483) · Slice 01b merged into `epic/saved-reports` at [`fec4172df`](https://github.com/okeylanders/prose-minion-vscode/commit/fec4172dfc62d045c6a172aac729425fefef9192).
 - [#487](https://github.com/okeylanders/prose-minion-vscode/pull/487) · Slice 01c merged into `epic/saved-reports` at [`ee93e8795`](https://github.com/okeylanders/prose-minion-vscode/commit/ee93e87958b5e26cc760b6555a091f55551cc170).
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
-- [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b is in review.
+- [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
+- [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 is in review.
 
 ## Finish
 

@@ -55,7 +55,7 @@ const EVERY_OPERATION: Record<WorkshopCapabilityOperation, { args: unknown; requ
     args: { group: 'chapters', page: 2, matches: ['Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md, Drafts/chapter-2*.md'] },
     request: { group: 'chapters', page: 2, match: ['Drafts/chapter-4.*.md', 'Drafts/chapter-1*.md', 'Drafts/chapter-2*.md'] }
   },
-  'resource.search': { args: { query: 'white rabbit' }, request: { query: 'white rabbit' } },
+  'resource.search': { args: { query: 'white rabbit', page: 2 }, request: { query: 'white rabbit', page: 2 } },
   'resource.read': {
     args: { group: 'chapters', paths: ['chapters/one.md', { path: 'notes/hatter.md', group: 'characters' }] },
     request: { files: [{ group: 'chapters', path: 'chapters/one.md' }, { group: 'characters', path: 'notes/hatter.md' }] }
@@ -164,6 +164,11 @@ describe('the Workshop\'s native tool-call translator', () => {
   it.each(WORKSHOP_CAPABILITY_OPERATIONS)('writes %s as XML the codec decodes to the request typed XML would give', (operation) => {
     const { args, request } = EVERY_OPERATION[operation];
     expect(decode(operation, args)).toEqual({ kind: 'request', request: { capability: operation, ...request } });
+  });
+
+  it('leaves malformed search pages to the shared page rule', () => {
+    expect(decode('resource.search', { query: 'tea', page: '01' }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-page', field: 'page' });
   });
 
   it('translates open-room search, saved filters and the shared page field', () => {
@@ -404,5 +409,46 @@ describe('the Workshop\'s native tool-call translator', () => {
           .toEqual([operation, field, false]);
       }
     }
+  });
+});
+
+describe('only resource.read lineNumbers translates a native boolean', () => {
+  const file = { group: 'chapters', path: 'tea.md' };
+  it('passes both values through the XML codec', () => {
+    expect(decode('resource.read', { ...file, lineNumbers: true }))
+      .toEqual({ kind: 'request', request: { capability: 'resource.read', files: [file], lineNumbers: true } });
+    expect(decode('resource.read', { ...file, lineNumbers: false }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-line-numbers' });
+  });
+
+  it('keeps unrelated scalars, attributes and lists closed', () => {
+    for (const fields of [{ startLine: true }, { path: { ...file, group: true } }, { paths: [true] }, { lineNumbers: [true] }]) {
+      expect(translate('resource.read', fields)).toEqual({ kind: 'untranslatable', fault: 'unmappable-value' });
+    }
+    expect(translate('resource.search', { lineNumbers: true })).toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+  });
+});
+
+describe('measure.search result sections', () => {
+  const fields = { excerpt: '', targets: ['tea'] };
+
+  it('reads both section argument names and normalizes their order', () => {
+    for (const name of ['section', 'sections']) {
+      expect(decode('measure.search', { ...fields, [name]: ['context', 'files'] }))
+        .toMatchObject({ kind: 'request', request: { sections: ['files', 'context'] } });
+      for (const list of [[], '[]']) {
+        expect(translate('measure.search', { ...fields, [name]: list })).toEqual({ kind: 'untranslatable', fault: 'empty-list' });
+      }
+    }
+    expect(translate('measure.stats', { excerpt: '', sections: ['summary'] }))
+      .toEqual({ kind: 'untranslatable', fault: 'unmapped-argument' });
+  });
+
+  it('passes values through the closed XML grammar and preserves cursor isolation', () => {
+    for (const sections of [[''], ['report'], ['files', 'files'], ['<section>files</section>']]) {
+      expect(decode('measure.search', { ...fields, sections })).toMatchObject({ kind: 'invalid', reason: 'invalid-section' });
+    }
+    expect(decode('measure.search', { cursor: SESSION + '.2', sections: ['files'] }))
+      .toMatchObject({ kind: 'invalid', reason: 'invalid-cursor' });
   });
 });
