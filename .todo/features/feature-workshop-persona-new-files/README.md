@@ -1,6 +1,6 @@
 # A persona can create a new file in a project location
 
-**2.20** · Service merged into the epic in [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479). Create and Remove cards in review in [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484). [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · Service merged into the epic in [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479). [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) passed CI and awaits a platform decision before merge. [Epic progress](../../epics/epic-workshop-create-files-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 **Status:** **Decided, in 2.20** (Okey, 2026-12-15: "next idea to include in 2.20"; then "yes to your leans on #85"). C1–C12 stand, and Q1–Q3 are settled as leaned:
 - **Q1:** the path must match the group's patterns. A folder no group covers is refused, and the persona suggests the location first.
@@ -99,6 +99,12 @@ Always at tea, because it is always six o'clock.</create>
 ### C4 and C6 provider finding
 
 The Linux desktop probe reproduced a new child being trashed after the provider checked that a directory was empty. A newly created directory could also be replaced before its first open. Okey approved the [safe cleanup fallback](../../epics/epic-workshop-create-files-2026-12-15/README.md) on 2026-12-15.
+
+### Platform coverage (Okey, 2026-12-15)
+
+The [2.20 design check](../../releases/v2.20.0-design-check.md) (P2-6) found Create's safety proven on Linux only. Okey: "yes".
+- The D20 provider probes run on Okey's Mac before the Create and Remove cards (#484) merge.
+- Until Windows is proven, Create refuses there and shows the provider-limits help.
 
 ### C5 implementation finding
 

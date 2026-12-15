@@ -1,6 +1,6 @@
 # C · Create a file in a project location
 
-**2.20 · Medium · Cards in review pending platform checks** · `epic/workshop-create-files` → `release/v2.20.0`
+**2.20 · Medium · Cards passed CI · Platform decision pending** · `epic/workshop-create-files` → `release/v2.20.0`
 
 A persona can propose a new note or chapter, including missing parent folders. Only the writer can create it or move an unchanged creation to the trash.
 
@@ -40,7 +40,7 @@ In a two-process test, a replacement directory arrived between creation and the 
 
 - [#473](https://github.com/okeylanders/prose-minion-vscode/pull/473) · Slice 00 merged into `epic/workshop-create-files` at [`3cd106658`](https://github.com/okeylanders/prose-minion-vscode/commit/3cd1066589721dbed74d414e95e7ba4007d27e0a).
 - [#479](https://github.com/okeylanders/prose-minion-vscode/pull/479) · Slice 01 merged into `epic/workshop-create-files` at [`6cc77f12f`](https://github.com/okeylanders/prose-minion-vscode/commit/6cc77f12f407e75ca4ba5656103d4797130852a0).
-- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 is in review.
+- [#484](https://github.com/okeylanders/prose-minion-vscode/pull/484) · Slice 02 passed [CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49471741728) at `0b239794227efbc8e14d3385e9799d21cb34c6a8`. Hold for the [macOS and Windows decision](../../releases/v2.20.0-design-check.md).
 
 ## Release integration
 
