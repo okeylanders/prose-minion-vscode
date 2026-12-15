@@ -2,7 +2,7 @@
 
 Okey, use a disposable Alice workspace. Check these on the integrated release. Record the build, result and any failure beside the step.
 
-- [ ] Run Fresh from a chapter and Stock & Signature on a selection. Open both from Saved reports. Copy and dated Save still work. Edit inside and outside the selection and check each version label.
+- [ ] Run Fresh from a chapter and Stock & Signature on a selection. Open **Saved reports** beside the file name in Assistant after using Choose file and again with a selection. Verify both runs and the file count. Copy and dated Save still work. Edit inside and outside the selection and check each version label.
 - [ ] Repeat a tool. Reopen the workspace, check the count and open both versions. Delete just one. Check automatic saving off, a sourceless paste and no-folder or multiple-folder storage.
 - [ ] Ask for a configured file analysis in chat and retrieve it from another room. Supplied or prepended text must leave no extra report.
 - [ ] Ask for an old dictionary entry and search by definition. Check that reads add no cost or history rows and a fresh lookup adds one Workshop row.

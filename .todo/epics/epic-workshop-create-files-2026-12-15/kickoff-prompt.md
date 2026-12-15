@@ -16,7 +16,7 @@ Map C1–C12 onto the file-edit ADR, including all eight groups and the workspac
 
 ## 02 · One card per file
 
-Reuse the existing trailer, five-frame cap, required why, setting off/ask, claim and durable before-write checkpoint. A sole nonempty `<create>` accepts front matter and its own 16,000-character bound. Preserve #465's independent rewrite rules. Ask Okey to approve the HTML before building the card.
+Reuse the existing trailer, five-frame cap, required why, setting off/ask, claim and durable before-write checkpoint. A sole nonempty `<create>` accepts front matter and its own 16,000-character bound. Preserve #465's independent rewrite rules. Okey approved the updated Create and Remove design including folder retention.
 
 Show the group, path, missing folders, reason and expandable contents. Create writes once, then opens beside the room without stealing focus. Give Open and guarded Remove after success. Model pending, creating, created, exists, refused and unknown. A lost outcome must never replay a write. Wire C10's closed reasons, the shared words, prompt sync, optional exact sessions and content-free export.
 

@@ -73,6 +73,34 @@ label:has(input[type=radio]){cursor:pointer;padding:3px}
 footer{padding:14px 0 42px}
 dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(520px,94%);padding:20px}
 dialog::backdrop{background:#0009}
+/* Assistant source row + whole-file overlay. Sample actions stay local. */
+#preview.entry{max-width:440px;margin:auto;border:0;border-radius:0;background:var(--bg);box-shadow:none}
+.assistant{padding:14px;gap:14px}
+.assistant h2{font-size:17px;flex:1 1 8em;line-height:1.3}
+.launchers{font-size:12px;color:var(--body);gap:5px}
+.launchers span{padding:6px 8px;background:var(--raised);border:1px solid var(--line);border-radius:7px}
+.excerpt{padding:15px;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.excerpt .label{font-size:10.5px;flex:1 1 150px}
+.excerpt button{padding:5px 7px}
+.excerpt .accent{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.excerpt .square{width:30px;height:30px;padding:0;font-size:18px}
+.excerpt .source{font-size:12px;gap:6px;flex:1 1 186px}
+.excerpt .source>span:first-child{flex:1;color:var(--body)}
+.excerpt .source button{flex:none}
+.excerpt .box{position:relative}
+.excerpt textarea{display:block;width:100%;height:128px;resize:none;background:var(--inset);border:1px solid var(--line);color:var(--ink);font:13px/1.55 var(--mono);border-radius:8px;padding:10px}
+.excerpt .overlay{position:absolute;inset:0;align-content:center;justify-content:center;pointer-events:none}
+.excerpt .overlay>*{pointer-events:auto}
+.excerpt .overlay .source{flex:0 1 auto;border:1px solid var(--line);border-radius:99px;padding:2px 3px 2px 9px;background:var(--raised);box-shadow:0 2px 10px #0004}
+.overlay .path{display:flex;white-space:nowrap}
+.overlay .path span{overflow:hidden;text-overflow:ellipsis}
+.overlay .path strong{flex:none}
+.overlay .square{border:none;border-radius:50%}
+.excerpt .whole textarea{color:var(--muted)}
+.route{padding:12px 14px;border-top:1px solid var(--line);background:var(--surface);color:var(--body);font-size:13px}
+#report-browser{padding:0;max-height:92vh}
+#report-browser .ribbon{position:sticky;top:0;background:var(--surface);z-index:1}
+#report-browser button{scroll-margin-top:100px}
 .visually-hidden{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(max-width:540px){
  main,header{width:calc(100% - 20px)}
@@ -101,9 +129,12 @@ dialog::backdrop{background:#0009}
 </main>
 <span id="notice" class="visually-hidden" role="status"></span>
 <dialog aria-labelledby="dialog-title"></dialog>
+<dialog id="report-browser" aria-labelledby="title"></dialog>
 <script>
 const $=selector=>document.querySelector(selector)
 const glyphs={
+ paste:'M8 5H5v16h14V5h-3M8 3h8v5H8z',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
  file:'M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6',
  flag:'M5 22V4c5-5 9 4 15 0v11c-6 4-10-5-15 0',
@@ -143,6 +174,7 @@ $('#theme').onclick=()=>toggleTheme(!document.documentElement.classList.contains
 let view,example,timer
 function setup(key){
  view=key
+ $('#preview').classList.toggle('entry',view==='entry')
  $('#views').innerHTML=Object.entries(options).map(([id,item])=>btn('view-'+id,item.name,'','',`aria-pressed="${id===key}"`)).join('')
  $('#example').innerHTML=Object.entries(options[key].cases).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')
  restart()
@@ -212,7 +244,8 @@ function paidCard({title,mark,scope,detail,requests,price,warning,progress,recei
 }
 const options={
  reports:{name:'File list',cases:{file:'Saved versions',session:'Session only',failed:'Save failed',empty:'Empty file list'}},
- batch:{name:'Workshop batch',cases:{...runCases,partial:'Failed and too large'}}
+ batch:{name:'Workshop batch',cases:{...runCases,partial:'Failed and too large'}},
+ entry:{name:'Where to find it',cases:{named:'Excerpt source',whole:'Chosen file',editor:'Active file only',none:'No file'}}
 }
 const data=[
  ['Stock & Signature','15 Dec 2026 · 14:08','Batch','Whole file',true,'$0.04','Alice holds her breath at each unanswered question. Save that beat for the question about the missing hour.'],
@@ -221,7 +254,39 @@ const data=[
  ['Fresh','12 Dec 2026 · 10:17','Workshop','Whole file',false,'$0.04','Alice counts four spoons for three guests. The fourth spoon feels like a clue.'],
  ['Stock & Signature','11 Dec 2026 · 19:18','Assistant','Lines 52–66',false,null,'The cup rattles twice before Alice speaks. One rattle might carry both beats.']
 ].map(([tool,date,from,range,current,cost,body],id)=>({id,tool,date,from,range,current,cost,body}))
-let reports,all
+let reports,all,source,editor,files,excerptText
+const tea='chapters/tea.md',pepper='chapters/pepper.md'
+const selection='Alice counted the spoons. Three guests, four spoons. Before she could ask about the fourth, the Hatter folded his napkin into a watch.'
+const textFor=file=>file===tea?'The tea party\n\n'+selection+'\n\n“Time for one more,” he said.':'Pepper\n\nAlice sneezed just as the Duchess threw the kitchen window open.'
+function reportFile(){return view==='entry'?source||editor:activeFile}
+function assistant(focus){
+ const file=reportFile()
+ const whole=source&&example==='whole'
+ const button=file?btn('saved','Saved reports ('+files[file].length+')','accent','stack','aria-haspopup="dialog"'):''
+ const clear=source?btn('clear','×','square accent','','aria-label="Clear excerpt source"'):''
+ const path=whole?`<span class="path" title="${file}"><span>chapters/</span><strong>${file.split('/').pop()}</strong></span>`:
+   `<span>${source?'Source':'Active file'} · <strong>${file}</strong>${source?'<br>Lines 41–42 · found':''}</span>`
+ const row=file?`<div class="row ${whole?'overlay':''}"><div class="row source">${path}${clear}</div>${button}</div>`:
+   '<p class="small">No file is open. Use <strong>Choose file</strong> to see saved reports.</p>'
+ const count=excerptText?excerptText.split(/\s+/).length:0
+ const html=`<div class="assistant stack">
+   <div class="label brand">Prose Minion · Assistant sidebar</div>
+   <div class="row"><h2>Prose Excerpt Assistant</h2>
+    <div class="row launchers push" aria-hidden="true"><span>${icon('book')} Workshop　+　⌄</span><span>${icon('grid')} Lightbox</span></div>
+   </div>
+   <div class="excerpt stack">
+    <div class="row"><label for="excerpt" class="label">Excerpt for assistance &amp; analysis</label>
+     <div class="row push">${btn('choose','Choose file','','','aria-haspopup="dialog"')}${btn('paste','','square accent','paste','aria-label="Paste sample excerpt"')}</div>
+    </div>
+    ${whole?'':row}
+    <div class="box ${whole?'whole':''}"><textarea id="excerpt" readonly placeholder="Select text in your editor or paste text here...">${excerptText}</textarea>${whole?row:''}</div>
+    <p class="ok">${count} / 2000 words</p>
+   </div>
+  </div>
+  <div class="route stack"><p><strong class="brand">Saved reports</strong> opens this file’s list over Assistant. The excerpt’s source takes priority over the active editor file.</p>
+  <p class="small">If neither is available, use <strong>Choose file</strong> to select a chapter.</p></div>`
+ draw(html,'Try clearing the source or choosing a whole file. The clipboard button loads a sample selection. Press Escape to return from the list.',focus)
+}
 function start(){
  if(view==='batch'){
    resetRun()
@@ -229,6 +294,13 @@ function start(){
  }
  reports=example==='empty'?[]:[...data]
  all=false
+ if(view==='entry'){
+   files={[tea]:data.slice(0,3),[pepper]:[]}
+   source=['named','whole'].includes(example)?tea:null
+   editor=example==='none'?null:example==='editor'?tea:pepper
+   excerptText=source?(example==='whole'?textFor(source):selection):''
+   return assistant()
+ }
  browser()
 }
 function browser(focus,notice){
@@ -248,9 +320,9 @@ function browser(focus,notice){
  const filter=(id,label,on)=>btn(id,label,'','',`aria-pressed="${on}"`)
  const list=`
   <div class="ribbon row"><h2 id="title" tabindex="-1" class="row">${icon('stack')} Saved reports</h2>
-   ${state(count+' report'+(count===1?'':'s'))}</div>
+   ${state(count+' report'+(count===1?'':'s'))}${view==='entry'?btn('back','Close'):''}</div>
   <div class="stack thread">
-   <code>${activeFile}</code>
+   <code>${reportFile()}</code>
    ${status?`<p class="strip warn">${status}</p>`:''}
    ${count?`<div class="row" role="group" aria-label="Report versions">
     ${filter('latest','Newest per tool',!all)}${filter('all','All versions',all)}
@@ -259,10 +331,36 @@ function browser(focus,notice){
    <p class="small">Current reports match the saved file or selected lines. Reports stay here until you delete them${example==='session'?' or end this session':''}.</p>`:
    '<p>No saved reports for this file yet.</p><p class="small">With automatic saving on, run an Assistant analysis on this file or a selection to save a report here.</p>'}
   </div>`
+ if(view==='entry'){
+   const modal=$('#report-browser')
+   modal.innerHTML=list+'<span role="status" class="visually-hidden"></span>'
+   if(!modal.open)modal.showModal()
+   modal.querySelector(focus||'#title').focus()
+   modal.querySelector('[role="status"]').textContent=notice||''
+   return
+ }
  draw(list,'Switch to All versions to inspect earlier reports. Open shows the saved Markdown. Deleting a report leaves the chapter intact. The batch request lives in Workshop.',focus,notice)
 }
 function act(action){
  if(view==='batch')return runAction(action)
+ if(view==='entry'){
+   if(action==='saved'){
+     reports=files[reportFile()]
+     all=false
+     return browser()
+   }
+   if(action==='back')return closeReportBrowser()
+   if(action==='choose')return pop('Choose an excerpt','<p>Use a whole text file as the Assistant excerpt.</p>'+
+     btn('pick-tea',tea,'','file')+btn('pick-pepper',pepper,'','file'),btn('close','Cancel'))
+   if(action==='clear'||action==='paste'||action.startsWith('pick-')){
+     if(action.startsWith('pick-'))$('dialog').close()
+     source=action==='clear'?null:action==='pick-pepper'?pepper:tea
+     example=source?(action==='paste'?'named':'whole'):editor?'editor':'none'
+     $('#example').value=example
+     if(source)excerptText=example==='whole'?textFor(source):selection
+     return assistant(reportFile()?'[data-action="saved"]':'[data-action="choose"]')
+   }
+ }
  if(action==='latest'||action==='all'){
    all=action==='all'
    return browser('[data-action="'+action+'"]',all?'Showing all reports':'Showing newest per tool')
@@ -270,7 +368,7 @@ function act(action){
  const [verb,id]=action.split('-')
  const r=reports.find(item=>item.id===Number(id))
  if(!r)return
- const about=`<code>${activeFile}</code><p class="small">${r.date} · ${r.range} · ${r.from}</p>`
+ const about=`<code>${reportFile()}</code><p class="small">${r.date} · ${r.range} · ${r.from}</p>`
  if(verb==='open')pop(r.tool,about+`
   ${r.current?'':'<p class="strip warn">From an earlier version</p>'}
   <pre class="sub"># ${r.tool}\n\n${r.body}</pre>`)
@@ -278,6 +376,10 @@ function act(action){
  if(verb==='confirm'){
    $('dialog').close()
    reports=reports.filter(item=>item!==r)
+   if(view==='entry'){
+     files[reportFile()]=reports
+     $('[data-action="saved"]').innerHTML=icon('stack')+'Saved reports ('+reports.length+')'
+   }
    browser('#title','Report deleted. '+reports.length+' remaining.')
  }
 }
@@ -310,7 +412,16 @@ function batch(focus,notice){
 }
 function render(focus,notice){batch(focus,notice)}
 
-setup(Object.keys(options)[0])
+function closeReportBrowser(){
+ const modal=$('#report-browser')
+ modal.close()
+ modal.replaceChildren()
+}
+$('#report-browser').oncancel=event=>{
+ event.preventDefault()
+ closeReportBrowser()
+}
+setup(new URLSearchParams(location.search).get('view')==='entry'?'entry':Object.keys(options)[0])
 </script>
 </body>
 </html>
