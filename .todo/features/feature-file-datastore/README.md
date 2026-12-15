@@ -1,6 +1,6 @@
 # A datastore for each manuscript file: saved reports, and the dictionary, for personas
 
-**2.20** · Host store in review. Saved reports list approved. [Epic progress](../../epics/epic-saved-reports-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
+**2.20** · Store and automatic saving merged into the epic in [#475](https://github.com/okeylanders/prose-minion-vscode/pull/475). [Assistant list](https://github.com/okeylanders/prose-minion-vscode/tree/6cbae6c6c8ffa902e33d6fd797c91dde79f21ab0/docs/pr-reviews/evidence/saved-reports) in review in [#483](https://github.com/okeylanders/prose-minion-vscode/pull/483). [Epic progress](../../epics/epic-saved-reports-2026-12-15/README.md) · [Design review](../../releases/v2.20.0-design-review.md)
 
 **Status:** **Decided** (Okey, 2026-12-10: "on 84, I only meant the research.search / your leans on everything else."). F1–F12 stand, and Q1–Q5 are settled as leaned:
 - **Q1:** slices 1 and 2 first (the store, automatic saving, the reads and the dictionary), then the batch card as slice 3 in the same epic.
