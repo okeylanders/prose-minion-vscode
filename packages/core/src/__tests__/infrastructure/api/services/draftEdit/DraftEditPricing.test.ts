@@ -40,3 +40,30 @@ it.each(['proofread', 'craft'] as const)('checks the engine, model setting, rout
   values[scope === 'craft' ? 'assistantModel' : 'proofreadModel'] = 'alice/new-model';
   expect(current()).toBe(false);
 });
+
+it.each(['proofread', 'craft'] as const)('withholds a %s approval when the endpoint lookup lost the requested tier', scope => {
+  // A base model still has both catalog rates. With no endpoint reading the manager gives
+  // Standard for Fast, Economy and Standard alike, without a requestedServiceTier.
+  jest.spyOn(capabilities, 'getCachedModelRunCapabilities').mockReturnValue(undefined);
+  jest.spyOn(OpenRouterModels, 'getCachedPricing').mockReturnValue(rates);
+  jest.spyOn(OpenRouterModels, 'getCachedSupportsReasoning').mockReturnValue(true);
+  const row = { serviceTier: 'fast' };
+  const values: Record<string, unknown> = {
+    proofreadModel: model, assistantModel: model, modelRunPreferences: { [scope]: { [model]: row } }
+  };
+  const settings = { get: <T>(_section: string, key: string, fallback?: T) => (values[key] ? values[key] as T : fallback) };
+  const manager = {
+    getEngine: () => ({ getModel: () => model } as AgentRunEngine),
+    cachedRunPreferences: () => ({ serviceTier: 'standard' as const })
+  };
+  const standard = { ...quote, serviceTier: 'standard' as const, requestedServiceTier: undefined };
+  const current = () => draftEditPriceCurrent(manager, settings, scope, standard);
+  expect(capabilities.getModelRunPricing(model, 'standard')).toEqual(rates);
+  expect(current()).toBe(false);
+  row.serviceTier = 'economy';
+  expect(current()).toBe(false);
+  row.serviceTier = 'standard';
+  expect(current()).toBe(true);
+  row.serviceTier = 'fast';
+  expect(current()).toBe(false);
+});

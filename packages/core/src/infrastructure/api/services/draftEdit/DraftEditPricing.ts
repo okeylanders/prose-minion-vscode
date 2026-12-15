@@ -3,6 +3,7 @@ import type { ModelServiceTier } from '@messages';
 import type { LogSink } from '@/platform';
 import type { AgentRunOptions } from '@orchestration/AgentRunContracts';
 import type { AIResourceManager } from '@orchestration/AIResourceManager';
+import { readModelRunPreferences } from '@orchestration/ModelRunPreferences';
 import { resolveModelScopeSelections, type ModelSettingsReader } from '@orchestration/ModelScopeSelections';
 import { OpenRouterModels } from '@providers/OpenRouterModels';
 import { getModelRunPricing } from '@providers/ModelRunCapabilities';
@@ -45,6 +46,12 @@ export function draftEditPriceCurrent(
 ): boolean {
   const { model, serviceTier, requestedServiceTier, rates } = quote;
   if (!model || resolveModelScopeSelections(settings)[scope] !== model || manager.getEngine(scope)?.getModel() !== model) {
+    return false;
+  }
+  // An unavailable endpoint listing can collapse Fast and Economy to Standard
+  // without recording the requested tier. A catalog price alone cannot authorize that route.
+  const saved = readModelRunPreferences(settings, scope, model).serviceTier;
+  if (saved !== undefined && saved !== (requestedServiceTier ?? serviceTier)) {
     return false;
   }
   const speed = manager.cachedRunPreferences(scope, model);
