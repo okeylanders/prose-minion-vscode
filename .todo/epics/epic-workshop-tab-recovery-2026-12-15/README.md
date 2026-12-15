@@ -35,6 +35,14 @@ Keep a Branch destination’s editable draft through a failed opening and give a
 - [#478](https://github.com/okeylanders/prose-minion-vscode/pull/478) · Slice 02 merged into `epic/workshop-tab-recovery` at [`1f7b48b73`](https://github.com/okeylanders/prose-minion-vscode/commit/1f7b48b736bca359cdabc510110d0a6f7880d8db).
 - [#482](https://github.com/okeylanders/prose-minion-vscode/pull/482) · Release review at [`849564f65`](https://github.com/okeylanders/prose-minion-vscode/commit/849564f65d66c47beeaa348c1cb91134035d2f10).
 
+## Integration with Draft Edit
+
+The combined rehearsal of #480, #481 and #482 found three conflicts. Resolve them against the actual release head when Draft Edit lands.
+
+- Preserve all five new route registrations. With just these heads, the handler total is 138. The boundary list has 143 owner pairs, 69 mutations and 74 direct calls. Recount if another lane has added routes.
+- In `WorkshopSliceComposition.ts`, both recovery and file sync must check the room’s active run and the shared paid slot. Preserve the reload guard for pending search delivery. Use “paid run” in the recovery warning.
+- Cover simultaneous recovery attempts while Draft Edit is preparing, after dispatch and after its receipt. The first two phases must refuse recovery. A finished run must release the slot.
+
 ## Finish
 
 Record each sprint PR and merge SHA here. Close after current-head release review, green CI and Ada’s release merge. Update the source note, help, agent guidance and [manual checks](live-pass.md).
