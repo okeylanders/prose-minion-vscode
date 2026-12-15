@@ -1418,3 +1418,92 @@ The extension queries the current VS Code window for diagnostics published on th
 The application treats diagnostic messages, sources and quoted passages as external data. It fits whole entries in the available evidence budget, discloses omissions and gives a continuation when more can be read. A successful read of a file with zero published Problems is distinguishable from an unauthorized target or an unavailable provider. Only the invoking persona receives the tool evidence through the existing private conversation mechanism. The persisted tool card and transcript summarize the operation. The change introduces no cross-session lookup of saved conversations or new diagnostic store.
 
 The [design and verification cases](../../.todo/epics/epic-workshop-persona-highlights/file-problems-runway.md) cover a two-room read, a second diagnostic provider, authorized file selection and a fresh read after clearing a set.
+
+## Addendum, 2026-12-15 · A persona asks for a Draft Edit run
+
+[Okey's decisions, P1–P11](../../.todo/features/feature-workshop-persona-draft-edit-runs/README.md)
+give the writer a priced **Run** on a reply. The card shows the file, pass
+and price. Only that press can start
+[Draft Edit's flag pass](2026-10-21-draft-edit-engine-and-document-write-back.md#addendum-2026-12-15--a-priced-flag-run-from-workshop).
+The persona can read the resulting Problems as above.
+
+### D29. One trailer, one file
+
+A host or guest can end a reply with one `<prose-minion-draft-edit-run>`
+for `proofread` or `craft-flags`. Settle the file as for `problems.read`.
+For `<group>excerpt</group>`, authorize the requesting turn's file through
+Re-read from file. A paste has no file. For a group and path,
+`resolveConfiguredResource` must find a unique configured file. Keep its
+catalog key or the bound excerpt reference. Reject free paths, groups of
+files and Fix. Recheck authority at Estimate and Run. A removed key or
+changed excerpt cannot redirect an old card.
+
+Default to the whole file. Offer the excerpt's lines only for a verified
+editor selection of that same file. Recheck the range against live text.
+If it no longer matches, refuse that scope without widening it. Craft Flags
+uses the enabled categories, intersected with any subset requested. List the
+ones priced and count exclusions. Refuse an empty set. Keep the command's
+word limit and words of refusal. A selection normally reads the chapter for
+context. Over the limit the writer can choose the verified lines alone if
+they fit.
+
+### D30. What paid runs share
+
+Extract Estimate, Run and Stop controls and one room slot from
+[Passage Search D20](2026-11-20-passage-search.md). The saved-report batch
+shares them. Estimate is a read. Run carries the displayed `planKey`. Take
+the slot before the first await, identifying the operation by a fresh id,
+kind, card turn, request id, room revision and open-room instance. Refuse a
+second Run while occupied. Replan on the host. A mismatch sends nothing and
+offers a new price. Only the owning operation can post progress, accept
+Stop, settle its card or release its slot. An old completion can never free
+a successor's place.
+
+| Event | Draft Edit |
+|---|---|
+| Close or replacement before dispatch | Withdraw permission to start and release the slot and any held gesture. |
+| Dispatch | Hand the run to the watched document. Keep the slot while the room is attached. Stop cancels through the command's signal. |
+| Close or replacement after dispatch | Release the room slot and detach its UI. Let the document finish. No late post, checkpoint or delivery into another room. |
+
+Keep cancellation policy and results with each owner. Passage and Category
+Search still abort on replacement and keep their own `WorkshopPaidSearchPlan`,
+held results and directed delivery. The batch owns its file and tool pairs,
+saved successes and receipt. The slot knows neither flags nor reports.
+
+### D31. One run and one line back
+
+Keep an optional, exact card on the reply turn with pass, file reference,
+scope, categories and the host's outcome when known. Derive asked, running,
+done, stopped and refused. Only the handler knows what is running. Before
+dispatch, checkpoint that the card's single Run has been claimed through the
+room coordinator, under `WorkshopNamedSessionLock` for named saves. A failed
+checkpoint sends nothing. Recheck ownership, authority, watch, price and
+cancellation after that await.
+Release a claim known to be unsent on repricing. If a restart or detachment
+leaves a claimed card without counts, report the outcome as unknown and
+never replay it. Reopening cannot spend the same approval twice.
+
+Finish in the command's words with counts by category, drops and cost when
+reported. Transcript and export show one event line. On the writer's next
+message to the requesting persona include one line with pass, file, counts
+and a hint to use `problems.read`. Record consumption with that message's
+commit so a failed send leaves it pending. No flag text, automatic reply or
+delivery to another participant.
+
+### D32. Evidence and compatibility
+
+Both `completeWorkshopRun` and `completeWorkshopEditOfferRun` count each
+frame once in the optional `draftEditRun` side of trailer outcomes. Give
+each drop a typed reason, including a pasted excerpt and an extra frame.
+The later press and counts belong to the card. Sync every taught form in
+`workshop-personas/draft-edit-run-capability.md` with the codec. Explain how
+to ask in help. Log only ids, pass, counts and closed outcomes, with no
+paths, quotes or flag text. Pass an opaque label to the command's logging
+path so that even a failed chunk keeps the file name private.
+
+Keep `schemaVersion` unchanged. Read authentic named and rolling sessions
+from before these fields, reject malformed additions and preserve unreadable
+files. Older builds may refuse newer saves. Test double Run, Stop, replacement
+on both sides of dispatch, late completion after a new Run, and a checkpoint
+failure. Round-trip a finished card across reload and verify just one line
+to its author even with another persona's message in between.
