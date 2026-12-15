@@ -67,7 +67,6 @@ import { useWorkshopHighlightPrompt } from '@hooks/domain/workshop/useWorkshopHi
 import { WorkshopHighlightPromptModal } from './components/workshop/WorkshopHighlightPromptModal';
 import { useWorkshopHighlightAction } from '@hooks/domain/workshop/useWorkshopHighlightAction';
 import { useWorkshopPassageSearchControls } from '@components/workshop/passageSearch/useWorkshopPassageSearchControls';
-import { useWorkshopPrimaryRollingRecovery } from '@hooks/domain/workshop/useWorkshopPrimaryRollingRecovery';
 import { useWorkshopNamedSessionRecovery } from '@hooks/domain/workshop/useWorkshopNamedSessionRecovery';
 import { WorkshopNamedSessionRecoveryMount } from '@components/workshop/WorkshopNamedSessionRecoveryMount';
 import { useWorkshopFileEditControls } from '@components/workshop/fileEdits/useWorkshopFileEditControls';
@@ -867,12 +866,6 @@ export const WorkshopApp: React.FC = () => {
   const handleSessionResult = React.useCallback((result: NonNullable<typeof workshopSessions.sessionActionResult>) => {
     showToast({ message: result.message, icon: result.ok ? (result.action === 'save' ? 'save' : 'check') : 'x', ...(result.ok ? {} : { tone: 'error' }) });
   }, [showToast]);
-  const rollingRecovery = useWorkshopPrimaryRollingRecovery(
-    workshopSessions.sessionSaveStatus?.rollingRecovery,
-    ({ ok, message }) => {
-      showToast({ message, icon: ok ? 'save' : 'x', ...(ok ? {} : { tone: 'error' as const }) });
-    }
-  );
   const sessionRecovery = useWorkshopNamedSessionRecovery({ sessionActionResult: workshopSessions.sessionActionResult, onSettled: workshopSessions.requestSessions });
   const sessionSurfaces = useWorkshopSessionSurfaces({
     sessionReady: workshop.sessionReady,
@@ -1591,15 +1584,10 @@ export const WorkshopApp: React.FC = () => {
       {workshopSessions.sessionSaveStatus?.status === 'error' && (
         <div className="pm-ws-degraded-memory" role="alert">
           <Icon name="save" size={14} />
-          <span>
-            {!workshopSessions.sessionSaveStatus.rollingRecovery && 'Automatic session recovery failed. Your room remains open in memory. '}
-            {workshopSessions.sessionSaveStatus.error || 'Check the Prose Minion output for details.'}
-          </span>
-          {workshopSessions.sessionSaveStatus.rollingRecovery && (
-            <button className="pm-ws-session-primary" type="button" disabled={rollingRecovery.pending} onClick={rollingRecovery.ask}>
-              {rollingRecovery.pending ? 'Recovering…' : 'Recover…'}
-            </button>
-          )}
+          Automatic session recovery failed. Your room remains open in memory.
+          {workshopSessions.sessionSaveStatus.error
+            ? ` ${workshopSessions.sessionSaveStatus.error}`
+            : ' Check the Prose Minion output for details.'}
         </div>
       )}
     </div>
@@ -2450,16 +2438,6 @@ export const WorkshopApp: React.FC = () => {
         onRecover={sessionRecovery.ask}
       />
       <WorkshopNamedSessionRecoveryMount recovery={sessionRecovery} />
-      <WorkshopConfirmDialog
-        open={!!rollingRecovery.confirming}
-        title={rollingRecovery.confirming?.copyOnly ? 'Keep a recovery copy?' : 'Resume automatic saves?'}
-        body={rollingRecovery.confirming?.copyOnly
-          ? 'Close other windows on this workspace first. Workshop can keep a copy of the previous checkpoint. It cannot verify who owns the stalled save, so the original will stay blocked.'
-          : 'Close other windows on this workspace first. Workshop will verify your changes in Sessions and keep a copy of any previous checkpoint before clearing the stalled save and retrying autosave.'}
-        confirmLabel={rollingRecovery.confirming?.copyOnly ? 'Keep a copy' : 'Recover and retry'}
-        onConfirm={rollingRecovery.confirm}
-        onCancel={rollingRecovery.cancel}
-      />
       <WorkshopConfirmDialog
         open={confirmRemoveAll}
         title={`Remove all ${workshop.contextAttachments.length} file${workshop.contextAttachments.length === 1 ? '' : 's'} from this room?`}

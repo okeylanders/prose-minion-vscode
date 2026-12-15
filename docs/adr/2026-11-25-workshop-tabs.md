@@ -84,7 +84,7 @@ A tab's named session file or rolling slot can change under it (a git pull, anot
 
 ## Proposed amendment · 2026-12-15 · Workshop tab recovery
 
-Only [items 0b and 1](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) change here. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
+Only [item 0b](../../.todo/tech-debt/2026-11-26-workshop-tabs-epic-review-follow-ups.md) is in 2.20. D8 covers the editable Branch draft. Item 1 remains open. [Build and review checks](../../.todo/epics/epic-workshop-tab-recovery-2026-12-15/kickoff-prompt.md)
 
 ### D8. Keep the edit with the Branch until the editor accepts it
 
@@ -111,46 +111,20 @@ A new receiver gets a new grant for a still pending edit. A surviving editor use
 
 **Compatibility.** [The v2 codec](2026-07-30-workshop-session-codec-evolution.md) reads absent as no handoff. Validate the exact pending or receipt shape, ids, text limits and released config reference. Protect unreadable or mismatched data. Keep the field out of named sessions, exports, indexes, prompts and further branches. Older readers can reject a file carrying it. Keep original checkpoints when rolling back.
 
-### D9. Recover a stale primary rolling claim only with the writer's confirmation
+### D9. Deferred · Recovering a stale primary rolling claim
 
-[Persona Tools D6e](2026-11-19-workshop-persona-tools.md) governs the lease and explicit recovery. [`recoverRollingRoom`](../../packages/core/src/infrastructure/storage/WorkshopSessionStore.ts) still opens an independent copy and leaves the original claim alone. Its picker token hashes a path and entry names. It cannot authorize removal. UUID slots retain that copy-only path.
+[Okey deferred item 1 on December 15](https://github.com/okeylanders/prose-minion-vscode/pull/482#issuecomment-7725345988). The proposed save notice would have let a writer confirm a recovery copy, clear a stalled primary claim and retry autosave. Version 2.20 leaves the existing [lease and explicit recovery rules](2026-11-19-workshop-persona-tools.md) unchanged. [Opening a recovery copy](../../packages/core/src/infrastructure/storage/WorkshopSessionStore.ts) leaves the original claim alone. A picker token or expired lease never authorizes removal.
 
-**The save-error notice.** Preserve the typed `WorkshopRollingCheckpointRecoveryRequiredError` through the coordinator's local recovery and mirror paths. Offer **Recover…** on the primary room's notice for that outcome only. Ask the writer to close other windows on this workspace and confirm that Workshop will keep a copy before clearing the stalled claim. Cancel does nothing. The panel returns only a request id, room revision and opaque offer id. The host binds that offer to the evidence in step 1 below when it raises the notice. A new observation requires fresh confirmation.
+#### D9a. Deferred · Excluding a paused writer
 
-**What stops a paused writer.** Today [`LocalRollingClaim.replace`](../../apps/vscode-extension/src/platform/vscode/VsCodeFileSystem.ts) checks its marker and then awaits a rename from a sibling temporary. Removing the lock between those steps leaves the rename free to overwrite the next owner's work. Rechecking the token just before rename leaves the same gap.
+The [two-process Linux check](../../.todo/releases/v2.20.0-design-check.md) found one late overwrite in 1,500 races. A rename had already resolved its parent directory before recovery moved that directory. Moving the directory alone cannot protect the next writer. The [experimental OS lock and its test results](https://github.com/okeylanders/prose-minion-vscode/blob/1f7b48b736bca359cdabc510110d0a6f7880d8db/docs/pr-reviews/evidence/workshop-tab-recovery/README.md) depended on a native module that Okey declined. The [original proposal](https://github.com/okeylanders/prose-minion-vscode/blob/1f7b48b736bca359cdabc510110d0a6f7880d8db/docs/adr/2026-11-25-workshop-tabs.md) remains available for future review.
 
-Require an adapter operation that excludes other processes across the entire critical section. Use a nonblocking OS lock on a stable per-slot file outside the removable claim, released by the OS on process exit. Never unlink or rotate that file. Exclude its name from session scans and the watch. Serialize callers within the process too.
-
-All participating primary writers take the guard for claim installation, and again from owner and revision validation through publication, index work and release, including cleanup on error or shutdown. Mark that protocol in the owner record when installing the claim. Await all physical operations before dropping the guard. A writer suspended inside makes recovery busy. One suspended outside must acquire the guard again and prove its original token still owns the slot before it can mutate anything. After settlement that check fails.
-
-**Implementation gate.** Prove these semantics with the actual adapter and two processes before enabling settlement. An old owner record with just `token` and `at` gives no evidence that its writer observes the guard. On such a lock, an unverified provider or an ambiguous owner, keep copy-only recovery and explain why the claim remains. Lease expiry, a confirmation and a process-local queue cannot supply this guarantee. Keep the platform operation behind a port, with VS Code wiring in the app.
-
-**One confirmed operation.** Run on the coordinator's session-operation queue after earlier saves, without waiting on writes queued behind it.
-
-1. Match the offer to the accepted workspace root, `legacy` slot, live room and revision. Refuse an active run, a changed room or an expired offer. Under the guard compare the exact `current.json` bytes or proven absence, the lock identity, owner record bytes, UUID token, private directory and stale lease against the original observation. Refuse links, unexpected entries, unreadable data or any mismatch.
-2. Keep the last readable checkpoint in a fresh UUID slot through D3c, with a fresh session id and without overwrite. Read it back and verify the recovered content. Preserve distinct newer edits in the room's D6c local recovery session under the named lock. If a first save left no checkpoint, verify the live work in recovery first. Keep uncommitted temporaries intact. Retain the copy's identity for retry and reuse only a verified match.
-3. With the guard still held, revalidate all evidence, the protected copies and the current room. Retire only that token's verified claim by an atomic rename to a fresh private retirement path. This is the settlement point. Keep the retired data until cleanup succeeds. No recursive deletion at the shared lock path. An interrupted cleanup can only touch that retirement. A second confirmation cannot retire a successor.
-4. Release the guard. Retry the latest dirty revision or pending named mirror through the ordinary checked write. Preserve the original expected revision. A changed file follows D7. Clear the error only when the appropriate write succeeds. A failed retry leaves the work and copies available and reports that autosave still needs attention.
-
-Before settlement any busy, failed or stale check stops with the original claim undisturbed. A copy already committed stays available. Report the failed step. Logs for both decisions carry ids, kinds and closed outcomes only.
-
-#### D9a. Local exclusion and distribution
-
-The VS Code adapter takes an exclusive nonblocking lock on a permanent `.current.json.guard` sibling. It holds the descriptor continuously from before claim installation through all publication, index and release work. Recovery acquires the same guard and releases it after the decision. The owner's record identifies the lock protocol. A busy guard refuses the operation.
-
-**Interrupted first publication.** A local first save requires an exclusive create. Probe hard-link support before installing the marker on an absent slot. A volume without it uses the ordinary provider and copy-only recovery. Under protocol `native-2`, the writer moves the complete stage to `current.json.tmp-<owner token>`, links that inode at the absent `current.json` name and removes the committed stage name.
-
-A crash between those last two steps leaves proof of the completed publication. Require precisely two regular names, the exact stage for that guard’s owner token and the same device, inode, birth time and file revision. Bind that evidence to the offer. After confirmation and verification of both protected copies, make a private byte-identical copy under the guard. Verify it, recheck the pair, then atomically replace only the stage name with that copy. Both names retain the original bytes. Recheck the ordinary single-link checkpoint and unchanged owner before retirement. An interruption leaves the original claim and either the verified pair or two complete independent files. Require a fresh confirmation if that evidence changes. Earlier protocols, other links, unexpected aliases and ambiguous identities stay copy-only.
-
-Pin [`fs-native-extensions` 1.5.5](https://github.com/holepunchto/fs-native-extensions/tree/53f88674d143adbb24892ca25b6cbc748c8878f7) in the app and verify its npm SHA-512 in the lockfile. The build ships the six Node-API binaries for Linux, macOS and Windows on x64 and arm64, the Apache 2.0 license and both Apple privacy manifests. They measured 470,339 bytes before compression and 169,027 bytes in a standalone ZIP. Keep binaries out of source control. Load only the extension's bundled build for this platform on Node-API 9 or later. No runtime download. Older runtimes, missing native support and unverified providers retain ordinary autosave and copy-only recovery.
-
-Linux uses an open file description lock, macOS uses `flock`, and Windows uses `LockFileEx`. On Linux x64, independent processes under Node 18.20.8 and VS Code 1.148.0’s bundled Node 24.22.1 refused a contender while the owner was suspended, retained the lock through an unrelated read and released it on process death. A writer paused outside the guard lost its token and could not change the successor’s bytes or index. The same read dropped SQLite’s POSIX lock. Version 1.6.0 of the native module crashed the Node 18 probe at load. Repeat the process and packaged-extension checks before changing versions.
+Any future settlement must prove that a resumed writer cannot change a successor's checkpoint, index or claim, including after an interrupted first publication. A recovery that only makes an independent copy can leave the original untouched.
 
 ### Required witnesses for 2.20
 
 - Extend [the tab integration cases](../../apps/vscode-extension/src/__tests__/application/workshopTabs.integration.test.ts) for both editors. Fail the opening, lose a post and each acknowledgement, reopen from Unsaved Sessions and restart after a flush. Exercise replacement, stale and duplicate answers, newer typing, a failed receipt write and a folderless reopen. Assert one applied edit, no replay after settlement and unchanged source draft, claims, held results and files.
 - Read authentic pre-field named and rolling fixtures. Reject mixed variants, wrong identities and invalid widget references without overwriting the originals.
-- Extend [the store races](../../packages/core/src/__tests__/infrastructure/storage/WorkshopSessionStore.test.ts) and [real adapter tests](../../apps/vscode-extension/src/__tests__/platform/vscode/VsCodeFileSystem.rollingClaim.test.ts). Kill a writer mid-save, restart, cancel, confirm, verify the copy, edit and reload `current.json`. Pause a live owner on each side of guard acquisition and at publication. Resume after a successor writes where possible. Assert the successor's bytes, index and token survive. Race two confirmations, change the root, bytes and owner independently, fail the copy and retry, and retain legacy, UUID and copy-only controls.
 
 ## Review and release witnesses
 

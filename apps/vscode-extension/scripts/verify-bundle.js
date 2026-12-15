@@ -62,24 +62,3 @@ for (const [name, code] of [['webview', js], ['extension', fs.readFileSync(path.
   }
 }
 console.log(`[verify-bundle] OK — ${table.length} pronunciation bytes and three complete notices packaged separately`);
-
-// Workshop Tabs D9a. VSCE packages dist without node_modules, so every static load must resolve there.
-const nativeRoot = path.dirname(require.resolve('fs-native-extensions/package.json'));
-const hostBundle = fs.readFileSync(path.join(app, 'dist/extension.js'), 'utf8');
-const guardFiles = ['LICENSE'];
-for (const target of ['linux-x64', 'linux-arm64', 'darwin-x64', 'darwin-arm64', 'win32-x64', 'win32-arm64']) {
-  const folder = 'prebuilds/' + target;
-  const binary = folder + '/fs-native-extensions.node';
-  guardFiles.push(binary);
-  if (target.startsWith('darwin-')) { guardFiles.push(folder + '/fs-native-extensions/PrivacyInfo.xcprivacy'); }
-  if (!hostBundle.includes('./rolling-guard/' + binary)) {
-    throw new Error('[verify-bundle] Missing bundled rolling guard reference for ' + target);
-  }
-}
-for (const relative of guardFiles) {
-  const shipped = fs.readFileSync(path.join(app, 'dist/rolling-guard', relative));
-  if (!shipped.equals(fs.readFileSync(path.join(nativeRoot, relative)))) {
-    throw new Error('[verify-bundle] Rolling guard mismatch at ' + relative);
-  }
-}
-console.log('[verify-bundle] OK — six rolling guard builds, two privacy manifests and the license match the pinned dependency');

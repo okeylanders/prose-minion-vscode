@@ -27,25 +27,11 @@
 import * as fs from 'node:fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { openPrimaryRollingGuard } from './primaryRollingGuard';
 import type { FileStat, FileSystem, FileType, LocalRollingClaim } from '@prose-minion/core';
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 export class VsCodeFileSystem implements FileSystem {
-  tryPrimaryRollingGuard(filePath: string) {
-    const folders = vscode.workspace.workspaceFolders;
-    if (vscode.env?.remoteName || folders?.length !== 1) { return undefined; }
-    const root = folders[0].uri;
-    const matches = () => {
-      const live = vscode.workspace.workspaceFolders;
-      return !vscode.env?.remoteName && live?.length === 1 && live[0].uri.fsPath === root.fsPath &&
-        live[0].uri.scheme === 'file' && !live[0].uri.authority;
-    };
-    if (!matches() || filePath !== path.join(root.fsPath, 'prose-minion', 'sessions', 'current.json')) { return undefined; }
-    return openPrimaryRollingGuard(filePath, matches);
-  }
-
   prepareRollingClaim(filePath: string, token: string): LocalRollingClaim | undefined {
     const folders = vscode.workspace.workspaceFolders;
     if (vscode.env?.remoteName || folders?.length !== 1 || !uuid.test(token)) {
