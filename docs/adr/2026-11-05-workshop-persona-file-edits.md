@@ -605,6 +605,13 @@ Linux implementation using the bundled runtime. Require the same evidence
 on each supported filesystem. Unsupported operations fail closed. Okey
 reviews the HTML before work on the card.
 
+**Open decision for C4 and C6.** The bundled local adapter can make a
+missing folder. It cannot prove ownership across a public mkdir and
+first open, or guarantee that a folder stays empty until desktop trash
+takes it. D17 and D18 propose retaining those folders and telling the
+writer why. Okey's approval of that fallback is pending. The original
+folder cleanup requirement remains open.
+
 ### D14. A fifth operation in the same trailer (C1, C2, C7)
 
 ```xml
@@ -733,6 +740,19 @@ Reject links, unexpected mounts, ambiguous aliases and unreliable identity
 data. Rewalk the public chain and compare to the handles immediately
 before and after each mutation. Hold no descriptors across a room reload.
 
+**Directory ownership.** A successful public `mkdirSync` and the first
+no-follow open are separate calls. Another process can replace even an
+empty folder between them. The handle identifies what was opened. Only
+a provider that identifies the created object before public exposure
+may grant cleanup authority. One implementation would build the missing
+suffix inside a fresh private directory on the same volume, hold each
+directory open, then publish the top entry with an atomic no-replace
+move such as Linux `renameat2(RENAME_NOREPLACE)`. Verify the whole chain
+against the held identities after publication. Refuse an unverified
+move. Node's ordinary directory rename can replace an empty directory.
+`fs-native-extensions` 1.5.5 offers exchange and advisory locks. Neither
+provides that move. Keep external utilities out of the adapter.
+
 **Other local desktops.** Keep the hard-link operation and VS Code trash
 call portable. The Linux descriptor path is specific to that adapter.
 For macOS APFS and Windows NTFS, test the same contracts with the local
@@ -742,6 +762,12 @@ junctions, reserved names and streams as well as symbolic links. No
 silent fallback to following links when a flag is absent. Report which
 operation is unavailable on an unverified host. Linux evidence alone
 cannot establish macOS or Windows support.
+
+For directory publication, candidate native operations include
+`renameatx_np` with `RENAME_EXCL` on macOS and `FileRenameInfo` with
+`ReplaceIfExists` false on Windows. Verify collisions with empty folders
+on the actual volume before relying on either. Neither operation supplies
+empty-only trash.
 
 **Scope of the checks.** The filesystem enforces no replacement at
 publication, including against another process. Holding the parent
@@ -760,6 +786,9 @@ calls Electron's `trashItem`, propagating failure. Enable Remove only on
 a verified trash-or-error path. Use `workspace.fs.delete` with
 `useTrash: true` and `recursive: false` on D18's isolated item. Never
 retry as permanent deletion. Missing trash support leaves Create usable.
+The empty-directory check precedes `trashItem`. Even after detachment,
+a process holding an open directory handle can add a child in that
+interval. This API cannot provide empty-only folder trash.
 
 ### D17. From a press to publication (C2–C5, C8)
 
@@ -788,12 +817,19 @@ and rewrite preview cannot act on a creation. Only `pending` offers Create.
    still current. `VsCodeFileEditAuthorityEpoch` covers roots and context
    settings. The provider checks on-disk identities separately. Repeat
    after awaits and check synchronously at dispatch.
-4. Make parents in order with single-component `mkdirSync` and
-   `recursive: false`. Immediately open and verify each success without
-   yielding. Record just those identities. On `EEXIST`, inspect afresh.
-   A safe competing directory is unowned. A link, non-directory or
-   changed ancestor stops the operation. Never infer ownership from
-   an earlier miss. If identity is uncertain, leave the folder alone.
+4. Make missing parents in order. Where D16's private tree publication
+   is available, record only the verified identities it published as
+   owned. On `EEXIST`, preserve the competing entry and inspect afresh.
+   Never replace a competitor. Stop on a link, non-directory, changed
+   ancestor or ambiguous result.
+
+   **Proposed fallback pending approval.** With the bundled Node API,
+   use single-component `mkdirSync` with `recursive: false`. Inspect and
+   open each directory without following links, including after
+   `EEXIST`. Bind each safe observed identity for traversal. Treat every
+   public mkdir result as **unowned** for cleanup, even on success.
+   Record which folders may remain so D18 can explain them. Preserve
+   exclusive file publication and guarded file trash independently.
 5. In the target folder reserve a hidden directory with mode `0700` and
    a random host attempt id. Refuse a collision. Open a fresh private
    stage outside the catalog's extensions with
@@ -858,17 +894,31 @@ private item.
    replace another arrival. A lost answer with an uncertain result is
    `unknown`. A confirmed trash move settles removal once.
 5. Walk only the known owned parent suffix, deepest first. Stop on a
-   missing, unowned, changed or populated folder. Reuse the attempt's
-   private child only while it is empty and its identity still holds.
-   Check identity and emptiness both before and after isolating each
-   folder as in step 3.
-   A failed Create uses nonrecursive `rmdir` only on the proved empty
-   private entry. A successful Remove uses trash. A new child, identity
-   mismatch or provider failure stops cleanup. Restore a detached folder
-   only with a real no-replace directory move. Where unavailable, leave
-   the complete folder for recovery. Never recurse. Folder failure leaves
-   the file's confirmed result intact. At the end remove only this
-   attempt's verified, still-empty private directories, inside out.
+   missing, unowned, changed or populated folder. Before detaching a
+   folder require safe no-replace restoration and a provider that
+   enforces emptiness at the actual operation. On failed Create this
+   means nonrecursive `rmdir` on a proved private entry. After Remove it
+   means trash that atomically refuses a populated folder. Rechecking
+   the listing and passing `recursive: false` cannot provide this on
+   VS Code desktop. Never permanently delete a project folder on Remove.
+
+   **Proposed fallback pending approval.** Leave an unowned folder in
+   place and say “We couldn't verify which folders Workshop made, so
+   we left them in the project.” If ownership is proved but the provider
+   lacks safe folder trash, say “Another file could go to Trash with
+   these folders. We left them in the project.” Where safe restoration
+   is unavailable after a failed Create, explain that another folder
+   could take the name. Keep these outcomes distinct in the card and
+   help. No folder move or trash request is authorized in these cases.
+
+   On a capable provider, verify the private child is still empty and
+   the same directory before reuse. Recheck the isolated folder's
+   identity and emptiness as in step 3. A new child, identity mismatch
+   or provider failure stops cleanup. Restore a detached folder only by
+   no-replace move. If blocked, preserve it intact for recovery. Never
+   recurse. Folder failure leaves the file's confirmed result intact.
+   At the end remove only this attempt's verified, still-empty private
+   directories, inside out.
 
 The editor check covers documents visible to this extension host at
 dispatch. VS Code provides no cross-window dirty-buffer lock. A process
@@ -916,7 +966,10 @@ shutdown never publish, retry, clean up or trash anything.
   a bounded host target and missing suffix. An in-flight action or
   recovery record carries the host attempt id. Only a confirmed creation
   carries its receipt and optional removal status (`removing`, `removed`,
-  `unknown`). Validate combinations and closed reasons. Reject edit
+  `unknown`). If the fallback is approved, persist a closed retention
+  reason on the affected action for unproved ownership, unavailable
+  empty-only trash or unavailable safe restoration. Validate combinations
+  and closed reasons. Reject edit
   class, baseline, intent, per-edit outcomes and landed records on this
   alternative.
 - The receipt binds a random creation id, root, group, target, file
@@ -964,6 +1017,13 @@ runtime in Node mode (24.22.1), two workers raced 125 publications of
 competing mkdir, a substituted link, same-name folder replacement,
 a late child, occupied file rollback and safe restoration.
 
+In a two-process check, replacing a newly created empty folder before
+first open caused that open to identify the replacement. A separate
+Linux syscall probe held both levels of a private tree before
+`renameat2(RENAME_NOREPLACE)`. An occupied empty destination caused
+`EEXIST`. With a free name both directory identities survived publication.
+This establishes the kernel capability. The bundled adapter lacks it.
+
 **Desktop provider check on Linux.** A fixture-only extension ran on
 VS Code 1.148.0 in a private dummy X11 display with a fresh profile,
 workspace and XDG trash. A first run in Restricted Mode stopped before
@@ -980,6 +1040,12 @@ API. They do not establish production trust enforcement.
   provider without trash support received zero delete calls. A hidden
   dirty document appeared in `workspace.textDocuments` with disk bytes
   unchanged. This checks visibility of the buffer.
+- In a separate host run, a second process retained a directory handle
+  from before detachment. It waited for the listing to close, then wrote
+  a child and verified it at the private source. VS Code's trash call
+  with `recursive: false` succeeded. The same folder and the new child's
+  complete bytes reached the isolated trash. D18 therefore withholds
+  folder trash on this provider.
 - `workspace.findFiles` included hidden Markdown files under
   `characters/**/*`. The explicit exclusions kept out a retained child
   in the private `out` directory. A dot prefix alone gives no privacy.
@@ -995,13 +1061,20 @@ Use invented Alice projects and regressions that fail before the fix.
   attacks, wrong extensions, linked roots, dangling links and substitutions.
   Race two publishers at the final operation on each supported provider.
   Preserve the winner byte for byte. Test partial writes, swapped private
-  stages, a competing mkdir, moved parents, newly populated directories,
-  same-name empty replacements and unavailable capabilities.
+  stages, a competing mkdir, moved parents and unavailable capabilities.
+  Exchange the empty directory between public mkdir and first open.
+  Assert the replacement cannot enter the owned set or receive a cleanup
+  call. On a capable provider, race an empty competitor against private
+  tree publication and verify both identities survive.
 - **Remove and recovery.** Exercise changed bytes, identical replacement
   bytes, dirty hidden buffers, late edits, missing trash, changed ownership,
   partial folder cleanup and duplicate presses. Test replacement before
   and after detachment, an occupied rollback path, forged receipts and
-  a live buffer made dirty during the check. Exercise OS Restore and
+  a live buffer made dirty during the check. Add a child through a
+  retained directory handle after validation and before the trash move.
+  Require the provider to reject the move or the adapter to withhold it.
+  Check the child survives outside trash and the right folder retention
+  reason reaches the writer. Exercise OS Restore and
   reveal, a missing restore directory, a substituted link, and an
   unrelated project build directory. Inject failures at every
   checkpoint, dispatch, acknowledgement, settlement and reveal boundary.
