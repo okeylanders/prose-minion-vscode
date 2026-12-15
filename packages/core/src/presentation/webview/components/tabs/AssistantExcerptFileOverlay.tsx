@@ -26,9 +26,10 @@ export function middleTruncatedPathParts(displayPath: string): { head: string; t
 export interface AssistantExcerptFileOverlayProps {
   source: AssistantExcerptSource;
   onClear: () => void;
+  reports?: React.ReactNode;
 }
 
-export function AssistantExcerptFileOverlay({ source, onClear }: AssistantExcerptFileOverlayProps): JSX.Element {
+export function AssistantExcerptFileOverlay({ source, onClear, reports }: AssistantExcerptFileOverlayProps): JSX.Element {
   const { head, tail } = middleTruncatedPathParts(source.displayPath);
   return (
     <div className="assistant-excerpt-file-overlay">
@@ -40,6 +41,7 @@ export function AssistantExcerptFileOverlay({ source, onClear }: AssistantExcerp
         <button type="button" className="assistant-excerpt-file-clear" aria-label={`Clear ${source.displayPath}`}
           title="Clear excerpt source" onClick={onClear}>×</button>
       </div>
+      {reports}
     </div>
   );
 }

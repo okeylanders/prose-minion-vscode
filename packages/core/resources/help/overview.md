@@ -66,6 +66,10 @@ Temperature controls variation in generation. Max tokens limits response length.
 
 ## Saved reports
 
+In the Assistant sidebar, select **Saved reports** beside the file name. The count includes every saved version for that file. The Assistant uses your excerpt’s source first. Without a source it uses the active editor file. Use **Choose file** to switch files or pick a source when none is available.
+
+**Newest per tool** shows the latest result from each tool. **All versions** includes earlier runs. **Open** displays the saved Markdown without running the analysis again. **Delete** asks for confirmation and removes just that report. Your manuscript and other versions stay intact. Unreadable reports stay on disk.
+
 By default, the Assistant and Workshop keep a copy of each completed analysis of a file or a verified selection. A persona can use any Assistant tool on one configured file. A pasted passage without a verified source and text a persona supplies or prepends do not create a file report. Copy and the Assistant’s dated Markdown Save still work as before. Turn off `proseMinion.reports.saveAutomatically` to stop new automatic copies.
 
 In a single-folder workspace, each report has its own file under `prose-minion/reports/files/`. A report can quote your manuscript. Check these files before sharing the project or committing it to Git. With no folder or multiple folders open, reports last only until you close the window. If a save fails, the analysis remains available in the Assistant or the chat.

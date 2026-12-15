@@ -84,3 +84,18 @@ it('retains an undelivered command across disposal and ignores the old view’s 
   fresh.receive({ type: MessageType.REQUEST_MODEL_DATA });
   expect(fresh.postMessage).not.toHaveBeenCalled();
 });
+
+it('adds a window-scoped source reference to a delivered Assistant selection without changing its original payload', () => {
+  const sources = { forSidebar: jest.fn((message: SelectionUpdatedMessage) => ({
+    ...message, payload: { ...message.payload, reportSourceRef: 'issued' }
+  })) };
+  const services = { savedReports: { sources } };
+  const provider = new ProseToolsViewProvider({} as never, services as never, {} as never, {} as never);
+  const page = sidebar(provider);
+  const original = selected('A second spoon.');
+  provider.sendSelectionToWebview(original);
+  page.receive({ type: MessageType.REQUEST_MODEL_DATA });
+  expect(page.postMessage.mock.calls[0][0].payload).toEqual({ ...original, reportSourceRef: 'issued' });
+  expect(original.reportSourceRef).toBeUndefined();
+  expect(sources.forSidebar).toHaveBeenCalledTimes(1);
+});

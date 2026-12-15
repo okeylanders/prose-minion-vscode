@@ -28,6 +28,7 @@ A persona needs the next match, the exact line number and control over which sta
 | Carry incomplete listing information per group through the search. | A provider that skips an unreadable directory cannot substantiate an exact total. Give a lower bound for that group. |
 | Escape carriage return and line feed as numeric references in continuations. | A line break can split a call, and XML can change a carriage return on the second read. |
 | Report bytes delivered with numbers separately from source size. | Added line prefixes can make the delivered text longer than the source. |
+| Align numbers to the last line delivered for each file in a multi-file read. | Each file has its own header and range. The prefix fits that file’s delivered lines and its share of the result budget. |
 
 ## Progress
 

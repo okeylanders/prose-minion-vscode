@@ -10,6 +10,8 @@ import { ContextPathGroup } from '../context';
 export interface AssistantExcerptSource {
   readonly uri: string;
   readonly displayPath: string;
+  /** A sidebar handoff valid only in the window that supplied this excerpt. */
+  readonly reportSourceRef?: string;
   /** The file picker read a whole saved file. Editing the excerpt invalidates that provenance. */
   readonly wholeFile?: true;
   readonly startLine?: number;

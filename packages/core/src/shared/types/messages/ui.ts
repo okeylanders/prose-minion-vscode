@@ -130,6 +130,7 @@ export interface SelectionDataPayload {
   requestId?: string;
   content: string;
   sourceUri?: string;
+  reportSourceRef?: string;
   relativePath?: string;
   /**
    * 1-based inclusive selection lines. Present only when the content came from
@@ -147,6 +148,7 @@ export interface SelectionDataMessage extends MessageEnvelope<SelectionDataPaylo
 export interface SelectionUpdatedPayload {
   text: string;
   sourceUri?: string;
+  reportSourceRef?: string;
   relativePath?: string;
   /** One-based inclusive editor lines from the selection command. */
   startLine?: number;
