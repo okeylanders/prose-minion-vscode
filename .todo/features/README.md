@@ -174,6 +174,7 @@ Each runs on its own epic branch, cut from the open release branch, and reaches 
 
 | # | Idea | Priority | Size and notes | Note |
 |---|---|---|---|---|
+| 86 | A screen for everything Prose Minion has kept: phase 1, a "Reports" tab in the saved-items screen (all saved reports across the project); phase 2, a curated, narrated "Library" of the project folder, with a per-file dossier | Medium | Phase 1 small to medium; phase 2 medium to large, ADR first. New (Okey, 2026-12-15). **Leans L1–L8**; a Fable design pass covers both phases and both placements (a tab in the existing screen, or a dedicated screen). Okey decides placement after the design. | [library screen](feature-workshop-library-screen/README.md) |
 | 1 | Research agent | Low | Large; ADR first. Would call Passage Search and the measures. | [research agent](feature-workshop-research-agent/README.md) |
 | 5 | Anthropic, OpenAI and local providers | High | Epic; ADR first. | [model providers](feature-model-providers/README.md) |
 | 6a | Selection inside the excerpt sent as a pointer | Low | Small; deferred by Okey. | [selection in excerpt pointer](feature-workshop-selection-in-excerpt-pointer/README.md) |
