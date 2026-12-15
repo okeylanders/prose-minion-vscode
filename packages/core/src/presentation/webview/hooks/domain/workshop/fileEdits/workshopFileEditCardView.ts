@@ -85,12 +85,13 @@ function operationView(
   const settled = outcome ? { outcome } : {};
   switch (operation.op) {
     case 'replace': {
-      const blocked = (proposal.state === 'refused' && proposal.reason === 'protected')
-        || (proposal.state === 'stale' && proposal.reason === 'not-found');
+      const canCopy = (proposal.state === 'refused' && proposal.reason === 'protected')
+        || (proposal.state === 'stale' && proposal.reason === 'not-found')
+        || (proposal.state === 'partial' && outcome === 'not-applied');
       return {
         kind: 'replace',
         segments: workshopFileEditWordDiff(operation.find, operation.with),
-        ...(blocked && operation.with && { copyText: operation.with }),
+        ...(canCopy && operation.with && { copyText: operation.with }),
         ...settled
       };
     }

@@ -51,6 +51,7 @@ import {
   samePath,
   type FileEditExcerptPort
 } from './fileEditIdentity';
+import { fileEditLineEndings } from './fileEditLineEndings';
 
 export interface FileEditStagingDependencies {
   readonly candidates: ContextResourceCandidateReader;
@@ -74,7 +75,12 @@ function stageOperation(text: string, operation: TextEditOperation): TextEditOpe
   }
   const transportEntities = /&(?:amp|lt|gt);/g;
   const find = operation.find.replace(transportEntities, decodeXmlCharacterReferences);
-  if (find === operation.find || text.includes(operation.find) || !('start' in findExactlyOnce(text, find))) {
+  const inDocument = fileEditLineEndings(text);
+  if (
+    find === operation.find
+    || text.includes(inDocument(operation.find))
+    || !('start' in findExactlyOnce(text, inDocument(find)))
+  ) {
     return operation;
   }
   // A new entity in the replacement may be intentional Markdown.

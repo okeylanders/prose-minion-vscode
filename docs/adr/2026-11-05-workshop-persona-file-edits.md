@@ -420,9 +420,11 @@ Each proposal is a card under its bubble:
   - **Review in editor…** goes through Refactor Preview (`review: 'preview'`).
   - **Decline.**
 - **Copy replacement** is available for nonempty replacements on cards
-  blocked by protected Markdown or a missing quote. It copies the proposed
-  text through the existing clipboard route. Fenced examples retain the
-  same protection as other code blocks.
+  blocked by protected Markdown or a missing quote. On a `partial` card,
+  only a nonempty replacement marked `not-applied` offers it. The saved
+  outcome covers both blocked and unticked changes. Copy uses the existing
+  clipboard route. Fenced examples retain the same protection as other
+  code blocks.
 - **Correlation.** Every route carries a webview-minted request id, and an
   answer to an earlier room is ignored (the #221 receipt pattern). This
   correlates answers only. D8's claim is what serializes writes.

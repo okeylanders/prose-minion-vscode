@@ -268,6 +268,34 @@ describe('WorkshopFileEditCard', () => {
     expect(onCopy).toHaveBeenCalledWith(replacement);
   });
 
+  it('copies only a nonempty replacement marked Not applied on a partial card', () => {
+    const onCopy = jest.fn();
+    const proposal = card({
+      state: 'partial',
+      operations: [
+        { op: 'replace', find: 'ran', with: 'walked' },
+        { op: 'replace', find: 'red', with: 'blue' },
+        { op: 'replace', find: 'Rabbit', with: 'Hatter' },
+        { op: 'replace', find: 'slowly', with: '' }
+      ],
+      outcomes: ['landed', 'not-applied', 'unknown', 'not-applied']
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={onCopy} />);
+    expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy replacement' }));
+    expect(onCopy).toHaveBeenCalledWith('blue');
+  });
+
+  it('does not offer Copy replacement on an unknown card even for a known omission', () => {
+    const proposal = card({
+      state: 'unknown', reason: 'outcome-unknown',
+      operations: [{ op: 'replace', find: 'ran', with: 'walked' }, { op: 'append', text: 'The Rabbit was late.' }],
+      outcomes: ['not-applied', 'unknown']
+    });
+    render(<WorkshopFileEditCard turnId={TURN} index={0} proposal={proposal} controls={controls()} onCopy={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Copy replacement' })).toBeNull();
+  });
+
   it('a bubble draws its turn\'s cards under a count, each acting on its own index', () => {
     const given = controls();
     const turn: WorkshopTurn = {

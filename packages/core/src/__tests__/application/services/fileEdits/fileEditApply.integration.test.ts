@@ -168,6 +168,39 @@ describe('quotes copied from resource.read', () => {
     expect(fixture.documents.text).toBe('**Coat &amp; hat:** blue\n**Coat & hat:** red\nAlice is ten.');
   });
 
+  const multiline = fileEditFrame({ body: [
+    '<find>Coat &amp; hat\nRed</find><replace-with>Coat &amp; hat\nBlue</replace-with>'
+  ] });
+  const literal = 'Coat &amp; hat\r\nRed';
+  const decoded = 'Coat & hat\r\nRed';
+
+  it('saves and reopens a decoded LF quote, then applies it with CRLF', async () => {
+    const fixture = await harness({ frame: multiline, text: decoded, named: true });
+    const operations = [{ op: 'replace', find: 'Coat & hat\nRed', with: 'Coat & hat\nBlue' }];
+    expect((await fixture.savedCard('named'))?.operations).toEqual(operations);
+    expect(fixture.card()?.operations).toEqual(operations);
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('applied');
+    expect(fixture.documents.text).toBe('Coat & hat\r\nBlue');
+  });
+
+  it('prefers a multiline literal over the unique decoded quote on CRLF', async () => {
+    const fixture = await harness({ frame: multiline, text: [literal, decoded].join('\r\n') });
+    await fixture.act('apply', 'r1');
+    expect(fixture.documents.text).toBe(`Coat &amp; hat\r\nBlue\r\n${decoded}`);
+  });
+
+  it.each([
+    { form: 'literal', lines: [literal, literal, decoded] },
+    { form: 'decoded', lines: [decoded, decoded] }
+  ])('keeps an ambiguous $form CRLF quote stale', async ({ lines }) => {
+    const fixture = await harness({ frame: multiline, text: lines.join('\r\n') });
+    expect(fixture.card()?.operations[0]).toMatchObject({ find: 'Coat &amp; hat\nRed' });
+    await fixture.act('apply', 'r1');
+    expect(fixture.card()?.state).toBe('stale');
+    expect(fixture.documents.applyCalls).toHaveLength(0);
+  });
+
   it('removes one transport layer and preserves new literal entities in the replacement', async () => {
     const escaped = fileEditFrame({ body: [
       '<find>Tea &amp;amp; cake</find><replace-with>Tea &amp;amp; cake &lt;today&gt;</replace-with>'
