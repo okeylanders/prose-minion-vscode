@@ -1,6 +1,6 @@
 # A · Saved reports
 
-**2.20 · Medium · Review fixes in progress** · `epic/saved-reports` → `release/v2.20.0`
+**2.20 · Medium · Awaiting a fresh release review** · `epic/saved-reports` → `release/v2.20.0`
 
 A writer needs a report from an earlier chat or the Assistant tab, associated with the file and version it describes. Keep the existing in-chat result, Copy and dated Markdown Save.
 
@@ -73,12 +73,14 @@ The [five-lane rehearsal](../../releases/v2.20.0-bundle-handoff.md#integrating-t
 - [#488](https://github.com/okeylanders/prose-minion-vscode/pull/488) · Slice 02 merged into `epic/saved-reports` at [`b6a610d96`](https://github.com/okeylanders/prose-minion-vscode/commit/b6a610d9689676cb109abeeda3c1befbc6434952).
 - [#490](https://github.com/okeylanders/prose-minion-vscode/pull/490) · Slice 02b merged into `epic/saved-reports` at [`cf0795bed`](https://github.com/okeylanders/prose-minion-vscode/commit/cf0795bed2b8aa72c75802215322be09810cc4d4).
 - [#492](https://github.com/okeylanders/prose-minion-vscode/pull/492) · Slice 03 merged into `epic/saved-reports` at [`25690611c`](https://github.com/okeylanders/prose-minion-vscode/commit/25690611c7aa1f3d9e3d16f8d21d35af1598a68c).
-- [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495) · Slice 04 addresses the review findings below. CI and author checks precede the sprint merge.
-- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · [Changes requested](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076) on the first release candidate at `35e96ec2b`. See the review response below.
+- [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495) · Slice 04 merged into `epic/saved-reports` at [`298e0f03a`](https://github.com/okeylanders/prose-minion-vscode/commit/298e0f03adae72d855e7bda9030ce5862eab1109).
+- [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494) · Sent [`298e0f03a`](https://github.com/okeylanders/prose-minion-vscode/commit/298e0f03adae72d855e7bda9030ce5862eab1109) to Ada for a fresh review after [green sprint CI](https://github.com/okeylanders/prose-minion-vscode/actions/runs/49551870095).
 
 ## Review of [#494](https://github.com/okeylanders/prose-minion-vscode/pull/494#issuecomment-7733645076)
 
-The reviewer asked for a fix to dictionary history before merge. A changed folder set must give the next lookup a fresh scope. Any operation spanning the change must still refuse to use the wrong history. Check the popup and both Workshop reads. A Clear or Delete confirmation opened before a folder change must never act on the new history. The same sprint addresses P3 item 5 by rejecting surrounding whitespace in `<path>` and `<file>` while retaining internal spaces.
+**P2 fixed in [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495).** A folder change invalidates queued work and late replies and resets the history. The next lookup can use the new history without a reload. Clear and Delete are tied to the history the writer saw. An old confirmation cannot clear a new project’s entries. Regression tests cover the popup, Workshop and a change back to the original folder set.
+
+**P3 item 5 fixed in [#495](https://github.com/okeylanders/prose-minion-vscode/pull/495).** The XML and native paths reject padding around `<path>` and `<file>`. Spaces inside the name remain valid.
 
 The reviewer allowed tracking the remaining P3s separately. Each has its own acceptance checks.
 
