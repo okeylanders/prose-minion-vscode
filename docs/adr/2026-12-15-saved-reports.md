@@ -1,0 +1,419 @@
+# ADR 2026-12-15 — Saved reports for a manuscript file
+
+**Proposed for 2.20** · [Feature 81](../../.todo/features/feature-file-datastore/README.md) · [Epic](../../.todo/epics/epic-saved-reports-2026-12-15/README.md) · [Acceptance checks](../../.todo/epics/epic-saved-reports-2026-12-15/live-pass.md)
+
+A writer runs Fresh on Alice’s chapter, edits a paragraph and opens a new room.
+The persona can find the earlier report without buying another one. The writer
+can tell which text it describes. Running two tools on ten chapters makes
+at most twenty analysis calls and leaves one receipt in the room.
+
+| Slice | Decisions | Effect |
+| --- | --- | --- |
+| 01 · Save and reopen | F1–F4, F10, F12 · D1–D5 | Save a copy of a successful file analysis. Keep every version until Delete. |
+| 02 · Discover | F6–F8 · D6–D8 | Give hosts and guests four private reads. Record successful paid Workshop lookups in the existing history. |
+| 03 · Batch | F5 · D9–D11 | Reuse the run controls from feature 82 after they land in `release/v2.20.0`. The writer authorizes the priced plan. |
+| All three | F11 · D12–D13 | Protect writer data, preserve older saves and test failures at each boundary. |
+
+The sixteen ids in `WORKSHOP_TOOL_CATALOG` define the reports, including
+Scansion as an Assistant tool. F9’s other kinds, measures, Proofread, Craft
+Flags and a sidebar batch launcher stay outside this decision.
+
+## What the current code allows
+
+At `a53fb108a` the following details constrain the design.
+
+- [AnalysisHandler](../../packages/core/src/application/handlers/domain/AnalysisHandler.ts)
+  posts both stream completion and a compatibility result for one run.
+  Its Cadence route passes a label and a first line to the writing tool.
+  [AssistantToolService](../../packages/core/src/infrastructure/api/services/analysis/AssistantToolService.ts)
+  can return refusals and partial output as results. Saving on a message
+  or treating every resolved promise as success would create false versions.
+- [WorkshopAnalysisInputs](../../packages/core/src/application/services/workshop/WorkshopAnalysisInputs.ts)
+  retains `workshopSource` even on prepend. The
+  [XML codec](../../packages/core/src/application/services/workshop/WorkshopCapabilityXmlCodec.ts)
+  and [persona dispatch](../../packages/core/src/application/services/workshop/WorkshopPersonaCapability.ts)
+  independently restrict a configured path to Scansion. Dispatch precedes
+  evidence settlement, which can substitute a refusal.
+- [ProjectScopeFiles](../../packages/core/src/application/services/projectScopes/ProjectScopeFiles.ts)
+  deduplicates across scopes by host identity. Its current byte limit can
+  refuse an entire plan for one large file. Batch needs a per-file outcome.
+- [DictionaryHistoryStore](../../packages/core/src/infrastructure/storage/DictionaryHistoryStore.ts)
+  loads through the same queue for reads and writes. First load can rename
+  malformed history. Persona discovery must leave those bytes in place.
+
+## Slice 01 · A report belongs to one source and one run
+
+### D1. One store in the window
+
+`extension.ts` constructs one `SavedReportStore` and its application service
+and passes the service through `CoreServices` to the Assistant and every room.
+The service verifies inputs, decides eligibility and compares revisions.
+The store owns a pure codec, file layout, a serial queue, enumeration,
+open by identity, deletion and shutdown. A read port exposes only list and
+get to persona adapters. Only the writer’s route can ask for deletion.
+Use the platform ports and the core barrel. Keep VS Code out of core.
+
+With one workspace folder, use that root and a canonical, case-preserving,
+slash-separated relative path from the host. Reject absolute paths, dot or
+empty segments, traversal, links and escapes at the source and store.
+Hash the UTF-8 relative path with SHA-256. Store each run under
+
+```text
+prose-minion/reports/files/<file-slug>-<path-hash>/<id>.json
+```
+
+The bounded, filesystem-safe slug helps the writer browse. Derive the folder
+from the verified path on every operation. Check the full hash and path.
+Two files with the same basename or identical text stay separate. A moved
+workspace retains its reports. Renaming a file leaves its reports under its
+old path. Never search by digest to follow a rename.
+
+With zero or several roots, keep reports in the host window’s memory and say
+**Session only** on save, list and batch. Key them by the verified host file
+identity, including its root. A file the editor supplies without a workspace
+can have a session entry. A label alone cannot supply an identity. No
+absolute locator leaves the host. Reopening a tab in the same window keeps
+these entries. Ending the window loses them. Bind a run to its workspace
+and storage mode at dispatch. A root change invalidates pending access.
+Never copy an old session into a newly opened project.
+
+### D2. The record is exact
+
+Format 1 is a strict UTF-8 JSON object. The following keys are required
+unless marked optional. All nested objects have closed keys too. Reject
+missing, duplicate, extra, ill-typed or inconsistent fields and unknown
+formats. Check byte bounds before and after reading.
+Check the encoded record with the production decoder before staging.
+
+| Key | Admitted value |
+| --- | --- |
+| `formatVersion`, `id` | Literal integer 1 and a host-minted canonical UUID matching the filename. Mint a fresh id even at the same millisecond and on unchanged text. |
+| `toolId`, `origin`, `createdAt` | `isWorkshopToolId`, one of `assistant`, `workshop`, `batch`, and a valid UTC timestamp that round-trips through `toISOString()`. |
+| `model` | `requestedModelId` and `servedModelIds` from the run. Nonblank id and list of nonblank ids, empty list when the provider omitted that information. Capture the requested model from the actual engine. |
+| `relativePath`, `sha256` | Verified path matching the enclosing folder and 64 lowercase hex digits for the exact analysis input. |
+| `selection` (optional) | `startLine`, `endLine`, `startCharacter`, `length`. Positive one-based inclusive lines in order, zero-based UTF-16 column and positive UTF-16 length. Use safe integers. Omission means whole file. |
+| `usage` (optional) | Reported `promptTokens`, `completionTokens`, `totalTokens` with optional `cachedTokens`, `cacheWriteTokens`, `requestCount`. Nonnegative safe integers, positive request count when present. |
+| `costUsd` (optional) | Finite, nonnegative provider charge. Keep a reported zero and omit unknown or estimated charges. |
+| `markdown` | Nonblank final Markdown as returned, including the host’s completed Scansion sections. |
+
+Keep source text, context, absolute URIs, room transcripts and credentials
+out of the record. The report itself may quote the manuscript. Help must
+say that project files can travel with git.
+
+### D3. Freeze the exact input before dispatch
+
+Hash the UTF-8 bytes of the actual excerpt string before prompt wrapping.
+Preserve case, whitespace, normalization and line endings. Keep source
+identity, range, digest, origin and tool together through completion.
+A later editor selection, model setting or file read cannot replace them.
+
+- Verify the Assistant’s `excerptSource.uri` against a host-authorized file
+  and exact whole text or selection. The display path, a whitespace-folded
+  search hit and `lineLayoutVerified` alone prove nothing. For a partial
+  line use the host’s exact range or a unique exact match on the stated
+  lines. Count a selected line break on the line it ends. Skip
+  ambiguous, manually altered, cleared and sourceless excerpts. A Cadence
+  snapshot needs its own verified file provenance to qualify.
+- In `analysis.run` allow one configured `<path group="…">` in place of
+  the excerpt fields for every catalog id. Keep context modes intact.
+  Generalize the [Scansion reader](../../packages/core/src/application/services/workshop/WorkshopScansionPath.ts)
+  and both admission checks. Resolve one unambiguous configured file through
+  `ProjectScopeFiles`. Check strict UTF-8, bytes before and after read,
+  nonempty text, character and word limits and the tool’s own preflight.
+  Preserve Scansion’s measurement and tighter limits. Reject an oversized
+  configured file before spending. Never truncate it.
+- An inherited whole file or editor selection must be the unchanged,
+  verified pinned input. Require `inherit` and exact evidence of its source
+  and span. A manual, head-truncated, supplied, replaced, omitted or
+  prepended excerpt cannot produce a file report. Keep the ordinary
+  analysis path available when a source cannot be proved.
+
+On list or read, reread the saved text once per source for that operation.
+For a selection extract exactly the recorded span and verify its line
+bounds. Show **current** only on a matching digest. A mismatch means
+**from an earlier version** with its date. If comparison is impossible,
+say the saved source could not be checked and never claim current.
+Editing elsewhere can leave a selection current. A change during inference
+leaves a valid earlier report. Returning to identical text restores current.
+
+### D4. Save once and preserve the original result
+
+`proseMinion.reports.saveAutomatically` defaults on for both automatic
+producers. Check it before capture and again before publication so switching
+it off during a run prevents the copy. It leaves earlier reports accessible.
+The batch writer’s explicit Run is separate consent to store results.
+
+Use one completion hook for Dialogue, Prose and all fourteen writing tools.
+Capture the canonical tool id from the request. Enqueue once for a completed,
+nonempty provider result. Ignore stream chunks and duplicate UI events.
+In Workshop carry the pending copy beside prepared evidence and enqueue
+only after successful `adoptPersonaReport` for this turn. A cancelled,
+failed, partial, refused, late or preflight-replaced result writes nothing.
+Preserve Assistant display, Copy, `SAVE_RESULT` and dated Markdown export,
+and the ordinary in-thread report. No queue failure can turn a completed
+analysis into a failed run.
+
+Follow [Lightbox D12](2026-10-19-lightbox-inspiration-board.md) for new files.
+
+1. Queue a detached copy. Stage a private random sibling outside the final
+   naming grammar. Recheck workspace, containment and consent at the commit
+   point, immediately before a rename that cannot overwrite.
+2. Only successful publication counts. A competing final name stays intact.
+   Retry a confirmed collision with a fresh id and matching encoded bytes
+   under a bounded retry count. Fail closed on ambiguous I/O. Remove only
+   this attempt’s own staging file when safe. Ignore leftover stages on open.
+3. Quarantine unreadable, misplaced and future-format files in place. Count
+   them separately. Never repair, overwrite or delete them. Other valid
+   versions stay readable. A failed listing must say it failed.
+4. A failed save reports **Couldn’t save this report. The result is still
+   available.** Offer the existing Copy or Save where available. Batch has
+   its own storage failure count. Keep the queue usable after rejection.
+5. Stop producers before draining accepted writes and deletes. Join
+   [extension shutdown](../../apps/vscode-extension/src/application/extensionShutdown.ts)
+   alongside the other drains even if session flush fails. Closing a view
+   cannot revoke an already accepted save.
+
+### D5. The writer owns Open and Delete
+
+Use `SavedItemBrowserModal` for **Saved reports** on the file in view.
+List the valid total, dates, tool and version labels. Order newest first
+by timestamp with id as a deterministic tie-break. Default to the newest
+per tool and offer **all versions** with paging. No retention cap or
+content deduplication. Opening a row shows its Markdown as a snapshot.
+Neither Open nor Delete runs an analysis or changes the source file.
+
+Correlate replies to request and source. Only a host-issued id for that
+source and the observed record revision can address a delete. At its turn
+in the queue, claim that file under a private name without overwrite,
+decode it and compare the claimed bytes with the observed revision.
+Delete only the matching claim. On mismatch or failure restore without
+overwrite. Preserve a blocked claim for explicit recovery and report the
+failure. A missing or busy record refreshes the list. Never remove a
+replacement, sibling or folder. A session delete checks the same identity
+in memory. Refresh the count and latest versions after success.
+
+## Slice 02 · Discovery is private and free
+
+### D6. Scope every report read
+
+Hosts and guests use `resource.catalog` or `resource.search` to find a
+chapter. The following calls illustrate the closed grammar. Each is a
+separate request.
+
+```xml
+<prose-minion-tool-call name="reports.catalog"><group>chapters</group></prose-minion-tool-call>
+<prose-minion-tool-call name="reports.catalog"><path group="chapters">alice/06.md</path><page>2</page></prose-minion-tool-call>
+```
+
+- `reports.catalog` takes one group or one configured path. A group lists
+  its files with reports and their counts. A file lists id, tool, date,
+  span if present and standing. Show the latest per tool by default.
+  An optional `<versions>all</versions>` on a path exposes the full history.
+- `reports.read` takes one or more distinct `<id>` elements from the file
+  catalog. Use an opaque reference binding group, path hash and record id.
+  Treat every component as untrusted. Resolve the group’s current listing,
+  match the hash to one source and check that pair through
+  [resolveConfiguredResource](../../packages/core/src/application/services/ConfiguredResourceLookup.ts).
+  Derive the location from the authorized file. Check record id, path and
+  folder again. No id gives permission to read a filesystem path.
+- Apply that same resolver to catalog entries. Share one root-aware
+  `listGroupFiles` result per group per operation. Check current workspace
+  and scope again before delivery. Reject missing, ambiguous, cross-group,
+  unverified, removed, deleted and malformed targets without disclosing
+  out-of-scope details. Never reuse a previous room’s authorization.
+  The writer can still open a local report outside configured groups.
+
+### D7. Use the existing dictionary history
+
+```xml
+<prose-minion-tool-call name="dictionary.history"><query>rabbit</query><file>alice/06.md</file></prose-minion-tool-call>
+<prose-minion-tool-call name="dictionary.entry"><id>dict-hist-1797300000000-3b506176-80f2-4d78-9952-709ae632718d</id></prose-minion-tool-call>
+```
+
+`dictionary.history` pages newest first. Query and file are independently
+optional. Union the existing folded word matches with `searchDefinitions`
+hits by id, preserve history order and intersect with the recorded relative
+file name when supplied. A file filter never opens a file. An entry with
+no recorded file cannot match it. `dictionary.entry` reads whole entries by
+distinct repeated id through `get`. Keep source URIs off the wire.
+Check for deletion or eviction. Teach history before a new paid lookup.
+
+Extend [dictionary history D2, D4, D10–D11](2026-10-14-dictionary-lookup-history.md).
+Reuse the window’s one ledger, queue, 500-entry cap, change notifications
+and durability rules. Give persona reads a nonmutating first load. On bad
+history leave the original untouched and report unavailable. Reserve the
+existing set-aside and write path for a later authorized mutation.
+Neither read adds, clears, renames or refreshes an entry.
+
+Call `record` once when the Workshop adopts a successful paid
+`dictionary.lookup` or `dictionary.full-entry` result.
+Use the typed entry outcome or complete block result, actual request
+options and context, reported models and final Markdown. Map to standard
+or fast respectively. Do not infer a file from the active editor.
+Add optional `origin` with the sole new value `workshop` through the
+ledger codec, copies, summaries and popup. Absence reads as the existing
+tab origin. Cancelled, failed or rejected calls, repeated rendering and
+session replay add nothing. A storage failure preserves the paid answer.
+
+### D8. Bound evidence and keep continuations usable
+
+Follow [lens and help D16–D25](2026-11-17-everyday-conveniences-round-two.md)
+and [evidence settlement](2026-11-27-capability-evidence-window.md).
+
+- Use per-turn adapters behind `WorkshopPersonaCapability`. Register the
+  operations, artifact kinds, native fields, closed codecs, prompts,
+  labels, refusal words and boundary lists together. Native translation
+  only emits XML. Reject unknown or mixed fields. Keep host and guest
+  prompts in sync and preserve already frozen contracts.
+- Keep all four reads out of tool sidecars, publication, manifests and
+  Read in. Use the ordinary private capability card and round limits.
+  No provider call, paid lookup, automatic follow-up or change to
+  the store belongs to discovery.
+- Put item, byte and fallback limits in `PROMPT_BUDGETS`. Parse pages
+  with `workshopCapabilityPage`. Count before paging. Emit the complete
+  escaped next call with page incremented and all filters preserved only
+  when another page exists. Report the last page on overrun.
+- Neutralize reserved delimiters and frame all returned text as evidence.
+  Fit whole reports or entries in request order with
+  `fitWorkshopWholeItemsToWindow`, including escaped metadata, notices and
+  continuation in the cost. Spend at most half the remaining known input
+  window. With unknown window use a bounded per-turn fallback allowance.
+  Skip oversized items so smaller ones can fit. Offer a complete call for
+  deferred ids only when it advances. A single impossible item gets a
+  reason and no identical retry. Keep the engine’s final preflight and
+  record only the evidence that settles.
+
+## Slice 03 · A writer-approved batch
+
+### D9. Settle the request before the reply commits
+
+A host or guest may end a reply with one trailer.
+
+```xml
+<prose-minion-report-batch>
+  <toolId>stock-and-signature</toolId>
+  <toolId>fresh</toolId>
+  <group match="alice/book-two/*.md">chapters</group>
+</prose-minion-report-batch>
+```
+
+Admit one through sixteen distinct catalog ids and one or more scopes
+under [Passage Search D16–D17](2026-11-20-passage-search.md). Accept
+`<group>` with optional `match`, `<path group="…">` or `<excerpt/>`.
+An excerpt must identify a verified complete pinned file. Explain when
+a selection, manual excerpt or truncated pin cannot supply a whole-file
+target. Never widen a selection silently or invent a source.
+
+Use the existing trailer extraction, redaction, reserved frames and typed
+drop outcomes on both reply paths. Settle names against one authoritative
+listing and the shared `ContextGroupNarrowing` rules. An extra frame,
+unknown tool, unsafe pattern, ambiguous file or incomplete inventory
+receives its own reason. Only a valid request commits a card. Settlement
+performs no inference, file-body read or pricing.
+
+### D10. Bind the price to the call inputs
+
+Wait for feature 82’s controls and room admission to reach the release.
+Follow [Passage Search D2a and D3a](2026-11-20-passage-search.md) for the
+consent sequence. The batch owner builds its own plan.
+
+1. Estimate resolves scopes anew and deduplicates by host file identity.
+   Reuse the authoritative enumeration in `ProjectScopeFiles`. Separate
+   enumeration from bounded reads so an oversized source can yield an
+   outcome for each affected tool while other files continue. Preserve
+   existing search refusal semantics. Read each source once per plan.
+2. Form ordered file/tool pairs. Prepare each eligible request with that
+   tool’s actual Assistant prompt, model, options, ceilings and preflight.
+   Include measured input for Scansion. Show files, tools, skipped pairs,
+   chargeable call count, storage mode and approximate price (≈ $…).
+   Explain that actual charges may vary. If a price cannot be established,
+   leave Run unavailable and offer a new estimate.
+3. The host issues a `planKey` covering the request, scopes, workspace,
+   storage mode, file identities, hashes or exclusion reasons, pinned
+   version, ordered pairs, rendered requests, model, options, limits and
+   pricing basis. Run names the card and key. Replan before any send.
+   A changed key returns a fresh estimate and requires another press.
+   A refusal sends nothing. Execute only the checked plan’s frozen inputs.
+4. Share one room slot with searches and document runs. Check operation
+   kind, card turn, request id, room revision and open-room instance at
+   admission, Stop, progress, receipt and release. Reject duplicate Run
+   and stale commands. Release by identity on every exit. A replaced
+   room cannot receive an old result or lose its own slot to a late exit.
+
+### D11. Save successes as they settle
+
+Use one provider request per eligible pair, whole file, with no automatic
+retry, continuation or organizing pass. Each success independently awaits
+D4 publication with batch origin. Keep a per-pair outcome and actual usage
+on the host. A tool can refuse a file another tool can analyze.
+
+Stop, loss of provider authority, replacement or Close ends new dispatch.
+Signal in-flight calls. Preserve all accepted saves and drain them.
+A started document run keeps feature 82’s lifetime. Searches retain
+their existing cancellation and held-result rules.
+
+For each tool the planned count equals the sum of **saved**, **save
+failed**, `too-large`, **failed**, **stopped in flight** and **unsent**.
+Record dispatched calls separately. Count a reported charge once even on
+failure or Stop. When any charge is unknown, label the known subtotal and
+the unknown count. Never substitute estimated cost for actual usage.
+
+Settle one host receipt on the originating card with counts by tool,
+failures, oversized pairs, stop status, storage mode and reported cost.
+The ordinary thread gets no batch Markdown. On the next writer message
+to the requesting persona, include one short host line about saved results
+and `reports.catalog` / `reports.read`. Consume it on committed delivery.
+Omit the discovery claim when nothing saved. Never initiate another turn.
+A failed receipt checkpoint cannot roll back individual report files or
+automatically replay paid work.
+
+## Compatibility, tradeoffs and proof
+
+### D12. Keep the three storage contracts separate
+
+Report format 1 starts empty in older projects. Ignore existing dated
+Markdown exports. Do not import Lightbox boards or change their codec.
+Older dictionary entries without attribution remain readable. Test the
+optional field through load, copy, summary, delete and reload.
+
+Follow [session codec evolution](2026-07-30-workshop-session-codec-evolution.md).
+Keep `schemaVersion` at 2. Extend closed artifact lists for private reads.
+Use exact optional fields on the owning turn for the batch request, typed
+trailer outcomes, terminal receipt and delivery marker. Check ownership,
+request references and count conservation. Derive running state solely
+from the host. Persist no plan, provider handle, running flag or batch
+body. Reopening, Rewind and Branch never dispatch or resend consumed hints.
+An unsettled request needs a fresh estimate and explicit consent. Named
+checkpoints go through `WorkshopNamedSessionLock`.
+
+Test authentic pre-field named and rolling fixtures for each addition.
+Reject malformed additions and leave unreadable originals intact. Older
+builds can refuse newer sessions. Stop writers and preserve the project’s
+reports, history and sessions before rollback. Restore a compatible copy
+or reopen with a compatible reader. Never strip fields to force a load.
+
+Per-run JSON costs space and listing time. It avoids rewriting a shared
+index, preserves concurrent saves and isolates a bad version. Page the
+display and scan bounded groups without an implicit retention cap.
+A content-only key would merge distinct chapters. A room-owned store
+would lose results on replacement. Sharing admission keeps pricing and
+Stop consistent while each feature owns its distinct persistence and
+cancellation rules.
+
+### D13. Evidence required before release
+
+Log only host-generated ids, tool ids, counts and closed outcomes. Never
+log a raw exception, report, excerpt, path, label, query or lookup word.
+Use invented Alice fixtures and assert absence of sentinels in every log.
+
+| Slice | Regression witnesses |
+| --- | --- |
+| 01 | Drive all sixteen tools through the three Assistant paths and configured chat calls. Assert one copy for each successful eligible run, none on disable, refusal, cancellation, stale adoption, sourceless paste or prepend. Hold a request during an edit. Check partial lines, CRLF, edits inside and outside, same text at two paths and rename. |
+| 01 | Race two stores at the same timestamp and a competitor at rename. Fail staging, commit and deletion. Preserve corrupt, future and replaced records. Check root changes, two roots with the same filename, no folder, count after Delete, restart and drain during failed session flush. |
+| 02 | Walk every page, decode every emitted hint and fit hostile Markdown, a single huge item and mixed sizes. Test guest, sidecar, publication, scope removal, stale ids, malformed first load and eviction. Assert zero writes and provider sends for reads and one row per successful paid operation. Check native/XML parity and frozen prompts. |
+| 03 | Change text, model, scope, price or room during planning. Assert zero stale sends. Race search, document and batch presses. Stop mid-run, fail one write, mix billed failure with missing usage, close and replace a room, then verify counts, saved copies, one receipt and one hint without bodies. |
+| All | Keep failing-then-passing regressions, codec fixtures, boundary lists, prompt and help sync, full tests, lint, typecheck, build and CI. Include light and dark browser evidence at sidebar and tab widths and the linked live pass. |
+
+Okey reviews the list and batch HTML before their respective UI work.
+Update help, generated setting tables and agent guidance with implementation.
+This record precedes those changes.
