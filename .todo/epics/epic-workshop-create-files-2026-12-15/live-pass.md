@@ -2,6 +2,8 @@
 
 Okey, use a disposable Alice workspace. Check these on the integrated release. Record the build, result and any failure beside the step.
 
+- [ ] Before merging #484, Okey runs the D20 checks on his Mac. Record the tested commit, macOS and VS Code versions, volume type and the result for each probe. Keep the PR open on a failure or missing result.
+- [ ] On Windows, confirm a new proposal and an older restored card explain why Create is unavailable. Neither should write a file or create a folder.
 - [ ] Ask for a nested character note and a new chapter. Expand the proposed text and folders. Check off suppresses the operation, ask writes only on Create, and the new file joins its catalog.
 - [ ] Create a competing file after the card appears, then press Create. Check the competing contents survive. Try an unmatched pattern, duplicate root and linked parent.
 - [ ] Use Remove on an unchanged creation. Check the trash and pre-existing folders. Repeat with dirty text, a disk change and another file in a created folder. Preserve all later work. Confirm that a folder left in place because cleanup was unsafe comes with a clear explanation. Repeat after a failed Create.
