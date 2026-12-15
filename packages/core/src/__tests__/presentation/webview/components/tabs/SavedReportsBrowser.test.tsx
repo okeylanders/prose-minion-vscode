@@ -55,6 +55,39 @@ describe('Saved reports entry and browser', () => {
     (useVSCodeApi as jest.Mock).mockReturnValue(bridge);
   });
 
+  it('refreshes a newly accepted count even when the save notification precedes the next render', () => {
+    bridge.getState.mockReturnValue({ selectedText: 'Tea.', excerptSource: excerpt });
+    render(<Assistant />);
+    const first = last();
+    act(() => {
+      reply({ ...source, total: 0 });
+      reply({ kind: 'refresh', reason: 'saved', sourceKey: source.sourceKey });
+      reply({ kind: 'refresh', reason: 'saved', sourceKey: source.sourceKey });
+    });
+    expect(last().requestId).not.toBe(first.requestId);
+    expect(last()).toMatchObject({ action: 'source', excerptRef: excerpt.reportSourceRef });
+    const current = last();
+    act(() => {
+      reply({ ...source, sourceKey: 'next', total: 2 });
+      reply({ kind: 'refresh', reason: 'saved', sourceKey: source.sourceKey });
+    });
+    expect(last()).toBe(current);
+    expect(button('Saved reports (2)')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('refuses a previous launcher callback as soon as a source change arrives', () => {
+    render(<Assistant />);
+    reply(source);
+    const previous = reports;
+    act(() => {
+      reply({ kind: 'refresh', reason: 'source-changed' });
+      previous.show();
+    });
+    expect(last().action).toBe('source');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps guidance visible without a file, then exposes even an empty active file', () => {
     render(<Assistant />);
     reply({ kind: 'unavailable' });

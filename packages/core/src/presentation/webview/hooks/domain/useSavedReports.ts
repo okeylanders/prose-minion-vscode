@@ -21,6 +21,8 @@ export function useSavedReports(excerptRef?: string | null) {
   const [status, setStatus] = React.useState<'loading' | 'unavailable' | 'failed' | 'ready'>('loading');
   const sequence = React.useRef(0);
   const pending = React.useRef<string>();
+  // Transport replies may arrive together before React commits the updated source.
+  const acceptedKey = React.useRef<string>();
   const refreshLater = React.useRef(false);
 
   const ask = React.useCallback((action: SavedReportsAction) => {
@@ -34,6 +36,7 @@ export function useSavedReports(excerptRef?: string | null) {
   }, [vscode]);
 
   const bind = React.useCallback(() => {
+    acceptedKey.current = undefined;
     setOpen(false);
     setPage(undefined);
     setDetail(undefined);
@@ -48,7 +51,7 @@ export function useSavedReports(excerptRef?: string | null) {
   React.useEffect(() => { bind(); }, [bind]);
 
   const list = (all = false, number = 1) => {
-    if (!source) { return; }
+    if (!source || source.sourceKey !== acceptedKey.current) { return; }
     refreshLater.current = false;
     ask({ action: 'list', sourceKey: source.sourceKey, page: number, all });
   };
@@ -56,16 +59,16 @@ export function useSavedReports(excerptRef?: string | null) {
   function handleReply({ payload }: SavedReportsReplyMessage) {
     if (payload.kind === 'refresh') {
       if (payload.reason === 'source-changed') { bind(); return; }
-      if (!source || source.sourceKey !== payload.sourceKey) { return; }
+      if (acceptedKey.current !== payload.sourceKey) { return; }
       setSaveWarning(payload.reason === 'save-failed');
       if (payload.reason === 'save-failed') { return; }
       if (pending.current || detail) { refreshLater.current = true; }
-      else if (open) { list(page?.all, page?.page); }
+      else if (open && source?.sourceKey === acceptedKey.current) { list(page?.all, page?.page); }
       else { bind(); }
       return;
     }
     if (pending.current !== payload.requestId) { return; }
-    if ('sourceKey' in payload && payload.kind !== 'source' && payload.sourceKey !== source?.sourceKey) { return; }
+    if ('sourceKey' in payload && payload.kind !== 'source' && payload.sourceKey !== acceptedKey.current) { return; }
     pending.current = undefined;
     setBusy(false);
     switch (payload.kind) {
@@ -74,6 +77,7 @@ export function useSavedReports(excerptRef?: string | null) {
         setSource(undefined);
         break;
       case 'source':
+        acceptedKey.current = payload.sourceKey;
         setStatus('ready');
         setSource(payload);
         break;
@@ -111,7 +115,7 @@ export function useSavedReports(excerptRef?: string | null) {
   }
 
   const actOn = (action: 'open' | 'delete', entry: SavedReportRow) => {
-    if (!source || pending.current) { return; }
+    if (!source || source.sourceKey !== acceptedKey.current || pending.current) { return; }
     setNotice('');
     ask({ action, sourceKey: source.sourceKey, id: entry.id, revision: entry.revision });
   };
@@ -131,7 +135,12 @@ export function useSavedReports(excerptRef?: string | null) {
 
   return {
     source, status, page, detail, open, busy, notice, saveWarning, handleReply, close, actOn, bind,
-    show() { setNotice(''); setOpen(true); list(); },
+    show() {
+      if (!source || source.sourceKey !== acceptedKey.current || pending.current) { return; }
+      setNotice('');
+      setOpen(true);
+      list();
+    },
     list(all: boolean, number = 1) { setNotice(''); list(all, number); }
   };
 }
